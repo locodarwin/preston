@@ -2,11 +2,11 @@
 	// The recovered text on this device: what each was, where it belonged,
 	// when it was written and why it is here, to copy, save or
 	// delete. Nothing here is sent anywhere.
-	import { liveQuery } from 'dexie';
 	import { copyText } from '../clipboard';
 	import Button from '../components/Button.svelte';
 	import EmptyState from '../components/EmptyState.svelte';
 	import { session } from '../session.svelte';
+	import { follow } from '../sync/follow';
 	import { relative } from '../time';
 	import { toasts } from '../toasts.svelte';
 	import { recoveredDB, recoveredFor, textOf, type Recovered, type RecoveredFile } from './store';
@@ -31,11 +31,11 @@
 		void import('./read')
 			.then((m) => m.readFresh(who))
 			.catch((err) => console.warn('Preston: recovered text could not be read:', err));
-		const sub = liveQuery(() => recoveredFor(who)).subscribe({
-			next: (all) => (items = all),
-			error: () => (error = "This device's storage could not be read.")
-		});
-		return () => sub.unsubscribe();
+		return follow(
+			() => recoveredFor(who),
+			(all) => (items = all),
+			() => (error = "This device's storage could not be read.")
+		);
 	});
 
 	const nameOf = (r: Recovered) => r.name || KINDS[r.kind];

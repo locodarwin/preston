@@ -1,10 +1,10 @@
 // The pictures of whoever is signed in that wait on this device to be sent, in every
 // tab: which they are and what they are on, and not the pictures themselves. Small, for
 // the sync dot and the notes; what sends them (pictures.ts) loads when there are some.
-import { liveQuery } from 'dexie';
 import { SvelteMap } from 'svelte/reactivity';
 import { picturesHere, type Waits } from './db';
 import { engine } from './engine.svelte';
+import { follow } from './follow';
 
 class WaitingPictures {
 	#all = new SvelteMap<string, Waits>();
@@ -50,17 +50,18 @@ class WaitingPictures {
 	follow(user: string | undefined): () => void {
 		this.#all.clear();
 		if (!user) return () => {};
-		const sub = liveQuery(picturesHere).subscribe({
-			next: (all) => {
+		const stop = follow(
+			() => picturesHere(),
+			(all) => {
 				const now = all.filter((p) => p.user === user);
 				for (const id of [...this.#all.keys()])
 					if (!now.some((p) => p.id === id)) this.#all.delete(id);
 				for (const p of now) this.#all.set(p.id, p);
 			},
-			error: (err) => console.warn('Preston: waiting pictures could not be counted:', err)
-		});
+			(err) => console.warn('Preston: waiting pictures could not be counted:', err)
+		);
 		return () => {
-			sub.unsubscribe();
+			stop();
 			this.#all.clear();
 		};
 	}

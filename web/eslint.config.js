@@ -34,8 +34,22 @@ export default defineConfig(
 		}
 	},
 	{
-		// Override or add rule settings here, such as:
-		// 'svelte/button-has-type': 'error'
-		rules: {}
+		files: ['src/**'],
+		ignores: ['src/lib/sync/follow.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [
+						{
+							name: 'dexie',
+							importNames: ['liveQuery'],
+							message:
+								'It ends without a word when the database closes. Use follow (sync/follow.ts).'
+						}
+					]
+				}
+			]
+		}
 	}
 );

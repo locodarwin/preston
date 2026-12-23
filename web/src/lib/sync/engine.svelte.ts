@@ -1,7 +1,6 @@
 // The sync engine: keeps every notebook's replica in IndexedDB, sends
 // local edits from the outbox, pulls changes when the server pokes, and
 // carries on offline.
-import { liveQuery, type Subscription } from 'dexie';
 import { uuid } from '../uuid';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { api, ApiError, call } from '../api/client';
@@ -12,6 +11,7 @@ import { saveTyping } from './openTexts';
 import { SYNC_SCHEMA, type Entity, type Values } from './entities';
 import { Clock } from './hlc';
 import { onePush, PUSH_BATCH, upgrade } from './outbox';
+import { follow } from './follow';
 import { forgetFiles, forgetNoteFiles } from '../fileCache';
 import { markSynced } from '../perf';
 import { toasts } from '../toasts.svelte';
@@ -190,7 +190,7 @@ class SyncEngine {
 		clearTimeout(this.#flushTimer);
 		clearTimeout(this.#leaveTimer);
 		this.#retry = 0;
-		this.#refusedElsewhere?.unsubscribe();
+		this.#refusedElsewhere?.();
 		this.#refusedElsewhere = undefined;
 		this.#undoneTo.clear();
 		this.#socket?.close();
@@ -533,19 +533,20 @@ class SyncEngine {
 
 	/** The last refused edit undone in this window's copy of each notebook (TakenBack.n). */
 	#undoneTo = new Map<string, number>();
-	#refusedElsewhere: Subscription | undefined;
+	#refusedElsewhere: (() => void) | undefined;
 	/** Hears at once of the edits another window was refused. */
 	#watchRefused() {
-		this.#refusedElsewhere?.unsubscribe();
-		this.#refusedElsewhere = liveQuery(() => local.takenBack.orderBy('n').last()).subscribe({
-			next: () => {
+		this.#refusedElsewhere?.();
+		this.#refusedElsewhere = follow(
+			async () => local.takenBack.orderBy('n').last(),
+			() => {
 				for (const ws of this.replicas.keys())
 					void this.#undoRefused(ws)
 						.then((again) => (again ? this.pull(ws) : undefined))
 						.catch((err) => console.warn('Preston: refused edits not undone yet:', err));
 			},
-			error: (err) => console.warn('Preston: refused edits are not followed:', err)
-		});
+			(err) => console.warn('Preston: refused edits are not followed:', err)
+		);
 	}
 
 	/**
