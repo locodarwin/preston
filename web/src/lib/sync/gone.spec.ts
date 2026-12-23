@@ -720,6 +720,7 @@ describe('a device that could not write for a moment', () => {
 		};
 		/** How often IndexedDB says no, from here on. */
 		function fail(times: number) {
+			if (vi.isMockFunction(local.transaction)) vi.mocked(local.transaction).mockRestore();
 			const real = local.transaction.bind(local) as (...a: unknown[]) => unknown;
 			vi.spyOn(local, 'transaction').mockImplementation(((...a: unknown[]) =>
 				times-- > 0 ? full() : real(...a)) as never);
@@ -757,6 +758,21 @@ describe('a device that could not write for a moment', () => {
 				{ value: 'Twenty feet' }
 			]);
 			expect([engine.state, engine.pending]).toEqual(['synced', 0]);
+			expect((await reopened()).note('hose')?.title).toBe('Green hose');
+		});
+
+		it('is there at the next start, though it can’t be written then either', async () => {
+			fail(1);
+			offline = true;
+			await setNoteTitle(ws, 'hose', 'Green hose');
+			await engine.unsent();
+			engine.stop();
+			fail(1);
+			await engine.start([ws]);
+			expect(lib().note('hose')?.title).toBe('Green hose');
+			expect(engine.pending).toBe(1);
+			expect(await local.outbox.count()).toBe(0);
+			await vi.waitFor(async () => expect(await local.outbox.count()).toBe(1), 3000);
 			expect((await reopened()).note('hose')?.title).toBe('Green hose');
 		});
 

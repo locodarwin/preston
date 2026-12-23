@@ -131,6 +131,7 @@ class ThemesState {
 		this.list = stored.themes;
 		this.#unsaved = new Set(stored.unsaved);
 		this.#deleted = new Set(stored.deleted);
+		this.#wrote = new Set([...stored.unsaved, ...stored.deleted]);
 		this.notSaved = stored.notSaved;
 		this.#owner = stored.user;
 	}
@@ -145,15 +146,28 @@ class ThemesState {
 		return this.#unsaved.has(id);
 	}
 
+	/** The themes this window wrote down as changed and not sent. */
+	#wrote = new Set<string>();
 	#write() {
 		try {
+			// What another window changed and has not sent yet stays as that one wrote it.
+			const had = read();
+			const now = new Set([...this.#unsaved, ...this.#deleted]);
+			const isTheirs = (id: string) =>
+				!!this.#user && had.user === this.#user && !this.#wrote.has(id) && !now.has(id);
+			const changed = had.unsaved.filter(isTheirs);
+			const gone = had.deleted.filter(isTheirs);
 			const stored: Stored = {
-				themes: this.list,
-				unsaved: [...this.#unsaved],
-				deleted: [...this.#deleted],
+				themes: [
+					...this.list.filter((t) => ![...changed, ...gone].includes(t.id)),
+					...had.themes.filter((t) => changed.includes(t.id))
+				],
+				unsaved: [...this.#unsaved, ...changed],
+				deleted: [...this.#deleted, ...gone],
 				notSaved: this.notSaved,
 				user: this.#owner
 			};
+			this.#wrote = now;
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
 		} catch {
 			// private mode or storage blocked: themes last for this visit

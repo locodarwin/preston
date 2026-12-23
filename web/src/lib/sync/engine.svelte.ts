@@ -5,7 +5,15 @@ import { uuid } from '../uuid';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { api, ApiError, call } from '../api/client';
 import type { components } from '../api/schema';
-import { local, once, picturesHere, type Pending, type StoredRow, type TakenBack } from './db';
+import {
+	local,
+	once,
+	picturesHere,
+	type Meta,
+	type Pending,
+	type StoredRow,
+	type TakenBack
+} from './db';
 import * as journal from './journal';
 import { saveTyping } from './openTexts';
 import { SYNC_SCHEMA, type Entity, type Values } from './entities';
@@ -16,7 +24,16 @@ import { follow } from './follow';
 import { forgetFiles, forgetNoteFiles } from '../fileCache';
 import { markSynced } from '../perf';
 import { toasts } from '../toasts.svelte';
-import { Replica, rowKey, takeBack, type Op, type OpResult, type Row } from './replica.svelte';
+import {
+	Replica,
+	rowKey,
+	stillIn,
+	takeBack,
+	type Op,
+	type OpResult,
+	type Part,
+	type Row
+} from './replica.svelte';
 import { goesOn, isAbout, writtenSince, type Step } from './steps';
 import { resetDoc } from './docResets.svelte';
 import { docKey } from './liveBody';
@@ -77,6 +94,8 @@ export interface EditOptions {
 	typing?: boolean;
 }
 
+type Staged = ReturnType<Replica['prepare']>;
+
 /** Edits made in one go, on their way into IndexedDB. */
 interface Writing {
 	/** What the journal has them under. */
@@ -84,8 +103,8 @@ interface Writing {
 	ws: string;
 	/** Those still to be sent: one the server has taken in meanwhile is no longer among them. */
 	ops: Op[];
-	/** The rows they are in, as they were then. */
-	rows: Row[];
+	/** What they changed. */
+	rows: Part[];
 	schema: number;
 	user?: string;
 }
@@ -114,6 +133,10 @@ interface Owed {
 	 */
 	whole?: true;
 }
+
+type WsPart = Part & { ws: string };
+/** A row's key in IndexedDB. */
+type Key = [ws: string, entity: Entity, id: string];
 
 class SyncEngine {
 	replicas = new SvelteMap<string, Replica>();
@@ -210,7 +233,7 @@ class SyncEngine {
 	async start(notebookIds: string[]) {
 		this.#running = true;
 		window.addEventListener('online', this.#onlineListener);
-		await this.#recover().catch((err) => console.warn('Preston: kept edits not recovered:', err));
+		await this.#recover();
 		await this.setNotebooks(notebookIds);
 		await this.#recount();
 		this.#watchRefused();
@@ -457,27 +480,40 @@ class SyncEngine {
 	/** Whether an edit is in the outbox only because it could not be taken out. */
 	#isDone = (p: Pending) => !!this.#owed.get(p.ws)?.edits.has(p.op.opId);
 
-	/** Writes what is owed, and what else belongs in the same write. */
-	async #store(ws: string, also?: () => Promise<unknown>) {
+	/**
+	 * Writes what is owed, and how far the copy goes with it. Another window may have
+	 * written more than this one has heard of. So only what is newer goes into a row, and
+	 * where the copy here goes further already, it stays at that, and no row comes
+	 * back that has been taken out of it.
+	 */
+	async #store(ws: string, to?: Meta) {
 		const replica = this.replicas.get(ws);
 		const { rows, meta, outbox, takenBack } = local;
+		const epoch = this.#epoch.get(ws);
+		const at = to?.seq ?? this.#seq.get(ws) ?? 0;
 		await this.#paid(ws, async (owed) => {
 			await local.transaction('rw', rows, meta, outbox, takenBack, async () => {
 				if (owed.notes.size) await this.#clearNotes(ws, owed.notes, replica);
 				// Whichever window made them, the rows are put right as they are stored.
 				if (owed.back.length) await this.#takeBackStored(owed.back);
 				await this.#tellRefused(owed);
+				const had = await meta.get(ws);
+				const isAhead = !!had?.epoch && !!epoch && (had.epoch !== epoch || had.seq > at);
+				const keys = (replica ? owed.rows : []).map(([, [entity, id]]) => [ws, entity, id] as Key);
+				const stored = await rows.bulkGet(keys);
 				const put: StoredRow[] = [];
-				const out: [string, Entity, string][] = [];
-				for (const [, [entity, id]] of replica ? owed.rows : []) {
-					const row = replica!.get(entity, id);
-					if (row) put.push({ ws, ...$state.snapshot(row) });
-					else out.push([ws, entity, id]);
+				const out: Key[] = [];
+				for (const [i, key] of keys.entries()) {
+					const row = replica!.get(key[1], key[2]);
+					const old = stored[i];
+					if (!row) out.push(key);
+					else if (old || !isAhead)
+						put.push({ ...journal.merge(old, $state.snapshot(row) as Row), ws });
 				}
 				await rows.bulkPut(put);
 				if (out.length) await rows.bulkDelete(out);
 				await this.#takeOut(ws, owed.edits);
-				await also?.();
+				if (to && !isAhead) await meta.put(to);
 			});
 		});
 	}
@@ -486,9 +522,9 @@ class SyncEngine {
 	 * The same for what the server has said of edits sent. No room for it here is no
 	 * reason to hold up the rest: it is owed, and written in a while.
 	 */
-	async #storeOrLater(ws: string, also?: () => Promise<unknown>) {
+	async #storeOrLater(ws: string, to?: Meta) {
 		try {
-			await this.#store(ws, also);
+			await this.#store(ws, to);
 			if (!this.#queue.length) this.#written();
 		} catch (err) {
 			console.warn('Preston: what the server said could not be written yet:', err);
@@ -656,7 +692,7 @@ class SyncEngine {
 		this.#finish(ws, kept.edits);
 		const had = this.#undoHere(replica, fresh, false);
 		this.#closed(ws, left, kept.words);
-		// An edit made before this, and on its way into IndexedDB, has its whole row with it.
+		// What this window wrote before it heard may have them in it again.
 		if (had.length || away.length) {
 			const write = async () => {
 				await local.transaction('rw', local.rows, () => this.#takeBackStored(had));
@@ -727,6 +763,11 @@ class SyncEngine {
 		const rows = await local.rows.where('ws').equals(ws).toArray();
 		replica.epoch = meta?.epoch ?? meta?.was ?? '';
 		replica.replaceAll(rows);
+		for (const w of this.#queue)
+			for (const part of w.ws === ws ? w.rows : []) {
+				const old = replica.get(part.entity, part.id);
+				if (old || part.made) replica.apply(journal.merge(old, part));
+			}
 		// A window that had not heard of a refusal may have put its row back since.
 		await this.#undoRefused(ws, replica);
 		this.replicas.set(ws, replica);
@@ -868,7 +909,7 @@ class SyncEngine {
 	}
 
 	/** Edits being gathered by together(), until its change returns. */
-	#gathering: { ws: string; undoable: boolean; staged: { op: Op; row: Row }[] } | null = null;
+	#gathering: { ws: string; undoable: boolean; staged: Staged[] } | null = null;
 
 	/**
 	 * Runs edits that belong together and saves them in one write, so this
@@ -906,13 +947,13 @@ class SyncEngine {
 	}
 
 	/** Keeps edits: in the journal at once, before they show, then in IndexedDB, in one write. */
-	#save(ws: string, staged: { op: Op; row: Row }[], show = () => {}): Promise<void> {
+	#save(ws: string, staged: Staged[], show = () => {}): Promise<void> {
 		if (!staged.length) return Promise.resolve();
 		const entry = {
 			key: staged[0].op.opId,
 			ws,
 			ops: staged.map((s) => s.op),
-			rows: staged.map((s) => s.row),
+			rows: staged.map((s) => s.part),
 			...this.#by
 		};
 		const kept = journal.keep(entry);
@@ -943,7 +984,7 @@ class SyncEngine {
 		opts: EditOptions = {}
 	): Promise<void> {
 		const group = this.#group || this.#nextGroup++;
-		let staged: { op: Op; row: Row };
+		let staged: Staged;
 		try {
 			const replica = this.replicas.get(ws);
 			if (!replica) throw new Error('This notebook has not loaded yet.');
@@ -1046,21 +1087,21 @@ class SyncEngine {
 		const those = this.#queue;
 		if (!those.length) return;
 		const writing = [...those];
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this write
-		const rows = new Map<string, StoredRow>();
-		for (const w of writing)
-			for (const row of w.rows) {
-				// As it is by now: an edit in it may have been taken back since.
-				const now = this.replicas.get(w.ws)?.get(row.entity, row.id);
-				if (now)
-					rows.set(`${w.ws}/${rowKey(row.entity, row.id)}`, { ws: w.ws, ...$state.snapshot(now) });
-			}
+		const parts = writing.flatMap((w) => {
+			const replica = this.replicas.get(w.ws);
+			return w.rows.flatMap((part) => {
+				// An edit may have been taken back since, or its row have gone.
+				const now = replica?.get(part.entity, part.id);
+				if (replica && !now) return [];
+				return [{ ...$state.snapshot(now ? stillIn(now, part) : part), ws: w.ws } as WsPart];
+			});
+		});
 		const edits = writing.flatMap((w) =>
 			w.ops.map((op) => ({ ws: w.ws, op: $state.snapshot(op), schema: w.schema, user: w.user }))
 		);
 		try {
 			await local.transaction('rw', local.rows, local.outbox, async () => {
-				await local.rows.bulkPut([...rows.values()]);
+				await this.#putParts(parts);
 				await local.outbox.bulkAdd(edits);
 			});
 		} catch (err) {
@@ -1082,6 +1123,26 @@ class SyncEngine {
 		this.#written();
 		this.#tally();
 		this.#scheduleFlush();
+	}
+
+	/**
+	 * Puts what edits changed into the rows as they are stored, inside a transaction. This
+	 * window may not have heard of what else is new in them, which another one has written.
+	 * A row that is not there was taken out by another window, or is still to be written
+	 * whole (#owed), unless the edit made it.
+	 */
+	async #putParts(parts: WsPart[]) {
+		const keyOf = (p: WsPart) => [p.ws, p.entity, p.id] as [string, Entity, string];
+		const keys = new Map(parts.map((p) => [keyOf(p).join('/'), keyOf(p)]));
+		const stored = await local.rows.bulkGet([...keys.values()]);
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this write
+		const rows = new Map([...keys.keys()].map((key, i) => [key, stored[i]]));
+		for (const { ws, made, ...part } of parts) {
+			const key = keyOf({ ws, ...part }).join('/');
+			const row = rows.get(key);
+			if (row || made) rows.set(key, { ...journal.merge(row, part), ws });
+		}
+		await local.rows.bulkPut([...rows.values()].filter((row) => row !== undefined));
 	}
 
 	/** Tries again in a while to write what could not be. */
@@ -1132,18 +1193,10 @@ class SyncEngine {
 		// What only this page has: the engine was stopped, and starts again.
 		const entries = [...journal.unfinished(), ...journal.onPage()];
 		if (!entries.length) return;
-		await local.transaction('rw', local.rows, local.outbox, async () => {
-			for (const e of entries) {
-				for (const row of e.rows) {
-					const stored = await local.rows.get([e.ws, row.entity, row.id]);
-					await local.rows.put({ ...journal.merge(stored, row), ws: e.ws });
-				}
-				await local.outbox.bulkAdd(
-					e.ops.map((op) => ({ ws: e.ws, op, schema: e.schema, user: e.user }))
-				);
-			}
-		});
-		journal.clear(entries.map((e) => e.key));
+		// Tried once here, as any other edits: if it fails they show all the same (#load), and
+		// go on waiting.
+		this.#queue.push(...entries);
+		await this.#writeQueue();
 	}
 
 	#scheduleFlush() {
@@ -1384,7 +1437,7 @@ class SyncEngine {
 			const what = refused.length === 1 ? 'A change' : `${refused.length} changes`;
 			this.#say(`${what} could not be saved. ${refused[0].why || NO_REASON}`, kept);
 		}
-		await this.#storeOrLater(ws, again && (() => local.meta.put(again)));
+		await this.#storeOrLater(ws, again);
 		// Those are undone here already.
 		if (back.length) await this.#undoRefused(ws);
 	}
@@ -1505,7 +1558,7 @@ class SyncEngine {
 		this.#finish(ws, kept.edits);
 		this.#closed(ws, left, kept.words);
 		const subnotebooks = $state.snapshot(this.#subnotebooks.get(ws));
-		await this.#store(ws, () => local.meta.put({ ws, seq: note.seq, epoch, subnotebooks }));
+		await this.#store(ws, { ws, seq: note.seq, epoch, subnotebooks });
 		if (away.length) await this.#recount();
 	}
 

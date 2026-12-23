@@ -168,16 +168,29 @@ class PreferencesState {
 		const stored = read();
 		this.current = stored.preferences;
 		this.#unsaved = new Set(stored.unsaved);
+		this.#wrote = new Set(stored.unsaved);
 		this.#owner = stored.user;
 	}
 
+	/** What this window wrote down as unsaved. */
+	#wrote = new Set<Key>();
 	#write() {
 		try {
+			// What another window changed and has not saved yet stays as that one wrote it.
+			const had = read();
+			const theirs = had.unsaved.filter(
+				(k) => had.user === this.#owner && !this.#wrote.has(k) && !this.#unsaved.has(k)
+			);
+			const unsaved = [...this.#unsaved, ...theirs];
 			const stored: Stored = {
-				preferences: this.current,
-				unsaved: [...this.#unsaved],
-				user: this.#unsaved.size ? this.#owner : null
+				preferences: {
+					...this.current,
+					...Object.fromEntries(theirs.map((k) => [k, had.preferences[k]]))
+				},
+				unsaved,
+				user: unsaved.length ? this.#owner : null
 			};
+			this.#wrote = new Set(this.#unsaved);
 			localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
 		} catch {
 			// private mode or storage blocked: preferences last for this visit

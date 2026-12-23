@@ -75,23 +75,22 @@ export interface Picture {
 	trash?: string;
 }
 
+/**
+ * How far a notebook's copy has come, the sync epoch it came with, and the
+ * roles this person was given in its subnotebooks. One saved without an epoch
+ * is made again: `was` is the one it had.
+ */
+export interface Meta {
+	ws: string;
+	seq: number;
+	epoch?: string;
+	was?: string;
+	subnotebooks?: Record<string, SubnotebookRole>;
+}
+
 class LocalDB extends Dexie {
 	rows!: Table<StoredRow, [string, string, string]>;
-	/**
-	 * How far each notebook's copy has come, the sync epoch it came with, and the
-	 * roles this person was given in its subnotebooks. One saved without an epoch
-	 * is made again: `was` is the one it had.
-	 */
-	meta!: Table<
-		{
-			ws: string;
-			seq: number;
-			epoch?: string;
-			was?: string;
-			subnotebooks?: Record<string, SubnotebookRole>;
-		},
-		string
-	>;
+	meta!: Table<Meta, string>;
 	outbox!: Table<Pending, number>;
 	takenBack!: Table<TakenBack, number>;
 	written!: Table<Written, [string, string]>;

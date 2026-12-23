@@ -150,6 +150,11 @@ export interface Row {
 	clocks: Record<string, string>;
 }
 
+/** What an edit changed in a row: its fields alone, or all of a row that it made. */
+export interface Part extends Row {
+	made?: true;
+}
+
 export interface Op {
 	opId: string;
 	entity: Entity;
@@ -200,6 +205,15 @@ export function takeBack(row: Row, op: Edit, server: OpResult['row']): Row | nul
 		}
 	}
 	return !server && !Object.keys(clocks).length ? null : { ...row, values, clocks };
+}
+
+/** What of an edit is still in a row: not the fields that were taken back since. */
+export function stillIn(row: Row, part: Part): Part {
+	const taken = Object.keys(part.clocks).filter((k) => (row.clocks[k] ?? '') < part.clocks[k]);
+	if (!taken.length) return part;
+	const left = (of: Record<string, unknown>) =>
+		Object.fromEntries(Object.entries(of).filter(([name]) => !taken.includes(name)));
+	return { ...part, values: left(part.values), clocks: left(part.clocks) as Row['clocks'] };
 }
 
 export const rowKey = (entity: string, id: string) => `${entity}/${id}`;
@@ -316,7 +330,7 @@ export class Replica {
 	 * Works out a local edit without applying it: the op that records it and
 	 * the row as it will be. The engine saves both, then calls apply.
 	 */
-	prepare(entity: Entity, id: string, given: Values): { op: Op; row: Row } {
+	prepare(entity: Entity, id: string, given: Values): { op: Op; row: Row; part: Part } {
 		// A NUL, pasted or imported, is taken out: the server refuses text
 		// holding one (Postgres can't store it), and nothing shows it.
 		const fields: Values = Object.fromEntries(
@@ -332,7 +346,13 @@ export class Replica {
 		}
 		return {
 			op: { opId: uuid(), entity, id, hlc, fields },
-			row: { entity, id, values, clocks }
+			row: { entity, id, values, clocks },
+			part: {
+				...{ entity, id },
+				values: old ? fields : values,
+				clocks: Object.fromEntries(Object.keys(fields).map((name) => [name, hlc])),
+				...(old ? {} : { made: true })
+			}
 		};
 	}
 

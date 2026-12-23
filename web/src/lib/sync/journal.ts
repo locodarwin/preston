@@ -7,7 +7,7 @@
 // starts if it never got there. An edit kept twice is harmless: the
 // server takes an op once by its opId, and a row keeps each field's
 // newest write (merge).
-import type { Op, Row } from './replica.svelte';
+import type { Op, Part, Row } from './replica.svelte';
 
 const KEY = 'preston.journal';
 
@@ -16,7 +16,8 @@ export interface Entry {
 	key: string;
 	ws: string;
 	ops: Op[];
-	rows: Row[];
+	/** What they changed. */
+	rows: Part[];
 	schema: number;
 	/** Whoever made them. */
 	user?: string;

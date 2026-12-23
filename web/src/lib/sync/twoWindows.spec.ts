@@ -4,6 +4,7 @@
 import 'fake-indexeddb/auto';
 import * as Y from 'yjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Values } from './entities';
 import type { Op, OpResult } from './replica.svelte';
 
 let answer: (op: Op) => Partial<OpResult> | null = () => null;
@@ -11,6 +12,10 @@ let answer: (op: Op) => Partial<OpResult> | null = () => null;
 let whole: (ops: Op[]) => void = () => {};
 let pushed: Op[] = [];
 let copies = 0;
+/** What others changed, by the server's change number, and how much of it one answer tells. */
+let log: { seq: number; entity: string; id: string; fields: Values; clocks: Clocks; gone?: true }[];
+let upTo = Infinity;
+type Clocks = Record<string, string>;
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('../api/client', async (actual) => {
@@ -28,7 +33,14 @@ vi.mock('../api/client', async (actual) => {
 					return { seq: 0, epoch: 'e', rows: [] };
 				}
 				if (!params.query.epoch) throw new client.ApiError('gone', 'Start again.', 410);
-				return { seq: 0, more: false, changes: [] };
+				const { after = 0 } = params.query;
+				const seq = Math.max(after, Math.min(upTo, ...log.map((c) => c.seq).slice(-1), Infinity));
+				const top = Number.isFinite(seq) ? seq : after;
+				return {
+					seq: top,
+					more: false,
+					changes: log.filter((c) => c.seq > after && c.seq <= top)
+				};
 			},
 			POST: async (_: string, { body }: { body: { ops: Op[] } }) => {
 				if (body.ops.length) whole(body.ops);
@@ -145,6 +157,8 @@ beforeEach(async () => {
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
 	answer = () => null;
 	whole = () => {};
+	log = [];
+	upTo = Infinity;
 	a = await open();
 	await a.recoveredDB.texts.clear();
 	await a.wipeLocal();
@@ -246,9 +260,9 @@ describe('an edit refused that another window made', () => {
 		await edit(b, 'note', 's', { title: 'Green hose' });
 		await a.engine.flush();
 		expect(await storedTitle()).toBe('Hose');
-		// It has the whole row with it, the refused title too.
+		// It takes along what it changed, and not the refused title.
 		await edit(b, 'note', 's', { aliases: ['Pipe'] });
-		expect(await storedTitle()).toBe('Green hose');
+		expect(await storedTitle()).toBe('Hose');
 		await b.engine.pull(ws);
 		expect(b.title()).toBe('Hose');
 		await b.engine.unsent();
@@ -387,5 +401,67 @@ describe('a note or a thing on one that is not there for this person', () => {
 		expect(await a.local.rows.get([ws, 'note_field', 'f'])).toBeUndefined();
 		expect(b.title()).toBe('Hose');
 		expect(await a.recovered()).toEqual(['Twenty feet']);
+	});
+});
+
+describe('a window that has not heard yet what is new', () => {
+	// It pulls as it opens, and from then on only when a test says so.
+	beforeEach(() => b.engine.pull(ws));
+	const stored = (id: string) => a.local.rows.get([ws, 'note', id]);
+	/** Someone else changes a note, or it goes from this person's sight. */
+	function tell(id: string, fields: Values | null) {
+		const at = `${Date.now() + 10_000 + log.length}-0000-elsewhere`;
+		const clocks = Object.fromEntries(Object.keys(fields ?? {}).map((k) => [k, at]));
+		const change = { seq: log.length + 1, entity: 'note', id, fields: fields ?? {}, clocks };
+		log.push(fields ? change : { ...change, gone: true });
+	}
+
+	it('changes in a row what it was asked to, and nothing else', async () => {
+		tell('s', { subnotebook_id: 'shed' });
+		tell('p', { deleted_at: '2026-01-01T00:00:00Z' });
+		await a.engine.pull(ws);
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		await b.engine.together(ws, () => {
+			void b.engine.mutate(ws, 'note', 'p', { title: 'White paint' });
+			void b.engine.mutate(ws, 'note', 's', { aliases: ['Pipe'] });
+		});
+		await b.engine.unsent();
+		expect((await stored('s'))?.values).toMatchObject({
+			...{ title: 'Green hose', aliases: ['Pipe'], subnotebook_id: 'shed' }
+		});
+		expect((await stored('p'))?.values).toMatchObject({
+			...{ title: 'White paint', deleted_at: '2026-01-01T00:00:00Z' }
+		});
+	});
+
+	it('brings back nothing that has gone, in whole or in part', async () => {
+		tell('s', null);
+		await a.engine.pull(ws);
+		expect(await stored('s')).toBeUndefined();
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		expect(await stored('s')).toBeUndefined();
+		// It is sent all the same, and the server says what becomes of it.
+		expect((await b.engine.unsent()).map((p) => p.op.fields)).toEqual([{ title: 'Green hose' }]);
+	});
+
+	it('leaves what is written already as it is when it hears of a part of it', async () => {
+		tell('s', { subnotebook_id: 'shed' });
+		tell('s', { subnotebook_id: 'attic' });
+		tell('p', { title: 'White paint' });
+		tell('p', null);
+		await a.engine.pull(ws);
+		upTo = 3;
+		await b.engine.pull(ws);
+		expect(b.engine.replica(ws)!.note('p')?.title).toBe('White paint');
+		expect((await a.local.meta.get(ws))?.seq).toBe(4);
+		expect((await stored('s'))?.values.subnotebook_id).toBe('attic');
+		expect(await stored('p')).toBeUndefined();
+		tell('s', { title: 'Hose again' });
+		upTo = Infinity;
+		await b.engine.pull(ws);
+		expect(await a.local.meta.get(ws)).toMatchObject({ seq: 5 });
+		expect((await stored('s'))?.values).toMatchObject({
+			...{ title: 'Hose again', subnotebook_id: 'attic' }
+		});
 	});
 });
