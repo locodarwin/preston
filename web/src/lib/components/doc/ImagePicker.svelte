@@ -34,12 +34,14 @@
 		picture?: boolean;
 		/**
 		 * Puts the images chosen in the document, in order: each one's address and alt text.
-		 * Closed before they are here, they stay among the note's images and go no further.
+		 * Late, when the dialog was closed before they were here: they go in all the same.
 		 */
-		onpick: (images: { src: string; alt: string }[]) => void;
+		onpick: (images: { src: string; alt: string }[], late?: boolean) => void;
+		/** Nothing more comes: the dialog is closed, and nothing is on its way. */
+		onend?: () => void;
 	}
 
-	let { ws, noteId, open = $bindable(), picture = false, onpick }: Props = $props();
+	let { ws, noteId, open = $bindable(), picture = false, onpick, onend }: Props = $props();
 	const uid = $props.id();
 	let dialog = $state<HTMLDialogElement>();
 	let busy = $state(false);
@@ -62,16 +64,27 @@
 		else if (!open && dialog?.open) dialog.close();
 	});
 
-	/** Counts the closings: what was on its way when the dialog closed is not put in. */
-	let closed = 0;
-	onDestroy(() => closed++);
-	/** Hands on what has come, unless the dialog was closed or went to another note meanwhile. */
+	let closed = false;
+	onDestroy(() => {
+		closed = true;
+		if (!busy) onend?.();
+	});
+	/** Begins waiting for images, and gives what hands them on, or none, once that is over. */
 	function waitFor() {
-		const [was, to] = [closed, noteId];
-		return (images: { id: string; name: string }[]) => {
-			if (closed !== was || noteId !== to || !images.length) return;
-			open = false;
-			onpick(images.map((f) => ({ src: fileUrl(ws, f.id), alt: altOf(f.name) })));
+		busy = true;
+		// Those of now: closed, the next dialog may have others, and the page another note.
+		const [to, give, end] = [noteId, onpick, onend];
+		return (images: { id: string; name: string }[] = []) => {
+			busy = false;
+			// The look of the note there was is not for the one there is now.
+			if (images.length && !(picture && noteId !== to)) {
+				if (!closed) open = false;
+				give(
+					images.map((f) => ({ src: fileUrl(ws, f.id), alt: altOf(f.name) })),
+					closed
+				);
+			}
+			if (closed) end?.();
 		};
 	}
 
@@ -83,9 +96,13 @@
 	/** Uploads the images among `files`, in order, and puts in each one uploaded. */
 	async function put(files: File[]) {
 		if (busy || !files.length) return;
-		busy = true;
-		const hand = waitFor();
-		hand(await uploadImages(ws, noteId, files).finally(() => (busy = false)));
+		const done = waitFor();
+		let images: Awaited<ReturnType<typeof uploadImages>> = [];
+		try {
+			images = await uploadImages(ws, noteId, files);
+		} finally {
+			done(images);
+		}
 	}
 
 	/** A file in Files: its version as it is now, copied into the note's files. */
@@ -100,14 +117,14 @@
 			toasts.error('Adding an image needs a connection.');
 			return;
 		}
-		busy = true;
-		const hand = waitFor();
+		const done = waitFor();
+		let image: { id: string; name: string }[] = [];
 		try {
 			const res = await fetch(versionUrl(ws, v.id));
 			if (!res.ok) throw new Error('That file could not be read.');
 			const file = new File([await res.blob()], f.name, { type: v.mime });
 			const id = await uploadFile(ws, noteId, file);
-			hand([{ id, name: f.name }]);
+			image = [{ id, name: f.name }];
 		} catch (err) {
 			toasts.error(
 				err instanceof TypeError
@@ -117,7 +134,7 @@
 						: 'The image could not be copied.'
 			);
 		} finally {
-			busy = false;
+			done(image);
 		}
 	}
 
@@ -128,17 +145,16 @@
 		e.preventDefault();
 		const url = address.trim();
 		if (busy || !url) return;
-		busy = true;
 		problem = '';
-		const hand = waitFor();
+		const done = waitFor();
+		let image: { id: string; name: string }[] = [];
 		try {
-			const img = await fetchImage(ws, noteId, url);
+			image = [await fetchImage(ws, noteId, url)];
 			address = '';
-			hand([img]);
 		} catch (err) {
 			problem = err instanceof Error ? err.message : 'The image could not be fetched.';
 		} finally {
-			busy = false;
+			done(image);
 		}
 	}
 
@@ -182,7 +198,6 @@
 	class="picker"
 	aria-labelledby="image-picker-title"
 	onclose={() => {
-		closed++;
 		open = false;
 		over = 0;
 		problem = '';

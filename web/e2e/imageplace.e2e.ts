@@ -228,7 +228,7 @@ test('an upload that fails leaves the words, and one that comes too late says so
 	await close();
 });
 
-test('chosen in the dialog: where the caret was when it opened, and Cancel puts nothing in', async ({
+test('chosen in the dialog: where the caret was when it opened, also when it closed meanwhile', async ({
 	browser
 }) => {
 	const { page, there, close } = await open(browser, 'The grey shell on the sand');
@@ -244,15 +244,15 @@ test('chosen in the dialog: where the caret was when it opened, and Cancel puts 
 			buffer: pngBuffer(40, 30)
 		});
 	};
-	await choose('no.png');
+	await choose('early.png');
 	await begun(1);
 	await picker.getByRole('button', { name: 'Cancel' }).click();
 	await expect(picker).toBeHidden();
 	await choose('yes.png');
 	await begun(2);
-	// The first one is here, and leaves the dialog and the text alone.
+	// The first one goes in where it was asked for, and leaves the dialog open now alone.
 	letGo(0);
-	await page.waitForTimeout(500);
+	await are([page, there], ['[early]', 'The grey shell on the sand']);
 	await expect(picker).toBeVisible();
 	// The other writes in the line, and one above it.
 	await type(there, 'grey', 'very ');
@@ -263,8 +263,8 @@ test('chosen in the dialog: where the caret was when it opened, and Cancel puts 
 	await expect(noteText(page)).toContainText('Today:');
 	letGo(1);
 	await expect(picker).toBeHidden();
-	await are([page, there], ['Today:', '[yes]', 'The very grey shell on the sand']);
+	await are([page, there], ['[early]', 'Today:', '[yes]', 'The very grey shell on the sand']);
 	await page.keyboard.type('Oh. ');
-	await are([page, there], ['Today:', '[yes]', 'Oh. The very grey shell on the sand']);
+	await are([page, there], ['[early]', 'Today:', '[yes]', 'Oh. The very grey shell on the sand']);
 	await close();
 });

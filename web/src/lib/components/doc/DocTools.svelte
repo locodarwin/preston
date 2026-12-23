@@ -427,26 +427,21 @@
 		insertLink(title, noteHref({ id }));
 	}
 
-	/** Where the caret was when Insert an image opened: others may write on while it is open. */
-	let place: Place | null = null;
+	/**
+	 * Where the caret was when Insert an image opened: people may write on while it is open,
+	 * and after it closed with an image on its way. Each opening has its own.
+	 */
+	let place = $state.raw<Place>();
 	function pickImage() {
-		place?.stop();
 		place = new Place(editor, editor.state.selection.from, true);
 		picking = true;
 	}
-	$effect(() => {
-		if (!picking) return;
-		return () => {
-			place?.stop();
-			place = null;
-		};
-	});
 	/** Puts the images chosen in there, each with a line after it, the caret on the last. */
-	function insertImages(images: NewImage[]) {
-		if (!place) return;
-		editor.commands.focus();
-		putImages(place, images);
-	}
+	const insertImages = (at: Place) => (images: NewImage[], late?: boolean) => {
+		// Late, the person is somewhere else by now.
+		if (!late) at.editor.commands.focus();
+		putImages(at, images);
+	};
 	let pickingDrawing = $state(false);
 	async function insertDrawing(starter: DrawingStarter) {
 		const me = session.user?.id ?? '';
@@ -1402,8 +1397,15 @@
 	<span class="visually-hidden" role="status">{said}</span>
 {/if}
 
-{#if picking}
-	<ImagePicker {ws} {noteId} bind:open={picking} onpick={insertImages} />
+{#if picking && place}
+	{@const at = place}
+	<ImagePicker
+		{ws}
+		{noteId}
+		bind:open={picking}
+		onpick={insertImages(at)}
+		onend={() => at.stop()}
+	/>
 {/if}
 {#if pickingDiagram}
 	<DiagramPicker bind:open={pickingDiagram} onpick={insertStarter} />

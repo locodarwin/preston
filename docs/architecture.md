@@ -253,7 +253,7 @@ When nobody else has taken away, moved or written in what a step changed, the st
 
 ### Pictures on their way
 
-A picture goes in the text when its upload ends, where it was asked for: where the caret was at the paste or when Insert an image opened, or where it was dropped. `docs/place.ts` keeps that place while everybody writes on. It goes by the letter before it in the Yjs document, since the editor is handed whole lines anew when somebody else writes in them. Several asked for at one place go in in that order, whichever is here first. A picture that comes when the note is closed stays among the note's images, and the person is told. Closing the dialog while it works puts nothing in the text.
+A picture goes in the text when its upload ends, where it was asked for: where the caret was at the paste or when Insert an image opened, or where it was dropped. `docs/place.ts` keeps that place while everybody writes on. It goes by the letter before it in the Yjs document, since the editor is handed whole lines anew when somebody else writes in them. Several asked for at one place go in in that order, whichever is here first. A picture that comes when the note is closed stays among the note's images, and the person is told. Closing the dialog doesn't stop one on its way: each opening keeps its own place until nothing more can come.
 
 ## History
 
