@@ -58,10 +58,10 @@ func TestRenamingKeepsLinksCurrent(t *testing.T) {
 			op("page", note, hlcAt(now, "a"), newPage(project, nil, "The shop")),
 		)
 		// Two pages link to the plan; one link is worded on purpose.
-		page := edit(t, 70, "See [Paint plan]("+href+") and [the colors]("+href+").")
+		first := edit(t, 70, "See [Paint plan]("+href+") and [the colors]("+href+").")
 		body := edit(t, 71, "From [Paint plan]("+href+").")
 		w.push("owner",
-			op("page_update", uuid.NewString(), hlcAt(now, "a"), pageRow(main, page)),
+			op("page_update", uuid.NewString(), hlcAt(now, "a"), pageRow(main, first)),
 			op("page_update", uuid.NewString(), hlcAt(now, "a"), pageRow(note, body)),
 		)
 		later := now.Add(time.Second)

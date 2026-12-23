@@ -19,13 +19,13 @@ function documentOf(update: Uint8Array | null): Y.Doc {
 	return doc;
 }
 
-/** The words of ours that the rows since a note was made took away. */
-export function lostSince(note: Written, rows: DocRow[]): Dropped[] {
-	const seen = new Set(note.rows);
+/** The words of ours that the rows since a record was made took away. */
+export function lostSince(record: Written, rows: DocRow[]): Dropped[] {
+	const seen = new Set(record.rows);
 	const update = merged(rows.filter((r) => !seen.has(r.id)));
 	if (!update) return [];
-	const doc = documentOf(note.state);
-	const ours = new Set(note.clients);
+	const doc = documentOf(record.state);
+	const ours = new Set(record.clients);
 	const lost = receive(doc, update, null).filter((d) => ours.has(d.client));
 	doc.destroy();
 	return lost;
@@ -44,20 +44,20 @@ export function wordsUnheard(rows: DocRow[], ours: ReadonlySet<string>): Dropped
 	return added;
 }
 
-/** What a note is made from: a page's document. */
-export interface Noted {
+/** What a record is made from: a page's document. */
+export interface Recorded {
 	readonly id: string;
 	readonly ydoc: Y.Doc;
 	readonly applied: ReadonlySet<string>;
 	readonly clients: ReadonlySet<number>;
 }
 
-/** Whether a note would not say of everything typed here that it was: the app may close at any moment. */
-export const lacksWriter = (note: Written | undefined, clients: ReadonlySet<number>) =>
-	!note || [...clients].some((c) => !note.clients.includes(c));
+/** Whether a record would not say of everything typed here that it was: the app may close at any moment. */
+export const lacksWriter = (record: Written | undefined, clients: ReadonlySet<number>) =>
+	!record || [...clients].some((c) => !record.clients.includes(c));
 
-/** Notes a document as it is now. */
-export function noteOf(ws: string, doc: Noted, before?: Written): Written {
+/** Records a document as it is now. */
+export function recordOf(ws: string, doc: Recorded, before?: Written): Written {
 	const clients = new Set([...(before?.clients ?? []), ...doc.clients]);
 	return {
 		ws,
@@ -72,21 +72,21 @@ export function noteOf(ws: string, doc: Noted, before?: Written): Written {
 // Without storage there is nothing to find lost words by, and everything else
 // goes on: each of these says so and no more.
 
-export async function keepWritten(notes: Written[]) {
-	if (!notes.length) return;
+export async function keepWritten(records: Written[]) {
+	if (!records.length) return;
 	try {
 		await local.transaction('rw', local.written, async () => {
-			const had = await local.written.bulkGet(notes.map((n) => [n.ws, n.page]));
+			const had = await local.written.bulkGet(records.map((n) => [n.ws, n.page]));
 			// Another tab may have typed there too, and those words are as much this device's.
 			await local.written.bulkPut(
-				notes.map((n, i) => ({
+				records.map((n, i) => ({
 					...n,
 					clients: [...new Set([...(had[i]?.clients ?? []), ...n.clients])]
 				}))
 			);
 		});
 	} catch (err) {
-		console.warn('Preston: a note of what was written here could not be kept:', err);
+		console.warn('Preston: a record of what was written here could not be kept:', err);
 	}
 }
 
@@ -94,8 +94,8 @@ export async function forgetWritten(ws: string, pages: string[]) {
 	try {
 		await local.written.bulkDelete(pages.map((p) => [ws, p] as [string, string]));
 	} catch (err) {
-		console.warn('Preston: a note of what was written here could not be deleted:', err);
+		console.warn('Preston: a record of what was written here could not be deleted:', err);
 	}
 }
 
-export const isOld = (note: Written, now = Date.now()) => now - note.at > REMEMBERED;
+export const isOld = (record: Written, now = Date.now()) => now - record.at > REMEMBERED;

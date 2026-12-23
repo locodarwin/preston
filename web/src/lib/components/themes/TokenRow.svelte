@@ -2,7 +2,6 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Button from '../Button.svelte';
-	import Checkbox from '../Checkbox.svelte';
 	import type { Background, Failure } from '../../theme/contrast';
 	import { colorCss } from '../../theme/css';
 	import { EASES, FONTS, type ShadowLayer, type ThemeValue } from '../../theme/document';
@@ -152,8 +151,6 @@
 				text: hex,
 				said: `lightness ${round(shown.lch[0], 2)}, chroma ${round(shown.lch[1], 3)}, hue ${Math.round(shown.lch[2])}${meta.alpha && shown.alpha < 1 ? `, opacity ${Math.round(shown.alpha * 100)} percent` : ''}`
 			};
-		if (numeric && meta.name === 'celebrate')
-			return current === 1 ? { text: 'On', said: 'on' } : { text: 'Off', said: 'off' };
 		if (numeric) {
 			const t = `${round(current, 3)}${unit ? ` ${unit}` : ''}`;
 			return { text: t, said: t };
@@ -269,12 +266,6 @@
 					<p class="locked">{locked}</p>
 				{:else if meta.type === 'color'}
 					<ColorField {meta} {value} resolved={color} {onchange} />
-				{:else if numeric && meta.name === 'celebrate'}
-					<Checkbox
-						label="Confetti when a subnotebook is finished"
-						checked={current === 1}
-						onchange={(on) => number(on ? 1 : 0, true)}
-					/>
 				{:else if numeric}
 					{#if refs.length}
 						<label class="inline">

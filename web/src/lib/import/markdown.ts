@@ -143,11 +143,11 @@ export async function importMarkdownPages(
 		});
 		if (d.read?.notes.size) {
 			blocks.push(rule());
-			for (const [n, note] of d.read.notes)
+			for (const [n, body] of d.read.notes)
 				blocks.push(
 					...numbered(
 						n,
-						note.map((b) => t.settle(b, d.path, link))
+						body.map((b) => t.settle(b, d.path, link))
 					)
 				);
 			t.notices.add(

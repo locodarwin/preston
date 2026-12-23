@@ -20,7 +20,7 @@ import {
 	SAID,
 	SAYS
 } from './testRows';
-import { lostSince, noteOf, wordsUnheard } from './written';
+import { lostSince, recordOf, wordsUnheard } from './written';
 
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}));
 afterEach(() => vi.restoreAllMocks());
@@ -155,20 +155,20 @@ describe('words that were left out of sight', () => {
 	});
 
 	it('are not said to be lost, when they show or later', () => {
-		// The note that the app from before made, with them hidden, and one made now.
+		// The record that the app from before made, with them hidden, and one made now.
 		const hidden = stuck(rows);
 		const applied = new Set(rows.map((r) => r.id));
-		const old = noteOf('w', { id: 's', ydoc: hidden, applied, clients: new Set(ours) });
-		const now = noteOf('w', { id: 's', ydoc: open(rows).ydoc, applied, clients: new Set(ours) });
+		const old = recordOf('w', { id: 's', ydoc: hidden, applied, clients: new Set(ours) });
+		const now = recordOf('w', { id: 's', ydoc: open(rows).ydoc, applied, clients: new Set(ours) });
 		const more = change('m', (d) => textIn(d).insert(SAYS.length, ' Nobody saw it.'));
-		for (const note of [old, now]) {
-			expect(lostSince(note, rows)).toEqual([]);
-			expect(lostSince(note, [...rows, more])).toEqual([]);
+		for (const record of [old, now]) {
+			expect(lostSince(record, rows)).toEqual([]);
+			expect(lostSince(record, [...rows, more])).toEqual([]);
 		}
-		// Nor by a note made when a row had not come.
+		// Nor by a record made when a row had not come.
 		for (const r of rows) {
 			const some = rows.filter((x) => x !== r);
-			const then = noteOf('w', {
+			const then = recordOf('w', {
 				id: 's',
 				ydoc: open(some).ydoc,
 				applied: new Set(some.map((x) => x.id)),
@@ -182,17 +182,17 @@ describe('words that were left out of sight', () => {
 	it('are said to be lost, once and whole, when their paragraph is then deleted', () => {
 		const gone = without();
 		const applied = new Set(rows.map((r) => r.id));
-		const note = (ydoc: Y.Doc, of = applied) =>
-			noteOf('w', { id: 's', ydoc, applied: of, clients: new Set(ours) });
+		const record = (ydoc: Y.Doc, of = applied) =>
+			recordOf('w', { id: 's', ydoc, applied: of, clients: new Set(ours) });
 		// What they deleted they had seen, so their row names it, and it is not lost.
-		expect(lostSince(note(stuck(rows)), [...rows, gone])).toEqual([]);
+		expect(lostSince(record(stuck(rows)), [...rows, gone])).toEqual([]);
 		// Someone deleted the paragraph as an app from before showed it to them.
 		const seen = stuck(rows);
 		const had = Y.encodeStateVector(seen);
 		seen.getXmlFragment(FRAGMENT).delete(0, 1);
 		const cut = Buffer.from(Y.diffUpdate(Y.encodeStateAsUpdate(seen), had)).toString('base64');
 		const blind: DocRow = { id: 'blind', data: cut };
-		const lost = lostSince(note(stuck(rows)), [...rows, blind]);
+		const lost = lostSince(record(stuck(rows)), [...rows, blind]);
 		const words = lost.map((d) => d.text).join('');
 		for (const word of ['very', 'grey', 'fishing']) expect(words, words).toContain(word);
 		expect(words.match(/grey/g)).toHaveLength(1);
@@ -200,7 +200,7 @@ describe('words that were left out of sight', () => {
 		const live = open(rows);
 		expect(live.receive([blind]).map((d) => d.key)).toEqual(lost.map((d) => d.key));
 		// And with that seen, there is nothing more to say.
-		const after = note(live.ydoc, new Set([...applied, 'blind']));
+		const after = record(live.ydoc, new Set([...applied, 'blind']));
 		expect(lostSince(after, [...rows, blind])).toEqual([]);
 		expect(receive(live.ydoc, fromBase64(cut), null)).toEqual([]);
 	});

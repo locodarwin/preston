@@ -205,7 +205,6 @@ var themeTokens = map[string]themeToken{
 	"dur-view":                {typ: tokMs, min: 0, max: 2000},
 	"ease":                    {typ: tokEase},
 	"ease-spring":             {typ: tokEase, rank: 1},
-	"celebrate":               {typ: tokNumber, min: 0, max: 1},
 }
 
 // renamedTokens maps a token's old name to its new one, so a theme saved

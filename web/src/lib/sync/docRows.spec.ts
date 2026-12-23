@@ -15,7 +15,7 @@ import { FROM_ROWS } from './docs';
 import { FRAGMENT } from './liveBody';
 import { receive, wordsAdded } from './lost';
 import { ADA, BEN, crossedRows, edit, history, OpenPage, SAID, SAYS } from './testRows';
-import { lostSince, noteOf, wordsUnheard } from './written';
+import { lostSince, recordOf, wordsUnheard } from './written';
 
 const HERE = 7777;
 
@@ -202,13 +202,13 @@ function compare(seed: number, again = false) {
 	});
 	held('undone');
 	both('sent after', (d) => d.take('b'));
-	// What is found lost next time, from the note made of it.
+	// What is found lost next time, from the record made of it.
 	both('noted and held against its rows', (d) => {
-		const note = { ...noteOf('w', d), at: 0 };
+		const record = { ...recordOf('w', d), at: 0 };
 		const went = rows.filter((x) => !first.includes(x));
-		note.rows = note.rows.filter((id) => !went.some((x) => x.id === id));
+		record.rows = record.rows.filter((id) => !went.some((x) => x.id === id));
 		try {
-			return [lostSince(note, rows), wordsUnheard(rows, ours)];
+			return [lostSince(record, rows), wordsUnheard(rows, ours)];
 		} catch (err) {
 			return String(err);
 		}
@@ -267,7 +267,7 @@ describe('the rows of a document, put in at once', () => {
 		// Ada types three times, and the second has not come. Ben has a line of his own,
 		// and then types in what she typed first. His words wait for his line and for
 		// hers. When his comes, Yjs looks at all that waits, and since her third is there
-		// it notes only that something just before that is missing. Then her first comes,
+		// it records only that something just before that is missing. Then her first comes,
 		// and nobody looks again.
 		const [ada, ben] = [new Y.Doc(), new Y.Doc()];
 		[ada.clientID, ben.clientID] = [1, 2];

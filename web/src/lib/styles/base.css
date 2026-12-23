@@ -311,18 +311,3 @@ a {
 		font-size: max(16px, 1em) !important;
 	}
 }
-
-/* Playful's confetti when a project is finished (confetti.ts). */
-.confetti {
-	position: fixed;
-	top: 40%;
-	left: 50%;
-	z-index: 200;
-	pointer-events: none;
-}
-.confetti span {
-	position: absolute;
-	width: 8px;
-	height: 12px;
-	border-radius: 2px;
-}

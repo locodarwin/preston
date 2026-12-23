@@ -98,7 +98,7 @@ export class Texts {
 		if (list.length > MAX_FILES) throw new ImportError('That is more files than an import takes.');
 		const docs: Doc[] = [];
 		let size = 0;
-		let note = 1;
+		let number = 1;
 		for (const [i, f] of list.entries()) {
 			await pace.step(i / list.length);
 			const bytes = await f.read(MAX_TEXT);
@@ -120,8 +120,8 @@ export class Texts {
 			}
 			const front = readFrontMatter(source);
 			const own = pace.part(i / list.length, (i + 1) / list.length);
-			const read = await readMarkdown(front.body, f.path, this.notices, own, note);
-			if (!afresh) note += read.notes.size;
+			const read = await readMarkdown(front.body, f.path, this.notices, own, number);
+			if (!afresh) number += read.notes.size;
 			docs.push({ path: f.path, front, read, lines: [] });
 		}
 		return docs;

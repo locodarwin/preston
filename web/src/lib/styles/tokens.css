@@ -131,8 +131,6 @@
 	/* How far things move, as a multiplier: keyframes and transforms scale
 	   their distances by it, so with reduced motion (0) they only fade. */
 	--motion: 1;
-	/* Confetti when a project is finished (confetti.ts): 1 on, 0 off. */
-	--celebrate: 0;
 
 	/* Phones: the smallest comfortable thing to tap, and the tab bar's
 	   height (without the safe area under it). */
@@ -225,7 +223,6 @@
 	/* A spring: overshoots slightly, then settles. */
 	--ease-spring: linear(0, 0.18 6%, 0.6 18%, 0.98 32%, 1.08 42%, 1.06 52%, 1.01 66%, 0.995 80%, 1);
 	--palette-c: 0.19;
-	--celebrate: 1;
 }
 [data-theme='contrast'] {
 	--neutral-chroma: 0;

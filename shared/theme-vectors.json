@@ -240,7 +240,7 @@
 		},
 		{
 			"name": "bounds are inclusive",
-			"raw": "{\"preston\":\"theme\",\"version\":1,\"id\":\"5d0c6b8e-2f4a-4c1e-9b7d-3a2f1e0c9d8b\",\"name\":\"Night shift\",\"base\":\"calm\",\"tokens\":{\"radius-md\":{\"px\":32},\"hue-blue\":{\"hue\":360},\"celebrate\":{\"n\":0}},\"light\":{\"surface-0\":{\"oklch\":[1,0.4,0]}}}",
+			"raw": "{\"preston\":\"theme\",\"version\":1,\"id\":\"5d0c6b8e-2f4a-4c1e-9b7d-3a2f1e0c9d8b\",\"name\":\"Night shift\",\"base\":\"calm\",\"tokens\":{\"radius-md\":{\"px\":32},\"hue-blue\":{\"hue\":360},\"dense-factor\":{\"n\":0.5}},\"light\":{\"surface-0\":{\"oklch\":[1,0.4,0]}}}",
 			"normalized": {
 				"preston": "theme",
 				"version": 1,
@@ -256,8 +256,8 @@
 					"hue-blue": {
 						"hue": 360
 					},
-					"celebrate": {
-						"n": 0
+					"dense-factor": {
+						"n": 0.5
 					}
 				},
 				"light": {

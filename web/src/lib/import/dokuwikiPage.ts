@@ -181,7 +181,7 @@ class Page {
 			blocks = blocks.slice(1);
 		if (this.notes.length) {
 			blocks.push(rule());
-			this.notes.forEach((note, i) => blocks.push(...numbered(i + 1, note)));
+			this.notes.forEach((body, i) => blocks.push(...numbered(i + 1, body)));
 			this.note('changed', 'Footnotes were moved to the end of the note.', this.notes.length);
 		}
 		this.count('left-out', 'DokuWiki settings were left out', this.macros);
@@ -763,9 +763,9 @@ class Page {
 	private footnote(body: string): JSONContent[] {
 		const n = this.notes.length + 1;
 		// Its place is held first: a note may have notes of its own.
-		const note: JSONContent[] = [];
-		this.notes.push(note);
-		note.push(...(body.includes('\n') ? this.blocks(body) : flowToBlocks(this.inline(body))));
+		const held: JSONContent[] = [];
+		this.notes.push(held);
+		held.push(...(body.includes('\n') ? this.blocks(body) : flowToBlocks(this.inline(body))));
 		return [text(`[${n}]`)];
 	}
 

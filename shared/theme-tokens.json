@@ -204,7 +204,6 @@
 		{ "name": "dur-panel", "group": "motion", "type": "ms", "perScheme": false, "rank": 0, "label": "Panels", "used": "Panels and sheets", "min": 0, "max": 1500, "step": 10 },
 		{ "name": "dur-view", "group": "motion", "type": "ms", "perScheme": false, "rank": 0, "label": "Page changes", "used": "Moving between pages and views", "min": 0, "max": 2000, "step": 10 },
 		{ "name": "ease", "group": "motion", "type": "ease", "perScheme": false, "rank": 0, "label": "Curve", "used": "How every movement speeds up and settles" },
-		{ "name": "ease-spring", "group": "motion", "type": "ease", "perScheme": false, "rank": 1, "label": "Spring curve", "used": "Presses and checks that bounce", "default": { "ref": "ease" } },
-		{ "name": "celebrate", "group": "motion", "type": "number", "perScheme": false, "rank": 0, "label": "Confetti", "used": "Confetti when a project is finished (0 off, 1 on)", "min": 0, "max": 1, "step": 1 }
+		{ "name": "ease-spring", "group": "motion", "type": "ease", "perScheme": false, "rank": 1, "label": "Spring curve", "used": "Presses and checks that bounce", "default": { "ref": "ease" } }
 	]
 }
