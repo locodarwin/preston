@@ -158,6 +158,8 @@ export interface Op {
 	fields: Values;
 	/** A row of a document that puts back what a text said before, and is no typing. */
 	restore?: true;
+	/** Puts a note in the trash only if the server finds nothing in it. */
+	ifBlank?: true;
 }
 
 export interface OpResult {

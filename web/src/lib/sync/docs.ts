@@ -12,18 +12,16 @@ import {
 	removeAwarenessStates
 } from 'y-protocols/awareness';
 import { uuid } from '../uuid';
+import { isUnmade, makeNote, saysNothing } from './blankNotes';
 import { engine } from './engine.svelte';
 import { keepTyping } from '../recovered/keep';
 import { docRows, fromBase64, merged, putIn, toBase64, type DocRow } from './docRows';
-import { docKey, FRAGMENT } from './liveBody';
+import { docKey, FRAGMENT, SEND_EVERY } from './liveBody';
 import { receive, type Dropped } from './lost';
 import type { Row } from './replica.svelte';
 
-export { editable, FRAGMENT } from './liveBody';
+export { editable, FRAGMENT, SEND_EVERY } from './liveBody';
 export { fromBase64, toBase64 } from './docRows';
-
-/** How long typing gathers before it is sent, in milliseconds. */
-export const SEND_EVERY = 500;
 
 /** Marks updates that came from rows, so they are not sent back. */
 export const FROM_ROWS = Symbol('rows');
@@ -112,11 +110,24 @@ export class LiveDoc {
 		}
 	}
 
-	/** Sends what has been typed since the last row, as one row. */
+	/** Puts in what a person wrote here without the editor (plainDoc.ts), as typing. */
+	write(data: string) {
+		Y.applyUpdate(this.ydoc, fromBase64(data));
+	}
+
+	/**
+	 * Sends what has been typed since the last row, as one row. A note that isn't
+	 * made yet is made first, once its text says something: until then all of it
+	 * stays here.
+	 */
 	async flush() {
 		clearTimeout(this.#timer);
 		this.#timer = undefined;
 		if (!this.#pending.length) return;
+		if (isUnmade(this.id)) {
+			if (saysNothing(this.ydoc)) return;
+			makeNote(this.id);
+		}
 		const update = this.#pending.length === 1 ? this.#pending[0] : Y.mergeUpdates(this.#pending);
 		this.#pending = [];
 		const id = uuid();

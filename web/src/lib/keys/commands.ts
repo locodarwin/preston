@@ -51,7 +51,7 @@ export const COMMANDS = [
 		name: 'Quick note',
 		scope: 'anywhere',
 		keys: ['n'],
-		help: 'Makes a note in Unfiled and opens it. File it in a subnotebook later, or leave it.'
+		help: 'Opens a small window to write a note in, wherever you are. It goes in Unfiled unless you pick a subnotebook.'
 	},
 	{ id: 'subnotebook.new', name: 'New subnotebook', scope: 'anywhere', keys: [] },
 	{ id: 'help', name: 'Show keyboard shortcuts', scope: 'anywhere', keys: ['?', 'Mod+/'] },

@@ -1,6 +1,9 @@
 // The rows of a live document, a note's: Yjs updates as text.
 import * as Y from 'yjs';
+import { fromBase64 } from './base64';
 import type { Row } from './replica.svelte';
+
+export { fromBase64, toBase64 } from './base64';
 
 /** A row of a document: its ID and its update as it is stored. */
 export interface DocRow {
@@ -10,20 +13,6 @@ export interface DocRow {
 
 export const docRows = (rows: Pick<Row, 'id' | 'values'>[]): DocRow[] =>
 	rows.map((r) => ({ id: r.id, data: typeof r.values.data === 'string' ? r.values.data : '' }));
-
-export function toBase64(bytes: Uint8Array): string {
-	let s = '';
-	for (let i = 0; i < bytes.length; i += 0x8000)
-		s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-	return btoa(s);
-}
-
-export function fromBase64(text: string): Uint8Array {
-	const s = atob(text);
-	const out = new Uint8Array(s.length);
-	for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-	return out;
-}
 
 /** The updates of these rows as one, or null when there are none to read. */
 export function merged(rows: DocRow[]): Uint8Array | null {

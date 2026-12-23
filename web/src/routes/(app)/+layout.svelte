@@ -23,6 +23,7 @@
 	import NotebookSwitcher from '#lib/components/NotebookSwitcher.svelte';
 	import SubnotebookNav from '#lib/components/SubnotebookNav.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
+	import QuickNote from '#lib/components/notes/QuickNote.svelte';
 	import Splitter from '#lib/components/Splitter.svelte';
 	import { layout, SIDEBAR } from '#lib/layout.svelte.js';
 	import { arrive } from '#lib/motion.js';
@@ -34,7 +35,7 @@
 	import { notesGone } from '#lib/notesGone.js';
 	import { followElsewhere, notePlace } from '#lib/places.svelte.js';
 	import { preferences } from '#lib/preferences.svelte.js';
-	import { quickNote } from '#lib/quickNote.js';
+	import { quickNote, quickNotes } from '#lib/quickNote.svelte.js';
 	import { session } from '#lib/session.svelte.js';
 	import { keepLinksInWindow } from '#lib/desktop.js';
 	import { leave } from '#lib/leave.js';
@@ -245,6 +246,14 @@
 </script>
 
 <svelte:window onkeydown={keys} />
+<!-- Before the palette, which may open over it: it closes first. -->
+{#each quickNotes.list as session, i (session.id)}
+	<QuickNote
+		{session}
+		open={ui.overlay === 'quick' && i === quickNotes.list.length - 1}
+		onover={() => quickNotes.drop(session)}
+	/>
+{/each}
 {#if CommandPalette}<CommandPalette />{/if}
 
 <!-- The first stop for Tab: past the sidebar, straight to the page. -->
@@ -290,7 +299,7 @@
 				type="button"
 				title={collapsed ? 'Quick note' : undefined}
 				aria-keyshortcuts={keymap.aria('note.quick')}
-				onclick={() => void quickNote()}
+				onclick={quickNote}
 			>
 				<Plus size={16} /><span class="name">Quick note</span>
 				{#if keymap.label('note.quick') && !collapsed}<kbd aria-hidden="true"
@@ -442,8 +451,8 @@
 		{@render children()}
 	</main>
 
-	{#if contextMenu.open}
-		<!-- Right-click menus: drawn the first time one opens. -->
+	{#if contextMenu.open && ui.overlay !== 'quick'}
+		<!-- Right-click menus: drawn the first time one opens. The Quick note draws its own. -->
 		{#await import('#lib/components/ContextMenu.svelte') then { default: ContextMenu }}
 			<ContextMenu open={contextMenu.open} />
 		{/await}

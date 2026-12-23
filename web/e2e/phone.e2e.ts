@@ -115,6 +115,9 @@ test('notes are added and deleted from the list, and a quick note from the tab b
 	await expect(row(page, 'Storm repairs')).toBeVisible();
 
 	await page.locator('nav.tabs').getByRole('button', { name: 'Quick note' }).tap();
+	const quick = page.getByRole('dialog', { name: 'Quick note' });
+	await expect(quick.getByRole('textbox', { name: 'Note', exact: true })).toBeFocused();
+	await quick.getByRole('button', { name: 'Open in full' }).tap();
 	await expect(page).toHaveURL(/\/unfiled\?.*note=/);
 	await expect(noteText(page)).toBeVisible();
 	await context.close();

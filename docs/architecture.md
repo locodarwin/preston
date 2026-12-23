@@ -11,7 +11,7 @@ Preston is one Go program with the web app inside it. The web app keeps a copy o
 | Subnotebook | `subnotebook`: what notes and files are filed in |
 | Note | `note`: a live document with notes under it |
 | Unfiled | the notes whose `subnotebook_id` is null: each person has their own in each notebook |
-| Quick note | nothing of its own: it makes an ordinary note |
+| Quick note | nothing of its own: it makes an ordinary note, at the first letter |
 | Template (Meeting, Recipe) | `note_template`: what a new note can start from |
 | Field on a note (Date, Serves) | `note_field` |
 | Dictionary | `dictionary_word`: a word the spell checker accepts |
@@ -210,6 +210,12 @@ What was deleted stays 30 days. Some of it stays longer (`heldInTrash` in `synce
 - A subnotebook stays for 30 days after the last write to anything in it.
 
 The trash shows a person what they can see: what is in the subnotebooks they are in, and in their own Unfiled.
+
+## Quick notes
+
+The Quick note's window writes in the note's own live document (`components/notes/QuickNote.svelte`, `quickSession.svelte.ts`). The note has its ID from the start and is made when there is something in it: a letter, a title, a picture (`sync/blankNotes.ts`). Until the editor has loaded, a plain field stands in for it, and what is typed there becomes Yjs updates without Yjs (`sync/plainDoc.ts`). The editor then takes them in and goes on as the same person, with the cursor where it was.
+
+One that is emptied again is deleted with an op that says `ifBlank`. The server may have had words, a picture or a note under it from elsewhere, so it looks again (`syncer/blank.go`): a note with anything in it is kept and the device is told, and a blank one goes with its history. The trash leaves out notes with nothing in them, now or in their history. If something is written in one after it went, on a device that had not heard, it comes back.
 
 ## Live documents
 

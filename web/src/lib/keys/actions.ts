@@ -3,7 +3,7 @@
 // are run by the list's own handler.
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { quickNote } from '../quickNote';
+import { quickNote } from '../quickNote.svelte';
 import { canOrganize } from '../roles';
 import { session } from '../session.svelte';
 import { engine } from '../sync/engine.svelte';

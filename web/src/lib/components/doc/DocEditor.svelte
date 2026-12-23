@@ -15,6 +15,7 @@
 	import { session } from '../../session.svelte';
 	import type { CommentPins } from '../../docs/commentPins.svelte';
 	import type { DocPresence, LiveDoc } from '../../sync/docs';
+	import { saysNothing } from '../../sync/blankNotes';
 	import { docKey, editable, FRAGMENT } from '../../sync/liveBody';
 	import { arriving } from '../../docs/arriving.svelte';
 	import { openText } from '../../sync/openTexts';
@@ -22,6 +23,7 @@
 	import { resetsOf } from '../../sync/docResets.svelte';
 	import { PALETTE } from '../../theme/palette';
 	import Avatar from '../Avatar.svelte';
+	import type { TextPlace } from '../notes/fresh.svelte';
 	import type { MarkdownCopy } from '../../docs/markdownCopy';
 	import type { DocToolsApi, ToolbarParts } from '../../docs/toolbar';
 	import type { NoteSpelling } from './spelling';
@@ -51,6 +53,10 @@
 		locked?: boolean;
 		/** Whether a comment can be begun on its words; as `locked` has it, when left out. */
 		commentable?: boolean;
+		/** Hears that the document has drawn and takes what is typed. */
+		onready?: () => void;
+		/** Hears Escape in the text, once no menu, list or bar there is open to take it. */
+		onescape?: () => void;
 	}
 
 	let {
@@ -67,7 +73,9 @@
 		// eslint-disable-next-line no-useless-assignment -- read by the note, through bind:empty
 		empty = $bindable(false),
 		locked = false,
-		commentable = !locked
+		commentable = !locked,
+		onready,
+		onescape
 	}: Props = $props();
 
 	/** Fills an empty document with Markdown, as an edit; false if it holds anything. */
@@ -85,6 +93,55 @@
 	// Whoever reads the rows, or asks the server about them, has what was typed saved
 	// first, and so does whoever closes the note.
 	$effect(() => openText({ save: () => void flush() }));
+
+	/** Takes in the rows made since the editor last looked, now rather than in a moment. */
+	export function catchUp() {
+		doc?.sync(rows);
+	}
+
+	/**
+	 * Goes on from what this person typed in the note before this editor was there:
+	 * the Yjs client it was typed as, and what of it is in no row yet.
+	 */
+	export function adopt(client: number, left: string | null) {
+		doc?.clients.add(client);
+		if (left) doc?.write(left);
+	}
+
+	/** Whether there is no word and nothing else in the document; null until it has drawn. */
+	export function isBlank(): boolean | null {
+		return doc ? saysNothing(doc.ydoc) : null;
+	}
+
+	/** Where the cursor is, as a position in the document. */
+	export function cursorAt(): number | null {
+		return editor && !editor.isDestroyed ? editor.state.selection.head : null;
+	}
+
+	/**
+	 * Puts the cursor in the text: at a position, or with one or two places in its
+	 * paragraphs, counted from the first, at the letters there.
+	 */
+	export function focusAt(at: number | TextPlace[]) {
+		const ed = editor;
+		if (!ed || ed.isDestroyed) return;
+		const { doc, tr } = ed.state;
+		const positions =
+			typeof at === 'number'
+				? [at]
+				: at.map(({ line, letter }) => {
+						let pos = 1;
+						const last = Math.min(line, doc.childCount - 1);
+						for (let i = 0; i < last; i++) pos += doc.child(i).nodeSize;
+						return pos + Math.min(letter, doc.child(last).content.size);
+					});
+		const [anchor, head = anchor] = positions.map((p) =>
+			doc.resolve(Math.max(0, Math.min(p, doc.content.size)))
+		);
+		ed.view.dispatch(tr.setSelection(textSelection!.between(anchor, head)).scrollIntoView());
+		ed.view.focus();
+	}
+	let textSelection: typeof import('@tiptap/pm/state').TextSelection | undefined;
 
 	/** The document as it stands, as Markdown; null until it has drawn. */
 	export function currentMarkdown(): string | null {
@@ -277,11 +334,12 @@
 			import('../../docs/markdownCopy'),
 			import('../../docs/readCursor'),
 			import('../../sync/lostInNotes.svelte'),
+			import('@tiptap/pm/state'),
 			note && !readOnly ? import('./DocToolbar.svelte') : null,
 			readOnly ? null : import('./spelling')
 		]).then(
 			([
-				{ Editor },
+				{ Editor, Extension },
 				{ docExtensions },
 				{ Placeholder },
 				{ Markdown },
@@ -299,12 +357,14 @@
 				{ MarkdownCopy, placeIn },
 				{ FreshCursor },
 				{ watchNote },
+				{ TextSelection },
 				toolbarModule,
 				spellingModule
 			]) => {
 				if (destroyed) return;
 				stacks = FONT_STACKS;
 				noteScale = NOTE_SCALE;
+				textSelection = TextSelection;
 				d = doc = readOnly ? new LiveDoc(ws, id, async () => {}) : new LiveDoc(ws, id);
 				d.sync(untrack(() => rows));
 				if (!readOnly) unwatch = watchNote(ws, d);
@@ -347,6 +407,16 @@
 						Markdown,
 						...(p ? [Placeholder.configure({ placeholder })] : []),
 						...(speller ? [speller.extension()] : []),
+						// After all that Escape closes in the text itself.
+						...(untrack(() => onescape)
+							? [
+									Extension.create({
+										name: 'escape',
+										priority: 1,
+										addKeyboardShortcuts: () => ({ Escape: () => (onescape?.(), true) })
+									})
+								]
+							: []),
 						Collaboration.configure({
 							document: d.ydoc,
 							field: FRAGMENT,
@@ -439,6 +509,7 @@
 						};
 					held.reveal = (id) => revealMark(ed.view, id);
 				}
+				untrack(() => onready?.());
 			}
 		);
 		return () => {

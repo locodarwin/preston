@@ -110,7 +110,7 @@ var inTrash = []string{"subnotebook", "note_template", "note", "folder", "file"}
 
 // Trash returns the deleted rows of those entities that the user may see and
 // Purge has not yet removed, the one the server took last first, each with the time the server took it
-// (TrashedAt). Restoring one is an ordinary op setting deleted_at back to
+// (TrashedAt), but for notes that never said anything. Restoring one is an ordinary op setting deleted_at back to
 // null.
 func (s *Service) Trash(ctx context.Context, userID, notebookID string) ([]Row, error) {
 	v, err := s.viewer(ctx, s.st, userID, notebookID)
@@ -136,6 +136,13 @@ func (s *Service) Trash(ctx context.Context, userID, notebookID string) ([]Row, 
 		}
 		for _, r := range rows {
 			if v.sees(scopes[r.id]) {
+				if e.name == "note" {
+					if nothing, err := leftNothing(ctx, d, d.Dialect, r.row); err != nil {
+						return nil, err
+					} else if nothing {
+						continue
+					}
+				}
 				snap := r.row.snapshot(e)
 				at := r.updated.UTC()
 				snap.TrashedAt = &at

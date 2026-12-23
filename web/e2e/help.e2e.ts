@@ -101,7 +101,7 @@ test('going to Help again starts a new search', async ({ page, isMobile }) => {
 test('a topic reads well with the keys as they are', async ({ page }) => {
 	await page.goto('/help/unfiled');
 	await expect(page.locator('article')).toContainText(
-		/at the top of the left pane, or press\s+N\s*N?\. A new\s+note opens in Unfiled/
+		/at the top of the left pane, or press\s+N\s*N?\. A small\s+window opens/
 	);
 	await page.goto('/help/shortcuts');
 	// The longer sentence about a command is a row of its own, not part of its name.

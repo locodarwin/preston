@@ -65,6 +65,9 @@ type Op struct {
 	// and is not typing: it does not join the version that someone's typing is
 	// making in the history, which stays as the text was until now.
 	Restore bool `json:"restore,omitempty"`
+	// IfBlank says a note is to go in the trash only if there is nothing in it, which
+	// the server decides (blank.go).
+	IfBlank bool `json:"ifBlank,omitempty"`
 
 	// trusted ops come from the server itself (an upload creating its
 	// attachment row) and may set server-only fields.
@@ -943,6 +946,9 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			return err
 		}
 	}
+	if err := keepUnlessBlank(ctx, tx, d.Dialect, e, r, previous, op, &accepted, &news); err != nil {
+		return err
+	}
 	if !r.exists {
 		// What the server alone sets starts out as it is by default, and is
 		// logged with the rest: a device knows of the row only what it hears.
@@ -1044,6 +1050,10 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		!slices.ContainsFunc(accepted, func(name string) bool { return !slices.Contains(placeFields, name) }) {
 		touched = time.Time{}
 	}
+	nothing, err := wasNothing(ctx, tx, d.Dialect, e, r)
+	if err != nil {
+		return err
+	}
 	if err := saveRow(ctx, tx, d.Dialect, e, r, accepted, touched); err != nil {
 		return err
 	}
@@ -1089,7 +1099,10 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			return err
 		}
 	}
-	return s.afterApply(ctx, q, tx, v, notebookID, e, r, accepted, news, previous, !r.exists, op, now)
+	if err := s.afterApply(ctx, q, tx, v, notebookID, e, r, accepted, news, previous, !r.exists, op, now); err != nil || nothing == "" {
+		return err
+	}
+	return s.wake(ctx, q, tx, v.userID, notebookID, nothing, op.HLC, after, now)
 }
 
 // follow sets fields on a row as part of what an op of hlc did to another,

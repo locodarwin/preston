@@ -66,14 +66,15 @@ async function offline(context: BrowserContext, on: boolean) {
 		await p.evaluate((on) => window.dispatchEvent(new Event(on ? 'offline' : 'online')), on);
 }
 
-test('a quick note is made with N, and its words are there after a reload', async ({ browser }) => {
+test('a quick note opened in full with nothing in it is named and written, and is there after a reload', async ({
+	browser
+}) => {
 	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
 	await page.goto(`/?ws=${notebook.id}`);
 	await atHome(page);
-	await expect(async () => {
-		await page.keyboard.press('n');
-		await expect(page).toHaveURL(/\/unfiled\?note=/, { timeout: 1000 });
-	}).toPass();
+	await page.keyboard.press('n');
+	await page.getByRole('button', { name: 'Open in full' }).click();
+	await expect(page).toHaveURL(/\/unfiled\?note=/);
 	// The cursor is there without a click.
 	await expect(noteTitle(page)).toBeFocused();
 	await page.keyboard.type('Tide times');

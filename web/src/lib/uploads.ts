@@ -1,5 +1,6 @@
 // Uploading a file to a note. Uploads need the network;
 // the new row also arrives by sync, and is pulled at once so it shows.
+import { makeNote } from './sync/blankNotes';
 import { engine } from './sync/engine.svelte';
 import { toasts } from './toasts.svelte';
 export { altOf, attachmentOf, fileUrl, imageAddress, outsideImage } from './attachmentUrl';
@@ -21,9 +22,10 @@ export async function uploadFile(ws: string, noteId: string, file: File): Promis
 	if (file.size > MAX_UPLOAD) throw new UploadError('Files can be at most 25 MB.');
 	const body = new FormData();
 	body.append('file', file);
-	// The note may be new and not on the server yet (a quick note
-	// is made as it is opened): send it first, or the server answers
-	// that there is no such thing.
+	// The note may be new and not on the server yet, or, a quick note with nothing
+	// else in it, not made: send it first, or the server answers that there is no
+	// such thing.
+	makeNote(noteId);
 	await engine.flush();
 	let res: Response;
 	try {
@@ -80,6 +82,7 @@ export async function uploadImages(ws: string, noteId: string, files: File[]): P
  */
 export async function fetchImage(ws: string, noteId: string, url: string): Promise<PutImage> {
 	if (offline()) throw new UploadError('Adding an image needs a connection.');
+	makeNote(noteId);
 	await engine.flush();
 	let res: Response;
 	try {

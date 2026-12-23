@@ -1921,7 +1921,7 @@ paths:
         (trashedAt, the server's last change to it), whatever its deleted_at,
         which the deleting device or script sent. It stays longer while
         something in it is live or was deleted later, or someone still writes in
-        it.
+        it. A note with nothing in it, now or in its history, is left out.
         Restore one by syncing deleted_at back to null.
       parameters:
         - { $ref: "#/components/parameters/NotebookId" }
@@ -5071,6 +5071,13 @@ components:
             True for a row of a document (note_update) that
             puts back what a text said before. It is a version of its own in
             the history, where typing joins the one being written.
+        ifBlank:
+          type: boolean
+          description: >-
+            True for an op that puts a note in the trash only if there is
+            nothing in it. The server decides: with anything in the note, a
+            title, a word, a picture or a note under it, whoever put it there,
+            the note stays, and the next pull says so.
 
     SyncResult:
       type: object

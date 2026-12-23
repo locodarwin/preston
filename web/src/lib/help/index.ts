@@ -76,7 +76,7 @@ export const HELP: Topic[] = [
 			{
 				id: 'quick',
 				title: 'Writing something down',
-				keywords: ['quick note', 'new note', 'fast', 'title']
+				keywords: ['quick note', 'new note', 'fast', 'title', 'window', 'open in full', 'save']
 			},
 			{ id: 'what', title: 'What Unfiled is', keywords: ['inbox', 'count', 'newest'] },
 			{ id: 'filing', title: 'Filing a note', keywords: ['file', 'move to', 'sort'] },

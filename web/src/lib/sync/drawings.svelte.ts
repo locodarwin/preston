@@ -4,6 +4,7 @@
 // two people editing different shapes keep both.
 import { readBox, shapeOf, inOrder, type DrawingStarter, type Shape } from '../drawing';
 import { uuid } from '../uuid';
+import { makeNote } from './blankNotes';
 import { engine } from './engine.svelte';
 import type { Values } from './entities';
 import { keyBetween } from './sortkey';
@@ -61,6 +62,7 @@ export async function makeDrawing(
 			}
 		});
 	}
+	makeNote(noteId);
 	await engine.insert(ws, rows);
 	return id;
 }

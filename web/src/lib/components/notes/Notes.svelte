@@ -7,14 +7,15 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import { tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { goto } from '$app/navigation';
 	import { announce } from '../../announce.svelte';
 	import type { MenuSource } from '../../contextMenu.svelte';
 	import type { CommandId } from '../../keys/commands';
 	import { keymap } from '../../keys/keymap.svelte';
 	import { layout, NOTE_TREE } from '../../layout.svelte';
 	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../noteLock';
-	import { noteHref, noteTitle, placeName, whereIs } from '../../notes';
-	import { mayEdit, othersSee } from '../../subnotebookRole';
+	import { noteHref, noteTitle, placeHref, placeName, whereIs } from '../../notes';
+	import { mayEdit } from '../../subnotebookRole';
 	import { canOrganize } from '../../roles';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
@@ -28,6 +29,7 @@
 	import Splitter from '../Splitter.svelte';
 	import { freshNote } from './fresh.svelte';
 	import { lastNote, rememberNote } from './lastNote';
+	import { leavesOthers } from './leaving';
 	import type { Picked } from './NoteChoice.svelte';
 	import { above, findNotes } from './noteList';
 	import NoteList from './NoteList.svelte';
@@ -74,6 +76,10 @@
 	// first. A phone starts with the list.
 	const note = $derived.by((): Note | undefined => {
 		if (template) return undefined;
+		// One that someone moves elsewhere stays open: it may be in the middle of a sentence.
+		const at = untrack(() => shown);
+		const moved = at && (noteId ? noteId === at : !phone) ? replica?.note(at) : undefined;
+		if (moved && !moved.deletedAt && moved.subnotebookId !== subnotebookId) return moved;
 		if (noteId) return notes.find((p) => p.id === noteId);
 		if (phone) return undefined;
 		const last = untrack(() => lastNote(where));
@@ -84,8 +90,22 @@
 		);
 	});
 	$effect(() => {
-		if (note) rememberNote(where, note.id);
+		if (note && note.subnotebookId === subnotebookId) rememberNote(where, note.id);
 	});
+	/** The note on the screen, unless it is this person who takes it elsewhere. */
+	let shown: string | null = null;
+	let told: string | null = null;
+	$effect(() => {
+		shown = note?.id ?? null;
+		const to = note && note.subnotebookId !== subnotebookId ? note.subnotebookId : undefined;
+		if (to === undefined || !note || !replica) return void (told = null);
+		if (told === `${note.id} ${to}`) return;
+		told = `${note.id} ${to}`;
+		toasts.show(`"${noteTitle(note)}" was moved to ${placeName(replica, to)}`);
+	});
+	/** The notes beside one: those here, or those where it was moved to. */
+	const beside = (p: Note): Note[] =>
+		p.subnotebookId === subnotebookId ? notes : (replica?.notes(p.subnotebookId) ?? []);
 	// Words of this person's that lose their place on a note are kept, the note open or not.
 	$effect(() => {
 		const notebook = ws;
@@ -157,6 +177,10 @@
 		await open(id);
 	}
 	async function newNote(over: Note | null) {
+		// Under one that was moved elsewhere while it was open: there.
+		if (over && over.subnotebookId !== subnotebookId)
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- placeHref resolves it
+			return void goto(placeHref(over.subnotebookId, over.id));
 		if (!editable) return;
 		if (!unfiled) return void (making = { under: over });
 		await made(await createNote(ws, { subnotebookId, parentId: over?.id ?? null }), false, '');
@@ -184,16 +208,11 @@
 		return [subnotebookId, ...all.filter((id) => id !== subnotebookId)];
 	});
 	const inside = $derived(
-		new Set(moving ? [moving, ...under(notes, moving.id)].map((p) => p.id) : [])
+		new Set(moving ? [moving, ...under(beside(moving), moving.id)].map((p) => p.id) : [])
 	);
 	function pickPlace(what: Note, to: Picked | null) {
 		if (!to) return;
-		if (
-			to.subnotebookId === null &&
-			what.subnotebookId !== null &&
-			othersSee(ws, what.subnotebookId)
-		)
-			asking = { what, to };
+		if (leavesOthers(ws, [what], to.subnotebookId)) asking = { what, to };
 		else void moveTo(what, to);
 	}
 	async function moveTo(what: Note, to: Picked) {
@@ -203,10 +222,11 @@
 		const kids = r
 			.notes(to.subnotebookId)
 			.filter((p) => p.parentId === parentId && p.id !== what.id);
-		const shown = note && [note, ...above(new Map(notes.map((p) => [p.id, p])), note)];
+		const path = note && [note, ...above(new Map(beside(note).map((p) => [p.id, p])), note)];
 		const leaves =
-			to.subnotebookId !== what.subnotebookId && !!shown?.some((p) => p.id === what.id) && note;
+			to.subnotebookId !== what.subnotebookId && !!path?.some((p) => p.id === what.id) && note;
 		if (note && inside.has(note.id)) await view?.flush();
+		if (leaves) shown = null;
 		const { done, undo } = engine.track(() =>
 			moveNote(ws, what.id, {
 				subnotebookId: to.subnotebookId,
@@ -226,11 +246,11 @@
 	}
 
 	async function remove(what: Note) {
-		const why = lockReason(notes, what.id, 'delete');
+		const why = lockReason(beside(what), what.id, 'delete');
 		if (why) return void toasts.show(why);
-		const n = under(notes, what.id).length;
-		const shown = note && [note, ...above(new Map(notes.map((p) => [p.id, p])), note)];
-		const leaves = shown?.some((p) => p.id === what.id);
+		const n = under(beside(what), what.id).length;
+		const path = note && [note, ...above(new Map(beside(note).map((p) => [p.id, p])), note)];
+		const leaves = path?.some((p) => p.id === what.id);
 		const next = rowAfter(what.id);
 		const { done, undo } = engine.track(() => deleteNote(ws, what.id));
 		await done;
@@ -273,7 +293,7 @@
 		announce(on ? `Locked ${noteTitle(p)}` : `Unlocked ${noteTitle(p)}`);
 	}
 	function askMove(p: Note) {
-		const why = lockReason(notes, p.id, 'move');
+		const why = lockReason(beside(p), p.id, 'move');
 		if (why) toasts.show(why);
 		else moving = p;
 	}
@@ -490,7 +510,7 @@
 			bind:this={view}
 			{ws}
 			{note}
-			{notes}
+			notes={beside(note)}
 			{heading}
 			{phone}
 			{treeOpen}
@@ -582,24 +602,17 @@
 {/if}
 {#if asking}
 	{@const { what, to } = asking}
-	{@const n = under(notes, what.id).length}
-	{#await import('../files/ConfirmDialog.svelte') then { default: ConfirmDialog }}
-		<ConfirmDialog
-			title={`Move "${noteTitle(what)}" to your Unfiled?`}
-			action="Move it"
+	{#await import('./ToUnfiled.svelte') then { default: ToUnfiled }}
+		<ToUnfiled
+			{ws}
+			notes={[what]}
 			onclose={() => (asking = null)}
 			onconfirm={() => {
 				// First, since what is asked about goes with the question.
 				void moveTo(what, to);
 				asking = null;
 			}}
-		>
-			<p>
-				Unfiled is only yours. Everyone else in {place} loses this note{n
-					? ` and the ${n === 1 ? 'one' : n} under it`
-					: ''}.
-			</p>
-		</ConfirmDialog>
+		/>
 	{/await}
 {/if}
 

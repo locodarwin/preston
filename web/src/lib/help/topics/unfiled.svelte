@@ -6,9 +6,14 @@
 
 <h2 id="quick" tabindex="-1">Writing something down</h2>
 <p>
-	Choose Quick note at the top of the left pane<Keys id="note.quick" lead=", or press " />. A new
-	note opens in Unfiled, ready to type in. Give it a title or don't: a note without one goes by its
-	first line. This works offline too.
+	Choose Quick note at the top of the left pane<Keys id="note.quick" lead=", or press " />. A small
+	window opens over whatever you were doing, ready to type in. Give the note a title or don't: a
+	note without one goes by its first line. It goes in Unfiled, unless you pick a subnotebook.
+</p>
+<p>
+	What you write is saved as you type, offline too, so Done and Escape only close the window. Open
+	in full goes on with the note on its own page. If there is nothing in it when you close it, no
+	note is made.
 </p>
 
 <h2 id="what" tabindex="-1">What Unfiled is</h2>

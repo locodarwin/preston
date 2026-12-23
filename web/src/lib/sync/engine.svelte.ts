@@ -427,14 +427,15 @@ class SyncEngine {
 	 * out from other rows see every earlier edit. The promise settles once
 	 * the edit shows and is kept; if the journal could not keep it, once
 	 * IndexedDB has it, as flush() waits for. An edit that puts back an earlier
-	 * text says so with restore, so that the text's history keeps what it was.
+	 * text says so with restore, so that the text's history keeps what it was, and
+	 * one that deletes a note only if it is blank says that with ifBlank.
 	 */
 	mutate(
 		ws: string,
 		entity: Entity,
 		id: string,
 		fields: Values | ((replica: Replica) => Values),
-		opts: { undoable?: boolean; restore?: boolean } = {}
+		opts: { undoable?: boolean; restore?: boolean; ifBlank?: boolean } = {}
 	): Promise<void> {
 		const group = this.#group || this.#nextGroup++;
 		let staged: { op: Op; row: Row };
@@ -450,6 +451,7 @@ class SyncEngine {
 			if (replica.gone.size && replica.gone.has(noteOf(staged.op, replica) ?? ''))
 				return this.#tooLate(ws, staged.op, replica);
 			if (opts.restore) staged.op.restore = true;
+			if (opts.ifBlank) staged.op.ifBlank = true;
 			const together = this.#gathering?.ws === ws ? this.#gathering : null;
 			if (opts.undoable !== false && together?.undoable !== false) {
 				const before = old

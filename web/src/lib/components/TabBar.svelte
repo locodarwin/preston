@@ -3,10 +3,10 @@
 	import { page } from '$app/state';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import Notebook from '@lucide/svelte/icons/notebook';
-	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
+	import SquarePen from '@lucide/svelte/icons/square-pen';
 	import { UNFILED } from '../notes';
-	import { quickNote } from '../quickNote';
+	import { quickNote } from '../quickNote.svelte';
 	import { ui } from '../ui.svelte';
 
 	// The phone's main navigation, at the bottom of the screen. The app
@@ -32,8 +32,8 @@
 			<span>{tab.label}</span>
 		</a>
 	{/each}
-	<button type="button" onclick={() => void quickNote()}>
-		<Plus size={20} />
+	<button type="button" onclick={quickNote}>
+		<SquarePen size={20} />
 		<span>Quick note</span>
 	</button>
 	<!-- Search is the palette, which finds pages and subnotebooks and runs every

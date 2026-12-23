@@ -34,32 +34,42 @@ export interface NewNote {
 	template?: NoteTemplate | null;
 	/** Text of its own, for one that starts with some. */
 	body?: string;
+	/** Its ID, for one that was known by it before it was made. */
+	id?: string;
 }
 
 /**
- * Makes a note, last among its siblings, as one step to undo. A template's
- * text is not put in: whoever shows the note types it into the live document,
- * so that it can be edited offline (DocEditor's fill).
+ * Makes a note, last among its siblings, as one step to undo unless undoable is
+ * false. A template's text is not put in: whoever shows the note types it into the
+ * live document, so that it can be edited offline (DocEditor's fill).
  */
-export async function createNote(ws: string, note: NewNote): Promise<string> {
-	const id = uuid();
+export async function createNote(
+	ws: string,
+	note: NewNote,
+	opts: { undoable?: boolean } = {}
+): Promise<string> {
+	const id = note.id ?? uuid();
 	const template = note.template ?? null;
 	const above = note.parentId ? replicaOf(ws).note(note.parentId) : undefined;
 	const parentId = above?.id ?? null;
 	const subnotebookId = above ? above.subnotebookId : note.subnotebookId;
-	await engine.together(ws, () => {
-		void engine.mutate(ws, 'note', id, (replica) => ({
-			...placed(subnotebookId),
-			parent_id: parentId,
-			created_by: me(),
-			...(template ? { template_id: template.id } : {}),
-			title: note.title?.trim() ?? '',
-			body: note.body ?? '',
-			sort_key: keyAfter(replica.notes(subnotebookId).filter((p) => p.parentId === parentId)),
-			deleted_at: null
-		}));
-		if (template) addFields(ws, id, template.fields);
-	});
+	await engine.together(
+		ws,
+		() => {
+			void engine.mutate(ws, 'note', id, (replica) => ({
+				...placed(subnotebookId),
+				parent_id: parentId,
+				created_by: me(),
+				...(template ? { template_id: template.id } : {}),
+				title: note.title?.trim() ?? '',
+				body: note.body ?? '',
+				sort_key: keyAfter(replica.notes(subnotebookId).filter((p) => p.parentId === parentId)),
+				deleted_at: null
+			}));
+			if (template) addFields(ws, id, template.fields);
+		},
+		opts
+	);
 	return id;
 }
 

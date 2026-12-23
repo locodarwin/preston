@@ -99,8 +99,9 @@ test('one-key shortcuts can be turned off, and nothing offers them then', async 
 	await own.locator('body').press('n');
 	await own.keyboard.press('Control+k');
 	await expect(own.getByLabel('Search for a note, subnotebook or command')).toBeFocused();
-	// No quick note was made and opened.
+	// No quick note was opened, there or behind it.
 	await atHome(own);
+	await expect(own.getByRole('dialog', { name: 'Quick note' })).toHaveCount(0);
 	await expect(own.getByRole('option', { name: /^Quick note/ })).not.toContainText(/N$/);
 	await own.keyboard.press('Escape');
 
@@ -117,7 +118,7 @@ test('one-key shortcuts can be turned off, and nothing offers them then', async 
 	// A sentence about a key that is off reads without it.
 	await own.goto('/help/unfiled');
 	await expect(own.locator('article')).toContainText(
-		'Choose Quick note at the top of the left pane. A new'
+		'Choose Quick note at the top of the left pane. A small'
 	);
 	await own.goto('/help/shortcuts');
 	// Ctrl+/ still opens the list, and says so.

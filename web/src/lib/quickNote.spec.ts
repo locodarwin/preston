@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-
-const goto = vi.fn(async (href: string, options?: object) => void [href, options]);
-vi.mock('$app/navigation', () => ({ goto }));
-
-const { quickNote } = await import('./quickNote');
-const { session } = await import('./session.svelte');
-const { engine } = await import('./sync/engine.svelte');
-const { freshNote } = await import('./components/notes/fresh.svelte');
+import { quickNote, quickNotes } from './quickNote.svelte';
+import { session } from './session.svelte';
+import { engine } from './sync/engine.svelte';
+import { ui } from './ui.svelte';
 
 let ws = '';
 beforeEach(() => {
@@ -14,30 +10,31 @@ beforeEach(() => {
 	engine.user = 'ada';
 	engine.sample(ws, []);
 	vi.spyOn(session, 'notebook', 'get').mockImplementation(() => ({ id: ws }) as never);
-	goto.mockClear();
 });
 afterEach(() => {
+	for (const s of quickNotes.list) quickNotes.drop(s);
+	ui.close();
 	engine.dropSample(ws);
 	engine.user = null;
 	vi.restoreAllMocks();
 });
 
-it('makes a note in Unfiled and opens it, ready to be named', async () => {
-	await quickNote();
-	const [note, ...rest] = engine.replica(ws)!.unfiled();
-	expect(rest).toEqual([]);
-	expect(note).toMatchObject({ subnotebookId: null, unfiledBy: 'ada', title: '' });
-	expect(goto).toHaveBeenCalledWith(`/unfiled?note=${note.id}`, { reset: false });
-	expect(freshNote.note).toEqual({ id: note.id, named: false, body: '' });
+it('opens in the notebook that is open, and makes nothing yet', () => {
+	quickNote();
+	expect(ui.overlay).toBe('quick');
+	expect(quickNotes.list.map((s) => s.ws)).toEqual([ws]);
+	expect(engine.replica(ws)!.rows.size).toBe(0);
 });
 
-it('makes one however often it is asked while it does', async () => {
-	await Promise.all([quickNote(), quickNote(), quickNote()]);
-	expect(engine.replica(ws)!.unfiled()).toHaveLength(1);
+it('opens one, however often it is asked', () => {
+	quickNote();
+	quickNote();
+	expect(quickNotes.list).toHaveLength(1);
 });
 
-it('does nothing before the notebook is on this device', async () => {
+it('does nothing before the notebook is on this device', () => {
 	engine.dropSample(ws);
-	await quickNote();
-	expect(goto).not.toHaveBeenCalled();
+	quickNote();
+	expect(ui.overlay).toBeNull();
+	expect(quickNotes.list).toEqual([]);
 });

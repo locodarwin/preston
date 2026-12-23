@@ -249,7 +249,7 @@ type docRow struct {
 	update []byte
 }
 
-func loadDoc(ctx context.Context, tx *sql.Tx, dialect db.Dialect, id string) ([]docRow, error) {
+func loadDoc(ctx context.Context, tx querier, dialect db.Dialect, id string) ([]docRow, error) {
 	rows, err := tx.QueryContext(ctx, rebind(dialect, "SELECT id, data FROM note_updates WHERE note_id = ? AND deleted_at IS NULL ORDER BY created_at, id"), id)
 	if err != nil {
 		return nil, err

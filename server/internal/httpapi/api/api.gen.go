@@ -4170,9 +4170,12 @@ type SyncOp struct {
 	Fields map[string]interface{} `json:"fields"`
 
 	// Hlc Hybrid logical clock, "<13-digit ms>-<4 hex counter>-<device>".
-	Hlc  string `json:"hlc"`
-	Id   string `json:"id"`
-	OpId string `json:"opId"`
+	Hlc string `json:"hlc"`
+	Id  string `json:"id"`
+
+	// IfBlank True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so.
+	IfBlank *bool  `json:"ifBlank,omitempty"`
+	OpId    string `json:"opId"`
 
 	// Restore True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written.
 	Restore *bool `json:"restore,omitempty"`

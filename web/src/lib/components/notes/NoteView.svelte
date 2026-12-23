@@ -52,7 +52,7 @@
 	import LinkedFrom from '../doc/LinkedFrom.svelte';
 	import Splitter from '../Splitter.svelte';
 	import NoteContents from './NoteContents.svelte';
-	import { freshNote } from './fresh.svelte';
+	import { freshNote, type TextPlace } from './fresh.svelte';
 	import NoteAbout from './NoteAbout.svelte';
 	import { above } from './noteList';
 	import NotePicture from './NotePicture.svelte';
@@ -319,6 +319,7 @@
 		toolbar(): ToolbarParts | null;
 		currentMarkdown(): string | null;
 		fill(markdown: string): boolean;
+		focusAt(at: number | TextPlace[]): void;
 	}>();
 
 	// The formatting toolbar, once the note's editor has loaded it: in the
@@ -478,7 +479,9 @@
 			if (ready && from.body) noteEditor?.fill(from.body);
 			// Someone already writing elsewhere, in a field say, stays there.
 			const writing = document.activeElement?.matches('input, textarea, select, [contenteditable]');
-			if (ready && from.named && !writing && !document.querySelector('dialog[open]')) text.focus();
+			if (ready && from.named && !writing && !document.querySelector('dialog[open]'))
+				if (from.at === undefined) text.focus();
+				else noteEditor?.focusAt(from.at);
 			if (!ready && --left) return;
 			clearInterval(look);
 			freshNote.done(from.id);

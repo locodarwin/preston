@@ -75,6 +75,9 @@ export const INTERNAL: ReadonlySet<string> = new Set([
 	// The room under the notebook switcher, which its list grows into
 	// (NotebookSwitcher.svelte).
 	'room',
+	// How tall a quick note's text may grow before it scrolls, over a phone's
+	// keyboard (QuickNote.svelte).
+	'text-room',
 	'chip',
 	'chip-soft',
 	// Words added and removed in a comparison, from the palette (history/text.css).

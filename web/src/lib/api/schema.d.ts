@@ -1489,7 +1489,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Subnotebooks, note templates, notes, folders and files in the trash that the caller sees, the notes of their own Unfiled too, the one the server took last first. Each stays 30 days from when the server took its deletion (trashedAt, the server's last change to it), whatever its deleted_at, which the deleting device or script sent. It stays longer while something in it is live or was deleted later, or someone still writes in it. Restore one by syncing deleted_at back to null. */
+		/** @description Subnotebooks, note templates, notes, folders and files in the trash that the caller sees, the notes of their own Unfiled too, the one the server took last first. Each stays 30 days from when the server took its deletion (trashedAt, the server's last change to it), whatever its deleted_at, which the deleting device or script sent. It stays longer while something in it is live or was deleted later, or someone still writes in it. A note with nothing in it, now or in its history, is left out. Restore one by syncing deleted_at back to null. */
 		get: operations['listTrash'];
 		put?: never;
 		post?: never;
@@ -3404,6 +3404,8 @@ export interface components {
 			};
 			/** @description True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written. */
 			restore?: boolean;
+			/** @description True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. */
+			ifBlank?: boolean;
 		};
 		SyncResult: {
 			opId: string;

@@ -1,0 +1,161 @@
+package syncer
+
+// Notes with nothing in them. A quick note that is emptied again leaves nothing
+// behind: the device deletes it with an op that says IfBlank, and the server, which
+// may have had words, a picture or a note under it from somewhere else since, has
+// the last word on whether there is anything in it.
+
+import (
+	"context"
+	"database/sql"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/locodarwin/preston/server/internal/db"
+	"github.com/locodarwin/preston/server/internal/store"
+	"github.com/locodarwin/preston/server/internal/ydoc"
+)
+
+// blankNodes are the parts of a text that say nothing by themselves: a paragraph,
+// or a list with nothing in it. Any other, such as an image, a line or a table, is
+// something. web/src/lib/sync/blankNotes.ts has the same.
+var blankNodes = []string{"doc", "paragraph", "heading", "bulletList", "orderedList", "taskList", "listItem", "taskItem", "blockquote", "noteStyle", "hardBreak"}
+
+// saysNothing is whether a document has no word and no other thing in it.
+func saysNothing(n *ydoc.Node) bool {
+	if n.IsText() {
+		return strings.TrimSpace(n.Text) == ""
+	}
+	return slices.Contains(blankNodes, n.Type) && !slices.ContainsFunc(n.Content, func(c *ydoc.Node) bool { return !saysNothing(c) })
+}
+
+// maxBlankBody is longer than the Markdown of any document that says nothing, unless
+// someone made one for the purpose.
+const maxBlankBody = 2000
+
+// isBlank is whether a note has nothing in it at all: no title, other name, picture,
+// words or lock, nothing on it, and no note under it, in the trash or not.
+func isBlank(ctx context.Context, q querier, dialect db.Dialect, r *row) (bool, error) {
+	title, _ := r.values["title"].(string)
+	body, _ := r.values["body"].(string)
+	names, _ := r.values["aliases"].(jsonText)
+	if strings.TrimSpace(title) != "" || (names != "" && names != "[]") || r.values["picture_id"] != nil || r.values["locked_by"] != nil || len(body) > maxBlankBody {
+		return false, nil
+	}
+	some := []string{"SELECT 1 FROM notes WHERE parent_id = ?"}
+	args := []any{r.id}
+	for _, e := range onNote {
+		if e.name == updateRows {
+			continue
+		}
+		some = append(some, "SELECT 1 FROM "+e.table+" WHERE note_id = ? AND deleted_at IS NULL")
+		args = append(args, r.id)
+	}
+	found, err := anyRow(ctx, q, dialect, strings.Join(some, " UNION ALL "), args...)
+	if err != nil || found {
+		return false, err
+	}
+	rows, err := loadDoc(ctx, q, dialect, r.id)
+	if err != nil {
+		return false, err
+	}
+	if len(rows) == 0 {
+		return strings.TrimSpace(body) == "", nil
+	}
+	doc, err := ydoc.Read(updatesOf(rows)...)
+	if err != nil {
+		return false, err
+	}
+	return saysNothing(doc), nil
+}
+
+// anyRow is whether a query finds anything.
+func anyRow(ctx context.Context, q querier, dialect db.Dialect, query string, args ...any) (bool, error) {
+	rows, err := q.QueryContext(ctx, rebind(dialect, query+" LIMIT 1"), args...)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = rows.Close() }()
+	found := rows.Next()
+	return found, rows.Err()
+}
+
+// keepUnlessBlank leaves a note out of the trash when an op that says IfBlank would
+// put it there and there is something in it: the server's word is newer than the
+// op's, and the device that sent it is put right. One that is blank goes with its
+// history, so that nothing of it is left to list.
+func keepUnlessBlank(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *row, previous map[string]any, op Op, accepted, news *[]string) error {
+	if !op.IfBlank || e.name != "note" || !r.exists || !slices.Contains(*accepted, "deleted_at") || r.values["deleted_at"] == nil || previous["deleted_at"] != nil {
+		return nil
+	}
+	blank, err := isBlank(ctx, q, dialect, r)
+	if err != nil {
+		return err
+	}
+	if !blank {
+		correct(r, previous, op, "deleted_at", nil, accepted, news)
+		return nil
+	}
+	return forgetVersions(ctx, q, dialect, r.id)
+}
+
+// forgetVersions removes the history of a note that has nothing in it.
+func forgetVersions(ctx context.Context, q querier, dialect db.Dialect, id string) error {
+	_, err := q.ExecContext(ctx, rebind(dialect, "DELETE FROM note_versions WHERE note_id = ?"), id)
+	return err
+}
+
+// leftNothing is whether a deleted note has nothing in it to bring back, now or in
+// its history: the trash leaves it out.
+func leftNothing(ctx context.Context, q querier, dialect db.Dialect, r *row) (bool, error) {
+	wrote, err := anyRow(ctx, q, dialect, "SELECT 1 FROM note_versions WHERE note_id = ?", r.id)
+	if err != nil || wrote {
+		return false, err
+	}
+	return isBlank(ctx, q, dialect, r)
+}
+
+// wasNothing is the note a row is or hangs off when that note is in the trash with
+// nothing in it to bring back, or "" for any other. It is asked before the row is saved.
+func wasNothing(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *row) (string, error) {
+	if e.name != "note" && e.parentEntity != "note" {
+		return "", nil
+	}
+	id := noteOf(e, r)
+	if !id.Valid {
+		return "", nil
+	}
+	gone, err := anyRow(ctx, q, dialect, "SELECT 1 FROM notes WHERE id = ? AND deleted_at IS NOT NULL", id.String)
+	if err != nil || !gone {
+		return "", err
+	}
+	note, err := loadRow(ctx, q, dialect, entities["note"], id.String)
+	if err != nil {
+		return "", err
+	}
+	nothing, err := leftNothing(ctx, q, dialect, note)
+	if err != nil || !nothing {
+		return "", err
+	}
+	return id.String, nil
+}
+
+// wake brings back a note that went with nothing in it once there is something in it:
+// words written on another device before it heard that the note had gone. While there
+// still is nothing, it has no history either.
+func (s *Service) wake(ctx context.Context, q store.Queries, tx *sql.Tx, actor, notebookID, id, hlc string, in scope, now time.Time) error {
+	d := s.st.DB()
+	note, err := loadRow(ctx, tx, d.Dialect, entities["note"], id)
+	if err != nil || note.values["deleted_at"] == nil {
+		return err
+	}
+	blank, err := isBlank(ctx, tx, d.Dialect, note)
+	if err != nil {
+		return err
+	}
+	if blank {
+		return forgetVersions(ctx, tx, d.Dialect, id)
+	}
+	return s.follow(ctx, q, tx, actor, notebookID, entities["note"], id, hlc, map[string]any{"deleted_at": nil}, in, now)
+}
