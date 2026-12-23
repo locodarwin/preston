@@ -1,12 +1,11 @@
 // Undo for a live document: Yjs's own, with its faults put right. Every
-// undo in the app is made here: the book's sections, and the pages' and notes'
-// editor through pageUndo.
+// undo in the app is made here: the pages' editor's, through pageUndo.
 //
 // Bringing back a word that was deleted, Yjs looks for what stood on each side
 // of it, following whatever has been brought back since. When the word before
 // it was itself deleted and brought back, that can be found on the wrong side:
 // the item then says it goes after something that is after, or is, the very
-// thing it goes before (yjs 13.6.33, redoItem). The writer's own page has it in
+// thing it goes before (yjs 13.6.33, redoItem). The device's own page has it in
 // one place and every other device in another, and from then on their copies
 // differ. undo.spec.ts has the smallest case, one person on one device.
 //

@@ -140,7 +140,7 @@
 			case 'unlinked_org_of':
 				return `Unlinked ${e.detail} from their account at the organization`;
 			case 'token_reach_changed':
-				return `Changed the libraries the API token ${e.detail} reaches`;
+				return `Changed the notebooks the API token ${e.detail} reaches`;
 		}
 		return e.kind;
 	}

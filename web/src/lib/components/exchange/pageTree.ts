@@ -1,6 +1,6 @@
 // Imported pages as a tree for their preview.
-import type { ImportedPages } from '../../book/types';
 import type { DetailedPages } from '../../import/details';
+import type { ImportedPages } from '../../import/types';
 
 export interface PageRow {
 	path: string;
@@ -34,16 +34,16 @@ export function pageTree({ pages }: Pick<ImportedPages, 'pages'>): PageRow[] {
 const say = (n: number, one: string) =>
 	n ? [`${n.toLocaleString('en-US')} ${n === 1 ? one : `${one}s`}`] : [];
 
-/** "120 pages, 14 pictures, 2 other files, 9 planned pages". */
+/** "120 notes, 14 pictures, 2 other files, 9 planned notes". */
 export function pagesSummary({ pages, files, planned, templates = [] }: DetailedPages): string {
 	const pictures = files.filter((f) => f.mime.startsWith('image/')).length;
 	return (
 		[
-			...say(pages.length, 'page'),
+			...say(pages.length, 'note'),
 			...say(pictures, 'picture'),
 			...say(files.length - pictures, 'other file'),
 			...say(templates.length, 'template'),
-			...say(planned.length, 'planned page')
+			...say(planned.length, 'planned note')
 		].join(', ') || 'Nothing'
 	);
 }

@@ -205,7 +205,7 @@
 
 <h3>ThemeNotice</h3>
 <p class="note">
-	A library suggesting a theme, and a theme in use that its library stopped offering.
+	A notebook suggesting a theme, and a theme in use that its notebook stopped offering.
 </p>
 <div class="notices">
 	<ThemeNotice
@@ -226,7 +226,7 @@
 	<ThemePreview theme={doc} scheme="light" caption="Light" />
 	<ThemePreview theme={doc} scheme="dark" caption="Dark" />
 </div>
-<ThemePreview theme={doc} {scheme} part="pages" caption="One part, as the editor shows it: Pages" />
+<ThemePreview theme={doc} {scheme} part="pages" caption="One part, as the editor shows it: Notes" />
 
 <style>
 	h3 {

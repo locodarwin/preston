@@ -47,10 +47,10 @@ describe('moveProblem', () => {
 		const file = [{ kind: 'file' as const, id: 'f' }];
 		expect(moveProblem(file, { projectId: 'garden', folderId: 'plans' }, tab, folderOf)).toBe('');
 		expect(moveProblem(file, { projectId: null, folderId: null }, tab, folderOf)).toMatch(
-			/within the project/
+			/within the subnotebook/
 		);
 		expect(moveProblem(file, { projectId: 'house', folderId: null }, tab, folderOf)).toMatch(
-			/within the project/
+			/within the subnotebook/
 		);
 	});
 

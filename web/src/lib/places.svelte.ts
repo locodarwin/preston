@@ -1,11 +1,11 @@
 // Switching libraries goes somewhere in the new one (places.ts), and a
-// link to a project, series or section of another library the person is in
+// link to a project or page of another library the person is in
 // switches to it rather than saying it isn't here.
 import { goto } from '$app/navigation';
 import { untrack } from 'svelte';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
-import { sectionHref } from './links';
+import { pageAddress } from './pages';
 import {
 	landing,
 	missing,
@@ -25,8 +25,6 @@ import { toasts } from './toasts.svelte';
 function holdsOf(replica: Replica | undefined): Holds {
 	return {
 		project: (id) => !!replica?.project(id),
-		series: (id) => !!replica?.series(id),
-		section: (id) => !!replica?.section(id),
 		page: (id) => !!replica?.page(id)
 	};
 }
@@ -72,9 +70,9 @@ export async function switchLibrary(ws: string): Promise<void> {
 }
 
 /**
- * When the address names a project, series or section the library in view
+ * When the address names a project or page the library in view
  * doesn't hold, and another of the person's libraries does: switches to
- * that one, saying so. A section goes to its own project's page.
+ * that one, saying so. A page goes to where it is.
  */
 export function followElsewhere(url: Address): void {
 	const ws = session.library?.id;
@@ -85,16 +83,14 @@ export function followElsewhere(url: Address): void {
 		if (w.id === ws) continue;
 		const replica = engine.replica(w.id);
 		if (!replica || !holdsOf(replica)[want.kind](want.id)) continue;
-		const section = want.kind === 'section' ? replica.section(want.id) : undefined;
+		const to = want.kind === 'page' ? pageAddress(replica, want.id) : null;
 		untrack(() => {
 			session.select(w.id);
 			toasts.show(`Switched to ${w.name}`);
-			if (!section) return;
+			if (!to) return;
 			moving = true;
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, with a query
-			void goto(resolve('/(app)') + sectionHref(section).slice(1), {
-				replaceState: true
-			}).finally(() => (moving = false));
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- pageAddress resolves it
+			void goto(to, { replaceState: true }).finally(() => (moving = false));
 		});
 		return;
 	}

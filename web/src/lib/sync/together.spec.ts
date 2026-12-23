@@ -8,20 +8,21 @@ vi.mock('../api/client', async (actual) => ({
 	api: {
 		GET: async (path: string) =>
 			path.endsWith('/bootstrap')
-				? { seq: 0, epoch: 'e', rows: [] }
+				? { seq: 0, epoch: 'e', projects: {}, rows: [] }
 				: { seq: 0, more: false, changes: [] }
 	}
 }));
 
 const { engine } = await import('./engine.svelte');
 const { local, wipeLocal } = await import('./db');
-const { createProject, createSection, deleteSection, updateSection } = await import('./data');
+const { createProject } = await import('./data');
+const { createPage, deletePage, setPageTitle } = await import('./pages');
 
 const ws = 'w1';
 const titles = () =>
 	engine
 		.replica(ws)!
-		.sections('p')
+		.pages('p')
 		.map((s) => s.title);
 const stored = async () =>
 	(await local.rows.where('ws').equals(ws).toArray()).map((r) => r.values.title);
@@ -49,9 +50,9 @@ afterEach(() => {
 });
 
 const two = () => {
-	void engine.mutate(ws, 'section', 'a', { project_id: 'p', title: 'A', sort_key: 'a1' });
-	void engine.mutate(ws, 'section', 'b', { project_id: 'p', title: 'B', sort_key: 'a2' });
-	void engine.mutate(ws, 'section', 'a', { title: 'A2' });
+	void engine.mutate(ws, 'page', 'a', { project_id: 'p', title: 'A', sort_key: 'a1' });
+	void engine.mutate(ws, 'page', 'b', { project_id: 'p', title: 'B', sort_key: 'a2' });
+	void engine.mutate(ws, 'page', 'a', { title: 'A2' });
 };
 
 describe('edits made together', () => {
@@ -78,31 +79,31 @@ describe('edits made together', () => {
 	});
 
 	it("stay out of the app's undo when asked", async () => {
-		await engine.mutate(ws, 'section', 'c', { project_id: 'p', title: 'C', sort_key: 'a0' });
+		await engine.mutate(ws, 'page', 'c', { project_id: 'p', title: 'C', sort_key: 'a0' });
 		await engine.together(ws, two, { undoable: false });
 		await engine.undo();
 		expect(titles()).toEqual(['A2', 'B']);
 	});
 
-	it('take in the functions that change sections', async () => {
-		const project = await createProject(ws, { name: 'P', type: 'novel' }, { empty: true });
-		const chapter = await createSection(ws, project, { kind: 'chapter', title: 'One' });
-		const scene = await createSection(ws, project, { kind: 'scene', parentId: chapter });
+	it('take in the functions that change pages', async () => {
+		const project = await createProject(ws, { name: 'P' });
+		const above = await createPage(ws, { projectId: project, title: 'Paint' });
+		const under = await createPage(ws, { projectId: project, parentId: above });
 		await local.outbox.clear();
 		const write = vi.spyOn(local.outbox, 'bulkAdd');
 		await engine.together(ws, () => {
-			void updateSection(ws, scene, { title: 'Dusk' });
-			void createSection(ws, project, { kind: 'scene', title: 'Dawn' });
-			void deleteSection(ws, chapter);
+			void setPageTitle(ws, under, 'Blue');
+			void createPage(ws, { projectId: project, title: 'Floors' });
+			void deletePage(ws, above);
 		});
 		expect(write).toHaveBeenCalledTimes(1);
 		expect(await local.outbox.count()).toBe(4);
 		expect(
 			engine
 				.replica(ws)!
-				.sections(project)
-				.map((s) => s.title)
-		).toEqual(['Dawn']);
+				.pages(project)
+				.map((p) => p.title)
+		).toEqual(['Floors']);
 	});
 
 	it('are saved as far as they went when the change throws', async () => {

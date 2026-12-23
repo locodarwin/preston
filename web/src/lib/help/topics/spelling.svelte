@@ -5,7 +5,7 @@
 
 <h2 id="fixing" tabindex="-1">Fixing a word</h2>
 <p>
-	Misspelled words in a book are underlined as you write. Right-click one for suggestions, and
+	Misspelled words in a note are underlined as you write. Right-click one for suggestions, and
 	choose the word you meant. Undo puts yours back.
 </p>
 <p>
@@ -24,21 +24,22 @@
 
 <h2 id="words" tabindex="-1">Names and invented words</h2>
 <p>
-	The menu of an underlined word has three ways to keep it. Add to this book's words is for the
-	names and places of one book. Add to my words is for every book of yours. Ignore here leaves that
-	one place alone until you open the book again.
+	The menu of an underlined word has a few ways to keep it. Add to my words is for you, in every
+	note of the notebook. Add to this subnotebook's words is for everyone who writes in that
+	subnotebook. In a shared notebook, its owners and admins also have Add to the notebook's words,
+	which is for every subnotebook. Ignore here leaves that one place alone until you open the note
+	again.
 </p>
 <p>
-	Added words are kept on this device, in this browser. They don't go to your other devices or to
-	people you write with, and signing out deletes them. To take back a word you have just added,
-	choose Undo in the message.
+	Added words go to all your devices. To take back a word you have just added, choose Undo in the
+	message.
 </p>
 
-<h2 id="language" tabindex="-1">The language of a book</h2>
+<h2 id="language" tabindex="-1">The language of a subnotebook</h2>
 <p>
-	Spelling is checked in English. A project's language is a code in Edit details, in its menu: en-US
-	is American, en-GB is British, and en-GB-oxendict is British with -ize. A book in another language
-	is not checked.
+	Spelling is checked in English. A subnotebook's language is a code in Edit details, in its menu:
+	en-US is American, en-GB is British, and en-GB-oxendict is British with -ize. Notes in another
+	language are not checked. Unfiled is checked as American English.
 </p>
 <p>
 	Web addresses, file names, numbers, Roman numerals and short words in capitals are not checked.

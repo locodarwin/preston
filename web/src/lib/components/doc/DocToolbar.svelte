@@ -645,7 +645,7 @@
 				choose(insertMenuId, () => {
 					ready();
 					tools.linkTo();
-				})}><Link size={15} />Link to a page or section</button
+				})}><Link size={15} />Link to a note or heading</button
 		>
 	</div>
 </div>

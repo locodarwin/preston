@@ -1,4 +1,4 @@
-// The export and import dialogs on a page of their own, for their browser tests
+// The import dialog on a page of their own, for its browser tests
 // (playwright.config.ts here).
 //   npx vite build --config src/lib/components/exchange/harness/vite.config.ts
 import { fileURLToPath } from 'node:url';

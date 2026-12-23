@@ -2,12 +2,12 @@
 	import Keys from '../../components/help/Keys.svelte';
 </script>
 
-<h2 id="where" tabindex="-1">Library Files and each project's</h2>
+<h2 id="where" tabindex="-1">Notebook Files and each subnotebook's</h2>
 <p>
-	Files keeps documents, pictures and other files in folders. The library has its own, and so does
-	each writing project. Under Library Files, Writing projects holds a folder for each project: a
-	file put in one is in the other. Guests see the folders of the projects shared with them, and
-	never the library's own.
+	Files keeps documents, pictures and other files in folders. The notebook has its own, which Files
+	in the left pane opens, and so does each subnotebook, in its Files tab. Under Notebook Files,
+	Subnotebooks holds a folder for each one: a file put in one is in the other. Guests see the
+	folders of the subnotebooks shared with them, and never the notebook's own.
 </p>
 
 <h2 id="uploading" tabindex="-1">Uploading</h2>
@@ -53,8 +53,8 @@
 </p>
 <p>
 	Deleting a folder takes what it holds with it. Deleted folders and files wait in the trash for 30
-	days, where Restore brings a folder back with everything it held. A file that a page uses asks
-	first, since they will show it as deleted.
+	days, where Restore brings a folder back with everything it held. A file that a note uses asks
+	first, since the note will show it as deleted.
 </p>
 
 <h2 id="moving" tabindex="-1">Moving files and folders</h2>
@@ -70,12 +70,12 @@
 	Undo.
 </p>
 <p>
-	From Library Files, anything can go anywhere, into a project's folders too, and the people who see
-	that project then see it. On a project's Files tab, moves stay within that project: Move to lists
-	only its folders. Guests move things among the projects shared with them.
+	From Notebook Files, anything can go anywhere, into a subnotebook's folders too, and the people
+	who see that subnotebook then see it. On a subnotebook's Files tab, moves stay within it: Move to
+	lists only its folders. Guests move things among the subnotebooks shared with them.
 </p>
 <p>
-	A name already taken where things go gets a number after it, as an upload's Keep both does. Pages
+	A name already taken where things go gets a number after it, as an upload's Keep both does. Notes
 	that use a file keep it wherever it goes, and links to it still open it.
 </p>
 
@@ -92,7 +92,7 @@
 <h2 id="editing" tabindex="-1">Editing and versions</h2>
 <p>
 	Text and Markdown files can be changed in Preston: choose Edit, and Save as a new version when you
-	are done. Markdown is edited the way a page is.
+	are done. Markdown is edited the way a note is.
 </p>
 <p>
 	Each upload of a taken name and each save makes a new version, which the file shows from then on.
@@ -123,25 +123,25 @@
 	the file in, or check in without changes.
 </p>
 <p>
-	A lock and a name beside a file, in Files and in the lists of files on pages, say who has it
+	A lock and a name beside a file, in Files and in the lists of files under notes, say who has it
 	checked out; You means you. Hover over it to see since when. Open the file to read the same at its
 	top.
 </p>
 <p>
 	Nothing checks a file in by itself. After three days you get one reminder that you still have it.
-	If someone is away with a file checked out, a library owner or admin can choose Release on it. The
-	person who had it is told, and anything they changed stays on their computer.
+	If someone is away with a file checked out, an owner of the subnotebook can choose Release on it.
+	The person who had it is told, and anything they changed stays on their computer.
 </p>
 <p>
 	Checking out and checking in need a connection. A file you open or download while offline isn't
 	checked out.
 </p>
 
-<h2 id="attaching" tabindex="-1">Attaching files to pages</h2>
+<h2 id="attaching" tabindex="-1">Attaching files to notes</h2>
 <p>
-	Attach to a page, in a file's menu, links the file to a page you choose. Attach from Files, in a
-	page's menu, does the same from the page. A linked file always shows its newest version, and its
-	Used in list names every page that uses it.
+	Attach to a note, in a file's menu, links the file to a note you choose. Attach from Files, in a
+	note's menu, does the same from the note. A linked file always shows its newest version, and its
+	Used in list names every note that uses it.
 </p>
 
 <h2 id="finding" tabindex="-1">Finding a file</h2>
@@ -159,8 +159,8 @@
 
 <h2 id="room" tabindex="-1">Room for files</h2>
 <p>
-	Whoever runs your Preston can limit how much each library's files hold and how large one file can
-	be, in Settings, Admin, General, under Files. Old versions count toward a library's room until
+	Whoever runs your Preston can limit how much each notebook's files hold and how large one file can
+	be, in Settings, Admin, General, under Files. Old versions count toward a notebook's room until
 	they are deleted, and deleted files until the trash lets them go. Where there is a limit, the room
 	used shows under the folders.
 </p>

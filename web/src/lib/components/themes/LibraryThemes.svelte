@@ -144,7 +144,7 @@
 </script>
 
 <section aria-labelledby="ws-themes-heading">
-	<h2 id="ws-themes-heading" tabindex="-1">Library themes in {library?.name ?? ''}</h2>
+	<h2 id="ws-themes-heading" tabindex="-1">Notebook themes in {library?.name ?? ''}</h2>
 	<p class="hint">
 		{#if admin}
 			Themes {library?.name} offers its members and guests. Nobody is switched to one; they choose it
@@ -248,8 +248,8 @@
 	{:else}
 		<p class="hint">
 			{admin
-				? 'No library themes yet. Publish one of yours to offer it to everyone here.'
-				: 'No library themes yet.'}
+				? 'No notebook themes yet. Publish one of yours to offer it to everyone here.'
+				: 'No notebook themes yet.'}
 		</p>
 	{/if}
 	{#if admin}
@@ -265,7 +265,7 @@
 			<p class="hint">Make a theme of your own below first; then publish it here.</p>
 		{:else if full}
 			<p class="hint">
-				A library offers {MAX_LIBRARY_THEMES} themes at most. Unpublish one to publish another.
+				A notebook offers {MAX_LIBRARY_THEMES} themes at most. Unpublish one to publish another.
 			</p>
 		{/if}
 	{/if}

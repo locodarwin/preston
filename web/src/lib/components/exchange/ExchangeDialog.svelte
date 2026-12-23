@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The dialog exports and imports are done in: choices on one side and what
-	// they make on the other. As files/Modal.svelte is, but larger: Escape closes
+	// The dialog imports are done in: choices on one side and what they make on
+	// the other. As files/Modal.svelte is, but larger: Escape closes
 	// it, focus goes back to what had it, and on a phone it fills the screen, with
 	// the two sides one above the other or, with `switched`, one at a time.
 	import { untrack, type Snippet } from 'svelte';

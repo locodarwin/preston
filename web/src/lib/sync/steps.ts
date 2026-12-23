@@ -15,24 +15,13 @@ export interface Step {
 	after: Values;
 	hlc: string;
 }
-/** What people write in a row itself. The text of sections and pages is in rows of its own. */
-const WORDS = [
-	'title',
-	'name',
-	'subtitle',
-	'synopsis',
-	'description',
-	'value',
-	'text',
-	'aliases',
-	'fields',
-	'picture_id'
-];
+/** What people write in a row itself. The text of pages is in rows of its own. */
+const WORDS = ['title', 'name', 'description', 'value', 'text', 'aliases', 'fields', 'picture_id'];
 
 /**
  * Whether reversing these steps would delete something that has been written in
- * since, here or by anyone else: a book just made, a page, an import, or a
- * scene brought back from the trash.
+ * since, here or by anyone else: a project just made, a page, an import, or a
+ * page brought back from the trash.
  */
 export function writtenSince(
 	steps: Step[],
@@ -69,11 +58,14 @@ export function writtenSince(
 		for (const id of gone)
 			for (const row of inside.get(id) ?? []) {
 				if (gone.has(row.id)) continue;
-				// A bible or notes are made by looking at them.
 				const later = Object.values(row.clocks).some((hlc) => hlc > until);
-				if (later && row.entity !== 'space' && !own.has(row.id)) return true;
+				if (later && !own.has(row.id)) return true;
 				gone.add(row.id);
 			}
 	}
 	return false;
 }
+
+/** Whether a step is about a page, or about something on it. */
+export const isAbout = (step: Pick<Step, 'entity' | 'id' | 'after'>, pageId: string): boolean =>
+	step.entity === 'page' ? step.id === pageId : step.after.page_id === pageId;

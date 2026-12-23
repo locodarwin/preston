@@ -1,19 +1,10 @@
-// What the dialogs' browser tests share.
-import { readFileSync } from 'node:fs';
+// What the dialog's browser tests share.
 import JSZip from 'jszip';
 import { expect, type Page } from '@playwright/test';
-import type { BookSection } from '../../../book/types';
 
 declare global {
 	interface Window {
-		exchange: {
-			stalled: () => number;
-			read: (name: string) => Promise<BookSection[]>;
-			folder: () => Record<string, string>;
-			asked: () => string[];
-			change: (title: string) => Promise<unknown>;
-			remove: () => void;
-		};
+		exchange: { stalled: () => number };
 	}
 }
 
@@ -32,24 +23,12 @@ export async function open(page: Page, query = '') {
 		void d.dismiss();
 	});
 	await page.goto(`/?${query}`);
-	await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
 	return wrong;
 }
 
 export const press = (page: Page, name: string) =>
 	page.getByRole('button', { name, exact: true }).click();
-
-/** Does something that downloads a file, and gives the file. */
-export async function saved(page: Page, act: () => Promise<unknown>) {
-	const waiting = page.waitForEvent('download');
-	await act();
-	const file = await waiting;
-	// WebKit on Linux writes spaces in a file's name as underscores.
-	return {
-		name: file.suggestedFilename().replaceAll('_', ' '),
-		bytes: readFileSync(await file.path())
-	};
-}
 
 export const file = (name: string, content: string | Uint8Array) => ({
 	name,

@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Files: Library Files (projectId null), with its folder tree, Projects
+	// Files: Notebook Files (projectId null), with its folder tree, Projects
 	// and a folder per project in it; or one project's files, its Files tab,
 	// the same folder. Where it is and the file open are in the address,
 	// which the page keeps (folder and file); go() changes them. Uploads by
@@ -83,7 +83,7 @@
 
 	interface Props {
 		ws: string;
-		/** A project's files (its Files tab), or null for Library Files. */
+		/** A project's files (its Files tab), or null for Notebook Files. */
 		projectId: string | null;
 		/** Where, from the address: a folder's ID, 'projects', 'p.<project>', or null for the top. */
 		folder: string | null;
@@ -138,14 +138,15 @@
 		return { projectId: where.folder.projectId, folderId: where.folder.id };
 	});
 
-	const projectName = (id: string | null) => (id ? (replica?.project(id)?.name ?? 'Project') : '');
+	const projectName = (id: string | null) =>
+		id ? (replica?.project(id)?.name ?? 'Subnotebook') : '';
 
 	/** What a place is called on the screen. */
 	const title = $derived.by(() => {
-		if (where.kind === 'projects') return 'Writing projects';
+		if (where.kind === 'projects') return 'Subnotebooks';
 		if (where.kind === 'folder') return where.folder.name;
 		if (projectId) return 'Files';
-		return where.projectId ? projectName(where.projectId) : 'Library Files';
+		return where.projectId ? projectName(where.projectId) : 'Notebook Files';
 	});
 
 	/** The places above this one, the top first. */
@@ -159,9 +160,9 @@
 					: null;
 		if (projectId) out.push({ label: 'Files', param: null });
 		else {
-			if (!guest) out.push({ label: 'Library Files', param: null });
+			if (!guest) out.push({ label: 'Notebook Files', param: null });
 			if (where.kind === 'projects' || scope)
-				out.push({ label: 'Writing projects', param: 'projects' });
+				out.push({ label: 'Subnotebooks', param: 'projects' });
 			if (scope) out.push({ label: projectName(scope), param: `p.${scope}` });
 		}
 		if (where.kind === 'folder' && replica) {
@@ -171,7 +172,7 @@
 		return out;
 	});
 
-	/** A row of the list: a folder (a project's, in Projects), or a file. */
+	/** A row of the list: a folder (a project's, in Subnotebooks), or a file. */
 	type Entry =
 		| {
 				kind: 'folder';
@@ -208,7 +209,7 @@
 
 	/** Where a folder or file is, in words, for search results. */
 	function pathOf(projectOf: string | null, folderId: string | null): string {
-		const top = projectOf ? projectName(projectOf) : 'Library Files';
+		const top = projectOf ? projectName(projectOf) : 'Notebook Files';
 		const up = replica ? pathTo(folderId, (id) => replica.folder(id)).map((f) => f.name) : [];
 		return [projectId ? 'Files' : top, ...up].join(' › ');
 	}
@@ -251,7 +252,7 @@
 			out.push({
 				kind: 'folder',
 				id: 'projects',
-				name: 'Writing projects',
+				name: 'Subnotebooks',
 				param: 'projects',
 				folder: null,
 				project: null,
@@ -329,7 +330,7 @@
 	function usedIn(f: StoredFile): string {
 		const links = replica?.fileLinks(f.id) ?? [];
 		if (!links.length) return '';
-		return `${links.length} ${links.length === 1 ? 'page' : 'pages'}`;
+		return `${links.length} ${links.length === 1 ? 'note' : 'notes'}`;
 	}
 	const changed = (f: StoredFile) => (f.current ? formatDate(new Date(f.current.at)) : '');
 	const byWhom = (f: StoredFile) =>
@@ -480,7 +481,7 @@
 				used:
 					used.length === 1
 						? `${used[0].name} is used in ${usedIn(used[0])}.`
-						: `${used.length} of these files are used in pages.`
+						: `${used.length} of these files are used in notes.`
 			};
 			return;
 		}
@@ -527,11 +528,11 @@
 		const f = replica?.folder(key);
 		return f && !f.deletedAt ? { projectId: f.projectId, folderId: f.id } : null;
 	}
-	/** What a place is called: its folder's name, Files in its own tab, its project's, or Library Files. */
+	/** What a place is called: its folder's name, Files in its own tab, its project's, or Notebook Files. */
 	function placeName(at: FilesPlace): string {
 		if (at.folderId) return replica?.folder(at.folderId)?.name ?? 'the folder';
 		if (at.projectId) return at.projectId === projectId ? 'Files' : projectName(at.projectId);
-		return 'Library Files';
+		return 'Notebook Files';
 	}
 
 	/** Upload, a list one step in: files or a folder from the computer, or a photo on a phone. */
@@ -577,7 +578,7 @@
 			items.push(
 				{ id: 'download', label: 'Download', run: () => download(files) },
 				{ id: 'link', label: 'Copy links', run: () => void copyLinks(files) },
-				{ id: 'attach', label: 'Attach to a page…', run: () => (attaching = files) },
+				{ id: 'attach', label: 'Attach to a note…', run: () => (attaching = files) },
 				'separator'
 			);
 		items.push(
@@ -608,7 +609,7 @@
 				{ id: 'download', label: 'Download', run: () => download([e.file]) },
 				{ id: 'link', label: 'Copy link', run: () => void copyLinks([e.file]) },
 				'separator',
-				{ id: 'attach', label: 'Attach to a page…', run: () => (attaching = [e.file]) },
+				{ id: 'attach', label: 'Attach to a note…', run: () => (attaching = [e.file]) },
 				{
 					id: 'version',
 					label: 'Upload a new version…',
@@ -636,9 +637,9 @@
 		const key = param ?? 'top';
 		const name =
 			key === 'top'
-				? 'Library Files'
+				? 'Notebook Files'
 				: key === 'projects'
-					? 'Writing projects'
+					? 'Subnotebooks'
 					: key.startsWith('p.')
 						? projectName(key.slice(2))
 						: (replica?.folder(key)?.name ?? 'Folder');
@@ -696,7 +697,7 @@
 		if (projectId)
 			items.push('separator', {
 				id: 'also',
-				label: 'Open in Library Files',
+				label: 'Open in Notebook Files',
 				// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, with a query
 				run: () => void goto(`${resolve('/(app)/files')}?folder=p.${projectId}`)
 			});
@@ -704,7 +705,7 @@
 			const id = where.projectId;
 			items.push('separator', {
 				id: 'also',
-				label: "Open the project's Files tab",
+				label: "Open the subnotebook's Files tab",
 				// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, with a query
 				run: () => void goto(`${resolve('/(app)/projects/[id]', { id })}?tab=files`)
 			});
@@ -735,7 +736,7 @@
 			name: `${chosen.length} selected`,
 			kind: 'selection actions',
 			items: [
-				{ id: 'attach', label: 'Attach to a page…', run: () => (attaching = files) },
+				{ id: 'attach', label: 'Attach to a note…', run: () => (attaching = files) },
 				{
 					id: 'link',
 					label: files.length === 1 ? 'Copy link' : 'Copy links',
@@ -799,7 +800,7 @@
 		const to = placeOf(key);
 		const problem = !to
 			? key === 'projects'
-				? 'Writing projects holds a folder for each project: drop on one of those.'
+				? 'Subnotebooks holds a folder for each subnotebook: drop on one of those.'
 				: 'Things can’t go there.'
 			: moveProblem(items, to, { scope: projectId, guest }, (id) => replica?.folder(id));
 		return { key, to, problem };
@@ -1167,7 +1168,7 @@
 						<span class="also">
 							· also at
 							<a href="{resolve('/(app)/files')}?folder=p.{projectId}"
-								>Library Files › Writing projects › {projectName(projectId)}</a
+								>Notebook Files › Subnotebooks › {projectName(projectId)}</a
 							>
 						</span>
 					{:else if where.kind === 'projects'}
@@ -1176,7 +1177,7 @@
 						<span class="also">
 							· The same folder is
 							<a href="{resolve('/(app)/projects/[id]', { id: where.projectId })}?tab=files"
-								>this project's Files tab</a
+								>this subnotebook's Files tab</a
 							>
 						</span>
 					{/if}
@@ -1191,7 +1192,7 @@
 					{/if}
 					<Button size="sm" onclick={() => (moving = itemsOf(chosen))}>Move to…</Button>
 					{#if chosenFiles.length}
-						<Button size="sm" onclick={() => (attaching = chosenFiles)}>Attach to a page…</Button>
+						<Button size="sm" onclick={() => (attaching = chosenFiles)}>Attach to a note…</Button>
 						<Button size="sm" onclick={() => void copyLinks(chosenFiles)}>Copy link</Button>
 					{/if}
 					<Button size="sm" variant="danger" onclick={() => askDelete(chosen)}>Delete</Button>
@@ -1207,8 +1208,8 @@
 					/>
 				{:else if where.kind === 'projects'}
 					<EmptyState
-						title="No writing projects yet"
-						hint="Each project has a folder here, made with it."
+						title="No subnotebooks yet"
+						hint="Each subnotebook has a folder here, made with it."
 					/>
 				{:else}
 					<EmptyState

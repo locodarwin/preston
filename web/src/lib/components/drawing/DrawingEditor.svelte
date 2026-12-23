@@ -75,7 +75,7 @@
 		type Change
 	} from '../../sync/drawings.svelte';
 	import { engine } from '../../sync/engine.svelte';
-	import { openBook } from '../../sync/openBooks.svelte';
+	import { openText } from '../../sync/openTexts';
 	import { keyBetween } from '../../sync/sortkey';
 	import { tokenVar } from '../../theme/css';
 	import { toasts } from '../../toasts.svelte';
@@ -933,7 +933,7 @@
 		if (nameField.trim() !== name) void renameDrawing(ws, id, nameField);
 	}
 	$effect(() =>
-		openBook({
+		openText({
 			save: () => {
 				saveName();
 				void stopEditing(true);

@@ -140,7 +140,7 @@
 		<section>
 			<h2>Files</h2>
 			<p class="hint">
-				Limits on what each library's Files hold, old versions and the trash included, and on any
+				Limits on what each notebook's Files hold, old versions and the trash included, and on any
 				one file. Empty is no limit. Files there already stay; only new uploads are held to them.
 			</p>
 			<FileLimits />

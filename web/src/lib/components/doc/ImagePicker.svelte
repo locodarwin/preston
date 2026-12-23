@@ -11,7 +11,6 @@
 	import { untilIn } from '../../docs/arriving.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { StoredFile } from '../../sync/entities';
-	import { placeOfPage } from '../../sync/spaces';
 	import { toasts } from '../../toasts.svelte';
 	import {
 		altOf,
@@ -44,12 +43,7 @@
 	const images = $derived(
 		(engine.replica(ws)?.pageAttachments(pageId) ?? []).filter((f) => IMAGE_TYPES.includes(f.mime))
 	);
-	const projectId = $derived.by(() => {
-		const replica = engine.replica(ws);
-		const page = replica?.page(pageId);
-		const place = replica && page && placeOfPage(replica, page);
-		return place?.owner.kind === 'project' ? place.owner.id : null;
-	});
+	const projectId = $derived(engine.replica(ws)?.page(pageId)?.projectId ?? null);
 
 	/** Where the images come from: the page's own, or Files. */
 	let source = $state<'own' | 'files'>('own');
@@ -188,13 +182,13 @@
 			<button
 				type="button"
 				aria-pressed={source === 'own'}
-				title="The images already on this page"
-				onclick={() => (source = 'own')}>This page</button
+				title="The images already on this note"
+				onclick={() => (source = 'own')}>This note</button
 			>
 			<button
 				type="button"
 				aria-pressed={source === 'files'}
-				title="Choose an image from Files: a copy of it goes on this page"
+				title="Choose an image from Files: a copy of it goes on this note"
 				onclick={showFiles}>Files</button
 			>
 		</div>{/if}
@@ -219,7 +213,7 @@
 			{/each}
 		</ul>
 	{:else}
-		<p class="hint">This page has no images yet. Upload one or drop it here.</p>
+		<p class="hint">This note has no images yet. Upload one or drop it here.</p>
 	{/if}
 	<form class="link" onsubmit={(e) => void untilIn(pageId, () => fromLink(e))}>
 		<label for={`${uid}-link`}>From a link</label>
@@ -235,7 +229,7 @@
 			/>
 			<button
 				type="submit"
-				title="Preston keeps a copy of the image on this page"
+				title="Preston keeps a copy of the image on this note"
 				disabled={busy || !address.trim()}>{picture ? 'Use it' : 'Put in'}</button
 			>
 		</div>

@@ -14,16 +14,16 @@ import {
 
 const spec: Spec = {
 	info: { title: 'Test' },
-	tags: [{ name: 'scenes', description: 'Scenes.' }, { name: 'empty' }],
+	tags: [{ name: 'recipes', description: 'Recipes.' }, { name: 'empty' }],
 	security: [{ session: [] }],
 	paths: {
 		'/instance': {
 			get: { operationId: 'getInstance', tags: ['instance'], security: [], responses: {} }
 		},
-		'/libraries/{libraryId}/scenes': {
+		'/libraries/{libraryId}/recipes': {
 			get: {
-				operationId: 'listScenes',
-				tags: ['scenes'],
+				operationId: 'listRecipes',
+				tags: ['recipes'],
 				parameters: [
 					{ $ref: '#/components/parameters/LibraryId' } as never,
 					{ name: 'project_id', in: 'query', schema: { type: 'string' } }
@@ -37,11 +37,11 @@ const spec: Spec = {
 				}
 			},
 			post: {
-				operationId: 'createScene',
-				tags: ['scenes'],
+				operationId: 'createRecipe',
+				tags: ['recipes'],
 				requestBody: {
 					required: true,
-					content: { 'application/json': { schema: { $ref: '#/components/schemas/SceneCreate' } } }
+					content: { 'application/json': { schema: { $ref: '#/components/schemas/RecipeCreate' } } }
 				},
 				responses: {}
 			}
@@ -59,7 +59,7 @@ const spec: Spec = {
 		},
 		schemas: {
 			Error: { type: 'object', properties: { message: { type: 'string' } } },
-			Scene: {
+			Recipe: {
 				type: 'object',
 				required: ['id', 'title'],
 				properties: {
@@ -70,9 +70,9 @@ const spec: Spec = {
 			},
 			Page: {
 				type: 'object',
-				properties: { items: { type: 'array', items: { $ref: '#/components/schemas/Scene' } } }
+				properties: { items: { type: 'array', items: { $ref: '#/components/schemas/Recipe' } } }
 			},
-			SceneCreate: {
+			RecipeCreate: {
 				type: 'object',
 				required: ['title', 'priority', 'done'],
 				properties: {
@@ -89,7 +89,7 @@ const spec: Spec = {
 			},
 			Change: {
 				allOf: [
-					{ $ref: '#/components/schemas/Scene' },
+					{ $ref: '#/components/schemas/Recipe' },
 					{ type: 'object', required: ['seq'], properties: { seq: { type: 'integer' } } }
 				]
 			}
@@ -112,8 +112,8 @@ describe('the API reference', () => {
 		const ops = operations(spec);
 		expect(ops.map((o) => `${o.method} ${o.id}`)).toEqual([
 			'GET getInstance',
-			'GET listScenes',
-			'POST createScene'
+			'GET listRecipes',
+			'POST createRecipe'
 		]);
 		const list = ops[1];
 		expect(list.parameters.map((p) => `${p.in}:${p.name}`)).toEqual([
@@ -129,13 +129,13 @@ describe('the API reference', () => {
 
 	it('groups operations by tag, in the tags order, dropping empty tags', () => {
 		expect(groupByTag(spec).map((g) => [g.tag, g.operations.length])).toEqual([
-			['scenes', 2],
+			['recipes', 2],
 			['instance', 1]
 		]);
 	});
 
 	it('makes example bodies from defaults, choices and types', () => {
-		expect(exampleOf(spec, { $ref: '#/components/schemas/SceneCreate' })).toEqual({
+		expect(exampleOf(spec, { $ref: '#/components/schemas/RecipeCreate' })).toEqual({
 			title: 'Text',
 			priority: 'none',
 			done: false
@@ -147,9 +147,9 @@ describe('the API reference', () => {
 	});
 
 	it('names types', () => {
-		expect(typeOf(spec, { $ref: '#/components/schemas/Scene' })).toBe('Scene');
-		expect(typeOf(spec, { type: 'array', items: { $ref: '#/components/schemas/Scene' } })).toBe(
-			'array of Scene'
+		expect(typeOf(spec, { $ref: '#/components/schemas/Recipe' })).toBe('Recipe');
+		expect(typeOf(spec, { type: 'array', items: { $ref: '#/components/schemas/Recipe' } })).toBe(
+			'array of Recipe'
 		);
 		expect(typeOf(spec, { type: 'string', format: 'date', nullable: true })).toBe(
 			'string (date) or null'
@@ -191,16 +191,16 @@ describe('the API reference', () => {
 	it('fills in paths and queries', () => {
 		const list = operations(spec)[1];
 		expect(requestPath(list, { libraryId: 'w 1', project_id: 'p' })).toEqual({
-			path: '/libraries/w%201/scenes?project_id=p',
+			path: '/libraries/w%201/recipes?project_id=p',
 			missing: []
 		});
 		expect(requestPath(list, {}).missing).toEqual(['libraryId']);
 		// An empty value sent on purpose: a filter's "none".
 		expect(
 			requestPath(list, { libraryId: 'w', project_id: '' }, new Set(['project_id'])).path
-		).toBe('/libraries/w/scenes?project_id=');
+		).toBe('/libraries/w/recipes?project_id=');
 		expect(requestPath(list, { libraryId: 'w', project_id: 'p' }, new Set()).path).toBe(
-			'/libraries/w/scenes'
+			'/libraries/w/recipes'
 		);
 	});
 
@@ -215,14 +215,14 @@ describe('the API reference', () => {
 		expect(new Set(ops.map((o) => o.id)).size).toBe(ops.length);
 		expect(ops.length).toBeGreaterThan(100);
 		const groups = groupByTag(real);
-		expect(groups.map((g) => g.tag)).toContain('sections');
+		expect(groups.map((g) => g.tag)).toContain('pages');
 		for (const op of ops) {
 			for (const r of op.responses) if (r.schema) typeOf(real, r.schema);
 			if (op.body?.schema && op.body.type === 'application/json') {
 				expect(typeof exampleOf(real, op.body.schema), op.id).toBe('object');
 			}
 		}
-		const create = ops.find((o) => o.id === 'createSeries')!;
+		const create = ops.find((o) => o.id === 'createProject')!;
 		expect(exampleOf(real, create.body!.schema)).toEqual({ name: 'Text' });
 	});
 });

@@ -14,7 +14,7 @@ export interface DocToolsApi {
 	insert(id: string): void;
 	/** Asks for a link's address. */
 	startLink(): Promise<void>;
-	/** Opens the `[[` menu, to link to a page or a section of the book. */
+	/** Opens the `[[` menu, to link to a page or a heading in one. */
 	linkTo(): void;
 }
 

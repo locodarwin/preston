@@ -44,14 +44,14 @@ test('marks misspellings, and only those', async ({ page }) => {
 test('asks only for the app’s own dictionary files', async ({ page, baseURL }) => {
 	const asked: string[] = [];
 	page.on('request', (request) => asked.push(`${request.method()} ${request.url()}`));
-	await open(page, 'Teh secret manuscript.');
+	await open(page, 'Teh secret recipe.');
 	await expect(page.locator('.misspelled')).toHaveCount(1);
 	await page.evaluate(() => window.trial.service.suggest('Teh'));
 	expect(asked.length).toBeGreaterThan(3);
 	// The first is the page itself, whose address carries the text to show.
 	for (const one of asked.slice(1)) {
 		expect(one).toMatch(new RegExp(`^GET ${baseURL}/`));
-		expect(one).not.toMatch(/manuscript|Teh/i);
+		expect(one).not.toMatch(/recipe|Teh/i);
 	}
 });
 

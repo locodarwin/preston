@@ -4,7 +4,7 @@
 // builds on what the server never had.
 const resets = $state<Record<string, number>>({});
 
-/** How many times a document (`page:<id>`, `section:<id>`) has been taken back. */
+/** How many times a document (liveBody.ts's docKey) has been taken back. */
 export function resetsOf(key: string): number {
 	return resets[key] ?? 0;
 }

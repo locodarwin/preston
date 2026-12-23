@@ -1,5 +1,5 @@
 // What a live document may hold: the editor's
-// nodes and marks, the same for sections and pages, with how each
+// nodes and marks, with how each
 // reads and writes Markdown. The editor, its read-only view and the test
 // vectors (vectors.ts) all build from this list, so the schema the server
 // holds documents to (server/internal/ydoc/schema.json) is this one.

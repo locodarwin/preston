@@ -1,0 +1,201 @@
+<script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
+	import Keys from '../../components/help/Keys.svelte';
+	import Tip from '../../components/help/Tip.svelte';
+</script>
+
+<h2 id="making" tabindex="-1">Making a note</h2>
+<p>
+	Choose the plus above the list of notes in a subnotebook, give the note a title and choose Create.
+	It starts blank unless you pick a template, and goes where Under says. New note under this one, in
+	a note's menu, makes one below it. The path above the title shows where a note is.
+</p>
+<p>
+	To write something down without deciding where it goes, use
+	<HelpLink topic="unfiled" section="quick">Quick note</HelpLink>.
+</p>
+
+<h2 id="arranging" tabindex="-1">Arranging and moving notes</h2>
+<p>
+	Drag a note in the list to move it before, after or into another note. From the keyboard, focus a
+	note in the list<Keys id="page.move-up" lead=": " trail=" moves it up" /><Keys
+		id="page.move-down"
+		lead=", "
+		trail=" moves it down"
+	/><Keys id="page.move-in" lead=", " trail=" puts it under the note above it" /><Keys
+		id="page.move-out"
+		lead=", and "
+		trail=" takes it out a level"
+	/>. What is under a note moves with it.
+</p>
+<p>
+	To put a note in another subnotebook, or in your Unfiled, choose Move to in its menu<Keys
+		id="page.move"
+		lead=", or press "
+		trail=" with it focused in the list"
+	/>. Its history, comments, files and links go with it. Everyone who can see the new place can then
+	see the note, and what it said before in its history.
+</p>
+<p>
+	Right-click a note in the list for its menu: open it, add a note under it, rename it, copy a link
+	to it, see its history, move it, lock it or delete it.
+</p>
+<p>
+	The list folds away when you want the room<Keys
+		id="wiki.tree"
+		lead=", with its button or "
+		otherwise=", with its button"
+	/>, and comes back the same way. On a phone a subnotebook opens on the list, and Show the list of
+	notes goes back to it from a note.
+</p>
+
+<h2 id="templates" tabindex="-1">Templates</h2>
+<p>
+	A template gives a new note fields to fill in and headings to write under. A notebook starts with
+	ones for a meeting, a person, a recipe, a trip and how to do something. Use them, change them or
+	do without: a note made from a template is an ordinary note, and you can rename, move or remove
+	anything in it.
+</p>
+<p>
+	Choose Templates, under the list of notes, to change one, add your own, or delete the ones you
+	don't want. Every subnotebook in the notebook uses the same templates.
+</p>
+<p>
+	Changing a template never changes the notes made from it. When you add a field to one, Preston
+	asks whether to add it, empty, to the notes that use the template already. To have a note use
+	another template, choose Template in its menu. What you filled in stays.
+</p>
+
+<h2 id="details" tabindex="-1">Fields, other names and a picture</h2>
+<p>
+	Add a field, in a note's menu, puts one in that note alone. It can hold short or longer text, a
+	number, a date, a link to another note or a picture. A date can be written any way you like, such
+	as "early spring". The More button beside a field renames, moves or removes it.
+</p>
+<p>
+	Add another name keeps what else someone or something is called. Search and links find the note by
+	those too.
+</p>
+<p>Add a picture shows one at the top of the note.</p>
+
+<h2 id="writing" tabindex="-1">Writing</h2>
+<p>
+	Notes are saved as Markdown, as you type. Use the toolbar at the top of the note, select text for
+	the formatting bar, or type <code>/</code> at the start of a line for lists, checklists, tables,
+	boxes and images. <HelpLink topic="writing">Writing in notes</HelpLink> has the details.
+</p>
+<p>
+	On a phone, the bar above the note is one row: Show the list of notes, the note's path, which you
+	can swipe sideways to see the notes above it, Comments and More. Markdown and the lock are in
+	More, as Edit as Markdown and Lock note. Tap the note to write in it: it takes the whole screen,
+	with the formatting row above the keyboard, until you tap Done.
+</p>
+<p>
+	Several people can write in a note at once, and everything each of them types stays. Their
+	pictures show above the note while they have it open, and their cursors show in it as they type.
+</p>
+<p>
+	Beside the panel on its right, a note can be made wider or narrower: drag the grip in its bottom
+	right corner, or anywhere along its right edge, as far as leaves the panel its room. The edge of
+	the list of notes drags too. You can also focus an edge and use the arrow keys. Double-click the
+	note's grip, or press Enter on it, to go back to where it started. Each device remembers its own
+	widths.
+</p>
+<p>
+	When there is room to the right of the note, a panel there shows the note's contents, its
+	headings, so you can jump to one. Choose Notes at the top of the panel to see the list of notes
+	instead, or Comments for the note's comments. The button beside them hides the panel, and the note
+	then takes all the room there is. The same button at the top right of the note brings the panel
+	back.
+</p>
+
+<h2 id="comments" tabindex="-1">Comments on a note</h2>
+<p>
+	Select some words in a note and choose Comment in the formatting bar<Keys
+		id="doc.comment"
+		lead=", or press "
+	/>. Write it in the box that opens and choose Comment. It goes in the Comments tab beside the
+	note, and the words are highlighted. Selecting a highlight, or moving the cursor into one, picks
+	its thread. Editors and commenters can comment; readers can't.
+</p>
+<p>
+	To comment on the note as a whole, choose Comment on the note at the top of the Comments tab or in
+	the note's menu<Keys id="doc.comment" lead=", or press " trail=" with no words selected" />. Those
+	threads come first in the tab, with no words highlighted.
+</p>
+<p>
+	Comments take Markdown: bold, italic, lists, checklists, quotes, code blocks, mentions, and
+	<code>/note</code> to refer to a note. You can tick the boxes in a comment you wrote. Pictures pasted
+	or dropped in go in the note's files and show in the comment.
+</p>
+<p>
+	Edit and Delete under a comment of yours change or remove it. The subnotebook's owners and admins
+	can delete other people's comments too.
+</p>
+<p>
+	The comments button above the note opens the tab. When there is no room beside the note it opens
+	over the note's edge, and on a phone as a sheet.
+</p>
+<p>
+	A highlight follows its words as people edit around them. If the words are deleted, the thread
+	stays and shows what it was on. Highlights are never part of the note's text, so they stay out of
+	its Markdown and its history.
+</p>
+<p>
+	Resolve a thread when it is settled: its highlight goes and it moves to Resolved, where anyone can
+	reopen it. People you mention are told, and so is everyone already in the thread.
+</p>
+
+<h2 id="locking" tabindex="-1">Locking a note</h2>
+<p>
+	Lock a note when it is finished and should stay as it is. The lock button, right after Markdown
+	above the note, locks it and unlocks it again. Lock note and Unlock note are also in the note's
+	menu, and in the menu you get by right-clicking a note in the list. On a phone they are in More.
+</p>
+<p>
+	While a note is locked, nobody can change its title, text, fields, picture, font or drawings, move
+	it, delete it, or comment on it. It shows as it is, with a line under its title saying who locked
+	it and when, and a lock beside it in the list. You can still read its comments, whose words stay
+	highlighted in the note, open its history and add a note under it.
+</p>
+<p>
+	A note with a locked note anywhere under it cannot be moved or deleted either, since that would
+	take the locked note along. In the list's menu, Rename and Delete stay listed and say why they
+	can't be done, and dragging or moving the note with the keys says why too.
+</p>
+<p>
+	A lock guards against accidents; it is not a permission. Anyone who can change the note can lock
+	or unlock it. Locking and unlocking show in the note's history, with who did it and when.
+</p>
+<p>
+	If you changed a note while offline and someone locked it meanwhile, your changes are taken back
+	when they reach the server. A message says so, and Copy my changes copies what you had written, as
+	Markdown, and what you wrote is in Recovered text too, so nothing is lost.
+</p>
+<p>
+	Deleting a subnotebook puts its notes in the trash, locked notes too. Restoring it brings them
+	back, still locked.
+</p>
+
+<h2 id="deleting" tabindex="-1">Deleting notes</h2>
+<p>
+	Move to the trash is in the note's menu. A deleted note takes the notes under it with it, and a
+	message offers Undo. Deleted notes wait in the trash for 30 days, where Restore brings a note back
+	with the ones under it.
+</p>
+
+<h2 id="finding" tabindex="-1">Finding and linking</h2>
+<p>
+	Once there are more than a few notes, a field above the list finds them by title, by other name
+	and by what they say. Search finds the notes of every subnotebook, and yours in Unfiled<Keys
+		id="palette"
+		lead=": press "
+	/>.
+</p>
+<p>
+	Type <code>[[</code> in a note to link to another note, or to a heading in one. See
+	<HelpLink topic="writing" section="links">Links to notes</HelpLink>. Copy link, in a note's menu,
+	gives an address that opens the note for anyone who can see it, and still does after the note
+	moves.
+</p>
+<Tip>Notes work offline, and what you write is sent when you are connected again.</Tip>

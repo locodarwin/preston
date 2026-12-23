@@ -2,30 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { reachBody, reachOf } from './tokenReach';
 
 const names: Record<string, string> = {
-	a: 'Novels',
+	a: 'House',
 	b: 'Garden',
-	c: 'Poems'
+	c: 'Trips'
 };
 const nameOf = (id: string) => names[id] ?? 'A library you left';
 
 describe('reachOf', () => {
 	it('says all', () => {
-		expect(reachOf(undefined, nameOf)).toEqual({ text: 'All your libraries', title: '' });
+		expect(reachOf(undefined, nameOf)).toEqual({ text: 'All your notebooks', title: '' });
 	});
 	it('names one', () => {
-		expect(reachOf(['a'], nameOf)).toEqual({ text: 'Novels', title: '' });
+		expect(reachOf(['a'], nameOf)).toEqual({ text: 'House', title: '' });
 	});
 	it('counts several, their names on hover in order', () => {
 		expect(reachOf(['a', 'b', 'c'], nameOf)).toEqual({
-			text: '3 libraries',
-			title: 'Garden, Novels, Poems'
+			text: '3 notebooks',
+			title: 'Garden, House, Trips'
 		});
 	});
 	it('says none when every one it reached is gone', () => {
-		expect(reachOf([], nameOf).text).toBe('No library');
+		expect(reachOf([], nameOf).text).toBe('No notebook');
 	});
 	it('names a library left', () => {
-		expect(reachOf(['x', 'a'], nameOf).title).toBe('A library you left, Novels');
+		expect(reachOf(['x', 'a'], nameOf).title).toBe('A library you left, House');
 	});
 });
 

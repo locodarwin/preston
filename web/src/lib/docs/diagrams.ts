@@ -76,12 +76,12 @@ export const STARTERS: Starter[] = [
 		detail: 'States and what moves between them',
 		words: ['state', 'status', 'machine'],
 		source: `stateDiagram-v2
-  accTitle: States of a draft
-  [*] --> Planned
-  Planned --> Drafted: Write
-  Drafted --> Revised: Read again
-  Revised --> Drafted: Rewrite
-  Revised --> [*]`
+  accTitle: States of a request
+  [*] --> Open
+  Open --> Started: Take it on
+  Started --> Waiting: Ask
+  Waiting --> Started: Answer
+  Started --> [*]`
 	},
 	{
 		id: 'class',
@@ -89,16 +89,16 @@ export const STARTERS: Starter[] = [
 		detail: 'Types, their fields and relations',
 		words: ['class', 'uml', 'model'],
 		source: `classDiagram
-  accTitle: Parts of a book
-  class Book {
-    +String title
-    +addChapter()
+  accTitle: Parts of a garden
+  class Bed {
+    +String name
+    +plant()
   }
-  class Chapter {
-    +String title
-    +Number words
+  class Plant {
+    +String name
+    +Number count
   }
-  Book "1" --> "*" Chapter`
+  Bed "1" --> "*" Plant`
 	},
 	{
 		id: 'er',

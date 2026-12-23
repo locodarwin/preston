@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Settings, Admin, Sign-in: signing in with the organization's OpenID
-	// Connect provider (Okta, Microsoft Entra ID, Google Library, Authentik
+	// Connect provider (Okta, Microsoft Entra ID, Google Workspace, Authentik
 	// or any other). People already on this Preston with an address at the
 	// organization's domains sign in with it, and only with it, matched by the
 	// verified address the provider gives. Try signing in runs the whole
@@ -26,7 +26,7 @@
 			name: 'Microsoft Entra ID',
 			issuer: 'https://login.microsoftonline.com/<tenant ID>/v2.0'
 		},
-		{ id: 'google', name: 'Google Library', issuer: 'https://accounts.google.com' },
+		{ id: 'google', name: 'Google Workspace', issuer: 'https://accounts.google.com' },
 		{
 			id: 'authentik',
 			name: 'Authentik',
@@ -181,8 +181,8 @@
 		{/if}
 	</div>
 	<p class="hint">
-		Okta, Microsoft Entra ID, Google Library, Authentik or any OpenID Connect provider. Make an app
-		there with this sign-in address, then fill in what it gives you.
+		Okta, Microsoft Entra ID, Google Workspace, Authentik or any OpenID Connect provider. Make an
+		app there with this sign-in address, then fill in what it gives you.
 	</p>
 
 	{#if saved?.providerProblem}

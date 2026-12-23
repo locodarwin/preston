@@ -14,7 +14,7 @@
 <h2 id="choosing" tabindex="-1">Choosing a theme</h2>
 <p>
 	Pick a theme in Settings, Appearance: the built-in ones, then those from Omarchy, then the themes
-	your library offers, then your own. The command palette has a Theme command for each of them too.
+	your notebook offers, then your own. The command palette has a Theme command for each of them too.
 	Your density and font size still apply on top of any theme.
 </p>
 <Tip
@@ -25,7 +25,7 @@
 <h2 id="omarchy" tabindex="-1">Themes from Omarchy</h2>
 <p>
 	Omarchy is a Linux desktop with its own themes, such as Tokyo Night, Catppuccin, Gruvbox and Nord.
-	Preston has each of them as a theme, with the same colors for pages, text and the accent. Where a
+	Preston has each of them as a theme, with the same colors for notes, text and the accent. Where a
 	color would be hard to read, it is a little lighter or darker in Preston, keeping its hue.
 </p>
 <p>
@@ -42,7 +42,7 @@
 <p>
 	In Settings, Appearance, choose what to start from (a built-in theme, a copy of one from Omarchy,
 	or a copy of one of yours) and select New theme. Customize this theme in the command palette does
-	the same for the theme you are wearing, or opens it if it is one of yours; a library's theme
+	the same for the theme you are wearing, or opens it if it is one of yours; a notebook's theme
 	becomes a copy of your own.
 </p>
 <p>
@@ -52,7 +52,7 @@
 
 <h2 id="editing" tabindex="-1">Editing a theme</h2>
 <p>
-	The editor lists the theme's parts on the left: surfaces, text, borders, the accent, project
+	The editor lists the theme's parts on the left: surfaces, text, borders, the accent, subnotebook
 	colors, the sidebar, lists, cards, buttons, fields, menus, the focus ring, shadows, corners, type,
 	pages, spacing and motion. The preview in the middle shows the part you are editing in your theme;
 	Whole app shows all of it. Choose Light, Dark or Side by side above it. On a smaller screen the
@@ -69,9 +69,9 @@
 	setting, which looks through every part. Changed only shows just what your theme sets.
 </p>
 <p>
-	Pages sets how pages look: their font, size and line height, and the colors of each heading level,
+	Pages sets how notes look: their font, size and line height, and the colors of each heading level,
 	links, list bullets and numbers, code, quotes, tables (their lines, header row and stripes) and
-	dividers. Each starts as the color it has always been, and the preview's sample page shows them
+	dividers. Each starts as the color it has always been, and the preview's sample note shows them
 	all. Highlights are not part of a theme: they are the same colors in every one.
 </p>
 <p>
@@ -123,27 +123,27 @@
 	it was.
 </p>
 
-<h2 id="library" tabindex="-1">Library themes</h2>
+<h2 id="notebook" tabindex="-1">Notebook themes</h2>
 <p>
-	A shared library can offer themes to everyone in it, guests too. Nobody is switched to one: they
-	show in the theme picker under the library's name, and on a page of their own, Settings, Library
-	themes, for the library picked under Library in Settings. Use one, or Duplicate it to make a copy
-	of your own to change; a copy no longer follows the library. Your theme is yours everywhere, so
-	switching libraries never changes it.
+	A shared notebook can offer themes to everyone in it, guests too. Nobody is switched to one: they
+	show in the theme picker under the notebook's name, and on a page of their own, Settings, Notebook
+	themes, for the notebook picked under Notebook in Settings. Use one, or Duplicate it to make a
+	copy of your own to change; a copy no longer follows the notebook. Your theme is yours everywhere,
+	so switching notebooks never changes it.
 </p>
 <p>
-	Owners and admins publish one of their own themes under a name of its own in the library, up to
+	Owners and admins publish one of their own themes under a name of its own in the notebook, up to
 	10. A theme whose text or focus ring would be under 3:1 on the page cannot be published. When they
-	change their theme, Update from it in More changes the library's copy for everyone using it. More
+	change their theme, Update from it in More changes the notebook's copy for everyone using it. More
 	also has Rename and Unpublish.
 </p>
 <p>
 	An admin can suggest one theme at a time. Everyone else is asked once, the next time they open the
-	library, whether to use it; Use it and No thanks are both remembered on every device, and the same
-	theme is never asked about again.
+	notebook, whether to use it; Use it and No thanks are both remembered on every device, and the
+	same theme is never asked about again.
 </p>
 <p>
-	If the library stops offering the theme you use, or you leave it, you keep seeing the theme until
+	If the notebook stops offering the theme you use, or you leave it, you keep seeing the theme until
 	you choose: Save a copy to my themes keeps it as one of yours, unchanged, or switch back to the
 	built-in theme it was made from.
 </p>

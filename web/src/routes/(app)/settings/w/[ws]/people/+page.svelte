@@ -128,15 +128,15 @@
 		<section>
 			<h2>People in {ws.name}</h2>
 			<p class="hint">
-				Your personal library is just for you. To work with other people, create a shared library
-				from the library menu.
+				{ws.name} is just for you. To share notes with other people, make a shared notebook from the notebook
+				menu.
 			</p>
 		</section>
 	{:else if !canViewMembers(role)}
 		<section>
 			<h2>People in {ws.name}</h2>
 			<p class="hint">
-				As a guest you see the people you share projects with, not the member list.
+				As a guest you see the people you share subnotebooks with, not the member list.
 			</p>
 		</section>
 	{:else}

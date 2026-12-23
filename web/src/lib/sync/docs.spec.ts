@@ -4,9 +4,9 @@ import { editable, fromBase64, LiveDoc, toBase64 } from './docs';
 import type { Row } from './replica.svelte';
 
 const row = (id: string, update: Uint8Array): Row => ({
-	entity: 'section_update',
+	entity: 'page_update',
 	id,
-	values: { section_id: 's1', data: toBase64(update), deleted_at: null },
+	values: { page_id: 'p1', data: toBase64(update), deleted_at: null },
 	clocks: {}
 });
 
@@ -27,11 +27,7 @@ const text = (doc: LiveDoc) => doc.fragment.toString();
 describe('a live document', () => {
 	it('applies rows once and sends only its own edits, gathered', async () => {
 		const sent: { id: string; data: string }[] = [];
-		const doc = new LiveDoc(
-			'w',
-			{ kind: 'section', id: 's1' },
-			async (id, data) => void sent.push({ id, data })
-		);
+		const doc = new LiveDoc('w', 'p1', async (id, data) => void sent.push({ id, data }));
 		const rows = typed('From the laptop', 7).map((u, i) => row(`r${i}`, u));
 		doc.sync(rows);
 		doc.sync(rows);
@@ -48,7 +44,7 @@ describe('a live document', () => {
 		expect(text(doc)).toBe('<paragraph>Oh. Hi. From the laptop</paragraph>');
 
 		// The row holds both edits: another device gets them from it.
-		const other = new LiveDoc('w', { kind: 'section', id: 's1' }, async () => {});
+		const other = new LiveDoc('w', 'p1', async () => {});
 		other.sync([...rows, row(sent[0].id, fromBase64(sent[0].data))]);
 		expect(text(other)).toBe(text(doc));
 

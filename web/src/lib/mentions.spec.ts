@@ -83,14 +83,14 @@ describe('the comment box', () => {
 describe('references in comments', () => {
 	it('finds a slash command only where one can start', () => {
 		expect(activeSlash('/', 1)).toEqual({ start: 0, word: '', query: null });
-		expect(activeSlash('hi /se', 6)).toEqual({ start: 3, word: 'se', query: null });
-		expect(activeSlash('hi /section the for', 19)).toEqual({
+		expect(activeSlash('hi /no', 6)).toEqual({ start: 3, word: 'no', query: null });
+		expect(activeSlash('hi /note the for', 16)).toEqual({
 			start: 3,
-			word: 'section',
+			word: 'note',
 			query: 'the for'
 		});
 		expect(activeSlash('and/or', 6)).toBeNull();
-		expect(activeSlash('https://example.com/page', 24)).toBeNull();
+		expect(activeSlash('https://example.com/note', 24)).toBeNull();
 		expect(activeSlash('/usr/local', 10)).toBeNull();
 		expect(activeSlash('/other words', 12)).toBeNull();
 	});

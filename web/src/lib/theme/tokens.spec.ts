@@ -144,12 +144,8 @@ describe('the token registry', () => {
 			line.replace(fallback, (all, name: string, value: string) =>
 				decl.get(name)?.[0] === value.trim() ? `var(--${name})` : all
 			);
-		// Exports draw books, not the app: their colors go into files that
-		// leave it, where no theme reaches.
-		const outside = (path: string) =>
-			path.startsWith('lib/export/') ||
-			// A page for trying the spelling checker by hand, never part of the app.
-			path.startsWith('lib/spelling/trial/');
+		// A page for trying the spelling checker by hand, never part of the app.
+		const outside = (path: string) => path.startsWith('lib/spelling/trial/');
 		for (const f of files) {
 			if (f.path === TOKENS_CSS || outside(f.path)) continue;
 			const sheet = styles(f);

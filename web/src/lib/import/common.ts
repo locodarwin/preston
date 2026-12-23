@@ -1,7 +1,7 @@
 // What every import shares: its errors, how it reports progress and stops,
 // the notices it leaves for the person, the names its files go by and which
 // addresses it lets a link keep. Everything here runs in a page or a worker.
-import type { BookFile, Notice } from '../book/types';
+import type { ImportedFile, Notice } from './types';
 
 /** An import that could not be done, with a message for people. */
 export class ImportError extends Error {}
@@ -12,11 +12,7 @@ export interface ImportOptions {
 	onProgress?: (fraction: number) => void;
 }
 
-/** For writing in a file of another kind, which word processors open. */
-export const SAVE_AS_WORD =
-	'That kind of file can’t be imported. Open it in a word processor, save it as a Word document (.docx), and import that.';
-
-/** The longest title a section or page takes (syncer/entities.go). */
+/** The longest title a page takes (syncer/entities.go). */
 export const MAX_TITLE = 200;
 /** The largest file the server takes (httpapi.MaxUpload). */
 export const MAX_FILE = 25 * 1024 * 1024;
@@ -137,12 +133,12 @@ const TYPES: Record<string, string> = {
 
 /** The pictures and files an import brings, each under a name of its own. */
 export class Files {
-	readonly list: BookFile[] = [];
+	readonly list: ImportedFile[] = [];
 	private readonly taken = new Set<string>();
-	private readonly bySource = new Map<string, BookFile>();
+	private readonly bySource = new Map<string, ImportedFile>();
 
 	/** The file already brought from this place in the source, if it was. */
-	from(source: string): BookFile | undefined {
+	from(source: string): ImportedFile | undefined {
 		return this.bySource.get(source);
 	}
 
@@ -150,7 +146,7 @@ export class Files {
 	 * Takes a file under a plain name: its last part, without characters that
 	 * mean something in an address or in Markdown.
 	 */
-	add(source: string, name: string, bytes: Uint8Array, mime: string): BookFile {
+	add(source: string, name: string, bytes: Uint8Array, mime: string): ImportedFile {
 		const had = this.bySource.get(source);
 		if (had) return had;
 		const plain =

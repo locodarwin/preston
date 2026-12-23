@@ -1,11 +1,11 @@
 <script lang="ts">
-	// The style guide's bible: the Garden series', on the sample library
+	// The style guide's notes: the Garden project's, on the sample library
 	// (sample.ts), with its tree of pages beside the page shown.
 	import Button from '#lib/components/Button.svelte';
 	import PageComments from '#lib/components/wiki/PageComments.svelte';
-	import PageHistory from '#lib/components/wiki/PageHistory.svelte';
+	import PageHistory from '#lib/components/history/PageHistory.svelte';
 	import { CommentPins } from '#lib/docs/commentPins.svelte.js';
-	import SpacePages from '#lib/components/bible/SpacePages.svelte';
+	import Notes from '#lib/components/notes/Notes.svelte';
 	import WikiContents from '#lib/components/wiki/WikiContents.svelte';
 	import { GARDEN_PAGE, SAMPLE_ME, SAMPLE_PROJECT, SAMPLE_WS } from './sample';
 
@@ -59,27 +59,27 @@
 </script>
 
 <section>
-	<h2>Compendium</h2>
+	<h2>Notes</h2>
 	<p class="note">
-		A book's compendium, or its series', on a tab of its own: the tree of pages beside the page,
-		which folds away, and the page's path, people, Markdown view and menu above it. A page can have
-		a template, other names, a picture and fields; one with none of them is only its title and text.
+		A subnotebook's notes, on a tab of their own: the tree of notes beside the note, which folds
+		away, and the note's path, people, Markdown view and menu above it. A note can have a template,
+		other names, a picture and fields; one with none of them is only its title and text.
 	</p>
 	<p class="note">
-		Links typed with [[ show what they point at; a page ends with what links to it. Its history
-		shows each version's changes, and who locked and unlocked the page.
+		Links typed with [[ show what they point at; a note ends with what links to it. Its history
+		shows each version's changes, and who locked and unlocked the note.
 	</p>
 	<p class="note">
-		The lock beside Markdown locks a page against changes until someone unlocks it; a locked page
+		The lock beside Markdown locks a note against changes until someone unlocks it; a locked note
 		says who locked it under its title.
 	</p>
 	<p class="note">
 		In the app, selecting words offers Comment. A thread's words are highlighted, and its comments
-		are in the Comments tab beside the page, or over its edge when there is no room. The panel is
-		below; a page with no live document yet, as here, draws no highlights.
+		are in the Comments tab beside the note, or over its edge when there is no room. The panel is
+		below; a note with no live document yet, as here, draws no highlights.
 	</p>
 	<div>
-		<Button size="sm" onclick={() => (historyOpen = true)}>Open page history</Button>
+		<Button size="sm" onclick={() => (historyOpen = true)}>Open a note's history</Button>
 	</div>
 	<PageHistory
 		ws={SAMPLE_WS}
@@ -89,10 +89,9 @@
 		sample={history}
 	/>
 	<div class="wiki-demo">
-		<SpacePages
+		<Notes
 			ws={SAMPLE_WS}
-			owner={{ kind: 'project', id: SAMPLE_PROJECT }}
-			kind="bible"
+			projectId={SAMPLE_PROJECT}
 			{pageId}
 			{template}
 			heading="h3"
@@ -103,9 +102,9 @@
 		/>
 	</div>
 	<p class="note">
-		With 200 px left over beside the page, a panel there switches between the list of pages and the
-		page's contents, as below, and the page's edge drags to change its width. With the panel hidden,
-		as here, the page takes all the room and has no edge to drag.
+		With 200 px left over beside the note, a panel there switches between the list of notes and the
+		note's contents, as below, and the note's edge drags to change its width. With the panel hidden,
+		as here, the note takes all the room and has no edge to drag.
 	</p>
 	<div class="contents-demo">
 		<div class="doc-body" bind:this={sampleDoc}>

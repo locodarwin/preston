@@ -85,24 +85,6 @@
 	--highlight-purple: #d4bbf7;
 	--highlight-gray: #d9d9d9;
 	--highlight-text: #1c1917;
-	/* Covers of books without a picture: a printed book's colors, the same in
-	   every theme, with the same light text on each (at least 7:1). Not tokens. */
-	--cover-red: oklch(0.38 0.075 var(--hue-red));
-	--cover-orange: oklch(0.38 0.075 var(--hue-orange));
-	--cover-amber: oklch(0.38 0.075 var(--hue-amber));
-	--cover-yellow: oklch(0.38 0.075 var(--hue-yellow));
-	--cover-lime: oklch(0.38 0.075 var(--hue-lime));
-	--cover-green: oklch(0.38 0.075 var(--hue-green));
-	--cover-teal: oklch(0.38 0.075 var(--hue-teal));
-	--cover-cyan: oklch(0.38 0.075 var(--hue-cyan));
-	--cover-blue: oklch(0.38 0.075 var(--hue-blue));
-	--cover-indigo: oklch(0.38 0.075 var(--hue-indigo));
-	--cover-purple: oklch(0.38 0.075 var(--hue-purple));
-	--cover-pink: oklch(0.38 0.075 var(--hue-pink));
-	--cover-text: oklch(0.97 0.01 95);
-	--cover-fold: oklch(0 0 0 / 0.18);
-	/* The text of a book. */
-	--font-manuscript: 'Source Serif 4 Variable', Georgia, serif;
 	/* Markdown in pages: each the color it has always
 	   been until a theme sets it. */
 	--page-heading-1: var(--text-primary);

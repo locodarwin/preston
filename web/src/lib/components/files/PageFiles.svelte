@@ -28,7 +28,7 @@
 	async function unlink(f: StoredFile) {
 		const { done, undo } = engine.track(() => unlinkFile(ws, pageId, f.id));
 		await done;
-		toasts.show(`Took ${f.name} off this page`, { onundo: () => void undo() });
+		toasts.show(`Took ${f.name} off this note`, { onundo: () => void undo() });
 	}
 </script>
 
@@ -45,7 +45,7 @@
 				{#if !locked}
 					<button
 						type="button"
-						aria-label={`Take ${f.name} off this page`}
+						aria-label={`Take ${f.name} off this note`}
 						onclick={() => void unlink(f)}><X size={14} /></button
 					>
 				{/if}

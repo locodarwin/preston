@@ -2,9 +2,58 @@
 // come in the order of their IDs, which is any order.
 import * as Y from 'yjs';
 import { undoOf } from '../docs/undo';
-import { random } from '../manuscript/sample';
+import { random } from '../random';
 import { fromBase64, toBase64, type DocRow } from './docRows';
+import { LiveDoc } from './docs';
 import { FRAGMENT } from './liveBody';
+import type { Dropped } from './lost';
+import type { Row } from './replica.svelte';
+
+/** The rows of a document as the replica has them. */
+export const pageRows = (rows: DocRow[]): Row[] =>
+	rows.map(({ id, data }) => ({ entity: 'page_update', id, values: { data }, clocks: {} }));
+
+/** A page's document whose typing is taken by hand rather than sent. `ours` typed here before. */
+export class OpenPage extends LiveDoc {
+	waiting = false;
+	#sent: { data: string | null };
+
+	constructor(rows: DocRow[], ours: Iterable<number> = []) {
+		const sent: { data: string | null } = { data: null };
+		super('w', 'p', async (_, data) => void (sent.data = data));
+		this.#sent = sent;
+		this.onchange = (typed) => (this.waiting ||= typed);
+		this.sync(pageRows(rows));
+		for (const client of ours) this.clients.add(client);
+	}
+
+	/** Takes rows from elsewhere. Returns the words of ours that were lost by them. */
+	receive(rows: DocRow[]): Dropped[] {
+		const lost: Dropped[] = [];
+		this.onlost = (dropped) => lost.push(...dropped);
+		this.sync(pageRows(rows));
+		return lost;
+	}
+
+	/** What waits to be sent, as the data of one row, which counts as applied. Null when nothing does. */
+	take(rowId: string): string | null {
+		const had = new Set(this.applied);
+		this.#sent.data = null;
+		void this.flush();
+		this.waiting = false;
+		if (!this.#sent.data) return null;
+		for (const id of [...this.applied]) if (!had.has(id)) this.applied.delete(id);
+		this.applied.add(rowId);
+		return this.#sent.data;
+	}
+
+	/** Lets it go. Returns what was typed and not sent, if anything was. */
+	leave(): string | null {
+		const left = this.take('left');
+		void this.close();
+		return left;
+	}
+}
 
 export const ADA = 101;
 export const BEN = 102;
@@ -13,7 +62,7 @@ export const SAYS = 'The very old grey fishing boat left.';
 export const SAID = 'The old boat left.';
 
 /**
- * A scene that two people wrote, in an order that Yjs trips over when its rows go
+ * A page that two people wrote, in an order that Yjs trips over when its rows go
  * in one by one, though they are all there: the order of their IDs. In the order
  * they were written, they are 3, 4, 1, 5, 2.
  */

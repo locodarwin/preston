@@ -3,15 +3,12 @@
 // only when it is read, so none of it costs a page that shows no help.
 // help/index.spec.ts holds the sections here to the headings in the files.
 import type { Component } from 'svelte';
-import { folderApp } from '../markdownFolder/made.svelte';
 
 export interface Section {
 	/** The heading's id in the topic, and the link's #fragment. */
 	id: string;
 	title: string;
 	keywords?: string[];
-	/** Only for the desktop app, where it keeps a Markdown folder. */
-	folder?: true;
 }
 
 export interface Topic {
@@ -21,186 +18,132 @@ export interface Topic {
 	keywords: string[];
 	sections: Section[];
 	related?: string[];
-	/**
-	 * Left out of the topics listed and searched, though links still open it:
-	 * what it is about has no place in the navigation yet.
-	 */
-	unlisted?: true;
 }
 
 export const HELP: Topic[] = [
 	{
-		slug: 'projects',
-		title: 'Writing projects',
-		summary: 'Make a writing project, change its details and status, share it and archive it.',
-		keywords: [
-			'writing project',
-			'project',
-			'book',
-			'novel',
-			'story',
-			'essay',
-			'script',
-			'new project',
-			'library'
-		],
+		slug: 'notes',
+		title: 'Notes',
+		summary: 'Make notes, arrange and move them, comment on them and lock them.',
+		keywords: ['note', 'notes', 'page', 'wiki', 'new note'],
 		sections: [
+			{ id: 'making', title: 'Making a note', keywords: ['new', 'add', 'start'] },
 			{
-				id: 'making',
-				title: 'Making a project',
-				keywords: ['new', 'type', 'add', 'start', 'title']
+				id: 'arranging',
+				title: 'Arranging and moving notes',
+				keywords: ['drag', 'reorder', 'order', 'tree', 'list', 'fold', 'move to', 'under', 'menu']
 			},
 			{
-				id: 'library',
-				title: 'The library page',
-				keywords: ['home', 'covers', 'list', 'resume writing', 'words']
+				id: 'templates',
+				title: 'Templates',
+				keywords: ['template', 'meeting', 'recipe', 'trip', 'person', 'fields', 'start from']
 			},
 			{
 				id: 'details',
-				title: 'Details and status',
-				keywords: ['rename', 'edit', 'author', 'color', 'cover', 'language', 'order']
+				title: 'Fields, other names and a picture',
+				keywords: ['field', 'alias', 'nickname', 'also called', 'date', 'portrait']
+			},
+			{
+				id: 'writing',
+				title: 'Writing',
+				keywords: ['markdown', 'together', 'live', 'width', 'panel', 'save', 'saved']
+			},
+			{
+				id: 'comments',
+				title: 'Comments on a note',
+				keywords: ['comment', 'discuss', 'highlight', 'thread', 'resolve', 'reopen', 'review']
+			},
+			{
+				id: 'locking',
+				title: 'Locking a note',
+				keywords: ['lock', 'unlock', 'locked', 'read-only', 'protect', 'freeze', 'finished']
+			},
+			{ id: 'deleting', title: 'Deleting notes', keywords: ['delete', 'trash', 'restore', 'undo'] },
+			{
+				id: 'finding',
+				title: 'Finding and linking',
+				keywords: ['search', 'palette', 'link', 'copy', '[[']
+			}
+		],
+		related: ['unfiled', 'writing', 'subnotebooks', 'history']
+	},
+	{
+		slug: 'unfiled',
+		title: 'Unfiled',
+		summary: 'Write something down now, and put it in a subnotebook later. Only you see it.',
+		keywords: ['unfiled', 'quick note', 'inbox', 'jot', 'capture'],
+		sections: [
+			{
+				id: 'quick',
+				title: 'Writing something down',
+				keywords: ['quick note', 'new note', 'fast', 'title']
+			},
+			{ id: 'what', title: 'What Unfiled is', keywords: ['inbox', 'count', 'newest'] },
+			{ id: 'filing', title: 'Filing a note', keywords: ['file', 'move to', 'sort'] },
+			{
+				id: 'private',
+				title: 'Only you see it',
+				keywords: ['private', 'who can see', 'secret', 'share', 'history']
+			},
+			{
+				id: 'leaving',
+				title: 'If you leave',
+				keywords: ['leave', 'delete account', 'my notebook', 'removed']
+			}
+		],
+		related: ['notes', 'subnotebooks', 'offline-and-sync']
+	},
+	{
+		slug: 'subnotebooks',
+		title: 'Subnotebooks',
+		summary: 'Make a subnotebook for a subject, share it, change its details and archive it.',
+		keywords: ['subnotebook', 'subnotebooks', 'notebook', 'my notebook', 'group', 'subject'],
+		sections: [
+			{ id: 'making', title: 'Making a subnotebook', keywords: ['new', 'add', 'start'] },
+			{ id: 'notebook', title: 'The notebook page', keywords: ['home', 'list', 'order', 'count'] },
+			{ id: 'inside', title: 'Notes and Files', keywords: ['tab', 'tabs', 'files'] },
+			{
+				id: 'details',
+				title: 'Name, color and language',
+				keywords: ['rename', 'edit', 'color', 'description', 'language']
 			},
 			{
 				id: 'sharing',
-				title: 'Sharing a project',
-				keywords: ['guest', 'invite', 'people', 'share']
+				title: 'Who can see a subnotebook',
+				keywords: ['guest', 'invite', 'people', 'share', 'private', 'role', 'editor', 'reader']
 			},
-			{ id: 'archiving', title: 'Archiving a project', keywords: ['archive', 'hide', 'put away'] }
+			{
+				id: 'archiving',
+				title: 'Archiving a subnotebook',
+				keywords: ['archive', 'hide', 'put away']
+			}
 		],
-		related: ['contents', 'series', 'trash']
-	},
-	{
-		slug: 'series',
-		title: 'Series',
-		summary: 'Group books that belong together and number them.',
-		keywords: ['series', 'trilogy', 'saga', 'sequel'],
-		sections: [
-			{ id: 'making', title: 'Making a series', keywords: ['new', 'add'] },
-			{ id: 'books', title: 'Putting books in it', keywords: ['number', 'order', 'volume'] },
-			{ id: 'deleting', title: 'Deleting a series', keywords: ['trash', 'remove', 'restore'] }
-		],
-		related: ['projects']
-	},
-	{
-		slug: 'contents',
-		title: 'Parts, chapters and scenes',
-		summary: "Add, move, rename and fold the sections in a writing project's contents.",
-		keywords: ['contents', 'part', 'chapter', 'scene', 'section', 'outline', 'structure'],
-		sections: [
-			{
-				id: 'kinds',
-				title: 'What a project holds',
-				keywords: ['front matter', 'back matter', 'prologue', 'epilogue', 'number', 'numbered']
-			},
-			{ id: 'adding', title: 'Adding a section', keywords: ['new', 'add chapter', 'add scene'] },
-			{
-				id: 'moving',
-				title: 'Moving and renaming',
-				keywords: ['drag', 'reorder', 'order', 'rename', 'title']
-			},
-			{
-				id: 'finding',
-				title: 'Folding and finding',
-				keywords: ['fold', 'collapse', 'hide', 'search', 'sidebar']
-			},
-			{ id: 'exports', title: 'Leaving a section out', keywords: ['export', 'include', 'exclude'] }
-		],
-		related: ['manuscript', 'projects', 'trash', 'right-click-menus']
-	},
-	{
-		slug: 'manuscript',
-		title: 'Writing your book',
-		summary:
-			'The page you write on, new scenes, formatting, pictures, find and replace, focus mode.',
-		keywords: ['write', 'writing', 'editor', 'text', 'manuscript', 'type', 'save', 'words'],
-		sections: [
-			{
-				id: 'page',
-				title: 'One page for the whole book',
-				keywords: ['save', 'saved', 'word count', 'words', 'scroll']
-			},
-			{
-				id: 'scenes',
-				title: 'A new scene as you write',
-				keywords: ['split', 'divide', 'backspace', 'slash']
-			},
-			{
-				id: 'formatting',
-				title: 'Formatting',
-				keywords: [
-					'bold',
-					'italic',
-					'underline',
-					'highlight',
-					'link',
-					'scene break',
-					'table',
-					'bar'
-				]
-			},
-			{
-				id: 'typography',
-				title: 'Quotes, dashes and ellipses',
-				keywords: ['smart quotes', 'curly', 'em dash', 'apostrophe', 'straight']
-			},
-			{ id: 'pictures', title: 'Pictures', keywords: ['image', 'photo', 'paste', 'drop'] },
-			{
-				id: 'find',
-				title: 'Find and replace',
-				keywords: ['search', 'match', 'regular expression', 'pattern', 'change all']
-			},
-			{ id: 'focus', title: 'Focus mode', keywords: ['full screen', 'distraction', 'dim'] }
-		],
-		related: ['history', 'contents', 'spelling', 'exporting', 'offline-and-sync']
+		related: ['notes', 'unfiled', 'files', 'trash']
 	},
 	{
 		slug: 'history',
-		title: 'History and drafts',
-		summary:
-			'Earlier versions of a scene, named drafts of the whole book, comparing them and going back.',
-		keywords: [
-			'history',
-			'draft',
-			'drafts',
-			'version',
-			'versions',
-			'revision',
-			'snapshot',
-			'backup'
-		],
+		title: 'History',
+		summary: 'Earlier versions of a note: what changed, who wrote it, and going back.',
+		keywords: ['history', 'version', 'versions', 'revision', 'snapshot'],
 		sections: [
 			{
 				id: 'versions',
-				title: 'Earlier versions of a scene',
-				keywords: ['compare', 'changes', 'before', 'old', 'diff']
+				title: 'Earlier versions of a note',
+				keywords: ['compare', 'changes', 'before', 'old', 'diff', 'who wrote']
 			},
 			{
 				id: 'restoring',
 				title: 'Restoring a version',
 				keywords: ['go back', 'bring back', 'undo', 'paragraph', 'lost words']
 			},
-			{
-				id: 'drafts',
-				title: 'Drafts of the whole book',
-				keywords: ['save draft', 'name', 'note', 'freeze', 'milestone', 'rename', 'delete']
-			},
-			{
-				id: 'comparing',
-				title: 'Reading and comparing drafts',
-				keywords: ['read', 'what changed', 'moved', 'renamed', 'removed', 'added']
-			},
-			{
-				id: 'restoring-drafts',
-				title: 'Going back to a draft',
-				keywords: ['restore the book', 'undo restore', 'scene', 'revert']
-			}
+			{ id: 'seeing', title: 'Who can see it', keywords: ['private', 'moved', 'shared'] }
 		],
-		related: ['manuscript', 'contents', 'trash', 'offline-and-sync']
+		related: ['notes', 'trash', 'offline-and-sync']
 	},
 	{
 		slug: 'spelling',
 		title: 'Spelling',
-		summary: 'Fix misspelled words, keep names and invented words, and choose the language.',
+		summary: 'Fix misspelled words, keep names and unusual words, and choose the language.',
 		keywords: ['spelling', 'spell check', 'dictionary', 'misspelled', 'underlined', 'typo'],
 		sections: [
 			{
@@ -211,83 +154,34 @@ export const HELP: Topic[] = [
 			{
 				id: 'words',
 				title: 'Names and invented words',
-				keywords: ['add', 'ignore', 'my words', 'characters', 'places']
+				keywords: ['add', 'ignore', 'my words', 'names', 'places']
 			},
 			{
 				id: 'language',
-				title: 'The language of a book',
+				title: 'The language of a subnotebook',
 				keywords: ['english', 'british', 'american', 'code']
 			}
 		],
-		related: ['manuscript', 'projects']
-	},
-	{
-		slug: 'exporting',
-		title: 'Exporting a book',
-		summary: 'Make an EPUB, a Word file, a standard manuscript or a copy to keep.',
-		keywords: ['export', 'download', 'epub', 'word', 'docx', 'print', 'publish', 'backup', 'ebook'],
-		sections: [
-			{ id: 'making', title: 'Exporting a book', keywords: ['download', 'one chapter', 'some'] },
-			{
-				id: 'formats',
-				title: 'Which format to choose',
-				keywords: ['html', 'markdown', 'plain text', 'submission', 'agent', 'preview']
-			},
-			{
-				id: 'options',
-				title: 'What goes in the file',
-				keywords: ['front matter', 'title page', 'table of contents', 'chapter numbers', 'cover']
-			},
-			{
-				id: 'keeping',
-				title: 'A copy to keep',
-				keywords: ['backup', 'book file', 'zip', 'whole library', 'every project']
-			}
-		],
-		related: ['importing', 'contents', 'desktop-app']
-	},
-	{
-		slug: 'importing',
-		title: 'Importing a book',
-		summary: 'Bring in a Word file, Markdown or text, or restore a Preston book file.',
-		keywords: ['import', 'word', 'docx', 'markdown', 'text file', 'upload', 'move', 'restore'],
-		sections: [
-			{
-				id: 'book',
-				title: 'Bringing in a book',
-				keywords: ['new project', 'file', 'folder', 'zip']
-			},
-			{
-				id: 'dividing',
-				title: 'How it is divided',
-				keywords: ['chapters', 'scenes', 'headings', 'breaks', 'split']
-			},
-			{ id: 'into', title: 'Adding to a project', keywords: ['add', 'existing', 'series', 'undo'] },
-			{
-				id: 'book-file',
-				title: 'Restoring a Preston book file',
-				keywords: ['backup', 'bring back', 'zip', 'another server']
-			}
-		],
-		related: ['exporting', 'projects', 'contents']
+		related: ['writing', 'subnotebooks']
 	},
 	{
 		slug: 'trash',
 		title: 'The trash',
-		summary: 'Where deleted writing projects and sections go, and how to restore them.',
+		summary: 'Where deleted notes, files and subnotebooks go, and how to restore them.',
 		keywords: ['trash', 'delete', 'deleted', 'restore', 'recover', 'bin'],
 		sections: [
 			{ id: 'what', title: 'What goes to the trash', keywords: ['30 days', 'remove'] },
 			{ id: 'restoring', title: 'Restoring something', keywords: ['bring back', 'undo'] }
 		],
-		related: ['projects', 'contents', 'offline-and-sync']
+		related: ['notes', 'subnotebooks', 'offline-and-sync']
 	},
 	{
 		slug: 'writing',
-		title: 'Writing in pages',
+		title: 'Writing in notes',
 		summary: 'Formatting, checklists, tables, images, diagrams, drawings, boxes and Markdown.',
 		keywords: [
-			'notes',
+			'write',
+			'writing',
 			'editor',
 			'format',
 			'formatting',
@@ -309,7 +203,7 @@ export const HELP: Topic[] = [
 			},
 			{
 				id: 'toolbar',
-				title: 'The toolbar in a page',
+				title: 'The toolbar in a note',
 				keywords: ['toolbar', 'insert', 'buttons', 'diagram', 'svg', 'hide']
 			},
 			{
@@ -387,95 +281,26 @@ export const HELP: Topic[] = [
 			},
 			{
 				id: 'type',
-				title: "A page's font and size",
-				keywords: ['font', 'size', 'typeface', 'serif', 'theme', 'pages']
+				title: "A note's font and size",
+				keywords: ['font', 'size', 'typeface', 'serif', 'theme']
 			},
 			{
 				id: 'links',
-				title: 'Links to pages and sections',
+				title: 'Links to notes',
 				keywords: ['link', '[[', 'backlinks', 'linked from', 'mention', 'rename']
 			},
-			{ id: 'markdown', title: 'Markdown', keywords: ['source', 'export', 'api', 'html'] }
+			{ id: 'markdown', title: 'Markdown', keywords: ['source', 'api', 'html'] }
 		],
-		related: ['compendium', 'offline-and-sync']
-	},
-	{
-		slug: 'compendium',
-		title: 'Compendium and notes',
-		summary: "Pages for a book's or a series' people, places and plans.",
-		keywords: [
-			'compendium',
-			'series compendium',
-			'bible',
-			'story bible',
-			'series bible',
-			'notes',
-			'pages',
-			'page',
-			'wiki',
-			'world',
-			'worldbuilding',
-			'character',
-			'place',
-			'research',
-			'codex'
-		],
-		sections: [
-			{ id: 'where', title: 'Where they are', keywords: ['tab', 'series', 'guest'] },
-			{
-				id: 'pages',
-				title: 'Making and arranging pages',
-				keywords: ['new page', 'tree', 'list', 'move', 'fold', 'subpage', 'menu']
-			},
-			{
-				id: 'templates',
-				title: 'Templates',
-				keywords: ['template', 'character sheet', 'fields', 'headings', 'start from']
-			},
-			{
-				id: 'details',
-				title: 'Fields, other names and a picture',
-				keywords: ['field', 'alias', 'nickname', 'also called', 'date', 'portrait']
-			},
-			{
-				id: 'sharing',
-				title: 'One compendium for several books',
-				keywords: ['share', 'another book', 'spin-off', 'move into the series']
-			},
-			{
-				id: 'writing',
-				title: 'Writing',
-				keywords: ['markdown', 'together', 'live', 'width', 'panel']
-			},
-			{
-				id: 'comments',
-				title: 'Comments on a page',
-				keywords: ['comment', 'discuss', 'highlight', 'thread', 'resolve', 'reopen', 'review']
-			},
-			{
-				id: 'locking',
-				title: 'Locking a page',
-				keywords: ['lock', 'unlock', 'locked', 'read-only', 'protect', 'freeze', 'finished']
-			},
-			{ id: 'history', title: 'History', keywords: ['versions', 'restore', 'changes', 'undo'] },
-			{ id: 'deleting', title: 'Deleting pages', keywords: ['delete', 'trash', 'restore', 'undo'] },
-			{
-				id: 'finding',
-				title: 'Finding and linking',
-				keywords: ['search', 'palette', 'link', 'copy', '[[']
-			}
-		],
-		related: ['writing', 'series', 'trash']
+		related: ['notes', 'spelling']
 	},
 	{
 		slug: 'files',
-		unlisted: true,
 		title: 'Files',
 		summary:
-			"Documents, pictures and other files in folders: the library's and each project's, with versions and viewers.",
+			"Documents, pictures and other files in folders: the notebook's and each subnotebook's, with versions and viewers.",
 		keywords: [
 			'files',
-			'library files',
+			'notebook files',
 			'folders',
 			'documents',
 			'upload',
@@ -488,8 +313,8 @@ export const HELP: Topic[] = [
 		sections: [
 			{
 				id: 'where',
-				title: "Library Files and each project's",
-				keywords: ['tab', 'projects', 'guest']
+				title: "Notebook Files and each subnotebook's",
+				keywords: ['tab', 'subnotebooks', 'guest']
 			},
 			{
 				id: 'uploading',
@@ -504,7 +329,7 @@ export const HELP: Topic[] = [
 			{
 				id: 'moving',
 				title: 'Moving files and folders',
-				keywords: ['move', 'drag', 'drop', 'move to', 'project', 'guest']
+				keywords: ['move', 'drag', 'drop', 'move to', 'subnotebook', 'guest']
 			},
 			{
 				id: 'viewing',
@@ -542,7 +367,7 @@ export const HELP: Topic[] = [
 			},
 			{
 				id: 'attaching',
-				title: 'Attaching files to pages',
+				title: 'Attaching files to notes',
 				keywords: ['attach', 'link', 'used in', 'save to files']
 			},
 			{ id: 'finding', title: 'Finding a file', keywords: ['search', 'name'] },
@@ -553,7 +378,7 @@ export const HELP: Topic[] = [
 				keywords: ['limit', 'storage', 'quota', 'admin']
 			}
 		],
-		related: ['compendium', 'offline-and-sync']
+		related: ['notes', 'offline-and-sync']
 	},
 	{
 		slug: 'offline-and-sync',
@@ -564,9 +389,9 @@ export const HELP: Topic[] = [
 			{ id: 'dot', title: 'The sync dot', keywords: ['pending', 'syncing', 'synced'] },
 			{ id: 'offline', title: 'Working offline', keywords: ['connection', 'airplane', 'device'] },
 			{
-				id: 'libraries',
-				title: 'Switching libraries',
-				keywords: ['library', 'switch', 'menu', 'link', 'settings', 'picker', 'new library']
+				id: 'notebooks',
+				title: 'Switching notebooks',
+				keywords: ['notebook', 'switch', 'menu', 'link', 'settings', 'picker', 'new notebook']
 			},
 			{
 				id: 'conflicts',
@@ -576,7 +401,7 @@ export const HELP: Topic[] = [
 			{
 				id: 'recovered',
 				title: 'Recovered text',
-				keywords: ['refused', 'could not be saved', 'lost', 'copy', 'locked']
+				keywords: ['refused', 'could not be saved', 'lost', 'copy', 'locked', 'moved away']
 			},
 			{ id: 'undo', title: 'Undo', keywords: ['undo', 'mistake', 'trash', 'restore'] },
 			{ id: 'updates', title: 'New versions', keywords: ['update', 'reload', 'version'] }
@@ -600,9 +425,9 @@ export const HELP: Topic[] = [
 				keywords: ['read', 'unread', 'hide', 'filter']
 			},
 			{
-				id: 'by-library',
-				title: 'Notifications by library',
-				keywords: ['mute', 'quiet', 'library', 'nothing', 'in the app only']
+				id: 'by-notebook',
+				title: 'Notifications by notebook',
+				keywords: ['mute', 'quiet', 'notebook', 'nothing', 'in the app only']
 			},
 			{ id: 'mentions', title: 'Mentioning someone', keywords: ['@', 'comment'] }
 		],
@@ -612,7 +437,7 @@ export const HELP: Topic[] = [
 		slug: 'themes',
 		title: 'Themes',
 		summary:
-			'Make a theme of your own: colors, fonts, corners, spacing and motion, with contrast checks; use one a library offers.',
+			'Make a theme of your own: colors, fonts, corners, spacing and motion, with contrast checks; use one a notebook offers.',
 		keywords: [
 			'theme',
 			'color',
@@ -650,10 +475,10 @@ export const HELP: Topic[] = [
 			},
 			{ id: 'sharing', title: 'Sharing themes', keywords: ['export', 'import', 'file', 'share'] },
 			{
-				id: 'library',
-				title: 'Library themes',
+				id: 'notebook',
+				title: 'Notebook themes',
 				keywords: [
-					'library',
+					'notebook',
 					'team',
 					'publish',
 					'suggest',
@@ -680,21 +505,21 @@ export const HELP: Topic[] = [
 			{ id: 'menus', title: 'Hold for a menu', keywords: ['long press', 'hold'] },
 			{ id: 'search', title: 'Search', keywords: ['find', 'commands'] }
 		],
-		related: ['right-click-menus', 'contents']
+		related: ['right-click-menus', 'notes']
 	},
 	{
 		slug: 'right-click-menus',
 		title: 'Right-click menus',
-		summary: 'What a right-click or a held finger offers for a writing project, series or section.',
+		summary: 'What a right-click or a held finger offers for a subnotebook, a note or a file.',
 		keywords: ['right-click', 'context menu', 'menu', 'long press', 'hold'],
 		sections: [
-			{ id: 'menus', title: 'What a right-click does', keywords: ['where', 'project', 'series'] },
-			{ id: 'sections', title: "A section's menu", keywords: ['chapter', 'scene', 'copy link'] },
+			{ id: 'menus', title: 'What a right-click does', keywords: ['where', 'subnotebook', 'file'] },
+			{ id: 'notes', title: "A note's menu", keywords: ['rename', 'copy link'] },
 			{ id: 'keys', title: 'From the keyboard', keywords: ['shift f10', 'menu key', 'keyboard'] },
 			{ id: 'browser', title: "Your browser's own menu", keywords: ['inspect', 'spelling'] },
 			{ id: 'phones', title: 'On a phone', keywords: ['hold', 'long press', 'touch', 'sheet'] }
 		],
-		related: ['touch-gestures', 'contents']
+		related: ['touch-gestures', 'notes']
 	},
 	{
 		slug: 'desktop-app',
@@ -735,12 +560,6 @@ export const HELP: Topic[] = [
 				id: 'this-computer',
 				title: 'Keeping it on this computer',
 				keywords: ['local', 'backup', 'folder', 'delete', 'remove']
-			},
-			{
-				id: 'markdown-folder',
-				title: 'A Markdown copy of your projects',
-				keywords: ['markdown folder', 'documents', 'files', 'copy', 'backup', 'export'],
-				folder: true
 			}
 		],
 		related: ['offline-and-sync', 'api']
@@ -760,7 +579,7 @@ export const HELP: Topic[] = [
 					'expire',
 					'expires',
 					'read only',
-					'libraries',
+					'notebooks',
 					'reach',
 					'change'
 				]
@@ -899,23 +718,9 @@ export interface HelpGroup {
 }
 
 /** How Help lays out its topics; going through them in order is its reading order. */
-const GROUPS: HelpGroup[] = [
-	{ id: 'library', title: 'Your library', topics: ['projects', 'series', 'trash'] },
-	{
-		id: 'writing',
-		title: 'Writing',
-		topics: [
-			'manuscript',
-			'history',
-			'contents',
-			'compendium',
-			'writing',
-			'spelling',
-			'exporting',
-			'importing',
-			'files'
-		]
-	},
+export const HELP_GROUPS: HelpGroup[] = [
+	{ id: 'notes', title: 'Your notes', topics: ['notes', 'unfiled', 'subnotebooks', 'files'] },
+	{ id: 'writing', title: 'Writing', topics: ['writing', 'spelling', 'history', 'trash'] },
 	{ id: 'step', title: 'Staying in step', topics: ['offline-and-sync', 'notifications'] },
 	{
 		id: 'yours',
@@ -927,12 +732,6 @@ const GROUPS: HelpGroup[] = [
 ];
 
 const bySlug = new Map(HELP.map((t) => [t.slug, t]));
-
-/** The groups as they are shown: only the topics listed. */
-export const HELP_GROUPS: HelpGroup[] = GROUPS.map((g) => ({
-	...g,
-	topics: g.topics.filter((slug) => !bySlug.get(slug)?.unlisted)
-}));
 
 const loaders = import.meta.glob<{ default: Component }>('./topics/*.svelte');
 
@@ -946,13 +745,9 @@ export function topic(slug: string): Topic | undefined {
 	return bySlug.get(slug);
 }
 
-/** A topic's sections, but for those about what can't be had here. */
-export const sectionsOf = (t: Topic | null | undefined): Section[] =>
-	(t?.sections ?? []).filter((s) => !s.folder || folderApp.known);
-
 /** The group a topic is in. */
 export function groupOf(slug: string): HelpGroup | undefined {
-	return GROUPS.find((g) => g.topics.includes(slug));
+	return HELP_GROUPS.find((g) => g.topics.includes(slug));
 }
 
 /** The topics before and after one, in reading order. */

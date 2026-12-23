@@ -3,8 +3,8 @@
 // this device keeps a copy in localStorage for the moment before it hears
 // from the server and while offline, with the themes changed or deleted
 // here and not yet saved, and whose they are. Like the preferences, those
-// win over the server's copy until they are saved; a whole theme is last
-// writer wins.
+// win over the server's copy until they are saved; for a whole theme the last
+// change wins.
 //
 // Themes are kept as stored documents and read with parseTheme only when
 // drawn or edited (custom.ts, the editor), which keeps the registry out of

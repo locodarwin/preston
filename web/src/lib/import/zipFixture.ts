@@ -1,7 +1,7 @@
 // A small zip writer for the specs, which make their files up.
-import { crc32, deflateRawSync } from 'node:zlib';
+import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
 
-/** A zip of the files given, each deflated, as a workbook is, or stored as it is. */
+/** A zip of the files given, each deflated, or stored as it is. */
 export function zip(
 	files: Record<string, string | Uint8Array>,
 	{ stored = false } = {}
@@ -45,4 +45,30 @@ export function zip(
 	end.writeUInt32LE(dir.length, 12);
 	end.writeUInt32LE(offset, 16);
 	return new Uint8Array(Buffer.concat([...locals, dir, end]));
+}
+
+/** A gray picture of a size. */
+export function png(width: number, height: number): Uint8Array {
+	const part = (type: string, data: Buffer) => {
+		const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+		const length = Buffer.alloc(4);
+		length.writeUInt32BE(data.length);
+		const crc = Buffer.alloc(4);
+		crc.writeUInt32BE(crc32(body));
+		return Buffer.concat([length, body, crc]);
+	};
+	const head = Buffer.alloc(13);
+	head.writeUInt32BE(width, 0);
+	head.writeUInt32BE(height, 4);
+	head[8] = 8;
+	const rows = Buffer.alloc((width + 1) * height, 0x80);
+	for (let y = 0; y < height; y++) rows[y * (width + 1)] = 0;
+	return new Uint8Array(
+		Buffer.concat([
+			Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]),
+			part('IHDR', head),
+			part('IDAT', deflateSync(rows)),
+			part('IEND', Buffer.alloc(0))
+		])
+	);
 }

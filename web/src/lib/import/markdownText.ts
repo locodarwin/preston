@@ -124,7 +124,7 @@ function reader(): typeof marked {
 				}
 				const t = TAG.exec(src);
 				const name = t?.[2].toLowerCase() ?? '';
-				// Not HTML: a writer's own <angle brackets>.
+				// Not HTML: someone's own <angle brackets>.
 				if (!t || !KNOWN.has(name)) return src.startsWith('<') ? say('<', '<') : undefined;
 				seen.tags++;
 				if (t[1]) return say(t[0], '');

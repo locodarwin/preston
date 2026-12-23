@@ -2,7 +2,7 @@ import { getSchema, type JSONContent } from '@tiptap/core';
 import { MarkdownManager } from '@tiptap/markdown';
 import type { Plugin } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
-import { readMarkdown as readBody } from '../components/exchange/markdownBody';
+import { readMarkdown as readBody } from './markdownBody';
 import { Notices } from '../import/common';
 import { readMarkdown as readImport } from '../import/markdownText';
 import { parseComment } from './comments';
@@ -23,7 +23,7 @@ const OPENINGS = [
 	'I. Compton wrote it.',
 	'J. was late.',
 	'IV. The gate',
-	'xii) the coast',
+	'xii) the porch',
 	'a) or b), she said.',
 	'ok. Then we go.'
 ];
@@ -31,12 +31,12 @@ const OPENINGS = [
 const manager = new MarkdownManager({ extensions: docExtensions() });
 const readers: Record<string, (md: string) => Promise<JSONContent> | JSONContent> = {
 	'the editor, its Markdown view, templates and Markdown files': (md) => manager.parse(md),
-	'a section with no live document here, as it is exported': readBody,
+	'a page with no live document here': readBody,
 	comments: parseComment,
 	'an import': async (md) => ({
 		type: 'doc',
 		content: (
-			await readImport(md, 'draft.md', new Notices(), { step: async () => {} } as never)
+			await readImport(md, 'list.md', new Notices(), { step: async () => {} } as never)
 		).blocks.map((b) => b.node)
 	})
 };

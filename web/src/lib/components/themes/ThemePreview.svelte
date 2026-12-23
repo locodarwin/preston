@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Archive from '@lucide/svelte/icons/archive';
-	import Library from '@lucide/svelte/icons/library';
+	import Notebook from '@lucide/svelte/icons/notebook';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { fade, fly, slide } from 'svelte/transition';
 	import Button from '../Button.svelte';
@@ -175,7 +175,7 @@
 			<div class="app" data-tokens="border surface-0">
 				<div class="sidebar" data-tokens="sidebar-bg sidebar-border">
 					<div data-tokens="sidebar-item-active sidebar-text-active">
-						<SidebarLink href={resolve('/(app)')} label="Library" icon={Library} current />
+						<SidebarLink href={resolve('/(app)')} label="Subnotebooks" icon={Notebook} current />
 					</div>
 					<div data-tokens="sidebar-text sidebar-item-hover">
 						<SidebarLink href={resolve('/(app)/archive')} label="Archive" icon={Archive} />
@@ -195,7 +195,7 @@
 						<span class="danger" data-tokens="danger">a warning</span> and
 						<span class="selected" data-tokens="selection-bg">selected text</span>.
 					</p>
-					<p class="group-header" data-tokens="group-header-text type-xs">Chapter One</p>
+					<p class="group-header" data-tokens="group-header-text type-xs">This week</p>
 					<div class="list" data-tokens="row-divider row-meta-text row-base">
 						{#each rows as row, i (row.title)}
 							{#if !(played && i === 0)}
@@ -228,7 +228,7 @@
 
 		{#if shows('notes')}
 			<!-- A page, drawn with the editor's own styles (styles/doctext.css),
-				     so the Pages colors show here as they will there. -->
+				     so the Notes colors show here as they will there. -->
 			<div class="doc-text notes" data-tokens="panel-bg font-page type-page">
 				<h1 data-tokens="page-heading-1 font-page-heading">Garden plan</h1>
 				<!-- A picture of a link: the preview is inert, so it goes nowhere. -->

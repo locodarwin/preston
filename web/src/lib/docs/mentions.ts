@@ -1,19 +1,16 @@
 // The `[[` menu: typing `[[` in a document offers
-// pages and sections to link to, or a new subpage, and
+// pages to link to, or a new one under this, and
 // narrows them as more is typed.
 import type { Editor } from '@tiptap/core';
-import { sectionName } from '../book/names';
-import { sectionHref } from '../links';
 import { pageHref, pageTitle, whereIs } from '../pages';
 import type { Replica } from '../sync/replica.svelte';
 
-/** Something a link can point at. */
+/** A page a link can point at. */
 export interface LinkChoice {
-	kind: 'page' | 'section';
 	id: string;
 	title: string;
 	href: string;
-	/** Where it is: the page's bible or notes, or the section's project. */
+	/** Where it is: a project's name, or Unfiled. */
 	where: string;
 }
 
@@ -42,44 +39,31 @@ function rank(title: string, q: string): number | null {
 	return t.includes(q) ? 2 : null;
 }
 
-/** The pages and sections a query finds, best first, a page by its other names too. At most six of each. */
+/** The pages a query finds, best first, a page by its other names too. */
 export function linkChoices(
 	replica: Replica | undefined,
 	query: string,
-	only?: LinkChoice['kind'],
-	/** The document's own page or section, which it does not link to. */
-	except = ''
+	/** The document's own page, which it does not link to. */
+	except = '',
+	most = 8
 ): LinkChoice[] {
 	if (!replica) return [];
 	const q = query.trim().toLowerCase();
-	const best = <T extends { id: string }>(items: T[], names: (item: T) => string[]) =>
-		items
-			.filter((item) => item.id !== except)
-			.map((item) => {
-				const all = names(item);
-				const ranks = all.map((n) => rank(n, q)).filter((r) => r !== null);
-				return { item, title: all[0], r: ranks.length ? Math.min(...ranks) : null };
-			})
-			.filter((x) => x.r !== null)
-			.sort((a, b) => a.r! - b.r! || a.title.localeCompare(b.title))
-			.slice(0, 6);
-	const pages =
-		only === 'section' ? [] : best(replica.allPages(), (p) => [pageTitle(p), ...p.aliases]);
-	const sections = only === 'page' ? [] : best(replica.allSections(), (s) => [sectionName(s)]);
-	return [
-		...pages.map(({ item, title }): LinkChoice => ({
-			kind: 'page',
-			id: item.id,
+	return replica
+		.allPages()
+		.filter((page) => page.id !== except)
+		.map((page) => {
+			const title = pageTitle(page);
+			const ranks = [title, ...page.aliases].map((n) => rank(n, q)).filter((r) => r !== null);
+			return { page, title, r: ranks.length ? Math.min(...ranks) : null };
+		})
+		.filter((x) => x.r !== null)
+		.sort((a, b) => a.r! - b.r! || a.title.localeCompare(b.title))
+		.slice(0, most)
+		.map(({ page, title }) => ({
+			id: page.id,
 			title,
-			href: pageHref(item),
-			where: whereIs(replica, item)
-		})),
-		...sections.map(({ item, title }): LinkChoice => ({
-			kind: 'section',
-			id: item.id,
-			title,
-			href: sectionHref(item),
-			where: replica.project(item.projectId)?.name ?? ''
-		}))
-	];
+			href: pageHref(page),
+			where: whereIs(replica, page)
+		}));
 }

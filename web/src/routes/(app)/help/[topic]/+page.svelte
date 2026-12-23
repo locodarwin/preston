@@ -5,13 +5,13 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { tick } from 'svelte';
-	import { groupOf, neighbors, sectionsOf, topic as topicOf } from '#lib/help/index.js';
+	import { groupOf, neighbors, topic as topicOf } from '#lib/help/index.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const t = $derived(data.topic);
 	const Body = $derived(data.body);
-	const sections = $derived(sectionsOf(t));
+	const sections = $derived(t?.sections ?? []);
 	const related = $derived((t?.related ?? []).flatMap((slug) => topicOf(slug) ?? []));
 	const group = $derived(t && groupOf(t.slug));
 	const beside = $derived(t ? neighbors(t.slug) : {});

@@ -4,7 +4,7 @@
 	// tooltip. Each links back to this page.
 	import { resolve } from '$app/paths';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import Library from '@lucide/svelte/icons/library';
+	import Inbox from '@lucide/svelte/icons/inbox';
 	import Archive from '@lucide/svelte/icons/archive';
 	import SidebarLink from '#lib/components/SidebarLink.svelte';
 
@@ -13,12 +13,12 @@
 
 <div class="side">
 	<nav aria-label="Sample sidebar">
-		<SidebarLink href={here} label="Library" icon={Library} current />
+		<SidebarLink href={here} label="Unfiled" icon={Inbox} count={3} current />
 		<SidebarLink href={here} label="Archive" icon={Archive} />
 		<SidebarLink href={here} label="Trash" icon={Trash2} />
 	</nav>
 	<nav class="collapsed" aria-label="Sample collapsed sidebar">
-		<SidebarLink href={here} label="Library" icon={Library} current collapsed />
+		<SidebarLink href={here} label="Unfiled" icon={Inbox} count={3} current collapsed />
 		<SidebarLink href={here} label="Archive" icon={Archive} collapsed />
 	</nav>
 </div>

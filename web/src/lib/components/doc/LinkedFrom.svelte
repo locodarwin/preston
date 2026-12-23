@@ -1,17 +1,13 @@
 <script lang="ts">
-	// What links to a page or section: the pages and
-	// sections holding a link to it, worked out on the device from what
-	// they say, so it shows offline too.
+	// What links to a page: the pages holding a link to it, worked out on the
+	// device from what they say, so it shows offline too.
 	import FileText from '@lucide/svelte/icons/file-text';
-	import Feather from '@lucide/svelte/icons/feather';
 	import { engine } from '../../sync/engine.svelte';
-	import { sectionName } from '../../book/names';
-	import { sectionHref } from '../../links';
 	import { pageHref, pageTitle } from '../../pages';
 
 	interface Props {
 		ws: string;
-		/** The page or section linked to. */
+		/** The page linked to. */
 		id: string;
 		/** Just the list, under a heading from elsewhere (a panel's). */
 		bare?: boolean;
@@ -19,30 +15,22 @@
 
 	let { ws, id, bare = false }: Props = $props();
 	const replica = $derived(engine.replica(ws));
-	const from = $derived(replica?.linkedFrom(id) ?? { pages: [], sections: [] });
-	const count = $derived(from.pages.length + from.sections.length);
+	const from = $derived(replica?.linkedFrom(id) ?? []);
 </script>
 
 {#snippet list()}
 	<ul>
-		{#each from.pages as p (p.id)}
+		{#each from as p (p.id)}
 			<li>
 				<FileText size={14} aria-hidden="true" />
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- pageHref resolves it -->
 				<a href={pageHref(p)}>{pageTitle(p)}</a>
 			</li>
 		{/each}
-		{#each from.sections as s (s.id)}
-			<li>
-				<Feather size={14} aria-hidden="true" />
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- sectionHref's address -->
-				<a href={sectionHref(s)}>{sectionName(s)}</a>
-			</li>
-		{/each}
 	</ul>
 {/snippet}
 
-{#if count}
+{#if from.length}
 	{#if bare}
 		{@render list()}
 	{:else}

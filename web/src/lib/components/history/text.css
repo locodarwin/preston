@@ -1,78 +1,28 @@
-/* A scene's text to read or compare, drawn by draw.ts as the manuscript sets
-   it. Its typeface and measure are the manuscript's own variables. */
+/* A version of a page to read or compare, drawn by draw.ts as the page itself
+   is: its blocks are styles/doctext.css's. */
 .hist-text {
 	box-sizing: content-box;
-	max-width: var(--ms-width);
-	margin: 0 auto;
-	font-family: var(--ms-font);
-	font-size: var(--ms-size);
-	line-height: var(--ms-leading);
-	text-align: var(--ms-align);
+	max-width: 46rem;
+	font-size: calc(var(--type-page) * var(--ui-scale) * 0.94);
+	line-height: var(--leading-page);
 	color: var(--text-primary);
 	overflow-wrap: anywhere;
+}
+.hist-text .hist-row + .hist-row {
+	margin-top: 0.7em;
 }
 /* Only what was written keeps its spaces, not what the page is made of. */
 .hist-body {
 	white-space: pre-wrap;
 }
-.hist-text :is(p, blockquote, ul, ol, pre, h1, h2, h3, h4, h5, h6) {
-	margin: 0;
-}
-.hist-text p + p,
-.hist-text .hist-row + .hist-row > .hist-body > :is(p, ins, del):first-child,
-.hist-text .hist-row + .hist-row > .hist-body > :is(ins, del) > p {
-	text-indent: var(--ms-indent);
-}
-.hist-text .hist-row + .hist-row,
-.hist-text p + p {
-	margin-top: var(--ms-gap);
-}
-.hist-text blockquote {
-	margin: 0.8em 0;
-	padding-left: 1.4em;
-	border: none;
-}
-.hist-text :is(ul, ol) {
-	margin: 0.8em 0;
-	padding-left: 1.6em;
-}
-.hist-text :is(h1, h2, h3, h4, h5, h6) {
-	margin: 0.8em 0;
-	color: inherit;
-	font-family: inherit;
-	font-size: 1.1em;
-	font-weight: 600;
-}
-.hist-text pre {
-	overflow-x: auto;
-	padding: var(--space-3);
-	border-radius: var(--radius-md);
-	background: var(--surface-1);
-	font-family: var(--font-mono);
-	font-size: 0.8em;
-}
-.hist-text hr {
-	height: auto;
-	margin: 1.2em 0;
-	border: none;
-	text-align: center;
-}
-.hist-text hr::before {
-	content: '* * *';
-	color: var(--text-secondary);
+.hist-body > :first-child,
+.hist-body > .hist-block > :not(.visually-hidden) {
+	margin-top: 0;
+	margin-bottom: 0;
 }
 .hist-text img {
 	max-width: 100%;
 	height: auto;
-}
-.hist-text table {
-	border-collapse: collapse;
-}
-.hist-text :is(td, th) {
-	padding: var(--space-1) var(--space-2);
-	border: var(--border-width) solid var(--border);
-	text-align: start;
-	vertical-align: top;
 }
 .hist-link {
 	text-decoration: underline;
@@ -115,7 +65,6 @@
 	padding: 0 0.15em;
 	font-family: var(--font-ui);
 	font-size: 0.8em;
-	text-indent: 0;
 }
 
 .hist-colors {

@@ -30,7 +30,7 @@
 	);
 
 	const libraryName = (id: string) =>
-		session.libraries.find((w) => w.id === id)?.name ?? 'A library you left';
+		session.libraries.find((w) => w.id === id)?.name ?? 'A notebook you left';
 
 	async function load() {
 		tokens = await call(api.GET('/me/tokens'));
@@ -112,7 +112,7 @@
 	<h2>API tokens</h2>
 	<p class="hint">
 		A token lets a script or another app use Preston as you. It can read and change your work, and
-		can never do more than you can in the libraries it reaches. It cannot sign in, manage your
+		can never do more than you can in the notebooks it reaches. It cannot sign in, manage your
 		account or other tokens, or use admin powers. The
 		<a class="link" href={resolve('/api/docs')}>API reference</a> lists what it can do.
 	</p>
@@ -217,7 +217,7 @@
 		{/await}
 	{/if}
 	<p class="hint">
-		Changes made with a token count as yours. Change picks the libraries a token reaches without a
+		Changes made with a token count as yours. Change picks the notebooks a token reaches without a
 		new secret. Making, changing and revoking a token are listed in Recent activity, in Settings,
 		Security.
 		{#if !session.local}

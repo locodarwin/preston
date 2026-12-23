@@ -1,15 +1,5 @@
-// Markdown and plain text, one file or many, as a manuscript (readManuscript)
-// or as pages of a bible (importMarkdownPages). A folder this app exported
-// says what each of its files is, and comes back as the book it was.
+// Markdown and plain text, one file or many, as pages.
 import type { JSONContent } from '@tiptap/core';
-import {
-	SECTION_KINDS,
-	SECTION_ROLES,
-	type BookSection,
-	type SectionKind,
-	type SectionRole
-} from '../book/types';
-import { uuid } from '../uuid';
 import { byPath, resolvePath, withoutRoot, type SourceFile } from './archive';
 import {
 	cleanText,
@@ -22,21 +12,9 @@ import {
 import { numbered } from './dokuwikiPage';
 import { detailsOf, type DetailedPage, type DetailedPages } from './details';
 import { field } from './frontMatter';
-import {
-	block,
-	lineBlock,
-	markTitle,
-	openingTitle,
-	study,
-	type Block,
-	type Manuscript,
-	type Note
-} from './manuscript';
 import { WIKI_LINK } from './markdownText';
-import { docOf, heading, paragraph, plain, rule, text } from './nodes';
+import { docOf, heading, plain, rule, text } from './nodes';
 import { isTextPath, MARKDOWN, TEXT, Texts, type Doc } from './textFiles';
-
-export { isTextPath } from './textFiles';
 
 /** A file's or folder's name as words, without the number that keeps it in order: "03-the_oar" is "the oar". */
 function nameOf(path: string): string {
@@ -60,174 +38,6 @@ function textsOf(files: SourceFile[], notices: Notices): SourceFile[] {
 	return list;
 }
 
-/** A text's blocks, as a manuscript has them. */
-function blocksOf(t: Texts, d: Doc): Block[] {
-	const out: Block[] = [];
-	for (const b of d.read?.blocks ?? []) {
-		const n = t.settle(b.node, d.path, null);
-		const notes = notesOf(t, d, b.notes);
-		if (n.type === 'horizontalRule') out.push(block('break', { node: n }));
-		else if (n.type === 'heading') {
-			const words = notes.reduce((s, x) => s.replace(`[${x.n}]`, ''), plain(n)).trim();
-			// A # alone on a line is a scene break, and Markdown's empty heading.
-			if (!words && !notes.length) out.push(block('break', { node: rule() }));
-			else {
-				const level = Number(n.attrs?.level) || 1;
-				out.push(block('heading', { node: n, text: words, level, apart: true, notes }));
-			}
-		} else {
-			const bold =
-				!!n.content?.length && n.content.every((c) => c.marks?.some((m) => m.type === 'bold'));
-			out.push(lineBlock(n, bold, notes));
-		}
-	}
-	return [...out, ...d.lines];
-}
-
-function notesOf(t: Texts, d: Doc, numbers: number[]): Note[] {
-	return numbers.map((n) => ({
-		n,
-		blocks: (d.read!.notes.get(n) ?? []).map((x) => t.settle(x, d.path, null))
-	}));
-}
-
-const kindOf = (d: Doc): SectionKind | null => {
-	const kind = field(d.front, 'kind');
-	return SECTION_KINDS.find((k) => k === kind) ?? null;
-};
-
-const MANUSCRIPT = 'Manuscript/';
-/** What this app says about its own folder, beside the text. */
-const isReadme = (d: Doc) => d.path === 'README.txt';
-
-/**
- * The sections of a folder this app exported (export/markdown.ts), where each
- * file says its kind and a folder's own words are its first file, numbered 0.
- * Null for any other folder.
- */
-function writtenSections(t: Texts, docs: Doc[]): BookSection[] | null {
-	const files = docs.filter((d) => d.path !== 'book.md' && !isReadme(d));
-	if (!files.length || !files.every((d) => kindOf(d))) return null;
-	// A book file and the desktop app's folder have the text in a folder of its own.
-	const inside = files.every((d) => d.path.startsWith(MANUSCRIPT)) ? MANUSCRIPT.length : 0;
-	const root: BookSection[] = [];
-	const folders = new Map<string, BookSection>();
-	for (const d of files) {
-		const role = field(d.front, 'role') as SectionRole;
-		const kind = kindOf(d)!;
-		const title = oneLine(field(d.front, 'title'));
-		const long = title.length > MAX_TITLE;
-		const blocks = (d.read?.blocks ?? []).flatMap((b) => t.settle(b.node, d.path, null));
-		const notes = (d.read?.blocks ?? []).flatMap((b) => notesOf(t, d, b.notes));
-		const section: BookSection = {
-			id: uuid(),
-			kind,
-			role: SECTION_ROLES.includes(role) ? role : '',
-			title: long ? `${title.slice(0, MAX_TITLE - 1).trimEnd()}\u2026` : title,
-			numbered:
-				(kind === 'part' || kind === 'chapter') && !role && field(d.front, 'numbered') !== 'false',
-			included: field(d.front, 'included') !== 'false',
-			body: docOf([
-				...(long ? [paragraph([text(title)])] : []),
-				...blocks,
-				...notes.flatMap((n) => numbered(n.n, n.blocks))
-			]),
-			children: []
-		};
-		const path = d.path.slice(inside);
-		const folder = folderOf(path);
-		const heads =
-			folder !== '' && !folders.has(folder) && /^0+(?:\D|$)/.test(path.slice(folder.length + 1));
-		if (heads) folders.set(folder, section);
-		const into = folders.get(heads ? folderOf(folder) : folder);
-		if (!into && (heads ? folderOf(folder) : folder)) return null;
-		(into?.children ?? root).push(section);
-	}
-	return root;
-}
-
-/** Markdown and text files, in the order of their names, as one manuscript. */
-export async function readManuscript(
-	given: SourceFile[],
-	options: ImportOptions = {}
-): Promise<Manuscript> {
-	const pace = new Pace(options);
-	const { files, root } = withoutRoot(given);
-	const t = new Texts(files);
-	let docs = await t.read(textsOf(files, t.notices), pace.part(0, 0.8));
-	await t.readPictures(docs, pace.part(0.8, 1));
-
-	// This app's own folder keeps the book's details in a file with no text.
-	const book =
-		docs.length > 1 ? docs.find((d) => d.path === 'book.md' && !d.read?.blocks.length) : undefined;
-	const sections = writtenSections(t, docs);
-	if (sections) docs = docs.filter((d) => !isReadme(d));
-	if (book) {
-		docs = docs.filter((d) => d !== book);
-		const more = book.front.fields
-			.map(([k]) => k.replace(/_/g, ' '))
-			.filter((k) => !/^(?:title|author)$/.test(k));
-		if (more.length)
-			t.notices.add(
-				'left-out',
-				'book.md',
-				`Details of the book were left out: ${cleanText(more.join(', '))}.`
-			);
-	}
-
-	const blocks: Block[] = [];
-	const single = docs.length === 1;
-	let folders: string[] = [];
-	let details = 0;
-	for (const d of docs) {
-		if (!single) {
-			const dirs = d.path.split('/').slice(0, -1);
-			const same = dirs.findIndex((x, i) => x !== folders[i]);
-			dirs.forEach((x, i) => {
-				if (same >= 0 && i >= same) blocks.push(block('folder', { text: nameOf(x), level: i + 1 }));
-			});
-			folders = dirs;
-			const title = oneLine(field(d.front, 'title')) || nameOf(d.path);
-			blocks.push(block('file', { text: title, level: dirs.length + 1 }));
-		}
-		if (!sections)
-			details += d.front.fields.filter(([k]) => !/^(?:title|authors?)$/i.test(k)).length;
-		for (const b of blocksOf(t, d)) blocks.push(b);
-	}
-	if (!sections && !blocks.some((b) => b.node))
-		throw new ImportError('There is no text in those files.');
-	t.notices.add(
-		'left-out',
-		'',
-		"Details above a file's text were left out, except its title and author.",
-		details
-	);
-	if (single) markTitle(blocks);
-	const opening = single ? openingTitle(blocks) : { title: '', author: '' };
-	const about = book ?? (single ? docs[0] : null);
-	const { found, suggested } = study(blocks);
-	pace.done();
-	return {
-		title:
-			oneLine((about && field(about.front, 'title')) ?? '') ||
-			oneLine(blocks.find((b) => b.type === 'title')?.text ?? '') ||
-			opening.title ||
-			(root ? nameOf(root) : single ? nameOf(docs[0].path) : ''),
-		author:
-			oneLine(
-				[...(book ? [book] : []), ...docs]
-					.map((d) => field(d.front, 'author', 'authors'))
-					.find(Boolean) ?? ''
-			) || opening.author,
-		blocks,
-		files: t.files.list,
-		sections,
-		notices: t.notices.list(),
-		found,
-		suggested: { ...suggested, asWritten: sections !== null }
-	};
-}
-
 const isIndex = (path: string) => /(?:^|\/)(?:index|readme|_index|start|home)\.\w+$/i.test(path);
 
 /** Markdown and text files as pages, each folder a page with the others under it. */
@@ -239,6 +49,7 @@ export async function importMarkdownPages(
 	const { files } = withoutRoot(given);
 	const t = new Texts(files);
 	const docs = await t.read(textsOf(files, t.notices), pace.part(0, 0.7), true);
+	if (!docs.length) throw new ImportError('There is no text in those files.');
 	await t.readPictures(docs, pace.part(0.7, 0.8), true);
 
 	// Two files whose names differ only in how they end are two pages.
@@ -316,8 +127,11 @@ export async function importMarkdownPages(
 		const path = paths.get(d.path)!;
 		const link = linkFrom(d);
 		let blocks: JSONContent[] = d.read
-			? d.read.blocks.map((b) => t.settle(b.node, d.path, link))
-			: d.lines.flatMap((b) => b.node ?? []);
+			? d.read.blocks
+					.map((b) => t.settle(b.node, d.path, link))
+					// A script or remark that was a paragraph of its own leaves nothing.
+					.filter((b) => b.type !== 'paragraph' || b.content?.length)
+			: d.lines;
 		const first = blocks[0]?.type === 'heading' ? oneLine(plain(blocks[0])) : '';
 		const index = isIndex(d.path) && folderOf(d.path);
 		let title = oneLine(field(d.front, 'title')) || first || nameOf(index || d.path);
@@ -339,12 +153,12 @@ export async function importMarkdownPages(
 			t.notices.add(
 				'changed',
 				d.path,
-				'Footnotes were moved to the end of the page.',
+				'Footnotes were moved to the end of the note.',
 				d.read.notes.size
 			);
 		}
 		if (title.length > MAX_TITLE) {
-			t.notices.add('changed', d.path, 'A long title was cut short, and is whole in the page.');
+			t.notices.add('changed', d.path, 'A long title was cut short, and is whole in the note.');
 			blocks = [heading(1, [text(title)]), ...blocks];
 			title = `${title.slice(0, MAX_TITLE - 1).trimEnd()}\u2026`;
 		}

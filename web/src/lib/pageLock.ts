@@ -2,13 +2,14 @@
 // a page is locked against accidents while it names who locked it. Nobody
 // changes its title, text, font, place or files, deletes it, or comments on
 // it until it is unlocked; anyone who may edit it may lock or unlock it. A
-// subpage may still be made under it, but a page with a locked page
+// page may still be made under it, but a page with a locked page
 // anywhere under it is not moved or deleted. Small: the page view and the
 // tree load it.
+import { shownName } from './noteName';
 import type { Page } from './sync/entities';
 
 /** What the server refuses a change to a locked page with, everywhere. */
-export const LOCKED_MESSAGE = 'This page is locked. Unlock it to change it.';
+export const LOCKED_MESSAGE = 'This note is locked. Unlock it to change it.';
 
 /** The code of that refusal, in a push's results and a REST error. */
 export const LOCKED_CODE = 'page_locked';
@@ -46,9 +47,9 @@ export type LockedAction = 'rename' | 'move' | 'delete';
  */
 export function lockReason(pages: Page[], id: string, action: LockedAction): string | null {
 	const page = pages.find((p) => p.id === id);
-	if (isLocked(page)) return `This page is locked. Unlock it to ${action} it.`;
+	if (isLocked(page)) return `This note is locked. Unlock it to ${action} it.`;
 	if (action === 'rename') return null;
 	const under = lockedUnder(pages, id);
 	if (!under) return null;
-	return `The page "${under.title.trim() || 'Untitled'}" under this one is locked. Unlock it to ${action} this page.`;
+	return `The note "${shownName(under)}" under this one is locked. Unlock it to ${action} this one.`;
 }

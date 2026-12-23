@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The contents of the wiki page shown: its headings as they are drawn, so
+	// The contents of the page shown: its headings as they are drawn, so
 	// they follow what is being typed, and the one being read is marked.
 	import { untrack } from 'svelte';
 	import { announce } from '../../announce.svelte';

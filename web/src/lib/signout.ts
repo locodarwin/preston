@@ -7,7 +7,7 @@ import { engine } from './sync/engine.svelte';
 import { local, wipeLocal, type Pending } from './sync/db';
 import { dropHeld, heldFor, hold, release } from './sync/held';
 import { unfinished } from './sync/journal';
-import { saveTyping } from './sync/openBooks.svelte';
+import { saveTyping } from './sync/openTexts';
 import { toasts } from './toasts.svelte';
 import { notifications } from './notifications.svelte';
 import { session, LIBRARY_KEY } from './session.svelte';
@@ -66,16 +66,7 @@ export async function signOutHere() {
 	await forgetDevice();
 }
 
-/** Drafts made here that the server does not have: they go with the device's copy. */
-const waitingDrafts = async () => {
-	try {
-		return (await local.drafts.toArray()).filter((d) => !d.sent);
-	} catch {
-		return [];
-	}
-};
-
-/** Pictures put in a book and not uploaded yet: they go with the device's copy. */
+/** Files an import brought that are not uploaded yet: they go with the device's copy. */
 const waitingPictures = () => local.pictures.count().catch(() => 0);
 
 let unsentNotice: number | undefined;
@@ -86,7 +77,7 @@ export function notSentYet(n: number): string {
 }
 /** The same of deleting the account. */
 export function notSentBeforeDeleting(n: number): string {
-	return `${changes(n)} not sent yet. Deleting your account loses ${n === 1 ? 'it' : 'them'}, in shared libraries too.`;
+	return `${changes(n)} not sent yet. Deleting your account loses ${n === 1 ? 'it' : 'them'}, in shared notebooks too.`;
 }
 
 const changes = (n: number) => (n === 1 ? '1 change' : `${n} changes`);
@@ -104,7 +95,7 @@ export async function warnOfUnsent(
 	saveTyping(true);
 	await engine.flush();
 	saveTyping(true);
-	const n = (await leftHere()) + (await waitingPictures()) + (await waitingDrafts()).length;
+	const n = (await leftHere()) + (await waitingPictures());
 	if (n === 0) return false;
 	if (unsentNotice !== undefined) toasts.dismiss(unsentNotice);
 	unsentNotice = toasts.show(say(n), {
@@ -192,16 +183,6 @@ async function endedFor(user: string | undefined, unsent: () => Promise<Pending[
 		// Without storage there is none to keep.
 	}
 	const pictures = user ? await waitingPictures() : 0;
-	const drafts = user ? await waitingDrafts() : [];
-	let recovered = 0;
-	if (user && drafts.length)
-		// What they say is kept, though they are drafts no more.
-		recovered = await import('./drafts/recover')
-			.then((m) => m.recover(drafts, 'You were signed out before it was sent.', user))
-			.catch((err) => {
-				console.warn('Preston: drafts not sent yet could not be kept:', err);
-				return 0;
-			});
 	// Last, for the person may be writing until the page goes: what they typed a
 	// moment ago is saved, and then all of it is read.
 	if (user) saveTyping(true);
@@ -212,15 +193,9 @@ async function endedFor(user: string | undefined, unsent: () => Promise<Pending[
 	} catch {
 		// As above.
 	}
-	const lost =
-		(pictures
-			? ` ${pictures === 1 ? 'A picture' : `${pictures} pictures`} not uploaded yet could not be kept.`
-			: '') +
-		(drafts.length
-			? recovered
-				? ` ${drafts.length === 1 ? 'A draft' : `${drafts.length} drafts`} not sent yet can be found in Recovered text.`
-				: ` ${drafts.length === 1 ? 'A draft' : `${drafts.length} drafts`} not sent yet could not be kept.`
-			: '');
+	const lost = pictures
+		? ` ${pictures === 1 ? 'A picture' : `${pictures} pictures`} not uploaded yet could not be kept.`
+		: '';
 	if (!user || (edits.length === 0 && !lost)) return;
 	const n = changes(edits.length);
 	const kept = hold(user, edits);

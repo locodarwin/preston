@@ -10,7 +10,7 @@
 
 	let dialog = $state<HTMLDialogElement>();
 	let heading = $state<HTMLElement>();
-	// Anywhere, and what had focus when it opened: a section in a project's
+	// Anywhere, and what had focus when it opened: a note in a project's
 	// contents. The rest is on the shortcuts page.
 	let here = $state<Scope | null>(null);
 
@@ -56,13 +56,13 @@
 			Single-key shortcuts are off in Settings, Keyboard{keymap.characterKeys()
 				? `: ${keymap.characterKeys()} do nothing`
 				: ''}. Keys with {keymap.apple ? 'Cmd' : 'Ctrl'} or {keymap.apple ? 'Option' : 'Alt'}, and
-			keys on a focused section, still work.{stillOpens
+			keys on a note in the list, still work.{stillOpens
 				? ` ${stillOpens} still opens this list.`
 				: ''}
 		</p>
 	{/if}
 	<div class="table">
-		<ShortcutTable compact scopes={here ? ['anywhere', here] : ['anywhere', 'section']} />
+		<ShortcutTable compact scopes={here ? ['anywhere', here] : ['anywhere', 'page']} />
 	</div>
 	<div class="foot">
 		<form method="dialog"><button>Close</button></form>

@@ -9,8 +9,8 @@ import type { Spelling } from './service.js';
 
 const schema = new Schema({
 	nodes: {
-		doc: { content: 'scene+' },
-		scene: { content: 'block+' },
+		doc: { content: 'part+' },
+		part: { content: 'block+' },
 		paragraph: { group: 'block', content: 'inline*' },
 		codeBlock: { group: 'block', content: 'text*', code: true },
 		text: { group: 'inline' },
@@ -39,7 +39,7 @@ const service = {
 async function start(...paragraphs: string[]) {
 	const plugin = spellingPlugin({ service });
 	const doc = nodes.doc.create(null, [
-		nodes.scene.create(
+		nodes.part.create(
 			null,
 			paragraphs.map((one) => p(one))
 		)
@@ -125,13 +125,13 @@ describe('spelling marks', () => {
 	});
 
 	it('stay when the document is put in place of itself, as live documents do', async () => {
-		const long = Array.from({ length: 40 }, (_, i) => `paragraph ${i} of teh book, which goes on`);
+		const long = Array.from({ length: 40 }, (_, i) => `paragraph ${i} of teh list, which goes on`);
 		let state = await start(...long, 'a wrod here');
 		expect(marked(state)).toHaveLength(41);
-		const scene = state.doc.child(0);
-		const content = scene.content.replaceChild(5, p('someone else wrote shadwo here'));
+		const part = state.doc.child(0);
+		const content = part.content.replaceChild(5, p('someone else wrote shadwo here'));
 		state = state.apply(
-			state.tr.replaceWith(0, state.doc.content.size, nodes.scene.create(null, content))
+			state.tr.replaceWith(0, state.doc.content.size, nodes.part.create(null, content))
 		);
 		expect(marked(state)).toHaveLength(40);
 		// Only the paragraph that is new is left to look at.
@@ -140,14 +140,14 @@ describe('spelling marks', () => {
 		expect(marked(await checked(state))).toHaveLength(41);
 	});
 
-	it('and ignored words keep their places through that, in a long book too', async () => {
-		let state = await start(...Array.from({ length: 700 }, (_, i) => `line ${i} of teh book`));
+	it('and ignored words keep their places through that, in a long text too', async () => {
+		let state = await start(...Array.from({ length: 700 }, (_, i) => `line ${i} of teh list`));
 		const at = where(state, 'line 650 ') + 'line 650 of '.length;
 		const meta = { kind: 'ignore', range: { from: at, to: at + 3 } };
 		state = state.apply(state.tr.setMeta(spellingKey, meta));
 		const content = state.doc.child(0).content.replaceChild(5, p('someone wrote here'));
 		state = state.apply(
-			state.tr.replaceWith(0, state.doc.content.size, nodes.scene.create(null, content))
+			state.tr.replaceWith(0, state.doc.content.size, nodes.part.create(null, content))
 		);
 		expect(marked(state)).toHaveLength(698);
 		expect(marked(await checked(state))).toHaveLength(698);

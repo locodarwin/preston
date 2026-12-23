@@ -97,14 +97,15 @@
 		{#if ws.isPersonal}
 			<p class="hint">
 				{session.local
-					? 'Everything in this library is kept on this computer.'
-					: 'Your personal library is just for you. To work with other people, create a shared library from the library menu.'}
+					? 'Everything in this notebook is kept on this computer.'
+					: `${ws.name} is just for you. To share notes with other people, make a shared notebook from the notebook menu.`}
 			</p>
 		{/if}
 		{#if canRename(role)}
 			<form class="inline-form" onsubmit={rename}>
-				<div class="grow"><TextInput label="Library name" required bind:value={name} /></div>
-				<Button title="Rename this library" type="submit" disabled={name === ws.name}>Rename</Button
+				<div class="grow"><TextInput label="Notebook name" required bind:value={name} /></div>
+				<Button title="Rename this notebook" type="submit" disabled={name === ws.name}
+					>Rename</Button
 				>
 			</form>
 		{/if}
@@ -115,10 +116,12 @@
 			<h2>Your membership</h2>
 			<p class="hint">
 				{role === 'guest'
-					? 'You are a guest in this library.'
-					: `You are ${role === 'owner' || role === 'admin' ? 'an' : 'a'} ${role} of this library.`}
+					? 'You are a guest in this notebook.'
+					: `You are ${role === 'owner' || role === 'admin' ? 'an' : 'a'} ${role} of this notebook.`}
 				{#if soleOwner}
 					You are its only owner, so make someone else an owner in People before you leave.
+				{:else}
+					If you leave, your Unfiled there comes with you, to My Notebook.
 				{/if}
 			</p>
 			{#if !soleOwner}
@@ -130,8 +133,8 @@
 
 		{#if canDelete(role)}
 			<section>
-				<h2>Delete library</h2>
-				<p class="hint">Deleting removes the library for everyone in it.</p>
+				<h2>Delete notebook</h2>
+				<p class="hint">Deleting removes the notebook for everyone in it.</p>
 				<div>
 					<Button variant="danger" onclick={deleteLibrary}>
 						{confirmDelete ? `Yes, delete ${ws.name}` : `Delete ${ws.name}`}

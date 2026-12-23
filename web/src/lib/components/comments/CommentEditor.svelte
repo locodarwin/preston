@@ -1,8 +1,7 @@
 <script lang="ts">
 	// A comment's box: the notes' editor with what a comment may hold
 	// (docs/comments.ts), and the notes' formatting bar and menus (DocTools),
-	// where `@` mentions someone and `/section` or `/page` refers to a section
-	// or a page. What is typed as Markdown (**bold**, "- ", "1. ", "[ ] ", "> ",
+	// where `@` mentions someone and `/note` refers to a page. What is typed as Markdown (**bold**, "- ", "1. ", "[ ] ", "> ",
 	// "```") turns into what it makes, as in the notes. A pasted or dropped
 	// image goes into the page's files and shows in the comment
 	// (docs/imageInput.ts). Loaded only when shown.
@@ -26,9 +25,9 @@
 		placeholder?: string;
 		/** Who can be mentioned. */
 		people: Person[];
-		/** What `/section` and `/page` find. */
+		/** What `/note` finds. */
 		references: ReferenceSource;
-		/** A section or page's title now, if this person can open it: what a reference shows. */
+		/** A page's title now, if this person can open it: what a reference shows. */
 		titleOf?: (target: LinkTarget) => string | undefined;
 		/** A page's heading now, by the slug a link to it ends with. */
 		sectionOf?: (pageId: string, slug: string) => string | undefined;
@@ -116,7 +115,7 @@
 			import('../doc/DocTools.svelte'),
 			import('../../docs/imageInput'),
 			import('../../docs/imageView'),
-			import('../../manuscript/readCursor')
+			import('../../docs/readCursor')
 		]).then(
 			([
 				{ Editor },
@@ -147,7 +146,7 @@
 							words,
 							untrack(() => titleOf),
 							untrack(() => sectionOf)
-						) ?? (target.kind === 'section' ? 'a section' : 'a page')
+						) ?? 'a note'
 				);
 				made = editor = new Editor({
 					element: el,
@@ -211,7 +210,7 @@
 		<Tools
 			bind:this={tools}
 			{ws}
-			target={{ kind: 'page', id: pageId }}
+			{pageId}
 			editor={shownEditor}
 			{version}
 			{focused}

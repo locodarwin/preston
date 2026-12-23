@@ -22,7 +22,7 @@ const EDITOR_YIELDS: CommandId[] = ['undo'];
  * Keys Preston never takes: ones it needs itself, ones the browser or the
  * system acts on before the page hears them, and ones kept for the
  * browser's own use. Arrows, Space and paging scroll the page, so they
- * stay out of the shell's scopes; a focused section may use
+ * stay out of the shell's scopes; a focused note may use
  * them, since its handler takes them.
  */
 export const RESERVED: { chord: string; why: string; scopes: Scope[] | typeof ALL }[] = [
@@ -105,7 +105,7 @@ const where = (s: Scope) => lower(scope(s).name);
  * What stands in the way of giving a command a key, most serious first:
  * a reserved key, a fixed key (its own or another command's), a key that
  * cannot work for it (a plain key where a field would take it, a sequence
- * on a focused section), then another command's key in the same scope, in an overlapping one, or
+ * on a focused note), then another command's key in the same scope, in an overlapping one, or
  * one that starts or is started by the other's sequence. The map is each
  * command's keys as they stand, without the key being replaced.
  */

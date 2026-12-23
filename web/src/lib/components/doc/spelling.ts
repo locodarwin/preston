@@ -1,0 +1,168 @@
+// Spell check in a page's editor: the marks, the menu of a misspelled word and
+// the keys that go to the next one. Loaded with the editor. One checker serves
+// every page, kept a while after the last one closes, since the next is often
+// opened at once and the dictionary takes a moment to load.
+import '../../spelling/spelling.css';
+import { Extension, type Editor } from '@tiptap/core';
+import type { UndoManager } from 'yjs';
+import { announce } from '../../announce.svelte';
+import { contextMenu, type MenuItem, type MenuSpec } from '../../contextMenu.svelte';
+import { keymap } from '../../keys/keymap.svelte';
+import { mayEdit } from '../../projectRole';
+import { canOrganize } from '../../roles';
+import { session } from '../../session.svelte';
+import {
+	goToMisspelling,
+	ignoreHere,
+	misspellingAt,
+	replaceMisspelling,
+	Spelling,
+	spellingPlugin,
+	suggestionsFor,
+	type Misspelling
+} from '../../spelling';
+import { listsFor, type ListOf } from '../../spelling/lists';
+import { engine } from '../../sync/engine.svelte';
+import { setWord } from '../../sync/words';
+import { toasts } from '../../toasts.svelte';
+
+/** The language of a page whose project names none, and of one in Unfiled. */
+export const LANGUAGE = 'en-US';
+
+const IDLE = 60_000;
+let service: Spelling | undefined;
+let users = 0;
+let idle: ReturnType<typeof setTimeout> | undefined;
+
+/** The checker, until the function given back is called. */
+function borrow(): { spelling: Spelling; release: () => void } {
+	clearTimeout(idle);
+	users++;
+	const spelling = (service ??= new Spelling());
+	return {
+		spelling,
+		release: () => {
+			if (--users > 0) return;
+			idle = setTimeout(() => {
+				service?.close();
+				service = undefined;
+			}, IDLE);
+		}
+	};
+}
+
+export class PageSpelling {
+	#ws: string;
+	#pageId: string;
+	#undo: UndoManager;
+	#held = borrow();
+
+	constructor(ws: string, pageId: string, undo: UndoManager) {
+		this.#ws = ws;
+		this.#pageId = pageId;
+		this.#undo = undo;
+	}
+
+	/** Checks in the language of the page's project, by the lists that count there. Called again as they change. */
+	follow() {
+		const replica = engine.replica(this.#ws);
+		const page = replica?.page(this.#pageId);
+		if (!replica || !page) return;
+		const project = page.projectId ? replica.anyProject(page.projectId) : undefined;
+		this.#held.spelling.setLists(
+			listsFor(replica.words(), engine.user ?? session.user?.id ?? '', page.projectId)
+		);
+		void this.#held.spelling.setLanguage(project?.language || LANGUAGE);
+	}
+
+	/** What the editor is made with. */
+	extension(): Extension {
+		const service = this.#held.spelling;
+		const undo = this.#undo;
+		return Extension.create({
+			name: 'spelling',
+			addProseMirrorPlugins: () => [
+				// A word put right is a step of its own to undo.
+				spellingPlugin({ service, announce, beforeReplace: () => undo.stopCapturing() })
+			]
+		});
+	}
+
+	close() {
+		this.#held.release();
+	}
+
+	/** The keys that work in the text: to a misspelling, and to the menu of one. True when it took the key. */
+	keydown(editor: Editor, e: KeyboardEvent): boolean {
+		// Not every browser makes a right-click of these.
+		const menuKey = e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
+		if (menuKey && !e.ctrlKey && !e.altKey && !e.metaKey)
+			return this.#menuAt(editor, editor.state.selection.head);
+		const id = keymap.match('elsewhere', e, { field: true });
+		if (id !== 'write.misspelling-next' && id !== 'write.misspelling-prev') return false;
+		void goToMisspelling(editor.view, id === 'write.misspelling-next' ? 'next' : 'previous');
+		return true;
+	}
+
+	/** A right-click in the text. With Shift, or from a held finger, the browser's own menu: cut, copy and paste. */
+	contextmenu(editor: Editor, e: MouseEvent): boolean {
+		if (e.shiftKey || (e as PointerEvent).pointerType === 'touch') return false;
+		const pos = editor.view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos;
+		return pos !== undefined && this.#menuAt(editor, pos, { x: e.clientX, y: e.clientY });
+	}
+
+	#menuAt(editor: Editor, pos: number, point?: { x: number; y: number }): boolean {
+		const wrong = misspellingAt(editor.state, pos);
+		if (!wrong) return false;
+		const at = editor.view.coordsAtPos(wrong.from);
+		void contextMenu.show(
+			() => this.#menu(editor, wrong),
+			editor.view.dom,
+			point ?? { x: at.left, y: at.bottom },
+			false
+		);
+		return true;
+	}
+
+	async #menu(editor: Editor, wrong: Misspelling): Promise<MenuSpec> {
+		const words = await suggestionsFor(editor.view, wrong);
+		const { word } = wrong;
+		const projectId = engine.replica(this.#ws)?.page(this.#pageId)?.projectId ?? null;
+		const library = session.libraries.find((l) => l.id === this.#ws);
+		const add = (list: ListOf) => async () => {
+			await setWord(this.#ws, list, projectId, word, true);
+			toasts.show(`"${word}" added`, {
+				onundo: () => void setWord(this.#ws, list, projectId, word, false)
+			});
+		};
+		const items: MenuItem[] = words.slice(0, 6).map((w) => ({
+			id: `word-${w}`,
+			label: w,
+			run: () => {
+				if (editor.isDestroyed || !replaceMisspelling(editor.view, wrong, w)) return;
+				this.#undo.stopCapturing();
+				editor.view.focus();
+			}
+		}));
+		if (!words.length)
+			items.push({ id: 'none', label: 'No suggestions', unavailable: 'No suggestions' });
+		items.push(
+			'separator',
+			{
+				id: 'ignore',
+				label: 'Ignore here',
+				run: () => !editor.isDestroyed && ignoreHere(editor.view, wrong)
+			},
+			{ id: 'add-mine', label: 'Add to my words', run: add('mine') }
+		);
+		if (projectId && mayEdit(this.#ws, projectId))
+			items.push({
+				id: 'add-project',
+				label: "Add to this subnotebook's words",
+				run: add('project')
+			});
+		if (library && !library.isPersonal && canOrganize(library.role))
+			items.push({ id: 'add-library', label: "Add to the notebook's words", run: add('library') });
+		return { name: word, kind: 'spelling', items };
+	}
+}

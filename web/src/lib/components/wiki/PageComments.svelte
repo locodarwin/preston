@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The comments on a wiki page, beside it or over its
+	// The comments on a page, beside it or over its
 	// edge, or in a sheet on a phone: the threads on the page as a whole first,
 	// then the open threads in the order they come in the page, those whose
 	// words are gone after them, and the resolved below. A comment is Markdown
@@ -27,9 +27,12 @@
 		pins: CommentPins;
 		/** The page is locked: its comments are read, and none is added or changed. */
 		locked?: boolean;
+		/** Whether its reader may comment here. */
+		commentable?: boolean;
 	}
 
-	let { ws, pageId, projectId, pins, locked = false }: Props = $props();
+	let { ws, pageId, projectId, pins, locked = false, commentable = true }: Props = $props();
+	const closed = $derived(locked || !commentable);
 
 	const replica = $derived(engine.replica(ws));
 	const me = $derived(session.user?.id ?? '');
@@ -79,7 +82,7 @@
 	// The first comment of a thread being begun, on the words picked or the page.
 	let box = $state<CommentEditor>();
 	let empty = $state(true);
-	const drafting = $derived(!locked && (!!pins.draft || pins.whole));
+	const drafting = $derived(!closed && (!!pins.draft || pins.whole));
 	// What opened the box (the words, Comment on the page), for focus to go back to.
 	let opener: Element | null = null;
 	$effect.pre(() => {
@@ -125,15 +128,15 @@
 				{#if pins.draft}
 					<p class="quote">{pins.draft.quote}</p>
 				{:else}
-					<p class="quote whole">On the whole page</p>
+					<p class="quote whole">On the whole note</p>
 				{/if}
 				<CommentEditor
 					bind:this={box}
 					bind:empty
 					{ws}
 					{pageId}
-					label={pins.draft ? 'Your comment on the selected words' : 'Your comment on the page'}
-					placeholder="Write a comment. @ mentions someone, / adds a list or refers to a section or page"
+					label={pins.draft ? 'Your comment on the selected words' : 'Your comment on the note'}
+					placeholder="Write a comment. @ mentions someone, / adds a list or refers to a heading or a note"
 					{people}
 					{references}
 					{titleOf}
@@ -158,21 +161,23 @@
 			</form>
 		{/key}
 	{:else if locked}
-		<p class="empty">This page is locked, so it takes no comments until it is unlocked.</p>
-	{:else}
+		<p class="empty">This note is locked, so it takes no comments until it is unlocked.</p>
+	{:else if commentable}
 		<div class="start">
 			<Button
-				title="Start a thread about the whole page, with no words picked"
+				title="Start a thread about the whole note, with no words picked"
 				size="sm"
-				onclick={() => pins.beginWhole()}><MessageSquarePlus size={14} />Comment on the page</Button
+				onclick={() => pins.beginWhole()}><MessageSquarePlus size={14} />Comment on the note</Button
 			>
 		</div>
 	{/if}
 	{#if !open.length && !drafting && !locked}
 		<p class="empty">
-			Nothing to discuss yet. Select some words in the page and choose Comment, or press <Kbd
-				command="doc.comment"
-			/>.
+			{#if commentable}
+				Nothing to discuss yet. Select some words in the note and choose Comment, or press <Kbd
+					command="doc.comment"
+				/>.
+			{:else}No comments yet.{/if}
 		</p>
 	{/if}
 	{#each open as t (t.id)}
@@ -183,7 +188,7 @@
 			{people}
 			active={pins.active === t.id}
 			gone={!!t.quote && pins.ready && pins.gone.has(t.id)}
-			{locked}
+			locked={closed}
 			onpick={pick}
 		/>
 	{/each}
@@ -197,7 +202,7 @@
 				{people}
 				active={pins.active === t.id}
 				gone={false}
-				{locked}
+				locked={closed}
 				onpick={pick}
 			/>
 		{/each}

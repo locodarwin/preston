@@ -9,8 +9,8 @@
 	notification clears it, and Clear all clears the list on all your devices.
 </p>
 <p>
-	If you have had a file checked out for three days, or an owner or admin releases it, you are told
-	in the app only.
+	If you have had a file checked out for three days, or someone releases it, you are told in the app
+	only.
 </p>
 
 <h2 id="hide-read" tabindex="-1">Hiding read notifications</h2>
@@ -18,13 +18,13 @@
 	Hide read, at the top of the list, shows only notifications you have not read. The same choice is
 	in Settings, Notifications, and it applies on all your devices. Nothing is deleted.
 </p>
-<p>A notification you open stays in the list while you are on its page.</p>
+<p>A notification you open stays in the list while you are on its note.</p>
 
-<h2 id="by-library" tabindex="-1">Notifications by library</h2>
+<h2 id="by-notebook" tabindex="-1">Notifications by notebook</h2>
 <p>
-	Under By library in Settings, Notifications, set each library to Everything, In the app only or
-	Nothing. Nobody else sees your choice. The library menu shows a crossed-out bell beside a library
-	set to Nothing.
+	Under By notebook in Settings, Notifications, set each notebook to Everything, In the app only or
+	Nothing. Nobody else sees your choice. The notebook menu shows a crossed-out bell beside a
+	notebook set to Nothing.
 </p>
 <p>Emails about your account's security, such as a sign-in on a new device, always come.</p>
 

@@ -1,17 +1,16 @@
-// A small library for the style guide: a series of two books with a few
-// sections, a bible, notes and files. It lives in memory only
+// A small library for the style guide: two projects with pages and files, and
+// a few unfiled pages. It lives in memory only
 // (engine.sample): what is done to it on the page is never saved.
 import { DEFAULTS, type Entity } from '#lib/sync/entities.js';
 import type { Row } from '#lib/sync/replica.svelte.js';
-import { builtInTemplateId, spaceId } from '#lib/sync/spaces.js';
+import { builtInTemplateId } from '#lib/sync/workedids.js';
 
 export const SAMPLE_WS = 'style-guide';
 export const SAMPLE_ME = 'u-sample';
 export const SAMPLE_PROJECT = 'p-garden';
-/** The series' bible, which both books show, and the first page of it. */
-const BIBLE = spaceId('se-garden', 'bible');
+/** The first page of it. */
 export const GARDEN_PAGE = '7c2b9f10-4d1e-4b57-8a3c-91d0e5f6a7b8';
-const PERSON = builtInTemplateId(SAMPLE_WS, 'character');
+const PERSON = builtInTemplateId(SAMPLE_WS, 'person');
 /** A page under it, linked to from it, as the app's links need an ID of this shape. */
 export const PLANTING = '5a1e0c3e-2b7d-4f6a-9c1e-3d8b2a7f4e10';
 const pageLink = (id: string) => `/pages?page=${id}`;
@@ -31,58 +30,34 @@ const row = (entity: Entity, id: string, values: Record<string, unknown>): Row =
 	clocks: {}
 });
 
-const section = (id: string, kind: string, parent: string | null, title: string, body = '') =>
-	row('section', id, {
-		project_id: SAMPLE_PROJECT,
-		parent_id: parent,
-		kind,
-		title,
-		body,
-		sort_key: `a${id.slice(-1)}`
-	});
-
 export function sampleRows(): Row[] {
 	return [
-		row('series', 'se-garden', { name: 'The Walled Garden', sort_key: 'a0' }),
 		row('project', SAMPLE_PROJECT, {
-			name: 'The Walled Garden',
-			type: 'novel',
-			status: 'drafting',
-			author_name: 'Sam Rivera',
-			series_id: 'se-garden',
-			series_number: '1',
+			name: 'Garden',
+			description: 'Beds, seeds and what grew where.',
 			color: 'green',
+			owner_id: SAMPLE_ME,
 			sort_key: 'a0'
 		}),
 		row('project', 'p-orchard', {
-			name: 'Windfall',
-			type: 'novel',
-			status: 'planning',
-			author_name: 'Sam Rivera',
-			series_id: 'se-garden',
-			series_number: '2',
+			name: 'Orchard',
 			color: 'orange',
+			owner_id: SAMPLE_ME,
+			private: true,
 			sort_key: 'a1'
 		}),
-		section('sc-part0', 'part', null, 'Spring'),
-		section('sc-1', 'chapter', 'sc-part0', 'The gate'),
-		section('sc-frost0', 'scene', 'sc-1', 'Frost', 'The key would not turn. She tried again.'),
-		section('sc-grew1', 'scene', 'sc-1', 'What grew there', 'Nothing, at first. Then crocuses.'),
-		section('sc-2', 'chapter', 'sc-part0', 'The gardener'),
-		row('space', BIBLE, { series_id: 'se-garden', kind: 'bible' }),
 		row('page_template', PERSON, {
-			name: 'Character',
+			name: 'Person',
 			color: 'teal',
-			recognized: true,
 			fields: [{ id: 'f-age', name: 'Age', kind: 'short_text' }],
 			body: '## Who they are',
 			sort_key: 'a0'
 		}),
 		row('page', GARDEN_PAGE, {
-			space_id: BIBLE,
+			project_id: SAMPLE_PROJECT,
 			title: 'The garden',
 			body: [
-				`Everything about the garden that is not in the book. Sowing dates are in the [Planting calendar](${pageLink(PLANTING)}).`,
+				`Everything about the garden. Sowing dates are in the [Planting calendar](${pageLink(PLANTING)}).`,
 				'## This year',
 				'- [x] Tomatoes along the south fence\n- [ ] **Beans** where the squash was last year',
 				'> [!TIP]\n> Water in the morning, before the heat.',
@@ -117,14 +92,14 @@ export function sampleRows(): Row[] {
 			body: 'Or the north one? It gets less wind.'
 		}),
 		row('page', PLANTING, {
-			space_id: BIBLE,
+			project_id: SAMPLE_PROJECT,
 			parent_id: GARDEN_PAGE,
 			title: 'Planting calendar',
 			body: `Start peppers indoors in *late February*. Back to the [Garden](${pageLink(GARDEN_PAGE)}).`,
 			sort_key: 'a0'
 		}),
 		row('page', 'pg-frost', {
-			space_id: BIBLE,
+			project_id: SAMPLE_PROJECT,
 			parent_id: PLANTING,
 			title: 'Frost dates',
 			sort_key: 'a0',
@@ -133,17 +108,17 @@ export function sampleRows(): Row[] {
 			locked_at: '2026-03-01T09:00:00Z'
 		}),
 		row('page', 'pg-suppliers', {
-			space_id: BIBLE,
+			project_id: SAMPLE_PROJECT,
 			parent_id: GARDEN_PAGE,
 			title: 'Suppliers',
 			sort_key: 'a1'
 		}),
 		row('page', 'pg-hale', {
-			space_id: BIBLE,
+			project_id: SAMPLE_PROJECT,
 			title: 'Mr. Hale',
 			template_id: PERSON,
 			aliases: ['the gardener'],
-			body: 'He came with the house.',
+			body: 'He knows the soil here.',
 			sort_key: 'a1'
 		}),
 		row('page_field', 'pf-hale-age', {
@@ -153,6 +128,18 @@ export function sampleRows(): Row[] {
 			kind: 'short_text',
 			value: '71',
 			sort_key: 'a0'
+		}),
+		row('page', 'pg-hose', {
+			unfiled_by: SAMPLE_ME,
+			created_at: at(-1, 9),
+			body: 'Ask at the hardware store about a longer hose.',
+			sort_key: 'a0'
+		}),
+		row('page', 'pg-bulbs', {
+			unfiled_by: SAMPLE_ME,
+			created_at: at(-3, 18),
+			title: 'Bulbs to order',
+			sort_key: 'a1'
 		}),
 		// The Garden's files: a folder, and files with their versions.
 		row('folder', 'fo-photos', { project_id: SAMPLE_PROJECT, name: 'Photos', made_by: SAMPLE_ME }),

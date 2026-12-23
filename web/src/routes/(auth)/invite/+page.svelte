@@ -120,7 +120,7 @@
 {:else if preview}
 	<h1>Join {preview.libraryName}</h1>
 	<p class="lead">
-		{preview.invitedByName} invited {preview.email} to the library
+		{preview.invitedByName} invited {preview.email} to the notebook
 		<strong>{preview.libraryName}</strong> as {preview.role === 'admin' ? 'an' : 'a'}
 		{preview.role}.
 	</p>

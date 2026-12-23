@@ -7,8 +7,8 @@
 // reads comments: a line break is a line break, and nothing in them is HTML. Indented
 // code and underlined headings, which plain text makes by accident, are read as text.
 //
-// A reference to a section or page is stored without its title, as
-// [section](/projects/<id>?section=<id>) or [page](<page's address>): the title shows only to those who can open it, and
+// A reference to a page is stored without its title, as
+// [page](<page's address>): the title shows only to those who can open it, and
 // always as it is now. Comments from before keep the titles they were sent with.
 import {
 	getSchema,
@@ -371,7 +371,7 @@ export function sameComment(a: JSONContent, b: JSONContent): boolean {
 
 // References.
 
-/** What a link refers to: a section or page of this Preston, by its path, as references are stored. */
+/** What a link refers to: a page of this Preston, by its path, as references are stored. */
 export function referenceOf(href: string): LinkTarget | null {
 	if (!href.startsWith('/') || href.startsWith('//') || /[\\\s]/.test(href)) return null;
 	return linkTarget(href);
@@ -387,7 +387,7 @@ const linkedTo = (n: JSONContent): Linked | null => {
 
 /**
  * The document with each reference's words given anew: the words linked to one
- * section or page, side by side, become one run of words, linked.
+ * page, side by side, become one run of words, linked.
  */
 export function labelReferences(
 	doc: JSONContent,
@@ -415,8 +415,8 @@ export function labelReferences(
 	return walk(doc);
 }
 
-/** References as they are stored: "section" or "page" for words, never a title. */
-export const storeReferences = (doc: JSONContent) => labelReferences(doc, (t) => t.kind);
+/** References as they are stored: "note" for words, never a title. */
+export const storeReferences = (doc: JSONContent) => labelReferences(doc, () => 'note');
 
 /**
  * A reference's words for someone: the title now, with the heading it goes to,
@@ -433,7 +433,7 @@ export function referenceWords(
 	const title = titleOf(target);
 	if (title === undefined) return null;
 	const hash = href.includes('#') ? href.slice(href.indexOf('#') + 1) : '';
-	if (!hash || target.kind !== 'page') return title;
+	if (!hash) return title;
 	let slug = hash;
 	try {
 		slug = decodeURIComponent(hash);

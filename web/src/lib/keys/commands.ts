@@ -5,7 +5,7 @@
 import type { Binding } from './chord';
 
 /** Where a key works: anywhere, or while one kind of thing has focus. */
-export type Scope = 'anywhere' | 'section' | 'elsewhere';
+export type Scope = 'anywhere' | 'page' | 'elsewhere';
 
 export interface Command {
 	id: string;
@@ -30,8 +30,8 @@ export interface Command {
  * keys with: a key in one is also heard in those it overlaps.
  */
 export const SCOPES = [
-	{ id: 'anywhere', name: 'Anywhere', overlaps: ['section'] },
-	{ id: 'section', name: "On a section in a project's contents", overlaps: ['anywhere'] },
+	{ id: 'anywhere', name: 'Anywhere', overlaps: ['page'] },
+	{ id: 'page', name: 'On a note in the list', overlaps: ['anywhere'] },
 	{ id: 'elsewhere', name: 'Elsewhere', overlaps: [] }
 ] as const satisfies readonly { id: Scope; name: string; overlaps: readonly Scope[] }[];
 
@@ -43,64 +43,31 @@ export const COMMANDS = [
 		scope: 'anywhere',
 		keys: ['Mod+k'],
 		inFields: true,
-		help: 'Go anywhere and do anything by typing: projects, series, sections and commands.'
+		help: 'Go anywhere and do anything by typing: notes, subnotebooks and commands.'
 	},
-	{ id: 'search', name: 'Search the library', scope: 'anywhere', keys: ['/'] },
-	{ id: 'project.new', name: 'New writing project', scope: 'anywhere', keys: ['n'] },
+	{ id: 'search', name: 'Search the notebook', scope: 'anywhere', keys: ['/'] },
+	{
+		id: 'page.quick',
+		name: 'Quick note',
+		scope: 'anywhere',
+		keys: ['n'],
+		help: 'Makes a note in Unfiled and opens it. File it in a subnotebook later, or leave it.'
+	},
+	{ id: 'project.new', name: 'New subnotebook', scope: 'anywhere', keys: [] },
 	{ id: 'help', name: 'Show keyboard shortcuts', scope: 'anywhere', keys: ['?', 'Mod+/'] },
-	{ id: 'go.library', name: 'Go to the library', scope: 'anywhere', keys: ['g l'] },
+	{ id: 'go.library', name: 'Go to the subnotebooks', scope: 'anywhere', keys: ['g s'] },
+	{ id: 'go.unfiled', name: 'Go to Unfiled', scope: 'anywhere', keys: ['g u'] },
+	{ id: 'go.files', name: 'Go to files', scope: 'anywhere', keys: ['g f'] },
 	{ id: 'go.archive', name: 'Go to the archive', scope: 'anywhere', keys: ['g a'] },
 	{ id: 'go.trash', name: 'Go to the trash', scope: 'anywhere', keys: ['g t'] },
 	{ id: 'go.help', name: 'Open help', scope: 'anywhere', keys: ['g h'] },
 	{
 		id: 'wiki.tree',
-		name: 'Show or hide the contents',
+		name: 'Show or hide the list of notes',
 		scope: 'anywhere',
 		keys: ['Mod+.'],
 		inFields: true,
-		help: 'In a project: the list of parts, chapters and scenes, or of pages, folds away and comes back.'
-	},
-	{
-		id: 'write.focus',
-		name: 'Focus mode on or off',
-		scope: 'anywhere',
-		keys: ['Mod+Shift+f'],
-		inFields: true,
-		help: 'In a project: the page alone fills the window. Escape leaves it too.'
-	},
-	{
-		id: 'write.history',
-		name: 'Show or hide the history',
-		scope: 'anywhere',
-		keys: ['Mod+Shift+h'],
-		inFields: true,
-		help: "In a project: the open scene's earlier versions, and the book's drafts."
-	},
-	{
-		id: 'write.draft',
-		name: 'Save a draft of the book',
-		scope: 'anywhere',
-		keys: [],
-		inFields: true,
-		help: 'In a project: keeps the whole book as it is now, under a name.'
-	},
-	{
-		id: 'write.find',
-		name: 'Find and replace in the book',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: ['Mod+f'],
-		remappable: false,
-		help: 'While writing: this scene, this chapter or the whole book.'
-	},
-	{
-		id: 'write.scene',
-		name: 'Start a new scene at the cursor',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: ['Mod+Shift+Enter'],
-		remappable: false,
-		help: 'While writing: what comes after the cursor moves into the new scene.'
+		help: 'In a subnotebook and in Unfiled.'
 	},
 	{
 		id: 'write.misspelling-next',
@@ -128,75 +95,54 @@ export const COMMANDS = [
 	{ id: 'undo', name: 'Undo the last change', scope: 'anywhere', keys: ['Mod+z'] },
 
 	{
-		id: 'section.next',
-		name: 'Next section',
-		scope: 'section',
+		id: 'page.next',
+		name: 'Next note',
+		scope: 'page',
 		keys: ['j'],
 		fixed: ['ArrowDown'],
 		repeat: true
 	},
 	{
-		id: 'section.prev',
-		name: 'Previous section',
-		scope: 'section',
+		id: 'page.prev',
+		name: 'Previous note',
+		scope: 'page',
 		keys: ['k'],
 		fixed: ['ArrowUp'],
 		repeat: true
 	},
 	{
-		id: 'section.fold',
+		id: 'page.fold',
 		name: 'Fold or unfold',
-		scope: 'section',
+		scope: 'page',
 		keys: [],
 		fixed: ['ArrowLeft', 'ArrowRight'],
 		remappable: false,
-		help: 'Left folds a part or chapter, or goes to the one it is in. Right unfolds it, or goes into it.'
+		help: 'Left folds a note with others under it, or goes to the one it is under. Right unfolds it, or goes into it.'
 	},
-	{ id: 'section.open', name: 'Open the section', scope: 'section', keys: [], fixed: ['Enter'] },
+	{ id: 'page.open', name: 'Open the note', scope: 'page', keys: [], fixed: ['Enter'] },
+	{ id: 'page.new', name: 'Add a note under it', scope: 'page', keys: ['a'] },
+	{ id: 'page.rename', name: 'Rename', scope: 'page', keys: ['F2'] },
+	{ id: 'page.move', name: 'Move it somewhere else', scope: 'page', keys: ['m'] },
+	{ id: 'page.lock', name: 'Lock or unlock', scope: 'page', keys: ['x'] },
+	{ id: 'page.move-up', name: 'Move up', scope: 'page', keys: ['Alt+ArrowUp'], repeat: true },
 	{
-		id: 'section.new',
-		name: 'Add another after it',
-		scope: 'section',
-		keys: ['a'],
-		help: 'A chapter after a chapter, a scene after a scene.'
-	},
-	{ id: 'section.rename', name: 'Rename', scope: 'section', keys: ['F2'] },
-	{
-		id: 'section.include',
-		name: 'Include in exports, or leave out',
-		scope: 'section',
-		keys: ['x']
-	},
-	{
-		id: 'section.move-up',
-		name: 'Move up',
-		scope: 'section',
-		keys: ['Alt+ArrowUp'],
-		repeat: true
-	},
-	{
-		id: 'section.move-down',
+		id: 'page.move-down',
 		name: 'Move down',
-		scope: 'section',
+		scope: 'page',
 		keys: ['Alt+ArrowDown'],
 		repeat: true
 	},
 	{
-		id: 'section.move-in',
-		name: 'Move into the one above',
-		scope: 'section',
+		id: 'page.move-in',
+		name: 'Move under the one above',
+		scope: 'page',
 		keys: ['Alt+ArrowRight']
 	},
+	{ id: 'page.move-out', name: 'Move out a level', scope: 'page', keys: ['Alt+ArrowLeft'] },
 	{
-		id: 'section.move-out',
-		name: 'Move out a level',
-		scope: 'section',
-		keys: ['Alt+ArrowLeft']
-	},
-	{
-		id: 'section.delete',
+		id: 'page.delete',
 		name: 'Move to the trash',
-		scope: 'section',
+		scope: 'page',
 		keys: ['Delete', 'Backspace'],
 		help: 'The message that follows has Undo, and the trash keeps it for 30 days.'
 	},
@@ -210,30 +156,21 @@ export const COMMANDS = [
 		remappable: false
 	},
 	{
-		id: 'wiki.move',
-		name: 'Move a page in the tree',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: ['Alt+ArrowUp', 'Alt+ArrowDown', 'Alt+ArrowLeft', 'Alt+ArrowRight'],
-		remappable: false,
-		help: 'Up and down among its siblings; right puts it under the page above, left takes it out a level.'
-	},
-	{
 		id: 'doc.toolbar',
 		name: 'Go to the formatting bar or toolbar',
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['Alt+F10'],
 		remappable: false,
-		help: "The bar over selected words, or a page's toolbar when none are selected; Escape goes back to the text."
+		help: "The bar over selected words, or a note's toolbar when none are selected; Escape goes back to the text."
 	},
 	{
 		id: 'doc.comment',
-		name: 'Comment on the selected words, or on the page',
+		name: 'Comment on the selected words, or on the note',
 		scope: 'elsewhere',
 		keys: ['Mod+Shift+m', 'Mod+Alt+m'],
 		inFields: true,
-		help: 'On a page: on the words selected, or with none selected, on the page as a whole.'
+		help: 'In a note: on the words selected, or with none selected, on the note as a whole.'
 	},
 	{
 		id: 'doc.image-grow',
@@ -242,7 +179,7 @@ export const COMMANDS = [
 		keys: ['Mod+>'],
 		inFields: true,
 		repeat: true,
-		help: 'In pages and comments: 5 points of the width it sits in at a time.'
+		help: 'In notes and comments: 5 points of the width it sits in at a time.'
 	},
 	{
 		id: 'doc.image-shrink',
@@ -294,7 +231,7 @@ export const COMMANDS = [
 	},
 	{
 		id: 'library.move',
-		name: 'Move a project or series in the library',
+		name: 'Move a subnotebook in the notebook',
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['Alt+ArrowUp', 'Alt+ArrowDown'],
@@ -302,7 +239,7 @@ export const COMMANDS = [
 	},
 	{
 		id: 'edge.resize',
-		name: 'Resize the sidebar or the contents',
+		name: 'Resize the sidebar or the list of notes',
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['ArrowLeft', 'ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowRight', 'Home', 'End'],
@@ -370,7 +307,7 @@ export const COMMANDS = [
 		keys: [],
 		fixed: ['Escape'],
 		remappable: false,
-		help: "In a diagram's source, in a page: the diagram stays picked, and Enter goes back into its source."
+		help: "In a diagram's source, in a note: the diagram stays picked, and Enter goes back into its source."
 	},
 	{
 		id: 'drawing.move',
@@ -444,7 +381,7 @@ export const COMMANDS = [
 	},
 	{
 		id: 'menu.context',
-		name: "Open the menu of what has focus: a project, series or section's actions",
+		name: 'Open the menu of what has focus: what can be done with a note or a subnotebook',
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['Shift+F10', 'ContextMenu'],
@@ -474,9 +411,9 @@ export function isCommand(id: string): id is CommandId {
 	return byId.has(id);
 }
 
-/** The scope of what has focus, for the ? sheet: a section, or null for none of its own. */
+/** The scope of what has focus, for the ? sheet: a note in the list, or null for none of its own. */
 export function scopeAt(el: Element | null): Scope | null {
-	return el?.closest('[data-section-row]') ? 'section' : null;
+	return el?.closest('[data-page-row]') ? 'page' : null;
 }
 
 /** A scope's entry in SCOPES. */

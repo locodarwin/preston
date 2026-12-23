@@ -100,11 +100,11 @@ export function insert(
 	return { text: text.slice(0, q.start) + shown + rest, caret: q.start + shown.length };
 }
 
-// References in comments: `/section` and `/page` in the comment box pick a
-// section or a page, stored as an ordinary Markdown link to its address (links.ts)
-// and shown as [[Title]] while typing.
+// References in comments: `/note` in the comment box picks a page, stored as an
+// ordinary Markdown link to its address (links.ts) and shown as [[Title]] while
+// typing.
 
-/** What separates a page's title from a section of it, in a reference's label. */
+/** What separates a page's title from a heading of it, in a reference's label. */
 export const SECTION_MARK = ' › ';
 
 export interface Reference {
@@ -130,10 +130,7 @@ export interface SlashQuery {
 	query: string | null;
 }
 
-export const SLASH_COMMANDS = [
-	{ word: 'section', label: 'Refer to a section' },
-	{ word: 'page', label: 'Refer to a page' }
-] as const;
+export const SLASH_COMMANDS = [{ word: 'note', label: 'Refer to a note' }] as const;
 
 /**
  * The slash command before the caret: a "/" at the start or after a space, so

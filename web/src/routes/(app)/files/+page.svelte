@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Library Files: the library's own folders and files, and Projects,
+	// Library Files: the library's own folders and files, and Subnotebooks,
 	// a folder per project, which is that project's Files tab too. Where it
 	// is and the file open are in the address: ?folder=<id> and ?file=<id>.
 	import { goto } from '$app/navigation';
@@ -20,7 +20,7 @@
 	}
 </script>
 
-<svelte:head><title>Library Files · Preston</title></svelte:head>
+<svelte:head><title>Files · Preston</title></svelte:head>
 
 {#if ws}
 	<div class="frame" data-screen>

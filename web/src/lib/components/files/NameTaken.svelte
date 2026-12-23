@@ -43,7 +43,7 @@
 			<span
 				><strong>Make it the new version</strong>
 				<span class="muted"
-					>{links ? 'The pages show the new one; ' : ''}the old one stays under Versions.</span
+					>{links ? 'The notes show the new one; ' : ''}the old one stays under Versions.</span
 				></span
 			>
 		</label>

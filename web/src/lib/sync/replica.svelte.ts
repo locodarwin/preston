@@ -2,25 +2,21 @@
 // last set it; a field from elsewhere replaces the local one only if it is
 // newer. The same rules are modeled in server/internal/syncer/syncer_test.go,
 // whose convergence test is the proof they work.
-import { SECTION_KINDS, SECTION_ROLES, type SectionKind, type SectionRole } from '../book/types';
 import { uuid } from '../uuid';
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import type { Clock } from './hlc';
-import type { Draft } from '../drafts/types';
 import { linksIn } from '../links';
 import { bySortKey } from './sortkey';
 import {
 	DEFAULTS,
 	FIELD_KINDS,
-	PROJECT_STATUSES,
-	PROJECT_TYPES,
 	type Attachment,
+	type DictionaryWord,
 	type Entity,
 	type FieldKind,
 	type FileVersion,
 	type Folder,
-	type Jot,
 	type LibraryTheme,
 	type Page,
 	type PageComment,
@@ -28,12 +24,6 @@ import {
 	type PageTemplate,
 	type PageThread,
 	type Project,
-	type ProjectStatus,
-	type ProjectType,
-	type Section,
-	type Series,
-	type Space,
-	type SpaceLink,
 	type StoredFile,
 	type TemplateField,
 	type Values
@@ -54,46 +44,13 @@ function toProject(r: Row): Project {
 	return {
 		id: r.id,
 		name: text(v.name),
-		subtitle: text(v.subtitle),
-		authorName: text(v.author_name),
-		type: oneOf<ProjectType>(PROJECT_TYPES, v.type, 'other'),
-		status: oneOf<ProjectStatus>(PROJECT_STATUSES, v.status, 'drafting'),
-		language: text(v.language, 'en-US'),
 		description: text(v.description),
 		color: text(v.color, 'blue'),
-		seriesId: textOrNull(v.series_id),
-		seriesNumber: text(v.series_number),
+		language: text(v.language, 'en-US'),
 		sortKey: text(v.sort_key),
 		archivedAt: textOrNull(v.archived_at),
-		deletedAt: textOrNull(v.deleted_at)
-	};
-}
-
-function toSeries(r: Row): Series {
-	const v = r.values;
-	return {
-		id: r.id,
-		name: text(v.name),
-		description: text(v.description),
-		sortKey: text(v.sort_key),
-		deletedAt: textOrNull(v.deleted_at)
-	};
-}
-
-function toSection(r: Row): Section {
-	const v = r.values;
-	return {
-		id: r.id,
-		projectId: text(v.project_id),
-		parentId: textOrNull(v.parent_id),
-		kind: oneOf<SectionKind>(SECTION_KINDS, v.kind, 'scene'),
-		role: oneOf<SectionRole>(SECTION_ROLES, v.role, v.kind === 'matter' ? 'other' : ''),
-		title: text(v.title),
-		synopsis: text(v.synopsis),
-		body: text(v.body),
-		numbered: v.numbered !== false,
-		included: v.included !== false,
-		sortKey: text(v.sort_key),
+		ownerId: textOrNull(v.owner_id),
+		private: v.private === true,
 		deletedAt: textOrNull(v.deleted_at)
 	};
 }
@@ -102,31 +59,20 @@ function toPage(r: Row): Page {
 	const v = r.values;
 	return {
 		id: r.id,
-		spaceId: text(v.space_id),
+		projectId: textOrNull(v.project_id),
+		unfiledBy: textOrNull(v.unfiled_by),
 		parentId: textOrNull(v.parent_id),
+		createdBy: text(v.created_by),
+		createdAt: hlcTime(r.clocks.created_by),
 		templateId: textOrNull(v.template_id),
 		title: text(v.title),
 		body: text(v.body),
 		aliases: texts(v.aliases),
-		recognized: typeof v.recognized === 'boolean' ? v.recognized : null,
 		pictureId: textOrNull(v.picture_id),
 		sortKey: text(v.sort_key),
 		deletedAt: textOrNull(v.deleted_at),
 		lockedBy: textOrNull(v.locked_by),
 		lockedAt: textOrNull(v.locked_at)
-	};
-}
-
-function toSpace(r: Row): Space {
-	const v = r.values;
-	return {
-		id: r.id,
-		kind: v.kind === 'notes' ? 'notes' : 'bible',
-		projectId: textOrNull(v.project_id),
-		seriesId: textOrNull(v.series_id),
-		name: text(v.name),
-		movedToId: textOrNull(v.moved_to_id),
-		deletedAt: textOrNull(v.deleted_at)
 	};
 }
 
@@ -153,7 +99,6 @@ function toTemplate(r: Row): PageTemplate {
 		id: r.id,
 		name: text(v.name),
 		color: text(v.color, 'blue'),
-		recognized: v.recognized === true,
 		fields: templateFields(v.fields),
 		body: text(v.body),
 		sortKey: text(v.sort_key),
@@ -174,25 +119,19 @@ function toPageField(r: Row): PageField {
 	};
 }
 
-function toDraft(r: Row): Draft {
+function toWord(r: Row): DictionaryWord {
 	const v = r.values;
-	const book = (v.book && typeof v.book === 'object' ? v.book : {}) as Values;
 	return {
 		id: r.id,
-		projectId: text(v.project_id),
-		name: text(v.name),
-		note: text(v.note),
-		createdBy: text(v.created_by),
-		madeAt: text(v.made_at),
-		words: typeof v.words === 'number' ? v.words : 0,
-		sections: typeof v.sections === 'number' ? v.sections : 0,
-		book: { title: text(book.title), subtitle: text(book.subtitle), author: text(book.author) },
-		automatic: v.automatic === true,
-		deletedAt: textOrNull(v.deleted_at),
-		state: 'saved',
-		problem: ''
+		userId: textOrNull(v.user_id),
+		projectId: textOrNull(v.project_id),
+		word: text(v.word),
+		ignored: v.ignored === true
 	};
 }
+
+/** Where pages are: in a project, or, null, in this person's Unfiled. */
+const placeOf = (v: Values) => (typeof v.project_id === 'string' ? v.project_id : '');
 
 const byId = (a: Row, b: Row) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const byName = (a: { name: string; id: string }, b: { name: string; id: string }) =>
@@ -238,6 +177,11 @@ export interface OpResult {
 
 export const rowKey = (entity: string, id: string) => `${entity}/${id}`;
 
+/** The entities whose rows hang off a page, by their page_id. */
+export const PAGE_ROWS = (Object.keys(DEFAULTS) as Entity[]).filter(
+	(e) => 'page_id' in DEFAULTS[e]
+);
+
 /** Rows grouped under a key, for the indexes below. */
 type Index = Map<string, Map<string, Row>>;
 
@@ -253,58 +197,50 @@ function index(map: Index, key: string, row: Row, add: boolean) {
 	}
 }
 
-/** Counts the changes to sections' rows in every library, so no two marks are ever alike. */
-let marks = 0;
-
 export class Replica {
 	/** Every row; change it only through #set, #delete and replaceAll. */
 	rows = new SvelteMap<string, Row>();
 	/** The server's sync epoch these came with: another once it was restored from a backup. */
 	epoch = '';
+	/**
+	 * The pages taken off this device since it opened, as they last were: moved
+	 * where this person can't see them, or deleted for good. An edit still made to
+	 * one goes to Recovered text (engine.svelte.ts).
+	 */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- plain: the rows are what is drawn
+	readonly gone = new Map<string, Row>();
 
 	// Indexes over the rows, so a query reads only the rows it is about
-	// rather than the whole library: by entity, sections by project and their
-	// updates by section, pages by their space, and the rows that hang off a page by entity and page.
+	// rather than the whole library: by entity, pages by their project (or
+	// Unfiled), and the rows that hang off a page by entity and page.
 	// They are plain maps kept in step with every change; #version, bumped by
 	// every change, is what makes the queries reactive.
 	#version = $state(0);
 	/* eslint-disable svelte/prefer-svelte-reactivity -- plain on purpose, as above */
 	#byEntity: Index = new Map();
-	#bySection: Index = new Map();
-	#byProject: Index = new Map();
 	#byPage: Index = new Map();
-	#bySpace: Index = new Map();
-	// Sections and pages by what their text links to (links.ts).
+	#byPlace: Index = new Map();
+	// Pages by what their text links to (links.ts).
 	#linksTo: Index = new Map();
 	// Files: folders by the folder they are in and files by theirs (the
 	// top of a project's or the library's files is top:<project or ''>),
 	// and a file's versions and links by the file.
 	#inFolder: Index = new Map();
 	#byFile: Index = new Map();
-	// When each section's rows last changed, and when all of them were replaced.
-	#sectionMarks = new Map<string, number>();
-	#allMark = ++marks;
 	/* eslint-enable svelte/prefer-svelte-reactivity */
 
 	#index(row: Row, add: boolean) {
 		const v = row.values;
 		index(this.#byEntity, row.entity, row, add);
-		if (typeof v.section_id === 'string') {
-			index(this.#bySection, v.section_id, row, add);
-			this.#sectionMarks.set(v.section_id, ++marks);
-		}
 		if (typeof v.page_id === 'string') index(this.#byPage, `${row.entity}/${v.page_id}`, row, add);
-		if (row.entity === 'section' && typeof v.project_id === 'string')
-			index(this.#byProject, v.project_id, row, add);
-		if (row.entity === 'page' && typeof v.space_id === 'string')
-			index(this.#bySpace, v.space_id, row, add);
+		if (row.entity === 'page') index(this.#byPlace, placeOf(v), row, add);
 		if (row.entity === 'folder' || row.entity === 'file') {
 			const up = (row.entity === 'folder' ? v.parent_id : v.folder_id) as string | null | undefined;
 			const key = up ? up : `top:${(v.project_id as string | null | undefined) ?? ''}`;
 			index(this.#inFolder, `${row.entity}/${key}`, row, add);
 		}
 		if (typeof v.file_id === 'string') index(this.#byFile, `${row.entity}/${v.file_id}`, row, add);
-		const body = row.entity === 'section' || row.entity === 'page' ? v.body : null;
+		const body = row.entity === 'page' ? v.body : null;
 		if (typeof body === 'string' && body.includes(']('))
 			for (const target of linksIn(body)) index(this.#linksTo, target, row, add);
 	}
@@ -410,6 +346,7 @@ export class Replica {
 		if (!changed) return undefined;
 		const row = { entity, id, values, clocks: merged };
 		this.#set(row);
+		if (entity === 'page') this.gone.delete(id);
 		return row;
 	}
 
@@ -450,22 +387,30 @@ export class Replica {
 		this.#delete(entity, id);
 	}
 
+	/**
+	 * Takes a page and everything on it out, and says which rows went. The pages
+	 * under it stay: the server says of each by itself.
+	 */
+	takeAway(pageId: string): Row[] {
+		const page = this.get('page', pageId);
+		const rows = [...(page ? [page] : []), ...this.rowsOnPage(pageId)];
+		for (const r of rows) this.#delete(r.entity, r.id);
+		if (page) this.gone.set(pageId, page);
+		return rows;
+	}
+
 	/** Replaces everything, as after a bootstrap. */
 	replaceAll(rows: Row[]) {
 		this.rows.clear();
 		for (const map of [
 			this.#byEntity,
-			this.#bySection,
-			this.#byProject,
 			this.#byPage,
-			this.#bySpace,
+			this.#byPlace,
 			this.#linksTo,
 			this.#inFolder,
 			this.#byFile
 		])
 			map.clear();
-		this.#sectionMarks.clear();
-		this.#allMark = ++marks;
 		for (const r of rows) {
 			for (const hlc of Object.values(r.clocks)) this.clock.observe(hlc);
 			this.#index(r, true);
@@ -508,167 +453,40 @@ export class Replica {
 		return r && toProject(r);
 	}
 
-	/** The library's series, in order. Always empty for a guest. */
-	allSeries(): Series[] {
-		return this.#live('series').map(toSeries).sort(bySortKey);
-	}
-
-	/**
-	 * A series that is not in the trash. Undefined too for one a guest has
-	 * not been given: a project naming it shows without one.
-	 */
-	series(id: string | null): Series | undefined {
-		const r = id ? this.get('series', id) : undefined;
-		return r && r.values.deleted_at == null ? toSeries(r) : undefined;
-	}
-
-	/** A series, in the trash or not. */
-	anySeries(id: string): Series | undefined {
-		const r = this.get('series', id);
-		return r && toSeries(r);
-	}
-
-	/**
-	 * The projects of a series in use, by their number in it ("2" before
-	 * "2.5" before "10"), ones without a number last in the library's order.
-	 */
-	seriesProjects(seriesId: string): Project[] {
-		return this.projects()
-			.filter((p) => p.seriesId === seriesId)
-			.sort((a, b) => {
-				if (!a.seriesNumber || !b.seriesNumber)
-					return Number(!a.seriesNumber) - Number(!b.seriesNumber) || bySortKey(a, b);
-				return (
-					a.seriesNumber.localeCompare(b.seriesNumber, undefined, { numeric: true }) ||
-					bySortKey(a, b)
-				);
-			});
-	}
-
-	/** Every live section of a project, in order; book/tree.ts makes the tree of them. */
-	sections(projectId: string): Section[] {
-		return this.#liveIn(this.#byProject, projectId).map(toSection).sort(bySortKey);
-	}
-
-	/** Every section of a project, deleted ones too: for bringing one back. */
-	everySection(projectId: string): Section[] {
-		void this.#version;
-		return [...(this.#byProject.get(projectId)?.values() ?? [])].map(toSection).sort(bySortKey);
-	}
-
-	/** A section, deleted or not. */
-	section(id: string): Section | undefined {
-		const r = this.get('section', id);
-		return r && toSection(r);
-	}
-
-	/** Every live section the device holds, in every project: for search. */
-	allSections(): Section[] {
-		return this.#live('section').map(toSection);
-	}
-
-	/** Every draft the server has, those in the trash too, in no order. */
-	drafts(): Draft[] {
-		void this.#version;
-		return [...(this.#byEntity.get('draft')?.values() ?? [])].map(toDraft);
-	}
-
-	/** The rows of a section's live document (docs.ts), in the order of their IDs, which is no order of time. */
-	sectionUpdates(sectionId: string): Row[] {
-		return this.#liveIn(this.#bySection, sectionId).sort(byId);
-	}
-
-	/**
-	 * A number that is another one after any change to a section's rows: one
-	 * added, changed, deleted, taken out, moved to or from it, or all replaced.
-	 */
-	sectionMark(sectionId: string): number {
-		void this.#version;
-		return this.#sectionMarks.get(sectionId) ?? this.#allMark;
-	}
-
-	/**
-	 * When a project was last changed, as an ISO time: its own fields, or its
-	 * sections' and what was typed in them.
-	 */
-	projectEdited(projectId: string): string {
-		let newest = '';
-		const take = (r: Row | undefined) => {
-			for (const c of Object.values(r?.clocks ?? {})) if (c > newest) newest = c;
-		};
-		take(this.get('project', projectId));
-		for (const r of this.#liveIn(this.#byProject, projectId)) {
-			take(r);
-			for (const u of this.#bySection.get(r.id)?.values() ?? []) take(u);
-		}
-		return hlcTime(newest);
-	}
-
 	/** The rows of a page's live document, oldest first. */
 	pageUpdates(pageId: string): Row[] {
 		return this.#liveIn(this.#byPage, `page_update/${pageId}`).sort(byId);
 	}
 
-	// Spaces (sync/spaces.ts): the bible and the notes of a project or a series.
-
-	/** A space, in the trash or not. Undefined for one nobody has written in yet. */
-	space(id: string): Space | undefined {
-		const r = this.get('space', id);
-		return r && toSpace(r);
-	}
-
-	/** Every space that is not in the trash. */
-	allSpaces(): Space[] {
-		return this.#live('space').map(toSpace);
-	}
-
-	/**
-	 * The space a space's pages are in: itself, or the one they moved to. That
-	 * one in the trash, or not known here, leaves them where they are.
-	 */
-	homeOf(spaceId: string): string {
-		const to = this.get('space', spaceId)?.values.moved_to_id;
-		if (typeof to !== 'string') return spaceId;
-		const target = this.get('space', to);
-		return target && target.values.deleted_at == null ? to : spaceId;
-	}
-
-	/** A space and those whose pages come to it: the server moves them once it hears. */
-	#withMoved(spaceId: string): string[] {
-		const out = [spaceId];
-		for (const r of this.#live('space'))
-			if (r.values.moved_to_id === spaceId && this.homeOf(r.id) === spaceId) out.push(r.id);
-		return out;
-	}
-
-	/** A space's live pages, in order. */
-	pages(spaceId: string): Page[] {
-		return this.#withMoved(spaceId)
-			.flatMap((id) => this.#liveIn(this.#bySpace, id))
+	/** The live pages of a project, or, null, of this person's Unfiled, in order. */
+	pages(projectId: string | null): Page[] {
+		return this.#liveIn(this.#byPlace, projectId ?? '')
 			.map(toPage)
 			.sort(bySortKey);
 	}
 
-	/** Every page of a space, deleted ones too: for bringing one back. */
-	everyPage(spaceId: string): Page[] {
+	/** Every page of a place, deleted ones too: for bringing one back and for moving. */
+	everyPage(projectId: string | null): Page[] {
 		void this.#version;
-		return this.#withMoved(spaceId)
-			.flatMap((id) => [...(this.#bySpace.get(id)?.values() ?? [])])
-			.map(toPage)
-			.sort(bySortKey);
+		return [...(this.#byPlace.get(projectId ?? '')?.values() ?? [])].map(toPage).sort(bySortKey);
 	}
 
-	/** Whether live pages wait in a space for the server to move them to the one it names. */
-	hasWaiting(spaceId: string): boolean {
-		return this.homeOf(spaceId) !== spaceId && this.#liveIn(this.#bySpace, spaceId).length > 0;
-	}
-
-	/** How many live pages a space has. */
-	pageCount(spaceId: string): number {
-		return this.#withMoved(spaceId).reduce(
-			(n, id) => n + this.#liveIn(this.#bySpace, id).length,
-			0
+	/** This person's live unfiled pages, the newest first. */
+	unfiled(): Page[] {
+		return this.pages(null).sort(
+			(a, b) =>
+				(a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0) || bySortKey(b, a)
 		);
+	}
+
+	/** How many live pages a place has. */
+	pageCount(projectId: string | null): number {
+		return this.#liveIn(this.#byPlace, projectId ?? '').length;
+	}
+
+	/** Every row that hangs off a page, deleted ones too. */
+	rowsOnPage(pageId: string): Row[] {
+		return PAGE_ROWS.flatMap((e) => [...(this.#byPage.get(`${e}/${pageId}`)?.values() ?? [])]);
 	}
 
 	/** When a page was last changed, as an ISO time: its own fields, or what was typed in it. */
@@ -681,16 +499,6 @@ export class Replica {
 		for (const entity of ['page_update', 'page_field'])
 			for (const r of this.#liveIn(this.#byPage, `${entity}/${pageId}`)) take(r);
 		return hlcTime(newest);
-	}
-
-	/** The links by which projects and series use bibles of others. Always empty for a guest. */
-	spaceLinks(): SpaceLink[] {
-		return this.#live('space_link').map((r) => ({
-			id: r.id,
-			spaceId: text(r.values.space_id),
-			projectId: textOrNull(r.values.project_id),
-			seriesId: textOrNull(r.values.series_id)
-		}));
 	}
 
 	/** The library's page templates, in order. Always empty for a guest. */
@@ -709,36 +517,20 @@ export class Replica {
 		return this.#liveIn(this.#byPage, `page_field/${pageId}`).map(toPageField).sort(bySortKey);
 	}
 
-	/** This person's quick notes, the newest first. */
-	jots(): Jot[] {
-		return this.#live('jot')
-			.map((r) => ({
-				id: r.id,
-				projectId: textOrNull(r.values.project_id),
-				createdBy: text(r.values.created_by),
-				body: text(r.values.body),
-				sortKey: text(r.values.sort_key),
-				deletedAt: null
-			}))
-			.sort((a, b) => bySortKey(b, a));
-	}
-
 	/** A page, deleted or not. */
 	page(id: string): Page | undefined {
 		const r = this.get('page', id);
 		return r ? toPage(r) : undefined;
 	}
 
-	/** The live pages and sections whose text links to a page or section. */
-	linkedFrom(id: string): { pages: Page[]; sections: Section[] } {
-		const rows = this.#liveIn(this.#linksTo, id).filter((r) => r.id !== id);
-		return {
-			pages: rows.filter((r) => r.entity === 'page').map(toPage),
-			sections: rows.filter((r) => r.entity === 'section').map(toSection)
-		};
+	/** The live pages whose text links to a page. */
+	linkedFrom(id: string): Page[] {
+		return this.#liveIn(this.#linksTo, id)
+			.filter((r) => r.id !== id)
+			.map(toPage);
 	}
 
-	/** Every live page the device holds, in every space: for search. */
+	/** Every live page the device holds, wherever it is: for search. */
 	allPages(): Page[] {
 		return this.#live('page').map(toPage);
 	}
@@ -902,6 +694,11 @@ export class Replica {
 				createdAt: hlcTime(r.clocks.author_id)
 			}))
 			.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+	}
+
+	/** The words the spell checker accepts, in every list this person has. */
+	words(): DictionaryWord[] {
+		return this.#live('dictionary_word').map(toWord);
 	}
 
 	/** The themes the library offers, in their order. */

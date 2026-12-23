@@ -48,13 +48,13 @@ A third compost, a third topsoil, a third coarse sand.
 	<h2>Formatting beyond Markdown</h2>
 	<p class="note">
 		Highlights, fonts and sizes from the formatting bar; columns and foldable sections from the /
-		menu; and a page's own font from its menu. The page below is drawn from its Markdown.
+		menu; and a note's own font from its menu. The note below is drawn from its Markdown.
 	</p>
 	<DocEditor
 		ws={SAMPLE_WS}
-		target={{ kind: 'page', id: 'sample-formatting' }}
+		pageId="sample-formatting"
 		markdown={MARKDOWN}
-		label="Formatted page"
+		label="Formatted note"
 		placeholder=""
 	/>
 	<div class="row">

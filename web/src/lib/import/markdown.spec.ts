@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { BookSection } from '../book/types';
-import { exportMarkdown } from '../export/markdown';
-import { fullBook } from '../export/testBook';
 import { given, openZip, type SourceFile } from './archive';
-import { checkBook, checkPages, hrefs, lostWords, sectionsOf } from './checking';
+import { checkPages, hrefs, lostWords } from './checking';
 import { ImportError } from './common';
 import { decodeText, detectEncoding } from './encoding';
 import { readFrontMatter } from './frontMatter';
-import { splitManuscript, type SplitChoices } from './manuscript';
-import { importMarkdownPages, readManuscript } from './markdown';
+import { importMarkdownPages } from './markdown';
 import { plain } from './nodes';
 import { zip } from './zipFixture';
 
@@ -22,26 +18,16 @@ const files = (all: Record<string, string | Uint8Array>): SourceFile[] =>
 		}))
 	);
 
-async function book(
-	all: string | Record<string, string | Uint8Array>,
-	choices: Partial<SplitChoices> = {}
-) {
-	const m = await readManuscript(files(typeof all === 'string' ? { 'book.md': all } : all));
-	const out = splitManuscript(m, { ...m.suggested, ...choices });
-	checkBook(out);
-	return out;
-}
 async function pages(all: Record<string, string | Uint8Array>) {
 	const out = await importMarkdownPages(files(all));
 	checkPages(out);
 	return out;
 }
-const outline = (list: BookSection[]): unknown[] =>
-	list.map((s) => {
-		const body = s.body.content!.map(plain).filter(Boolean);
-		const name = `${s.kind}${s.role && `/${s.role}`}${s.numbered ? '#' : ''} ${s.title}`.trim();
-		return s.children.length ? [name, ...body, outline(s.children)] : [name, ...body];
-	});
+/** One page of one file. */
+async function page(text: string, path = 'a.md') {
+	const out = await pages({ [path]: text });
+	return { ...out, page: out.pages[0], content: out.pages[0].body.content! };
+}
 
 describe('text of unknown encoding', () => {
 	const words = '“Odile’s café” \u2014 3 €';
@@ -73,79 +59,52 @@ describe('text of unknown encoding', () => {
 });
 
 describe('one Markdown file', () => {
-	it('is cut by its headings and breaks, with its front matter read', async () => {
-		const out = await book(
-			'---\ntitle: "The Salt: Road"\nauthor: Mara Example\ndraft: 3\n---\n\n# Chapter 1: Fog\n\nIt *began*.\n\n***\n\nThen **salt**.\n\n#\n\nLast.\n\n# Chapter 2\n\n## Rope\n\n- a\n- b\n\n---\n'
+	it('is a page, with its front matter and its first heading read', async () => {
+		const out = await page(
+			'---\ntitle: "The Salt: Road"\nplace: Harbor\n---\n\n# Fog\n\nIt *began*.\n\n***\n\n- a\n- b\n'
 		);
-		expect([out.title, out.author]).toEqual(['The Salt: Road', 'Mara Example']);
-		expect(outline(out.sections)).toEqual([
-			[
-				'chapter# Fog',
-				[
-					['scene', 'It began.'],
-					['scene', 'Then salt.'],
-					['scene', 'Last.']
-				]
-			],
-			['chapter# Rope', 'ab']
+		expect(out.page.title).toBe('The Salt: Road');
+		expect(out.page.details?.fields).toEqual([{ name: 'place', value: 'Harbor' }]);
+		expect(out.content.map((b) => [b.type, plain(b)])).toEqual([
+			['heading', 'Fog'],
+			['paragraph', 'It began.'],
+			['horizontalRule', ''],
+			['bulletList', 'ab']
 		]);
-		expect(out.notices).toEqual([
-			{
-				kind: 'left-out',
-				where: '',
-				message: "Details above a file's text were left out, except its title and author.",
-				count: 1
-			}
-		]);
+		const named = await page('# The Salt Road\n\n## Fog\n\nx\n');
+		expect(named.page.title).toBe('The Salt Road');
+		expect(named.content.map(plain)).toEqual(['Fog', 'x']);
+		expect((await page('x', '03-the_oar.md')).page.title).toBe('The oar');
 	});
 
-	it('goes by its one first heading for a title', async () => {
-		const out = await book('# The Salt Road\n\n## Fog\n\nx\n\n## Salt\n\ny\n');
-		expect(out.title).toBe('The Salt Road');
-		expect(outline(out.sections)).toEqual([
-			['chapter Fog', 'x'],
-			['chapter Salt', 'y']
-		]);
-	});
-
-	it('with no headings is one chapter with its scenes', async () => {
-		expect(outline((await book({ 'the-oar.md': 'a\n\n* * *\n\nb' })).sections)).toEqual([
-			[
-				'chapter The oar',
-				[
-					['scene', 'a'],
-					['scene', 'b']
-				]
-			]
-		]);
-	});
-
-	it('keeps footnotes at the end of their scene, and code as it was', async () => {
-		const out = await book(
-			'# Fog\n\nOne[^a] and `[^a]`.\n\n***\n\nTwo[^b].\n\n[^a]: First *note*.\n[^b]: Second\n    goes on.\n[^c]: Nobody calls this.\n'
+	it('keeps footnotes at its end, and code as it was', async () => {
+		const out = await page(
+			'One[^a] and `[^a]`.\n\nTwo[^b].\n\n[^a]: First *note*.\n[^b]: Second\n    goes on.\n[^c]: Nobody calls this.\n'
 		);
-		expect(outline(out.sections)).toEqual([
-			[
-				'chapter Fog',
-				[
-					['scene', 'One[1] and [^a].', '[1] First note.'],
-					['scene', 'Two[2].', '[^c]: Nobody calls this.', '[2] Second goes on.']
-				]
-			]
+		expect(out.content.map(plain)).toEqual([
+			'One[1] and [^a].',
+			'Two[2].',
+			'[^c]: Nobody calls this.',
+			'',
+			'[1] First note.',
+			'[2] Second goes on.'
+		]);
+		expect(out.notices.map((n) => n.message)).toEqual([
+			'Footnotes were moved to the end of the note.'
 		]);
 	});
 
 	it('is never read as HTML', async () => {
-		const out = await book(
+		const out = await page(
 			'<script>steal()</script>\n\n<div onclick="x()">\nIn a <b>box</b>\n</div>\n\nA <i>slanted</i> <span style="x">word</span><br>next, H<sub>2</sub>, <a href="javascript:x">press</a> <a href="https://example.com">go</a>, <Merrow> and <!-- hush --> 3 < 4.\n\n<img src="https://example.com/t.gif" onerror="x()">'
 		);
-		const { content } = out.sections[0].body;
-		expect(content!.map(plain)).toEqual([
+		const { content } = out;
+		expect(content.map(plain)).toEqual([
 			'In a box',
 			'A slanted word\nnext, H2, press go, <Merrow> and  3 < 4.',
 			'https://example.com/t.gif'
 		]);
-		expect(content!.flatMap(hrefs)).toEqual(['https://example.com', 'https://example.com/t.gif']);
+		expect(content.flatMap(hrefs)).toEqual(['https://example.com', 'https://example.com/t.gif']);
 		expect(out.notices.map((n) => n.message)).toEqual([
 			'HTML tags were taken out and their words kept.',
 			'Scripts, styles and comments in HTML were left out.',
@@ -155,14 +114,11 @@ describe('one Markdown file', () => {
 	});
 
 	it('keeps words that look like link definitions but are not', async () => {
-		const out = await book(
+		const out = await page(
 			'[Mara]: Hello.\n\n[tide]: https://example.com/tide\n\nSee [tide] and [the bell][bell].\n\n[bell]: https://example.com/bell "Bell"'
 		);
-		expect(out.sections[0].body.content!.map(plain)).toEqual([
-			'[Mara]: Hello.',
-			'See tide and the bell.'
-		]);
-		expect(out.sections[0].body.content!.flatMap(hrefs)).toEqual([
+		expect(out.content.map(plain)).toEqual(['[Mara]: Hello.', 'See tide and the bell.']);
+		expect(out.content.flatMap(hrefs)).toEqual([
 			'https://example.com/tide',
 			'https://example.com/bell'
 		]);
@@ -170,34 +126,24 @@ describe('one Markdown file', () => {
 });
 
 describe('plain text', () => {
-	it('is chapters by its lines, whether a paragraph is a line or many', async () => {
+	it('is paragraphs, whether one is a line or many', async () => {
 		const long =
 			'The harbor kept its own hours and nobody on the quay had ever thought to ask it why.';
-		const broken = `CHAPTER ONE\n\nThe harbor kept its own hours and nobody on the quay\nhad ever thought to ask it why, or not so far as\nanybody said.\n\nShe left.\n\n\n\n          * * *\n\nShe came back again before the bell had rung for four\nand found it gone.\n\nCHAPTER TWO\n\nEnd *of it*.\n`;
-		expect(outline((await book({ 'a.txt': broken })).sections)).toEqual([
-			[
-				'chapter#',
-				[
-					[
-						'scene',
-						'The harbor kept its own hours and nobody on the quay had ever thought to ask it why, or not so far as anybody said.',
-						'She left.'
-					],
-					['scene', 'She came back again before the bell had rung for four and found it gone.']
-				]
-			],
-			['chapter#', 'End *of it*.']
+		const broken = `The harbor kept its own hours and nobody on the quay\nhad ever thought to ask it why, or not so far as\nanybody said.\n\nShe left.\n\n\n\nShe came back again before the bell had rung for four\nand found it gone.\n\nEnd *of it*.\n`;
+		expect((await page(broken, 'a.txt')).content.map(plain)).toEqual([
+			'The harbor kept its own hours and nobody on the quay had ever thought to ask it why, or not so far as anybody said.',
+			'She left.',
+			'She came back again before the bell had rung for four and found it gone.',
+			'End *of it*.'
 		]);
-		const lines = `Chapter 1\n${long}\n${long}\n${long}\n${long}\n${long}\n${long}\n\n${long}\nChapter 2\n${long}\n`;
-		const out = outline((await book({ 'a.txt': lines })).sections) as [string, string[][]][];
-		expect(out.map((s) => s[0])).toEqual(['chapter#', 'chapter#']);
-		expect(out[0][1].map((s) => s.length)).toEqual([7, 2]);
+		const lines = `${`${long}\n`.repeat(6)}\n${long}\n`;
+		expect((await page(lines, 'a.txt')).content).toHaveLength(7);
 	});
 });
 
 describe('a folder of files', () => {
-	it('is a chapter a file, in parts by folder, in order', async () => {
-		const out = await book({
+	it('brings its pictures, and says what could not come', async () => {
+		const out = await pages({
 			'Salt Road/10-the-bell.md': 'ten',
 			'Salt Road/Part One/2 - Rope.md':
 				'# The Rope\n\n![A knot](../img/knot.png)\n\n![](https://example.com/x.png)\n\n![gone](no.png)',
@@ -205,105 +151,26 @@ describe('a folder of files', () => {
 			'Salt Road/img/knot.png': PNG,
 			'Salt Road/notes.docx': 'x'
 		});
-		expect(out.title).toBe('Salt Road');
-		expect(outline(out.sections)).toEqual([
-			['chapter The bell', 'ten'],
-			[
-				'part#',
-				[
-					['chapter#', 'one'],
-					['chapter The Rope', 'https://example.com/x.png', 'gone (no.png)']
-				]
-			]
+		expect(out.pages.map((p) => [p.path, p.parent, p.title])).toEqual([
+			['10-the-bell', null, 'The bell'],
+			['Part One', null, 'Part One'],
+			['Part One/1', 'Part One', '1'],
+			['Part One/2 - Rope', 'Part One', 'The Rope']
 		]);
 		expect(out.files.map((f) => f.name)).toEqual(['knot.png']);
 		expect(out.notices.map((n) => n.kind).sort()).toEqual(['changed', 'left-out', 'missing']);
 	});
 
-	it('is scenes in chapters when the folders are chapters', async () => {
-		const out = await book({ 'Chapter 1/a.md': 'x', 'Chapter 1/b.md': 'y', 'Chapter 2/a.md': 'z' });
-		expect(outline(out.sections)).toEqual([
-			[
-				'chapter#',
-				[
-					['scene A', 'x'],
-					['scene B', 'y']
-				]
-			],
-			['chapter#', [['scene A', 'z']]]
-		]);
-	});
-
-	it('is parts of chapters of scenes when folders are in folders', async () => {
-		const out = await book({
-			'Salt Road/Part One/Chapter 1/Scene 1.md': 'one',
-			'Salt Road/Part One/Chapter 1/Scene 2.md': 'two',
-			'Salt Road/Part One/Chapter 2/Scene 1.md': 'three',
-			'Salt Road/The Ebb/03 The Lamp/a.md': 'four',
-			'Salt Road/The Ebb/z.md': 'five',
-			'Salt Road/Zuletzt.md': 'six'
-		});
-		expect(outline(out.sections)).toEqual([
-			[
-				'part#',
-				[
-					[
-						'chapter#',
-						[
-							['scene Scene 1', 'one'],
-							['scene Scene 2', 'two']
-						]
-					],
-					['chapter#', [['scene Scene 1', 'three']]]
-				]
-			],
-			[
-				'part The Ebb',
-				[
-					['chapter The Lamp', [['scene A', 'four']]],
-					['chapter Z', 'five']
-				]
-			],
-			['chapter Zuletzt', 'six']
-		]);
-	});
-
-	it('that this app exported comes back as it was', async () => {
-		const was = fullBook();
-		const made = await exportMarkdown(was, { layout: 'folder' });
-		const m = await readManuscript(openZip(made.bytes));
-		const out = splitManuscript(m);
-		checkBook(out);
-		expect([out.title, out.author]).toEqual([was.title, was.author]);
-		const shape = (list: BookSection[]): unknown[] =>
-			list
-				.filter((s) => s.included)
-				.map((s) => [
-					s.kind,
-					s.role,
-					s.title,
-					s.role ? false : s.numbered && s.kind !== 'scene' && s.kind !== 'matter',
-					shape(s.children)
-				]);
-		expect(shape(out.sections)).toEqual(shape(was.sections));
-		const texts = (list: BookSection[]) =>
-			sectionsOf(list)
-				.filter((s) => s.included)
-				.map((s) => plain(s.body).replace(/\s+/g, ' ').trim());
-		expect(texts(out.sections)).toEqual(texts(was.sections));
-		expect(out.files.length).toBeGreaterThan(0);
-	});
-
 	it('is pages under their folders, with links between them', async () => {
 		const out = await pages({
-			'bible/index.md':
+			'wiki/index.md':
 				'# Home\n\n[Mara](people/mara%20vell.md#Early%20life) and [[Tomas]] and [[Odile|her]] and [map](files/map.pdf)',
-			'bible/people/mara vell.md':
-				'---\ntitle: Mara Vell\naliases: [The clerk, Mar]\ntype: Character\nage: 41\nboss: "[[tomas|Tom]]"\nship: "[[The Merrow]]"\ntags: [clerk, "harbor, low"]\n---\nSee [the ship](../ships/merrow.md) and [home](../index.md)[^1].\n\n[^1]: Gone.',
-			'bible/people/people.md': 'Everybody.',
-			'bible/people/crew/tomas.md': '![[knot.png]] [[mara vell#Life|Mara]] [bad](javascript:x)',
-			'bible/files/map.pdf': '%PDF',
-			'bible/pics/knot.png': PNG
+			'wiki/people/mara vell.md':
+				'---\ntitle: Mara Vell\naliases: [The clerk, Mar]\ntype: Person\nage: 41\nboss: "[[tomas|Tom]]"\nship: "[[The Merrow]]"\ntags: [clerk, "harbor, low"]\n---\nSee [the ship](../ships/merrow.md) and [home](../index.md)[^1].\n\n[^1]: Gone.',
+			'wiki/people/people.md': 'Everybody.',
+			'wiki/people/crew/tomas.md': '![[knot.png]] [[mara vell#Life|Mara]] [bad](javascript:x)',
+			'wiki/files/map.pdf': '%PDF',
+			'wiki/pics/knot.png': PNG
 		});
 		expect(out.pages.map((p) => [p.path, p.parent, p.title])).toEqual([
 			['index', null, 'Home'],
@@ -326,7 +193,7 @@ describe('a folder of files', () => {
 		expect(out.pages.map((p) => !!p.details)).toEqual([false, false, false, false, true]);
 		expect(out.pages[4].details).toEqual({
 			aliases: ['The clerk', 'Mar'],
-			template: 'Character',
+			template: 'Person',
 			fields: [
 				{ name: 'age', value: '41' },
 				{ name: 'boss', value: 'tomas', link: 'people/crew/tomas' },
@@ -378,7 +245,7 @@ describe('files that mean harm', () => {
 		];
 		for (const bit of bits) {
 			const from = performance.now();
-			await book({
+			await pages({
 				'a.md': `${bit.repeat(4000)}x`,
 				'b.md': `${bit}x\n\n`.repeat(1000),
 				'c.md': `${bit}x\n`.repeat(1000)
@@ -391,9 +258,9 @@ describe('files that mean harm', () => {
 		expect(() => given([{ path: '../a.md', bytes: PNG }])).toThrow(ImportError);
 		expect(() => given([{ path: 'C:\\a.md', bytes: PNG }])).toThrow(ImportError);
 		expect(() => openZip(zip({ '/etc/a.md': 'x' }))).toThrow(/outside/);
-		await expect(book({ 'a.png': PNG })).rejects.toThrow(/no Markdown/);
-		await expect(book({ 'a.md': new Uint8Array(100) })).rejects.toThrow(/no text/);
-		const out = await book(
+		await expect(pages({ 'a.png': PNG })).rejects.toThrow(/no Markdown/);
+		await expect(pages({ 'a.md': new Uint8Array(100) })).rejects.toThrow(/no text/);
+		const out = await page(
 			'![x](data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9IngoKSI+PC9zdmc+) ![y](data:image/png;base64,iVBORw0KGgoBAgM=) ![z](../../../etc/passwd)'
 		);
 		expect(out.files.map((f) => [f.name, f.mime])).toEqual([['image-1.png', 'image/png']]);
@@ -419,13 +286,13 @@ describe('a long file', () => {
 		const p =
 			'The harbor *kept* its own hours, and nobody on the **quay** had ever asked it why not.';
 		const text = Array.from({ length: 12_500 }, (_, i) =>
-			i % 400 ? p : `# Chapter ${i / 400 + 1}`
+			i % 400 ? p : `# Part ${i / 400 + 1}`
 		).join('\n\n');
 		const from = performance.now();
-		const out = await book(text);
+		const out = await page(text);
 		expect(performance.now() - from).toBeLessThan(8000);
-		expect(out.sections).toHaveLength(32);
-		expect(out.sections.every((s) => s.numbered)).toBe(true);
+		// The first heading is the page's title.
+		expect(out.content).toHaveLength(12_499);
 	}, 30_000);
 });
 
@@ -501,12 +368,9 @@ describe('no word is lost', () => {
 			src += ' end';
 			const at = JSON.stringify(src);
 			const wanted = src.match(/w\d+x/g) ?? [];
-			const one = await book({ 'a.md': src });
-			const many = await pages({ 'low/a.md': src });
-			for (const made of [one, many]) {
-				const missing = wanted.filter((w) => !JSON.stringify(made).includes(w));
-				if (missing.length) lost.push(`${i}: ${missing} of ${at}`);
-			}
+			const made = JSON.stringify(await pages({ 'low/a.md': src }));
+			const missing = wanted.filter((w) => !made.includes(w));
+			if (missing.length) lost.push(`${i}: ${missing} of ${at}`);
 		}
 		expect(lost.slice(0, 5)).toEqual([]);
 		expect(lostWords('a b', 'a')).toEqual(['b']);

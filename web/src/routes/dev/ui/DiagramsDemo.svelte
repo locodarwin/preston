@@ -19,12 +19,12 @@
 <section>
 	<h2>Diagrams</h2>
 	<p class="note">
-		A code block in the language mermaid draws as a diagram, in pages. Each kind the Diagram block
+		A code block in the language mermaid draws as a diagram, in notes. Each kind the Diagram block
 		starts as is below, in the theme's colors.
 	</p>
 	<DocEditor
 		ws={SAMPLE_WS}
-		target={{ kind: 'page', id: 'sample-diagrams' }}
+		pageId="sample-diagrams"
 		markdown={MARKDOWN}
 		label="Diagrams"
 		placeholder=""

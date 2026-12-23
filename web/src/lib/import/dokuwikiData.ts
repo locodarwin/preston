@@ -7,7 +7,7 @@ import type { DetailField } from './details';
 const KIND = /_(dt|page|pageid|title|url|img|mail|wiki|tag|nspage|hidden)s?$/i;
 
 export interface DataEntry {
-	/** What it is an entry of: "character". */
+	/** What it is an entry of: "recipe". */
 	kind: string;
 	/** Each name with its value; page is set for one that names a page. */
 	fields: (DetailField & { page?: boolean })[];
@@ -16,7 +16,7 @@ export interface DataEntry {
 /**
  * Takes the data plugin's entries out of a page:
  *
- *   ---- dataentry character ----
+ *   ---- dataentry recipe ----
  *   home_page : low_harbor
  *   ----
  *

@@ -4,14 +4,14 @@
 	const ws = $derived(settingsLibrary());
 </script>
 
-<svelte:head><title>Library themes · Preston</title></svelte:head>
+<svelte:head><title>Notebook themes · Preston</title></svelte:head>
 
 {#if ws?.isPersonal}
 	<section>
-		<h2>Library themes</h2>
+		<h2>Notebook themes</h2>
 		<p class="hint">
-			A shared library can offer themes to everyone in it. Your personal library has none; your own
-			themes are in Appearance.
+			A shared notebook can offer themes to everyone in it. My Notebook has none; your own themes
+			are in Appearance.
 		</p>
 	</section>
 {:else if ws}

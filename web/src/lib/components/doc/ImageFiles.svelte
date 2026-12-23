@@ -22,13 +22,13 @@
 
 	let { ws, projectId, busy = false, onpick }: Props = $props();
 	const replica = $derived(engine.replica(ws));
-	/** Library Files are the members'; a guest has only the project's. */
+	/** Notebook Files are the members'; a guest has only the project's. */
 	const roots = $derived.by(() => {
 		const out: { projectId: string | null; name: string }[] = [];
 		if (projectId)
 			out.push({ projectId, name: replica?.project(projectId)?.name ?? 'This project' });
 		if (session.library && canOrganize(session.library.role))
-			out.push({ projectId: null, name: 'Library Files' });
+			out.push({ projectId: null, name: 'Notebook Files' });
 		return out;
 	});
 	let root = $state(0);

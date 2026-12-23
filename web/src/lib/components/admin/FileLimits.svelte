@@ -42,7 +42,7 @@
 			file = toMB(l.file);
 			toasts.show(
 				l.library || l.file
-					? `Files are limited to ${[l.library ? `${sizeWords(l.library)} a library` : '', l.file ? `${sizeWords(l.file)} a file` : ''].filter(Boolean).join(' and ')}`
+					? `Files are limited to ${[l.library ? `${sizeWords(l.library)} a notebook` : '', l.file ? `${sizeWords(l.file)} a file` : ''].filter(Boolean).join(' and ')}`
 					: 'Files have no limits'
 			);
 		} catch (err) {
@@ -55,7 +55,7 @@
 
 <form class="limits" onsubmit={save}>
 	<label>
-		<span>Room for each library's files, in MB</span>
+		<span>Room for each notebook's files, in MB</span>
 		<input
 			inputmode="decimal"
 			bind:value={library}

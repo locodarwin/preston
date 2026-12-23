@@ -1,18 +1,20 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
 
-	// One of the sidebar's links (Library, Archive, Trash): an icon and a
-	// name, which the collapsed sidebar hides (the app layout) and shows as
+	// One of the sidebar's links (Unfiled, Archive, Trash): an icon, a
+	// name and how many are in it, which the collapsed sidebar hides (the app layout) and shows as
 	// a tooltip. The theme editor's preview draws it too.
 	interface Props {
 		href: string;
 		label: string;
 		icon: Component<{ size?: number }>;
+		/** How many it leads to; nothing is shown for none. */
+		count?: number;
 		current?: boolean;
 		collapsed?: boolean;
 	}
 
-	let { href, label, icon: Icon, current = false, collapsed = false }: Props = $props();
+	let { href, label, icon: Icon, count = 0, current = false, collapsed = false }: Props = $props();
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass a resolved path -->
@@ -24,6 +26,7 @@
 >
 	<Icon size={16} />
 	<span class="name">{label}</span>
+	{#if count && !collapsed}<span class="count tabular">{count.toLocaleString('en-US')}</span>{/if}
 </a>
 
 <!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -49,5 +52,11 @@
 		background: var(--sidebar-item-active);
 		color: var(--sidebar-text-active);
 		font-weight: 550;
+	}
+	.count {
+		margin-left: auto;
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+		font-weight: 400;
 	}
 </style>

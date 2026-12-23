@@ -27,7 +27,7 @@
 <section>
 	<h2>Files</h2>
 	<p class="note">
-		A project's Files tab, the same folder as Library Files, Writing projects and the project.
+		A subnotebook's Files tab, the same folder as Notebook Files, Subnotebooks and the subnotebook.
 		Folders first, then files with their badge, what uses them, when they changed, who changed them
 		and their size. Tick boxes for the bar; right-click for a menu; drop files anywhere to upload. A
 		lock and a name say who has a file checked out (You for yourself), and its hover text since
@@ -46,8 +46,8 @@
 		/>
 	</div>
 	<p class="note">
-		Insert an image's Files: the project's and Library Files, folders and images only, with a
-		search. Picking one copies it onto the page; here it does nothing.
+		Insert an image's Files: the subnotebook's and Notebook Files, folders and images only, with a
+		search. Picking one copies it into the note; here it does nothing.
 	</p>
 	<div class="images">
 		<ImageFiles ws={SAMPLE_WS} projectId={SAMPLE_PROJECT} onpick={() => {}} />

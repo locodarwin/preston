@@ -160,10 +160,10 @@
 
 	{#if settings.libraries && session.libraries.length}
 		<section aria-labelledby="by-library-heading">
-			<h2 id="by-library-heading">By library</h2>
+			<h2 id="by-library-heading">By notebook</h2>
 			<p class="hint">
-				What each library may send you. Everything follows your choices above. Nobody else sees what
-				you choose here.
+				What each notebook may send you. Everything follows your choices above. Nobody else sees
+				what you choose here.
 			</p>
 			<ul class="libraries">
 				{#each session.libraries as ws (ws.id)}

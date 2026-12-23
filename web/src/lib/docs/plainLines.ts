@@ -2,8 +2,8 @@
 // line (stars, brackets and the like). Text that looks like the start of
 // another block would come back as that block: "1986. It was a hard year." as a
 // list, "# 4" as a heading, a line set in with Tab as code. This escapes what a
-// line starts with, so words come back as the words they were. The server's
-// writer does the same (escape in server/internal/ydoc/markdown.go).
+// line starts with, so words come back as the words they were. The server
+// does the same (escape in server/internal/ydoc/markdown.go).
 
 /** The editor's reader takes any hash mark under a list item's text for a heading. */
 const HASH = /^#/;

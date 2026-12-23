@@ -1,18 +1,12 @@
 // What an editor needs to know of live documents before it loads Yjs
-// (docs.ts), which it loads only when a section or page opens.
+// (docs.ts), which it loads only when a page opens.
 import type { Row } from './replica.svelte';
 
 /** The fragment y-tiptap keeps a document under. */
 export const FRAGMENT = 'default';
 
-/** What has a live document. */
-export type DocKind = 'section' | 'page';
-
-/** The entity of a document's rows, and the field naming what they belong to. */
-export const ROWS = {
-	section: { entity: 'section_update', field: 'section_id' },
-	page: { entity: 'page_update', field: 'page_id' }
-} as const;
+/** What a page's document is known by, where documents are told apart by a name. */
+export const docKey = (pageId: string): string => `page:${pageId}`;
 
 /**
  * Whether a body can be edited live here: it can once this device holds the

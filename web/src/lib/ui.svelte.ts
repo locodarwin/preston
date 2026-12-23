@@ -1,56 +1,23 @@
 import { untrack } from 'svelte';
 
-/** The project dialog: a new one, in a series perhaps, or the details of one there is. */
-export type ProjectForm = { id: string } | { seriesId: string | null };
-/** The series dialog: a new one, or one there is. */
-export type SeriesForm = { id: string } | Record<string, never>;
-/** The draft dialog: a new draft of a project's book, or the name and note of one there is. */
-export type DraftForm = { id: string } | { projectId: string };
+/** The project dialog: a new one, or the details of one there is. */
+export type ProjectForm = { id: string } | Record<string, never>;
 
-// Which overlay is open: the command palette, the shortcut help, or the
-// dialog for a project, a series, who a project is shared with, or a book
-// going out or coming in. One at a time.
+// Which overlay is open: the command palette, the shortcut help, or the dialog
+// for a project or for who it is shared with. One at a time.
 class UI {
-	overlay = $state<
-		| null
-		| 'palette'
-		| 'help'
-		| 'project'
-		| 'series'
-		| 'share'
-		| 'export'
-		| 'export-library'
-		| 'import'
-		| 'folder'
-		| 'draft'
-	>(null);
-	project = $state.raw<ProjectForm>({ seriesId: null });
-	series = $state.raw<SeriesForm>({});
+	overlay = $state<null | 'palette' | 'help' | 'project' | 'share'>(null);
+	project = $state.raw<ProjectForm>({});
 	/** The project the share dialog is about. */
 	sharing = $state('');
-	/** Where the import dialog offers to put a book: a project there is, or a new one in a series. */
-	importing = $state.raw<{ projectId?: string; seriesId?: string | null }>({});
-	/** The project the export dialog is about, and the sections it starts with. */
-	exporting = $state.raw<{ projectId: string; sections?: string[] }>({ projectId: '' });
 
-	draft = $state.raw<DraftForm>({ projectId: '' });
-	/** The history a menu or the palette asked for, until the project's page has opened it. */
-	history = $state.raw<{
-		projectId: string;
-		tab: 'scene' | 'drafts';
-		sectionId?: string;
-	} | null>(null);
-
-	/** The project the Markdown folder's dialog is about, in the desktop app. */
-	foldering = $state('');
-
-	open(which: 'palette' | 'help' | 'export-library') {
+	open(which: 'palette' | 'help') {
 		this.overlay = which;
 	}
 
-	/** Asks for a new project, in a series when one is given. */
-	newProject(seriesId: string | null = null) {
-		this.project = { seriesId };
+	/** Asks for a new project. */
+	newProject() {
+		this.project = {};
 		this.overlay = 'project';
 	}
 
@@ -62,51 +29,6 @@ class UI {
 	shareProject(id: string) {
 		this.sharing = id;
 		this.overlay = 'share';
-	}
-
-	/** Asks how to export a project: the whole of it, or the sections given. */
-	exportProject(projectId: string, sections?: string[]) {
-		this.exporting = { projectId, sections };
-		this.overlay = 'export';
-	}
-
-	/** Asks for the name of a new draft of a project's book. */
-	saveDraft(projectId: string) {
-		this.draft = { projectId };
-		this.overlay = 'draft';
-	}
-
-	/** Asks for another name or note for a draft. */
-	editDraft(id: string) {
-		this.draft = { id };
-		this.overlay = 'draft';
-	}
-
-	/** Shows the earlier versions of a section of the project that is open, or the book's drafts. */
-	showHistory(projectId: string, tab: 'scene' | 'drafts', sectionId?: string) {
-		this.history = { projectId, tab, sectionId };
-	}
-
-	/** Shows whether a project has a Markdown folder on this computer. */
-	markdownFolder(projectId: string) {
-		this.foldering = projectId;
-		this.overlay = 'folder';
-	}
-
-	/** Asks for a file to import, into a project, or as a new one, in a series perhaps. */
-	importBook(into: { projectId?: string; seriesId?: string | null } = {}) {
-		this.importing = into;
-		this.overlay = 'import';
-	}
-
-	newSeries() {
-		this.series = {};
-		this.overlay = 'series';
-	}
-
-	editSeries(id: string) {
-		this.series = { id };
-		this.overlay = 'series';
 	}
 
 	close() {

@@ -1,5 +1,5 @@
 // How links show and behave in the editor: a
-// click follows a link, and a link to a section or page in the app is
+// click follows a link, and a link to a page in the app is
 // followed by a short note when it no longer leads anywhere, such as
 // "In the trash". Only the view: the document holds the links as they are.
 import { Extension } from '@tiptap/core';

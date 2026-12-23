@@ -9,7 +9,7 @@
 	import { linkFile } from '../../sync/files';
 	import { toasts } from '../../toasts.svelte';
 	import { pageTitle, whereIs } from '../../pages';
-	import { placeOfPage } from '../../sync/spaces';
+	import { mayEdit } from '../../projectRole';
 	import Button from '../Button.svelte';
 	import Modal from './Modal.svelte';
 
@@ -34,11 +34,8 @@
 		const own = new Set(files.map((f) => f.projectId).filter(Boolean));
 		return r
 			.allPages()
-			.filter((p) => matches(pageTitle(p), words))
-			.map((p) => {
-				const owner = placeOfPage(r, p)?.owner;
-				return { p, near: owner?.kind === 'project' && own.has(owner.id) };
-			})
+			.filter((p) => mayEdit(ws, p.projectId) && matches(pageTitle(p), words))
+			.map((p) => ({ p, near: p.projectId !== null && own.has(p.projectId) }))
 			.sort(
 				(a, b) =>
 					Number(b.near) - Number(a.near) ||
@@ -74,9 +71,9 @@
 </script>
 
 <Modal title={`Attach ${what}`} wide top {onclose} onsubmit={attach}>
-	<p>The page shows the newest version, and follows the file when it changes.</p>
+	<p>The note shows the newest version, and follows the file when it changes.</p>
 	<label class="field">
-		<span>Find a page</span>
+		<span>Find a note</span>
 		<input bind:this={input} type="search" bind:value={words} placeholder="Words in its title" />
 	</label>
 	{#if found.length}
@@ -97,8 +94,8 @@
 	{:else}
 		<p>
 			{words.trim()
-				? 'No page has those words in its title.'
-				: 'There are no pages to attach to yet.'}
+				? 'No note has those words in its title.'
+				: 'There are no notes to attach to yet.'}
 		</p>
 	{/if}
 	{#snippet foot()}

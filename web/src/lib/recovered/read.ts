@@ -7,10 +7,10 @@ import type { JSONContent } from '@tiptap/core';
 import { yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
 import { docExtensions } from '../docs/extensions';
-import { wordsAdded } from '../manuscript/lost';
 import { putIn } from '../sync/docRows';
 import { fromBase64 } from '../sync/docs';
 import { FRAGMENT } from '../sync/liveBody';
+import { wordsAdded } from '../sync/lost';
 import { NO_REASON } from './keep';
 import { recoveredDB, type Recovered } from './store';
 

@@ -17,27 +17,3 @@ export async function pagePart<T>(load: () => Promise<T>, leaving?: () => void):
 		return new Promise<never>(() => {});
 	}
 }
-
-const WANTED = 'preston.history';
-
-/** The history that was asked for as the page had to start again, in this tab. */
-export const historyWanted = {
-	keep(projectId: string, tab?: 'scene' | 'drafts') {
-		try {
-			sessionStorage.setItem(WANTED, JSON.stringify({ projectId, tab }));
-		} catch {
-			// Storage blocked: it is asked for once more by hand.
-		}
-	},
-	/** Gives it once, to the project it was asked for in. */
-	take(projectId: string): { tab?: 'scene' | 'drafts' } | null {
-		try {
-			const kept = JSON.parse(sessionStorage.getItem(WANTED) ?? 'null');
-			sessionStorage.removeItem(WANTED);
-			if (kept?.projectId !== projectId) return null;
-			return kept.tab === 'scene' || kept.tab === 'drafts' ? { tab: kept.tab } : {};
-		} catch {
-			return null;
-		}
-	}
-};

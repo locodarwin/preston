@@ -22,7 +22,7 @@ vi.mock('../api/client', async (actual) => {
 		api: {
 			GET: async (path: string, o: { params: { query?: { after?: number } } }) => {
 				reach();
-				if (path.endsWith('/bootstrap')) return { seq: 0, epoch: 'e', rows: [] };
+				if (path.endsWith('/bootstrap')) return { seq: 0, epoch: 'e', projects: {}, rows: [] };
 				const after = o.params.query?.after ?? 0;
 				return { seq: changes.length, more: false, changes: changes.slice(after) };
 			},
@@ -67,7 +67,7 @@ const rows = () => engine.replica(ws)!.pageUpdates(page);
 
 /** The page as an editor has it. */
 async function openPage() {
-	const doc = new LiveDoc(ws, { kind: 'page', id: page });
+	const doc = new LiveDoc(ws, page);
 	doc.sync(rows());
 	const unwatch = watchPage(ws, doc);
 	await pagesIn(ws).ready;
@@ -124,7 +124,7 @@ beforeEach(async () => {
 	// Someone new each time, of whom this device knows nothing.
 	engine.user = `ada-${people++}`;
 	await engine.start([ws]);
-	await arrive('page', page, { title: 'The harbor', space_id: 's1', deleted_at: null });
+	await arrive('page', page, { title: 'The boat', project_id: 's1', deleted_at: null });
 	const doc = new Y.Doc();
 	addLine(doc, 'Low tide.');
 	addLine(doc, 'Two piers.');
@@ -148,7 +148,7 @@ describe('words on a page that lose their place', () => {
 		await arriveTyped(without);
 		sync();
 		expect(doc.fragment.toString()).toBe('<paragraph>Two</paragraph>');
-		expect(await kept()).toEqual([['The harbor', ' piers.', DELETED]]);
+		expect(await kept()).toEqual([['The boat', ' piers.', DELETED]]);
 		await close();
 	});
 
@@ -307,7 +307,7 @@ describe('words on a page that lose their place', () => {
 		pagesIn(ws).follow();
 		pagesIn(ws).follow();
 		expect(await kept()).toEqual([
-			['The harbor', ' Typed offline.', 'The page it was in is in the trash.']
+			['The boat', ' Typed offline.', 'The note it was in is in the trash.']
 		]);
 	});
 

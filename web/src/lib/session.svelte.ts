@@ -230,8 +230,8 @@ class Session {
 	#loaded = new Set<string>();
 
 	/**
-	 * Who belongs to a library, for mentions and for naming comment
-	 * authors. Until loadMembers has run, and for personal libraries, that
+	 * Who belongs to a library, for mentions and for naming who
+	 * wrote a comment. Until loadMembers has run, and for personal libraries, that
 	 * is just the user. A guest gets names and pictures with no addresses,
 	 * and only the other guests they share a project with.
 	 */

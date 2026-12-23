@@ -237,7 +237,7 @@ export interface MoveTarget {
 /**
  * Why folders and files can't go to a place, or '' when they can. In a
  * project's Files tab (scope) they stay in that project; guests never
- * reach Library Files; and a folder can't go inside itself.
+ * reach Notebook Files; and a folder can't go inside itself.
  */
 export function moveProblem<F extends { id: string; parentId: string | null }>(
 	items: MoveItem[],
@@ -246,8 +246,8 @@ export function moveProblem<F extends { id: string; parentId: string | null }>(
 	folderOf: (id: string) => F | undefined
 ): string {
 	if (where.scope && to.projectId !== where.scope)
-		return 'On a project’s Files tab, things move within the project. Use Library Files to move them elsewhere.';
-	if (where.guest && !to.projectId) return 'Library Files are for the library’s members.';
+		return 'On a subnotebook’s Files tab, things move within the subnotebook. Use Notebook Files to move them elsewhere.';
+	if (where.guest && !to.projectId) return 'Notebook Files are for the notebook’s members.';
 	if (to.folderId) {
 		const above = new Set(pathTo(to.folderId, folderOf).map((f) => f.id));
 		if (items.some((i) => i.kind === 'folder' && above.has(i.id)))

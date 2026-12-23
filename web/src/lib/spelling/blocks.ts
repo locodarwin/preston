@@ -24,7 +24,7 @@ export interface Block {
 }
 
 export interface Skips {
-	// Paragraphs to leave alone, such as a script's scene headings.
+	// Paragraphs to leave alone, such as a script's cues.
 	node?: (node: Node) => boolean;
 	// Marked text to leave alone, such as words suggested for removal.
 	mark?: (mark: Mark) => boolean;

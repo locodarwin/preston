@@ -35,7 +35,7 @@ vi.mock('./api/client', async (actual) => {
 
 const { engine } = await import('./sync/engine.svelte');
 const { wipeLocal } = await import('./sync/db');
-const { openBook } = await import('./sync/openBooks.svelte');
+const { openText } = await import('./sync/openTexts');
 const { sendTyping } = await import('./sync/sendTyping');
 const { session } = await import('./session.svelte');
 const { heldFor } = await import('./sync/held');
@@ -47,7 +47,7 @@ const ws = 'w1';
 /** A field with letters typed and not saved, as an editor has them. */
 function typing(title: string, leaving = false) {
 	let waiting = true;
-	return openBook({
+	return openText({
 		leaving,
 		save: () => {
 			if (waiting) void engine.mutate(ws, 'page', 'p1', { title });

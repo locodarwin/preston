@@ -23,18 +23,18 @@ describe('parsePreferences', () => {
 	it('cleans the shortcuts entry by entry', () => {
 		const p = parsePreferences({
 			shortcuts: {
-				'project.new': ['n', 'Ctrl+n', 'n', 'Alt+n'],
+				'page.quick': ['n', 'Ctrl+n', 'n', 'Alt+n'],
 				'Not An Id': ['q'],
 				undo: 'Mod+z',
-				'go.library': ['g n', 'a', 'b', 'c', 'd'],
-				'section.include': [],
-				'section.new': ['Ctrl+t']
+				'go.library': ['g s', 'a', 'b', 'c', 'd'],
+				'page.lock': [],
+				'page.new': ['Ctrl+t']
 			}
 		});
 		expect(p.shortcuts).toEqual({
-			'project.new': ['n', 'Alt+n'],
-			'go.library': ['g n', 'a', 'b', 'c'],
-			'section.include': []
+			'page.quick': ['n', 'Alt+n'],
+			'go.library': ['g s', 'a', 'b', 'c'],
+			'page.lock': []
 		});
 		expect(parsePreferences({ shortcuts: ['q'] }).shortcuts).toEqual({});
 		const many = Object.fromEntries(Array.from({ length: 250 }, (_, i) => [`c${i}`, ['F2']]));
@@ -79,8 +79,8 @@ describe('preferences', () => {
 
 describe('changing shortcuts', () => {
 	it('keeps the good keys of a map with a bad one', () => {
-		preferences.set({ shortcuts: { 'project.new': ['n', 'Ctrl+n'], search: ['s'] } });
-		expect(preferences.current.shortcuts).toEqual({ 'project.new': ['n'], search: ['s'] });
+		preferences.set({ shortcuts: { 'page.quick': ['n', 'Ctrl+n'], search: ['s'] } });
+		expect(preferences.current.shortcuts).toEqual({ 'page.quick': ['n'], search: ['s'] });
 		preferences.set({ shortcuts: {} });
 		preferences.disconnect();
 	});

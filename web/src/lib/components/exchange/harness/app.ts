@@ -1,4 +1,4 @@
-// Stands in for SvelteKit's $app modules, which some of what the dialogs use
+// Stands in for SvelteKit's $app modules, which some of what the dialog uses
 // asks for. This page has no other to go to.
 export const goto = async () => {};
 export const afterNavigate = () => {};

@@ -58,7 +58,7 @@
 				{#if onreach}
 					<Button
 						size="sm"
-						title="Choose the libraries it reaches; the secret stays the same"
+						title="Choose the notebooks it reaches; the secret stays the same"
 						aria-label={`Change what ${t.name} reaches`}
 						onclick={() => onreach(t)}>Change</Button
 					>

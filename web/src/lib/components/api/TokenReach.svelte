@@ -8,7 +8,7 @@
 		libraries: { id: string; name: string }[];
 		value: string[] | null;
 		legend: string;
-		/** Whose they are, for "All your libraries" or "All its libraries". */
+		/** Whose they are, for "All your notebooks" or "All its libraries". */
 	}
 
 	let { libraries, value = $bindable(), legend }: Props = $props();
@@ -25,7 +25,7 @@
 	<legend>{legend}</legend>
 	<label class="choice">
 		<input type="radio" name="{id}-mode" checked={value === null} onchange={() => (value = null)} />
-		All your libraries, and any you join later
+		All your notebooks, and any you join later
 	</label>
 	<label class="choice">
 		<input
@@ -34,7 +34,7 @@
 			checked={value !== null}
 			onchange={() => (value = libraries.length === 1 ? [libraries[0]!.id] : [])}
 		/>
-		These libraries only
+		These notebooks only
 	</label>
 	{#if value !== null}
 		<div class="list" role="group" aria-label="Libraries it reaches">

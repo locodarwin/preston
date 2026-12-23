@@ -1,10 +1,10 @@
 // What a source says about a page beside its text: its other names, the kind
-// of thing it is, and facts such as a character's age. A bible keeps them as a
-// page's other names, its template and its fields (components/exchange/saveBible.ts).
+// of thing it is, and facts such as an age or an address, for a page's other
+// names, its template and its fields.
 import type { JSONContent } from '@tiptap/core';
-import type { ImportedPage, ImportedPages } from '../book/types';
 import type { FrontMatter } from './frontMatter';
 import { cleanText } from './common';
+import type { ImportedPage, ImportedPages } from './types';
 
 export interface DetailField {
 	name: string;
@@ -15,7 +15,7 @@ export interface DetailField {
 
 export interface PageDetails {
 	aliases: string[];
-	/** What the source calls the kind of page: "Character". Empty when it does not say. */
+	/** What the source calls the kind of page: "Person". Empty when it does not say. */
 	template: string;
 	fields: DetailField[];
 }

@@ -1,6 +1,6 @@
-// Words that are right because someone says so: a personal list, a series' or
-// a book's own names and invented words, the names in its bible, and words
-// ignored everywhere. Several lists count at once.
+// Words that are right because someone says so: a personal list, a
+// project's or the library's own names and invented words, and words ignored
+// everywhere. Several lists count at once.
 
 import { capital, caseOf, upperCase } from './hunspell/letters.js';
 import { findWords, plainWord } from './words.js';

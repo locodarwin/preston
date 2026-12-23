@@ -3,13 +3,10 @@
 	import Button from '#lib/components/Button.svelte';
 	import { announce, announcer } from '#lib/announce.svelte.js';
 	import Checkbox from '#lib/components/Checkbox.svelte';
-	import Contents from '#lib/components/contents/Contents.svelte';
 	import DatePreferences from '#lib/components/DatePreferences.svelte';
 	import Kbd from '#lib/components/Kbd.svelte';
-	import BookCard from '#lib/components/library/BookCard.svelte';
+	import LockChip from '#lib/components/LockChip.svelte';
 	import ProjectTable from '#lib/components/library/ProjectTable.svelte';
-	import ResumeCard from '#lib/components/library/ResumeCard.svelte';
-	import StatusChip from '#lib/components/library/StatusChip.svelte';
 	import SheetButton from '#lib/components/SheetButton.svelte';
 	import SyncDot from '#lib/components/SyncDot.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
@@ -18,19 +15,15 @@
 	import HelpKeys from '#lib/components/help/Keys.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import HelpTip from '#lib/components/help/Tip.svelte';
-	import { STATUS_NAMES } from '#lib/book/names.js';
-	import { wordsOf } from '#lib/book/words.js';
 	import type { MenuSpec } from '#lib/contextMenu.svelte.js';
 	import type { Preferences } from '#lib/preferences.svelte.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
 	import { UPDATE_MESSAGES } from '#lib/update.svelte.js';
-	import { SAMPLE_PROJECT, SAMPLE_WS, sampleRows } from './sample';
+	import { SAMPLE_WS, sampleRows } from './sample';
 
 	const sizes = ['3xl', '2xl', 'xl', 'lg', 'md', 'sm', 'xs'];
-	const statuses = Object.keys(STATUS_NAMES) as (keyof typeof STATUS_NAMES)[];
 	let demoChecked = $state(true);
 	let demoText = $state('');
-	let demoOpen = $state<string | null>('sc-frost0');
 	let demoDates = $state<Pick<Preferences, 'dateFormat' | 'clock'>>({
 		dateFormat: 'auto',
 		clock: 'auto'
@@ -39,13 +32,11 @@
 	// The sample library the parts below work on.
 	const sample = engine.sample(SAMPLE_WS, sampleRows());
 	$effect(() => () => engine.dropSample(SAMPLE_WS));
-	const books = $derived(sample.projects());
-	const wordsIn = (id: string) => wordsOf(sample.sections(id));
-	const earlier = new Date(Date.now() - 3 * 3600_000).toISOString();
+	const projects = $derived(sample.projects());
 
 	const sheetMenu = (): MenuSpec => ({
-		name: 'The Walled Garden',
-		kind: 'project actions',
+		name: 'Garden',
+		kind: 'subnotebook actions',
 		items: [
 			{ id: 'details', label: 'Details' },
 			{ id: 'archive', label: 'Archive' },
@@ -81,7 +72,6 @@
 			{/each}
 			<h3 class="heading-sample">Headings use the theme's heading face</h3>
 			<p class="tabular">Tabular numbers: 112,480 · 09:41 · Nov 28</p>
-			<p class="book">A book is set in Source Serif 4.</p>
 			<p><code>code uses JetBrains Mono: const words = count(text)</code></p>
 		</div>
 	</section>
@@ -89,7 +79,7 @@
 	<section>
 		<h2>Controls</h2>
 		<div class="wrap">
-			<Button variant="primary">New writing project</Button>
+			<Button variant="primary">New subnotebook</Button>
 			<Button>Secondary</Button>
 			<Button variant="ghost">Ghost</Button>
 			<Button variant="danger">Delete</Button>
@@ -98,58 +88,26 @@
 		</div>
 		<div class="wrap">
 			<div class="field">
-				<TextInput label="Title" placeholder="Working title" bind:value={demoText} />
+				<TextInput label="Title" placeholder="Name the note" bind:value={demoText} />
 			</div>
-			<Checkbox label="Include in exports" bind:checked={demoChecked} />
+			<Checkbox label="Keep my place" bind:checked={demoChecked} />
 			<Checkbox label="Always on" checked disabled title="This one cannot be turned off." />
 			<span class="wrap"><Kbd binding="Mod+k" /> <Kbd binding="n" /></span>
 		</div>
 	</section>
 
 	<section>
-		<h2>Library</h2>
+		<h2>The notebook</h2>
 		<p class="note">
-			The library home: where writing left off, projects as covers and as a list, and their
-			statuses.
+			Its subnotebooks, with how many notes each holds, and the mark of a private one.
 		</p>
-		<div class="wrap">
-			{#each statuses as status (status)}<StatusChip {status} />{/each}
-		</div>
-		<ResumeCard
-			project={books[0]!}
-			section={sample.section('sc-frost0')!}
-			chapter="1. The gate"
-			editedAt={earlier}
-		/>
-		<div class="covers">
-			{#each books as p (p.id)}
-				<BookCard ws={SAMPLE_WS} project={p} words={wordsIn(p.id)} inSeries />
-			{/each}
-			<BookCard ws={SAMPLE_WS} project={books[0]!} words={wordsIn(SAMPLE_PROJECT)} />
-		</div>
+		<div class="wrap"><LockChip label="Only you" /></div>
 		<ProjectTable
 			ws={SAMPLE_WS}
-			projects={books}
-			label="Sample projects"
-			{wordsIn}
-			editedAt={() => earlier}
+			{projects}
+			label="Sample subnotebooks"
+			countIn={(id) => sample.pageCount(id)}
 		/>
-	</section>
-
-	<section>
-		<h2>Contents</h2>
-		<p class="note">
-			A project's parts, chapters and scenes. Arrows walk it, a drag or the move keys rearrange it,
-			and each row has a right-click menu.
-		</p>
-		<div class="contents-demo">
-			<Contents
-				ws={SAMPLE_WS}
-				projectId={SAMPLE_PROJECT}
-				current={demoOpen}
-				onopen={(id) => (demoOpen = id)}
-			/>
-		</div>
 	</section>
 
 	<section>
@@ -162,11 +120,8 @@
 		<h3>SheetButton</h3>
 		<p class="note">A phone's header menu, which opens as a sheet and closes when pressed again.</p>
 		<div class="sheet-buttons">
-			<SheetButton
-				class="sheet-demo"
-				label="More for The Walled Garden"
-				title="More"
-				menu={sheetMenu}><span aria-hidden="true">⋯</span></SheetButton
+			<SheetButton class="sheet-demo" label="More for Garden" title="More" menu={sheetMenu}
+				><span aria-hidden="true">⋯</span></SheetButton
 			>
 		</div>
 	</section>
@@ -196,8 +151,8 @@
 	<section>
 		<h2>Comments</h2>
 		<p class="note">
-			Type @ in a comment to pick a person, and /page or /section to refer to one. Comments are
-			Markdown; their checklist boxes tick for the comment's author.
+			Type @ in a comment to pick a person, and /note to refer to a note. Comments are Markdown;
+			their checklist boxes tick for the comment's author.
 		</p>
 		{#await import('./MentionsDemo.svelte') then { default: MentionsDemo }}
 			<MentionsDemo />
@@ -241,7 +196,7 @@
 			<SyncDot state="waiting" pending={2} />
 			<SyncDot state="waiting" pending={2} compact />
 		</div>
-		<div class="wrap"><Toast message="Moved The gate to the trash" onundo={() => {}} /></div>
+		<div class="wrap"><Toast message="Moved Frost dates to the trash" onundo={() => {}} /></div>
 		<div class="wrap"><Toast message="Could not reach the server." tone="error" /></div>
 		<h3>Updates</h3>
 		<p class="note">
@@ -265,8 +220,7 @@
 			<span class="said">{announcer.message || 'nothing yet'}</span>
 		</p>
 		<div class="wrap">
-			<Button onclick={() => announce('Moved The gate to 1 of 2 in Spring')}>Announce a move</Button
-			>
+			<Button onclick={() => announce('Moved Frost dates to 1 of 2')}>Announce a move</Button>
 		</div>
 	</section>
 
@@ -282,14 +236,14 @@
 			<Kbd binding="Mod+k" apple />
 			<Kbd binding="Alt+Shift+ArrowUp" apple={false} />
 			<Kbd binding="Alt+Shift+ArrowUp" apple />
-			<Kbd binding="g l" />
+			<Kbd binding="g u" />
 			<Kbd command="project.new" />
 		</div>
 		<div class="wrap">
 			<!-- Loaded apart, for the script budget, as Settings, Keyboard loads it. -->
 			{#await import('#lib/components/keys/KeyRecorder.svelte') then { default: KeyRecorder }}
 				<KeyRecorder
-					name="New writing project"
+					name="New subnotebook"
 					anywhere
 					focus={false}
 					onrecord={() => {}}
@@ -298,7 +252,7 @@
 			{/await}
 		</div>
 		{#await import('#lib/components/keys/ShortcutTable.svelte') then { default: ShortcutTable }}
-			<ShortcutTable scopes={['anywhere', 'section']} />
+			<ShortcutTable scopes={['anywhere', 'page']} />
 		{/await}
 	</section>
 
@@ -308,10 +262,10 @@
 			Help topics show keys through Keys, which follows the person's keys and says when one is off
 			or missing; and HelpLink sits beside a control that needs explaining.
 		</p>
-		<div class="wrap"><HelpLink topic="writing">How writing works</HelpLink></div>
+		<div class="wrap"><HelpLink topic="notes">How notes work</HelpLink></div>
 		<HelpTip>Something worth remembering, set apart from the text.</HelpTip>
 		<div class="wrap">
-			<span class="pair">New writing project: <HelpKeys id="project.new" /></span>
+			<span class="pair">New subnotebook: <HelpKeys id="project.new" /></span>
 			<span class="pair">Open the trash: <HelpKeys id="go.trash" /></span>
 		</div>
 	</section>
@@ -453,25 +407,6 @@
 		max-width: 412px;
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
-		overflow: hidden;
-	}
-	.book {
-		font-family: var(--font-manuscript);
-		font-size: var(--text-lg);
-	}
-	.covers {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, 160px);
-		gap: var(--space-5);
-	}
-	.contents-demo {
-		display: flex;
-		width: 280px;
-		max-width: 100%;
-		height: 320px;
-		border: var(--border-width) solid var(--border);
-		border-radius: var(--radius-lg);
-		background: var(--sidebar-bg);
 		overflow: hidden;
 	}
 </style>

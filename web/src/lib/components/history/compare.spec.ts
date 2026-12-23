@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countWords } from '../../manuscript/words';
+import { countWords } from './words';
 import { BREAK, compare, restoring, type Row } from './compare';
 import { blocksOfText } from './read';
 
@@ -47,7 +47,7 @@ describe('compare', () => {
 	});
 
 	it('knows a paragraph that was split, or joined, from one that was rewritten', () => {
-		const [a, b] = ['She turned the book so he could see.', 'Look at the sixth of Thaw, she said.'];
+		const [a, b] = ['She turned the map so he could see.', 'Look at the sixth of Thaw, she said.'];
 		const split = compare(blocks(`${a} ${b}`), blocks(`${a}\n\n${b}`));
 		expect(split.rows).toHaveLength(1);
 		expect([split.removed, split.added]).toEqual([0, 0]);

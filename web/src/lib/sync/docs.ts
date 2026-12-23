@@ -1,9 +1,9 @@
-// Live documents on the device: a section's or a page's body as a Yjs
-// document, built from its section_update or page_update rows. Edits made here
+// Live documents on the device: a page's body as a Yjs document, built from
+// its page_update rows. Edits made here
 // go out as new rows, at most one every half second while someone types and
 // at once when the editor closes; rows that arrive from elsewhere are
-// applied as they come. The server renders the document into the section's or
-// page's body, which everything else reads.
+// applied as they come. The server renders the document into the page's body,
+// which everything else reads.
 import * as Y from 'yjs';
 import {
 	applyAwarenessUpdate,
@@ -14,25 +14,19 @@ import {
 import { uuid } from '../uuid';
 import { engine } from './engine.svelte';
 import { keepTyping } from '../recovered/keep';
-import { receive, type Dropped } from '../manuscript/lost';
 import { docRows, fromBase64, merged, putIn, toBase64, type DocRow } from './docRows';
-import { FRAGMENT, ROWS, type DocKind } from './liveBody';
+import { docKey, FRAGMENT } from './liveBody';
+import { receive, type Dropped } from './lost';
 import type { Row } from './replica.svelte';
 
-export { editable, FRAGMENT, ROWS } from './liveBody';
+export { editable, FRAGMENT } from './liveBody';
 export { fromBase64, toBase64 } from './docRows';
 
 /** How long typing gathers before it is sent, in milliseconds. */
 export const SEND_EVERY = 500;
 
 /** Marks updates that came from rows, so they are not sent back. */
-const FROM_ROWS = Symbol('rows');
-
-/** What a live document belongs to: a section's body, or a page's. */
-export interface DocTarget {
-	kind: DocKind;
-	id: string;
-}
+export const FROM_ROWS = Symbol('rows');
 
 export class LiveDoc {
 	readonly ydoc = new Y.Doc();
@@ -40,7 +34,7 @@ export class LiveDoc {
 	readonly applied = new Set<string>();
 	/** The Yjs clients that wrote here, on this device: whose words are ours. */
 	readonly clients = new Set<number>();
-	/** Hears of the words of ours that rows from elsewhere took away (manuscript/lost.ts). */
+	/** Hears of the words of ours that rows from elsewhere took away (lost.ts). */
 	onlost: ((dropped: Dropped[]) => void) | undefined;
 	/** Hears that something was written here, or came from elsewhere. */
 	onchange: ((typed: boolean) => void) | undefined;
@@ -58,14 +52,15 @@ export class LiveDoc {
 
 	constructor(
 		readonly ws: string,
-		readonly target: DocTarget,
+		/** The page it is the text of. */
+		readonly id: string,
 		/** Sends a row; engine.mutate by default, left out of the app's undo. */
-		readonly send: (id: string, data: string) => Promise<unknown> = (id, data) =>
+		readonly send: (id: string, data: string) => Promise<unknown> = (row, data) =>
 			engine.mutate(
 				ws,
-				ROWS[target.kind].entity,
-				id,
-				{ [ROWS[target.kind].field]: target.id, data, deleted_at: null },
+				'page_update',
+				row,
+				{ page_id: id, data, deleted_at: null },
 				{ undoable: false }
 			)
 	) {
@@ -86,10 +81,6 @@ export class LiveDoc {
 
 	get fragment(): Y.XmlFragment {
 		return this.ydoc.getXmlFragment(FRAGMENT);
-	}
-
-	get id(): string {
-		return this.target.id;
 	}
 
 	/**
@@ -155,7 +146,7 @@ export class LiveDoc {
 		if (this.#pending.length) {
 			const left = toBase64(Y.mergeUpdates(this.#pending));
 			const user = engine.user ?? '';
-			void keepTyping(user, this.ws, this.target, left, engine.replica(this.ws))
+			void keepTyping(user, this.ws, this.id, left, engine.replica(this.ws))
 				.then(() => import('../recovered/read'))
 				.then((m) => m.readFresh(user))
 				.catch((err) => console.warn('Preston: typing not read into Recovered text yet:', err));
@@ -183,7 +174,7 @@ export class DocPresence {
 		this.awareness = new Awareness(doc.ydoc);
 		this.#channel = engine.presence(
 			ws,
-			`${doc.target.kind}:${doc.target.id}`,
+			docKey(doc.id),
 			(update) => applyAwarenessUpdate(this.awareness, fromBase64(update), 'remote'),
 			() => this.#say()
 		);

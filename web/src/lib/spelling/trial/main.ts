@@ -1,5 +1,5 @@
 // A plain editor with the spelling plugin, for trial.pw.ts. The address says
-// how long a book to open (?words=) and whether to check it (?spelling=off).
+// how long a text to open (?words=) and whether to check it (?spelling=off).
 import { baseKeymap } from '@tiptap/pm/commands';
 import { history, redo, undo } from '@tiptap/pm/history';
 import { keymap } from '@tiptap/pm/keymap';
@@ -9,7 +9,7 @@ import * as spelling from '../index.js';
 import { spellingKey } from '../plugin.js';
 import '../../styles/tokens.css';
 import '../spelling.css';
-import { makeBook, schema } from './book.js';
+import { longText, schema } from './longText.js';
 import './trial.css';
 
 const asked = new URLSearchParams(location.search);
@@ -19,18 +19,18 @@ const doc = text
 			type: 'doc',
 			content: [
 				{
-					type: 'scene',
+					type: 'part',
 					content: text
 						.split('|')
 						.map((one) => ({ type: 'paragraph', content: [{ type: 'text', text: one }] }))
 				}
 			]
 		})
-	: makeBook(Number(asked.get('words') ?? 2000));
+	: longText(Number(asked.get('words') ?? 2000));
 
 const on = asked.get('spelling') !== 'off';
 const service = new spelling.Spelling();
-service.setLists([{ id: 'series', words: ['Ysolde', "Kael'thorin", 'Mara', 'Elspeth'] }]);
+service.setLists([{ id: 'project', words: ['Ysolde', 'Brightwell', 'Mara', 'Elspeth'] }]);
 const said: string[] = [];
 
 const view = new EditorView(document.querySelector('#page'), {
@@ -53,7 +53,7 @@ const view = new EditorView(document.querySelector('#page'), {
 				: [])
 		]
 	}),
-	attributes: { 'aria-label': 'Manuscript', role: 'textbox', 'aria-multiline': 'true' }
+	attributes: { 'aria-label': 'Text', role: 'textbox', 'aria-multiline': 'true' }
 });
 
 const trial = {

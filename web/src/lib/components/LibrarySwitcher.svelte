@@ -51,11 +51,11 @@
 	class="trigger"
 	type="button"
 	popovertarget="library-menu"
-	aria-label="Switch library: {session.library?.name ?? ''}"
+	aria-label="Switch notebook: {session.library?.name ?? ''}"
 	title={layout.collapsed ? session.library?.name : undefined}
 >
 	<span class="avatar" aria-hidden="true">{initial}</span>
-	<span class="name">{session.library?.name ?? 'Library'}</span>
+	<span class="name">{session.library?.name ?? 'Notebook'}</span>
 	<ChevronDown size={14} />
 </button>
 
@@ -67,7 +67,7 @@
 	onbeforetoggle={(e) => e.newState === 'open' && measure()}
 	style:--room={room ? `${room}px` : undefined}
 >
-	<p class="heading">Libraries</p>
+	<p class="heading">Notebooks</p>
 	<ul>
 		{#each session.libraries as ws (ws.id)}
 			<li>
@@ -78,6 +78,7 @@
 				>
 					<span class="avatar small" aria-hidden="true">{ws.name.slice(0, 1).toUpperCase()}</span>
 					<span class="label">{ws.name}</span>
+					{#if ws.isPersonal && !session.local}<span class="who">Private</span>{/if}
 					{#if ws.notifications === 'off'}
 						<!-- Few libraries are set to Nothing, so the mark loads apart. -->
 						{#await import('@lucide/svelte/icons/bell-off') then { default: BellOff }}
@@ -94,8 +95,8 @@
 	{#if creating}
 		<form onsubmit={create}>
 			<input
-				aria-label="New library name"
-				placeholder="Library name"
+				aria-label="New notebook name"
+				placeholder="Notebook name"
 				bind:value={name}
 				use:focusOnShow
 				required
@@ -103,7 +104,7 @@
 		</form>
 	{:else}
 		<button type="button" class="new" onclick={() => (creating = true)}>
-			<Plus size={14} />New library
+			<Plus size={14} />New notebook
 		</button>
 	{/if}
 </div>
@@ -126,7 +127,7 @@
 	.trigger:hover {
 		background: var(--surface-3);
 	}
-	/* Close to its arrow, so My Writing Projects is whole at the sidebar's first width. */
+	/* Close to its arrow, so a name of some length is whole at the sidebar's first width. */
 	.name {
 		margin-right: calc(-1 * var(--space-1));
 		overflow: hidden;
@@ -204,6 +205,11 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.who {
+		flex: none;
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
 	}
 	.new {
 		color: var(--text-secondary);

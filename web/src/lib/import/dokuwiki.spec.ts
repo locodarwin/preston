@@ -333,7 +333,7 @@ describe("DokuWiki's media", () => {
 			['low_harbor.png', 'image/png'],
 			['pier.png', 'image/png']
 		]);
-		expect(says(out, /no page uses/)).toBe(1);
+		expect(says(out, /no note uses/)).toBe(1);
 	});
 
 	it('keep their names apart, and their words when they cannot come', async () => {

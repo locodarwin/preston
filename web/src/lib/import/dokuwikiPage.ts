@@ -2,7 +2,7 @@
 // and the tags of its plugins as columns, boxes and folds. Whatever has no
 // form here keeps its words.
 import type { JSONContent } from '@tiptap/core';
-import type { BookFile } from '../book/types';
+import type { ImportedFile } from './types';
 import { cleanText, isRemote, safeHref, type Notices } from './common';
 import { sectionId } from './dokuwikiNames';
 import {
@@ -49,7 +49,7 @@ export interface PageContext {
 	/** Where a link to a page leads: its address, or null for a name that is none. */
 	link: (raw: string) => string | null;
 	/** A picture or file of the wiki, by what the page calls it. */
-	media: (raw: string) => { file: BookFile; image: boolean } | { problem: string } | null;
+	media: (raw: string) => { file: ImportedFile; image: boolean } | { problem: string } | null;
 }
 
 export interface PageRead {
@@ -182,7 +182,7 @@ class Page {
 		if (this.notes.length) {
 			blocks.push(rule());
 			this.notes.forEach((note, i) => blocks.push(...numbered(i + 1, note)));
-			this.note('changed', 'Footnotes were moved to the end of the page.', this.notes.length);
+			this.note('changed', 'Footnotes were moved to the end of the note.', this.notes.length);
 		}
 		this.count('left-out', 'DokuWiki settings were left out', this.macros);
 		this.count(

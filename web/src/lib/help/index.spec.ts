@@ -42,7 +42,7 @@ describe('help topics', () => {
 
 	it('are each in one group, and read from the first to the last', () => {
 		const grouped = HELP_GROUPS.flatMap((g) => g.topics);
-		const listed = HELP.filter((t) => !t.unlisted).map((t) => t.slug);
+		const listed = HELP.map((t) => t.slug);
 		expect(grouped.toSorted()).toEqual(listed.toSorted());
 		for (const t of HELP) expect(groupOf(t.slug), t.slug).toBeDefined();
 		expect(neighbors(grouped[0]).previous).toBeUndefined();
@@ -54,12 +54,6 @@ describe('help topics', () => {
 
 	it('relate only to topics that exist', () => {
 		for (const t of HELP) for (const r of t.related ?? []) expect(topic(r), r).toBeDefined();
-	});
-
-	it('lead from a listed topic only to listed ones', () => {
-		const shown = HELP.filter((t) => !t.unlisted);
-		for (const t of shown)
-			for (const r of t.related ?? []) expect(topic(r)?.unlisted, `${t.slug}: ${r}`).toBeFalsy();
 	});
 
 	it('are linked to only where a topic and section exist', () => {
@@ -85,11 +79,16 @@ describe('help topics', () => {
 	it('are written plainly: no em dashes, British spellings or keys typed by hand', () => {
 		const british = /\b(colour|behaviour|cancelled|organise|favourite|centre|recognise)\b/i;
 		for (const t of HELP) {
-			const body = text(t.slug);
+			// What is read, with the topic's titles: a command's ID is code.
+			const body =
+				text(t.slug).replace(/\sid="[^"]*"/g, '') +
+				[t.title, t.summary, ...t.sections.map((s) => s.title)].join('\n');
 			expect(body, t.slug).not.toContain('—');
 			expect(body, t.slug).not.toMatch(british);
 			expect(body, t.slug).not.toMatch(/<kbd/i);
-			expect(body, t.slug).not.toMatch(/\b(tasks?|My Day|kanban|webhooks?|bots?)\b/i);
+			expect(body, t.slug).not.toMatch(
+				/\b(tasks?|My Day|kanban|webhooks?|bots?|librar(y|ies)|projects?|subpages?|chapters?|scenes?|manuscripts?|compendiums?|novels?)\b/i
+			);
 		}
 	});
 });

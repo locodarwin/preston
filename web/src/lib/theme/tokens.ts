@@ -88,7 +88,7 @@ export const INTERNAL: ReadonlySet<string> = new Set([
 	'doc-font',
 	'doc-heading-font',
 	'doc-size',
-	// How deep a page or section sits in its tree (WikiTree, Contents).
+	// How deep a page sits in its tree (PageTree, PageList).
 	'depth',
 	// A note, tip or warning box's color and its tint, from the palette (DocEditor).
 	'box',
@@ -97,23 +97,6 @@ export const INTERNAL: ReadonlySet<string> = new Set([
 	// highlighter pen, and the dark text drawn on them (tokens.css).
 	...HIGHLIGHTS.map((c) => `highlight-${c}`),
 	'highlight-text',
-	// The covers of books without a picture, the same in every theme, and the
-	// text of a book (tokens.css).
-	...PALETTE.map((c) => `cover-${c}`),
-	'cover-text',
-	'cover-fold',
-	'font-manuscript',
-	// The manuscript's page: a writer's own settings (font, size, spacing,
-	// width), carried on the element, not colors a theme sets (Manuscript.svelte).
-	'ms-align',
-	'ms-font',
-	'ms-gap',
-	'ms-guess',
-	'ms-indent',
-	'ms-leading',
-	'ms-paper',
-	'ms-size',
-	'ms-width',
 	// The scale pdf.js lays a PDF page's text out by, over its picture (PdfView).
 	'total-scale-factor',
 	'scale-round-x',
@@ -163,8 +146,6 @@ export const FAMILIES: Readonly<Record<string, readonly string[]>> = {
 	// motion.ts reads the durations by name.
 	'dur-*': ['micro', 'panel', 'view', 'fade'],
 	'text-*': ['xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl'],
-	// A book's cover (library/Cover.svelte).
-	'cover-*': PALETTE,
 	// Highlighted words in a page (docs/formatting.ts).
 	'highlight-*': HIGHLIGHTS,
 	// A pie chart's slices in a diagram (docs/mermaid.ts).

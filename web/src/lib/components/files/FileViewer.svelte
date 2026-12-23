@@ -274,7 +274,7 @@
 			items.push({ id: 'release', label: 'Release check-out…', run: () => onrelease(file) });
 		items.push(
 			'separator',
-			{ id: 'attach', label: 'Attach to a page…', run: () => onattach(file) },
+			{ id: 'attach', label: 'Attach to a note…', run: () => onattach(file) },
 			...(onversion
 				? [
 						{
@@ -337,7 +337,7 @@
 	function linkOf(pageId: string) {
 		const p = replica?.page(pageId);
 		return {
-			label: p ? pageTitle(p) : 'A page',
+			label: p ? pageTitle(p) : 'A note',
 			href: p ? pageHref(p) : null
 		};
 	}
@@ -403,7 +403,7 @@
 					>
 				{/if}
 				<Button onclick={download} disabled={!version}><Download size={16} />Download</Button>
-				<Button onclick={() => onattach(file)}><Link size={16} />Attach to a page…</Button>
+				<Button onclick={() => onattach(file)}><Link size={16} />Attach to a note…</Button>
 				<!-- Wrapped: a Button given a class of its own loses its own. -->
 				<span class="about-button"
 					><Button
@@ -477,7 +477,7 @@
 					</p>
 					<div class="row">
 						<Button variant="primary" onclick={download}><Download size={16} />Download</Button>
-						<Button onclick={() => onattach(file)}>Attach to a page…</Button>
+						<Button onclick={() => onattach(file)}>Attach to a note…</Button>
 					</div>
 				</div>
 			{:else}

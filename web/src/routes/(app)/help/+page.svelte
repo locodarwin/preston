@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Bell from '@lucide/svelte/icons/bell';
-	import Library from '@lucide/svelte/icons/library';
+	import NotebookText from '@lucide/svelte/icons/notebook-text';
 	import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
 	import PenLine from '@lucide/svelte/icons/pen-line';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
@@ -63,10 +63,10 @@
 	}
 
 	// A few of the keys people use most, as they have them.
-	const common: CommandId[] = ['project.new', 'palette', 'undo'];
+	const common: CommandId[] = ['page.quick', 'palette', 'undo'];
 
 	const ICONS: Record<string, Component> = {
-		library: Library,
+		notes: NotebookText,
 		writing: PenLine,
 		step: Bell,
 		yours: SlidersHorizontal,
@@ -119,7 +119,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="hint">Nothing in help matches. The command palette searches your library.</p>
+			<p class="hint">Nothing in help matches. The command palette searches your notes.</p>
 		{/if}
 	</div>
 {:else}

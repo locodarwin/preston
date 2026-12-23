@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Where to move folders and files: Library Files and its folders, and
+	// Where to move folders and files: Notebook Files and its folders, and
 	// each project's files and theirs; on a project's Files tab, that
 	// project's alone. A folder can't go inside itself.
 	import { session } from '../../session.svelte';
@@ -67,7 +67,7 @@
 		if (!guest) {
 			out.push({
 				key: 'top',
-				name: 'Library Files',
+				name: 'Notebook Files',
 				depth: 0,
 				project: false,
 				to: { projectId: null, folderId: null }

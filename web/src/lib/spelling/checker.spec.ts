@@ -48,7 +48,7 @@ describe('right words', () => {
 		['stammering', '“W-what? Th-that is n-not mine, S-Sir.”'],
 		['numbers', 'the 1st, 2nd, 3rd, 11th, 21st and 112th; 1980s, 10am, mp3, 4x4'],
 		['capitals', 'STOP! DON’T TOUCH THAT! NASA and the NPCs'],
-		['Roman numerals', 'Chapter XXVIII, Henry VIII, MCMLXXXIV'],
+		['Roman numerals', 'Part XXVIII, Henry VIII, MCMLXXXIV'],
 		['initials', 'J. R. R. Tolkien of the U.S. at 5 a.m.'],
 		['accents', 'The naïve fiancée ate crème brûlée in a café. Voilà, déjà vu.'],
 		['combined accents', 'a cafe\u0301 and a fianc\u0065\u0301'],
@@ -105,7 +105,7 @@ describe('lists', () => {
 		expect(wrong(text, one)).toHaveLength(5);
 		one.setLists([
 			{ id: 'mine', words: ['Ysolde'] },
-			{ id: 'bible', words: ["Kael'thorin"] }
+			{ id: 'project', words: ["Kael'thorin"] }
 		]);
 		expect(wrong(text, one)).toEqual(['ysolde', 'Kaelthorin']);
 		expect(one.suggest('Kaelthorin')[0]).toBe("Kael'thorin");
@@ -116,7 +116,7 @@ describe('lists', () => {
 
 	it('take a hyphenated name whole', () => {
 		const one = checker('en-US');
-		one.setLists([{ id: 'book', words: ['Al-Zahrik'] }]);
+		one.setLists([{ id: 'library', words: ['Al-Zahrik'] }]);
 		expect(wrong('Al-Zahrik’s ship, Al-Zahrok’s ship', one)).toEqual(['Zahrok’s']);
 	});
 });

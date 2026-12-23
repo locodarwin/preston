@@ -4,22 +4,30 @@
 import { uuid } from '../uuid';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { api, ApiError, call } from '../api/client';
+import type { components } from '../api/schema';
 import { local, type Pending } from './db';
 import * as journal from './journal';
-import { saveTyping } from './openBooks.svelte';
+import { saveTyping } from './openTexts';
 import { SYNC_SCHEMA, type Entity, type Values } from './entities';
 import { Clock } from './hlc';
 import { onePush, PUSH_BATCH, upgrade } from './outbox';
-import { forgetFiles } from '../fileCache';
+import { forgetFiles, forgetPageFiles } from '../fileCache';
 import { markSynced } from '../perf';
 import { toasts } from '../toasts.svelte';
-import { Replica, type Op, type OpResult, type Row } from './replica.svelte';
-import { writtenSince, type Step } from './steps';
+import { Replica, rowKey, type Op, type OpResult, type Row } from './replica.svelte';
+import { isAbout, writtenSince, type Step } from './steps';
 import { resetDoc } from './docResets.svelte';
-import { keep, NO_REASON, typingIn, type Refused } from '../recovered/keep';
-import type { BookRole } from '../drafts/types';
+import { docKey } from './liveBody';
+import { keep, keepNewer, NO_REASON, pageOf, typingIn, type Refused } from '../recovered/keep';
+import { shownName } from '../noteName';
+import type { ProjectRole } from '../roles';
 
 const DEVICE_KEY = 'preston.device';
+/** Why what was written on a page that has gone is in Recovered text. */
+const MOVED_AWAY = 'This note was moved to a place you can’t see, or deleted for good.';
+
+type SyncChange = components['schemas']['SyncChange'];
+
 /** How many undo steps are kept: a step is one edit, or a group of them. */
 const UNDO_STEPS = 100;
 
@@ -110,12 +118,12 @@ class SyncEngine {
 	#copies = new SvelteSet<string>();
 	// The sync epoch each library's copy came with (see pull).
 	#epoch = new Map<string, string>();
-	// The role this person was given in each book they were given one in. It
+	// The role this person was given in each project they were given one in. It
 	// comes with a library's copy, which is made again when any of it changes.
-	#books = new SvelteMap<string, Record<string, BookRole>>();
-	/** What they were given in a book themselves; drafts/role.ts says what they are there. */
-	givenIn(ws: string, projectId: string): BookRole | undefined {
-		return this.#books.get(ws)?.[projectId];
+	#projects = new SvelteMap<string, Record<string, ProjectRole>>();
+	/** What they were given in a project themselves; projectRole.ts says what they are there. */
+	givenIn(ws: string, projectId: string): ProjectRole | undefined {
+		return this.#projects.get(ws)?.[projectId];
 	}
 	#onlineListener = () => this.#reconnect(0);
 
@@ -143,7 +151,7 @@ class SyncEngine {
 		this.#seq.clear();
 		this.#copies.clear();
 		this.#epoch.clear();
-		this.#books.clear();
+		this.#projects.clear();
 		this.pending = 0;
 	}
 
@@ -169,20 +177,16 @@ class SyncEngine {
 					}
 					await this.keepUnsent(ws, unsent, replica);
 				}
-				if (await local.drafts.where('ws').equals(ws).count())
-					await (await import('../drafts/recover')).keepWaiting(ws);
 				this.replicas.delete(ws);
 				this.#seq.delete(ws);
 				this.#copies.delete(ws);
 				this.#epoch.delete(ws);
-				this.#books.delete(ws);
-				const { meta, rows, outbox, written, pictures, imports } = local;
-				const { drafts, draftLists, draftTexts, draftWords } = local;
-				const tables = [rows, outbox, written, pictures, imports];
-				const ofDrafts = [drafts, draftLists, draftTexts, draftWords];
-				await local.transaction('rw', [meta, ...tables, ...ofDrafts], async () => {
+				this.#projects.delete(ws);
+				const { meta, rows, outbox, written, pictures } = local;
+				const tables = [rows, outbox, written, pictures];
+				await local.transaction('rw', [meta, ...tables], async () => {
 					await meta.delete(ws);
-					for (const table of [...tables, ...ofDrafts]) await table.where('ws').equals(ws).delete();
+					for (const table of tables) await table.where('ws').equals(ws).delete();
 				});
 				void forgetFiles(ws);
 			}
@@ -231,12 +235,11 @@ class SyncEngine {
 		if (meta) {
 			this.#seq.set(ws, meta.seq);
 			this.#copies.add(ws);
-			// A copy from before it said the roles starts again, as one without an epoch does.
-			if (meta.books) this.#books.set(ws, meta.books);
-			if (meta.epoch && meta.books) this.#epoch.set(ws, meta.epoch);
+			if (meta.projects) this.#projects.set(ws, meta.projects);
+			if (meta.epoch) this.#epoch.set(ws, meta.epoch);
 			void this.pull(ws);
 		} else {
-			await this.#bootstrap(ws).catch((err) => this.#failed(err));
+			await this.#inTurn(ws, () => this.#bootstrap(ws).catch((err) => this.#failed(err)));
 		}
 	}
 
@@ -327,7 +330,7 @@ class SyncEngine {
 		if (!steps.length) return false;
 		this.#undo = this.#undo.filter((s) => s.group !== group);
 		this.canUndo = this.#undo.length > 0;
-		// Deleted at one time, so the trash brings back a chapter with its scenes.
+		// Deleted at one time, so the trash brings back a page with those under it.
 		const deleted = { deleted_at: new Date().toISOString() };
 		for (const ws of new Set(steps.map((s) => s.ws)))
 			await this.together(
@@ -349,8 +352,8 @@ class SyncEngine {
 
 	/**
 	 * Runs edits that belong together and saves them in one write, so this
-	 * device keeps all of them or none: a split takes words out of one
-	 * section's document and puts them in another's. The change is not async:
+	 * device keeps all of them or none: a page moved takes those under it along.
+	 * The change is not async:
 	 * only what it does before it returns is in the write. Each edit shows as
 	 * it is made, and one undo reverses them all, unless undoable is false.
 	 * Settles as mutate() does; so does each edit's own promise, but at once.
@@ -427,10 +430,12 @@ class SyncEngine {
 			const replica = this.replicas.get(ws);
 			if (!replica) throw new Error('That library is not loaded.');
 			// Fields that depend on other rows, like a sort key after the last
-			// section, are worked out from the replica, which holds every earlier edit.
+			// page, are worked out from the replica, which holds every earlier edit.
 			const values = typeof fields === 'function' ? fields(replica) : fields;
 			const old = replica.get(entity, id);
 			staged = replica.prepare(entity, id, values);
+			if (replica.gone.size && replica.gone.has(pageOf(staged.op, replica) ?? ''))
+				return this.#tooLate(ws, staged.op, replica);
 			if (opts.restore) staged.op.restore = true;
 			const together = this.#gathering?.ws === ws ? this.#gathering : null;
 			if (opts.undoable !== false && together?.undoable !== false) {
@@ -495,8 +500,7 @@ class SyncEngine {
 
 	/**
 	 * Saves many new rows at once, in one transaction on this device, in
-	 * the order given (a project before its sections): what a new project or an
-	 * import makes. They are not undone one by one; the caller undoes them as a
+	 * the order given (a project before its pages): what an import makes. They are not undone one by one; the caller undoes them as a
 	 * whole (deleting the project made).
 	 */
 	insert(ws: string, rows: { entity: Entity; id: string; values: Values }[]): Promise<void> {
@@ -607,23 +611,12 @@ class SyncEngine {
 			this.#refusals = 0;
 			if (this.#told !== undefined) toasts.dismiss(this.#told);
 			this.#told = undefined;
-			this.#sendDrafts();
 		} catch (err) {
 			this.#notSent(err);
 		} finally {
 			this.#busy--;
 			this.pending = await local.outbox.count();
 		}
-	}
-
-	/** Drafts made here go once the edits before them have. */
-	#sendDrafts() {
-		local.drafts
-			.count()
-			.then(async (n) => {
-				if (n) await (await import('../drafts/send')).sendDrafts();
-			})
-			.catch((err) => console.warn('Preston: drafts not sent yet:', err));
 	}
 
 	/** Whether the server takes edits for a library at all, asked with none. */
@@ -686,7 +679,7 @@ class SyncEngine {
 	async #answered(ws: string, batch: Pending[], sent: Op[], results: OpResult[]) {
 		const replica = this.replicas.get(ws);
 		const refused: Refused[] = [];
-		// Documents whose typing was refused, by `page:<id>` or `section:<id>`.
+		// Pages where typing was refused.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
 		const docs = new Set<string>();
 		for (const [i, op] of sent.entries()) {
@@ -694,8 +687,8 @@ class SyncEngine {
 			// What it held is saved in another row, which the next pull brings.
 			if (result.status !== 'rejected' || result.code === 'placed_elsewhere') continue;
 			refused.push({ op, why: result.message ?? '' });
-			const doc = typingIn(op, replica);
-			if (doc) docs.add(`${doc.kind}:${doc.id}`);
+			const page = typingIn(op, replica);
+			if (page) docs.add(docKey(page));
 		}
 		// What was written in them is kept before anything is taken back. If it
 		// can't be, this throws, and the edits stay in the outbox.
@@ -741,14 +734,42 @@ class SyncEngine {
 	async keepUnsent(ws: string, edits: Pending[], replica?: Replica) {
 		const refused = edits.map((p) => ({
 			op: upgrade(p) ?? p.op,
-			why: 'You are no longer in this library.'
+			why: 'You are no longer in this notebook.'
 		}));
 		const kept = await keep(this.user ?? '', ws, refused, replica);
-		if (kept) this.#say('Some changes were not sent before you left a library.', kept);
+		if (kept) this.#say('Some changes were not sent before you left a notebook.', kept);
+	}
+
+	// One pull or first copy of a library at a time: an older answer taken in
+	// after a newer one could put back a page that has gone.
+	#turns = new Map<string, { again: boolean; done: Promise<void> }>();
+
+	#inTurn(ws: string, first: () => Promise<void>): Promise<void> {
+		const turn = { again: false, done: Promise.resolve() };
+		this.#turns.set(ws, turn);
+		turn.done = (async () => {
+			try {
+				await first();
+				while (turn.again) {
+					turn.again = false;
+					await this.#pullOnce(ws);
+				}
+			} finally {
+				if (this.#turns.get(ws) === turn) this.#turns.delete(ws);
+			}
+		})();
+		return turn.done;
 	}
 
 	/** Pulls everything after this device's last change number. */
-	async pull(ws: string) {
+	pull(ws: string): Promise<void> {
+		const turn = this.#turns.get(ws);
+		if (!turn) return this.#inTurn(ws, () => this.#pullOnce(ws));
+		turn.again = true;
+		return turn.done;
+	}
+
+	async #pullOnce(ws: string) {
 		const replica = this.replicas.get(ws);
 		if (!replica || !this.#running || this.updateRequired || this.#samples.has(ws)) return;
 		this.#busy++;
@@ -756,34 +777,17 @@ class SyncEngine {
 			for (;;) {
 				const after = this.#seq.get(ws) ?? 0;
 				// The epoch changes when the server is restored from a backup;
-				// a copy from before then, or from before epochs, starts again.
+				// a copy from before then starts again.
 				const epoch = this.#epoch.get(ws);
 				const page = await call(
 					api.GET('/libraries/{libraryId}/sync/changes', {
 						params: { path: { libraryId: ws }, query: { after, epoch, schema: SYNC_SCHEMA } }
 					})
 				);
-				const changed: Row[] = [];
-				const gone: [string, Entity, string][] = [];
-				for (const c of page.changes) {
-					const row = replica.remote(c.entity, c.id, c.fields, c.clocks);
-					// A document's rows the server merged into one are no use kept.
-					const docRows = c.entity === 'section_update' || c.entity === 'page_update';
-					if (row && docRows && row.values.deleted_at != null) {
-						replica.forget(c.entity, c.id);
-						gone.push([ws, c.entity, c.id]);
-					} else if (row) changed.push(row);
-				}
-				await local.transaction('rw', local.rows, local.meta, async () => {
-					await local.rows.bulkPut(changed.map((r) => ({ ws, ...$state.snapshot(r) })));
-					if (gone.length) await local.rows.bulkDelete(gone);
-					await local.meta.put({
-						ws,
-						seq: page.seq,
-						epoch,
-						books: $state.snapshot(this.#books.get(ws))
-					});
-				});
+				if (this.replicas.get(ws) !== replica) return;
+				const away = page.changes.filter((c) => c.gone && c.entity === 'page').map((c) => c.id);
+				const take = () => this.#take(ws, replica, page, epoch, away);
+				await (away.length ? this.#alone(take) : take());
 				this.#seq.set(ws, page.seq);
 				if (!page.more) break;
 			}
@@ -799,39 +803,217 @@ class SyncEngine {
 		}
 	}
 
+	/** Takes in one answer to a pull, in the order it has, and how far it goes with it. */
+	async #take(
+		ws: string,
+		replica: Replica,
+		page: { seq: number; changes: SyncChange[] },
+		epoch: string | undefined,
+		away: string[]
+	) {
+		const kept = await this.#keepFrom(ws, new Set(away), replica);
+		// All of this in one turn: nothing is typed between what was kept and what goes.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this answer
+		const changed = new Map<string, Row>();
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this answer
+		const out = new Map<string, [string, Entity, string]>();
+		const left: Row[] = [];
+		for (const c of page.changes) {
+			if (c.gone) {
+				if (c.entity !== 'page') continue;
+				const rows = this.#letGo(ws, c.id, replica);
+				left.push(...rows);
+				for (const r of rows) {
+					changed.delete(rowKey(r.entity, r.id));
+					out.set(rowKey(r.entity, r.id), [ws, r.entity, r.id]);
+				}
+				continue;
+			}
+			const row = replica.remote(c.entity, c.id, c.fields, c.clocks);
+			if (!row) continue;
+			const key = rowKey(c.entity, c.id);
+			// A document's rows the server merged into one are no use kept.
+			if (c.entity === 'page_update' && row.values.deleted_at != null) {
+				replica.forget(c.entity, c.id);
+				changed.delete(key);
+				out.set(key, [ws, c.entity, c.id]);
+			} else {
+				changed.set(key, row);
+				out.delete(key);
+			}
+		}
+		this.#closed(ws, left, kept.words);
+		await local.transaction('rw', local.rows, local.meta, local.outbox, async () => {
+			await local.rows.bulkPut([...changed.values()].map((r) => ({ ws, ...$state.snapshot(r) })));
+			if (out.size) await local.rows.bulkDelete([...out.values()]);
+			if (kept.edits.length) await local.outbox.bulkDelete(kept.edits);
+			await local.meta.put({
+				ws,
+				seq: page.seq,
+				epoch,
+				projects: $state.snapshot(this.#projects.get(ws))
+			});
+		});
+		if (away.length) {
+			this.pending = await local.outbox.count();
+			void this.#forgetPages(ws, away, left);
+		}
+	}
+
+	/**
+	 * Keeps what was written on pages that are going and was never sent, with
+	 * what was typed there a moment ago: it goes to Recovered text. Says which
+	 * edits those are, to be taken out of the outbox, and how many things had
+	 * words. The caller lets the pages go in the same turn as this resolves.
+	 */
+	async #keepFrom(
+		ws: string,
+		pages: ReadonlySet<string>,
+		replica: Replica
+	): Promise<{ edits: number[]; words: number }> {
+		if (!pages.size) return { edits: [], words: 0 };
+		let words = 0;
+		for (let round = 1; ; round++) {
+			// Open editors, and fields being written in.
+			saveTyping(true);
+			const saved = this.#edits;
+			await saved;
+			const edits = (await local.outbox.where('ws').equals(ws).sortBy('n')).filter((p) =>
+				pages.has(pageOf(p.op, replica) ?? '')
+			);
+			words += await keep(
+				this.user ?? '',
+				ws,
+				edits.map((p) => ({ op: upgrade(p) ?? p.op, why: MOVED_AWAY })),
+				replica
+			);
+			saveTyping(true);
+			// Nothing was written while that went on, or it goes round again; what is
+			// kept already is passed over. Not for ever: the server refuses what is
+			// written after the last round, and it is kept then.
+			if (saved === this.#edits || round === 20) return { edits: edits.map((p) => p.n!), words };
+		}
+	}
+
+	/** Takes a page away, with all on it and what undo knew of it. */
+	#letGo(ws: string, pageId: string, replica: Replica): Row[] {
+		const rows = replica.takeAway(pageId);
+		if (!rows.length) return rows;
+		this.#undo = this.#undo.filter((s) => s.ws !== ws || !isAbout(s, pageId));
+		this.canUndo = this.#undo.length > 0;
+		// An editor still open on it sends nothing more.
+		resetDoc(docKey(pageId));
+		return rows;
+	}
+
+	/** Says that pages have gone: whoever shows one closes it. */
+	#closed(ws: string, left: Row[], words: number) {
+		const pages = left
+			.filter((r) => r.entity === 'page')
+			.map((r) => ({
+				id: r.id,
+				projectId: typeof r.values.project_id === 'string' ? r.values.project_id : null,
+				name: shownName({ title: String(r.values.title ?? ''), body: String(r.values.body ?? '') })
+			}));
+		if (!pages.length) return;
+		this.onPagesGone(ws, pages, words > 0);
+		if (words) this.#say(MOVED_AWAY, words);
+	}
+
+	/** Forgets the rest of what this device holds of pages that have gone. */
+	async #forgetPages(ws: string, pages: string[], rows: Row[]) {
+		try {
+			await local.written.bulkDelete(pages.map((id) => [ws, id] as [string, string]));
+			await local.pictures
+				.where('ws')
+				.equals(ws)
+				.filter((p) => pages.includes(p.page ?? ''))
+				.delete();
+			await forgetPageFiles(
+				ws,
+				rows.filter((r) => r.entity === 'page_attachment').map((r) => r.id)
+			);
+		} catch (err) {
+			console.warn('Preston: something of a page that has gone stays on this device:', err);
+		}
+	}
+
+	/** An edit made to a page that has just gone, as by a field left when it closed. */
+	async #tooLate(ws: string, op: Op, replica: Replica): Promise<void> {
+		const kept = await keep(this.user ?? '', ws, [{ op, why: MOVED_AWAY }], replica);
+		if (kept) this.#say(MOVED_AWAY, kept);
+	}
+
+	/**
+	 * Called when pages were moved where this person can't see them, or deleted
+	 * for good, and have left this device. `said` when a message has gone out
+	 * already, about words of theirs that were kept.
+	 */
+	onPagesGone: (
+		ws: string,
+		pages: { id: string; projectId: string | null; name: string }[],
+		said: boolean
+	) => void = () => {};
+
 	/**
 	 * Replaces the replica with the server's copy, then replays this
-	 * device's unsent edits on top so none are lost.
+	 * device's unsent edits on top so none are lost. Pages this device had and
+	 * the copy lacks go as they do when a pull says so.
 	 */
 	async #bootstrap(ws: string) {
 		const replica = this.replicas.get(ws);
 		if (!replica) return;
 		this.#busy++;
 		try {
+			// The pages the server has given this device, or taken from it. One made here
+			// and sent while the copy is read may not be in the copy, and has not gone.
+			await this.#edits;
+			const made = new Set(
+				(await local.outbox.where('ws').equals(ws).toArray())
+					.filter(({ op }) => op.entity === 'page' && 'created_by' in op.fields)
+					.map(({ op }) => op.id)
+			);
+			const held = [...replica.rows.values()]
+				.filter((r) => r.entity === 'page' && !made.has(r.id))
+				.map((r) => r.id);
 			const snap = await call(
 				api.GET('/libraries/{libraryId}/sync/bootstrap', {
 					params: { path: { libraryId: ws }, query: { schema: SYNC_SCHEMA } }
 				})
 			);
 			await this.#alone(async () => {
+				const there = new Set(snap.rows.filter((r) => r.entity === 'page').map((r) => r.id));
+				const away = held.filter((id) => !there.has(id));
+				// A server put back from a backup may be older than this device.
+				const restored = !!replica.epoch && replica.epoch !== snap.epoch;
+				const newer = restored
+					? await keepNewer(this.user ?? '', ws, snap.epoch, snap.rows, replica)
+					: 0;
 				// Those on their way into the outbox too, and any made while it was read.
 				let unsent: Pending[];
+				let kept: { edits: number[]; words: number };
 				let edits: Promise<unknown>;
 				do {
+					kept = await this.#keepFrom(ws, new Set(away), replica);
 					edits = this.#edits;
 					await edits;
 					unsent = await local.outbox.where('ws').equals(ws).sortBy('n');
 				} while (edits !== this.#edits);
+				const done = new Set(kept.edits);
+				const left = away.flatMap((id) => this.#letGo(ws, id, replica));
 				replica.epoch = snap.epoch;
 				replica.replaceAll(
 					snap.rows.map((r) => ({ entity: r.entity, id: r.id, values: r.fields, clocks: r.clocks }))
 				);
 				for (const p of unsent) {
-					const op = upgrade(p);
+					const op = done.has(p.n!) ? null : upgrade(p);
 					if (!op) continue;
 					replica.remote(op.entity, op.id, op.fields, clocksOf(op));
 				}
-				await local.transaction('rw', local.rows, local.meta, async () => {
+				if (newer)
+					this.#say('The server was put back to an older copy, without some of your notes.', newer);
+				this.#closed(ws, left, kept.words);
+				await local.transaction('rw', local.rows, local.meta, local.outbox, async () => {
 					await local.rows.where('ws').equals(ws).delete();
 					await local.rows.bulkPut(
 						// Every row here was just made from the server's JSON or the outbox's
@@ -840,23 +1022,22 @@ class SyncEngine {
 						// what it stores anyway.
 						[...replica.rows.values()].map((r) => ({ ws, ...r }))
 					);
+					if (kept.edits.length) await local.outbox.bulkDelete(kept.edits);
 					await local.meta.put({
 						ws,
 						seq: snap.seq,
 						epoch: snap.epoch,
-						books: snap.books ?? {}
+						projects: snap.projects ?? {}
 					});
 				});
+				if (away.length) void this.#forgetPages(ws, away, left);
 			});
 			this.#seq.set(ws, snap.seq);
 			this.#copies.add(ws);
 			this.#epoch.set(ws, snap.epoch);
-			this.#books.set(ws, snap.books ?? {});
+			this.#projects.set(ws, snap.projects ?? {});
 			this.#online = true;
 			markSynced(ws, snap.rows.length);
-			// Drafts of a book this person is no longer in go from the device with it.
-			if (await local.draftLists.where('ws').equals(ws).count())
-				await (await import('../drafts/keep')).prune(ws);
 		} finally {
 			this.#busy--;
 		}
@@ -864,7 +1045,7 @@ class SyncEngine {
 
 	/**
 	 * Edits that did not go. They are all in the outbox still. When the server
-	 * answered and would not take them, the writer is told, once, and they are
+	 * answered and would not take them, the person is told, once, and they are
 	 * sent again later: never quietly left.
 	 */
 	#notSent(err: unknown) {

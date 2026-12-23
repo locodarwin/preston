@@ -11,7 +11,7 @@
 //   app-vendor  libraries of the app's pages, once signed in
 //   app         the app's frame (sync, the sidebar, preferences), and what the
 //               library and a project's page share with others, such as buttons
-//   books       the rest of those two: from one, people go to the other
+//   first       the rest of those two: from one, people go to the other
 //   sign-in     what only the sign-in page needs
 //
 // Which modules these are is read from the build's own graph.
@@ -39,7 +39,7 @@ const SIGN_IN = [
 	/\/src\/routes\/\(auth\)\/login\/\+page\.svelte$/
 ];
 /** The two pages the app is opened on. */
-const BOOKS = [
+const FIRST = [
 	/\/src\/routes\/\(app\)\/\+page\.svelte$/,
 	/\/src\/routes\/\(app\)\/projects\/\[id\]\/\+page\.svelte$/
 ];
@@ -77,7 +77,7 @@ export function startupChunks() {
 	/** @type {Set<string>} */
 	let app = new Set();
 	/** @type {Set<string>} */
-	let books = new Set();
+	let opening = new Set();
 	/** @type {Set<string>} */
 	let signIn = new Set();
 	// A file takes along what its modules import, unless a group before it has
@@ -89,7 +89,7 @@ export function startupChunks() {
 		{ name: 'base', test: (id) => base.has(id) },
 		{ name: 'app-vendor', test: (id) => app.has(id) && LIBRARY.test(id) },
 		{ name: 'app', test: (id) => app.has(id) },
-		{ name: 'books', test: (id) => books.has(id) },
+		{ name: 'first', test: (id) => opening.has(id) },
 		{ name: 'sign-in', test: (id) => signIn.has(id) }
 	];
 	const groups = sets.map((set, i) => ({ ...set, priority: sets.length - i }));
@@ -114,18 +114,18 @@ export function startupChunks() {
 						this.error(`startup-chunks: no module matches ${pattern}`)
 				);
 			const root = find(ROOT);
-			const first = [...find(SIGN_IN), ...find(APP), ...find(BOOKS)];
+			const first = [...find(SIGN_IN), ...find(APP), ...find(FIRST)];
 			start = reached(find([ENTRY]), importsOf);
 			signIn = reached(find(SIGN_IN), importsOf);
 			app = reached(find(APP), importsOf);
-			books = reached(find(BOOKS), importsOf);
+			opening = reached(find(FIRST), importsOf);
 			base = reached(root, importsOf);
-			for (const id of signIn) if (app.has(id) || books.has(id)) base.add(id);
+			for (const id of signIn) if (app.has(id) || opening.has(id)) base.add(id);
 			const elsewhere = reached(
 				ids.filter((id) => PAGE.test(id) && !first.includes(id) && !base.has(id)),
 				importsOf
 			);
-			for (const id of books) if (elsewhere.has(id)) app.add(id);
+			for (const id of opening) if (elsewhere.has(id)) app.add(id);
 			for (const id of signIn) if (elsewhere.has(id)) signIn.delete(id);
 			// These stay files of their own: SvelteKit looks for them.
 			for (const id of root) base.delete(id);

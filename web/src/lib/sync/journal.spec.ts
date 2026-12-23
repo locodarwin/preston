@@ -5,8 +5,8 @@ import type { Row } from './replica.svelte';
 const entry = (key: string): Entry => ({
 	key,
 	ws: 'w1',
-	ops: [{ opId: key, entity: 'section', id: 's1', hlc: 'h2', fields: { title: 'B' } }],
-	rows: [{ entity: 'section', id: 's1', values: { title: 'B' }, clocks: { title: 'h2' } }],
+	ops: [{ opId: key, entity: 'page', id: 'p1', hlc: 'h2', fields: { title: 'B' } }],
+	rows: [{ entity: 'page', id: 'p1', values: { title: 'B' }, clocks: { title: 'h2' } }],
 	schema: 1
 });
 
@@ -55,18 +55,18 @@ describe('the journal', () => {
 
 	it('merges a kept row so a later write to a field stays', () => {
 		const later: Row = {
-			entity: 'section',
-			id: 's1',
-			values: { title: 'C', synopsis: 'n' },
-			clocks: { title: 'h3', synopsis: 'h1' }
+			entity: 'page',
+			id: 'p1',
+			values: { title: 'C', body: 'n' },
+			clocks: { title: 'h3', body: 'h1' }
 		};
 		const kept: Row = {
-			entity: 'section',
-			id: 's1',
-			values: { title: 'B', synopsis: 'm' },
-			clocks: { title: 'h2', synopsis: 'h2' }
+			entity: 'page',
+			id: 'p1',
+			values: { title: 'B', body: 'm' },
+			clocks: { title: 'h2', body: 'h2' }
 		};
-		expect(merge(later, kept).values).toEqual({ title: 'C', synopsis: 'm' });
+		expect(merge(later, kept).values).toEqual({ title: 'C', body: 'm' });
 		expect(merge(undefined, kept)).toBe(kept);
 	});
 });

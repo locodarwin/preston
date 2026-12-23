@@ -121,11 +121,11 @@
 			{#if session.libraries.length}
 				<div class="section">
 					<div class="section-head">
-						<label class="section-name" for="settings-library">Library</label>
+						<label class="section-name" for="settings-library">Notebook</label>
 						<select
 							id="settings-library"
 							value={picked?.id ?? ''}
-							title="The library whose settings show under it"
+							title="The notebook whose settings show under it"
 							onchange={(e) => void pick(e.currentTarget.value)}
 						>
 							{#each session.libraries as w (w.id)}<option value={w.id}>{w.name}</option>{/each}

@@ -2,6 +2,8 @@
 // offline. The service worker fills this cache; signing out empties it, along
 // with everything else but the app (signout.ts).
 
+import { fileUrl } from './attachmentUrl';
+
 export const FILES_CACHE = 'preston-files';
 
 /** Beyond this, the files held longest go first. */
@@ -25,13 +27,23 @@ export function overLimit<T extends { size: number }>(held: T[], limit = FILES_L
 }
 
 /** Lets go of a library's files, when this device stops holding that library. */
-export async function forgetFiles(ws: string): Promise<void> {
+export function forgetFiles(ws: string): Promise<void> {
+	return forgetWhere((path) => FILE_PATH.exec(path)?.[1] === ws);
+}
+
+/** Lets go of the files of pages this person can't see any more, by their attachments. */
+export function forgetPageFiles(ws: string, attachments: string[]): Promise<void> {
+	if (!attachments.length) return Promise.resolve();
+	const paths = new Set(attachments.map((id) => fileUrl(ws, id)));
+	return forgetWhere((path) => paths.has(path));
+}
+
+async function forgetWhere(is: (path: string) => boolean): Promise<void> {
 	try {
 		if (typeof caches === 'undefined' || !(await caches.has(FILES_CACHE))) return;
 		const cache = await caches.open(FILES_CACHE);
-		for (const key of await cache.keys()) {
-			if (FILE_PATH.exec(new URL(key.url).pathname)?.[1] === ws) await cache.delete(key);
-		}
+		for (const key of await cache.keys())
+			if (is(new URL(key.url).pathname)) await cache.delete(key);
 	} catch {
 		// Storage blocked: there is nothing held to let go of.
 	}

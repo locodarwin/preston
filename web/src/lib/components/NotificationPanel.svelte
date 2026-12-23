@@ -190,7 +190,7 @@
 			{#if hideRead}
 				No unread notifications.
 			{:else}
-				Nothing yet. Mentions and comments on your pages show up here.
+				Nothing yet. Mentions and comments on your notes show up here.
 			{/if}
 		</p>
 	{:else}

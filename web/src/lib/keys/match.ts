@@ -17,7 +17,7 @@ export interface Index {
 /**
  * The keys that work now, from each command's keys (and fixed keys). With
  * single-key shortcuts off, character keys that work anywhere are left
- * out (WCAG 2.1.4); keys that work only on a focused section
+ * out (WCAG 2.1.4); keys that work only on a focused note
  * stay, as the exception for focused components allows. Sequences work
  * only anywhere, and help-only commands keep their handlers to themselves.
  */
@@ -42,7 +42,7 @@ export function buildIndex(map: Map<CommandId, Binding[]>, singleKeys: boolean):
 	return index;
 }
 
-/** The chord, then (for a chord without Mod) the same without Shift: Shift+N still makes a project. */
+/** The chord, then (for a chord without Mod) the same without Shift: Shift+N still makes a note. */
 function lenient(chord: string): string[] {
 	const c = parse(chord);
 	return !c.mod && c.shift ? [chord, chord.replace('Shift+', '')] : [chord];

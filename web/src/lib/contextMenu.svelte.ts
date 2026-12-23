@@ -1,5 +1,5 @@
-// Right-click menus: what can be done to a project, a series, a
-// section or another thing, at the pointer, beside what has focus (Shift+F10 or the
+// Right-click menus: what can be done to a project, a
+// page or another thing, at the pointer, beside what has focus (Shift+F10 or the
 // Menu key), or from a held finger as a sheet. Everything in one is somewhere else
 // too. This is the small part every page loads: what's open, and the `menu` action
 // that opens it. The menu (components/ContextMenu.svelte) and what goes in it
@@ -13,7 +13,7 @@ export interface MenuAction {
 	/** The command whose keys show beside it. */
 	command?: CommandId;
 	/**
-	 * A choice that's on (the status a project has), with a check beside it;
+	 * A choice that's on (the template a page has), with a check beside it;
 	 * 'mixed' when only some of what it acts on have it, with a dash.
 	 */
 	checked?: boolean | 'mixed';
@@ -27,16 +27,16 @@ export interface MenuAction {
 	 */
 	unavailable?: string;
 	run?: () => unknown;
-	/** A list one step in: Status, Series. */
+	/** A list one step in: Template. */
 	sub?: () => MenuItem[] | Promise<MenuItem[]>;
 }
 
 export type MenuItem = MenuAction | 'separator';
 
 export interface MenuSpec {
-	/** What it acts on, said first: "The Long Winter". */
+	/** What it acts on, said first: "Garden plan". */
 	name: string;
-	/** What kind of thing it is, for screen readers: "project actions". */
+	/** What kind of thing it is, for screen readers: "note actions". */
 	kind: string;
 	items: MenuItem[];
 	/** Makes the items again after a choice that keeps it open, so its checks follow. */
@@ -199,12 +199,8 @@ export function menu(node: HTMLElement, source: MenuSource) {
 	};
 }
 
-/** The menus of projects and series, made from menus.ts when one opens. */
+/** The menu of a project, made from menus.ts when one opens. */
 export const projectActions =
 	(ws: string, id: string): MenuSource =>
 	() =>
 		import('./menus').then((m) => m.projectMenu(ws, id));
-export const seriesActions =
-	(ws: string, id: string): MenuSource =>
-	() =>
-		import('./menus').then((m) => m.seriesMenu(ws, id));

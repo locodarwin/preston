@@ -112,13 +112,13 @@ describe('comments as Markdown', () => {
 	});
 
 	it('reads mentions and references, and writes them back the same', () => {
-		const body = 'Ask @[Ana Lee](user:u-1) about [Beds](/?section=abc), **soon**';
+		const body = 'Ask @[Ana Lee](user:u-1) about [Beds](/pages?page=abc), **soon**';
 		const doc = parseComment(body);
 		const para = doc.content![0].content!;
 		expect(para[1]).toEqual({ type: 'mention', attrs: { id: 'u-1', name: 'Ana Lee' } });
 		expect(para.find((n) => n.text === 'Beds')?.marks?.[0]).toMatchObject({
 			type: 'link',
-			attrs: { href: '/?section=abc' }
+			attrs: { href: '/pages?page=abc' }
 		});
 		expect(serializeComment(doc)).toBe(body);
 		// A mention in a list and a quote too.
@@ -201,7 +201,7 @@ describe('comments as Markdown', () => {
 		changed.content![0].content![0].text = 'Line 1';
 		expect(sameComment(changed, parseComment(old))).toBe(false);
 		// A reference shown with its title in the box is the same reference.
-		const ref = 'See [Beds](/?section=0192f0a0-0000-7000-8000-000000000001)';
+		const ref = 'See [Beds](/pages?page=0192f0a0-0000-7000-8000-000000000001)';
 		const shown = labelReferences(parseComment(ref), () => 'Raised beds');
 		expect(sameComment(shown, parseComment(ref))).toBe(true);
 	});
@@ -252,17 +252,17 @@ describe('comments as Markdown', () => {
 });
 
 describe('references in comments', () => {
-	const section = '0192f0a0-0000-7000-8000-000000000001';
+	const other = '0192f0a0-0000-7000-8000-000000000001';
 	const page = '0192f0a0-0000-7000-8000-000000000002';
-	it('are stored without a title, as "section" or "page"', () => {
+	it('are stored without a title, as "note"', () => {
 		const doc = parseComment(
-			`See **[Beds](/?section=${section})** and [Guide › Soil](/pages?page=${page}#soil), [web](https://example.com)`
+			`See **[Beds](/pages?page=${other})** and [Guide › Soil](/pages?page=${page}#soil), [web](https://example.com)`
 		);
 		expect(serializeComment(storeReferences(doc))).toBe(
-			`See [**section**](/?section=${section}) and [page](/pages?page=${page}#soil), [web](https://example.com)`
+			`See [**note**](/pages?page=${other}) and [note](/pages?page=${page}#soil), [web](https://example.com)`
 		);
 		// A path of another site is no reference.
-		const away = parseComment(`[Beds](/\\evil.example/?section=${section})`);
+		const away = parseComment(`[Beds](/\\evil.example/?page=${other})`);
 		expect(serializeComment(storeReferences(away))).toContain('[Beds]');
 	});
 
@@ -270,7 +270,7 @@ describe('references in comments', () => {
 		const titleOf = (t: { id: string }) => (t.id === page ? 'Planting guide' : undefined);
 		const sectionOf = (_: string, slug: string) => (slug === 'soil' ? 'Soil' : undefined);
 		const at = { kind: 'page' as const, id: page };
-		expect(referenceWords(at, `/pages?page=${page}#soil`, 'page', titleOf, sectionOf)).toBe(
+		expect(referenceWords(at, `/pages?page=${page}#soil`, 'note', titleOf, sectionOf)).toBe(
 			'Planting guide › Soil'
 		);
 		// From before: the section it was sent with, once the heading has gone.
@@ -278,7 +278,7 @@ describe('references in comments', () => {
 			'Planting guide › Old'
 		);
 		expect(
-			referenceWords({ kind: 'section', id: section }, `/?section=${section}`, 'Secret', titleOf)
+			referenceWords({ kind: 'page', id: other }, `/pages?page=${other}`, 'Secret', titleOf)
 		).toBeNull();
 	});
 });

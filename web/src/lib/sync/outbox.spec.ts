@@ -6,13 +6,13 @@ import type { Op } from './replica.svelte';
 
 const op: Op = {
 	opId: 'op1',
-	entity: 'section',
-	id: 's1',
+	entity: 'page',
+	id: 'p1',
 	hlc: '0000000001000-0000-me',
 	fields: { title: 'Old shape' }
 };
 
-// A pretend version 2 that renamed a section's title to name.
+// A pretend version 2 that renamed a page's title to name.
 const steps = {
 	1: (o: Op): Op => {
 		const { title, ...rest } = o.fields;

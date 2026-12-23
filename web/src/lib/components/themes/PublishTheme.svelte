@@ -81,7 +81,7 @@
 	<form onsubmit={submit}>
 		<h2 id="publish-title">Publish a theme to {wsName}</h2>
 		<p class="lede" id="publish-lede">
-			Everyone in the library can use it, guests too. Nobody is switched to it.
+			Everyone in the notebook can use it, guests too. Nobody is switched to it.
 		</p>
 		<fieldset>
 			<legend>Which of your themes</legend>
@@ -124,7 +124,7 @@
 			</div>
 		</fieldset>
 		<label class="field">
-			<span class="label">Name in the library</span>
+			<span class="label">Name in the notebook</span>
 			<input
 				type="text"
 				bind:value={name}

@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // The browser's performance budgets, measured on
-// a server of their own holding a made-up library of 5,000 sections
+// a server of their own holding a made-up notebook of 5,000 notes
 // (e2e/budgets/fill.setup.ts), so its data never meets the functional tests'. It runs the binary `make build`
 // made; `make budgets` builds it first. One test at a time, so nothing
 // else competes for the machine while it is timed. PRESTON_BUDGET_PORT runs

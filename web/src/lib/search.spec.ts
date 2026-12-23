@@ -7,8 +7,8 @@ describe('score', () => {
 		expect(score('Archive zero', 'archive')).toBe(80);
 		expect(score('Go to Archive', 'archive')).toBe(60);
 		expect(score('Sandbox', 'box')).toBe(40);
-		expect(score('Add a scene to the book', 'book scene')).toBe(20);
-		expect(score('Add a scene', 'nothing')).toBe(0);
+		expect(score('Add a hose to the list', 'list hose')).toBe(20);
+		expect(score('Add a hose', 'nothing')).toBe(0);
 	});
 
 	it('matches everything a little on an empty query, and nothing in missing text', () => {

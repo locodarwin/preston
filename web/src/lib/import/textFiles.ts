@@ -1,6 +1,5 @@
 // Markdown and text files read together: each one's text, and the pictures and
-// files it names, found by their paths beside it. markdown.ts makes a
-// manuscript or pages of them.
+// files it names, found by their paths beside it. markdown.ts makes pages of them.
 import type { JSONContent } from '@tiptap/core';
 import { resolvePath, type SourceFile } from './archive';
 import {
@@ -16,7 +15,6 @@ import {
 } from './common';
 import { decodeText, isBinary } from './encoding';
 import { readFrontMatter, type FrontMatter } from './frontMatter';
-import type { Block } from './manuscript';
 import { readMarkdown, WIKI_LINK, type MarkdownRead } from './markdownText';
 import { linkMark, text, tidy } from './nodes';
 import { readText } from './plainText';
@@ -36,8 +34,8 @@ export interface Doc {
 	front: FrontMatter;
 	/** Markdown, read; null for plain text. */
 	read: MarkdownRead | null;
-	/** Plain text's blocks. */
-	lines: Block[];
+	/** Plain text's paragraphs. */
+	lines: JSONContent[];
 }
 
 /** Where a link to a page or file of the import leads; null when nothing here can hold it. */

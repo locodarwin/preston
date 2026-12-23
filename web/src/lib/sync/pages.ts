@@ -1,53 +1,33 @@
-// What the app can do with the pages of bibles and notes: made, from a
-// template or blank, moved, locked, deleted and brought back; their fields,
-// other names and pictures; the templates; and who uses a bible. Apart from
-// data.ts, so what never shows a page never loads it. spaces.ts says which
-// space is whose.
-import { under } from '../book/tree';
+// What the app can do with pages: made, from a template or blank, moved,
+// locked, deleted and brought back; their fields, other names and pictures;
+// and the templates. Apart from data.ts, so what never shows a page never
+// loads it. A page is in a project or in its owner's Unfiled, and what is
+// under it is always in the same place.
+import { lockedUnder } from '../pageLock';
 import { PALETTE } from '../theme/palette';
 import { session } from '../session.svelte';
+import { comeBack, outermost, under } from '../tree';
 import { uuid } from '../uuid';
-import { comeBack, keyAfter, keyIn, replicaOf, setDeleted } from './data';
+import { keyAfter, keyIn, replicaOf, setDeleted, setProjectDeleted } from './data';
 import { engine } from './engine.svelte';
-import type { FieldKind, Page, PageTemplate, SpaceKind, TemplateField, Values } from './entities';
-import { pageFieldId, placeOf, spaceLinkId, type Owner, type SpacePlace } from './spaces';
+import type { FieldKind, Page, PageTemplate, TemplateField, Values } from './entities';
+import { pageFieldId } from './workedids';
 
 const now = () => new Date().toISOString();
 
-const ownerFields = (owner: Owner): Values => ({
-	project_id: owner.kind === 'project' ? owner.id : null,
-	series_id: owner.kind === 'series' ? owner.id : null
-});
+/** Whoever is signed in. */
+const me = () => engine.user ?? session.user?.id ?? '';
 
-/**
- * Makes a space that nobody has written in yet. Any other device that does the
- * same makes the same row. Not a step to undo: an empty bible is no different
- * from none.
- */
-function ensureSpace(ws: string, place: SpacePlace): Promise<void> {
-	if (replicaOf(ws).get('space', place.id)) return Promise.resolve();
-	return engine.mutate(
-		ws,
-		'space',
-		place.id,
-		{ kind: place.kind, ...ownerFields(place.owner), deleted_at: null },
-		{ undoable: false }
-	);
-}
-
-/**
- * Makes a space ready for a page put in it by name. A project whose pages all
- * went to its series has no more of them there to follow, and starts afresh
- * with this one: it would go to the series too otherwise.
- */
-async function openSpace(ws: string, place: SpacePlace): Promise<void> {
-	await ensureSpace(ws, place);
-	if (replicaOf(ws).homeOf(place.id) === place.id) return;
-	await engine.mutate(ws, 'space', place.id, { moved_to_id: null }, { undoable: false });
-}
+/** The columns that say a page is in a project, or, null, in this person's Unfiled. */
+const placed = (projectId: string | null): Values =>
+	projectId === null
+		? { project_id: null, unfiled_by: me() }
+		: { project_id: projectId, unfiled_by: null };
 
 export interface NewPage {
-	title: string;
+	/** The project it is in, or null for Unfiled. The page it is under decides, if there is one. */
+	projectId: string | null;
+	title?: string;
 	/** The page it is under, or null for the top. */
 	parentId?: string | null;
 	/** What it starts from: its fields are made, all empty. */
@@ -57,29 +37,28 @@ export interface NewPage {
 }
 
 /**
- * Makes a page in a space, last among its siblings, and the space if there is
- * none. Undone as one. A template's text is not put in: whoever shows the page
- * types it into the live document, so that it can be edited offline
- * (DocEditor's fill).
+ * Makes a page, last among its siblings, as one step to undo. A template's
+ * text is not put in: whoever shows the page types it into the live document,
+ * so that it can be edited offline (DocEditor's fill).
  */
-export async function createPage(ws: string, place: SpacePlace, page: NewPage): Promise<string> {
+export async function createPage(ws: string, page: NewPage): Promise<string> {
 	const id = uuid();
-	const parentId = page.parentId ?? null;
 	const template = page.template ?? null;
-	await engine.group(async () => {
-		await openSpace(ws, place);
-		await engine.together(ws, () => {
-			void engine.mutate(ws, 'page', id, (replica) => ({
-				space_id: place.id,
-				parent_id: parentId,
-				...(template ? { template_id: template.id } : {}),
-				title: page.title.trim(),
-				body: page.body ?? '',
-				sort_key: keyAfter(replica.pages(place.id).filter((p) => p.parentId === parentId)),
-				deleted_at: null
-			}));
-			if (template) addFields(ws, id, template.fields);
-		});
+	const above = page.parentId ? replicaOf(ws).page(page.parentId) : undefined;
+	const parentId = above?.id ?? null;
+	const projectId = above ? above.projectId : page.projectId;
+	await engine.together(ws, () => {
+		void engine.mutate(ws, 'page', id, (replica) => ({
+			...placed(projectId),
+			parent_id: parentId,
+			created_by: me(),
+			...(template ? { template_id: template.id } : {}),
+			title: page.title?.trim() ?? '',
+			body: page.body ?? '',
+			sort_key: keyAfter(replica.pages(projectId).filter((p) => p.parentId === parentId)),
+			deleted_at: null
+		}));
+		if (template) addFields(ws, id, template.fields);
 	});
 	return id;
 }
@@ -108,78 +87,109 @@ export function setPageTitle(ws: string, pageId: string, title: string) {
  * unlocks it (pageLock.ts). The two fields go together.
  */
 export function setPageLock(ws: string, pageId: string, locked: boolean) {
-	const who = locked ? (session.user?.id ?? null) : null;
+	const who = locked ? me() || null : null;
 	return engine.mutate(ws, 'page', pageId, {
 		locked_by: who,
 		locked_at: who ? now() : null
 	});
 }
 
-/** Where a page goes: a space, a page of it or the top, and the siblings' keys around it. */
+/** Where a page goes: a place, a page of it or the top, and the siblings' keys around it. */
 export interface PagePlace {
-	/** The space, or none for the one it is in. */
-	space?: SpacePlace;
+	/** A project, null for Unfiled, or left out for the place it is in. */
+	projectId?: string | null;
 	parentId: string | null;
 	before: string | null;
 	after: string | null;
 }
 
 /**
- * Puts a page, with everything under it, at a place, in another space perhaps.
- * The server refuses a place inside itself. Everything under it is given the
- * space too, so that it shows there before the server has heard.
+ * Puts a page, with everything under it, at a place. The server refuses one
+ * inside itself. What is under it, in the trash too, is told the place as
+ * well, so that it shows there before the server has heard.
  */
-export async function movePage(ws: string, pageId: string, to: PagePlace): Promise<void> {
+export function movePage(ws: string, pageId: string, to: PagePlace): Promise<void> {
 	const replica = replicaOf(ws);
 	const page = replica.page(pageId);
-	if (!page) return;
-	const from = replica.homeOf(page.spaceId);
-	const space = to.space?.id ?? from;
-	const inside = space === from ? [] : under(replica.everyPage(from), pageId);
-	await engine.group(async () => {
-		if (to.space) await openSpace(ws, to.space);
-		await engine.together(ws, () => {
-			void engine.mutate(ws, 'page', pageId, {
-				space_id: space,
-				parent_id: to.parentId,
-				sort_key: keyIn(to.before, to.after)
-			});
-			for (const p of inside) void engine.mutate(ws, 'page', p.id, { space_id: space });
-		});
-	});
+	if (!page) return Promise.resolve();
+	const target = to.projectId === undefined ? page.projectId : to.projectId;
+	return engine.together(ws, () =>
+		put(ws, page, target, { parent_id: to.parentId, sort_key: keyIn(to.before, to.after) })
+	);
 }
 
-/** Deletes a page and its subpages, as one edit to undo. */
+/** Moves one page to a place, inside together(). */
+function put(ws: string, page: Page, projectId: string | null, own: Values) {
+	const same = page.projectId === projectId;
+	const inside = same ? [] : under(replicaOf(ws).everyPage(page.projectId), page.id);
+	void engine.mutate(ws, 'page', page.id, { ...(same ? {} : placed(projectId)), ...own });
+	for (const p of inside) void engine.mutate(ws, 'page', p.id, placed(projectId));
+}
+
+/** What a move of several pages did. */
+export interface MovedPages {
+	/** The pages moved, without those under them. */
+	moved: Page[];
+	/** Those that stayed, being locked or having a locked page under them. */
+	stayed: Page[];
+}
+
+/**
+ * Moves pages, with everything under each, to a project or to Unfiled, at the
+ * end of its list or of a page's in it: one step to undo, however many. One
+ * inside another of those picked goes along with that one.
+ */
+export async function movePages(
+	ws: string,
+	pageIds: Iterable<string>,
+	to: { projectId: string | null; parentId?: string | null }
+): Promise<MovedPages> {
+	const replica = replicaOf(ws);
+	const above = to.parentId ? replica.page(to.parentId) : undefined;
+	const parentId = above?.id ?? null;
+	const projectId = above ? above.projectId : to.projectId;
+	const live = replica.allPages();
+	const out: MovedPages = { moved: [], stayed: [] };
+	for (const page of outermost(live, pageIds)) {
+		// A page is never put inside itself.
+		if (above && (above.id === page.id || under(live, page.id).some((p) => p.id === above.id)))
+			continue;
+		out[page.lockedBy || lockedUnder(live, page.id) ? 'stayed' : 'moved'].push(page);
+	}
+	if (out.moved.length)
+		await engine.together(ws, () => {
+			for (const page of out.moved) {
+				const others = replica
+					.pages(projectId)
+					.filter((p) => p.parentId === parentId && p.id !== page.id);
+				put(ws, page, projectId, { parent_id: parentId, sort_key: keyAfter(others) });
+			}
+		});
+	return out;
+}
+
+/** Deletes a page and those under it, as one edit to undo. */
 export function deletePage(ws: string, pageId: string) {
 	const replica = replicaOf(ws);
 	const page = replica.page(pageId);
 	if (!page) return Promise.resolve();
-	const gone = [page, ...under(replica.pages(replica.homeOf(page.spaceId)), pageId)];
-	return setDeleted(ws, 'page', gone, now());
+	return setDeleted(ws, 'page', [page, ...under(replica.pages(page.projectId), pageId)], now());
 }
 
 /**
- * Writes a page's body whole, as a restore from its history does: the
- * server makes it an edit of the page's live document, and keeps it as a
- * version of its own.
- */
-export function restorePageBody(ws: string, pageId: string, body: string) {
-	return engine.mutate(ws, 'page', pageId, { body });
-}
-
-/**
- * Brings a page back from the trash: with the subpages deleted with it, the
- * pages above it, and the bible it is in, so it has somewhere to be.
+ * Brings a page back from the trash: with those under it that were deleted
+ * with it, the pages above it, and the project it is in, so it has somewhere
+ * to be.
  */
 export async function restorePage(ws: string, pageId: string): Promise<void> {
 	const replica = replicaOf(ws);
 	const page = replica.page(pageId);
 	if (!page?.deletedAt) return;
-	const home = replica.homeOf(page.spaceId);
-	const back = comeBack(replica.everyPage(home), page);
-	await engine.group(async () => {
-		if (replica.space(home)?.deletedAt) await showSpace(ws, home);
-		await setDeleted(ws, 'page', back, null);
+	const back = comeBack(replica.everyPage(page.projectId), page);
+	await engine.together(ws, () => {
+		if (page.projectId && replica.anyProject(page.projectId)?.deletedAt)
+			void setProjectDeleted(ws, page.projectId, false);
+		void setDeleted(ws, 'page', back, null);
 	});
 }
 
@@ -268,16 +278,13 @@ export function setPageTemplate(ws: string, pageId: string, template: PageTempla
 
 // Templates
 
-export type TemplateChange = Partial<
-	Pick<PageTemplate, 'name' | 'color' | 'recognized' | 'fields' | 'body'>
->;
+export type TemplateChange = Partial<Pick<PageTemplate, 'name' | 'color' | 'fields' | 'body'>>;
 
 export async function createTemplate(ws: string, name: string): Promise<string> {
 	const id = uuid();
 	await engine.mutate(ws, 'page_template', id, (replica) => ({
 		name: name.trim(),
 		color: PALETTE[replica.templates().length % PALETTE.length],
-		recognized: false,
 		fields: [],
 		body: '',
 		sort_key: keyAfter(replica.templates()),
@@ -317,78 +324,4 @@ export function addFieldToPages(ws: string, field: TemplateField, pageIds: strin
 	return engine.together(ws, () => {
 		for (const id of pageIds) addFields(ws, id, [field]);
 	});
-}
-
-// Bibles as a whole
-
-/** Sends a bible or notes to the trash with every page, or brings it back. */
-export async function setSpaceDeleted(ws: string, id: string, deleted: boolean) {
-	if (deleted) return engine.mutate(ws, 'space', id, { deleted_at: now() });
-	const replica = replicaOf(ws);
-	const emptied = emptiedPages(replica.everyPage(id), replica.space(id)?.deletedAt);
-	await engine.group(async () => {
-		await showSpace(ws, id);
-		if (emptied.length) await setDeleted(ws, 'page', emptied, null);
-	});
-}
-
-const showSpace = (ws: string, id: string) => engine.mutate(ws, 'space', id, { deleted_at: null });
-
-/** The pages that were deleted once their bible was in the trash (emptySpace): they come back with it. */
-export function emptiedPages<T extends { deletedAt: string | null }>(
-	pages: T[],
-	since: string | null | undefined
-): T[] {
-	const at = Date.parse(since ?? '');
-	return pages.filter((p) => p.deletedAt && Date.parse(p.deletedAt) > at);
-}
-
-/**
- * Deletes the pages of a bible that is in the trash. While others use it the
- * server keeps a trashed bible for as long as it has pages; without them it
- * goes 30 days from now, and until then all of it can be restored. Locked
- * pages are unlocked first, as the server refuses to delete one.
- */
-export async function emptySpace(ws: string, id: string): Promise<void> {
-	const replica = replicaOf(ws);
-	const since = replica.space(id)?.deletedAt;
-	const pages = replica.pages(id);
-	if (!since || !pages.length) return;
-	// Always after the bible itself, even if this device's clock is behind.
-	const at = new Date(Math.max(Date.now(), Date.parse(since) + 1)).toISOString();
-	await engine.group(async () => {
-		await engine.together(ws, () => {
-			for (const p of pages) if (p.lockedBy) void setPageLock(ws, p.id, false);
-		});
-		await setDeleted(ws, 'page', pages, at);
-	});
-}
-
-/** Has a project or a series use a bible of another's, or no longer. */
-export async function useBible(ws: string, place: SpacePlace, owner: Owner, on: boolean) {
-	const id = spaceLinkId(place.id, owner.id);
-	const old = replicaOf(ws).get('space_link', id);
-	if (!old && !on) return;
-	await engine.group(async () => {
-		await (on ? openSpace(ws, place) : ensureSpace(ws, place));
-		await engine.mutate(ws, 'space_link', id, {
-			...(old ? {} : { space_id: place.id, ...ownerFields(owner) }),
-			deleted_at: on ? null : now()
-		});
-	});
-}
-
-/**
- * Makes a project's bible or notes part of its series': every page goes to
- * the series, with its links, comments and history. The server moves them; no
- * undo brings them back, so ask first.
- */
-export async function moveIntoSeries(ws: string, projectId: string, kind: SpaceKind) {
-	const seriesId = replicaOf(ws).project(projectId)?.seriesId;
-	if (!seriesId) return;
-	const from = placeOf({ kind: 'project', id: projectId }, kind);
-	const to = placeOf({ kind: 'series', id: seriesId }, kind);
-	await ensureSpace(ws, to);
-	await ensureSpace(ws, from);
-	await engine.mutate(ws, 'space', from.id, { moved_to_id: to.id }, { undoable: false });
 }

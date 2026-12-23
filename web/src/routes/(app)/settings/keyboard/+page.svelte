@@ -262,7 +262,7 @@
 	<p class="hint">
 		{#if keymap.characterKeys()}{keymap.characterKeys()} work anywhere a field is not being typed in.{/if}
 		Turn them off if keys get pressed by accident or speech input sets them off; keys with {mod}
-		or {keymap.apple ? 'Option' : 'Alt'}, and the keys on a focused section, keep working.
+		or {keymap.apple ? 'Option' : 'Alt'}, and the keys on a focused note, keep working.
 	</p>
 </section>
 

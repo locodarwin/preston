@@ -1,11 +1,11 @@
-// What changed between two texts of a scene, paragraph by paragraph and word
-// by word within one, for its history and for comparing drafts. A paragraph
+// What changed between two versions of a page, paragraph by paragraph and word
+// by word within one, for its history. A paragraph
 // that was split, joined, or rewritten in part is shown as one that changed
 // and not as one gone and another come. The same rows say which paragraphs a
 // restore replaces, so what is shown is what is put back.
 import type { Node as PNode } from '@tiptap/pm/model';
-import { count, countWords } from '../../manuscript/words';
-import { hunks } from '../../manuscript/ytext';
+import { count, countWords } from './words';
+import { hunks } from './ytext';
 import { wordDiff, type Change } from '../../wordDiff';
 
 /** Stands for the end of a paragraph inside a text that covers several. */

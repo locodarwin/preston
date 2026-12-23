@@ -1,8 +1,9 @@
 // What the commands that work anywhere do. The window's key handler and
-// the command palette both run them from here. Commands on a focused
-// section are run by the contents' own handler.
+// the command palette both run them from here. Commands on a note in the list
+// are run by the list's own handler.
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
+import { quickNote } from '../quickNote';
 import { canOrganize } from '../roles';
 import { session } from '../session.svelte';
 import { engine } from '../sync/engine.svelte';
@@ -14,10 +15,13 @@ import type { CommandId } from './commands';
 export const ACTIONS: Partial<Record<CommandId, () => unknown>> = {
 	palette: () => ui.open('palette'),
 	search: () => ui.open('palette'),
-	// A guest makes no projects.
+	'page.quick': quickNote,
+	// A guest makes no subnotebooks.
 	'project.new': () => (!session.library || canOrganize(session.library.role)) && ui.newProject(),
 	help: () => ui.open('help'),
 	'go.library': () => goto(resolve('/(app)')),
+	'go.unfiled': () => goto(resolve('/(app)/unfiled')),
+	'go.files': () => goto(resolve('/(app)/files')),
 	'go.archive': () => goto(resolve('/(app)/archive')),
 	'go.trash': () => goto(resolve('/(app)/trash')),
 	'go.help': () => goto(resolve('/(app)/help')),

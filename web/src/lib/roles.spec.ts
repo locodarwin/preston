@@ -6,7 +6,9 @@ import {
 	canPublishThemes,
 	canRemove,
 	canShare,
-	invitableRoles
+	invitableRoles,
+	isAtLeast,
+	roleInProject
 } from './roles';
 
 // Mirrors server/internal/authz/authz_test.go.
@@ -61,5 +63,36 @@ describe('roles', () => {
 		expect(canRemove('admin', 'guest')).toBe(true);
 		expect(canRemove('admin', 'admin')).toBe(false);
 		expect(canRemove('owner', 'owner')).toBe(true);
+	});
+});
+
+// Mirrors server/internal/authz/project_test.go.
+describe('roles in a project', () => {
+	const open = { ownerId: 'olive', private: false };
+	const hidden = { ownerId: 'olive', private: true };
+	const who = (
+		user: string,
+		library: 'owner' | 'admin' | 'member' | 'guest',
+		given: 'reader' | 'commenter' | 'editor' | 'owner' | null = null
+	) => ({ user, library, given });
+
+	it('come from the library in an open one, and the highest counts', () => {
+		expect(roleInProject(open, who('ada', 'member'))).toBe('editor');
+		expect(roleInProject(open, who('ada', 'admin'))).toBe('owner');
+		expect(roleInProject(open, who('ada', 'member', 'reader'))).toBe('editor');
+		expect(roleInProject(open, who('ada', 'guest'))).toBeNull();
+		expect(roleInProject(open, who('ada', 'guest', 'commenter'))).toBe('commenter');
+	});
+
+	it('are only what was given in a private one', () => {
+		expect(roleInProject(hidden, who('ada', 'owner'))).toBeNull();
+		expect(roleInProject(hidden, who('ada', 'member', 'reader'))).toBe('reader');
+		expect(roleInProject(hidden, who('olive', 'member'))).toBe('owner');
+	});
+
+	it('are in order', () => {
+		expect(isAtLeast('commenter', 'reader')).toBe(true);
+		expect(isAtLeast('commenter', 'editor')).toBe(false);
+		expect(isAtLeast(null, 'reader')).toBe(false);
 	});
 });

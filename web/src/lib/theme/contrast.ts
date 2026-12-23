@@ -123,12 +123,12 @@ export const PAIRS: readonly Pair[] = [
 			['page-heading-1', 'Headings 1'],
 			['page-heading-2', 'Headings 2'],
 			['page-heading-3', 'Smaller headings'],
-			['page-link', 'Links in pages'],
+			['page-link', 'Links in notes'],
 			['page-list-marker', 'List bullets and numbers'],
 			['page-quote-text', 'Quoted words']
 		] as const
 	).map(([fg, label]): Pair => ({ fg, bg: ['surface-0', 'panel-bg'], min: 'text', label })),
-	{ fg: 'page-code-text', bg: ['page-code-bg'], min: 'text', label: 'Code in pages' },
+	{ fg: 'page-code-text', bg: ['page-code-bg'], min: 'text', label: 'Code in notes' },
 	{
 		fg: 'diagram-text',
 		bg: ['diagram-node-bg', 'diagram-group-bg', 'diagram-note-bg', 'surface-0'],

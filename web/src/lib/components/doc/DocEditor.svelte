@@ -1,6 +1,5 @@
 <script lang="ts">
-	// A live document in the editor: a page's body or a section's text,
-	// a Yjs document that merges what everyone types (lib/sync/docs.ts),
+	// A live document in the editor: a page's body, a Yjs document that merges what everyone types (lib/sync/docs.ts),
 	// with the others who have it open shown by their faces and cursors.
 	// Text from before live documents shows as it is until the server has
 	// made its document, which arrives with the next sync. In the Markdown
@@ -15,20 +14,22 @@
 	import { linksIn, linkTarget } from '../../links';
 	import { session } from '../../session.svelte';
 	import type { CommentPins } from '../../docs/commentPins.svelte';
-	import type { DocPresence, DocTarget, LiveDoc } from '../../sync/docs';
-	import { editable, FRAGMENT } from '../../sync/liveBody';
+	import type { DocPresence, LiveDoc } from '../../sync/docs';
+	import { docKey, editable, FRAGMENT } from '../../sync/liveBody';
 	import { arriving } from '../../docs/arriving.svelte';
-	import { openBook } from '../../sync/openBooks.svelte';
+	import { openText } from '../../sync/openTexts';
 	import { engine } from '../../sync/engine.svelte';
 	import { resetsOf } from '../../sync/docResets.svelte';
 	import { PALETTE } from '../../theme/palette';
 	import Avatar from '../Avatar.svelte';
 	import type { MarkdownCopy } from '../../docs/markdownCopy';
 	import type { DocToolsApi, ToolbarParts } from '../../docs/toolbar';
+	import type { PageSpelling } from './spelling';
 
 	interface Props {
 		ws: string;
-		target: DocTarget;
+		/** The page it is the text of. */
+		pageId: string;
 		/** The document as Markdown, rendered by the server. */
 		markdown: string;
 		/** The editor's name for screen readers: "Page". */
@@ -46,13 +47,15 @@
 		pins?: CommentPins;
 		/** Whether the document is empty, once it has drawn. */
 		empty?: boolean;
-		/** A locked page: shown as it is, and the Markdown view read-only. */
+		/** Shown as it is, and the Markdown view read-only: a locked page, or one its reader may not change. */
 		locked?: boolean;
+		/** Whether a comment can be begun on its words; as `locked` has it, when left out. */
+		commentable?: boolean;
 	}
 
 	let {
 		ws,
-		target,
+		pageId,
 		markdown,
 		label,
 		placeholder,
@@ -63,7 +66,8 @@
 		pins,
 		// eslint-disable-next-line no-useless-assignment -- read by the page, through bind:empty
 		empty = $bindable(false),
-		locked = false
+		locked = false,
+		commentable = !locked
 	}: Props = $props();
 
 	/** Fills an empty document with Markdown, as an edit; false if it holds anything. */
@@ -80,7 +84,7 @@
 
 	// Whoever reads the rows, or asks the server about them, has what was typed saved
 	// first, and so does whoever closes the page.
-	$effect(() => openBook({ save: () => void flush() }));
+	$effect(() => openText({ save: () => void flush() }));
 
 	/** The document as it stands, as Markdown; null until it has drawn. */
 	export function currentMarkdown(): string | null {
@@ -130,14 +134,7 @@
 	}
 	const docFont = $derived(style.font ? stacks[style.font] : undefined);
 	const docSize = $derived(style.size ? String(pageScale[style.size] ?? 1) : undefined);
-	// By value: a parent that passes a new object for the same document
-	// must not rebuild the editor under someone typing in it.
-	const kind = $derived(target.kind);
-	const docId = $derived(target.id);
-	const rows = $derived.by(() => {
-		const r = engine.replica(ws);
-		return (kind === 'section' ? r?.sectionUpdates(docId) : r?.pageUpdates(docId)) ?? [];
-	});
+	const rows = $derived(engine.replica(ws)?.pageUpdates(pageId) ?? []);
 	// Whether the document can be drawn from its rows here (with its comment
 	// highlights), rather than from the Markdown as it is.
 	const drawable = $derived(editable(markdown, rows));
@@ -145,11 +142,12 @@
 	const live = $derived(!locked && drawable);
 	// Typing the server refused and the device took back: the document is
 	// built again from its rows.
-	const resets = $derived(resetsOf(`${kind}:${docId}`));
+	const resets = $derived(resetsOf(docKey(pageId)));
 	let element = $state<HTMLDivElement>();
 	let frame = $state<HTMLDivElement>();
 	let doc: LiveDoc | undefined;
 	let editor: Editor | undefined;
+	let spelling = $state.raw<PageSpelling>();
 	// The editor's tools (the formatting bar, the / menu, images), loaded
 	// with it; version follows the editor's state for them.
 	let shownEditor = $state.raw<Editor>();
@@ -182,7 +180,7 @@
 		here.filter((id) => id !== session.user?.id).map((id) => ({ id, ...session.personOf(ws, id) }))
 	);
 
-	/** What to say after a link to a section or page that no longer leads there. */
+	/** What to say after a link to a page that no longer leads there. */
 	function noteFor(href: string): string | null {
 		const t = linkTarget(href);
 		const r = engine.replica(ws);
@@ -193,21 +191,19 @@
 		return null;
 	}
 
-	/** Follows a link: a section or page in place, anything else in a new tab. */
+	/** Follows a link: a page in place, anything else in a new tab. */
 	function follow(href: string, text: string) {
 		const t = linkTarget(href);
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- an address made by pageHref or sectionHref
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- an address made by pageHref
 		if (t) void goto(href);
 		else openLink(href, text);
 	}
 
-	// The notes after links follow what they point at: when a linked page or
-	// section goes to the trash, they are drawn again.
+	// The notes after links follow what they point at: when a linked page goes to
+	// the trash, or out of sight, they are drawn again.
 	const notes = $derived(
 		linksIn(markdown)
-			.map(
-				(id) => `${id}:${noteFor(`/?section=${id}`) ?? ''}:${noteFor(`/pages?page=${id}`) ?? ''}`
-			)
+			.map((id) => `${id}:${noteFor(`/pages?page=${id}`) ?? ''}`)
 			.join()
 	);
 
@@ -242,7 +238,7 @@
 	}
 
 	// The editor loads only when a document opens, so it never weighs on
-	// the app's first load. One document per section or page: another builds
+	// the app's first load. One document per page: another builds
 	// another, and closing sends what was typed.
 	// A locked page is drawn from its rows too, so its comments' highlights
 	// show, but read-only: nothing typed, no tools, no cursors, and its
@@ -252,14 +248,15 @@
 		const readOnly = locked;
 		const startedAt = resets;
 		const el = element;
-		const t: DocTarget = { kind, id: docId };
-		// Read again when the editor goes, by this key, never through the
-		// target: what holds it may be closing, its section gone already.
-		const resetKey = `${t.kind}:${t.id}`;
+		const id = pageId;
+		// Read again when the editor goes, by this key, never through the prop:
+		// what holds it may be closing, its page gone already.
+		const resetKey = docKey(id);
 		let d: LiveDoc | undefined;
 		let presence: DocPresence | undefined;
 		let unwatch: ((refused?: boolean) => void) | undefined;
 		let made: Editor | undefined;
+		let checker: PageSpelling | undefined;
 		let destroyed = false;
 		Promise.all([
 			import('@tiptap/core'),
@@ -278,9 +275,10 @@
 			import('../../docs/imageInput'),
 			import('../../docs/undo'),
 			import('../../docs/markdownCopy'),
-			import('../../manuscript/readCursor'),
+			import('../../docs/readCursor'),
 			import('../../sync/lostInPages.svelte'),
-			page && !readOnly ? import('./DocToolbar.svelte') : null
+			page && !readOnly ? import('./DocToolbar.svelte') : null,
+			readOnly ? null : import('./spelling')
 		]).then(
 			([
 				{ Editor },
@@ -301,16 +299,21 @@
 				{ MarkdownCopy, placeIn },
 				{ FreshCursor },
 				{ watchPage },
-				toolbarModule
+				toolbarModule,
+				spellingModule
 			]) => {
 				if (destroyed) return;
 				stacks = FONT_STACKS;
 				pageScale = PAGE_SCALE;
-				d = doc = readOnly ? new LiveDoc(ws, t, async () => {}) : new LiveDoc(ws, t);
+				d = doc = readOnly ? new LiveDoc(ws, id, async () => {}) : new LiveDoc(ws, id);
 				d.sync(untrack(() => rows));
-				if (!readOnly && t.kind === 'page') unwatch = watchPage(ws, d);
+				if (!readOnly) unwatch = watchPage(ws, d);
 				if (!readOnly) presence = new DocPresence(ws, d);
 				const p = presence;
+				const undoManager = pageUndo(d.ydoc.getXmlFragment(FRAGMENT));
+				const speller = spellingModule && new spellingModule.PageSpelling(ws, id, undoManager);
+				checker = speller ?? undefined;
+				spelling = checker;
 				p?.awareness.on('change', () => (here = p.others()));
 				made = editor = new Editor({
 					element: el,
@@ -322,7 +325,7 @@
 								fold: foldView,
 								image: imageView,
 								codeBlock: codeBlockView,
-								drawingEmbed: drawingEmbedView(ws, kind === 'page' ? docId : null)
+								drawingEmbed: drawingEmbedView(ws, id)
 							}
 						}),
 						FoldReveal,
@@ -331,17 +334,18 @@
 							? [
 									DiagramEditing,
 									// Pasted and dropped images, and other sites', go to the page's files.
-									ImageInput.configure({ ws, pageId: kind === 'page' ? t.id : null })
+									ImageInput.configure({ ws, pageId: id })
 								]
 							: []),
 						LinkView.configure({ noteFor, follow }),
 						CommentMarks.configure({ pins: untrack(() => pins) ?? null }),
 						Markdown,
 						...(p ? [Placeholder.configure({ placeholder })] : []),
+						...(speller ? [speller.extension()] : []),
 						Collaboration.configure({
 							document: d.ydoc,
 							field: FRAGMENT,
-							yUndoOptions: { undoManager: pageUndo(d.ydoc.getXmlFragment(FRAGMENT)) }
+							yUndoOptions: { undoManager }
 						}),
 						...(p
 							? [
@@ -372,7 +376,16 @@
 									'aria-multiline': 'true',
 									class: 'doc-body'
 								},
-						handleKeyDown: (_view, e) => tools?.keydown(e) ?? false
+						handleKeyDown: (_view, e) =>
+							(tools?.keydown(e) || (made && speller?.keydown(made, e))) ?? false,
+						handleDOMEvents: {
+							contextmenu: (_view, e) => {
+								if (!made || !speller?.contextmenu(made, e)) return false;
+								e.preventDefault();
+								e.stopPropagation();
+								return true;
+							}
+						}
 					},
 					onTransaction: ({ editor: ed, transaction }) => {
 						version++;
@@ -409,7 +422,7 @@
 				const held = untrack(() => pins);
 				if (held) {
 					// A locked page takes no comments: none is begun on its words.
-					if (!readOnly)
+					if (untrack(() => commentable))
 						held.begin = () => {
 							const pin = pinSelection(ed.state);
 							if (!pin) return false;
@@ -441,6 +454,8 @@
 			if (shownEditor === made) shownEditor = undefined;
 			focused = false;
 			made?.destroy();
+			checker?.close();
+			if (spelling === checker) spelling = undefined;
 			presence?.close();
 			here = [];
 			if (doc === d) doc = undefined;
@@ -470,6 +485,10 @@
 			if (ed && !ed.isDestroyed) ed.view.dispatch(ed.state.tr.setMeta('linkNotes', true));
 		});
 	});
+
+	// The language and the words that count follow the page to another project, and
+	// what is added on other devices.
+	$effect(() => spelling?.follow());
 
 	// Rows from other devices, and the server's merges of them.
 	$effect(() => {
@@ -505,7 +524,7 @@
 							fold: views.foldView,
 							image: views.imageView,
 							codeBlock: views.codeBlockView,
-							drawingEmbed: views.drawingEmbedView(ws, kind === 'page' ? docId : null)
+							drawingEmbed: views.drawingEmbedView(ws, pageId)
 						}
 					}),
 					LinkView.configure({ noteFor, follow }),
@@ -551,7 +570,7 @@
 				take: (write: () => void) => void;
 		  }
 		| undefined;
-	const waiting = $derived(source && !locked && arriving(docId) > 0);
+	const waiting = $derived(source && !locked && arriving(pageId) > 0);
 	// Without the blank lines the editor's empty last paragraph leaves.
 	const trimmed = (md: string) => md.replace(/\n+$/, '');
 
@@ -631,7 +650,7 @@
 		<Tools
 			bind:this={tools}
 			{ws}
-			{target}
+			{pageId}
 			editor={shownEditor}
 			{version}
 			{focused}
@@ -775,7 +794,7 @@
 		line-height: var(--leading-page);
 	}
 	/* No box around a page while it is written in: the cursor says where the
-	   typing goes, as it does in the manuscript. */
+	   typing goes. */
 	.doc.paper :global(.doc-body:is(:focus, :focus-visible)) {
 		outline: none;
 		box-shadow: none;
@@ -802,7 +821,7 @@
 		color: var(--text-muted);
 		pointer-events: none;
 	}
-	/* What a link to a section or page points at, when it is in the trash. */
+	/* What a link to a page points at, when it is in the trash. */
 	.doc :global(.link-note) {
 		margin-left: 0.3em;
 		padding: 0 0.4em;

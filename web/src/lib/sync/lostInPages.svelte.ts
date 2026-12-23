@@ -1,13 +1,11 @@
 // Finds the words of this device's that lost their place on a page: someone
 // else deleted the line they were in, or put the page in the trash, without
-// having seen them. The manuscript does the same for its sections
-// (bookSource.svelte.ts). A page open in an editor says so itself as the rows
+// having seen them. A page open in an editor says so itself as the rows
 // come in (LiveDoc); any other that was typed on here is held against the note
-// made of it then (book/written.ts), for as long as pages are on the screen.
+// made of it then (written.ts), for as long as pages are on the screen.
 /* eslint-disable svelte/prefer-svelte-reactivity -- plain on purpose: nothing here is drawn */
 import { untrack } from 'svelte';
 import * as Y from 'yjs';
-import type { Dropped } from '../manuscript/lost';
 import { loseWords, type LostWords } from '../recovered/lose';
 import {
 	forgetWritten,
@@ -17,11 +15,12 @@ import {
 	lostSince,
 	noteOf,
 	wordsUnheard
-} from './book/written';
+} from './written';
 import { local, type Written } from './db';
 import { docRows, putIn, type DocRow } from './docRows';
 import type { LiveDoc } from './docs';
 import { engine } from './engine.svelte';
+import type { Dropped } from './lost';
 
 /** How long after the last typing a page is noted as last seen here. */
 const NOTE_AFTER = 3000;
@@ -29,7 +28,7 @@ const NOTE_AFTER = 3000;
 const HEARD_AFTER = 5000;
 
 const lose = (ws: string, id: string, dropped: Dropped[], why: LostWords['why']) =>
-	loseWords(...dropped.map(({ key, text }) => ({ ws, kind: 'page' as const, id, key, text, why })));
+	loseWords(...dropped.map(({ key, text }) => ({ ws, page: id, key, text, why })));
 
 /** One library's pages. */
 class PagesIn {
@@ -59,15 +58,12 @@ class PagesIn {
 
 	async #read() {
 		try {
-			const replica = engine.replica(this.ws);
 			// Typed before a reload and not sent yet: nobody else has had it.
 			for (const { ws, op } of await engine.unsent())
 				if (ws === this.ws && op.entity === 'page_update')
 					this.sent(String(op.fields.page_id), op.id);
-			for (const note of await local.written.where('ws').equals(this.ws).toArray()) {
-				// The manuscript's are in the same place.
-				if (!replica?.get('section', note.section)) this.notes.set(note.section, note);
-			}
+			for (const note of await local.written.where('ws').equals(this.ws).toArray())
+				this.notes.set(note.page, note);
 		} catch (err) {
 			console.warn('Preston: notes of what was written here could not be read:', err);
 		}
@@ -104,8 +100,9 @@ class PagesIn {
 		lose(this.ws, page, dropped, 'text-removed');
 	}
 
-	/** Notes a page that is open as it is now. */
+	/** Notes a page that is open as it is now, unless it is no longer here. */
 	note(doc: LiveDoc) {
+		if (engine.replica(this.ws)?.gone.has(doc.id)) return;
 		this.#keep(noteOf(this.ws, doc, this.notes.get(doc.id)));
 	}
 	/** Notes that these Yjs clients typed on a page here that has closed since. */
@@ -113,7 +110,7 @@ class PagesIn {
 		this.check(page);
 		const before = this.notes.get(page);
 		const all = [...new Set([...(before?.clients ?? []), ...clients])];
-		const blank = { ws: this.ws, section: page, state: new Uint8Array(), rows: [] };
+		const blank = { ws: this.ws, page, state: new Uint8Array(), rows: [] };
 		this.notes.set(page, { ...(before ?? blank), clients: all, at: Date.now() });
 		this.noteRows(page);
 	}
@@ -130,7 +127,7 @@ class PagesIn {
 		this.#keep({ ...note, at: before.at });
 	}
 	#keep(note: Written) {
-		this.notes.set(note.section, note);
+		this.notes.set(note.page, note);
 		void keepWritten([note]);
 	}
 
@@ -139,20 +136,23 @@ class PagesIn {
 		const replica = engine.replica(this.ws);
 		if (!replica) return;
 		for (const [page, note] of [...this.notes]) {
-			if (this.open.has(page) || replica.get('section', page)) continue;
-			this.check(page);
-			if (!isOld(note)) continue;
+			if (this.open.has(page)) continue;
+			// Moved out of sight, or deleted for good: the engine kept what was not sent.
+			const away = engine.hasCopy(this.ws) && !replica.get('page', page);
+			if (!away) this.check(page);
+			if (!away && !isOld(note)) continue;
 			this.notes.delete(page);
 			void forgetWritten(this.ws, [page]);
 		}
 		for (const [page, ours] of this.unheard) {
 			const row = replica.get('page', page);
+			if (!row && engine.hasCopy(this.ws)) this.unheard.delete(page);
 			if (!row?.values.deleted_at) this.#trashed.delete(page);
 			else if (!this.#trashed.has(page)) {
 				this.#trashed.add(page);
 				// By this device: whoever did it saw what was there.
 				if (row.clocks.deleted_at?.endsWith(`-${replica.clock.node}`)) continue;
-				lose(this.ws, page, wordsUnheard(this.#rows(page), ours), 'section-removed');
+				lose(this.ws, page, wordsUnheard(this.#rows(page), ours), 'page-removed');
 			}
 		}
 	}

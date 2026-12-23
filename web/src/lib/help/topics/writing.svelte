@@ -36,12 +36,12 @@
 </p>
 <p>
 	Comments are written in the same editor with a smaller bar: no font, size or highlight. See
-	<HelpLink topic="compendium" section="comments">Comments on a page</HelpLink>.
+	<HelpLink topic="notes" section="comments">Comments on a note</HelpLink>.
 </p>
 
-<h2 id="toolbar" tabindex="-1">The toolbar in a page</h2>
+<h2 id="toolbar" tabindex="-1">The toolbar in a note</h2>
 <p>
-	A page has a toolbar at the top, beside the page's path. It sets the line's style (text or a
+	A note has a toolbar at the top, beside the note's path. It sets the line's style (text or a
 	heading), makes words bold, italic, struck through, code or a link, and starts lists, checklists
 	and quotes. It also puts in a table, a code block, a divider, an image or SVG file, a diagram or a
 	drawing. Insert holds everything the <code>/</code> menu has.
@@ -53,7 +53,7 @@
 	without, the address goes in as one.
 </p>
 <p>
-	When the bar is short of room, the page's path shortens first, and the pages between the top and
+	When the bar is short of room, the note's path shortens first, and the notes between the top and
 	this one go under "…". Then the toolbar puts its rarer buttons away: tables, images, diagrams and
 	drawings are still in Insert, and lists and the other marks go under More formatting.
 </p>
@@ -66,8 +66,8 @@
 	/>
 </p>
 <p>
-	On a phone the toolbar sits above the keyboard while you write in a page; swipe it sideways for
-	the rest, Undo included. To hide it, clear Show the formatting toolbar in the page's More menu.
+	On a phone the toolbar sits above the keyboard while you write in a note; swipe it sideways for
+	the rest, Undo included. To hide it, clear Show the formatting toolbar in the note's More menu.
 	The choice follows you to every device.
 </p>
 
@@ -98,7 +98,7 @@
 </p>
 <p>
 	A foldable section is a title with anything under it. The arrow beside the title opens and closes
-	it for you alone: nobody else's page changes. Whoever writes it chooses how it starts, with Starts
+	it for you alone: nobody else's note changes. Whoever writes it chooses how it starts, with Starts
 	open in the bar over words selected in its title<Keys
 		id="doc.toolbar"
 		lead=" (or "
@@ -116,7 +116,7 @@
 </p>
 <p>
 	A diagram is drawn from text in Mermaid's language, described at mermaid.js.org. While the cursor
-	is in a diagram, its text shows under the drawing, or beside it on a wide page, and the drawing
+	is in a diagram, its text shows under the drawing, or beside it in a wide note, and the drawing
 	changes as you type. If the text has a mistake, the last drawing stays, dimmed, with the mistake
 	and its line under the text. Escape leaves the text, and Edit on the diagram goes back to it.
 </p>
@@ -130,7 +130,7 @@
 </p>
 <p>
 	A diagram is kept as a code block in the language <code>mermaid</code>, which GitHub, Obsidian and
-	Notion draw too. People can change one together, and a page's history shows what changed in its
+	Notion draw too. People can change one together, and a note's history shows what changed in its
 	text. Diagrams are drawn on your device, so they work offline: the common kinds always, and the
 	others once one has been drawn while connected.
 </p>
@@ -138,12 +138,12 @@
 <h2 id="drawings" tabindex="-1">Drawings</h2>
 <p>
 	Choose Drawing from the <code>/</code> menu, then how it starts: blank, a flowchart, an org chart or
-	an architecture. The drawing opens full screen to draw in, and Done puts it back in the page. Edit,
+	an architecture. The drawing opens full screen to draw in, and Done puts it back in the note. Edit,
 	on the drawing, opens it again.
 </p>
 <p>
 	The tools along the top draw boxes, ellipses, diamonds, cylinders, text, sticky notes, arrows,
-	lines and pen strokes, and place a picture from the page's files. Click to put a shape down at its
+	lines and pen strokes, and place a picture from the note's files. Click to put a shape down at its
 	usual size, or drag to size it. Double-click a shape to write in it; it grows taller for its
 	words.
 </p>
@@ -167,19 +167,19 @@
 	made in the drawing.
 </p>
 <p>
-	Everyone who can edit the page can change a drawing at the same time, and changes to different
-	shapes all count. Anyone who can read the page can open it full screen. In the page a drawing
+	Everyone who can edit the note can change a drawing at the same time, and changes to different
+	shapes all count. Anyone who can read the note can open it full screen. In the note a drawing
 	takes your theme's colors, and Drawing size in the formatting bar makes it narrower.
 </p>
 <p>
-	The page also keeps a picture of the drawing, made when you choose Done, so exports and other
-	Markdown apps show it as an image.
+	The note also keeps a picture of the drawing, made when you choose Done, so other Markdown apps
+	show it as an image.
 </p>
 
 <h2 id="images" tabindex="-1">Images</h2>
 <p>
-	Choose Image from the <code>/</code> menu to open Insert an image. This page shows the images already
-	on it to pick from, and Upload an image adds a new one. You can also drop image files from your computer
+	Choose Image from the <code>/</code> menu to open Insert an image. This note shows the images already
+	in it to pick from, and Upload an image adds a new one. You can also drop image files from your computer
 	on that window, several at once if you like, and they go in in the order you picked them. Images can
 	be PNG, JPEG, GIF, WebP or SVG, up to 25 MB, and adding one needs a connection.
 </p>
@@ -195,9 +195,9 @@
 </p>
 <p>
 	Preston never shows a picture straight from another site, since that would tell the site who reads
-	the page and when. Put an address in From a link, paste an image's address, or write
+	the note and when. Put an address in From a link, paste an image's address, or write
 	<code>![](https://...)</code> in the Markdown view, and Preston fetches the image once and keeps a copy
-	on the page. If it can't, the address stays a link and Preston says why. A picture from another site
+	in the note. If it can't, the address stays a link and Preston says why. A picture from another site
 	that is already in the text shows as a link with its words.
 </p>
 <p>
@@ -223,48 +223,48 @@
 	/><Keys id="doc.image-shrink" lead=" and " trail=" 5 points smaller" otherwise="" />.
 </p>
 <p>
-	A size is a share of the width the image sits in, a column or the page, so an image fits a phone
+	A size is a share of the width the image sits in, a column or the note, so an image fits a phone
 	too. On a narrow screen an image On the left or On the right goes in the middle, with the text
 	under it. One with no place chosen stays at the left.
 </p>
 <p>
-	In a comment, paste or drop a picture, or paste an image's address, and it goes on the page's
+	In a comment, paste or drop a picture, or paste an image's address, and it goes in the note's
 	files and into the comment. A comment's bar sizes an image too. A comment shows only pictures of
-	its own page; any other stays as words.
+	its own note; any other stays as words.
 </p>
 
-<h2 id="type" tabindex="-1">A page's font and size</h2>
+<h2 id="type" tabindex="-1">A note's font and size</h2>
 <p>
-	A page shows in your theme's page font and size, which the theme editor's Pages group sets. The
-	same group colors headings, links, code, quotes and tables, in pages. To give one page a font and
-	size for everyone who reads it, choose Font and size from the page's menu. Words picked out with
-	the bar keep their own.
+	A note shows in your theme's font and size for notes, which the theme editor's Pages group sets.
+	The same group colors headings, links, code, quotes and tables, in notes. To give one note a font
+	and size for everyone who reads it, choose Font and size from the note's menu. Words picked out
+	with the bar keep their own.
 </p>
 
-<h2 id="links" tabindex="-1">Links to pages and sections</h2>
+<h2 id="links" tabindex="-1">Links to notes</h2>
 <p>
-	Type <code>[[</code> anywhere in the text for a menu of pages and sections to link to, narrowed as you
-	type their name. Its last choice makes a new page with the name typed, under the page you are on, and
-	links to it.
+	Type <code>[[</code> anywhere in the text for a menu of notes to link to, narrowed as you type their
+	name. Its last choice makes a new note with the name typed, under the note you are in, and links to
+	it.
 </p>
 <p>
-	A link to something in the trash says so. When a page or section is renamed, links that showed its
-	old name show the new one. If a guest can read the link but not what it leads to, the link keeps
-	its old name.
+	A link to something in the trash says so. When a note is renamed, links that showed its old name
+	show the new one. If someone can read the link but not what it leads to, the link keeps its old
+	name.
 </p>
-<p>A page ends with what links to it, under Linked from.</p>
+<p>A note ends with what links to it, under Linked from.</p>
 
 <h2 id="markdown" tabindex="-1">Markdown</h2>
 <Tip>Everything is kept as Markdown, which is what the API gets.</Tip>
 <p>
-	Markdown, above a page, shows the text as Markdown to read or edit; press it again to go back to
+	Markdown, above a note, shows the text as Markdown to read or edit; press it again to go back to
 	the formatted text. Boxes are written the way GitHub writes them, starting with a line such as
 	<code>&gt; [!NOTE]</code>.
 </p>
 <p>
 	What Markdown has no way to say is written so that other Markdown apps still show the words. A
 	foldable section is <code>&lt;details&gt;</code>, as the web writes one. Highlights, fonts and
-	sizes are a little HTML around the words. Columns, an image's size and place and the page's font
+	sizes are a little HTML around the words. Columns, an image's size and place and the note's font
 	are short notes such as <code>&lt;!-- preston:columns --&gt;</code>, which other apps leave out,
 	so there the columns are one under another.
 </p>

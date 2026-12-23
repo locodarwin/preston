@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Library Files' folders: the library's own, then Projects with a
+	// Notebook Files' folders: the library's own, then Projects with a
 	// folder per project and theirs. A folder opens its list; its arrow shows
 	// or hides the folders inside. Under it, the room used, where a limit is
 	// set. Guests see Projects alone, with the projects shared with them.
@@ -54,7 +54,7 @@
 	const projectsNode = (depth: number): Node => ({
 		key: 'projects',
 		param: 'projects',
-		name: 'Writing projects',
+		name: 'Subnotebooks',
 		project: true,
 		depth,
 		children: () =>
@@ -75,7 +75,7 @@
 			{
 				key: 'top',
 				param: null,
-				name: 'Library Files',
+				name: 'Notebook Files',
 				project: false,
 				depth: 0,
 				children: () => [...folderNodes(null, null, 1), projectsNode(1)]

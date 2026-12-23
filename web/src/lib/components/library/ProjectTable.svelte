@@ -1,90 +1,83 @@
 <script lang="ts">
-	// Projects as a list: title, type, status, length, and when each was last
-	// edited. On a phone each row stacks, without the column headings.
+	// Projects as a list, in the library's order, each with how many pages it
+	// has. Alt+Up and Alt+Down move the focused one.
+	import Notebook from '@lucide/svelte/icons/notebook';
+	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { TYPE_NAMES } from '../../book/names';
-	import { wordsLabel } from '../../book/words';
+	import { announce } from '../../announce.svelte';
 	import { menu, projectActions } from '../../contextMenu.svelte';
+	import { projectColor } from '../../projectColor';
 	import type { Project } from '../../sync/entities';
-	import { relative } from '../../time';
-	import { TYPE_ICONS } from '../../book/icons';
-	import StatusChip from './StatusChip.svelte';
+	import LockChip from '../LockChip.svelte';
 
 	interface Props {
 		ws: string;
 		projects: Project[];
 		label: string;
-		wordsIn: (projectId: string) => number;
-		editedAt: (projectId: string) => string;
-		/** The series each is in, for a list of them all. */
-		seriesOf?: (project: Project) => string;
+		countIn: (projectId: string) => number;
+		/** Moves one by a place, for those who may. */
+		onmove?: (id: string, by: -1 | 1) => Promise<unknown>;
 	}
 
-	let { ws, projects, label, wordsIn, editedAt, seriesOf }: Props = $props();
+	let { ws, projects, label, countIn, onmove }: Props = $props();
+	let list = $state<HTMLElement>();
+
+	async function keys(e: KeyboardEvent, p: Project, at: number) {
+		if (!onmove || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+		e.preventDefault();
+		const by = e.key === 'ArrowUp' ? -1 : 1;
+		const to = at + by;
+		if (to < 0 || to >= projects.length) return;
+		announce(`Moved ${p.name} to ${to + 1} of ${projects.length}`);
+		await onmove(p.id, by);
+		await tick();
+		list?.querySelector<HTMLElement>(`[data-project="${CSS.escape(p.id)}"] a`)?.focus();
+	}
+	const count = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'note' : 'notes'}`;
 </script>
 
-<table aria-label={label}>
-	<thead>
-		<tr>
-			<th scope="col">Title</th>
-			{#if seriesOf}<th scope="col">Series</th>{/if}
-			<th scope="col">Type</th>
-			<th scope="col">Status</th>
-			<th scope="col">Length</th>
-			<th scope="col">Edited</th>
-		</tr>
-	</thead>
-	<tbody>
-		{#each projects as p (p.id)}
-			{@const Icon = TYPE_ICONS[p.type]}
-			<tr use:menu={projectActions(ws, p.id)} data-project={p.id}>
-				<th scope="row">
-					<a href={resolve('/(app)/projects/[id]', { id: p.id })}
-						><Icon size={16} /><span>{p.name}</span></a
-					>
-				</th>
-				{#if seriesOf}<td class="series">{seriesOf(p)}</td>{/if}
-				<td>{TYPE_NAMES[p.type]}</td>
-				<td class="chip"><StatusChip status={p.status} /></td>
-				<td class="tabular">{wordsLabel(wordsIn(p.id))}</td>
-				<td class="edited">{relative(editedAt(p.id))}</td>
-			</tr>
-		{/each}
-	</tbody>
-</table>
+<ul aria-label={label} bind:this={list}>
+	{#each projects as p, at (p.id)}
+		<li use:menu={projectActions(ws, p.id)} data-project={p.id}>
+			<a
+				href={resolve('/(app)/projects/[id]', { id: p.id })}
+				aria-keyshortcuts={onmove ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+				onkeydown={(e) => void keys(e, p, at)}
+				><Notebook size={18} color={`var(--palette-${projectColor(p.color)})`} /><span class="name"
+					>{p.name}{#if p.description}<span class="about">{p.description}</span>{/if}</span
+				></a
+			>
+			{#if p.private}<LockChip label="Private" />{/if}
+			<span class="count tabular">{count(countIn(p.id))}</span>
+		</li>
+	{/each}
+</ul>
 
 <style>
-	table {
-		width: 100%;
-		border-collapse: collapse;
+	ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
-	th,
-	td {
-		height: calc(44px * var(--control-scale));
-		padding: 0 var(--space-3);
-		border-bottom: var(--border-width) solid var(--row-divider);
-		text-align: left;
-	}
-	thead th {
-		height: calc(36px * var(--control-scale));
-		color: var(--text-secondary);
-		font-size: var(--text-sm);
-		font-weight: 550;
-	}
-	tbody tr {
+	li {
 		position: relative;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: max(var(--tap-min), calc(48px * var(--control-scale)));
+		padding: var(--space-2) var(--space-3);
+		border-bottom: var(--border-width) solid var(--row-divider);
 	}
-	tbody tr:hover {
+	li:hover {
 		background: var(--row-hover-bg);
 	}
-	tbody th {
-		font-weight: 600;
-	}
 	a {
-		display: inline-flex;
+		display: flex;
+		flex: 1;
 		align-items: center;
-		gap: var(--space-2);
-		overflow-wrap: anywhere;
+		gap: var(--space-3);
+		min-width: 0;
+		font-weight: 600;
 	}
 	/* The whole row opens the project; the link is what has focus. */
 	a::after {
@@ -101,43 +94,23 @@
 	}
 	a > :global(svg) {
 		flex: none;
-		color: var(--text-muted);
 	}
-	td {
+	.name {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.about {
+		display: block;
+		overflow: hidden;
 		color: var(--text-secondary);
 		font-size: var(--text-sm);
+		font-weight: 400;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
-	@media (max-width: 720px) {
-		thead {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-		}
-		table,
-		tbody {
-			display: block;
-		}
-		tr {
-			display: flex;
-			flex-wrap: wrap;
-			align-items: center;
-			gap: var(--space-1) var(--space-3);
-			padding: var(--space-3) 0;
-			border-bottom: var(--border-width) solid var(--row-divider);
-		}
-		tbody th {
-			flex: 1 0 100%;
-		}
-		th,
-		td {
-			height: auto;
-			padding: 0;
-			border: none;
-		}
-		.series:empty {
-			display: none;
-		}
+	.count {
+		flex: none;
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
 	}
 </style>

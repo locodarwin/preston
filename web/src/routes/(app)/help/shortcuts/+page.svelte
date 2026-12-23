@@ -23,7 +23,7 @@
 			);
 	});
 
-	// A link to one scope's table (#keys-section) gives it focus there.
+	// A link to one scope's table (#keys-page) gives it focus there.
 	afterNavigate(({ to }) => {
 		const id = to?.url.hash.slice(1);
 		const table = id ? document.getElementById(id) : null;
@@ -89,7 +89,7 @@
 			</li>
 			<li>{@render defaults('help', 1)} for this list: Slack and Google Docs.</li>
 			<li>{@render defaults('palette')} for the command palette: Linear and Slack.</li>
-			<li>{@render defaults('section.rename')} to rename: Windows and most file managers.</li>
+			<li>{@render defaults('page.rename')} to rename: Windows and most file managers.</li>
 		</ul>
 	</section>
 </div>

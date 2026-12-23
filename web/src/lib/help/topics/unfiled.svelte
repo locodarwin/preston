@@ -1,0 +1,55 @@
+<script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
+	import Keys from '../../components/help/Keys.svelte';
+	import Tip from '../../components/help/Tip.svelte';
+</script>
+
+<h2 id="quick" tabindex="-1">Writing something down</h2>
+<p>
+	Choose Quick note at the top of the left pane<Keys id="page.quick" lead=", or press " />. A new
+	note opens in Unfiled, ready to type in. Give it a title or don't: a note without one goes by its
+	first line. This works offline too.
+</p>
+
+<h2 id="what" tabindex="-1">What Unfiled is</h2>
+<p>
+	Unfiled holds your notes that aren't in a subnotebook, newest first. The number beside it in the
+	left pane says how many there are<Keys id="go.unfiled" lead=", and " trail=" opens it" />. A note
+	can stay there as long as you like.
+</p>
+
+<h2 id="filing" tabindex="-1">Filing a note</h2>
+<p>
+	Choose Move to in the note's menu and pick a subnotebook, or a note to put it under<Keys
+		id="page.move"
+		lead=". With the note focused in the list, "
+		trail=" does the same"
+	/>. Its comments, pictures, drawings and history go with it, and links to it still open it. The
+	message that follows has Undo.
+</p>
+
+<h2 id="private" tabindex="-1">Only you see it</h2>
+<p>
+	Your Unfiled is only yours, in a shared notebook too. Everyone in the notebook has their own, and
+	nobody sees anyone else's, not even its owners and admins.
+</p>
+<p>
+	Moving a note to a subnotebook shows it to everyone who can see that subnotebook. Whoever can see
+	a note's history can also see what it said before you filed it. If there is something in it they
+	shouldn't read, copy the rest into a new note instead.
+</p>
+<p>
+	Moving a note from a shared subnotebook to your Unfiled takes it away from everyone else, so
+	Preston asks first. If someone was writing in it offline, their words are kept in their
+	<HelpLink topic="offline-and-sync" section="recovered">Recovered text</HelpLink>.
+</p>
+
+<h2 id="leaving" tabindex="-1">If you leave</h2>
+<p>
+	When you leave a shared notebook, or are taken out of it, your Unfiled there moves to My Notebook.
+</p>
+<p>
+	Deleting your account deletes your unfiled notes in every notebook, and Settings, Profile says how
+	many there are before you do. Move the ones others need to a subnotebook first.
+</p>
+<Tip>Unfiled is a good place to start. File a note once you know where it belongs.</Tip>

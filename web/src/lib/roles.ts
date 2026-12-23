@@ -11,8 +11,8 @@ export const canInvite = (r: Role) => rank[r] >= rank.admin;
 /** Publishing, suggesting and unpublishing the library's themes. */
 export const canPublishThemes = (r: Role) => rank[r] >= rank.admin;
 /**
- * Making projects and series, and archiving, moving and deleting them. A guest
- * works on what is in the projects shared with them.
+ * Making projects, ordering them, and changing the templates. A guest works on
+ * what is in the projects shared with them.
  */
 export const canOrganize = (r: Role) => rank[r] >= rank.member;
 /** Deleting a comment someone else wrote. */
@@ -38,4 +38,33 @@ export function assignableRoles(actor: Role, from: Role): Role[] {
 export function canRemove(actor: Role, target: Role): boolean {
 	if (actor === 'owner') return true;
 	return actor === 'admin' && rank[target] < rank.admin;
+}
+
+/** What someone is in a project, the least first. */
+export const PROJECT_ROLES = ['reader', 'commenter', 'editor', 'owner'] as const;
+export type ProjectRole = (typeof PROJECT_ROLES)[number];
+
+/** Whether a role is at least another. Nobody is anything where they have none. */
+export const isAtLeast = (role: ProjectRole | null, least: ProjectRole): boolean =>
+	!!role && PROJECT_ROLES.indexOf(role) >= PROJECT_ROLES.indexOf(least);
+
+/**
+ * What someone is in a project (internal/authz/project.go): its owner; what
+ * they were given in it themselves; and, unless it is private, what they are in
+ * its library: a member edits, and an owner or admin has the owner's say. The
+ * highest of those counts.
+ */
+export function roleInProject(
+	project: { ownerId: string | null; private: boolean },
+	who: { user: string | null; given: ProjectRole | null; library: Role | null }
+): ProjectRole | null {
+	if (who.user && project.ownerId === who.user) return 'owner';
+	const through: ProjectRole | null =
+		project.private || !who.library || who.library === 'guest'
+			? null
+			: who.library === 'member'
+				? 'editor'
+				: 'owner';
+	if (!who.given || !through) return who.given ?? through;
+	return isAtLeast(who.given, through) ? who.given : through;
 }

@@ -36,8 +36,8 @@
 >
 	<h2 id="share-title">Share {projectName}</h2>
 	<p class="hint">
-		Members see every project already. Guests see only the projects given to them here, and their
-		devices pick the change up at once.
+		Members see every subnotebook already. Guests see and change only the ones given to them here,
+		and their devices pick the change up at once.
 	</p>
 	{#if guests === null}
 		<p class="hint">Loading…</p>
@@ -64,13 +64,13 @@
 		</ul>
 	{:else}
 		<p class="hint">
-			This library has no guests yet. Invite someone as a guest in
+			This notebook has no guests yet. Invite someone as a guest in
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved -->
 			<a
 				class="link"
 				href={resolve('/(app)/settings/w/[ws]/people', { ws: session.library?.id ?? '' })}
 				onclick={() => (open = false)}>Settings, People</a
-			><!-- eslint-enable svelte/no-navigation-without-resolve -->, then give them this project
+			><!-- eslint-enable svelte/no-navigation-without-resolve -->, then give them this subnotebook
 			here.
 		</p>
 	{/if}

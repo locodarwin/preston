@@ -1,18 +1,17 @@
-// A version or a draft keeps a scene's text as Markdown. Here it is read as
-// the editor's own blocks, so that it can be set beside the text as it is now
-// and put back into it.
+// A version keeps a page's text as Markdown. Here it is read as the editor's own
+// blocks, so that it can be set beside the text as it is now and put back into
+// it.
 import { getSchema, type JSONContent } from '@tiptap/core';
 import type { Node as PNode, Schema } from '@tiptap/pm/model';
 import { ApiError } from '../../api/client';
-import { bookExtensions } from '../../manuscript/schema';
-import { readMarkdown } from '../exchange/markdownBody';
-import { compare } from './compare';
+import { docExtensions } from '../../docs/extensions';
+import { readMarkdown } from '../../docs/markdownBody';
 
 let own: Schema | undefined;
-/** What a book's text may hold, for reading a draft with no editor open. */
-export const bookSchema = (): Schema => (own ??= getSchema(bookExtensions()));
+/** What a page's text may hold, for reading a version with no editor open. */
+export const pageSchema = (): Schema => (own ??= getSchema(docExtensions()));
 
-/** The words of something the manuscript has no block for, each line as a paragraph. */
+/** The words of something the editor has no block for, each line as a paragraph. */
 function asWords(json: JSONContent, schema: Schema): PNode[] {
 	const lines: string[] = [];
 	const read = (n: JSONContent): string => {
@@ -29,8 +28,8 @@ function asWords(json: JSONContent, schema: Schema): PNode[] {
 	return lines.map((l) => schema.nodes.paragraph.create(null, l ? schema.text(l) : null));
 }
 
-/** A text's blocks. What the manuscript cannot hold comes as its words. */
-export function blocksOfText(markdown: string, schema: Schema = bookSchema()): PNode[] {
+/** A text's blocks. What the editor cannot hold comes as its words. */
+export function blocksOfText(markdown: string, schema: Schema = pageSchema()): PNode[] {
 	if (!markdown.trim()) return [];
 	return (readMarkdown(markdown).content ?? []).flatMap((json) => {
 		try {
@@ -97,16 +96,9 @@ function nodesIn(block: PNode): PNode[] {
 export const LOSES_WORDS =
 	'Nothing was changed, because some words of this text would be lost. Copy what you need from it instead.';
 
-/** A text's blocks to put in a scene. It throws where they would lack any of its words. */
-export function blocksToPut(markdown: string, schema: Schema = bookSchema()): PNode[] {
+/** A text's blocks to put in a page. It throws where they would lack any of its words. */
+export function blocksToPut(markdown: string, schema: Schema = pageSchema()): PNode[] {
 	const blocks = blocksOfText(markdown, schema);
 	if (readsWhole(markdown, blocks)) return blocks;
 	throw new ApiError('unreadable', LOSES_WORDS, 0);
-}
-
-/** How many words went and came between two texts, as their comparison on the screen counts them. */
-export function wordsBetween(before: string, after: string): { added: number; removed: number } {
-	if (before === after) return { added: 0, removed: 0 };
-	const { added, removed } = compare(blocksOfText(before), blocksOfText(after));
-	return { added, removed };
 }

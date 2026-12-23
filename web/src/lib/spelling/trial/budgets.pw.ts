@@ -1,4 +1,4 @@
-// What spelling costs in a book of 200,000 words on a processor ten times
+// What spelling costs in a text of 200,000 words on a processor ten times
 // slower: the time from a key press until the page is drawn, with checking on
 // and off, and what the dictionary takes to load and to keep.
 import { readFileSync, statSync } from 'node:fs';
@@ -22,7 +22,7 @@ async function slow(page: Page, rate: number) {
 	await tools.send('Emulation.setCPUThrottlingRate', { rate });
 }
 
-/** Types into the middle of the book, with the pauses a person makes. */
+/** Types into the middle of the text, with the pauses a person makes. */
 async function type(page: Page, words = Infinity) {
 	await page.evaluate(() => {
 		const { view } = window.trial;
@@ -149,7 +149,7 @@ test('typing with checking on and off by turns, in one page', async ({ page }) =
 	expect(on.median - off.median).toBeLessThan(10);
 });
 
-test('typing while the whole book is being checked for the first time', async ({ page }) => {
+test('typing while the whole text is being checked for the first time', async ({ page }) => {
 	await page.goto(`/?words=${WORDS}&spelling=on`);
 	await page.waitForFunction(() => !!window.trial);
 	await slow(page, 10);

@@ -14,14 +14,11 @@
 	let { user }: { user: string } = $props();
 
 	const KINDS: Record<Recovered['kind'], string> = {
-		project: 'Project',
-		series: 'Series',
-		section: 'Section',
-		page: 'Page',
-		comment: 'Comment on a page',
-		drawing: 'Drawing on a page',
-		template: 'Page template',
-		jot: 'Jot',
+		project: 'Subnotebook',
+		page: 'Note',
+		comment: 'Comment on a note',
+		drawing: 'Drawing in a note',
+		template: 'Template',
 		word: 'Word for the dictionary'
 	};
 
@@ -89,7 +86,7 @@
 	/>
 {:else if items}
 	<p class="hint">
-		Writing from this device that could not be saved in its place, so it is not in your library. It
+		Writing from this device that could not be saved in its place, so it is not in your notebook. It
 		is kept only on this device until you delete it.
 	</p>
 	<ul aria-label="Recovered text" tabindex="-1" bind:this={list}>

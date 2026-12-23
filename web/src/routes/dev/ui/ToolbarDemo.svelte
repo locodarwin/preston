@@ -12,8 +12,8 @@
 <section>
 	<h2>Wiki toolbar</h2>
 	<p class="note">
-		The toolbar in a wiki page's bar. It folds its rarer buttons into Insert and More formatting
-		when the bar is short of room; the second one below has 300 px.
+		The toolbar in a note's bar. It folds its rarer buttons into Insert and More formatting when the
+		bar is short of room; the second one below has 300 px.
 	</p>
 	{#if parts}
 		<div class="bar">
@@ -25,7 +25,7 @@
 	{/if}
 	<DocEditor
 		ws={SAMPLE_WS}
-		target={{ kind: 'page', id: 'sample-toolbar' }}
+		pageId="sample-toolbar"
 		markdown=""
 		label="Toolbar page"
 		placeholder="Type here, then try the toolbar."

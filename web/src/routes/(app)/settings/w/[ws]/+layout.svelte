@@ -13,10 +13,10 @@
 	{@render children()}
 {:else if session.libraries.length}
 	<section>
-		<h2>Not one of your libraries</h2>
+		<h2>Not one of your notebooks</h2>
 		<p class="hint">
-			This address is for a library you are not in, or one that was deleted. Pick one of yours under
-			Library in Settings.
+			This address is for a notebook you are not in, or one that was deleted. Pick one of yours
+			under Notebook in Settings.
 		</p>
 		<div><a class="link" href={resolve('/(app)/settings')}>Go to Settings</a></div>
 	</section>

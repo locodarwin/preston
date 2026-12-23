@@ -12,18 +12,17 @@
 
 <h2 id="offline" tabindex="-1">Working offline</h2>
 <p>
-	Your libraries are kept on each device you use. You can open them, write, and add or move writing
-	projects and sections without a connection. Preston sends the changes when you are connected
-	again.
+	Your notebooks are kept on each device you use. You can open them, write, and add or move notes
+	and subnotebooks without a connection. Preston sends the changes when you are connected again.
 </p>
 <Tip>Open Preston once on a device while connected, and it starts there offline too.</Tip>
 <p>
-	The trash, invitations, page history, adding images to pages, and most settings pages need a
-	connection. Pictures put in a book are kept on the device and sent later.
+	The trash, invitations, a note's history, adding images to notes, and most settings pages need a
+	connection.
 </p>
 <p>
 	A file you have opened stays on the device, up to 500 MB of files in all, with the oldest removed
-	first. Signing out removes your libraries and files from the device, but not recovered text. If
+	first. Signing out removes your notebooks and files from the device, but not recovered text. If
 	any changes have not been sent yet, Preston asks first.
 </p>
 <p>
@@ -31,33 +30,33 @@
 	are kept on the device and sent a few minutes later.
 </p>
 
-<h2 id="libraries" tabindex="-1">Switching libraries</h2>
+<h2 id="notebooks" tabindex="-1">Switching notebooks</h2>
 <p>
-	The menu at the top of the sidebar switches between your libraries and makes new ones. A link to
-	something in another of your libraries switches to it.
+	The menu at the top of the left pane switches between your notebooks and makes new ones. A link to
+	something in another of your notebooks switches to it.
 </p>
 <p>
-	In Settings, the Library picker chooses which library the pages under it are about. It does not
-	switch the library you have open.
+	In Settings, the Notebook picker chooses which notebook the pages under it are about. It does not
+	switch the notebook you have open.
 </p>
 
 <h2 id="conflicts" tabindex="-1">Two devices or two people</h2>
 <p>
-	Changes made in two places are merged. If you rename a chapter on one device and move it on
-	another, both changes stay. If both devices change the same thing, such as a title, the later
-	change is kept.
+	Changes made in two places are merged. If you rename a note on one device and move it on another,
+	both changes stay. If both devices change the same thing, such as a title, the later change is
+	kept.
 </p>
 <p>
-	Text merges as you type. When two people write in the same section or page, or you write in it on
-	two devices, everything typed is kept, offline too.
+	Text merges as you type. When two people write in the same note, or you write in it on two
+	devices, everything typed is kept, offline too.
 </p>
 
 <h2 id="recovered" tabindex="-1">Recovered text</h2>
 <p>
-	Sometimes something you wrote can't be saved in its place: the server refused it, or someone
-	deleted the paragraph while you were writing in it offline. What you wrote is then kept in
-	Recovered text. A message says so, and a link shows under the sync dot, or in the top bar on a
-	phone.
+	Sometimes something you wrote can't be saved in its place: the server refused it, someone deleted
+	the paragraph while you were writing in it offline, or the note was moved to where you can't see
+	it, such as someone's Unfiled. What you wrote is then kept in Recovered text. A message says so,
+	and a link shows under the sync dot, or in the top bar on a phone.
 </p>
 <p>
 	Each entry shows what you wrote, where it was, when, and why it wasn't saved. You can copy it,

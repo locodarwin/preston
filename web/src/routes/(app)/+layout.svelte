@@ -6,11 +6,13 @@
 	import Archive from '@lucide/svelte/icons/archive';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
 	import LifeBuoy from '@lucide/svelte/icons/life-buoy';
-	import LibraryBig from '@lucide/svelte/icons/library-big';
+	import Folder from '@lucide/svelte/icons/folder';
+	import Inbox from '@lucide/svelte/icons/inbox';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Palette from '@lucide/svelte/icons/palette';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Search from '@lucide/svelte/icons/search';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { messageOf } from '#lib/api/client.js';
@@ -20,7 +22,6 @@
 	import SyncDot from '#lib/components/SyncDot.svelte';
 	import LibrarySwitcher from '#lib/components/LibrarySwitcher.svelte';
 	import ProjectNav from '#lib/components/ProjectNav.svelte';
-	import SeriesNav from '#lib/components/SeriesNav.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
 	import Splitter from '#lib/components/Splitter.svelte';
 	import { layout, SIDEBAR } from '#lib/layout.svelte.js';
@@ -29,11 +30,13 @@
 	import { phoneChrome, typing, ui } from '#lib/ui.svelte.js';
 	import { ACTIONS } from '#lib/keys/actions.js';
 	import { keymap } from '#lib/keys/keymap.svelte.js';
+	import { UNFILED } from '#lib/pages.js';
+	import { pagesGone } from '#lib/pagesGone.js';
 	import { followElsewhere, notePlace } from '#lib/places.svelte.js';
 	import { preferences } from '#lib/preferences.svelte.js';
+	import { quickNote } from '#lib/quickNote.js';
 	import { session } from '#lib/session.svelte.js';
-	import { canOrganize } from '#lib/roles.js';
-	import { isDesktop, keepLinksInWindow } from '#lib/desktop.js';
+	import { keepLinksInWindow } from '#lib/desktop.js';
 	import { leave } from '#lib/leave.js';
 	import { recovered } from '#lib/recovered/recovered.svelte.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
@@ -56,63 +59,24 @@
 	$effect(() => {
 		if (ui.overlay === 'palette') untrack(loadPalette);
 	});
-	// The shortcut sheet and the dialogs for a project and a series the same way.
+	// The shortcut sheet and the dialogs for a project the same way.
 	let ShortcutHelp = $state.raw<Component | null>(null);
 	let ProjectDialog = $state.raw<Component | null>(null);
-	let SeriesDialog = $state.raw<Component | null>(null);
 	let ShareDialog = $state.raw<Component | null>(null);
-	let ExportDialog =
-		$state.raw<typeof import('#lib/components/exchange/ExportDialog.svelte').default>();
 	const loadHelp = () =>
 		void import('#lib/components/ShortcutHelp.svelte').then((m) => (ShortcutHelp = m.default));
-	const loadDialogs = () => {
+	const loadDialog = () =>
 		void import('#lib/components/library/ProjectDialog.svelte').then(
 			(m) => (ProjectDialog = m.default)
 		);
-		void import('#lib/components/library/SeriesDialog.svelte').then(
-			(m) => (SeriesDialog = m.default)
-		);
-	};
 	const loadShare = () =>
 		void import('#lib/components/library/ShareDialog.svelte').then(
 			(m) => (ShareDialog = m.default)
 		);
-	let ImportBookDialog =
-		$state.raw<typeof import('#lib/components/exchange/ImportBookDialog.svelte').default>();
-	const loadImport = () =>
-		void import('#lib/components/exchange/ImportBookDialog.svelte').then(
-			(m) => (ImportBookDialog = m.default)
-		);
-	let ExportLibraryDialog =
-		$state.raw<typeof import('#lib/components/exchange/ExportLibraryDialog.svelte').default>();
-	const loadExportLibrary = () =>
-		void import('#lib/components/exchange/ExportLibraryDialog.svelte').then(
-			(m) => (ExportLibraryDialog = m.default)
-		);
-	let FolderDialog =
-		$state.raw<typeof import('#lib/components/exchange/FolderDialog.svelte').default>();
-	const loadFolder = () =>
-		void import('#lib/components/exchange/FolderDialog.svelte').then(
-			(m) => (FolderDialog = m.default)
-		);
-	const loadExport = () =>
-		void import('#lib/components/exchange/ExportDialog.svelte').then(
-			(m) => (ExportDialog = m.default)
-		);
-	let DraftDialog = $state.raw<Component | null>(null);
-	const loadDraft = () =>
-		void import('#lib/components/history/DraftDialog.svelte').then(
-			(m) => (DraftDialog = m.default)
-		);
 	$effect(() => {
 		if (ui.overlay === 'help') untrack(loadHelp);
-		else if (ui.overlay === 'project' || ui.overlay === 'series') untrack(loadDialogs);
+		else if (ui.overlay === 'project') untrack(loadDialog);
 		else if (ui.overlay === 'share') untrack(loadShare);
-		else if (ui.overlay === 'export') untrack(loadExport);
-		else if (ui.overlay === 'export-library') untrack(loadExportLibrary);
-		else if (ui.overlay === 'import') untrack(loadImport);
-		else if (ui.overlay === 'folder') untrack(loadFolder);
-		else if (ui.overlay === 'draft') untrack(loadDraft);
 	});
 	// The notification panel the same way: when the browser has a moment, or
 	// at once if a bell is pressed first, which then opens it.
@@ -134,13 +98,10 @@
 		const all = () => {
 			loadPalette();
 			loadHelp();
-			loadDialogs();
+			loadDialog();
 			void loadPanel();
-			// Pictures of a book that wait on this device, one refused before among them.
-			void import('#lib/sync/book/pictures.js').then((m) => m.sendPictures());
-			// The desktop app's readable copy of each project.
-			if (isDesktop())
-				void import('#lib/markdownFolder/folders.svelte.js').then((m) => m.keepFolders());
+			// Pictures that wait on this device, one refused before among them.
+			void import('#lib/sync/pictures.js').then((m) => m.sendPictures());
 		};
 		if (typeof requestIdleCallback !== 'function') return void setTimeout(all, 1000);
 		const idle = requestIdleCallback(all);
@@ -168,7 +129,7 @@
 
 	// Moving between views: the new page rises a little and fades in (only
 	// fades with reduced motion; arrive in motion.ts). The sidebar and
-	// tab bar stay put. Opening a section or tidying the query is not a new view.
+	// tab bar stay put. Opening a page or tidying the query is not a new view.
 	onNavigate((nav) => {
 		if (!nav.to || nav.from?.url.pathname === nav.to.url.pathname) return;
 		nav.complete.then(
@@ -207,9 +168,14 @@
 	});
 
 	// Where the person is in each library, for switching back to it; and a
-	// link to another library's project, series or section switches to it.
+	// link to another library's project or page switches to it.
 	$effect(() => notePlace(page.url));
 	$effect(() => followElsewhere(page.url));
+	// A page moved where this person can't see it, or deleted for good, closes.
+	$effect(() => {
+		engine.onPagesGone = pagesGone;
+		return () => (engine.onPagesGone = () => {});
+	});
 
 	async function followLibraryLink(ws: string) {
 		if (!session.libraries.some((w) => w.id === ws)) {
@@ -217,7 +183,7 @@
 			await session.loadLibraries().catch(() => {});
 		}
 		if (session.libraries.some((w) => w.id === ws)) session.select(ws);
-		else toasts.error('That link is for a library you are not a member of.');
+		else toasts.error('That link is for a notebook you are not in.');
 		const u = new URL(page.url.href);
 		if (u.searchParams.get('ws') !== ws) return;
 		u.searchParams.delete('ws');
@@ -253,12 +219,19 @@
 		return () => phoneQuery.removeEventListener('change', update);
 	});
 
-	const nav = [
-		{ href: resolve('/(app)'), label: 'Library', icon: LibraryBig },
+	const replica = $derived(engine.replica(session.library?.id ?? ''));
+	const nav = $derived([
+		{
+			href: resolve('/(app)/unfiled'),
+			label: UNFILED,
+			icon: Inbox,
+			count: replica?.pageCount(null) ?? 0
+		},
+		// The daily note's row goes here.
+		{ href: resolve('/(app)/files'), label: 'Files', icon: Folder },
 		{ href: resolve('/(app)/archive'), label: 'Archive', icon: Archive },
 		{ href: resolve('/(app)/trash'), label: 'Trash', icon: Trash2 }
-	];
-	const organize = $derived(!session.library || canOrganize(session.library.role));
+	]);
 	// Writing the server refused, kept on this device (lib/recovered).
 	const recoveredHref = resolve('/(app)/recovered');
 	const recoveredLabel = $derived(`Recovered text (${recovered.count})`);
@@ -288,31 +261,7 @@
      (the sheet's All shortcuts) for screen readers and axe to treat it as one. -->
 {#if ShortcutHelp}<ShortcutHelp />{/if}
 {#if ProjectDialog && ui.overlay === 'project'}<ProjectDialog />{/if}
-{#if SeriesDialog && ui.overlay === 'series'}<SeriesDialog />{/if}
-{#if DraftDialog && ui.overlay === 'draft'}<DraftDialog />{/if}
 {#if ShareDialog && ui.overlay === 'share'}<ShareDialog />{/if}
-{#if ExportDialog && ui.overlay === 'export' && session.library}
-	<ExportDialog ws={session.library.id} {...ui.exporting} onclose={() => ui.close()} />
-{/if}
-{#if ExportLibraryDialog && ui.overlay === 'export-library' && session.library}
-	<ExportLibraryDialog
-		ws={session.library.id}
-		name={session.library.name}
-		onclose={() => ui.close()}
-	/>
-{/if}
-{#if FolderDialog && ui.overlay === 'folder' && session.library}
-	{@const project = engine.replica(session.library.id)?.project(ui.foldering)}
-	{#if project}<FolderDialog {project} onclose={() => ui.close()} />{/if}
-{/if}
-{#if ImportBookDialog && ui.overlay === 'import' && session.library}
-	<ImportBookDialog
-		ws={session.library.id}
-		{...ui.importing}
-		onclose={() => ui.close()}
-		ondone={(id) => void goto(resolve('/(app)/projects/[id]', { id }))}
-	/>
-{/if}
 
 <div
 	class="shell"
@@ -336,28 +285,38 @@
 				</button>
 			</div>
 
-			{#if organize}
-				<button
-					class="new-project"
-					type="button"
-					title={collapsed ? 'New writing project' : undefined}
-					aria-keyshortcuts={keymap.aria('project.new')}
-					onclick={() => ui.newProject()}
-				>
-					<Plus size={16} /><span class="name">New writing project</span>
-					{#if keymap.label('project.new') && !collapsed}<kbd aria-hidden="true"
-							>{keymap.label('project.new')}</kbd
-						>{/if}
-				</button>
-			{/if}
+			<button
+				class="quick"
+				type="button"
+				title={collapsed ? 'Quick note' : undefined}
+				aria-keyshortcuts={keymap.aria('page.quick')}
+				onclick={() => void quickNote()}
+			>
+				<Plus size={16} /><span class="name">Quick note</span>
+				{#if keymap.label('page.quick') && !collapsed}<kbd aria-hidden="true"
+						>{keymap.label('page.quick')}</kbd
+					>{/if}
+			</button>
 
 			<ul class="links">
+				<li>
+					<!-- Search is the palette. -->
+					<button
+						class="search"
+						type="button"
+						title={collapsed ? 'Search' : undefined}
+						aria-keyshortcuts={keymap.aria('search')}
+						onclick={() => ui.open('palette')}
+						><Search size={16} /><span class="name">Search</span></button
+					>
+				</li>
 				{#each nav as item (item.href)}
 					<li>
 						<SidebarLink
 							href={item.href}
 							label={item.label}
 							icon={item.icon}
+							count={item.count}
 							current={page.url.pathname === item.href}
 							{collapsed}
 						/>
@@ -374,7 +333,6 @@
 				{/if}
 			</ul>
 
-			<SeriesNav />
 			<ProjectNav />
 
 			<footer>
@@ -676,7 +634,8 @@
 		margin: 0;
 	}
 	.collapsed .footer-link,
-	.collapsed .new-project,
+	.collapsed .quick,
+	.collapsed .search,
 	.collapsed :global(.sidebar-link),
 	.collapsed .sidebar :global(.bell),
 	.collapsed .sidebar :global(.section a),
@@ -717,7 +676,7 @@
 		/* A focused row is scrolled clear of the toasts at the bottom. */
 		scroll-padding-bottom: calc(var(--space-7) + var(--space-5));
 	}
-	.new-project {
+	.quick {
 		position: relative;
 		display: flex;
 		align-items: center;
@@ -731,14 +690,32 @@
 		font-weight: 600;
 		cursor: pointer;
 	}
-	.new-project:hover {
+	.quick:hover {
 		background: var(--sidebar-item-hover);
 	}
-	.new-project kbd {
+	.quick kbd {
 		margin-left: auto;
 		font-family: var(--font-ui);
 		font-size: var(--text-xs);
 		color: var(--text-muted);
+	}
+	.search {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		width: 100%;
+		height: calc(32px * var(--control-scale));
+		padding: 0 var(--space-2);
+		border: none;
+		border-radius: var(--radius-md);
+		background: none;
+		color: var(--sidebar-text);
+		cursor: pointer;
+	}
+	.search:hover {
+		background: var(--sidebar-item-hover);
+		color: var(--sidebar-text-active);
 	}
 	/* Margins inside count toward its height. */
 	.above {

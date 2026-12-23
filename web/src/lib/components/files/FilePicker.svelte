@@ -33,7 +33,7 @@
 		return found.slice(0, 40);
 	});
 	const where = (projectId: string | null, folderId: string | null) => {
-		const top = projectId ? (replica?.project(projectId)?.name ?? 'Project') : 'Library Files';
+		const top = projectId ? (replica?.project(projectId)?.name ?? 'Subnotebook') : 'Notebook Files';
 		const up = replica ? pathTo(folderId, (id) => replica.folder(id)).map((f) => f.name) : [];
 		return [top, ...up].join(' › ');
 	};
@@ -80,7 +80,7 @@
 	{:else}
 		<p>
 			{#if words.trim()}No file has those words in its name.{:else if there.size}Every file is on
-				this page already.{:else}There are no files to attach yet.{/if}
+				this note already.{:else}There are no files to attach yet.{/if}
 		</p>
 	{/if}
 	{#snippet foot()}

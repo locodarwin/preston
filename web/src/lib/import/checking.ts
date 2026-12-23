@@ -3,8 +3,8 @@
 // import this.
 import { getSchema, type JSONContent } from '@tiptap/core';
 import type { Schema } from '@tiptap/pm/model';
-import type { BookSection, ImportedBook, ImportedPages } from '../book/types';
 import { docExtensions } from '../docs/extensions';
+import type { ImportedPages } from './types';
 
 let schema: Schema | null = null;
 
@@ -27,23 +27,6 @@ export function checkBody(body: JSONContent) {
 		if (n.type.name === 'image' && !String(n.attrs.src).startsWith('import:'))
 			throw new Error(`An import made a picture of ${n.attrs.src}.`);
 	});
-}
-
-export const sectionsOf = (list: BookSection[]): BookSection[] =>
-	list.flatMap((s) => [s, ...sectionsOf(s.children)]);
-
-export function checkBook(book: ImportedBook) {
-	const all = sectionsOf(book.sections);
-	if (new Set(all.map((s) => s.id)).size !== all.length)
-		throw new Error('Two sections share an ID.');
-	for (const s of all) {
-		checkBody(s.body);
-		if (s.title.length > 200) throw new Error('A title is too long.');
-	}
-	checkFiles(
-		all.map((s) => s.body),
-		book.files.map((f) => f.name)
-	);
 }
 
 export function checkPages(made: ImportedPages) {

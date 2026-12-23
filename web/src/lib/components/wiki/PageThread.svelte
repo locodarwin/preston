@@ -1,5 +1,5 @@
 <script lang="ts">
-	// One thread on a wiki page: the words it is on (or the page as a whole), its
+	// One thread on a page: the words it is on (or the page as a whole), its
 	// comments and, while it is the thread picked, the box to reply and the button
 	// to resolve or reopen it. Comments are Markdown.
 	import type { Person } from '../../mentions';
@@ -51,7 +51,7 @@
 	const images = $derived(imageShows(ws, thread.pageId));
 	/** A thread on the page as a whole has no words of its own. */
 	const whole = $derived(!thread.quote);
-	const about = $derived(whole ? 'the whole page' : thread.quote);
+	const about = $derived(whole ? 'the whole note' : thread.quote);
 
 	let box = $state<CommentEditor>();
 	let empty = $state(true);
@@ -87,7 +87,7 @@
 <article
 	class="thread"
 	class:active
-	aria-label={whole ? 'Comments on the page' : `Comments on: ${thread.quote}`}
+	aria-label={whole ? 'Comments on the note' : `Comments on: ${thread.quote}`}
 	data-thread-card={thread.id}
 	onclick={() => {
 		if (!active) onpick(thread.id);
@@ -98,11 +98,11 @@
 		class:gone
 		class:whole
 		type="button"
-		title={gone || whole ? 'Pick this thread' : 'Show these words in the page'}
+		title={gone || whole ? 'Pick this thread' : 'Show these words in the note'}
 		onclick={(e) => {
 			e.stopPropagation();
 			onpick(thread.id);
-		}}>{whole ? 'On the whole page' : thread.quote}</button
+		}}>{whole ? 'On the whole note' : thread.quote}</button
 	>
 	{#if gone && !resolved}
 		<p class="note">The text this was on was removed.</p>
@@ -201,7 +201,7 @@
 					{ws}
 					pageId={thread.pageId}
 					label={`Reply to the comments on: ${about}`}
-					placeholder="Reply. @ mentions someone, / adds a list or refers to a section or page"
+					placeholder="Reply. @ mentions someone, / adds a list or refers to a heading or a note"
 					{people}
 					{references}
 					{titleOf}

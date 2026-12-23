@@ -4,13 +4,17 @@
 	import TextInput from '../TextInput.svelte';
 
 	interface Props {
+		/** What of the person's in shared libraries goes too, once it is known. */
+		losing?: { unfiled: number; projects: string[] } | null;
+		/** Called when they start, to find that out. */
+		onopen?: () => void;
 		/** The address to type; deleting is offered once it matches. */
 		email: string;
 		busy?: boolean;
 		ondelete?: (typed: string) => void;
 	}
 
-	let { email, busy = false, ondelete }: Props = $props();
+	let { losing = null, onopen, email, busy = false, ondelete }: Props = $props();
 	let open = $state(false);
 	let typed = $state('');
 	let form = $state<HTMLFormElement>();
@@ -18,6 +22,7 @@
 
 	async function start() {
 		open = true;
+		onopen?.();
 		await tick();
 		form?.querySelector('input')?.focus();
 	}
@@ -30,14 +35,28 @@
 
 <div class="danger">
 	<p>
-		Deleting your account removes your personal library and every shared library where you are the
-		only member, with everything in them. In libraries you share, what you wrote stays, credited to
-		"Deleted user". It cannot be undone; backups the server keeps may hold your data until they
-		expire.
+		Deleting your account deletes My Notebook and every shared notebook where you are the only
+		member, with everything in them. In notebooks you share, what you wrote stays, credited to
+		"Deleted user", except the notes in your Unfiled there: those are only yours, so they are
+		deleted. It cannot be undone; backups the server keeps may hold your data until they expire.
 	</p>
 	{#if !open}
 		<div><Button variant="danger" onclick={start}>Delete my account…</Button></div>
 	{:else}
+		<p role="status">
+			{#if losing?.unfiled}
+				{losing.unfiled === 1
+					? '1 note in your Unfiled in shared notebooks is deleted too.'
+					: `${losing.unfiled.toLocaleString('en-US')} notes in your Unfiled in shared notebooks are deleted too.`}
+				To keep them, move them to a subnotebook first.
+			{/if}
+			{#if losing?.projects.length}
+				So {losing.projects.length === 1 ? 'is' : 'are'} your private {losing.projects.length === 1
+					? 'subnotebook'
+					: 'subnotebooks'}
+				{losing.projects.map((name) => `"${name}"`).join(', ')}, which no editor can take over.
+			{/if}
+		</p>
 		<form class="confirm" bind:this={form} onsubmit={submit}>
 			<TextInput
 				label="Type your email address, {email}, to confirm"

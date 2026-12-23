@@ -11,7 +11,7 @@
 
 	const ws = session.library?.id ?? '';
 	const projectId = ui.sharing;
-	const name = $derived(engine.replica(ws)?.project(projectId)?.name ?? 'this project');
+	const name = $derived(engine.replica(ws)?.project(projectId)?.name ?? 'this subnotebook');
 	let open = $state(true);
 	let guests = $state<Schemas['ProjectGuest'][] | null>(null);
 	let pending = $state<string | null>(null);

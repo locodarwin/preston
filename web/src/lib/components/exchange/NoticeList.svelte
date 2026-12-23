@@ -1,13 +1,13 @@
 <script lang="ts">
-	// What an import or export left out or changed, said to the person. A long
+	// What an import left out or changed, said to the person. A long
 	// list shows its first few until asked for the rest.
-	import type { Notice } from '../../book/types';
+	import type { Notice } from '../../import/types';
 
 	interface Props {
 		notices: Notice[];
 		title?: string;
 	}
-	let { notices, title = 'Notes' }: Props = $props();
+	let { notices, title = 'Left out or changed' }: Props = $props();
 	const FEW = 6;
 	const uid = $props.id();
 	let all = $state(false);

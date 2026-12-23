@@ -1,37 +1,34 @@
 <script lang="ts">
 	// Projects put away: out of the library's lists, with everything in them.
+	import Notebook from '@lucide/svelte/icons/notebook';
 	import { resolve } from '$app/paths';
-	import { TYPE_ICONS } from '#lib/book/icons.js';
-	import { TYPE_NAMES } from '#lib/book/names.js';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { menu, projectActions } from '#lib/contextMenu.svelte.js';
 	import { archiveProject } from '#lib/menus.js';
-	import { canOrganize } from '#lib/roles.js';
+	import { mayEdit } from '#lib/projectRole.js';
 	import { session } from '#lib/session.svelte.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
 	import { relative } from '#lib/time.js';
 
 	const ws = $derived(session.library?.id ?? '');
 	const projects = $derived(engine.replica(ws)?.archivedProjects() ?? []);
-	const organize = $derived(!session.library || canOrganize(session.library.role));
 </script>
 
 <svelte:head><title>Archive · Preston</title></svelte:head>
 
 <header class="page"><h1>Archive</h1></header>
 {#if projects.length}
-	<ul aria-label="Archived writing projects">
+	<ul aria-label="Archived subnotebooks">
 		{#each projects as p (p.id)}
-			{@const Icon = TYPE_ICONS[p.type]}
 			<li use:menu={projectActions(ws, p.id)}>
 				<a href={resolve('/(app)/projects/[id]', { id: p.id })}
-					><Icon size={16} /><span class="name">{p.name}</span></a
+					><Notebook size={16} /><span class="name">{p.name}</span></a
 				>
-				<span class="when">{TYPE_NAMES[p.type]}, archived {relative(p.archivedAt ?? '')}</span>
-				{#if organize}
+				<span class="when">Archived {relative(p.archivedAt ?? '')}</span>
+				{#if mayEdit(ws, p.id)}
 					<Button size="sm" onclick={() => void archiveProject(ws, p, false)}
-						>Move to library<span class="visually-hidden">: {p.name}</span></Button
+						>Take it out<span class="visually-hidden">: {p.name}</span></Button
 					>
 				{/if}
 			</li>
@@ -40,7 +37,7 @@
 {:else}
 	<EmptyState
 		title="Nothing is archived"
-		hint="Archive a writing project from its menu to put it away without deleting it."
+		hint="Archive a subnotebook from its menu to put it away without deleting it."
 	/>
 {/if}
 

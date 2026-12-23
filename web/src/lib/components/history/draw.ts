@@ -1,11 +1,11 @@
-// Draws blocks of a book's text to read, without an editor: as they are, or
+// Draws blocks of a page's text to read, without an editor: as they are, or
 // with the words that changed marked. What is in a version may have come from
 // an import, so nothing in it is loaded or can be followed from here: only
 // this server's own pictures show, and a link is its words.
 import type { Node as PNode, Schema } from '@tiptap/pm/model';
 import { DOMSerializer, Fragment } from '@tiptap/pm/model';
 import { attachmentOf } from '../../attachmentUrl';
-import { versionOf, waitingUrl } from '../../sync/book/pictures';
+import { versionOf, waitingUrl } from '../../sync/pictures';
 import type { Change } from '../../wordDiff';
 import { BREAK, childrenOf, type Row } from './compare';
 

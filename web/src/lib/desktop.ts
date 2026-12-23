@@ -23,33 +23,6 @@ function call(command: string, args?: Record<string, unknown>): Promise<unknown>
 	return tauri ? tauri.invoke(command, args) : Promise.resolve(undefined);
 }
 
-/** What the app says to a page without the key of the page on show. */
-const NOT_ON_SHOW = /for the place on show/;
-
-/**
- * Asks the app for what it does only for the page on show. It proves that with a key,
- * which the app puts in the page itself: while the window goes from one server to
- * another, the first one's page still runs, and must not be taken for the second's. A
- * key is for one showing, so with an old one it is asked for again.
- */
-async function ask(command: string, args: Record<string, unknown>): Promise<unknown> {
-	const tauri = internals();
-	if (!tauri) return undefined;
-	const page = window as unknown as { __PRESTON_PAGE_KEY__?: string };
-	for (let last = false; ; last = true) {
-		if (!page.__PRESTON_PAGE_KEY__) await tauri.invoke('desktop_page_key');
-		for (let i = 0; i < 100 && !page.__PRESTON_PAGE_KEY__; i++)
-			await new Promise((r) => setTimeout(r, 20));
-		const headers = { 'Preston-Page-Key': page.__PRESTON_PAGE_KEY__ ?? '' };
-		try {
-			return await tauri.invoke(command, args, { headers });
-		} catch (err) {
-			if (last || !NOT_ON_SHOW.test(String(err))) throw err;
-			page.__PRESTON_PAGE_KEY__ = '';
-		}
-	}
-}
-
 /** The code and secret of a sign-in the app is finishing, if it is, for this server. */
 export async function takeDesktopSignIn(): Promise<{ code: string; verifier: string } | null> {
 	return (
@@ -73,89 +46,6 @@ export async function takeDesktopForget(): Promise<{ ask: boolean } | null> {
 export function desktopForgot(outcome: 'done' | 'canceled' | 'failed', ended: boolean) {
 	return call('desktop_forgot', { outcome, ended });
 }
-
-/** A file of the Markdown folder, as the app's list has it (docs/markdown-folder.md). */
-export interface FolderFile {
-	/** A section's ID, or nothing. */
-	id: string;
-	/** When the section was last changed, in milliseconds. */
-	at: number;
-	/** The page's notes: what the section was like, and the pictures it shows. */
-	note: string;
-	uses?: string[];
-}
-export interface FolderPut extends Partial<FolderFile> {
-	path: string[];
-	text?: string;
-	/** A picture's bytes, as base64. */
-	picture?: string;
-}
-export type FolderStop =
-	| 'not-allowed'
-	| 'off'
-	| 'deleted'
-	| 'unreachable'
-	/** Documents/Preston or the project's folder is a link, which the app doesn't follow. */
-	| 'linked'
-	| 'disk-full'
-	| 'too-much'
-	/** The app's own list of the files can't be read, so that it is off for now. */
-	| 'unread'
-	/** The files are written, and the list could not be saved. */
-	| 'unsaved'
-	| 'failed';
-
-/** What there is of a project in the Markdown folder on this computer. */
-export interface FolderListed {
-	/** Null when nobody has said whether it is on here. */
-	on: boolean | null;
-	/** Whether the person lets this server write here: null until the app has asked. */
-	allowed: boolean | null;
-	/** Whether this is a place on this computer. */
-	local: boolean;
-	deleted: boolean;
-	reachable: boolean;
-	/** Why the rest may not be so, when the app can't read its own list. */
-	stopped?: FolderStop | null;
-	path: string;
-	/** The files that are as the app wrote them, by path. */
-	files: Record<string, FolderFile>;
-}
-export interface FolderOutcome {
-	stopped: FolderStop | null;
-	written: string[];
-	newer: string[];
-	/** Files that were not the app's to replace, by the names they were kept under. */
-	kept: string[];
-	/** Those that could not be written now, and may be later. */
-	failed: string[];
-	/** Those that never will be as they are, and why. */
-	refused?: { path: string; why: string }[];
-}
-
-export const listFolder = (project: string) =>
-	ask('desktop_folder_list', { project }) as Promise<FolderListed>;
-
-/** Turns a project's folder on or off. For a server's first one, the app asks the person. */
-export const setFolder = (project: string, on: boolean) =>
-	ask('desktop_folder_set', { project, on }) as Promise<FolderListed>;
-
-export const writeFolder = (
-	project: string,
-	request: {
-		name: string;
-		put: FolderPut[];
-		/** Files no longer wanted, some of which others may take the name of. */
-		gone: string[][];
-		/** This page has had all there is from its server for a while. */
-		current?: boolean;
-		/** Changes when the server is put back from a backup. */
-		epoch?: string;
-	}
-) => ask('desktop_folder_write', { project, request }) as Promise<FolderOutcome>;
-
-/** Shows a project's folder in the computer's file manager. */
-export const showFolder = (project: string) => ask('desktop_folder_show', { project });
 
 /** Goes where a link for a new tab leads, keeping the window on Preston for a stored file. */
 const go = (href: string, name: string) =>

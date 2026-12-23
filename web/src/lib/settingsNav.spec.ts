@@ -29,8 +29,8 @@ describe('settingsNav', () => {
 			settingsNav({ library: { ...library, ...w }, local: false, instanceAdmin: false })
 				.find((g) => g.id === 'library')
 				?.items.map((i) => i.label);
-		expect(of({})).toEqual(['General', 'People', 'Library themes']);
-		expect(of({ role: 'guest' })).toEqual(['General', 'Library themes']);
+		expect(of({})).toEqual(['General', 'People', 'Notebook themes']);
+		expect(of({ role: 'guest' })).toEqual(['General', 'Notebook themes']);
 		expect(of({ isPersonal: true })).toEqual(['General']);
 	});
 });

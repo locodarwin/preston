@@ -49,11 +49,11 @@ export async function publish(
 	opts: { name: string; suggest: boolean }
 ): Promise<{ id: string } | { error: string }> {
 	const replica = engine.replica(ws);
-	if (!replica) return { error: 'That library is not loaded yet.' };
+	if (!replica) return { error: 'That notebook is not loaded yet.' };
 	const offered = replica.libraryThemes();
 	if (offered.length >= MAX_LIBRARY_THEMES)
 		return {
-			error: `A library offers ${MAX_LIBRARY_THEMES} themes at most. Unpublish one first.`
+			error: `A notebook offers ${MAX_LIBRARY_THEMES} themes at most. Unpublish one first.`
 		};
 	const name = cleanName(opts.name);
 	if (!name || [...name].length > LIMITS.name)

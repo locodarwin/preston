@@ -22,8 +22,8 @@
 <section>
 	<h2>Drawings</h2>
 	<p class="note">
-		A drawing in a wiki page, drawn from its shapes in the theme's colors. Edit opens the editor
-		full screen; Full screen opens it to look at only.
+		A drawing in a note, drawn from its shapes in the theme's colors. Edit opens the editor full
+		screen; Full screen opens it to look at only.
 	</p>
 	{#if id}
 		<DrawingView

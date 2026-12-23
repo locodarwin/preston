@@ -7,7 +7,7 @@
 	// (DocToolbar) puts blocks in and starts links through insert(),
 	// startLink() and linkTo(). In a comment's box (CommentEditor) the bar has
 	// the lists and code blocks a comment may hold instead of fonts and sizes, `@`
-	// mentions someone, and `/` also refers to a section or a page.
+	// mentions someone, and `/note` refers to a page.
 	import ALargeSmall from '@lucide/svelte/icons/a-large-small';
 	import Bold from '@lucide/svelte/icons/bold';
 	import Captions from '@lucide/svelte/icons/captions';
@@ -61,11 +61,8 @@
 	import type { ReferenceChoice, ReferenceSource } from '../comments/commentSources';
 	import { engine } from '../../sync/engine.svelte';
 	import { createPage } from '../../sync/pages';
-	import type { Replica } from '../../sync/replica.svelte';
-	import { bibleOf, placeOfPage, type SpacePlace } from '../../sync/spaces';
 	import { toasts } from '../../toasts.svelte';
-	import { pageHref, spaceName } from '../../pages';
-	import type { DocTarget } from '../../sync/docs';
+	import { pageHref } from '../../pages';
 	import ImagePicker from './ImagePicker.svelte';
 	import DiagramPicker from './DiagramPicker.svelte';
 	import DrawingPicker from '../drawing/DrawingPicker.svelte';
@@ -86,7 +83,8 @@
 
 	interface Props {
 		ws: string;
-		target: DocTarget;
+		/** The page it is the text of, or that the comment is on. */
+		pageId: string;
 		editor: Editor;
 		/** Changes with every change to the editor's state, so what is shown follows it. */
 		version: number;
@@ -94,7 +92,7 @@
 		focused: boolean;
 		/** The box the bar and menu are placed in. */
 		frame: HTMLElement;
-		/** Begins a comment on the selected words: a wiki page's. */
+		/** Begins a comment on the selected words: a page's. */
 		oncomment?: () => void;
 		/** Moves focus to the page's toolbar, when it has one showing: false when not. */
 		ontoolbar?: () => boolean;
@@ -102,14 +100,13 @@
 		comment?: { people: Person[]; references: ReferenceSource };
 	}
 
-	let { ws, target, editor, version, focused, frame, oncomment, ontoolbar, comment }: Props =
+	let { ws, pageId, editor, version, focused, frame, oncomment, ontoolbar, comment }: Props =
 		$props();
 	const uid = $props.id();
 
 	// The menus in the text: `/` at the start of a line inserts a block,
-	// `[[` links to a page or section. Each stays open until Escape. In a
-	// comment, `@` names someone, and `/section` or `/page` (at the start or
-	// after a space) refers to a section or a page.
+	// `[[` links to a page. Each stays open until Escape. In a comment, `@` names
+	// someone, and `/note` (at the start or after a space) refers to a page.
 	type Item = {
 		id: string;
 		label: string;
@@ -118,7 +115,7 @@
 		choose: () => void;
 	};
 	type Typed = {
-		kind: 'people' | 'commands' | 'sections' | 'pages';
+		kind: 'people' | 'commands' | 'pages';
 		from: number;
 		to: number;
 		query: string;
@@ -151,14 +148,14 @@
 		const s = activeSlash(before, before.length);
 		if (!s) return null;
 		return {
-			kind: s.query === null ? 'commands' : s.word === 'section' ? 'sections' : 'pages',
+			kind: s.query === null ? 'commands' : 'pages',
 			from: base + s.start,
 			to: here.pos,
 			query: s.query ?? s.word,
 			lineStart: s.start === 0 && here.parent.type.name === 'paragraph'
 		};
 	});
-	// A page picked with `/page` that has headings to choose from.
+	// A page picked with `/note` that has headings to choose from.
 	let forPage = $state<ReferenceChoice | null>(null);
 	const typedKey = $derived(typed ? `${typed.kind}\n${typed.from}\n${typed.query}` : '');
 	$effect(() => {
@@ -182,9 +179,8 @@
 		if (slash)
 			return (
 				findBlocks(slash.query)
-					// Columns don't go inside columns, and images and drawings are a page's.
+					// Columns don't go inside columns.
 					.filter((b) => !(b.id.startsWith('columns') && editor.isActive('column')))
-					.filter((b) => !b.pageOnly || target.kind === 'page')
 					.map((b) => ({
 						id: b.id,
 						label: b.label,
@@ -192,22 +188,18 @@
 					}))
 			);
 		if (!mention || !replica) return [];
-		const r = replica;
-		const found = linkChoices(r, mention.query, undefined, target.id).map((c): Item => ({
-			id: `${c.kind}-${c.id}`,
+		const found = linkChoices(replica, mention.query, pageId).map((c): Item => ({
+			id: `page-${c.id}`,
 			label: c.title,
-			detail: `${c.kind === 'page' ? 'Page' : 'Section'} in ${c.where}`,
+			detail: `In ${c.where}`,
 			choose: () => insertLink(c.title, c.href)
 		}));
 		const title = mention.query.trim();
-		const home = newPageHome(r);
-		if (title && !comment && home)
+		if (title && !comment && replica.page(pageId))
 			found.push({
 				id: 'new-page',
-				label: `New page “${title}”`,
-				detail: home.parentId
-					? 'Under this page'
-					: `In the ${spaceName(r, home.place).toLowerCase()}`,
+				label: `New note “${title}”`,
+				detail: 'Under this note',
 				choose: () => void linkNewPage(title)
 			});
 		return found;
@@ -228,25 +220,24 @@
 	const optionId = (i: number) => `${uid}-item-${i}`;
 	const MENU_NAMES: Record<typeof kind, string> = {
 		blocks: 'Insert a block',
-		links: 'Link to a page or section',
+		links: 'Link to a note',
 		people: 'People to mention',
 		commands: 'Commands',
-		sections: 'Sections',
-		pages: 'Pages',
+		pages: 'Notes',
 		headings: 'Headings'
 	};
 	const menuName = $derived(MENU_NAMES[kind]);
 
 	/** What a comment's `@` and `/` offer. */
 	function commentItems(t: Typed, c: NonNullable<typeof comment>): Item[] {
-		const refer = (choice: ReferenceChoice, kind: string): Item => ({
-			id: `${kind}-${choice.id}`,
+		const refer = (choice: ReferenceChoice): Item => ({
+			id: `page-${choice.id}`,
 			label: choice.title,
 			detail: choice.where,
 			choose: () => {
-				if (kind === 'page' && c.references.headings(choice.id).length) {
+				if (c.references.headings(choice.id).length) {
 					forPage = choice;
-					announce('Choose a heading, or the whole page');
+					announce('Choose a heading, or the whole note');
 				} else insertLink(choice.title, choice.href);
 			}
 		});
@@ -255,7 +246,7 @@
 			return [
 				{
 					id: 'whole',
-					label: 'The whole page',
+					label: 'The whole note',
 					choose: () => insertLink(page.title, page.href)
 				},
 				...c.references.headings(page.id).map((h, i): Item => ({
@@ -284,10 +275,8 @@
 						.filter((b) => COMMENT_BLOCKS.has(b.id))
 						.map((b): Item => ({ id: b.id, label: b.label, choose: () => insertBlock(b) }))
 				];
-			case 'sections':
-				return c.references.sections(t.query).map((r) => refer(r, 'section'));
 			case 'pages':
-				return c.references.pages(t.query).map((r) => refer(r, 'page'));
+				return c.references.pages(t.query).map(refer);
 		}
 	}
 
@@ -326,8 +315,7 @@
 			return comment.people.length
 				? 'Nobody with access to this has that name.'
 				: 'Nobody else has access to this.';
-		if ((typed.kind === 'sections' || typed.kind === 'pages') && typed.query.trim())
-			return 'Nothing found by that name.';
+		if (typed.kind === 'pages' && typed.query.trim()) return 'Nothing found by that name.';
 		return '';
 	});
 	// A comment's box says what its list holds in a status of its own, as the box did
@@ -335,10 +323,9 @@
 	const COUNTED: Partial<Record<typeof kind, [string, string]>> = {
 		people: ['person to mention', 'people to mention'],
 		commands: ['command', 'commands'],
-		sections: ['section', 'sections'],
-		pages: ['page', 'pages'],
+		pages: ['note', 'notes'],
 		headings: ['heading', 'headings'],
-		links: ['page or section to link', 'pages and sections to link']
+		links: ['note to link', 'notes to link']
 	};
 	const said = $derived.by(() => {
 		if (!comment) return '';
@@ -369,7 +356,7 @@
 				kind === 'blocks'
 					? 'blocks to insert'
 					: kind === 'links'
-						? 'pages and sections to link'
+						? 'notes to link'
 						: MENU_NAMES[kind].toLowerCase();
 			announce(`${items.length} ${what}. ${items[active]?.label}`);
 		}
@@ -409,7 +396,7 @@
 		insertBlock(block);
 	}
 
-	/** Opens the `[[` menu at the caret, to link to a page or section. */
+	/** Opens the `[[` menu at the caret, to link to a page. */
 	export function linkTo() {
 		const here = editor.state.selection.$from;
 		const before = here.parent.textBetween(0, here.parentOffset, undefined, '￼');
@@ -432,20 +419,9 @@
 			.run();
 		announce(`Linked to ${title}`);
 	}
-	/** Where a page made from here goes: under this one, or at the top of the bible the book uses. */
-	function newPageHome(r: Replica): { place: SpacePlace; parentId: string | null } | null {
-		if (target.kind === 'page') {
-			const page = r.page(target.id);
-			const place = page && placeOfPage(r, page);
-			return place ? { place, parentId: page.id } : null;
-		}
-		const section = r.section(target.id);
-		return section ? { place: bibleOf(r, section.projectId), parentId: null } : null;
-	}
+	/** Makes a page under this one and links to it. */
 	async function linkNewPage(title: string) {
-		const home = replica && newPageHome(replica);
-		if (!home) return;
-		const id = await createPage(ws, home.place, { title, parentId: home.parentId });
+		const id = await createPage(ws, { projectId: null, title, parentId: pageId });
 		insertLink(title, pageHref({ id }));
 	}
 
@@ -463,17 +439,16 @@
 	}
 	let pickingDrawing = $state(false);
 	async function insertDrawing(starter: DrawingStarter) {
-		if (target.kind !== 'page') return;
 		const me = session.user?.id ?? '';
-		if ((engine.replica(ws)?.drawingCount(target.id) ?? 0) >= MAX_DRAWINGS) {
-			toasts.error(`A page holds ${MAX_DRAWINGS} drawings at most.`);
+		if ((engine.replica(ws)?.drawingCount(pageId) ?? 0) >= MAX_DRAWINGS) {
+			toasts.error(`A note holds ${MAX_DRAWINGS} drawings at most.`);
 			return;
 		}
 		const { makeDrawing } = await import('../../sync/drawings.svelte');
 		const { openWhenDrawn } = await import('../../docs/nodeviews.svelte');
 		let id: string;
 		try {
-			id = await makeDrawing(ws, target.id, me, starter);
+			id = await makeDrawing(ws, pageId, me, starter);
 		} catch {
 			toasts.error('The drawing could not be made.');
 			return;
@@ -1417,8 +1392,8 @@
 	<span class="visually-hidden" role="status">{said}</span>
 {/if}
 
-{#if picking && target.kind === 'page'}
-	<ImagePicker {ws} pageId={target.id} bind:open={picking} onpick={insertImages} />
+{#if picking}
+	<ImagePicker {ws} {pageId} bind:open={picking} onpick={insertImages} />
 {/if}
 {#if pickingDiagram}
 	<DiagramPicker bind:open={pickingDiagram} onpick={insertStarter} />

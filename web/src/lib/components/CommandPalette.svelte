@@ -1,20 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import Archive from '@lucide/svelte/icons/archive';
-	import BookOpen from '@lucide/svelte/icons/book-open';
-	import Download from '@lucide/svelte/icons/download';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
-	import History from '@lucide/svelte/icons/history';
-	import Import from '@lucide/svelte/icons/import';
-	import Lock from '@lucide/svelte/icons/lock';
-	import Feather from '@lucide/svelte/icons/feather';
 	import FileText from '@lucide/svelte/icons/file-text';
+	import Folder from '@lucide/svelte/icons/folder';
+	import Inbox from '@lucide/svelte/icons/inbox';
 	import Keyboard from '@lucide/svelte/icons/keyboard';
-	import Library from '@lucide/svelte/icons/library';
-	import LibraryBig from '@lucide/svelte/icons/library-big';
+	import Notebook from '@lucide/svelte/icons/notebook';
 	import Moon from '@lucide/svelte/icons/moon';
 	import Palette from '@lucide/svelte/icons/palette';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -26,8 +20,6 @@
 	import Type from '@lucide/svelte/icons/type';
 	import X from '@lucide/svelte/icons/x';
 	import type { Component } from 'svelte';
-	import { sectionName, TYPE_NAMES } from '../book/names';
-	import { sectionHref } from '../links';
 	import { canOrganize } from '../roles';
 	import { session } from '../session.svelte';
 	import { engine } from '../sync/engine.svelte';
@@ -47,8 +39,7 @@
 	import { helpHref } from '../help/links';
 	import { pageHref, pageTitle, whereIs } from '../pages';
 	import { score } from '../search';
-	import { mayMakeDrafts, mayReadDrafts } from '../drafts/role';
-	import { findPages } from './bible/pageList';
+	import { findPages } from './notes/pageList';
 
 	interface Item {
 		id: string;
@@ -78,16 +69,11 @@
 	});
 
 	const commands: Item[] = [
-		registry('project.new', Plus),
-		{ id: 'series-new', title: 'New series', icon: Library, run: () => ui.newSeries() },
-		{ id: 'book-import', title: 'Import a book', icon: Import, run: () => ui.importBook() },
-		{
-			id: 'library-export',
-			title: 'Export the library',
-			icon: Download,
-			run: () => ui.open('export-library')
-		},
-		registry('go.library', LibraryBig),
+		registry('page.quick', Plus),
+		registry('project.new', Notebook),
+		registry('go.library', Notebook),
+		registry('go.unfiled', Inbox),
+		registry('go.files', Folder),
 		registry('go.archive', Archive),
 		registry('go.trash', Trash2),
 		registry('go.settings', Settings),
@@ -214,68 +200,21 @@
 		if (query.trim() && !help) void import('../help/search').then((m) => (help = m));
 	});
 
-	/** What can be done with the project in view, while one is. */
-	const projectCommands = $derived.by((): Item[] => {
-		const project =
-			page.route.id === '/(app)/projects/[id]' ? replica?.project(page.params.id ?? '') : undefined;
-		if (!project) return [];
-		return [
-			{
-				id: 'project-export',
-				title: 'Export this project',
-				hint: project.name,
-				icon: Download,
-				run: () => ui.exportProject(project.id)
-			},
-			...(!project.archivedAt && mayMakeDrafts(ws, project.id)
-				? [
-						{
-							id: 'project-draft',
-							title: 'Save draft',
-							hint: project.name,
-							command: 'write.draft' as const,
-							icon: Lock,
-							run: () => ui.saveDraft(project.id)
-						}
-					]
-				: []),
-			...(mayReadDrafts(ws, project.id)
-				? [
-						{
-							id: 'project-history',
-							title: 'History of this scene',
-							hint: project.name,
-							command: 'write.history' as const,
-							icon: History,
-							run: () => ui.showHistory(project.id, 'scene')
-						},
-						{
-							id: 'project-drafts',
-							title: 'Drafts of this book',
-							hint: project.name,
-							icon: History,
-							run: () => ui.showHistory(project.id, 'drafts')
-						}
-					]
-				: [])
-		];
-	});
-
-	/** Commands that make a project or a series, which guests can't. */
-	const MAKES = new Set(['project.new', 'series-new', 'book-import']);
+	/** The command that makes a project, which guests can't. */
+	const MAKES = 'project.new';
 	const organizes = $derived(!session.library || canOrganize(session.library.role));
 
 	const results = $derived.by(() => {
 		const q = query.trim().toLowerCase();
 		const out: (Item & { s: number })[] = [];
-		for (const c of [...projectCommands, ...commands, ...themeCommands]) {
-			if (!organizes && MAKES.has(c.id)) continue;
+		for (const c of [...commands, ...themeCommands]) {
+			if (!organizes && c.id === MAKES) continue;
 			const s = score(c.title, q);
 			if (s) out.push({ ...c, s: s + 5 });
 		}
 		// Up to five help topics and sections, after any command that
 		// matches (Trash goes there before it explains it) and, on a tie,
-		// ahead of projects, series and sections. Commands are here already.
+		// ahead of projects and pages. Commands are here already.
 		const below = Math.min(100, ...out.map((c) => c.s - 1));
 		for (const h of (help?.searchHelp(q) ?? []).filter((h) => !h.command).slice(0, 5)) {
 			const href = helpHref(h);
@@ -291,27 +230,15 @@
 		}
 		const projects = replica?.projects() ?? [];
 		for (const p of [...projects, ...(replica?.archivedProjects() ?? [])]) {
-			const s = Math.max(score(p.name, q), q ? score(p.subtitle, q) / 2 : 0);
+			const s = Math.max(score(p.name, q), q ? score(p.description, q) / 2 : 0);
 			if (s)
 				out.push({
 					id: 'p:' + p.id,
 					title: p.name,
-					hint: p.archivedAt ? `${TYPE_NAMES[p.type]}, archived` : TYPE_NAMES[p.type],
-					icon: BookOpen,
+					hint: p.archivedAt ? 'Subnotebook, archived' : 'Subnotebook',
+					icon: Notebook,
 					s: s - (p.archivedAt ? 5 : 0),
 					run: () => goto(resolve('/(app)/projects/[id]', { id: p.id }))
-				});
-		}
-		for (const series of replica?.allSeries() ?? []) {
-			const s = score(series.name, q);
-			if (s)
-				out.push({
-					id: 's:' + series.id,
-					title: series.name,
-					hint: 'Series',
-					icon: Library,
-					s,
-					run: () => goto(resolve('/(app)/series/[id]', { id: series.id }))
 				});
 		}
 		// Pages by title and their other names, and by what they say.
@@ -326,22 +253,6 @@
 					// eslint-disable-next-line svelte/no-navigation-without-resolve -- pageHref resolves it
 					run: () => goto(pageHref(page))
 				});
-		// Sections by title, and by what they say.
-		if (q)
-			for (const p of projects)
-				for (const x of replica?.sections(p.id) ?? []) {
-					const s = Math.max(score(x.title, q), score(x.synopsis, q) / 2, score(x.body, q) / 2);
-					if (s)
-						out.push({
-							id: 'x:' + x.id,
-							title: sectionName(x),
-							hint: p.name,
-							icon: Feather,
-							s,
-							// eslint-disable-next-line svelte/no-navigation-without-resolve -- sectionHref's address
-							run: () => goto(sectionHref(x))
-						});
-				}
 		// A stable sort keeps commands in their order when scores tie.
 		return out.sort((a, b) => b.s - a.s).slice(0, 30);
 	});
@@ -428,8 +339,8 @@
 			<span class="glass" aria-hidden="true"><SearchIcon size={18} /></span>
 			<!-- svelte-ignore a11y_autofocus -->
 			<input
-				aria-label="Search for a project, section or command"
-				placeholder="Search projects, sections and commands"
+				aria-label="Search for a note, subnotebook or command"
+				placeholder="Search notes, subnotebooks and commands"
 				bind:value={query}
 				onkeydown={keys}
 				autofocus

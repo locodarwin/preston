@@ -1,35 +1,33 @@
-// The rows of a document are read in more places than the editor: for a draft
-// and an export, to find words that were lost, and to say what was typed when a
-// row is refused. Each has to read what the editor shows, whatever the
+// The rows of a document are read in more places than the editor: to find words
+// that were lost, and to say what was typed when a row is refused. Each has to read what the editor shows, whatever the
 // order of the rows.
-import type { JSONContent } from '@tiptap/core';
-import { yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { textOfRows } from '../components/exchange/projectBook';
 import { undoOf } from '../docs/undo';
-import { receive, wordsAdded } from '../manuscript/lost';
 import { typedText } from '../recovered/read';
-import { FROM_ROWS, SectionDoc } from './book/sectionDoc';
-import { lostSince, noteOf, wordsUnheard } from './book/written';
-import { LiveDoc } from './docs';
 import { fromBase64, merged, toBase64, type DocRow } from './docRows';
+import { FROM_ROWS, LiveDoc } from './docs';
 import { FRAGMENT } from './liveBody';
-import { ADA, BEN, crossedRows, cutShort, history, SAID, SAYS } from './testRows';
+import { receive, wordsAdded } from './lost';
+import {
+	ADA,
+	BEN,
+	crossedRows,
+	cutShort,
+	history,
+	OpenPage,
+	pageRows,
+	SAID,
+	SAYS
+} from './testRows';
+import { lostSince, noteOf, wordsUnheard } from './written';
 
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}));
 afterEach(() => vi.restoreAllMocks());
 
-const open = (rows: DocRow[]) => new SectionDoc('s', rows, '', () => {});
+const open = (rows: DocRow[]) => new OpenPage(rows, [ADA, BEN]);
 const shown = (doc: Y.Doc) => doc.getXmlFragment(FRAGMENT).toString();
 const line = (words: string) => `<paragraph>${words}</paragraph>`;
-const pageRows = (rows: DocRow[]) =>
-	rows.map(({ id, data }) => ({
-		entity: 'page_update' as const,
-		id,
-		values: { data },
-		clocks: {}
-	}));
 const textIn = (doc: Y.Doc) =>
 	(doc.getXmlFragment(FRAGMENT).get(0) as Y.XmlElement).get(0) as Y.XmlText;
 
@@ -52,19 +50,7 @@ function change(id: string, change: (doc: Y.Doc) => void): DocRow {
 const without = () => change('gone', (doc) => doc.getXmlFragment(FRAGMENT).delete(0, 1));
 
 describe('what reads the rows of a document', () => {
-	it('reads what the editor shows, for a draft and an export', () => {
-		for (let seed = 1; seed <= 400; seed++) {
-			const { rows, about } = history(seed);
-			const doc = open(rows).ydoc.getXmlFragment(FRAGMENT);
-			const json = yXmlFragmentToProsemirrorJSON(doc) as JSONContent;
-			const read = textOfRows(rows.map(({ id, data }) => ({ id, values: { data } })));
-			// Null where there is no row to read, and the text the server wrote is used.
-			if (!read) expect(json.content ?? [], `${seed}: ${about}`).toEqual([]);
-			else if (json.content?.length) expect(read, `${seed}: ${about}`).toEqual(json);
-		}
-	});
-
-	it('counts as had what the editor shows, for words in a section that went to the trash', () => {
+	it('counts as had what the editor shows, for words in a page that went to the trash', () => {
 		for (let seed = 1; seed <= 400; seed++) {
 			const { rows, ours, about } = history(seed);
 			const mine = merged(rows.filter((r) => ours.has(r.id)));
@@ -77,9 +63,6 @@ describe('what reads the rows of a document', () => {
 	it('has what can be read of a row that is cut short', () => {
 		const { rows, says } = cutShort();
 		expect(shown(open(rows).ydoc)).toBe(line(says));
-		expect(
-			JSON.stringify(textOfRows(rows.map(({ id, data }) => ({ id, values: { data } }))))
-		).toContain(says);
 		// Someone typed on after it, and has not been heard.
 		const { ydoc } = open(rows);
 		const had = Y.encodeStateVector(ydoc);
@@ -127,12 +110,12 @@ describe('words that were left out of sight', () => {
 
 	it('are ordinary text in their place, and nobody’s typing', () => {
 		// Opened, where they had been hidden.
-		const typed = vi.fn();
-		const section = new SectionDoc('s', rows, '', typed);
+		const opened = new OpenPage(rows);
 		// And come while it is open.
-		const late = new SectionDoc('s', rows.slice(0, 2), '', typed);
+		const late = open(rows.slice(0, 2));
 		for (const r of rows.slice(2)) expect(late.receive([r])).toEqual([]);
-		for (const doc of [section, late]) {
+		late.clients.clear();
+		for (const doc of [opened, late]) {
 			const undo = undoOf(doc.ydoc.getXmlFragment(FRAGMENT), {});
 			expect(shown(doc.ydoc)).toBe(line(SAYS));
 			expect(textIn(doc.ydoc).toDelta()).toEqual([{ insert: SAYS }]);
@@ -140,15 +123,16 @@ describe('words that were left out of sight', () => {
 			expect(undo.undoStack).toEqual([]);
 			// The next typing goes out alone, and undo takes back that and nothing else.
 			textIn(doc.ydoc).insert(3, ' not');
+			expect(doc.waiting).toBe(true);
 			undo.undo();
 			expect(shown(doc.ydoc)).toBe(line(SAYS));
+			void doc.close();
 		}
-		expect(typed).toHaveBeenCalled();
 	});
 
 	it('are no typing when the document they were hidden in shows them', () => {
 		const saved = vi.fn(async () => {});
-		const page = new LiveDoc('w', { kind: 'page', id: 'p' }, saved);
+		const page = new LiveDoc('w', 'p', saved);
 		// As an open page had them before: hidden, and every row counted as in it.
 		let origin: unknown;
 		page.ydoc.once('beforeTransaction', (tr: Y.Transaction) => void (origin = tr.origin));

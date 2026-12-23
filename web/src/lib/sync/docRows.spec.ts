@@ -9,14 +9,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { undoOf } from '../docs/undo';
-import { receive, wordsAdded } from '../manuscript/lost';
-import { random } from '../manuscript/sample';
-import { FROM_ROWS, SectionDoc } from './book/sectionDoc';
-import { lostSince, noteOf, wordsUnheard } from './book/written';
-import { LiveDoc } from './docs';
+import { random } from '../random';
 import { fromBase64, merged, putIn, toBase64, tryWaiting, type DocRow } from './docRows';
+import { FROM_ROWS } from './docs';
 import { FRAGMENT } from './liveBody';
-import { crossedRows, edit, history, SAID, SAYS } from './testRows';
+import { receive, wordsAdded } from './lost';
+import { ADA, BEN, crossedRows, edit, history, OpenPage, SAID, SAYS } from './testRows';
+import { lostSince, noteOf, wordsUnheard } from './written';
 
 const HERE = 7777;
 
@@ -24,8 +23,8 @@ const HERE = 7777;
  * How rows went in before: one after another. With `again`, what waits is tried
  * again each time, which Yjs doesn't always do (tryWaiting).
  */
-function oneByOne(rows: DocRow[], again: boolean): SectionDoc {
-	const doc = new SectionDoc('s', [], '', () => {});
+function oneByOne(rows: DocRow[], again: boolean): OpenPage {
+	const doc = new OpenPage([]);
 	const { ydoc, applied } = doc;
 	ydoc.transact(() => {
 		for (const r of rows) {
@@ -43,7 +42,8 @@ function oneByOne(rows: DocRow[], again: boolean): SectionDoc {
 		const fresh = late.filter((r) => !applied.has(r.id));
 		for (const r of fresh) applied.add(r.id);
 		const update = merged(fresh);
-		return update ? receive(ydoc, update, FROM_ROWS) : [];
+		const ours = (d: { client: number }) => doc.clients.has(d.client);
+		return update ? receive(ydoc, update, FROM_ROWS).filter(ours) : [];
 	};
 	return doc;
 }
@@ -136,15 +136,15 @@ function check(seed: number): boolean {
 /** Opens a history both ways and goes on in both alike. */
 function compare(seed: number, again = false) {
 	const { rows, first, ours, client } = history(seed);
-	let before: SectionDoc;
+	let before: OpenPage;
 	try {
 		before = oneByOne(first, again);
 	} catch {
 		// So damaged that it could not be opened at all.
 		return;
 	}
-	const now = new SectionDoc('s', first, '', () => {});
-	const same = (what: string, f: (d: SectionDoc) => unknown) =>
+	const now = new OpenPage(first);
+	const same = (what: string, f: (d: OpenPage) => unknown) =>
 		expect(f(now), what).toEqual(f(before));
 	const whole = () => {
 		if (!again && fallsShort(before.ydoc)) throw new Short();
@@ -165,7 +165,7 @@ function compare(seed: number, again = false) {
 			captureTimeout: 0
 		});
 	});
-	const both = (what: string, f: (d: SectionDoc, um: Y.UndoManager) => unknown) => {
+	const both = (what: string, f: (d: OpenPage, um: Y.UndoManager) => unknown) => {
 		const [a, b] = [f(before, ums[0]), f(now, ums[1])];
 		expect(b, what).toEqual(a);
 	};
@@ -180,16 +180,18 @@ function compare(seed: number, again = false) {
 	// Late ones come a few at a time.
 	const left = rows.filter((x) => !first.includes(x));
 	for (let i = 0; i < left.length; i += 3) {
-		both('words lost by late rows', (d) => {
-			try {
-				return d.receive(left.slice(i, i + 3));
-			} catch (err) {
-				return String(err);
-			} finally {
-				// Before what is lost is compared: what waits in vain is not said to be.
-				if (d === before) whole();
-			}
-		});
+		const some = left.slice(i, i + 3);
+		let dropped;
+		try {
+			dropped = before.receive(some);
+		} catch {
+			// So damaged that they can't go in as one: a page takes them one by one then.
+			now.receive(some);
+			break;
+		}
+		// Before what is lost is compared: what waits in vain is not said to be.
+		whole();
+		expect(now.receive(some), 'words lost by late rows').toEqual(dropped);
 		held('late rows');
 	}
 	write(2, 6);
@@ -211,47 +213,7 @@ function compare(seed: number, again = false) {
 			return String(err);
 		}
 	});
-	both('left when it closes', (d) => d.close());
-}
-
-/** The same for a page of the compendium, which has a document of its own kind (docs.ts). */
-function comparePage(seed: number) {
-	const { rows, first, client } = history(seed);
-	let before: SectionDoc;
-	try {
-		before = oneByOne(first, true);
-	} catch {
-		return;
-	}
-	const now = new LiveDoc('w', { kind: 'page', id: 'p' }, async () => {});
-	const take = (some: DocRow[]) =>
-		now.sync(
-			some.map(({ id, data }) => ({ entity: 'page_update', id, values: { data }, clocks: {} }))
-		);
-	const lost: unknown[] = [];
-	now.onlost = (dropped) => lost.push(...dropped);
-	take(first);
-	expect(all(now.ydoc), 'page opened').toEqual(all(before.ydoc));
-	expect([...now.applied], 'rows in the page').toEqual([...before.applied]);
-	now.clients.add(client);
-	const left = rows.filter((x) => !first.includes(x));
-	for (let i = 0; i < left.length; i += 3) {
-		const some = left.slice(i, i + 3);
-		const could = lost.length;
-		let dropped;
-		try {
-			dropped = before.receive(some);
-		} catch {
-			// Damage that a page takes in another way than a section, as it did before.
-			break;
-		}
-		take(some);
-		expect(all(now.ydoc), 'page, late rows').toEqual(all(before.ydoc));
-		expect(lost.slice(could), 'page, words lost').toEqual(
-			dropped.filter((d) => d.client === client)
-		);
-	}
-	void now.close();
+	both('left when it closes', (d) => d.leave());
 }
 
 const seconds = Number(process.env.STRESS ?? 0);
@@ -268,7 +230,6 @@ describe('the rows of a document, put in at once', () => {
 		for (const seed of [...Array.from({ length: 300 }, (_, i) => i + 1), ...NEEDED])
 			try {
 				check(seed);
-				comparePage(seed);
 			} catch (err) {
 				throw new Error(`seed ${seed}: ${history(seed).about.join('; ')}`, { cause: err });
 			}
@@ -288,7 +249,7 @@ describe('the rows of a document, put in at once', () => {
 			expect(putIn(doc, order, null)).toBe(5);
 			expect(words(doc)).toBe(`<paragraph>${SAYS}</paragraph>`);
 			// And when they come one at a time.
-			const live = new SectionDoc('s', order.slice(0, 1), '', () => {});
+			const live = new OpenPage(order.slice(0, 1), [ADA, BEN]);
 			for (const row of order.slice(1)) expect(live.receive([row])).toEqual([]);
 			expect(words(live.ydoc)).toBe(`<paragraph>${SAYS}</paragraph>`);
 		}
@@ -296,10 +257,10 @@ describe('the rows of a document, put in at once', () => {
 
 	it('go on waiting beside damaged ones that wait for each other', () => {
 		const { first } = history(3010562);
-		const waiting = (d: SectionDoc) => all(d.ydoc).pending?.structs.length ?? 0;
+		const waiting = (d: OpenPage) => all(d.ydoc).pending?.structs.length ?? 0;
 		const before = waiting(oneByOne(first, false));
 		expect(before).toBe(12);
-		expect(waiting(new SectionDoc('s', first, '', () => {}))).toBeGreaterThanOrEqual(before - 1);
+		expect(waiting(new OpenPage(first))).toBeGreaterThanOrEqual(before - 1);
 	});
 
 	it('have all their words where Yjs loses track of what waits for what', () => {
@@ -325,34 +286,28 @@ describe('the rows of a document, put in at once', () => {
 			text.insert(0, words);
 		};
 		const text = new Y.XmlText();
-		const one = row(ada, () => line(ada, text, 'She came ashore.'));
-		row(ada, () => text.insert(0, 'At dawn. '));
+		const one = row(ada, () => line(ada, text, 'Order the paint.'));
+		row(ada, () => text.insert(0, 'On Monday. '));
 		const three = row(ada, () => text.insert(0, 'Later. '));
-		const his = row(ben, () => line(ben, new Y.XmlText(), 'The end.'));
+		const his = row(ben, () => line(ben, new Y.XmlText(), 'And tape.'));
 		Y.applyUpdate(ben, fromBase64(one.data));
 		const hers = ben.getXmlFragment(FRAGMENT).toArray() as Y.XmlElement[];
 		const inHers = row(ben, () => {
-			const p = hers.find((x) => x.toString().includes('ashore'))!;
-			(p.get(0) as Y.XmlText).insert(16, ' It rained.');
+			const p = hers.find((x) => x.toString().includes('paint'))!;
+			(p.get(0) as Y.XmlText).insert(16, ' In white.');
 		});
-		const words = (d: SectionDoc) => d.ydoc.getXmlFragment(FRAGMENT).toString();
-		expect(words(oneByOne([three, inHers, his, one], false))).not.toContain('It rained.');
-		const all = 'She came ashore. It rained.';
-		expect(words(new SectionDoc('s', [three, inHers, his, one], '', () => {}))).toContain(all);
-		const late = new SectionDoc('s', [three, inHers, his], '', () => {});
+		const words = (d: OpenPage) => d.ydoc.getXmlFragment(FRAGMENT).toString();
+		expect(words(oneByOne([three, inHers, his, one], false))).not.toContain('In white.');
+		const all = 'Order the paint. In white.';
+		expect(words(new OpenPage([three, inHers, his, one]))).toContain(all);
+		const late = new OpenPage([three, inHers, his], [1, 2]);
 		// What it brings into sight is hers and his.
 		const added = wordsAdded(late.ydoc, fromBase64(one.data)).map((d) => d.text);
-		expect(added.join('')).toContain('She came ashore.');
-		expect(added.join('')).toContain('It rained.');
+		expect(added.join('')).toContain('Order the paint.');
+		expect(added.join('')).toContain('In white.');
 		late.receive([one]);
 		expect(words(late)).toContain(all);
-		const page = new LiveDoc('w', { kind: 'page', id: 'p' }, async () => {});
-		for (const some of [[three, inHers, his], [one]])
-			page.sync(
-				some.map(({ id, data }) => ({ entity: 'page_update', id, values: { data }, clocks: {} }))
-			);
-		expect(page.fragment.toString()).toContain(all);
-		void page.close();
+		void late.close();
 	});
 
 	it.runIf(seconds > 0)(
@@ -371,7 +326,6 @@ describe('the rows of a document, put in at once', () => {
 				if (!history(seed).damaged) healthy++;
 				try {
 					if (check(seed)) short++;
-					comparePage(seed);
 				} catch (err) {
 					const what = String((err as Error).stack)
 						.split(': expected')[0]

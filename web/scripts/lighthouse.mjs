@@ -136,8 +136,8 @@ try {
 		await new Promise((r) => setTimeout(r, 100));
 	}
 
-	// A library of the size a person keeps: first loads, not the first sync of
-	// 5,000 sections, which has a budget (and a test) of its own.
+	// A notebook of the size a person keeps: first loads, not the first sync of
+	// 5,000 notes, which has a budget (and a test) of its own.
 	// The proxy's certificate is one only this run knows.
 	const ws = fill(BASE, LOG, 480, proxied ? { NODE_TLS_REJECT_UNAUTHORIZED: '0' } : {});
 

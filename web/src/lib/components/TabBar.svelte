@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Archive from '@lucide/svelte/icons/archive';
-	import LibraryBig from '@lucide/svelte/icons/library-big';
+	import Inbox from '@lucide/svelte/icons/inbox';
+	import Notebook from '@lucide/svelte/icons/notebook';
+	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import { UNFILED } from '../pages';
+	import { quickNote } from '../quickNote';
 	import { ui } from '../ui.svelte';
 
 	// The phone's main navigation, at the bottom of the screen. The app
@@ -13,14 +15,13 @@
 
 	const library = resolve('/(app)');
 	const tabs = [
-		{ href: library, label: 'Library', icon: LibraryBig },
-		{ href: resolve('/(app)/archive'), label: 'Archive', icon: Archive },
-		{ href: resolve('/(app)/trash'), label: 'Trash', icon: Trash2 }
+		{ href: library, label: 'Notebook', icon: Notebook },
+		{ href: resolve('/(app)/unfiled'), label: UNFILED, icon: Inbox }
 	];
-	// Library is current on the pages it leads to as well.
+	// Notebook is current on the pages it leads to as well.
 	const current = (href: string) => {
 		const at = page.url.pathname;
-		return at === href || (href === library && /^\/(projects|series)\//.test(at));
+		return at === href || (href === library && /^\/(projects\/|files|archive|trash)/.test(at));
 	};
 </script>
 
@@ -31,8 +32,12 @@
 			<span>{tab.label}</span>
 		</a>
 	{/each}
-	<!-- Search is the palette, which finds projects, series and sections
-	     and runs every command. -->
+	<button type="button" onclick={() => void quickNote()}>
+		<Plus size={20} />
+		<span>Quick note</span>
+	</button>
+	<!-- Search is the palette, which finds pages and projects and runs every
+	     command. -->
 	<button type="button" onclick={() => ui.open('palette')}>
 		<Search size={20} />
 		<span>Search</span>

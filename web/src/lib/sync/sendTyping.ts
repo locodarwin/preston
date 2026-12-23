@@ -2,7 +2,7 @@
 // before it is sent. Whatever the server is asked about a text (its history)
 // would lack it, so it is sent first.
 import { engine } from './engine.svelte';
-import { saveTyping } from './openBooks.svelte';
+import { saveTyping } from './openTexts';
 
 /** How long a history waits for what was typed to go: a large import before it can take minutes. */
 export const HISTORY_WAIT = 4000;

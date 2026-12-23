@@ -10,7 +10,7 @@
 <section>
 	<h2>A picture over the page</h2>
 	<p class="note">
-		A page's image attachment, opened: its name, Download and Close above it, fitted to the window.
+		A note's image attachment, opened: its name, Download and Close above it, fitted to the window.
 		Escape, Close or a click outside the picture goes back. In the desktop app, any link to a stored
 		file comes here or downloads, so the window never leaves Preston.
 	</p>

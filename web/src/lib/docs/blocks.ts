@@ -13,8 +13,6 @@ export interface Block {
 	insert?: (editor: Editor) => void;
 	/** Offered only once something typed finds it, not in the whole list. */
 	typed?: boolean;
-	/** Offered in pages only, not in a book's sections. */
-	pageOnly?: boolean;
 }
 
 const chain = (e: Editor) => e.chain().focus();
@@ -124,8 +122,7 @@ export const BLOCKS: Block[] = [
 	{
 		id: 'drawing',
 		label: 'Drawing',
-		words: ['draw', 'sketch', 'whiteboard', 'shapes', 'canvas'],
-		pageOnly: true
+		words: ['draw', 'sketch', 'whiteboard', 'shapes', 'canvas']
 	},
 	// A diagram asks which kind to start from; each kind is found by typing too.
 	{ id: 'diagram', label: 'Diagram', words: ['mermaid', 'chart', 'flowchart', 'drawing'] },
@@ -155,7 +152,7 @@ export const BLOCKS: Block[] = [
 		insert: (e) => chain(e).wrapIn('callout', { kind: 'warning' }).run()
 	},
 	// The image asks which one first; the editor's tools do that.
-	{ id: 'image', label: 'Image', words: ['picture', 'photo', 'attachment'], pageOnly: true },
+	{ id: 'image', label: 'Image', words: ['picture', 'photo', 'attachment'] },
 	{
 		id: 'rule',
 		label: 'Divider',

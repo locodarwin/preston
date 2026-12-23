@@ -1,4 +1,4 @@
-// The export and import dialogs in real browsers, on their own page (vite.config.ts here).
+// The import dialog in real browsers, on its own page (vite.config.ts here).
 //   npx playwright test --config src/lib/components/exchange/harness/playwright.config.ts
 // WebKit needs the libraries in Playwright's own image; run it there with
 // HARNESS_BUILT=1, after a build here:

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { folderApp } from '../markdownFolder/made.svelte';
 import { HELP } from './index';
 import { searchHelp, SHORTCUTS } from './search';
 
@@ -7,34 +6,28 @@ describe('searchHelp', () => {
 	const first = (q: string) => searchHelp(q)[0];
 
 	it('finds the topic first for a word it is about', () => {
-		const hits = searchHelp('chapter');
-		expect(hits[0]).toMatchObject({ topic: 'contents' });
+		const hits = searchHelp('unfiled');
+		expect(hits[0]).toMatchObject({ topic: 'unfiled' });
 		expect(hits[0].section).toBeUndefined();
-		expect(hits.some((h) => h.topic === 'contents' && h.section === 'adding')).toBe(true);
-	});
-
-	it('finds the Markdown folder only where the app keeps one', () => {
-		const found = () => searchHelp('markdown folder').some((h) => h.section === 'markdown-folder');
-		expect(found()).toBe(false);
-		folderApp.known = true;
-		expect(found()).toBe(true);
-		folderApp.known = false;
+		expect(hits.some((h) => h.topic === 'unfiled' && h.section === 'what')).toBe(true);
 	});
 
 	it('finds keyboard commands, which lead to the shortcuts', () => {
-		const hit = searchHelp('rename').find((h) => h.command === 'section.rename');
-		expect(hit).toMatchObject({ topic: SHORTCUTS, section: 'keys-section', title: 'Rename' });
+		const hit = searchHelp('rename').find((h) => h.command === 'page.rename');
+		expect(hit).toMatchObject({ topic: SHORTCUTS, section: 'keys-page', title: 'Rename' });
 	});
 
 	it('finds a section by words from its title and keywords together', () => {
-		expect(first('drag reorder')).toMatchObject({ topic: 'contents', section: 'moving' });
+		expect(first('drag reorder')).toMatchObject({ topic: 'notes', section: 'arranging' });
 	});
 
 	it('finds what people call things, not only the titles', () => {
-		expect(first('trilogy')).toMatchObject({ topic: 'series' });
-		expect(first('new library')).toMatchObject({
+		expect(first('quick note')).toMatchObject({ topic: 'unfiled' });
+		expect(first('leave')).toMatchObject({ topic: 'unfiled', section: 'leaving' });
+		expect(first('invite')).toMatchObject({ topic: 'subnotebooks', section: 'sharing' });
+		expect(first('new notebook')).toMatchObject({
 			topic: 'offline-and-sync',
-			section: 'libraries'
+			section: 'notebooks'
 		});
 		expect(first('dark mode')).toMatchObject({ topic: 'themes' });
 		expect(first('density')).toMatchObject({ topic: 'themes', section: 'choosing' });
@@ -45,16 +38,9 @@ describe('searchHelp', () => {
 		expect(first('remap').command).toBeUndefined();
 	});
 
-	it('puts a topic first for its own name, and leaves out the ones not listed', () => {
+	it('puts a topic first for its own name', () => {
 		for (const t of HELP) {
 			const hits = searchHelp(t.title);
-			if (t.unlisted) {
-				expect(
-					hits.some((h) => h.topic === t.slug),
-					t.title
-				).toBe(false);
-				continue;
-			}
 			expect(hits[0], t.title).toMatchObject({ topic: t.slug, title: t.title });
 			expect(hits[0].section, t.title).toBeUndefined();
 		}

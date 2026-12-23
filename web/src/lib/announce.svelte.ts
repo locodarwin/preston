@@ -1,5 +1,5 @@
 // One polite live region for things that change without moving focus: a
-// section moved with the keyboard, how many results a search has, the
+// page moved with the keyboard, how many results a search has, the
 // connection going and coming back. Toasts have their own regions
 // (Toaster.svelte); this is for what needs no toast.
 

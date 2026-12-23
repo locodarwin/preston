@@ -28,9 +28,9 @@ beforeEach(() => {
 
 describe('the default keys', () => {
 	it.each([
-		['anywhere', press('n'), 'project.new'],
-		['anywhere', press('N', { shiftKey: true }), 'project.new'],
-		['anywhere', press('N'), 'project.new'],
+		['anywhere', press('n'), 'page.quick'],
+		['anywhere', press('N', { shiftKey: true }), 'page.quick'],
+		['anywhere', press('N'), 'page.quick'],
 		['anywhere', press('k', { ctrlKey: true }), 'palette'],
 		['anywhere', press('k', { metaKey: true }), 'palette'],
 		['anywhere', press('/'), 'search'],
@@ -40,27 +40,27 @@ describe('the default keys', () => {
 		['anywhere', press('Z', { ctrlKey: true, shiftKey: true }), null],
 		['anywhere', press('k', { ctrlKey: true, shiftKey: true }), null],
 		['anywhere', press('x'), null],
-		['section', press('j'), 'section.next'],
-		['section', press('ArrowDown'), 'section.next'],
-		['section', press('k'), 'section.prev'],
-		['section', press('ArrowUp'), 'section.prev'],
-		['section', press('ArrowLeft'), 'section.fold'],
-		['section', press('Enter'), 'section.open'],
-		['section', press('a'), 'section.new'],
-		['section', press('F2'), 'section.rename'],
-		['section', press('x'), 'section.include'],
-		['section', press('X', { shiftKey: true }), 'section.include'],
-		['section', press('ArrowUp', { altKey: true }), 'section.move-up'],
-		['section', press('ArrowDown', { altKey: true }), 'section.move-down'],
-		['section', press('ArrowRight', { altKey: true }), 'section.move-in'],
-		['section', press('ArrowLeft', { altKey: true }), 'section.move-out'],
-		['section', press('ArrowUp', { altKey: true, shiftKey: true }), 'section.move-up'],
-		['section', press('j', { altKey: true }), null],
-		['section', press('j', { ctrlKey: true }), null],
-		['section', press('Delete'), 'section.delete'],
-		['section', press('Backspace'), 'section.delete'],
-		['section', press('Delete', { shiftKey: true }), 'section.delete'],
-		['section', press('n'), null]
+		['page', press('j'), 'page.next'],
+		['page', press('ArrowDown'), 'page.next'],
+		['page', press('k'), 'page.prev'],
+		['page', press('ArrowUp'), 'page.prev'],
+		['page', press('ArrowLeft'), 'page.fold'],
+		['page', press('Enter'), 'page.open'],
+		['page', press('a'), 'page.new'],
+		['page', press('F2'), 'page.rename'],
+		['page', press('x'), 'page.lock'],
+		['page', press('X', { shiftKey: true }), 'page.lock'],
+		['page', press('ArrowUp', { altKey: true }), 'page.move-up'],
+		['page', press('ArrowDown', { altKey: true }), 'page.move-down'],
+		['page', press('ArrowRight', { altKey: true }), 'page.move-in'],
+		['page', press('ArrowLeft', { altKey: true }), 'page.move-out'],
+		['page', press('ArrowUp', { altKey: true, shiftKey: true }), 'page.move-up'],
+		['page', press('j', { altKey: true }), null],
+		['page', press('j', { ctrlKey: true }), null],
+		['page', press('Delete'), 'page.delete'],
+		['page', press('Backspace'), 'page.delete'],
+		['page', press('Delete', { shiftKey: true }), 'page.delete'],
+		['page', press('n'), null]
 	] as const)('%s: %o gives %s', (scope, e, want) => {
 		expect(match(scope, e)).toBe(want);
 	});
@@ -68,24 +68,26 @@ describe('the default keys', () => {
 	it('goes with G then a letter within the window, and not after it', () => {
 		expect(match('anywhere', press('g'))).toBeNull();
 		now += 500;
-		expect(match('anywhere', press('l'))).toBe('go.library');
+		expect(match('anywhere', press('s'))).toBe('go.library');
 		expect(match('anywhere', press('g'))).toBeNull();
 		now += SEQUENCE_MS + 100;
-		expect(match('anywhere', press('l'))).toBeNull();
+		expect(match('anywhere', press('s'))).toBeNull();
 		for (const [k, id] of [
 			['a', 'go.archive'],
 			['t', 'go.trash'],
 			['h', 'go.help'],
-			['L', 'go.library']
+			['f', 'go.files'],
+			['U', 'go.unfiled'],
+			['S', 'go.library']
 		]) {
 			match('anywhere', press('g'));
 			expect(match('anywhere', press(k))).toBe(id);
 		}
 	});
 
-	it('takes G then N as a new project', () => {
+	it('takes G then N as N: a note, made at once', () => {
 		match('anywhere', press('g'));
-		expect(match('anywhere', press('n'))).toBe('project.new');
+		expect(match('anywhere', press('n'))).toBe('page.quick');
 	});
 
 	it('lets only the palette through in a field, and nothing a row took', () => {
@@ -99,19 +101,19 @@ describe('the default keys', () => {
 	it('keeps the first key of a sequence while typing, and drops it once a row takes a key', () => {
 		match('anywhere', press('g'));
 		match('anywhere', press('a'), { field: true });
-		expect(match('anywhere', press('l'))).toBe('go.library');
+		expect(match('anywhere', press('s'))).toBe('go.library');
 		match('anywhere', press('g'));
 		match('anywhere', press('x'), { handled: true });
-		expect(match('anywhere', press('l'))).toBeNull();
+		expect(match('anywhere', press('s'))).toBeNull();
 	});
 
 	it('leaves the second key of a sequence to the window on a row', () => {
 		match('anywhere', press('g'));
-		expect(match('section', press('l'))).toBeNull();
-		expect(match('anywhere', press('l'))).toBe('go.library');
+		expect(match('page', press('s'))).toBeNull();
+		expect(match('anywhere', press('s'))).toBe('go.library');
 		// Not part of a sequence: the row's.
 		match('anywhere', press('g'));
-		expect(match('section', press('x'))).toBe('section.include');
+		expect(match('page', press('x'))).toBe('page.lock');
 	});
 });
 
@@ -124,7 +126,7 @@ describe('single-key shortcuts off', () => {
 		expect(match('anywhere', press('n'))).toBeNull();
 		expect(match('anywhere', press('/'))).toBeNull();
 		match('anywhere', press('g'));
-		expect(match('anywhere', press('l'))).toBeNull();
+		expect(match('anywhere', press('s'))).toBeNull();
 	});
 
 	it('leaves the shortcut list on Ctrl or Cmd and /, outside fields', () => {
@@ -138,11 +140,11 @@ describe('single-key shortcuts off', () => {
 	});
 
 	it('leaves keys with a modifier, named keys and focused keys working', () => {
-		expect(match('section', press('x'))).toBe('section.include');
+		expect(match('page', press('x'))).toBe('page.lock');
 		expect(match('anywhere', press('k', { ctrlKey: true }))).toBe('palette');
-		index = buildIndex(effective({ 'project.new': ['F2'], 'go.library': ['Alt+l'] }), false);
-		expect(match('anywhere', press('F2'))).toBe('project.new');
-		expect(match('anywhere', press('l', { altKey: true }))).toBe('go.library');
+		index = buildIndex(effective({ 'page.quick': ['F2'], 'go.library': ['Alt+s'] }), false);
+		expect(match('anywhere', press('F2'))).toBe('page.quick');
+		expect(match('anywhere', press('s', { altKey: true }))).toBe('go.library');
 	});
 });
 
@@ -154,26 +156,24 @@ describe('held keys', () => {
 		now += 900;
 		expect(match('anywhere', press('g', { repeat: true }))).toBeNull();
 		now += 300;
-		expect(match('anywhere', press('l'))).toBe('go.library');
+		expect(match('anywhere', press('s'))).toBe('go.library');
 	});
 
 	it('repeat moves only', () => {
-		expect(match('section', press('x', { repeat: true }))).toBeNull();
-		expect(match('section', press('Delete', { repeat: true }))).toBeNull();
-		expect(match('section', press('a', { repeat: true }))).toBeNull();
-		expect(match('section', press('j', { repeat: true }))).toBe('section.next');
-		expect(match('section', press('ArrowUp', { altKey: true, repeat: true }))).toBe(
-			'section.move-up'
-		);
+		expect(match('page', press('x', { repeat: true }))).toBeNull();
+		expect(match('page', press('Delete', { repeat: true }))).toBeNull();
+		expect(match('page', press('a', { repeat: true }))).toBeNull();
+		expect(match('page', press('j', { repeat: true }))).toBe('page.next');
+		expect(match('page', press('ArrowUp', { altKey: true, repeat: true }))).toBe('page.move-up');
 		expect(match('anywhere', press('n', { repeat: true }))).toBeNull();
 	});
 });
 
 describe('changed keys', () => {
 	it('match what the person chose', () => {
-		index = buildIndex(effective({ 'project.new': ['q'], 'go.library': ['g q'] }), true);
+		index = buildIndex(effective({ 'page.quick': ['q'], 'go.library': ['g q'] }), true);
 		expect(match('anywhere', press('n'))).toBeNull();
-		expect(match('anywhere', press('q'))).toBe('project.new');
+		expect(match('anywhere', press('q'))).toBe('page.quick');
 		match('anywhere', press('g'));
 		expect(match('anywhere', press('q'))).toBe('go.library');
 	});
@@ -183,7 +183,7 @@ describe('changed keys', () => {
 		expect(match('anywhere', press('G', { shiftKey: true }))).toBe('go.trash');
 		// Plain G still starts the sequences.
 		expect(match('anywhere', press('g'))).toBeNull();
-		expect(match('anywhere', press('l'))).toBe('go.library');
+		expect(match('anywhere', press('s'))).toBe('go.library');
 	});
 
 	it('never match a plain key for the palette, whatever the map holds', () => {
@@ -194,9 +194,9 @@ describe('changed keys', () => {
 	});
 
 	it('let the narrower scope win on a row', () => {
-		index = buildIndex(effective({ 'section.include': ['n'] }), true);
-		expect(match('section', press('n'))).toBe('section.include');
-		expect(match('anywhere', press('n'))).toBe('project.new');
+		index = buildIndex(effective({ 'page.lock': ['n'] }), true);
+		expect(match('page', press('n'))).toBe('page.lock');
+		expect(match('anywhere', press('n'))).toBe('page.quick');
 	});
 });
 

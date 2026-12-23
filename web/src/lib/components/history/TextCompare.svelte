@@ -1,7 +1,8 @@
 <script lang="ts">
-	// Two texts of a scene as one: what is only in the earlier struck through,
+	// Two versions of a page as one: what is only in the earlier struck through,
 	// what is only in the later underlined, each in its place. With onrestore,
 	// a paragraph that changed can be put back by itself.
+	import '../../styles/doctext.css';
 	import './text.css';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import type { Node as PNode } from '@tiptap/pm/model';
@@ -89,7 +90,7 @@
 </script>
 
 <div
-	class="hist-text hist-colors"
+	class="hist-text hist-colors doc-text"
 	class:gutter={onrestore && changed}
 	bind:this={root}
 	tabindex="-1"

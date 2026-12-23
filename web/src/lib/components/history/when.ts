@@ -1,4 +1,4 @@
-// When a version or a draft is from, as the history says it.
+// When a version is from, as the history says it.
 import { formatClock, formatDate } from '../../dates';
 
 const dayOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

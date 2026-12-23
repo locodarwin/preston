@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { wordsOf, WordLists } from './wordLists.js';
 
-const lists = (...words: string[]) => new WordLists([{ id: 'book', words }]);
+const lists = (...words: string[]) => new WordLists([{ id: 'library', words }]);
 
 describe('WordLists', () => {
 	it('takes a name with its capital, or shouted, and no other way', () => {
@@ -55,7 +55,7 @@ describe('WordLists', () => {
 	it('counts several lists at once', () => {
 		const both = new WordLists([
 			{ id: 'mine', words: ['skimmer'] },
-			{ id: 'bible', words: ['Mara'] }
+			{ id: 'project', words: ['Mara'] }
 		]);
 		expect(both.has('skimmer') && both.has('Mara')).toBe(true);
 		expect(both.names).toEqual(['skimmer', 'Mara']);

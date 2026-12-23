@@ -18,8 +18,8 @@
 		{ kind: 'mention', name: 'Mentions', about: 'Someone mentions you in a comment' },
 		{
 			kind: 'page_comment',
-			name: 'Comments on pages',
-			about: 'In threads on pages you wrote in'
+			name: 'Comments on notes',
+			about: 'In threads on notes you wrote in'
 		},
 		{
 			kind: 'invite_accepted',

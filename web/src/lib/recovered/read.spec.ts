@@ -6,7 +6,7 @@ import { join, typedText } from './read';
 import type { Recovered } from './store';
 
 /** Someone's document, and each change to it as the row it goes out as. */
-function writer(from: string[] = []) {
+function person(from: string[] = []) {
 	const doc = new Y.Doc();
 	for (const u of from)
 		Y.applyUpdate(
@@ -29,7 +29,7 @@ function writer(from: string[] = []) {
 
 describe('what typing added', () => {
 	it('is the paragraphs that are new or changed, and none of the rest', () => {
-		const a = writer();
+		const a = person();
 		a.say('The tide was out.');
 		const second = a.say('Nobody spoke');
 		const saved = [...a.rows];
@@ -41,7 +41,7 @@ describe('what typing added', () => {
 	});
 
 	it('is nothing when words were only taken out with their paragraph', () => {
-		const a = writer();
+		const a = person();
 		a.say('One.');
 		a.say('Two.');
 		const saved = [...a.rows];
@@ -50,7 +50,7 @@ describe('what typing added', () => {
 	});
 
 	it('keeps words that build on typing the device no longer has', () => {
-		const a = writer();
+		const a = person();
 		const line = a.say('First, ');
 		const saved = a.rows.length;
 		line.insert(line.length, 'and then more.');
@@ -59,10 +59,10 @@ describe('what typing added', () => {
 	});
 
 	it('keeps words typed in a paragraph someone else deleted', () => {
-		const a = writer();
+		const a = person();
 		const line = a.say('Morning');
 		const saved = [...a.rows];
-		const b = writer(saved);
+		const b = person(saved);
 		b.text.delete(0, 1);
 		line.insert(line.length, ' fog on the water');
 		expect(typedText([...saved, ...b.rows], a.rows.slice(saved.length))).toBe(' fog on the water');
@@ -78,8 +78,8 @@ describe('text recovered from one place twice', () => {
 		n: 1,
 		user: 'u',
 		ws: 'w',
-		key: 'section:s',
-		kind: 'section',
+		key: 'page:s',
+		kind: 'page',
 		name: 'The harbor',
 		where: 'Low Water',
 		at: '2026-12-21T10:00:00.000Z',

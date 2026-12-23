@@ -11,7 +11,7 @@ export type SpellingStatus =
 	| 'off'
 	| 'loading'
 	| 'ready'
-	// The book's language has no dictionary.
+	// The language has no dictionary.
 	| 'no-dictionary'
 	// Its files could not be read, or the worker stopped.
 	| 'failed';
@@ -25,7 +25,7 @@ export interface SpellingOptions {
 	readFile?: ReadFile;
 }
 
-// More words than a long book has. Past it the answers start afresh.
+// More words than a long page has. Past it the answers start afresh.
 const MOST_ANSWERS = 100_000;
 // Added to what a search for suggestions is given, before it is given up on.
 const GRACE = 1500;
@@ -89,7 +89,7 @@ export class Spelling {
 		return this.#languages;
 	}
 
-	/** Checks in a book's language from now on, given as a BCP 47 tag. */
+	/** Checks in a language from now on, given as a BCP 47 tag. */
 	async setLanguage(tag: string): Promise<SpellingStatus> {
 		if (tag === this.#wanted && this.#status !== 'failed' && this.#status !== 'off')
 			return this.#status;

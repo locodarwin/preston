@@ -8,35 +8,35 @@ const kinds = (id: Parameters<typeof conflicts>[1], b: string) =>
 
 describe('conflicts', () => {
 	it('keeps reserved keys for the browser and the system', () => {
-		const [c] = conflicts(map, 'project.new', 'Mod+w');
+		const [c] = conflicts(map, 'page.quick', 'Mod+w');
 		expect(c.kind).toBe('reserved');
 		expect(c.message).toBe("Ctrl+W closes the browser tab; Preston can't use it.");
-		expect(kinds('project.new', 'Mod+l')).toEqual(['reserved']);
-		expect(kinds('project.new', 'Tab')).toEqual(['reserved']);
+		expect(kinds('page.quick', 'Mod+l')).toEqual(['reserved']);
+		expect(kinds('page.quick', 'Tab')).toEqual(['reserved']);
 		expect(kinds('go.trash', 'g Escape')).toContain('reserved');
 	});
 
-	it('reserves Alt and the side arrows anywhere, but not on a section', () => {
+	it('reserves Alt and the side arrows anywhere, but not on a note', () => {
 		expect(kinds('go.trash', 'Alt+ArrowLeft')[0]).toBe('reserved');
-		expect(kinds('section.move-out', 'Alt+ArrowLeft')).toEqual([]);
-		expect(kinds('section.move-out', 'Space')).toEqual([]);
+		expect(kinds('page.move-out', 'Alt+ArrowLeft')).toEqual([]);
+		expect(kinds('page.move-out', 'Space')).toEqual([]);
 		expect(kinds('go.trash', 'Space')).toEqual(['reserved']);
 	});
 
 	it("finds a command's own fixed key, which it always has", () => {
-		const [c] = conflicts(map, 'section.next', 'ArrowDown');
-		expect(c).toMatchObject({ kind: 'fixed', other: 'section.next' });
-		expect(c.message).toBe("Down arrow is always one of “Next section”'s keys already.");
+		const [c] = conflicts(map, 'page.next', 'ArrowDown');
+		expect(c).toMatchObject({ kind: 'fixed', other: 'page.next' });
+		expect(c.message).toBe("Down arrow is always one of “Next note”'s keys already.");
 	});
 
-	it('refuses a sequence on a focused section', () => {
-		expect(kinds('section.include', 'g x')).toEqual(['sequence']);
+	it('refuses a sequence on a focused note', () => {
+		expect(kinds('page.lock', 'g x')).toEqual(['sequence']);
 	});
 
 	it("keeps another command's fixed keys", () => {
-		const [c] = conflicts(map, 'section.include', 'ArrowDown');
+		const [c] = conflicts(map, 'page.lock', 'ArrowDown');
 		expect(c.kind).toBe('fixed');
-		expect(c.other).toBe('section.next');
+		expect(c.other).toBe('page.next');
 	});
 
 	it("keeps the theme editor's undo keys from the shell's commands", () => {
@@ -51,8 +51,8 @@ describe('conflicts', () => {
 		const undo = new Map(map);
 		undo.set('undo', []);
 		expect(conflicts(undo, 'undo', 'Mod+z')).toEqual([]);
-		// A focused section is not heard while the editor is open.
-		expect(kinds('section.include', 'Mod+y')).toEqual([]);
+		// A focused note is not heard while the editor is open.
+		expect(kinds('page.lock', 'Mod+y')).toEqual([]);
 	});
 
 	it('asks for a modifier where the command works while typing', () => {
@@ -62,25 +62,23 @@ describe('conflicts', () => {
 	});
 
 	it('finds the same key in the same scope', () => {
-		const [c] = conflicts(map, 'section.new', 'x');
-		expect(c).toMatchObject({ kind: 'same-scope', other: 'section.include' });
-		expect(c.message).toBe(
-			"X already does “Include in exports, or leave out” on a section in a project's contents."
-		);
+		const [c] = conflicts(map, 'page.new', 'x');
+		expect(c).toMatchObject({ kind: 'same-scope', other: 'page.lock' });
+		expect(c.message).toBe('X already does “Lock or unlock” on a note in the list.');
 	});
 
 	it('finds the same key in an overlapping scope', () => {
-		const [c] = conflicts(map, 'section.include', 'n');
-		expect(c).toMatchObject({ kind: 'overlap', other: 'project.new' });
+		const [c] = conflicts(map, 'page.lock', 'n');
+		expect(c).toMatchObject({ kind: 'overlap', other: 'page.quick' });
 		expect(c.message).toBe(
-			"On a section in a project's contents, N would do “Include in exports, or leave out” instead of “New writing project”."
+			'On a note in the list, N would do “Lock or unlock” instead of “Quick note”.'
 		);
 	});
 
 	it('finds a key that starts a sequence, and a sequence a key starts', () => {
 		const [c] = conflicts(map, 'go.trash', 'g');
 		expect(c.kind).toBe('prefix');
-		expect(c.message).toBe('G starts “Go to the library” (G then L) and 2 more.');
+		expect(c.message).toBe('G starts “Go to the subnotebooks” (G then S) and 4 more.');
 		expect(kinds('go.trash', 'n t')).toEqual(['prefix']);
 		expect(kinds('go.archive', 'g x')).toEqual([]);
 	});
@@ -95,45 +93,43 @@ describe('swapConflicts', () => {
 	) => swapConflicts(map, { id, old }, { id: other, key }).map((c) => c.kind);
 
 	it('allows a swap the other command can take', () => {
-		expect(after('section.include', 'x', 'section.new', 'a')).toEqual([]);
+		expect(after('page.lock', 'x', 'page.new', 'a')).toEqual([]);
 	});
 
 	it('never hands the palette a plain key', () => {
-		// New writing project's N for the palette's Ctrl+K: every N typed would open it.
-		expect(after('project.new', 'n', 'palette', 'Mod+k')).toContain('field');
+		// Quick note's N for the palette's Ctrl+K: every N typed would open it.
+		expect(after('page.quick', 'n', 'palette', 'Mod+k')).toContain('field');
 	});
 
 	it('never hands a focused scope a sequence', () => {
-		// Go to the library's G L for Include's X: G L never fires on a section.
-		expect(after('go.library', 'g l', 'section.include', 'x')).toContain('sequence');
+		// Go to the subnotebooks's G S for Lock's X: G S never fires on a page.
+		expect(after('go.library', 'g s', 'page.lock', 'x')).toContain('sequence');
 	});
 
 	it('never hands a command a reserved key', () => {
-		// A section's Alt+Left for New writing project's N: the browser goes back.
-		expect(after('section.move-out', 'Alt+ArrowLeft', 'project.new', 'n')).toContain('reserved');
+		// A note's Alt+Left for Quick note's N: the browser goes back.
+		expect(after('page.move-out', 'Alt+ArrowLeft', 'page.quick', 'n')).toContain('reserved');
 	});
 });
 
 describe('swap', () => {
 	it('moves rather than swaps when asked to', () => {
-		const out = swap({}, { id: 'project.new', old: 'n' }, { id: 'palette', key: 'Mod+k' }, false);
-		expect(out).toEqual({ palette: [], 'project.new': ['Mod+k'] });
+		const out = swap({}, { id: 'page.quick', old: 'n' }, { id: 'palette', key: 'Mod+k' }, false);
+		expect(out).toEqual({ palette: [], 'page.quick': ['Mod+k'] });
 	});
 
 	it('gives the other command the key being replaced', () => {
-		const out = swap({}, { id: 'section.include', old: 'x' }, { id: 'section.new', key: 'a' });
-		expect(out).toEqual({ 'section.include': ['a'], 'section.new': ['x'] });
+		const out = swap({}, { id: 'page.lock', old: 'x' }, { id: 'page.new', key: 'a' });
+		expect(out).toEqual({ 'page.lock': ['a'], 'page.new': ['x'] });
 	});
 
 	it('moves a key that is being added', () => {
-		const out = swap({}, { id: 'section.include' }, { id: 'section.new', key: 'a' });
-		expect(out).toEqual({ 'section.include': ['x', 'a'], 'section.new': [] });
+		const out = swap({}, { id: 'page.lock' }, { id: 'page.new', key: 'a' });
+		expect(out).toEqual({ 'page.lock': ['x', 'a'], 'page.new': [] });
 	});
 
 	it('drops entries that end up as the defaults', () => {
-		const once = swap({}, { id: 'section.include', old: 'x' }, { id: 'section.new', key: 'a' });
-		expect(
-			swap(once, { id: 'section.include', old: 'a' }, { id: 'section.new', key: 'x' })
-		).toEqual({});
+		const once = swap({}, { id: 'page.lock', old: 'x' }, { id: 'page.new', key: 'a' });
+		expect(swap(once, { id: 'page.lock', old: 'a' }, { id: 'page.new', key: 'x' })).toEqual({});
 	});
 });

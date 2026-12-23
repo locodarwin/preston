@@ -4,11 +4,13 @@ import type { Page } from './sync/entities';
 
 const page = (id: string, parentId: string | null, extra: Partial<Page> = {}): Page => ({
 	id,
-	spaceId: 's1',
+	projectId: 'p1',
+	unfiledBy: null,
+	createdBy: 'u1',
+	createdAt: '2026-12-01T00:00:00Z',
 	parentId,
 	templateId: null,
 	aliases: [],
-	recognized: null,
 	pictureId: null,
 	title: id,
 	body: '',
@@ -48,16 +50,24 @@ describe('locked pages', () => {
 
 	it('gives the reason a page cannot be renamed, moved or deleted', () => {
 		expect(lockReason(pages, 'other', 'rename')).toBe(
-			'This page is locked. Unlock it to rename it.'
+			'This note is locked. Unlock it to rename it.'
 		);
 		expect(lockReason(pages, 'plan', 'rename')).toBeNull();
+		// One without a title goes by its first line.
+		expect(
+			lockReason(
+				[page('a', null), page('b', 'a', { ...locked, title: '', body: 'Buy *seeds*' })],
+				'a',
+				'move'
+			)
+		).toBe('The note "Buy seeds" under this one is locked. Unlock it to move this one.');
 		expect(lockReason(pages, 'plan', 'delete')).toBe(
-			'The page "Raised beds" under this one is locked. Unlock it to delete this page.'
+			'The note "Raised beds" under this one is locked. Unlock it to delete this one.'
 		);
 		expect(lockReason(pages, 'beds', 'move')).toBe(
-			'The page "Raised beds" under this one is locked. Unlock it to move this page.'
+			'The note "Raised beds" under this one is locked. Unlock it to move this one.'
 		);
-		expect(lockReason(pages, 'raised', 'move')).toBe('This page is locked. Unlock it to move it.');
+		expect(lockReason(pages, 'raised', 'move')).toBe('This note is locked. Unlock it to move it.');
 	});
 
 	it('goes no further than the pages there are, whatever their shape', () => {

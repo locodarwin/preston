@@ -63,7 +63,7 @@ const PAUSE = 200;
 const LONGEST_PAUSE = 1000;
 // How long reading paragraphs may take at a time, in milliseconds.
 const SLICE = 4;
-// A change this wide is a document put in place of itself, or a whole book
+// A change this wide is a document put in place of itself, or a very long page
 // pasted: what really differs is found by comparing.
 const WIDE = 2000;
 // Ranges beyond this many are looked at as one.

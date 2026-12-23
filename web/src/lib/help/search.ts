@@ -3,7 +3,7 @@
 // reference. The palette loads this only once something is typed in it.
 import { COMMANDS, type CommandId } from '../keys/commands';
 import { score } from '../search';
-import { HELP, sectionsOf } from './index';
+import { HELP } from './index';
 
 export interface HelpHit {
 	/** Where it goes: a topic, a section of one, or a row of the shortcuts. */
@@ -47,10 +47,9 @@ export function searchHelp(query: string): HelpHit[] {
 	const hits: HelpHit[] = [];
 	// A whole topic counts for more than one of its sections.
 	for (const t of HELP) {
-		if (t.unlisted) continue;
 		const s = best(q, t.title, t.keywords, t.summary);
 		if (s) hits.push({ topic: t.slug, title: t.title, context: 'Help', s: s + 10 });
-		for (const sec of sectionsOf(t)) {
+		for (const sec of t.sections) {
 			const ss = best(q, sec.title, sec.keywords);
 			if (ss)
 				hits.push({

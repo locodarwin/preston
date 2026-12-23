@@ -1,7 +1,7 @@
-// A DokuWiki wiki as pages of a bible. It comes as a list of pages and media
+// A DokuWiki wiki as pages. It comes as a list of pages and media
 // files, so a zip of the wiki's data folder (readDokuWikiZip) and its API give
 // the same thing. Namespaces become pages with others under them.
-import type { ImportedPages } from '../book/types';
+import type { ImportedPages } from './types';
 import { openZip, type SourceFile } from './archive';
 import {
 	cleanText,
@@ -273,7 +273,7 @@ export async function importDokuWiki(
 		}
 		let content = body;
 		if (shown.length > MAX_TITLE) {
-			notices.add('changed', path, 'A long title was cut short, and is whole in the page.');
+			notices.add('changed', path, 'A long title was cut short, and is whole in the note.');
 			if (plain(body.content![0]).trim() !== shown)
 				content = docOf([heading(1, [text(shown)]), ...(body.content ?? [])]);
 			shown = `${shown.slice(0, MAX_TITLE - 1).trimEnd()}\u2026`;
@@ -299,7 +299,7 @@ export async function importDokuWiki(
 		notices.add(
 			'left-out',
 			'',
-			'Files that no page uses or that could not be kept were left out.',
+			'Files that no note uses or that could not be kept were left out.',
 			unused
 		);
 	// A template keeps its headings and words. Its pictures and links are the wiki's.

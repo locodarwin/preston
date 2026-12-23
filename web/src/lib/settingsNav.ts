@@ -65,12 +65,12 @@ export function settingsNav({ library: w, local, instanceAdmin }: NavFor): NavGr
 		const shared = !w.isPersonal;
 		groups.push({
 			id: 'library',
-			label: 'Library',
+			label: 'Notebook',
 			listLabel: w.name,
 			items: [
 				at('General', 'general'),
 				...(shared && canViewMembers(w.role) ? [at('People', 'people')] : []),
-				...(shared ? [at('Library themes', 'themes')] : [])
+				...(shared ? [at('Notebook themes', 'themes')] : [])
 			]
 		});
 	}
