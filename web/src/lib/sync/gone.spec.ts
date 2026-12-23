@@ -80,7 +80,7 @@ vi.mock('../api/client', async (actual) => {
 
 const { engine } = await import('./engine.svelte');
 const { local, wipeLocal } = await import('./db');
-const { LiveDoc, toBase64 } = await import('./docs');
+const { fromBase64, LiveDoc, toBase64 } = await import('./docs');
 const { openText } = await import('./openTexts');
 const { createSubnotebook } = await import('./data');
 const { createNote, moveNote, setFieldValue, setNoteTitle } = await import('./notes');
@@ -706,6 +706,123 @@ describe('a device that could not write for a moment', () => {
 		await engine.flush();
 		expect(pushed).toEqual([]);
 		expect(await kept()).toHaveLength(1);
+	});
+
+	describe('an edit made then', () => {
+		const words = () => {
+			const other = new Y.Doc();
+			const updates = [
+				lib().get('note_update', 'hose-text')!.values.data,
+				...pushed.map((o) => o.fields.data)
+			];
+			for (const data of updates) if (data) Y.applyUpdate(other, fromBase64(String(data)));
+			return other.getXmlFragment('default').toString();
+		};
+		/** How often IndexedDB says no, from here on. */
+		function fail(times: number) {
+			const real = local.transaction.bind(local) as (...a: unknown[]) => unknown;
+			vi.spyOn(local, 'transaction').mockImplementation(((...a: unknown[]) =>
+				times-- > 0 ? full() : real(...a)) as never);
+		}
+		beforeEach(() => {
+			const kept = new Map<string, string>();
+			vi.stubGlobal('localStorage', {
+				getItem: (k: string) => kept.get(k) ?? null,
+				setItem: (k: string, v: string) => void kept.set(k, v),
+				removeItem: (k: string) => void kept.delete(k)
+			});
+		});
+
+		it('is said to wait while it does, and is written and sent soon, before later ones', async () => {
+			offline = true;
+			fail(2);
+			await setNoteTitle(ws, 'hose', 'Green hose');
+			await engine.unsent();
+			expect(engine.pending).toBe(1);
+			offline = false;
+			expect(['waiting', 'offline']).toContain(engine.state);
+			offline = true;
+			// This one fails as well, and waits behind it.
+			await setFieldValue(ws, 'hose-field', 'Twenty feet');
+			expect((await engine.unsent()).map((p) => p.op.fields)).toEqual([
+				{ title: 'Green hose' },
+				{ value: 'Twenty feet' }
+			]);
+			await vi.waitFor(async () => expect(await local.outbox.count()).toBe(2), 3000);
+			expect(localStorage.getItem('preston.journal')).toBeNull();
+			offline = false;
+			await engine.flush();
+			expect(pushed.map((o) => o.fields)).toEqual([
+				{ title: 'Green hose' },
+				{ value: 'Twenty feet' }
+			]);
+			expect([engine.state, engine.pending]).toEqual(['synced', 0]);
+			expect((await reopened()).note('hose')?.title).toBe('Green hose');
+		});
+
+		it('takes nothing typed after it along', async () => {
+			const doc = new LiveDoc(ws, 'hose');
+			doc.sync(lib().noteUpdates('hose'));
+			const t = (doc.fragment.get(0) as Y.XmlElement).get(0) as Y.XmlText;
+			// What is typed next is in the outbox first, if nothing sees to the order.
+			fail(1);
+			for (const more of [' AAAA', ' BBBB', ' CCCC']) {
+				t.insert(t.length, more);
+				await doc.flush();
+			}
+			await vi.waitFor(() => expect(words()).toContain('It leaks. AAAA BBBB CCCC'), 3000);
+			await doc.close();
+		});
+
+		it('reaches the server while nothing can be written here, once', async () => {
+			fail(Infinity);
+			await setNoteTitle(ws, 'hose', 'Green hose');
+			await setFieldValue(ws, 'hose-field', 'Twenty feet');
+			await vi.waitFor(() => expect(pushed).toHaveLength(2), 3000);
+			await vi.waitFor(() => expect([engine.state, engine.pending]).toEqual(['synced', 0]));
+			vi.mocked(local.transaction).mockRestore();
+			await setNoteTitle(ws, 'hose', 'Blue hose');
+			await vi.waitFor(() => expect(pushed).toHaveLength(3), 3000);
+			await engine.flush();
+			expect(await local.outbox.count()).toBe(0);
+			expect(localStorage.getItem('preston.journal')).toBeNull();
+			const later = await reopened();
+			expect(later.note('hose')?.title).toBe('Blue hose');
+			expect(later.noteFields('hose')[0].value).toBe('Twenty feet');
+			expect(pushed).toHaveLength(3);
+		});
+
+		it('goes to Recovered text when it is refused, and is not written after that', async () => {
+			answer = () => ({
+				code: 'note_locked',
+				message: 'It is locked.',
+				row: { entity: 'note', id: 'hose', fields: { title: 'Hose' }, clocks: { title: 'z' } }
+			});
+			fail(Infinity);
+			await setNoteTitle(ws, 'hose', 'Green hose');
+			await vi.waitFor(() => expect(lib().note('hose')?.title).toBe('Hose'), 3000);
+			vi.mocked(local.transaction).mockRestore();
+			await vi.waitFor(() => expect(localStorage.getItem('preston.journal')).toBeNull(), 3000);
+			expect((await kept()).map(textOf)).toEqual(['Green hose']);
+			expect(await local.outbox.count()).toBe(0);
+			expect((await reopened()).note('hose')?.title).toBe('Hose');
+		});
+
+		it('goes to Recovered text when its note goes', async () => {
+			fail(Infinity);
+			offline = true;
+			await setNoteTitle(ws, 'hose', 'Green hose');
+			await engine.unsent();
+			offline = false;
+			leave('hose');
+			await engine.pull(ws);
+			expect((await kept()).map(textOf)).toEqual(['Green hose']);
+			vi.mocked(local.transaction).mockRestore();
+			await vi.waitFor(() => expect(localStorage.getItem('preston.journal')).toBeNull(), 3000);
+			expect(pushed).toEqual([]);
+			expect(await heldOf('hose')).toEqual([[], []]);
+			expect(await local.outbox.count()).toBe(0);
+		});
 	});
 });
 

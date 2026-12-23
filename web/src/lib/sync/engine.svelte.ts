@@ -5,7 +5,7 @@ import { uuid } from '../uuid';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { api, ApiError, call } from '../api/client';
 import type { components } from '../api/schema';
-import { local, picturesHere, type Pending, type StoredRow, type TakenBack } from './db';
+import { local, once, picturesHere, type Pending, type StoredRow, type TakenBack } from './db';
 import * as journal from './journal';
 import { saveTyping } from './openTexts';
 import { SYNC_SCHEMA, type Entity, type Values } from './entities';
@@ -75,6 +75,23 @@ export interface EditOptions {
 	typing?: boolean;
 }
 
+/** Edits made in one go, on their way into IndexedDB. */
+interface Writing {
+	/** What the journal has them under. */
+	key: string;
+	ws: string;
+	/** Those still to be sent: one the server has taken in meanwhile is no longer among them. */
+	ops: Op[];
+	/** The rows they are in, as they were then. */
+	rows: Row[];
+	schema: number;
+	user?: string;
+}
+
+/** How long until what could not be written is tried again, in milliseconds: twice as late each time. */
+const WRITE_AGAIN = 500;
+const WRITE_LATEST = 30_000;
+
 /** What this page has taken in and IndexedDB has not. */
 interface Owed {
 	/** Rows to be written as the replica has them by then, or taken out if it has them no more. */
@@ -104,6 +121,8 @@ class SyncEngine {
 	#waiting = $state(false);
 	/** A copy from before a restore of the server stays, as what is only in it could not be kept. */
 	#full = $state(false);
+	/** How many edits that can't be written to IndexedDB now wait to be sent (#queue). */
+	#unwritten = $state(0);
 	/** Whether signing out here would lose that. */
 	get notKept() {
 		return this.#full;
@@ -113,7 +132,7 @@ class SyncEngine {
 			? 'paused'
 			: !this.#online
 				? 'offline'
-				: this.#waiting || this.#full
+				: this.#waiting || this.#full || this.#unwritten > 0
 					? 'waiting'
 					: this.#busy > 0
 						? 'syncing'
@@ -184,7 +203,7 @@ class SyncEngine {
 		window.addEventListener('online', this.#onlineListener);
 		await this.#recover().catch((err) => console.warn('Preston: kept edits not recovered:', err));
 		await this.setNotebooks(notebookIds);
-		this.pending = await this.#countPending();
+		await this.#recount();
 		this.#watchRefused();
 		this.#connect();
 		void this.flush();
@@ -215,6 +234,10 @@ class SyncEngine {
 		this.#behind.clear();
 		this.#full = false;
 		this.#saidNoRoom = false;
+		// The journal has them still, for the next start.
+		this.#queue = [];
+		this.#unwritten = 0;
+		this.#written();
 		this.#forgetSteps(() => true);
 		this.pending = 0;
 	}
@@ -312,7 +335,7 @@ class SyncEngine {
 		replica: Replica | undefined,
 		restored: { was: string; epoch: string; seq: number } | null
 	) {
-		const unsent = await local.outbox.where('ws').equals(ws).sortBy('n');
+		const unsent = await this.#waitingIn(ws);
 		if (unsent.length || restored) {
 			if (!replica) {
 				replica = new Replica(ws, this.#clock);
@@ -345,6 +368,10 @@ class SyncEngine {
 			await meta.delete(ws);
 			for (const table of tables) await table.where('ws').equals(ws).delete();
 		});
+		this.#unqueue(
+			ws,
+			unsent.map((p) => p.op.opId)
+		);
 		void forgetFiles(ws);
 	}
 
@@ -366,9 +393,28 @@ class SyncEngine {
 	}
 
 	/** Edits that wait to be sent. */
-	#countPending(): Promise<number> {
-		if (!this.#apart.size && !this.#owed.size) return local.outbox.count();
-		return local.outbox.filter((p) => !this.#apart.has(p.ws) && !this.#isDone(p)).count();
+	async #countPending(): Promise<number> {
+		const counts = (p: Pending) => !this.#apart.has(p.ws) && !this.#isDone(p);
+		const queued = this.#queued().filter(counts).length;
+		if (!this.#apart.size && !this.#owed.size) return queued + (await local.outbox.count());
+		return queued + (await local.outbox.filter(counts).count());
+	}
+
+	async #recount() {
+		let edits: Promise<unknown>;
+		do {
+			edits = this.#edits;
+			const count = await this.#countPending();
+			// An edit made while they were counted has been added, and may not be in it.
+			if (edits === this.#edits) this.pending = count;
+		} while (edits !== this.#edits);
+	}
+
+	/** A notebook's edits that wait to be sent, in the order made, with those that can't be written yet. */
+	async #waitingIn(ws: string): Promise<Pending[]> {
+		// The queue first: an edit leaves it once it is in the outbox.
+		const queued = this.#queued(ws);
+		return once([...(await local.outbox.where('ws').equals(ws).sortBy('n')), ...queued]);
 	}
 
 	/**
@@ -390,6 +436,13 @@ class SyncEngine {
 	#owe(ws: string, rows: { entity: Entity; id: string }[]) {
 		const owed = this.#owedOf(ws).rows;
 		for (const { entity, id } of rows) owed.set(rowKey(entity, id), [entity, id]);
+	}
+	/** Edits that are done with: they are not sent again, and leave the outbox with the next write. */
+	#finish(ws: string, ops: Iterable<string>) {
+		const { edits } = this.#owedOf(ws);
+		const done = [...ops];
+		for (const op of done) edits.add(op);
+		this.#unqueue(ws, done);
 	}
 	/** Whether an edit is in the outbox only because it could not be taken out. */
 	#isDone = (p: Pending) => !!this.#owed.get(p.ws)?.edits.has(p.op.opId);
@@ -417,6 +470,20 @@ class SyncEngine {
 				await also?.();
 			});
 		});
+	}
+
+	/**
+	 * The same for what the server has said of edits sent. No room for it here is no
+	 * reason to hold up the rest: it is owed, and written in a while.
+	 */
+	async #storeOrLater(ws: string, also?: () => Promise<unknown>) {
+		try {
+			await this.#store(ws, also);
+			if (!this.#queue.length) this.#written();
+		} catch (err) {
+			console.warn('Preston: what the server said could not be written yet:', err);
+			this.#writeLater();
+		}
 	}
 
 	/**
@@ -576,7 +643,7 @@ class SyncEngine {
 		if (!fresh.length) return false;
 		this.#undoneTo.set(ws, fresh.at(-1)!.n!);
 		const left = away.flatMap((id) => this.#letGo(ws, id, replica));
-		for (const op of kept.edits) this.#owedOf(ws).edits.add(op);
+		this.#finish(ws, kept.edits);
 		const had = this.#undoHere(replica, fresh, false);
 		this.#closed(ws, left, kept.words);
 		// An edit made before this, and on its way into IndexedDB, has its whole row with it.
@@ -828,26 +895,21 @@ class SyncEngine {
 		return failed ? saved.then(() => Promise.reject(failed.err)) : saved;
 	}
 
-	/** Keeps edits that show already: in the journal at once, then in IndexedDB, in one write. */
-	#save(ws: string, staged: { op: Op; row: Row }[]): Promise<void> {
+	/** Keeps edits: in the journal at once, before they show, then in IndexedDB, in one write. */
+	#save(ws: string, staged: { op: Op; row: Row }[], show = () => {}): Promise<void> {
 		if (!staged.length) return Promise.resolve();
-		const key = staged[0].op.opId;
-		const kept = journal.keep({
-			key,
+		const entry = {
+			key: staged[0].op.opId,
 			ws,
 			ops: staged.map((s) => s.op),
 			rows: staged.map((s) => s.row),
 			...this.#by
-		});
-		return this.#settle(kept, async () => {
-			await local.transaction('rw', local.rows, local.outbox, async () => {
-				await local.rows.bulkPut(staged.map(({ row }) => ({ ws, ...row })));
-				await local.outbox.bulkAdd(staged.map(({ op }) => ({ ws, op, ...this.#by })));
-			});
-			journal.done(key);
-			this.pending += staged.length;
-			this.#scheduleFlush();
-		});
+		};
+		const kept = journal.keep(entry);
+		show();
+		this.#queue.push(entry);
+		const written = this.#writeQueue();
+		return kept ? Promise.resolve() : written;
 	}
 
 	/**
@@ -856,8 +918,8 @@ class SyncEngine {
 	 * can never lose it, and sent when possible. Edits apply in the order
 	 * made, so two quick edits to one row both count, and fields worked
 	 * out from other rows see every earlier edit. The promise settles once
-	 * the edit shows and is kept; if the journal could not keep it, once
-	 * IndexedDB has it, as flush() waits for. An edit that puts back an earlier
+	 * the edit shows and is kept; if the journal could not keep it, once writing
+	 * it to IndexedDB has been tried, as flush() waits for. An edit that puts back an earlier
 	 * text says so with restore, so that the text's history keeps what it was, and
 	 * one that deletes a note only if it is blank says that with ifBlank. One made while
 	 * someone types in a field says so with typing: one undo takes back what was typed
@@ -872,7 +934,6 @@ class SyncEngine {
 	): Promise<void> {
 		const group = this.#group || this.#nextGroup++;
 		let staged: { op: Op; row: Row };
-		let kept: boolean;
 		try {
 			const replica = this.replicas.get(ws);
 			if (!replica) throw new Error('This notebook has not loaded yet.');
@@ -912,42 +973,97 @@ class SyncEngine {
 				together.staged.push(staged);
 				return Promise.resolve();
 			}
-			kept = journal.keep({
-				key: staged.op.opId,
-				ws,
-				ops: [staged.op],
-				rows: [staged.row],
-				...this.#by
-			});
-			replica.apply(staged.row);
+			return this.#save(ws, [staged], () => replica.apply(staged.row));
 		} catch (err) {
 			return Promise.reject(err);
 		}
-		const { op, row } = staged;
-		return this.#settle(kept, async () => {
-			await local.transaction('rw', local.rows, local.outbox, async () => {
-				await local.rows.put({ ws, ...row });
-				await local.outbox.add({ ws, op, ...this.#by });
-			});
-			journal.done(op.opId);
-			this.pending++;
-			this.#scheduleFlush();
-		});
 	}
 
 	/**
-	 * Writes an edit to IndexedDB after every earlier one. An edit the
-	 * journal kept is settled already; one it could not keep settles when
-	 * the write does, and fails with it.
+	 * Edits on their way into IndexedDB, in the order made. What can't be written stays
+	 * here, with all that comes after it, and is tried again: soon, then ever later, and
+	 * whenever there is more to write. Meanwhile the server gets them from here (flush).
 	 */
-	#settle(kept: boolean, write: () => Promise<void>): Promise<void> {
-		const next = this.#edits.then(write, write);
-		this.#edits = next.catch(() => {});
-		if (!kept) return next;
-		next.catch((err) =>
-			console.warn('Preston: an edit waits in the journal for the next start:', err)
+	#queue: Writing[] = [];
+	#writes = 0;
+	#writeTimer: ReturnType<typeof setTimeout> | undefined;
+
+	#queued(ws?: string): Pending[] {
+		return this.#queue
+			.filter((w) => (ws ?? w.ws) === w.ws)
+			.flatMap((w) => w.ops.map((op) => ({ ws: w.ws, op, schema: w.schema, user: w.user })));
+	}
+	/** Takes edits out of what is to be sent. The rows they are in are still to be written. */
+	#unqueue(ws: string, ops: string[]) {
+		if (!this.#queue.length) return;
+		const done = new Set(ops);
+		for (const w of this.#queue) if (w.ws === ws) w.ops = w.ops.filter((op) => !done.has(op.opId));
+		if (this.#unwritten) this.#unwritten = this.#queued().length;
+	}
+
+	/** Has what waits written after every earlier write. */
+	#writeQueue(): Promise<void> {
+		const written = this.#edits.then(() => this.#write());
+		this.#edits = written;
+		return written;
+	}
+
+	/** Writes all that waits to be, in one go. */
+	async #write() {
+		const those = this.#queue;
+		if (!those.length) return;
+		const writing = [...those];
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this write
+		const rows = new Map<string, StoredRow>();
+		for (const w of writing)
+			for (const row of w.rows) {
+				// As it is by now: an edit in it may have been taken back since.
+				const now = this.replicas.get(w.ws)?.get(row.entity, row.id);
+				if (now)
+					rows.set(`${w.ws}/${rowKey(row.entity, row.id)}`, { ws: w.ws, ...$state.snapshot(now) });
+			}
+		const edits = writing.flatMap((w) =>
+			w.ops.map((op) => ({ ws: w.ws, op: $state.snapshot(op), schema: w.schema, user: w.user }))
 		);
-		return Promise.resolve();
+		try {
+			await local.transaction('rw', local.rows, local.outbox, async () => {
+				await local.rows.bulkPut([...rows.values()]);
+				await local.outbox.bulkAdd(edits);
+			});
+		} catch (err) {
+			console.warn('Preston: edits could not be written yet:', err);
+			if (this.#queue !== those) return;
+			this.#unwritten = this.#queued().length;
+			this.pending = Math.max(this.pending, this.#unwritten);
+			this.#writeLater();
+			this.#scheduleFlush();
+			return;
+		}
+		for (const w of writing) journal.done(w.key);
+		if (this.#queue !== those) return;
+		those.splice(0, writing.length);
+		// Those that waited for this write are counted already.
+		if (!this.#unwritten) this.pending += edits.length;
+		this.#unwritten = this.#unwritten && this.#queued().length;
+		this.#written();
+		this.#scheduleFlush();
+	}
+
+	/** Tries again in a while to write what could not be. */
+	#writeLater() {
+		if (!this.#running) return;
+		this.#writeTimer ??= setTimeout(
+			() => {
+				this.#writeTimer = undefined;
+				void this.#writeQueue().then(() => this.flush());
+			},
+			Math.min(WRITE_LATEST, WRITE_AGAIN * 2 ** this.#writes++)
+		);
+	}
+	#written() {
+		clearTimeout(this.#writeTimer);
+		this.#writeTimer = undefined;
+		this.#writes = 0;
 	}
 
 	/**
@@ -956,42 +1072,21 @@ class SyncEngine {
 	 * whole (deleting the subnotebook made).
 	 */
 	insert(ws: string, rows: { entity: Entity; id: string; values: Values }[]): Promise<void> {
-		let prepared: { op: Op; row: Row }[];
-		let key = '';
-		let kept = false;
 		try {
 			const replica = this.replicas.get(ws);
 			if (!replica) throw new Error('This notebook has not loaded yet.');
-			prepared = rows.map((r) => replica.prepare(r.entity, r.id, r.values));
-			if (this.#gathering?.ws === ws && !this.#samples.has(ws)) {
-				for (const p of prepared) replica.apply(p.row);
-				this.#gathering.staged.push(...prepared);
-				return Promise.resolve();
-			}
-			if (!this.#samples.has(ws) && prepared.length) {
-				key = prepared[0].op.opId;
-				kept = journal.keep({
-					key,
-					ws,
-					ops: prepared.map((p) => p.op),
-					rows: prepared.map((p) => p.row),
-					...this.#by
-				});
-			}
-			for (const { row } of prepared) replica.apply(row);
+			const prepared = rows.map((r) => replica.prepare(r.entity, r.id, r.values));
+			const show = () => {
+				for (const { row } of prepared) replica.apply(row);
+			};
+			if (!this.#samples.has(ws) && this.#gathering?.ws !== ws)
+				return this.#save(ws, prepared, show);
+			show();
+			if (!this.#samples.has(ws)) this.#gathering!.staged.push(...prepared);
+			return Promise.resolve();
 		} catch (err) {
 			return Promise.reject(err);
 		}
-		if (this.#samples.has(ws)) return Promise.resolve();
-		return this.#settle(kept, async () => {
-			await local.transaction('rw', local.rows, local.outbox, async () => {
-				await local.rows.bulkPut(prepared.map(({ row }) => ({ ws, ...row })));
-				await local.outbox.bulkAdd(prepared.map(({ op }) => ({ ws, op, ...this.#by })));
-			});
-			if (key) journal.done(key);
-			this.pending += prepared.length;
-			this.#scheduleFlush();
-		});
 	}
 
 	/**
@@ -1025,7 +1120,8 @@ class SyncEngine {
 	/** The edits not yet sent, once those on their way into IndexedDB are in. */
 	async unsent(): Promise<Pending[]> {
 		await this.#edits;
-		return local.outbox.orderBy('n').toArray();
+		const queued = this.#queued();
+		return once([...(await local.outbox.orderBy('n').toArray()), ...queued]);
 	}
 
 	/**
@@ -1053,7 +1149,7 @@ class SyncEngine {
 		await this.#edits;
 		const run = async () => {
 			// What a write that failed left out.
-			for (const [ws, owed] of [...this.#owed]) if (!owed.whole) await this.#store(ws);
+			for (const [ws, owed] of [...this.#owed]) if (!owed.whole) await this.#storeOrLater(ws);
 			// The window that sent them until now may have closed before it told of these.
 			for (const ws of this.replicas.keys()) if (await this.#undoRefused(ws)) void this.pull(ws);
 			let most = PUSH_BATCH;
@@ -1064,12 +1160,13 @@ class SyncEngine {
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this run
 			const again = new Set<string>();
 			for (;;) {
-				const next = local.outbox
-					.orderBy('n')
-					.filter(
-						(p) => this.#mine(p) && !stuck.has(p.ws) && !this.#apart.has(p.ws) && !this.#isDone(p)
-					);
-				const batch = onePush(await next.limit(most).toArray());
+				const goes = (p: Pending) =>
+					this.#mine(p) && !stuck.has(p.ws) && !this.#apart.has(p.ws) && !this.#isDone(p);
+				const next = local.outbox.orderBy('n').filter(goes);
+				let batch = onePush(await next.limit(most).toArray());
+				// What this device can't write goes from here, after all that was made before it.
+				if (!batch.length && this.#unwritten)
+					batch = onePush(this.#queued().filter(goes).slice(0, most));
 				if (batch.length === 0) break;
 				const ws = batch[0].ws;
 				try {
@@ -1107,7 +1204,7 @@ class SyncEngine {
 			this.#notSent(err);
 		} finally {
 			this.#busy--;
-			this.pending = await this.#countPending();
+			await this.#recount();
 		}
 	}
 
@@ -1240,7 +1337,7 @@ class SyncEngine {
 		for (const t of back) owed.back.add(t);
 		for (const [i, op] of sent.entries())
 			if (results[i]?.status !== 'rejected') owed.taken.add(op.hlc);
-		for (const op of [...batch.map((p) => p.op.opId), ...rest.edits]) owed.edits.add(op);
+		this.#finish(ws, [...batch.map((p) => p.op.opId), ...rest.edits]);
 		this.#closed(ws, left, rest.words, kept > 0);
 		// The edit showed at once and has just been taken back: say so.
 		// Of a note that has gone meanwhile it has been said, and its words are kept.
@@ -1250,7 +1347,7 @@ class SyncEngine {
 			const what = refused.length === 1 ? 'A change' : `${refused.length} changes`;
 			this.#say(`${what} could not be saved. ${refused[0].why || NO_REASON}`, kept);
 		}
-		await this.#store(ws, again && (() => local.meta.put(again)));
+		await this.#storeOrLater(ws, again && (() => local.meta.put(again)));
 		// Those are undone here already.
 		if (back.length) await this.#undoRefused(ws);
 	}
@@ -1368,11 +1465,11 @@ class SyncEngine {
 			if (c.entity === 'note_update' && row.values.deleted_at != null)
 				replica.forget(c.entity, c.id);
 		}
-		for (const op of kept.edits) this.#owedOf(ws).edits.add(op);
+		this.#finish(ws, kept.edits);
 		this.#closed(ws, left, kept.words);
 		const subnotebooks = $state.snapshot(this.#subnotebooks.get(ws));
 		await this.#store(ws, () => local.meta.put({ ws, seq: note.seq, epoch, subnotebooks }));
-		if (away.length) this.pending = await this.#countPending();
+		if (away.length) await this.#recount();
 	}
 
 	/**
@@ -1393,7 +1490,7 @@ class SyncEngine {
 			saveTyping(true);
 			const saved = this.#edits;
 			await saved;
-			const edits = (await local.outbox.where('ws').equals(ws).sortBy('n')).filter(
+			const edits = (await this.#waitingIn(ws)).filter(
 				(p) => notes.has(noteOf(p.op, replica) ?? '') && !this.#isDone(p)
 			);
 			words += await keep(
@@ -1493,7 +1590,7 @@ class SyncEngine {
 				await edits;
 			} while (edits !== this.#edits);
 			const here = [...replica.rows.values()].filter((r) => r.entity === 'note').map((r) => r.id);
-			const waited = await local.outbox.where('ws').equals(ws).sortBy('n');
+			const waited = await this.#waitingIn(ws);
 			const made = new Set(
 				waited
 					.filter(({ op }) => op.entity === 'note' && 'created_by' in op.fields)
@@ -1536,7 +1633,7 @@ class SyncEngine {
 					if (!found) kept = await this.#keepFrom(ws, new Set(away), replica);
 					edits = this.#edits;
 					await edits;
-					unsent = await local.outbox.where('ws').equals(ws).sortBy('n');
+					unsent = await this.#waitingIn(ws);
 					if (!found) continue;
 					// If it can't be kept, this throws, and the copy stays as it is. What another
 					// tab sent or kept while this one waited is no longer in the outbox, and not lost.
@@ -1546,7 +1643,7 @@ class SyncEngine {
 					saveTyping(true);
 				} while (edits !== this.#edits);
 				const { edits: done } = this.#owedOf(ws);
-				for (const op of [...kept.edits, ...(found?.takenBack.keys() ?? [])]) done.add(op);
+				this.#finish(ws, [...kept.edits, ...(found?.takenBack.keys() ?? [])]);
 				unsent = unsent.filter((p) => !done.has(p.op.opId));
 				const left = away.flatMap((id) => this.#letGo(ws, id, replica));
 				replica.epoch = snap.epoch;
@@ -1602,7 +1699,7 @@ class SyncEngine {
 				this.#full = false;
 				// Undo would put back what the server no longer has, in pieces.
 				this.#forgetSteps((s) => s.ws === ws);
-				this.pending = await this.#countPending();
+				await this.#recount();
 				// Which notebooks there are, and who is in them, went back too.
 				this.onNotebooksChanged();
 				this.#scheduleFlush();

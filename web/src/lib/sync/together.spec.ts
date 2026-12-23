@@ -73,9 +73,14 @@ describe('edits made together', () => {
 
 	it('are all kept or none', async () => {
 		vi.spyOn(local.outbox, 'bulkAdd').mockRejectedValueOnce(new Error('disk full'));
-		await expect(engine.together(ws, two)).rejects.toThrow('disk full');
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await engine.together(ws, two);
 		expect(await stored()).toEqual([]);
 		expect(await local.outbox.count()).toBe(0);
+		// They show still, and are written whole a moment later.
+		expect(titles()).toEqual(['A2', 'B']);
+		await vi.waitFor(async () => expect((await stored()).sort()).toEqual(['A2', 'B']), 3000);
+		expect(await local.outbox.count()).toBe(3);
 	});
 
 	it("stay out of the app's undo when asked", async () => {
