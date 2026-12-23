@@ -1,5 +1,5 @@
 import { getSchema, type JSONContent } from '@tiptap/core';
-import { MarkdownManager } from '@tiptap/markdown';
+import { markdownReader } from './ownMarkdown';
 import { yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
@@ -10,7 +10,7 @@ import { noteUndo } from './undo';
 
 const extensions = docExtensions();
 const schema = getSchema(extensions);
-const markdown = new MarkdownManager({ extensions });
+const markdown = markdownReader(extensions);
 const parse = (md: string) => markdown.parse(md) as JSONContent;
 const read = (y: Y.Doc) =>
 	markdown.serialize(yXmlFragmentToProsemirrorJSON(y.getXmlFragment(FRAGMENT))).trim();

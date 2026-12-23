@@ -38,7 +38,7 @@
 		let gone = false;
 		void Promise.all([
 			import('@tiptap/core'),
-			import('@tiptap/markdown'),
+			import('../../docs/ownMarkdown'),
 			import('@tiptap/extensions'),
 			import('../../docs/extensions'),
 			import('../../docs/markdownCopy'),
@@ -46,7 +46,7 @@
 		]).then(
 			([
 				{ Editor },
-				{ Markdown },
+				{ editorMarkdown },
 				{ Placeholder, UndoRedo },
 				{ docExtensions },
 				copies,
@@ -59,7 +59,7 @@
 					element: el,
 					extensions: [
 						...docExtensions(),
-						Markdown,
+						editorMarkdown(),
 						UndoRedo,
 						Placeholder.configure({ placeholder: 'Headings and words every note starts with' }),
 						FreshCursor

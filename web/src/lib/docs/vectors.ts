@@ -6,7 +6,6 @@
 // and docVectors.spec.ts fails when the editor's answers change. Only tests
 // and the script import this, so none of it reaches the app's bundle.
 import { getSchema, type JSONContent } from '@tiptap/core';
-import { MarkdownManager } from '@tiptap/markdown';
 import { EditorState } from '@tiptap/pm/state';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import {
@@ -17,11 +16,12 @@ import {
 } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
 import { docExtensions } from './extensions';
+import { markdownReader } from './ownMarkdown';
 
 export const FRAGMENT = 'default';
 const extensions = docExtensions();
 export const schema = getSchema(extensions);
-const markdown = new MarkdownManager({ extensions });
+const markdown = markdownReader(extensions);
 
 /** Every node's and mark's attributes with their defaults, as the server needs them. */
 export function schemaDefaults() {

@@ -1,14 +1,13 @@
 // The notes' editor with no page to draw it on, for tests: the schema, the commands
 // and the live document that people write with, driven by hand. Only tests import it.
 import { Editor, type AnyExtension } from '@tiptap/core';
-import { Markdown } from '@tiptap/markdown';
 import type { EditorView } from '@tiptap/pm/view';
 import type { PluginView } from '@tiptap/pm/state';
-import { Marked, type marked } from 'marked';
 import * as Y from 'yjs';
 import { FRAGMENT } from '../sync/liveBody';
 import { docExtensions } from './extensions';
 import { LiveText } from './liveText';
+import { editorMarkdown } from './ownMarkdown';
 import { noteUndo } from './undo';
 
 export interface Headless {
@@ -50,8 +49,7 @@ export function headless(
 		content: { type: 'doc', content: [{ type: 'paragraph' }] },
 		extensions: [
 			...docExtensions(),
-			// A reader of its own: the package's shared one would keep every editor there was.
-			Markdown.configure({ marked: new Marked() as unknown as typeof marked }),
+			editorMarkdown(),
 			...extensions,
 			LiveText.configure({
 				document: doc,

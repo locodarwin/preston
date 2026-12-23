@@ -20,7 +20,6 @@ import {
 } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
-import { MarkdownManager } from '@tiptap/markdown';
 import { DOMSerializer, Node as PMNode, type Schema } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import { Marked, Tokenizer, type marked, type Tokens } from 'marked';
@@ -28,6 +27,7 @@ import { linkTarget, type LinkTarget } from '../links';
 import { SECTION_MARK, type Person } from '../mentions';
 import { attachmentOf } from '../attachmentUrl';
 import { Paragraph, SafeCodeBlock, SafeLink } from './extensions';
+import { markdownReader, type MarkdownManager } from './ownMarkdown';
 import { IMAGE_MARKER, imageExtras, imageSize } from './formatting';
 import { OrderedList } from './orderedList';
 
@@ -238,7 +238,7 @@ function parts() {
 		const extensions = commentExtensions();
 		const schema = getSchema(extensions);
 		shared = {
-			manager: new MarkdownManager({ marked: commentMarked(), extensions }),
+			manager: markdownReader(extensions, commentMarked()),
 			schema,
 			serializer: DOMSerializer.fromSchema(schema)
 		};

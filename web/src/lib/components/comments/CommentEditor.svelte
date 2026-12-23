@@ -139,7 +139,7 @@
 		let destroyed = false;
 		void Promise.all([
 			import('@tiptap/core'),
-			import('@tiptap/markdown'),
+			import('../../docs/ownMarkdown'),
 			import('@tiptap/extensions'),
 			import('../../docs/comments'),
 			import('../doc/DocTools.svelte'),
@@ -149,7 +149,7 @@
 		]).then(
 			([
 				{ Editor },
-				{ Markdown },
+				{ editorMarkdown },
 				{ Placeholder },
 				comments,
 				{ default: DocTools },
@@ -182,7 +182,7 @@
 					element: el,
 					extensions: [
 						...comments.commentExtensions({ image: imageView }),
-						Markdown.configure({ marked: comments.commentMarked() }),
+						editorMarkdown(comments.commentMarked()),
 						// Pasted or dropped images go to the note's files.
 						ImageInput.configure({ ws, noteId: untrack(() => noteId) }),
 						Placeholder.configure({ placeholder: untrack(() => placeholder) }),

@@ -54,15 +54,15 @@
 		void Promise.all([
 			import('@tiptap/core'),
 			import('../../../docs/extensions'),
-			import('@tiptap/markdown'),
+			import('../../../docs/ownMarkdown'),
 			import('@tiptap/extensions')
-		]).then(([{ Editor }, { docExtensions }, { Markdown }, { Placeholder }]) => {
+		]).then(([{ Editor }, { docExtensions }, { editorMarkdown }, { Placeholder }]) => {
 			if (destroyed) return;
 			made = new Editor({
 				element: el,
 				extensions: [
 					...docExtensions({ undo: true }),
-					Markdown,
+					editorMarkdown(),
 					Placeholder.configure({ placeholder: 'Write here' })
 				],
 				content: md,

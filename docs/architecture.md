@@ -286,6 +286,8 @@ Each note is its own Yjs document. The server merges updates in Go and writes th
 
 People with a note open are in a room together, for their cursors and names. The room goes by who sees the note and by who may know of whom.
 
+Each editor reads Markdown with a parser of its own (`docs/ownMarkdown.ts`), and so does whatever reads a text without one. The one that the package shares keeps every editor it was ever given, with its note, and asks each of them about every line. `editormemory.e2e.ts` opens many notes and counts the editors left.
+
 Whoever makes a line in a note makes its text with it, empty as it is: the editor (`docs/liveText.ts`), the Markdown view, a restore from history and the server. Two people who begin to write in that line at once then write in one text. With none there, each would make their own, and the editor would copy one into the other on both sides, so letters were there twice.
 
 ### Undo

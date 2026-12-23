@@ -8,6 +8,8 @@ import ts from 'typescript-eslint';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
+const ownMarkdown = 'Its shared parser keeps every editor there was. Use docs/ownMarkdown.ts.';
+
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	js.configs.recommended,
@@ -35,7 +37,7 @@ export default defineConfig(
 	},
 	{
 		files: ['src/**'],
-		ignores: ['src/lib/sync/follow.ts'],
+		ignores: ['src/lib/sync/follow.ts', 'src/lib/docs/ownMarkdown.ts'],
 		rules: {
 			'no-restricted-imports': [
 				'error',
@@ -46,8 +48,20 @@ export default defineConfig(
 							importNames: ['liveQuery'],
 							message:
 								'It ends without a word when the database closes. Use follow (sync/follow.ts).'
+						},
+						{
+							name: '@tiptap/markdown',
+							message: ownMarkdown
 						}
 					]
+				}
+			],
+			// The rule above does not see import().
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector: "ImportExpression[source.value='@tiptap/markdown']",
+					message: ownMarkdown
 				}
 			]
 		}

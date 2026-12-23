@@ -1,5 +1,5 @@
 import { getSchema, type JSONContent } from '@tiptap/core';
-import { MarkdownManager } from '@tiptap/markdown';
+import { markdownReader } from './ownMarkdown';
 import type { Plugin } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
 import { readMarkdown as readBody } from './markdownBody';
@@ -40,7 +40,7 @@ const OPENINGS = [
 /** A number that counts nothing. Markdown has it for a list, but nobody typing means one. */
 const YEARS = ['1984. It was a hard year.', '2024. A year of rain', '01234. The old code'];
 // Every way the app reads Markdown.
-const manager = new MarkdownManager({ extensions: docExtensions() });
+const manager = markdownReader(docExtensions());
 const readers: Record<string, (md: string) => Promise<JSONContent> | JSONContent> = {
 	'the editor, its Markdown view, templates and Markdown files': (md) => manager.parse(md),
 	'a note with no live document here': readBody,

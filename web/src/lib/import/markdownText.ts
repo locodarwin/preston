@@ -3,10 +3,10 @@
 // take forever to read is kept as plain words, a long one is read in pieces,
 // and footnotes and [[wiki links]] are understood.
 import { getSchema, type JSONContent } from '@tiptap/core';
-import { MarkdownManager } from '@tiptap/markdown';
 import type { Schema } from '@tiptap/pm/model';
 import { Marked, Tokenizer, type marked, type Tokens } from 'marked';
 import { docExtensions } from '../docs/extensions';
+import { markdownReader, type MarkdownManager } from '../docs/ownMarkdown';
 import { cleanText, type Notices, type Pace } from './common';
 import {
 	depthOf,
@@ -181,7 +181,7 @@ function parts() {
 	if (!shared) {
 		const extensions = docExtensions();
 		shared = {
-			manager: new MarkdownManager({ marked: reader(), extensions }),
+			manager: markdownReader(extensions, reader()),
 			schema: getSchema(extensions)
 		};
 	}

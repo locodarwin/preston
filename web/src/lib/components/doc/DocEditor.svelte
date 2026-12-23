@@ -343,7 +343,7 @@
 			import('@tiptap/core'),
 			import('../../docs/extensions'),
 			import('@tiptap/extensions'),
-			import('@tiptap/markdown'),
+			import('../../docs/ownMarkdown'),
 			import('../../docs/liveText'),
 			import('@tiptap/extension-collaboration-caret'),
 			import('../../sync/docs'),
@@ -366,7 +366,7 @@
 				{ Editor, Extension },
 				{ docExtensions },
 				{ Placeholder },
-				{ Markdown },
+				{ editorMarkdown },
 				{ LiveText },
 				{ default: CollaborationCaret },
 				{ LiveDoc, DocPresence },
@@ -428,7 +428,7 @@
 							: []),
 						LinkView.configure({ noteFor, follow }),
 						CommentMarks.configure({ pins: untrack(() => pins) ?? null }),
-						Markdown,
+						editorMarkdown(),
 						...(p ? [Placeholder.configure({ placeholder })] : []),
 						...(speller ? [speller.extension()] : []),
 						// After all that Escape closes in the text itself.
@@ -614,38 +614,40 @@
 		Promise.all([
 			import('@tiptap/core'),
 			import('../../docs/extensions'),
-			import('@tiptap/markdown'),
+			import('../../docs/ownMarkdown'),
 			import('../../docs/linkview'),
 			import('../../docs/nodeviews.svelte'),
 			import('../../docs/formatting')
-		]).then(([{ Editor }, { docExtensions }, { Markdown }, { LinkView }, views, formatting]) => {
-			if (destroyed) return;
-			stacks = formatting.FONT_STACKS;
-			noteScale = formatting.NOTE_SCALE;
-			made = new Editor({
-				element: el,
-				onCreate: ({ editor: ed }) => styleOf(ed),
-				extensions: [
-					...docExtensions({
-						undo: true,
-						nodeViews: {
-							fold: views.foldView,
-							image: views.imageView,
-							codeBlock: views.codeBlockView,
-							drawingEmbed: views.drawingEmbedView(ws, noteId)
-						}
-					}),
-					LinkView.configure({ noteFor, follow }),
-					Markdown
-				],
-				content: md,
-				contentType: 'markdown',
-				editable: false,
-				editorProps: {
-					attributes: { 'aria-label': label, 'aria-readonly': 'true', class: 'doc-body' }
-				}
-			});
-		});
+		]).then(
+			([{ Editor }, { docExtensions }, { editorMarkdown }, { LinkView }, views, formatting]) => {
+				if (destroyed) return;
+				stacks = formatting.FONT_STACKS;
+				noteScale = formatting.NOTE_SCALE;
+				made = new Editor({
+					element: el,
+					onCreate: ({ editor: ed }) => styleOf(ed),
+					extensions: [
+						...docExtensions({
+							undo: true,
+							nodeViews: {
+								fold: views.foldView,
+								image: views.imageView,
+								codeBlock: views.codeBlockView,
+								drawingEmbed: views.drawingEmbedView(ws, noteId)
+							}
+						}),
+						LinkView.configure({ noteFor, follow }),
+						editorMarkdown()
+					],
+					content: md,
+					contentType: 'markdown',
+					editable: false,
+					editorProps: {
+						attributes: { 'aria-label': label, 'aria-readonly': 'true', class: 'doc-body' }
+					}
+				});
+			}
+		);
 		return () => {
 			destroyed = true;
 			made?.destroy();

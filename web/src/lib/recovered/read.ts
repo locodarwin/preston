@@ -2,11 +2,11 @@
 // Markdown, without the rest of the document; and joins text recovered from
 // one place in several goes. Loaded only when something was refused, or when
 // the list opens.
-import { MarkdownManager } from '@tiptap/markdown';
 import type { JSONContent } from '@tiptap/core';
 import { yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
 import { docExtensions } from '../docs/extensions';
+import { markdownReader, type MarkdownManager } from '../docs/ownMarkdown';
 import { putIn } from '../sync/docRows';
 import { fromBase64 } from '../sync/docs';
 import { FRAGMENT } from '../sync/liveBody';
@@ -43,8 +43,7 @@ function blocksOf(doc: Y.Doc, manager: MarkdownManager): string[] {
 	});
 }
 
-/** Making one takes longer than reading a note with it. */
-const reader = () => new MarkdownManager({ extensions: docExtensions() });
+const reader = () => markdownReader(docExtensions());
 
 /**
  * What typing added to a document: every block that is new or changed, as
