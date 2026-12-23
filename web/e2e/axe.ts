@@ -29,9 +29,13 @@ const RULES = [...axeCore.getRules(WCAG).map((r) => r.ruleId), ...STRUCTURE];
 /**
  * Waits out animations and transitions: a panel still sliding in is half
  * transparent, which axe reads as low contrast. One that never ends (the
- * syncing dot's pulse) is not waited for.
+ * syncing dot's pulse) is not waited for. Something just put on the page begins
+ * to fade in only at the next frame, and is transparent until then.
  */
 export async function settle(page: Page) {
+	await page.evaluate(
+		() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+	);
 	await page.waitForFunction(() =>
 		document
 			.getAnimations()
