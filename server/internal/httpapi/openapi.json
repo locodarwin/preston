@@ -3321,13 +3321,21 @@
           "sync"
         ],
         "operationId": "uploadNoteAttachment",
-        "description": "Uploads a file (25 MB at most) and adds it to the note. The new row also arrives by sync. A device that must name the file before it can send it, in the note's text or as its picture, chooses attachment_id itself. The same person sending the same bytes again with the same ID to the same page gets the row made the first time, and nothing more is stored; an ID in use for anything else is refused (409).",
+        "description": "Uploads a file (25 MB at most) and adds it to the note. The new row also arrives by sync. A device that must name the file before it can send it, in the note's text or as its picture, chooses attachment_id itself. The same person sending the same bytes again with the same ID to the same page gets the row made the first time, and nothing more is stored; an ID in use for anything else is refused (409). A device that kept the file for a while says whose it is in user; when the browser has signed in as someone else since, the answer is 409 and the code other_user, and nothing is stored.",
         "parameters": [
           {
             "$ref": "#/components/parameters/NotebookId"
           },
           {
             "$ref": "#/components/parameters/NoteId"
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "description": "The user the file belongs to.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {

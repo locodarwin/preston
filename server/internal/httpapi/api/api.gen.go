@@ -5337,6 +5337,12 @@ type UploadNoteAttachmentMultipartBody struct {
 	File openapi_types.File `json:"file"`
 }
 
+// UploadNoteAttachmentParams defines parameters for UploadNoteAttachment.
+type UploadNoteAttachmentParams struct {
+	// User The user the file belongs to.
+	User *string `form:"user,omitempty" json:"user,omitempty"`
+}
+
 // ListSubnotebooksParams defines parameters for ListSubnotebooks.
 type ListSubnotebooksParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
@@ -6500,7 +6506,7 @@ type ServerInterface interface {
 	UpdateNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, params UpdateNoteParams)
 
 	// (POST /notebooks/{notebookId}/notes/{noteId}/attachments)
-	UploadNoteAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+	UploadNoteAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, params UploadNoteAttachmentParams)
 
 	// (POST /notebooks/{notebookId}/notes/{noteId}/linked-images)
 	FetchNoteLinkedImage(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
@@ -13250,8 +13256,24 @@ func (siw *ServerInterfaceWrapper) UploadNoteAttachment(w http.ResponseWriter, r
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UploadNoteAttachmentParams
+
+	// ------------- Optional query parameter "user" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "user", r.URL.Query(), &params.User, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "user"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UploadNoteAttachment(w, r, notebookId, noteId)
+		siw.Handler.UploadNoteAttachment(w, r, notebookId, noteId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

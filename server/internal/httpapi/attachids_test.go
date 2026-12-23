@@ -97,3 +97,33 @@ func TestAnAttachmentSentAgain(t *testing.T) {
 		}
 	})
 }
+
+// A device may hold a picture for a while and send it when someone else has
+// signed in, in another tab: it is not taken as theirs, whether or not they
+// see the note, and they are not told which.
+func TestAnAttachmentOfSomeoneElse(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s, _, dir := nearlyFull(t, d, 64*mb)
+		c := s.browser(t)
+		s.setup(t, c)
+		_, team := c.do("POST", "/notebooks", map[string]string{"name": "Team"})
+		ws := team["id"].(string)
+		dana := s.join(t, c, ws, "dana@example.com", "Dana", "member")
+		gus := s.join(t, c, ws, "gus@example.com", "Gus", "guest")
+		path := "/notebooks/" + ws + "/notes/" + c.note(ws, "", "Korrin") + "/attachments"
+		as := func(user string) string { return path + "?user=" + user }
+		before, _, _ := stored(dir)
+		for who, other := range map[string]*client{"a member": dana, "a guest without the note": gus} {
+			if code, out := s.uploadFile(t, other, as(c.userID()), nil, "Korrin.png", "a face"); code != 409 || out["error"] != "other_user" {
+				t.Errorf("%s = %d %v", who, code, out)
+			}
+		}
+		if now, _, _ := stored(dir); now != before {
+			t.Errorf("%d bytes kept, want %d", now, before)
+		}
+		code, out := s.uploadFile(t, c, as(c.userID()), nil, "Korrin.png", "a face")
+		if code != 201 || out["fields"].(map[string]any)["uploaded_by"] != c.userID() {
+			t.Errorf("their own = %d %v", code, out)
+		}
+	})
+}

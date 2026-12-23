@@ -225,9 +225,14 @@ func (h *handlers) ListNoteVersions(w http.ResponseWriter, r *http.Request, note
 // MaxUpload is the largest attachment accepted.
 const MaxUpload = 25 << 20
 
-func (h *handlers) UploadNoteAttachment(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
+func (h *handlers) UploadNoteAttachment(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId, params api.UploadNoteAttachmentParams) {
 	a := h.requireUser(w, r)
 	if a == nil {
+		return
+	}
+	// Before the note is looked for: this person may not see it.
+	if params.User != nil && *params.User != a.User.ID {
+		writeError(w, http.StatusConflict, "other_user", "This file was added by someone else signed in on this device.")
 		return
 	}
 	if err := h.sync.CanEditNote(r.Context(), a.User.ID, notebookID, noteID); err != nil {
