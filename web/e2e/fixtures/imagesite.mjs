@@ -6,19 +6,23 @@
 import { createServer } from 'node:http';
 import { deflateSync } from 'node:zlib';
 
-/** A plain PNG of w by h, all one color. */
+/**
+ * A plain PNG of w by h, all one color.
+ * @param {number} w
+ * @param {number} h
+ */
 function png(w, h) {
 	const table = Array.from({ length: 256 }, (_, n) => {
 		let c = n;
 		for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
 		return c >>> 0;
 	});
-	const crc = (buf) => {
+	const crc = (/** @type {Buffer} */ buf) => {
 		let c = 0xffffffff;
 		for (const b of buf) c = table[(c ^ b) & 0xff] ^ (c >>> 8);
 		return (c ^ 0xffffffff) >>> 0;
 	};
-	const chunk = (type, data) => {
+	const chunk = (/** @type {string} */ type, /** @type {Buffer} */ data) => {
 		const len = Buffer.alloc(4);
 		len.writeUInt32BE(data.length);
 		const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);

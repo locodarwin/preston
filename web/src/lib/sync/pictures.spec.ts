@@ -44,6 +44,7 @@ vi.mock('../api/client', async (actual) => ({
 	}
 }));
 
+const { api, ApiError } = await import('../api/client');
 const { engine } = await import('./engine.svelte');
 const { local, wipeLocal } = await import('./db');
 const { toasts } = await import('../toasts.svelte');
@@ -290,6 +291,19 @@ describe('pictures that wait', () => {
 		}
 		expect(said()).toEqual([]);
 		expect(await waiting()).toEqual(['boat.png']);
+	});
+
+	it('are not uploaded again when only the news of them did not come through', async () => {
+		await keep('boat.png');
+		const GET = vi.spyOn(api, 'GET').mockRejectedValue(new ApiError('internal', 'Broken.', 500));
+		await sendPictures();
+		expect(uploads).toEqual(['boat.png']);
+		expect(await waiting()).toEqual(['boat.png']);
+		await sendPictures();
+		GET.mockRestore();
+		await sendPictures();
+		expect(uploads).toEqual(['boat.png']);
+		expect(await waiting()).toEqual([]);
 	});
 
 	it('are known to be sent when the answer was lost and the file was moved since', async () => {

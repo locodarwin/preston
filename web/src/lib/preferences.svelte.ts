@@ -8,6 +8,7 @@
 // follows it.
 import { api, ApiError, call, type Schemas } from './api/client';
 import { valid as validBinding } from './keys/chord';
+import { openText } from './sync/openTexts';
 
 export type Preferences = Schemas['Preferences'];
 type Key = keyof Preferences;
@@ -170,6 +171,20 @@ class PreferencesState {
 		this.#unsaved = new Set(stored.unsaved);
 		this.#wrote = new Set(stored.unsaved);
 		this.#owner = stored.user;
+		openText({ save: () => this.#leave(), leaving: true });
+	}
+
+	/**
+	 * The page may be going, with what waits to be saved or is on its way: that is sent in a
+	 * request that outlives the page. If the page stays, it is saved in its time all the same.
+	 */
+	#leave() {
+		if (!this.#user || !this.#unsaved.size || this.#waiting) return;
+		const body = this.#those([...this.#unsaved]);
+		call(api.PATCH('/me/settings/preferences', { body, keepalive: true })).catch(() => {});
+	}
+	#those(keys: Key[]) {
+		return Object.fromEntries(keys.map((k) => [k, this.current[k]])) as Partial<Preferences>;
 	}
 
 	/** What this window wrote down as unsaved. */
@@ -274,7 +289,7 @@ class PreferencesState {
 		this.#stopTimer();
 		if (!this.#user || !this.#unsaved.size) return;
 		const keys = [...this.#unsaved];
-		const sent = Object.fromEntries(keys.map((k) => [k, this.current[k]])) as Partial<Preferences>;
+		const sent = this.#those(keys);
 		this.#saving = (async () => {
 			try {
 				const saved = await call(api.PATCH('/me/settings/preferences', { body: sent }));

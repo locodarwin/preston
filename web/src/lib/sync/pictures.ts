@@ -507,6 +507,28 @@ interface Answer {
  */
 type Sent = 'sent' | 'later' | 'stop' | 'busy' | { refused: string; forGood: boolean };
 
+/** What the server has taken, though its row could not be fetched then. */
+const uploaded = new Set<string>();
+const isThere = (p: Picture) =>
+	!!engine.replica(p.ws)?.get(p.note ? 'note_attachment' : 'file_version', p.id);
+
+/** The server has a picture. It waits here until its row has come too. */
+async function landed(p: Picture): Promise<Sent> {
+	if (!isThere(p)) await engine.pull(p.ws);
+	if (!isThere(p)) {
+		// If the server was asked and has no such row, it is to be sent again.
+		if (engine.isBehind(p.ws)) uploaded.add(p.id);
+		else uploaded.delete(p.id);
+		return 'later';
+	}
+	uploaded.delete(p.id);
+	const now = await take(p.id);
+	// Undone while it was on its way, or taken back altogether.
+	// A note's own goes with its note.
+	if (!p.note && (!now || now.trash)) await trashFile(p.ws, p.id, now?.trash ?? rightNow());
+	return 'sent';
+}
+
 async function send(p: Picture): Promise<Sent> {
 	if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'stop';
 	// Its subnotebook or note may be as new as it is, and the server must have that first.
@@ -522,6 +544,8 @@ async function send(p: Picture): Promise<Sent> {
 		)
 		.count();
 	if (unsent) return 'later';
+	// The server has it, and only the news of that did not come through.
+	if (uploaded.has(p.id) || isThere(p)) return landed(p);
 	const body = new FormData();
 	if (p.note) body.append('attachment_id', p.id);
 	else {
@@ -563,20 +587,12 @@ async function send(p: Picture): Promise<Sent> {
 		return 'stop';
 	}
 	const took = p.note ? answer.id : answer.version?.id;
-	const there = () => engine.replica(p.ws)?.get(p.note ? 'note_attachment' : 'file_version', p.id);
 	// Sent before and moved to another subnotebook since, it is in use, by itself. And a
 	// note the server doesn't have, or not for this person, may have gone meanwhile.
 	if ([403, 404, 409].includes(res.status)) await engine.pull(p.ws);
-	if ((res.ok && took === p.id) || (res.status === 409 && there())) {
+	if ((res.ok && took === p.id) || (res.status === 409 && isThere(p))) {
 		await keepInCache(p);
-		if (!there()) await engine.pull(p.ws);
-		// Until its file is here it waits: sending it again changes nothing.
-		if (!there()) return 'later';
-		const now = await take(p.id);
-		// Undone while it was on its way, or taken back altogether.
-		// A note's own goes with its note.
-		if (!p.note && (!now || now.trash)) await trashFile(p.ws, p.id, now?.trash ?? rightNow());
-		return 'sent';
+		return landed(p);
 	}
 	if (res.status === 503 && answer.message && !saidFull) {
 		saidFull = true;

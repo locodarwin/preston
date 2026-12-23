@@ -73,7 +73,7 @@ const oneNotebook = (err: unknown) =>
 	err instanceof ApiError &&
 	(unreadable(err) || ![0, 401, 409, 426, 429, 503].includes(err.status));
 
-/** What only this device has could not be put in Recovered text, so the copy it is in stays. */
+/** What only this device has after a restore could not be put in Recovered text, so the copy stays. */
 class NotKept extends Error {}
 
 /** What else an edit says of itself: see mutate(). */
@@ -243,7 +243,9 @@ class SyncEngine {
 		this.#flushTimer = undefined;
 		clearTimeout(this.#leaveTimer);
 		clearTimeout(this.#commentsTimer);
+		clearTimeout(this.#pullTimer);
 		this.#retry = 0;
+		this.#pullTries = 0;
 		this.#refusedElsewhere?.();
 		this.#refusedElsewhere = undefined;
 		this.#undoneTo.clear();
@@ -423,7 +425,7 @@ class SyncEngine {
 		console.warn('Preston: the copy of a notebook that is gone stays for now:', err);
 		if (err instanceof ApiError)
 			this.#leaveLater(30_000, () => void this.setNotebooks([...this.replicas.keys()]));
-		else this.#noRoom();
+		else this.#noRoom(err instanceof NotKept);
 	}
 
 	/** Edits that wait to be sent. */
@@ -716,10 +718,40 @@ class SyncEngine {
 
 	/** Notebooks whose last pull did not end well, to be tried again. */
 	#behind = new Set<string>();
+	/** Whether there is news in it that this device could not fetch. */
+	isBehind(ws: string): boolean {
+		return this.#behind.has(ws);
+	}
+	#pullTimer: ReturnType<typeof setTimeout> | undefined;
+	#pullTries = 0;
+	/**
+	 * A notebook could not be fetched. A server that answered, but with a fault of its own or
+	 * that it is too busy, is asked again: soon, then ever later. The connection is there, so
+	 * nothing else would, until the next change of someone's.
+	 */
+	#notPulled(err: unknown) {
+		if (!(err instanceof ApiError) || (err.status < 500 && err.status !== 429))
+			return this.#failed(err);
+		console.warn('Preston: asked again later:', err);
+		clearTimeout(this.#pullTimer);
+		const wait = Math.min(60_000, 1000 * 2 ** this.#pullTries++);
+		this.#pullTimer = setTimeout(
+			() => {
+				for (const ws of this.#behind) void this.pull(ws);
+			},
+			Math.max(wait, (err.retryAfter ?? 0) * 1000)
+		);
+	}
+	#pulled(ws: string) {
+		this.#behind.delete(ws);
+		if (this.#behind.size) return;
+		clearTimeout(this.#pullTimer);
+		this.#pullTries = 0;
+	}
 
 	#saidNoRoom = false;
 	/** Says, once, that Recovered text can't be added to, and tries again in a while. */
-	#noRoom() {
+	#noRoom(restored: boolean) {
 		this.#full = true;
 		this.#leaveLater(60_000, () => {
 			void this.setNotebooks([...this.replicas.keys()]);
@@ -728,7 +760,7 @@ class SyncEngine {
 		if (this.#saidNoRoom) return;
 		this.#saidNoRoom = true;
 		toasts.show(
-			'The server was restored from an earlier backup. Newer writing on this device could not be put in Recovered text. This device may be out of room. The writing stays here for now: free up some space, then reload Preston.',
+			`${restored ? 'The server was restored from an earlier backup. Newer writing on this device' : 'Writing on this device, from a notebook you are no longer in,'} could not be put in Recovered text. This device may be out of room. The writing stays here for now: free up some space, then reload Preston.`,
 			{ tone: 'error', sticky: true, closable: true }
 		);
 	}
@@ -792,7 +824,7 @@ class SyncEngine {
 			if (meta.epoch) this.#epoch.set(ws, meta.epoch);
 			void this.pull(ws);
 		} else {
-			await this.#inTurn(ws, () => this.#bootstrap(ws).catch((err) => this.#failed(err)));
+			await this.#inTurn(ws, () => this.#bootstrap(ws).catch((err) => this.#notPulled(err)));
 		}
 	}
 
@@ -1560,13 +1592,13 @@ class SyncEngine {
 				if (!note.more) break;
 			}
 			this.#online = true;
-			this.#behind.delete(ws);
+			this.#pulled(ws);
 		} catch (err) {
 			this.#behind.add(ws);
 			if (err instanceof ApiError && err.status === 410) {
-				await this.#bootstrap(ws).catch((e) => this.#failed(e));
+				await this.#bootstrap(ws).catch((e) => this.#notPulled(e));
 			} else {
-				this.#failed(err);
+				this.#notPulled(err);
 			}
 		} finally {
 			this.#busy--;
@@ -1870,7 +1902,7 @@ class SyncEngine {
 			this.#epoch.set(ws, snap.epoch);
 			this.#subnotebooks.set(ws, snap.subnotebooks ?? {});
 			this.#online = true;
-			this.#behind.delete(ws);
+			this.#pulled(ws);
 			void this.keepComments();
 			void this.#forgetHidden(ws);
 			markSynced(ws, snap.rows.length);
@@ -1954,7 +1986,7 @@ class SyncEngine {
 			// The server answers; it is this device that has to be seen to.
 			console.warn('Preston: the copy stays as it is:', err.cause);
 			this.#online = true;
-			return this.#noRoom();
+			return this.#noRoom(true);
 		}
 		// So it is when this device could not write what the server said: that is tried again.
 		if (!(err instanceof ApiError)) {

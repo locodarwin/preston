@@ -779,6 +779,20 @@ describe('when something is in the way', () => {
 		expect(server.rows.get('note/hose')?.fields.title).toBe('Green hose');
 	});
 
+	it('with no room as a notebook is left, no word is said of a backup there never was', async () => {
+		offline = true;
+		await engine.mutate(ws, 'note', 'hose', { title: 'Green hose' });
+		await engine.flush();
+		const add = vi.spyOn(recoveredDB.texts, 'bulkAdd').mockRejectedValue(new Error('Full.'));
+		offline = false;
+		await engine.setNotebooks([]);
+		await engine.kept();
+		expect(said()).toContain('a notebook you are no longer in');
+		expect(said()).not.toContain('backup');
+		expect(await local.outbox.count()).toBe(1);
+		add.mockRestore();
+	});
+
 	it('with no room for the new copy, what was taken back is never sent', async () => {
 		theirs('subnotebook', 'attic', { name: 'Attic', sort_key: 'a1', private: true });
 		const backup = backUp();

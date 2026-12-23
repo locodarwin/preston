@@ -156,6 +156,8 @@ What the server sent is taken in on the page first, and then written to IndexedD
 
 What someone writes goes into a queue on the page (`#queue`), in the order made, and from there into IndexedDB in one write. If that fails, it stays in the queue with all that comes after it, so nothing overtakes it, and is tried again: after half a second, then ever later, up to half a minute, and whenever there is more to write. The journal in localStorage has it for the next start. Until it is written or sent, the app counts it and says that it is not saved yet. With a connection it is sent from the queue, after all that waits in the outbox, and its rows are written once they can be.
 
+When the server answers a pull with a fault of its own (5xx) or that it is too busy, it is asked again after a second, then ever later, up to a minute (`#notPulled`). The connection is there, so nothing else would bring the news until someone's next change.
+
 When the journal has no room either, the edit is in the page and nowhere else. The journal remembers it there (`onPage`), so that signing out counts it, and tries to keep it again with each try to write. The person is told at once (`sync/noRoom.ts`): that their words go straight to the server, or, if that takes more than two seconds or there is no connection, that they are not being saved, and what to do. The sync dot says so as well, and the browser asks before the page closes. A comment being written (`sync/commentDrafts.ts`) and typing on its way into Recovered text (`keepTyping`) are kept in the page and told of in the same way.
 
 ### Two windows on one device
@@ -345,7 +347,7 @@ A picture in a note's text works with no connection. There is one way for it, wi
 
 1. The device checks the kind, by the file's own bytes, and the size, and keeps the file in IndexedDB. If there is no room it goes up now, and with no connection the person is told and the text stays as it was.
 2. The device chooses the attachment's ID, so the address is known and goes in the text. The ID is a UUID that begins with the time.
-3. The file goes up by itself when the server can be reached and its note is there, whatever page is open. One goes at a time, from one tab at a time where the browser has locks. The server takes the same file with the same ID once, however often it is sent.
+3. The file goes up by itself when the server can be reached and its note is there, whatever page is open. One goes at a time, from one tab at a time where the browser has locks. The server takes the same file with the same ID once, however often it is sent. If the file has arrived and only the news of its row did not come through, the app asks for that and does not send the file again.
 
 `shownPicture.svelte.ts` shows a picture wherever it is. For one that waits here it borrows an address from the browser, and gives it back when nothing shows the picture. For one that is not here, others see that it is on its way. The attachment's row tells them it has come, so nobody asks the server for it before that. After an hour, which the ID tells, the words say that it has not come and may still be on the device it was added on.
 

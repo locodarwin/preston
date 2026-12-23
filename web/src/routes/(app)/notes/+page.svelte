@@ -1,7 +1,9 @@
 <script lang="ts">
 	// The address a link to a note has, ?note=<id>: it finds the subnotebook, or
-	// Unfiled, that the note is in now, and goes there.
+	// Unfiled, that the note is in now, and goes there. With no note named there is nothing to
+	// find, and it goes to the notebook.
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { noteAddress } from '#lib/notes.js';
@@ -14,6 +16,7 @@
 	const address = $derived(replica && id ? noteAddress(replica, id) : null);
 
 	$effect(() => {
+		if (!id) return void goto(resolve('/(app)'), { replace: true });
 		if (!address) return;
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- only to go to
 		const to = new URL(address, location.origin);
@@ -28,7 +31,7 @@
 
 <svelte:head><title>Note · Preston</title></svelte:head>
 
-{#if !address && engine.hasCopy(ws)}
+{#if id && !address && engine.hasCopy(ws)}
 	<EmptyState
 		page
 		title="Note not found"

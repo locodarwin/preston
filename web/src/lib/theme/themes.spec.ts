@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api/client';
 import { preferences } from '../preferences.svelte';
+import { saveTyping } from '../sync/openTexts';
 import { blank, type ThemeDoc } from './document';
 import { canonical, themes } from './themes.svelte';
 
@@ -64,6 +65,21 @@ describe('the themes store', () => {
 		}
 		expect(put.mock.calls.length).toBeGreaterThanOrEqual(5);
 		expect(put.mock.calls.length).toBeLessThanOrEqual(7);
+	});
+
+	it('sends what waits as the page goes, with requests that outlive it', async () => {
+		vi.spyOn(api, 'GET').mockImplementation(() => answer(200, { themes: [] }));
+		const put = vi.spyOn(api, 'PUT').mockImplementation(() => answer(200, {}));
+		const gone = vi.spyOn(api, 'DELETE').mockImplementation(() => answer(204));
+		themes.connect('u1');
+		const t = theme();
+		themes.put(t);
+		saveTyping(true);
+		const params = { path: { themeId: t.id } };
+		expect(put.mock.calls.map((call) => call[1])).toEqual([{ params, body: t, keepalive: true }]);
+		themes.remove(t.id);
+		saveTyping(true);
+		expect(gone.mock.calls.map((call) => call[1])).toEqual([{ params, keepalive: true }]);
 	});
 
 	it('tries once offline, then waits for the reconnect', async () => {

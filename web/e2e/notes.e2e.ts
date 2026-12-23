@@ -5,6 +5,7 @@ import { axe } from './axe';
 import {
 	noteTitle,
 	apiCall,
+	atHome,
 	make,
 	makeNote,
 	makeSubnotebook,
@@ -556,4 +557,36 @@ test('the history has what was typed the moment before it was opened', async ({
 	await expect(history.getByRole('region')).toContainText('And a light.');
 	await history.getByRole('button', { name: 'Compared with now' }).click();
 	await expect(history.getByText('This is how the note reads now.')).toBeVisible();
+});
+
+test('a title too long for one line is seen whole, and stays one line of text', async ({
+	page
+}) => {
+	const { ws, subnotebook } = await seed(page);
+	const title =
+		'What the harbor master said about the storm of the long winter, and what everybody else in the town remembered of it afterward';
+	const id = await openNote(page, ws, { title, subnotebook_id: subnotebook });
+	const field = noteTitle(page);
+	await expect(field).toHaveValue(title);
+	const cut = () =>
+		field.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]);
+	await expect.poll(cut).toEqual([0, 0]);
+	const high = (await field.boundingBox())!.height;
+	await field.click();
+	await field.fill('Storm');
+	await expect.poll(async () => (await field.boundingBox())!.height).toBeLessThan(high / 1.8);
+	// Pasted from somewhere with lines, it is one all the same. Enter goes on to the text.
+	await field.fill('Storm\n of the winter');
+	await expect(field).toHaveValue('Storm of the winter');
+	await page.keyboard.press('Enter');
+	await expect
+		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes/${id}`)).body.title)
+		.toBe('Storm of the winter');
+});
+
+test('the address of a note without a note leads to the notebook', async ({ page }) => {
+	await page.goto('/notes');
+	await atHome(page);
+	await page.goto(`/notes?note=${crypto.randomUUID()}`);
+	await expect(page.getByRole('heading', { name: 'Note not found' })).toBeVisible();
 });

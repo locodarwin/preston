@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api/client';
 import { DEFAULT_PREFERENCES, parsePreferences, preferences } from './preferences.svelte';
+import { saveTyping } from './sync/openTexts';
 
 describe('parsePreferences', () => {
 	it('gives the defaults for nothing', () => {
@@ -143,6 +144,30 @@ describe('saving preferences', () => {
 		expect(patch.mock.calls.length).toBeLessThanOrEqual(7);
 		await vi.advanceTimersByTimeAsync(1000);
 		expect(patch.mock.lastCall?.[1]).toEqual({ body: { accentHue: 59 } });
+	});
+
+	it('sends what waits, or is on its way, as the page goes, with a request that outlives it', async () => {
+		let done = () => {};
+		const held = new Promise<void>((ok) => (done = ok)).then(() =>
+			answer(200, preferences.current)
+		);
+		const patch = vi.spyOn(api, 'PATCH').mockImplementation(() => held as never);
+		preferences.connect('u1', { ...DEFAULT_PREFERENCES });
+		saveTyping(true);
+		expect(patch).not.toHaveBeenCalled();
+		preferences.set({ theme: 'calm' });
+		saveTyping(true);
+		expect(patch.mock.lastCall?.[1]).toEqual({ body: { theme: 'calm' }, keepalive: true });
+		// The first goes with the page; another is changed meanwhile.
+		await vi.advanceTimersByTimeAsync(600);
+		preferences.set({ clock: '24' });
+		patch.mockClear();
+		saveTyping(true);
+		expect(patch.mock.calls.map((call) => call[1])).toEqual([
+			{ body: { theme: 'calm', clock: '24' }, keepalive: true }
+		]);
+		done();
+		await vi.advanceTimersByTimeAsync(1000);
 	});
 
 	it('keeps a change the server could not take for now', async () => {

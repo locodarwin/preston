@@ -11,6 +11,7 @@
 // the first load.
 import { api, ApiError, call } from '../api/client';
 import { preferences } from '../preferences.svelte';
+import { openText } from '../sync/openTexts';
 import type { ThemeDoc } from './document';
 
 const STORAGE_KEY = 'preston.themes';
@@ -134,6 +135,7 @@ class ThemesState {
 		this.#wrote = new Set([...stored.unsaved, ...stored.deleted]);
 		this.notSaved = stored.notSaved;
 		this.#owner = stored.user;
+		openText({ save: () => this.#leave(), leaving: true });
 	}
 
 	/** A theme by id, if this person has it. */
@@ -288,6 +290,21 @@ class ThemesState {
 	ensure(): Promise<void> {
 		if (this.loaded) return Promise.resolve();
 		return this.refresh();
+	}
+
+	/**
+	 * The page may be going, with what waits to be saved or is on its way: that is sent in
+	 * requests that outlive the page. If the page stays, it is saved in its time all the same.
+	 */
+	#leave() {
+		if (!this.#user || this.#waiting) return;
+		const going = (id: string) => ({ params: { path: { themeId: id } }, keepalive: true });
+		for (const id of this.#deleted)
+			call(api.DELETE('/me/themes/{themeId}', going(id))).catch(() => {});
+		for (const id of this.#unsaved) {
+			const body = $state.snapshot(this.get(id)) as never;
+			if (body) call(api.PUT('/me/themes/{themeId}', { ...going(id), body })).catch(() => {});
+		}
 	}
 
 	#schedule(id: string, delay: number) {

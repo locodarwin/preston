@@ -369,7 +369,7 @@
 
 	// The title, saved as it is typed.
 	let draft = $state('');
-	let titleInput = $state<HTMLInputElement>();
+	let titleInput = $state<HTMLTextAreaElement>();
 	const saving = new Steady(saveTitle);
 	// It follows the note shown, and a rename from another device while
 	// the title is not being edited; never what is being typed.
@@ -825,8 +825,10 @@
 				</div>
 			{/if}
 			<svelte:element this={heading} class="visually-hidden">{title}</svelte:element>
-			<input
+			<!-- One line of text, but as high as it is when it wraps: a long title is seen whole. -->
+			<textarea
 				class="title"
+				rows="1"
 				aria-label="Title"
 				placeholder={UNTITLED}
 				maxlength="200"
@@ -834,7 +836,11 @@
 				title={locked ? 'This note is locked. Unlock it to rename it.' : undefined}
 				bind:this={titleInput}
 				bind:value={draft}
-				oninput={() => saving.typed()}
+				oninput={() => {
+					// Pasted with a line break, say.
+					if (draft.includes('\n')) draft = draft.replace(/\s*\n\s*/g, ' ');
+					saving.typed();
+				}}
 				onblur={() => {
 					saveTitle();
 					engine.typed();
@@ -846,7 +852,21 @@
 						writeOn();
 					}
 				}}
-			/>
+				{@attach (el) => {
+					// Where the browser does not do it by itself (field-sizing).
+					if (CSS.supports('field-sizing', 'content')) return;
+					const fit = () => {
+						el.style.height = 'auto';
+						el.style.height = `${el.scrollHeight}px`;
+					};
+					$effect(() => {
+						void draft;
+						fit();
+					});
+					const seen = new ResizeObserver(fit);
+					seen.observe(el.parentElement!);
+					return () => seen.disconnect();
+				}}></textarea>
 			{#if locked}<p class="locked-by"><Lock size={13} />{lockedLine}</p>{/if}
 			{#if template}
 				<p class="kind">
@@ -1332,6 +1352,10 @@
 		padding: 0;
 		border: none;
 		background: none;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+		resize: none;
+		field-sizing: content;
 		color: var(--text-primary);
 		font-family: var(--font-heading);
 		font-size: var(--text-3xl);
@@ -1536,7 +1560,6 @@
 			margin-bottom: var(--space-3);
 			font-size: calc((var(--text-2xl) + var(--text-3xl)) / 2) !important;
 			line-height: 1.2;
-			text-overflow: ellipsis;
 		}
 		/* Being edited: the note over everything, above the keyboard. */
 		.leaf.editing {

@@ -49,6 +49,20 @@ test('preferences follow the person to another device', async ({ browser }) => {
 	await phone.context().close();
 });
 
+test('a setting changed just before the page closes reaches the other devices', async ({
+	browser
+}) => {
+	const { page } = await person(browser, 'Rowan');
+	const other = await secondDevice(browser, page);
+	await other.goto('/settings/preferences');
+	await page.goto('/settings/preferences');
+	await expect(other.getByLabel('Times', { exact: true })).toHaveValue('auto');
+	await page.getByLabel('Times', { exact: true }).selectOption('24');
+	await page.close();
+	await expect(other.getByLabel('Times', { exact: true })).toHaveValue('24');
+	await other.context().close();
+});
+
 routed('XL and XXL make text and rows larger, and paint first', async ({ browser }) => {
 	const { page: own } = await person(browser, 'Xavier');
 	await own.goto('/settings/appearance');

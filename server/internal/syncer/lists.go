@@ -7,7 +7,7 @@ import (
 )
 
 // A field that holds a list (a note's other names, a template's fields) is not one value
-// that the last writer sets: two people who each add a name while apart mean both. An op
+// that the last edit sets: two people who each add a name while apart mean both. An op
 // that changes one says what the list was before (Op.Was), and what the op did to it is
 // done to the list there is, also when that is newer than the op.
 

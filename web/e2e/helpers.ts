@@ -424,7 +424,13 @@ export async function drag(target: Locator, dx: number, dy = 0) {
 export async function makeNote(
 	page: Page,
 	notebook: string,
-	fields: { title: string; body?: string; subnotebook_id?: string; parent_id?: string }
+	fields: {
+		title: string;
+		body?: string;
+		subnotebook_id?: string;
+		parent_id?: string;
+		aliases?: string[];
+	}
 ): Promise<string> {
 	const list = await apiCall(page, 'GET', `/notebooks/${notebook}/subnotebooks`);
 	const subnotebook_id =
