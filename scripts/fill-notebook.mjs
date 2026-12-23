@@ -1,19 +1,19 @@
-// Fills a new, empty Preston with a large made-up library for the performance budgets, as
-// an app would: the first account, from the setup link the server printed, then novels of
-// chapters and scenes through the sync API. The same shape as the server's own budget test
-// fills (server/internal/httpapi/budget_test.go). It prints the library's ID.
-//   node scripts/fill-library.mjs <address> <setup token> [sections, default 5000]
+// Fills a new, empty Preston with a large made-up notebook for the performance budgets, as
+// an app would: the first account, from the setup link the server printed, then
+// subnotebooks of notes, with notes under notes, through the sync API. It prints the
+// notebook's ID.
+//   node scripts/fill-notebook.mjs <address> <setup token> [notes, default 5000]
 import { randomBytes, randomUUID } from 'node:crypto';
 
 const [base, token, count = '5000'] = process.argv.slice(2);
 if (!base || !token) {
-	console.error('fill-library: an address and a setup token');
+	console.error('fill-notebook: an address and a setup token');
 	process.exit(1);
 }
 const cookies = new Map();
-async function post(path, body) {
+async function call(method, path, body) {
 	const res = await fetch(`${base}/api/v1${path}`, {
-		method: 'POST',
+		method,
 		headers: { 'Content-Type': 'application/json', Origin: base, Cookie: [...cookies].map((c) => c.join('=')).join('; ') },
 		body: JSON.stringify(body)
 	});
@@ -25,16 +25,18 @@ async function post(path, body) {
 	}
 	return res.json();
 }
+const post = (path, body) => call('POST', path, body);
 
 await post('/auth/setup', { token, name: 'Perf', email: 'perf@example.com' });
-const library = (await post('/libraries', { name: 'Shelf' })).id;
+const me = (await call('GET', '/auth/state')).user.id;
+const notebook = (await post('/notebooks', { name: 'Shelf' })).id;
 
 const node = randomBytes(4).toString('hex');
 let clock = Date.now();
 let ops = [];
 async function flush() {
 	if (!ops.length) return;
-	const { results } = await post(`/libraries/${library}/sync/push`, { schema: 1, ops });
+	const { results } = await post(`/notebooks/${notebook}/sync/push`, { schema: 1, ops });
 	const bad = results.find((r) => r.status !== 'applied');
 	if (bad) throw new Error(`a row was not taken: ${JSON.stringify(bad)}`);
 	ops = [];
@@ -48,19 +50,18 @@ async function add(entity, fields) {
 }
 const key = (i) =>
 	`a${String.fromCharCode(65 + Math.floor(i / 26))}${String.fromCharCode(65 + (i % 26))}V`;
-const synopsis = 'The rain does not stop, and nobody says why. '.repeat(5);
+const body = 'The rain does not stop, and nobody says why. '.repeat(5);
 const wanted = Number(count);
-for (let made = 0, book = 0; made < wanted; book++) {
-	const project_id = await add('project', { name: `Book ${book}`, type: 'novel', sort_key: key(book) });
-	for (let ch = 0; ch < 20 && made < wanted; ch++) {
-		const title = `Chapter ${ch + 1}`;
-		const parent_id = await add('section', { project_id, kind: 'chapter', title, sort_key: key(ch) });
+for (let made = 0, n = 0; made < wanted; n++) {
+	const subnotebook_id = await add('subnotebook', { name: `Subnotebook ${n + 1}`, sort_key: key(n) });
+	for (let top = 0; top < 20 && made < wanted; top++) {
+		const note = { subnotebook_id, created_by: me, body };
+		const parent_id = await add('note', { ...note, title: `Note ${top + 1}`, sort_key: key(top) });
 		made++;
-		for (let sc = 0; sc < 5 && made < wanted; sc++, made++) {
-			const scene = { kind: 'scene', title: `Scene ${ch + 1}.${sc + 1}`, synopsis, sort_key: key(sc) };
-			await add('section', { project_id, parent_id, ...scene });
+		for (let under = 0; under < 5 && made < wanted; under++, made++) {
+			await add('note', { ...note, parent_id, title: `Note ${top + 1}.${under + 1}`, sort_key: key(under) });
 		}
 	}
 }
 await flush();
-console.log(library);
+console.log(notebook);

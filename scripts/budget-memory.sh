@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The server's idle-memory budget: bin/preston,
-# serving a made-up library of 5,000 sections, must sit under 100 MB of
-# resident memory once it has served that library's bootstrap and gone
+# serving a made-up notebook of 5,000 notes, must sit under 100 MB of
+# resident memory once it has served that notebook's bootstrap and gone
 # quiet. Linux only (it reads /proc). Run after `make build`, or through
 # `make budgets`.
 #
@@ -10,7 +10,7 @@ set -euo pipefail
 
 BUDGET_KB=$((100 * 1024))
 IDLE=${1:-30}
-PORT=${BUDGET_PORT:-4191}
+PORT=${BUDGET_PORT:-4289}
 BASE="http://127.0.0.1:$PORT"
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PRESTON="$ROOT/bin/preston"
@@ -41,19 +41,19 @@ serve() {
 # Filled by a server of its own, so what that took is not in the measure.
 serve
 setup=$(sed -n 's/.*setup?token=\([A-Za-z0-9_-]*\).*/\1/p' "$DATA/server.log" | head -n 1)
-library=$(node "$ROOT/scripts/fill-library.mjs" "$BASE" "$setup")
+notebook=$(node "$ROOT/scripts/fill-notebook.mjs" "$BASE" "$setup")
 kill "$PID"
 wait "$PID" 2>/dev/null || true
 serve
 
-# Sign in as the library's owner, then sync it once, as a
+# Sign in as the notebook's owner, then sync it once, as a
 # first visit would.
 link=$("$PRESTON" user login-link perf@example.com "${flags[@]}" 2>/dev/null)
 token=${link##*token=}
 curl -fs -c "$JAR" -b "$JAR" -H 'Content-Type: application/json' -H "Origin: $BASE" \
 	-d "{\"token\":\"$token\"}" "$BASE/api/v1/auth/magic-link/verify" >/dev/null
 schema=$(sed -n 's/^export const SYNC_SCHEMA = \([0-9]*\);/\1/p' "$(dirname "$0")/../web/src/lib/sync/entities.ts")
-bytes=$(curl -fs -b "$JAR" --compressed "$BASE/api/v1/libraries/$library/sync/bootstrap?schema=$schema" | wc -c)
+bytes=$(curl -fs -b "$JAR" --compressed "$BASE/api/v1/notebooks/$notebook/sync/bootstrap?schema=$schema" | wc -c)
 peak=$(awk '/VmHWM/ {print $2}' "/proc/$PID/status")
 
 sleep "$IDLE"
