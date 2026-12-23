@@ -13,7 +13,8 @@ vi.mock('../api/client', async (actual) => ({
 			if (path.endsWith('/bootstrap')) return { seq: 0, epoch, rows: [] };
 			if (params.query?.epoch !== epoch) throw new ApiError('gone', 'Start again.', 410);
 			return { seq: 0, more: false, changes: [] };
-		}
+		},
+		POST: async () => ({ notebook: 'open', members: true, behind: false, closed: [] })
 	}
 }));
 

@@ -170,12 +170,22 @@ func TestHeldSaysWhoWasBehindTheBackup(t *testing.T) {
 				t.Errorf("%s: %s", what, raw)
 			}
 		}
+		since := func(epoch string, want time.Time) {
+			t.Helper()
+			got, raw := heldRows(t, c, ws, epoch, seq, nil)
+			if want.IsZero() != (got.Since == nil) || got.Since != nil && !got.Since.Equal(want) {
+				t.Errorf("since %s: %s", want, raw)
+			}
+		}
 		is("no restore", ws, epoch, seq, false)
+		since(epoch, time.Time{})
 
 		st := store.New(d)
-		if err := st.NoteRestore(ctx, time.Now().Add(time.Minute)); err != nil {
+		later, earlier := time.Now().Add(time.Minute), time.Now().Add(-time.Hour)
+		if err := st.NoteRestore(ctx, later); err != nil {
 			t.Fatal(err)
 		}
+		since(epoch, later)
 		second, _, _ := st.InstanceSetting(ctx, store.SyncEpochKey)
 		if second == epoch {
 			t.Fatal("the epoch is the same")
@@ -191,9 +201,12 @@ func TestHeldSaysWhoWasBehindTheBackup(t *testing.T) {
 		// A second restore, once more was written: a device from before the first
 		// is judged by both.
 		c.note(ws, "", "Kitchen")
-		if err := st.NoteRestore(ctx, time.Now().Add(-time.Hour)); err != nil {
+		if err := st.NoteRestore(ctx, earlier); err != nil {
 			t.Fatal(err)
 		}
+		since(epoch, earlier)
+		since(second, earlier)
+		since("other", time.Time{})
 		is("behind both", ws, epoch, seq, true)
 		is("ahead of the first", ws, epoch, seq+1, false)
 		is("behind the second", ws, second, seq+1, true)

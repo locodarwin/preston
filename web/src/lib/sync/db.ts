@@ -57,10 +57,16 @@ class LocalDB extends Dexie {
 	/**
 	 * How far each notebook's copy has come, the sync epoch it came with, and the
 	 * roles this person was given in its subnotebooks. One saved without an epoch
-	 * is made again.
+	 * is made again: `was` is the one it had.
 	 */
 	meta!: Table<
-		{ ws: string; seq: number; epoch?: string; subnotebooks?: Record<string, SubnotebookRole> },
+		{
+			ws: string;
+			seq: number;
+			epoch?: string;
+			was?: string;
+			subnotebooks?: Record<string, SubnotebookRole>;
+		},
 		string
 	>;
 	outbox!: Table<Pending, number>;

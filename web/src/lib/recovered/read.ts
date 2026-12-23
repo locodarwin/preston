@@ -43,12 +43,15 @@ function blocksOf(doc: Y.Doc, manager: MarkdownManager): string[] {
 	});
 }
 
+/** Making one takes longer than reading a note with it. */
+const reader = () => new MarkdownManager({ extensions: docExtensions() });
+
 /**
  * What typing added to a document: every block that is new or changed, as
  * Markdown. Words that have no place in it (their paragraph is gone, or they
  * build on typing this device no longer has) come last, as they were typed.
  */
-export function typedText(rows: string[], typed: string[]): string {
+export function typedText(rows: string[], typed: string[], manager = reader()): string {
 	const readable: Uint8Array[] = [];
 	const unread: string[] = [];
 	for (const u of typed) {
@@ -60,7 +63,6 @@ export function typedText(rows: string[], typed: string[]): string {
 			unread.push(u);
 		}
 	}
-	const manager = new MarkdownManager({ extensions: docExtensions() });
 	const before = documentOf(rows);
 	const after = documentOf([...rows, ...typed]);
 	const old = blocksOf(before, manager);
@@ -86,6 +88,7 @@ const covers = (whole: string, part: string) =>
 
 /** Two recovered texts of one place as one, or null when that would lose any of either. */
 export function join(old: Recovered, next: Recovered): Recovered | null {
+	if (old.file && next.file && old.file.bytes !== next.file.bytes) return null;
 	const parts = old.parts.map((p) => ({ ...p }));
 	for (const p of next.parts) {
 		const same = parts.find((x) => x.label === p.label);
@@ -100,52 +103,83 @@ export function join(old: Recovered, next: Recovered): Recovered | null {
 		at: next.at > old.at ? next.at : old.at,
 		why: next.why || old.why,
 		parts,
+		...(next.file ? { file: next.file } : {}),
 		ops: [...old.ops, ...next.ops],
 		updates: [...old.updates, ...next.updates]
 	};
 }
 
+/** How long it reads at a time before the page may do something else, in milliseconds. */
+const AT_ONCE = 30;
+
 /** Reads a person's fresh recovered text, oldest first. Returns how many had any. */
 export async function readFresh(user: string): Promise<number> {
-	return recoveredDB.transaction('rw', recoveredDB.texts, async () => {
-		const all = await recoveredDB.texts.where('user').equals(user).sortBy('n');
-		let kept = 0;
-		for (const r of all.filter((x) => x.fresh)) {
-			const before = all.filter((x) => x.ws === r.ws && x.key === r.key && x.n! < r.n! && !x.fresh);
-			let next: Recovered = { ...r, parts: r.parts.map((p) => ({ ...p })) };
-			delete next.fresh;
-			delete next.rows;
-			if (r.updates.length) {
-				// It may build on typing refused before it.
-				const text = typedText(r.rows ?? [], [...before.flatMap((x) => x.updates), ...r.updates]);
-				if (text) {
-					const same = next.parts.find((p) => p.label === 'Text');
-					if (!same) next.parts.push({ label: 'Text', text });
-					else if (!covers(same.text, text)) same.text = `${same.text}\n\n${text}`;
-				}
-			}
-			// Typing that only took words out has none to keep.
-			if (!next.parts.length) {
-				await recoveredDB.texts.delete(r.n!);
-				all.splice(all.indexOf(r), 1);
-				continue;
-			}
-			kept++;
-			const last = before.at(-1);
-			const joined = last && join(last, next);
-			if (joined) {
-				await recoveredDB.texts.delete(r.n!);
-				all.splice(all.indexOf(r), 1);
-				next = joined;
-			}
-			next.why ||= NO_REASON;
-			await recoveredDB.texts.put(next);
-			all.splice(
-				all.findIndex((x) => x.n === next.n),
-				1,
-				next
-			);
+	// Only what is known of each at first: together they may be a notebook.
+	const fresh: number[] = [];
+	const places = new Map<string, number[]>();
+	const placeOf = (r: Recovered) => `${r.ws} ${r.key}`;
+	await recoveredDB.texts
+		.where('user')
+		.equals(user)
+		.each((r) => {
+			if (r.fresh) fresh.push(r.n!);
+			places.set(placeOf(r), [...(places.get(placeOf(r)) ?? []), r.n!]);
+		});
+	fresh.sort((a, b) => a - b);
+	const manager = fresh.length ? reader() : undefined;
+	let kept = 0;
+	while (fresh.length) {
+		await recoveredDB.transaction('rw', recoveredDB.texts, async () => {
+			const until = performance.now() + AT_ONCE;
+			do {
+				const r = await recoveredDB.texts.get(fresh.shift()!);
+				// Another tab may have read it, or its person deleted it.
+				if (!r?.fresh) continue;
+				const others = (places.get(placeOf(r)) ?? []).filter((n) => n < r.n!);
+				const before = others.length
+					? (await recoveredDB.texts.bulkGet(others.sort((a, b) => a - b))).filter(
+							(x): x is Recovered => !!x && !x.fresh
+						)
+					: [];
+				if (await readOne(r, before, manager!)) kept++;
+			} while (fresh.length && performance.now() < until);
+		});
+		await new Promise((go) => setTimeout(go));
+	}
+	return kept;
+}
+
+/** Reads one, and joins it to what was kept of the same place before. False when it holds nothing. */
+async function readOne(r: Recovered, before: Recovered[], manager: MarkdownManager) {
+	const { texts } = recoveredDB;
+	let next: Recovered = { ...r, parts: r.parts.map((p) => ({ ...p })) };
+	delete next.fresh;
+	delete next.rows;
+	if (r.updates.length) {
+		// It may build on typing refused before it. What a restore of the server took is
+		// not in what the next one took: each has all that was on the device by then.
+		const isRestored = (x: Recovered) => x.ops.some((op) => op.startsWith('restored:'));
+		const builds = isRestored(r) ? before.filter((x) => !isRestored(x)) : before;
+		const typed = [...builds.flatMap((x) => x.updates), ...r.updates];
+		const text = typedText(r.rows ?? [], typed, manager);
+		if (text) {
+			const same = next.parts.find((p) => p.label === 'Text');
+			if (!same) next.parts.push({ label: 'Text', text });
+			else if (!covers(same.text, text)) same.text = `${same.text}\n\n${text}`;
 		}
-		return kept;
-	});
+	}
+	// Typing that only took words out has none to keep.
+	if (!next.parts.length && !next.file) {
+		await texts.delete(r.n!);
+		return false;
+	}
+	const last = before.at(-1);
+	const joined = last && join(last, next);
+	if (joined) {
+		await texts.delete(r.n!);
+		next = joined;
+	}
+	next.why ||= NO_REASON;
+	await texts.put(next);
+	return true;
 }

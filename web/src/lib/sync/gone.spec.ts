@@ -44,6 +44,7 @@ vi.mock('../api/client', async (actual) => {
 		api: {
 			GET: async (path: string, o: { params: { query?: { after: number; epoch?: string } } }) => {
 				reach();
+				if (path === '/auth/state') return { epoch };
 				const top = Math.max(0, ...log.map((e) => e.seq));
 				if (path.endsWith('/bootstrap')) return { seq: top, epoch, subnotebooks: {}, rows: copy };
 				const { after, epoch: theirs } = o.params.query!;
@@ -60,8 +61,10 @@ vi.mock('../api/client', async (actual) => {
 					changes: log.filter((e) => e.seq > after && e.seq <= seq).map(({ ...e }) => e)
 				};
 			},
-			POST: async (_: string, { body }: { body: { ops: Op[] } }) => {
+			POST: async (path: string, { body }: { body: { ops: Op[] } }) => {
 				reach();
+				if (path.endsWith('/held'))
+					return { notebook: 'open', members: true, behind: false, closed: [] };
 				pushed.push(...body.ops);
 				await hold;
 				return {
@@ -399,8 +402,7 @@ describe('a note that goes out of sight', () => {
 		copy = [
 			{ entity: 'subnotebook', id: 'house', fields: { name: 'House', sort_key: 'a0' }, clocks: {} }
 		];
-		epoch = 'f';
-		// The same epoch as before would be an access that changed; either way it reads the copy.
+		access = true;
 		await engine.pull(ws);
 		expect(lib().note('hose')).toBeUndefined();
 		// What was made here and never sent is not gone: the server has not had it.
@@ -558,7 +560,8 @@ describe('a quick note', () => {
 describe('a server put back from a backup', () => {
 	it('leaves what was newer here in Recovered text, once', async () => {
 		await setNoteTitle(ws, 'hose', 'Green hose');
-		await engine.mutate(ws, 'note', 'hose', { body: 'It leaks at the tap.' });
+		const more = { note_id: 'hose', data: typed('At the tap.'), deleted_at: null };
+		await engine.mutate(ws, 'note_update', 'u1', more);
 		await engine.flush();
 		const old = '0000000000001-0000-elsewhere';
 		const fields = {
@@ -580,10 +583,15 @@ describe('a server put back from a backup', () => {
 		await engine.pull(ws);
 		expect(lib().note('hose')?.title).toBe('Hose');
 		const all = await kept();
-		expect(all.map(textOf)).toEqual(['Title:\nGreen hose\n\nText:\nIt leaks at the tap.']);
-		expect(all[0].why).toBe('The server was put back to a copy older than this.');
+		const [hose, house] = all.map(textOf);
+		expect(hose).toMatch(/^Title:\nGreen hose\n\nField:\nLength\n\nText:\n/);
+		// Two people's first lines: which comes first is the document's to say.
+		expect(hose.split('\n').slice(-3).sort()).toEqual(['', 'At the tap.', 'It leaks.']);
+		// It had only what others made of the subnotebook as well.
+		expect(house).toBe('House');
+		expect(all[0].why).toBe('The server was restored from a backup that does not have this.');
 		await engine.pull(ws);
-		expect(await kept()).toHaveLength(1);
+		expect(await kept()).toHaveLength(2);
 	});
 });
 

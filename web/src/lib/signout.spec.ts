@@ -7,6 +7,7 @@ import type { Op } from './sync/replica.svelte';
 let pushed: Op[] = [];
 let offline = false;
 let slow = 0;
+let epoch = 'e';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('./api/client', async (actual) => {
@@ -20,8 +21,10 @@ vi.mock('./api/client', async (actual) => {
 		call: (p: Promise<unknown>) => p,
 		api: {
 			GET: async (path: string) => {
+				// It is back, though what was written has not gone yet.
+				if (path === '/auth/state') return { epoch };
 				await reach();
-				if (path.endsWith('/bootstrap')) return { seq: 0, epoch: 'e', rows: [] };
+				if (path.endsWith('/bootstrap')) return { seq: 0, epoch, rows: [] };
 				return { seq: 0, more: false, changes: [] };
 			},
 			POST: async (_: string, { body }: { body?: { ops: Op[] } }) => {
@@ -42,8 +45,15 @@ const { heldFor, hold } = await import('./sync/held');
 const journal = await import('./sync/journal');
 const { draftsOf, keepDraft } = await import('./sync/commentDrafts');
 const { deviceOwner, setOwner } = await import('./owner');
-const { claimDevice, notSentBeforeDeleting, sessionEnded, signOutHere, warnOfUnsent } =
-	await import('./signout');
+const {
+	claimDevice,
+	forgetEnded,
+	notSentBeforeDeleting,
+	sayLeft,
+	sessionEnded,
+	signOutHere,
+	warnOfUnsent
+} = await import('./signout');
 const { recoveredDB, recoveredFor, textOf } = await import('./recovered/store');
 const { toasts } = await import('./toasts.svelte');
 
@@ -86,6 +96,7 @@ beforeEach(async () => {
 	pushed = [];
 	offline = false;
 	slow = 0;
+	epoch = 'e';
 	engine.user = 'ada';
 	await engine.start([ws]);
 });
@@ -266,5 +277,70 @@ describe('the way out', () => {
 		expect(titles(await local.outbox.toArray())).toEqual(['Left']);
 		full.mockRestore();
 		warned.mockRestore();
+	});
+});
+
+describe('signed out because the server was restored from a backup', () => {
+	const DAY = 24 * 60 * 60 * 1000;
+	/** Ada wrote a title that was sent, and Ben made the note. The session is over. */
+	async function restored() {
+		const clocks = { title: '1790000000000-0000-' + engine.device, body: '1790000000000-0000-ben' };
+		const values = { title: 'The harbor', body: 'By Ben.', unfiled_by: 'ada', deleted_at: null };
+		await local.rows.put({ ws, entity: 'note', id: 'p1', values, clocks });
+		setOwner('ada');
+		session.user = { id: 'ada' } as typeof session.user;
+		epoch = 'later';
+		await sessionEnded();
+	}
+
+	it('leaves the copy for the same person, and says so once', async () => {
+		await restored();
+		expect(engine.running).toBe(false);
+		expect(await local.rows.count()).toBe(1);
+		expect(deviceOwner()).toBe('ada');
+		session.noSession = true;
+		session.epoch = 'later';
+		expect(await forgetEnded()).toBe(false);
+		expect(said()).toHaveLength(1);
+		expect(said()[0]).toContain('Sign in within 30 days with the same account');
+		expect(await claimDevice('ada')).toBe(false);
+		expect(await local.rows.count()).toBe(1);
+	});
+
+	it('gives an ordinary end when it was not', async () => {
+		await local.rows.put({ ws, entity: 'note', id: 'p1', values: {}, clocks: {} });
+		setOwner('ada');
+		session.user = { id: 'ada' } as typeof session.user;
+		await sessionEnded();
+		expect(await local.rows.count()).toBe(0);
+		expect(deviceOwner()).toBe(null);
+	});
+
+	it('waits for 30 days', async () => {
+		await restored();
+		session.noSession = true;
+		session.epoch = 'later';
+		const now = Date.now();
+		const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 29 * DAY);
+		expect(await forgetEnded()).toBe(false);
+		vi.stubGlobal('fetch', async () => new Response());
+		clock.mockReturnValue(now + 31 * DAY);
+		expect(await forgetEnded()).toBe(true);
+		clock.mockRestore();
+		expect(await local.rows.count()).toBe(0);
+		expect(said().join()).toContain('waited for you for 30 days, and is deleted now');
+	});
+
+	it('keeps for them what they wrote themselves when someone else signs in', async () => {
+		await restored();
+		session.epoch = 'later';
+		expect(await claimDevice('ben')).toBe(true);
+		expect(await local.rows.count()).toBe(0);
+		expect(await recoveredFor('ben')).toEqual([]);
+		const theirs = await recoveredFor('ada');
+		expect(theirs.map(textOf)).toEqual(['The harbor']);
+		expect(JSON.stringify(theirs)).not.toContain('By Ben');
+		sayLeft('ben');
+		expect(said().join()).toContain('Only that account can open it');
 	});
 });

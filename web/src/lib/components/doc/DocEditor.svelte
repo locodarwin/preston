@@ -20,7 +20,7 @@
 	import { arriving } from '../../docs/arriving.svelte';
 	import { openText } from '../../sync/openTexts';
 	import { engine } from '../../sync/engine.svelte';
-	import { resetsOf } from '../../sync/docResets.svelte';
+	import { resetsNow, resetsOf } from '../../sync/docResets.svelte';
 	import { PALETTE } from '../../theme/palette';
 	import Avatar from '../Avatar.svelte';
 	import type { TextPlace } from '../notes/fresh.svelte';
@@ -200,6 +200,30 @@
 	// Typing the server refused and the device took back: the document is
 	// built again from its rows.
 	const resets = $derived(resetsOf(docKey(noteId)));
+	// Where the cursor was as that happened, for someone who goes on typing, and
+	// the letters they type before the editor is back: with no editor they would
+	// go nowhere, or be taken for shortcuts.
+	let cursor: { key: string; at: number; typed: string; done: () => void } | undefined;
+	function holdCursor(key: string, at: number) {
+		cursor?.done();
+		const hear = (e: KeyboardEvent) => {
+			if (e.target !== document.body || e.ctrlKey || e.metaKey || e.altKey) return;
+			if (e.key.length !== 1) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			held.typed += e.key;
+		};
+		const done = () => {
+			clearTimeout(timer);
+			window.removeEventListener('keydown', hear, true);
+			if (cursor === held) cursor = undefined;
+		};
+		const held = { key, at, typed: '', done };
+		// The page may have gone with its note, and then no editor comes.
+		const timer = setTimeout(done, 1000);
+		window.addEventListener('keydown', hear, true);
+		cursor = held;
+	}
 	let element = $state<HTMLDivElement>();
 	let frame = $state<HTMLDivElement>();
 	let doc: LiveDoc | undefined;
@@ -476,6 +500,13 @@
 					onFocus: () => (focused = true),
 					onBlur: () => (focused = false)
 				});
+				const was = cursor;
+				was?.done();
+				if (!readOnly && was?.key === resetKey && document.activeElement === document.body) {
+					made.commands.setTextSelection(Math.min(was.at, made.state.doc.content.size));
+					made.view.focus();
+					if (was.typed) made.view.dispatch(made.state.tr.insertText(was.typed));
+				}
 				// None on a locked note, whatever an editor before it had.
 				Tools = toolsModule ? (toolsModule.default as never) : undefined;
 				Toolbar = toolbarModule ? (toolbarModule.default as never) : undefined;
@@ -528,6 +559,8 @@
 				editor = undefined;
 			}
 			if (shownEditor === made) shownEditor = undefined;
+			const refused = resetsNow(resetKey) !== startedAt;
+			if (refused && made?.isFocused) holdCursor(resetKey, made.state.selection.head);
 			focused = false;
 			made?.destroy();
 			checker?.close();
@@ -536,7 +569,6 @@
 			here = [];
 			if (doc === d) doc = undefined;
 			// Taken back by the server: what is left unsent goes too.
-			const refused = untrack(() => resetsOf(resetKey)) !== startedAt;
 			unwatch?.(refused);
 			if (refused) d?.discard();
 			else void d?.close();

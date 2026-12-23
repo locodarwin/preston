@@ -12,7 +12,7 @@ import { saveTyping } from './sync/openTexts';
 import { toasts } from './toasts.svelte';
 import { notifications } from './notifications.svelte';
 import { session, NOTEBOOK_KEY } from './session.svelte';
-import { deviceOwner, outlived, setOwner } from './owner';
+import { deviceOwner, outlived, RESTORED_KEY, setOwner } from './owner';
 import { forgetRegistered } from './forgetting';
 import { leaving } from './leaving.svelte';
 
@@ -52,6 +52,8 @@ async function closePage() {
  * agreed to lose waits for them to sign in again, and they are told.
  */
 async function endCopy(user: string | null, agreed: Agreed) {
+	// What is being put in Recovered text gets there first.
+	await engine.kept();
 	await engine.lastWords();
 	if (user && agreed !== 'all') await othersFirst(user);
 	const pictures = (await waitingPictures()).filter((id) => !may(agreed, id)).length;
@@ -128,13 +130,69 @@ export async function claimDevice(user: string): Promise<boolean> {
 	let went = false;
 	await oneTab(async () => {
 		const owner = deviceOwner();
+		const waited = !!owner && owner !== user && (await isBehind(session.epoch));
+		const message = waited ? await setAside(owner) : '';
 		await othersFirst(user);
 		if (owner && owner !== user) {
 			await endCopy(null, NOTHING);
+			if (message) sayNext(message);
 			went = true;
-		} else setOwner(user);
+		} else {
+			setOwner(user);
+			forgetWaiting();
+		}
 	});
 	return went;
+}
+
+/**
+ * Puts what the owner of a copy that waited for them (waitForThem) wrote in Recovered
+ * text, where only their own account can open it, and gives the words that say so. It may
+ * be all there is of that. Someone whose account was made after the backup and is made
+ * again has another one, with the same email address perhaps. An address says who may
+ * sign in, and not who wrote what is here, so it opens nothing.
+ */
+async function setAside(owner: string): Promise<string> {
+	try {
+		const { keepForLater } = await import('./recovered/restored');
+		const { dropEdits } = await import('./recovered/others');
+		const unsent = (await leftUnsent()).filter((p) => !p.user || p.user === owner);
+		const any = await keepForLater(owner, session.epoch, engine.device, unsent);
+		await dropEdits(unsent);
+		return any
+			? "Another account's writing from before the server was restored is still on this device, in Recovered text. Only that account can open it. A new account with the same email address can't."
+			: 'Another account was on this device before the server was restored. Its copy is gone from here. Nothing in it was written on this device.';
+	} catch (err) {
+		console.warn('Preston: what waited here could not be kept:', err);
+		return "Another account's writing from before the server was restored was on this device. It could not be kept, as the device may be out of room.";
+	}
+}
+
+const NEXT_KEY = 'preston.next';
+
+/** Leaves a message for the page that comes after this one. */
+function sayNext(message: string) {
+	try {
+		localStorage.setItem(NEXT_KEY, message);
+	} catch {
+		// Storage blocked: there was no copy either.
+	}
+}
+
+/** Says what the page before this one left to say, or closed before it could. */
+export function sayLeft(user: string) {
+	try {
+		if (localStorage.getItem(RESTORED_KEY))
+			import('./recovered/restored')
+				.then((m) => m.sayAgain(user))
+				.catch((err) => console.warn('Preston: not said yet:', err));
+		const message = localStorage.getItem(NEXT_KEY);
+		if (!message) return;
+		localStorage.removeItem(NEXT_KEY);
+		toasts.show(message, { sticky: true, closable: true });
+	} catch {
+		// As above.
+	}
 }
 
 let going = false;
@@ -171,8 +229,11 @@ export interface Waiting {
 	/** Edits, with pictures not uploaded yet. */
 	changes: number;
 	comments: number;
+	/** Whether there is writing from before a restore of the server that could not be kept yet. */
+	restored?: boolean;
 	ids: ReadonlySet<string>;
 }
+type Counts = Pick<Waiting, 'changes' | 'comments' | 'restored'>;
 
 /** What would go with this device's copy, whether or not the app is running. */
 export async function waitingHere(): Promise<Waiting> {
@@ -183,29 +244,36 @@ export async function waitingHere(): Promise<Waiting> {
 	return {
 		changes: edits.length + pictures.length,
 		comments: comments.length,
-		ids: new Set([...edits.map((p) => p.op.opId), ...pictures, ...comments.map(draftId)])
+		restored: engine.notKept,
+		ids: new Set([
+			...edits.map((p) => p.op.opId),
+			...pictures,
+			...comments.map(draftId),
+			...(engine.notKept ? ['restored'] : [])
+		])
 	};
 }
 
 /** "2 changes not sent yet and 1 comment not posted yet" */
-export function whatWaits({ changes: n, comments: c }: Pick<Waiting, 'changes' | 'comments'>) {
+export function whatWaits({ changes: n, comments: c, restored }: Counts) {
 	return [
 		n && `${changes(n)} not sent yet`,
-		c && `${c === 1 ? '1 comment' : `${c} comments`} not posted yet`
+		c && `${c === 1 ? '1 comment' : `${c} comments`} not posted yet`,
+		restored && 'newer writing that the server lost and Recovered text had no room for'
 	]
 		.filter(Boolean)
 		.join(' and ');
 }
-const them = (w: Pick<Waiting, 'changes' | 'comments'>) =>
-	w.changes + w.comments === 1 ? 'it' : 'them';
+const begun = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const them = (w: Counts) => (w.changes + w.comments + (w.restored ? 1 : 0) === 1 ? 'it' : 'them');
 
 /** What signing out here would do to edits not sent yet, as the warning says it. */
 export function notSentYet(w: Waiting): string {
-	return `${whatWaits(w)}. Signing out here deletes ${them(w)}.`;
+	return `${begun(whatWaits(w))}. Signing out here deletes ${them(w)}.`;
 }
 /** The same of deleting the account. */
 export function notSentBeforeDeleting(w: Waiting): string {
-	return `${whatWaits(w)}. Deleting your account loses ${them(w)}, in shared notebooks too.`;
+	return `${begun(whatWaits(w))}. Deleting your account loses ${them(w)}, in shared notebooks too.`;
 }
 
 const changes = (n: number) => (n === 1 ? '1 change' : `${n} changes`);
@@ -251,6 +319,66 @@ async function commentsOnNothing() {
 }
 const NO_PLACE = 'What you were writing a comment on is gone.';
 
+/** How long a copy waits for its person after the server was restored. */
+const WAITS = 30 * 24 * 60 * 60 * 1000;
+/** Since when it does: from when this device first found out, whenever the restore was. */
+const WAITS_KEY = 'preston.waits';
+
+/** Whether the copy here is from before the server was restored from a backup. */
+async function isBehind(epoch: string | null): Promise<boolean> {
+	if (!epoch) return false;
+	try {
+		return (await local.meta.toArray()).some((m) => (m.epoch ?? m.was ?? epoch) !== epoch);
+	} catch {
+		// Storage blocked: there is no copy.
+		return false;
+	}
+}
+
+/**
+ * Whether the session is over because the server was restored from a backup
+ * made before it began. The copy here may then be all there is of what was
+ * written since, and only once the person is signed in again can that be told
+ * and kept (recovered/restored.ts). So it waits for them, for a time.
+ */
+async function restoredSince(epoch: string | null): Promise<'no' | 'waits' | 'waited'> {
+	if (!(await isBehind(epoch))) return 'no';
+	try {
+		const now = Date.now();
+		const since = Number(localStorage.getItem(WAITS_KEY)) || now;
+		// A clock put back starts it again.
+		localStorage.setItem(WAITS_KEY, String(Math.min(since, now)));
+		return now - since > WAITS ? 'waited' : 'waits';
+	} catch {
+		return 'waits';
+	}
+}
+
+/** Its person is back. */
+function forgetWaiting() {
+	try {
+		localStorage.removeItem(WAITS_KEY);
+	} catch {
+		// Nothing was noted.
+	}
+}
+
+/** Stops the app as at a sign-out, and leaves the copy for the same person to come back to. */
+async function waitForThem() {
+	await engine.lastWords();
+	engine.stop();
+	session.forget();
+	notifications.forget();
+	forgetRegistered();
+	// The page that was opened and the sign-in page after it both find out.
+	if (toasts.items.some((t) => t.id === endedNotice && t.message === RESTORED)) return;
+	if (endedNotice !== undefined) toasts.dismiss(endedNotice);
+	endedNotice = toasts.show(RESTORED, { tone: 'error', sticky: true, closable: true });
+}
+
+const RESTORED =
+	"The server was restored or set up again, and you were signed out. What you wrote is still on this device. Sign in within 30 days with the same account to keep it. A new account can't open it, even with the same email address.";
+
 let endedNotice: number | undefined;
 
 /**
@@ -269,7 +397,11 @@ export async function sessionEnded(inAnotherTab = false): Promise<boolean> {
 		if (owner && (inAnotherTab || owner !== user)) {
 			ended = false;
 			await handOver(owner);
-		} else await endedFor(user);
+			return;
+		}
+		const since = user ? await restoredSince(await engine.epochNow()) : 'no';
+		if (since === 'waits') await waitForThem();
+		else await endedFor(user, since === 'waited');
 	});
 	return ended;
 }
@@ -303,6 +435,11 @@ export async function startAgain(): Promise<void> {
 export async function forgetEnded(): Promise<boolean> {
 	const user = deviceOwner();
 	if (!user || !outlived(session.noSession, user)) return false;
+	const since = await restoredSince(session.epoch);
+	if (since === 'waits') {
+		await waitForThem();
+		return false;
+	}
 	// The session is gone already; the server's answer still tells the
 	// browser to empty its HTTP cache (pictures, attachments).
 	// With ended, a session signed in since (another tab, as someone
@@ -312,7 +449,7 @@ export async function forgetEnded(): Promise<boolean> {
 		// Another tab got there first, or someone else signed in since and
 		// claimed the device (claimDevice), which forgot the copy itself.
 		if (deviceOwner() !== user) return;
-		await endedFor(user);
+		await endedFor(user, since === 'waited');
 	});
 	return true;
 }
@@ -325,7 +462,8 @@ function oneTab(run: () => Promise<void>): Promise<void> {
 	return navigator.locks ? navigator.locks.request('preston-ended', run) : run();
 }
 
-async function endedFor(user: string | null) {
+/** `waited` is for a copy that waited for its person long enough. */
+async function endedFor(user: string | null, waited = false) {
 	// The person is likely back soon, to the notebook they were in.
 	let notebook: string | null = null;
 	try {
@@ -334,6 +472,11 @@ async function endedFor(user: string | null) {
 		// Without storage there is none to keep.
 	}
 	await endCopy(user, NOTHING);
+	if (waited)
+		toasts.show(
+			'What was written on this device before the server was restored waited for you for 30 days, and is deleted now.',
+			{ tone: 'error', sticky: true, closable: true }
+		);
 	try {
 		if (notebook) localStorage.setItem(NOTEBOOK_KEY, notebook);
 	} catch {

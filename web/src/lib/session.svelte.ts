@@ -134,6 +134,8 @@ class Session {
 	 * no session: never so offline, or for a page from something in between.
 	 */
 	noSession = $state(false);
+	/** The server's sync epoch at the last load, or empty when it did not answer: another one once it was restored. */
+	epoch = '';
 	user = $state<User | null>(null);
 	notebooks = $state<Notebook[]>([]);
 	#selected = $state<string | null>(readNotebook());
@@ -145,6 +147,7 @@ class Session {
 
 	async load() {
 		this.noSession = false;
+		this.epoch = '';
 		try {
 			const state = await call(early('/auth/state') ?? api.GET('/auth/state'));
 			this.noSession = saysNobody(state);
@@ -152,6 +155,7 @@ class Session {
 			this.passkeys = state.passkeys;
 			this.organization = state.organizationButton ?? '';
 			this.local = state.local ?? false;
+			this.epoch = state.epoch ?? '';
 			this.user = state.user ?? null;
 			if (!this.user) {
 				writeCache(null);

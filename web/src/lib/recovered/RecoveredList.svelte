@@ -9,7 +9,7 @@
 	import { session } from '../session.svelte';
 	import { relative } from '../time';
 	import { toasts } from '../toasts.svelte';
-	import { recoveredDB, recoveredFor, textOf, type Recovered } from './store';
+	import { recoveredDB, recoveredFor, textOf, type Recovered, type RecoveredFile } from './store';
 
 	let { user }: { user: string } = $props();
 
@@ -19,7 +19,8 @@
 		comment: 'Comment on a note',
 		drawing: 'Drawing in a note',
 		template: 'Template',
-		word: 'Word for the dictionary'
+		word: 'Word for the dictionary',
+		file: 'File that was not uploaded'
 	};
 
 	let items = $state.raw<Recovered[] | null>(null);
@@ -52,18 +53,31 @@
 	}
 
 	function save(r: Recovered) {
-		const url = URL.createObjectURL(new Blob([textOf(r) + '\n'], { type: 'text/plain' }));
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = `${
+		const name =
 			nameOf(r)
 				// eslint-disable-next-line no-control-regex -- what a file name can't hold
 				.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
 				.trim()
-				.slice(0, 80) || 'Recovered text'
-		}.txt`;
+				.slice(0, 80) || 'Recovered text';
+		download(new Blob([textOf(r) + '\n'], { type: 'text/plain' }), `${name}.txt`);
+	}
+
+	function download(what: Blob, name: string) {
+		const url = URL.createObjectURL(what);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = name;
 		a.click();
 		setTimeout(() => URL.revokeObjectURL(url), 10_000);
+	}
+
+	const blobOf = (f: RecoveredFile) =>
+		f.bytes instanceof Blob ? f.bytes : new Blob([f.bytes], { type: f.mime });
+	/** Shows a picture that is kept here. */
+	function picture(img: HTMLImageElement, f: RecoveredFile) {
+		const url = URL.createObjectURL(blobOf(f));
+		img.src = url;
+		return { destroy: () => URL.revokeObjectURL(url) };
 	}
 
 	let list = $state<HTMLElement>();
@@ -96,19 +110,34 @@
 					<h2 id="recovered-{r.n}">{nameOf(r)}</h2>
 					<p class="about">{about(r)}</p>
 					<p class="why">{r.why}</p>
+					{#if r.file?.mime.startsWith('image/')}
+						<img class="picture" alt={r.file.name} use:picture={r.file} />
+					{/if}
 					{#if r.parts.length}
 						<!-- It scrolls, so the keyboard has to reach it. -->
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 						<div class="text" role="group" aria-label="Text of {nameOf(r)}" tabindex="0">
 							{textOf(r)}
 						</div>
+					{/if}
+					{#if r.parts.length || r.file}
 						<div class="actions">
-							<Button size="sm" aria-label="Copy {nameOf(r)}" onclick={() => void copy(r)}
-								>Copy</Button
-							>
-							<Button size="sm" aria-label="Save {nameOf(r)} as text" onclick={() => save(r)}
-								>Save as text</Button
-							>
+							{#if r.parts.length}
+								<Button size="sm" aria-label="Copy {nameOf(r)}" onclick={() => void copy(r)}
+									>Copy</Button
+								>
+								<Button size="sm" aria-label="Save {nameOf(r)} as text" onclick={() => save(r)}
+									>Save as text</Button
+								>
+							{/if}
+							{#if r.file}
+								{@const file = r.file}
+								<Button
+									size="sm"
+									aria-label="Save the file {file.name}"
+									onclick={() => download(blobOf(file), file.name)}>Save the file</Button
+								>
+							{/if}
 							<Button
 								size="sm"
 								variant="ghost"
@@ -141,6 +170,13 @@
 	}
 	ul:focus {
 		outline: none;
+	}
+	.picture {
+		max-width: 100%;
+		max-height: 320px;
+		justify-self: start;
+		border: var(--border-width) solid var(--border);
+		border-radius: var(--radius-sm);
 	}
 	article {
 		display: grid;

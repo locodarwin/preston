@@ -33,7 +33,7 @@ async function replicaOf(ws: string, named: StoredRow[]): Promise<Replica> {
 }
 
 /** A comment not posted yet, as the edit that would have posted it. */
-const asEdit = (d: CommentDraft, why = NOT_POSTED) => ({
+export const asEdit = (d: CommentDraft, why = NOT_POSTED) => ({
 	op: {
 		opId: `draft:${d.ws}:${d.note}:${d.on}:${d.anchor ?? ''}:${d.at}`,
 		entity: 'note_comment' as const,
@@ -78,7 +78,12 @@ export async function keepOthers(me: string, owner: string | null): Promise<void
 	// It is kept: only now does it go from here.
 	if (heldBack.length) dropHeld();
 	if (drafts.length) dropDrafts((d) => d.user !== me);
-	const gone = new Set(theirs.map((p) => p.op.opId));
+	await dropEdits(theirs);
+}
+
+/** Takes edits that are kept in Recovered text from where they wait to be sent. */
+export async function dropEdits(edits: Pending[]) {
+	const gone = new Set(edits.map((p) => p.op.opId));
 	if (!gone.size) return;
 	journal.dropEdits(gone);
 	await local.outbox.filter((p) => gone.has(p.op.opId)).delete();

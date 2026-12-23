@@ -1,8 +1,7 @@
 // Says that text was kept, once it has been read, with the way to it.
-import { goto } from '$app/navigation';
-import { resolve } from '$app/paths';
 import { toasts } from '../toasts.svelte';
 import { readFresh } from './read';
+import { toRecovered } from './show';
 
 let shown: number | undefined;
 
@@ -19,6 +18,6 @@ export async function sayRecovered(user: string, after: string) {
 		tone: 'error',
 		sticky: true,
 		closable: true,
-		action: { label: 'Show', run: () => void goto(resolve('/(app)/recovered')) }
+		action: toRecovered
 	});
 }

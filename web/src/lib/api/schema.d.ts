@@ -3415,6 +3415,11 @@ export interface components {
 			members: boolean;
 			/** @description Whether the backup had all that the device's copy did, so that what others wrote and is not here now was deleted before it was made. Of an unknown notebook, whether that is older than the backup. */
 			behind: boolean;
+			/**
+			 * Format: date-time
+			 * @description When the oldest backup was made that the server was restored from since the device's copy came. What was written later may be lost. Left out when it is not known.
+			 */
+			since?: string;
 			/** @description The IDs of the rows asked about that are there and hidden from the caller. */
 			closed: string[];
 		};

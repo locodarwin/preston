@@ -6,12 +6,20 @@
 // whoever wrote it.
 import Dexie, { type Table } from 'dexie';
 
-export type RecoveredKind = 'subnotebook' | 'note' | 'comment' | 'drawing' | 'template' | 'word';
+export type RecoveredKind =
+	'subnotebook' | 'note' | 'comment' | 'drawing' | 'template' | 'word' | 'file';
 
 /** Some text, and what it was: "Title", "Description", "Text". */
 export interface Part {
 	label: string;
 	text: string;
+}
+
+/** A drawing's picture, or a file that was not uploaded yet. */
+export interface RecoveredFile {
+	name: string;
+	mime: string;
+	bytes: Blob | ArrayBuffer | string;
 }
 
 export interface Recovered {
@@ -30,6 +38,7 @@ export interface Recovered {
 	/** Why it is here: the server's words, when it refused it. */
 	why: string;
 	parts: Part[];
+	file?: RecoveredFile;
 	/** The edits it came from, so one refused twice is kept once. */
 	ops: string[];
 	/** Typing in a live document as it was made (base64), oldest first. */

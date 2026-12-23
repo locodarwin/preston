@@ -1,9 +1,11 @@
+import 'fake-indexeddb/auto';
 import * as Y from 'yjs';
 import { describe, expect, it } from 'vitest';
 import { toBase64 } from '../sync/docs';
 import { FRAGMENT } from '../sync/liveBody';
+import { Shelf, typingOf } from './keep';
 import { join, typedText } from './read';
-import type { Recovered } from './store';
+import { recoveredDB, type Recovered } from './store';
 
 /** Someone's document, and each change to it as the row it goes out as. */
 function person(from: string[] = []) {
@@ -107,4 +109,18 @@ describe('text recovered from one place twice', () => {
 		const title = made('', { parts: [{ label: 'Title', text: 'The harbor' }] });
 		expect(join(title, made('The tide'))?.parts.map((p) => p.label)).toEqual(['Title', 'Text']);
 	});
+
+	it('stays two when each has another file', () => {
+		const file = (bytes: string) => ({ file: { name: 'a.svg', mime: 'image/svg+xml', bytes } });
+		expect(join(made('Shed', file('<a/>')), made('Shed', file('<b/>')))).toBeNull();
+		expect(join(made('Shed'), made('Shed', file('<b/>')))?.file?.bytes).toBe('<b/>');
+	});
+});
+
+it('what two tabs keep at once is kept once', async () => {
+	const [one, other] = [await Shelf.of('ada'), await Shelf.of('ada')];
+	const typing = { op: 'restored:e:note:s:1', at: '', typed: 'AAA=', rows: [], why: '' };
+	expect(await one.add([typingOf(one, 'w', 's', typing)])).toBe(1);
+	expect(await other.add([typingOf(other, 'w', 's', typing)])).toBe(0);
+	expect(await recoveredDB.texts.count()).toBe(1);
 });

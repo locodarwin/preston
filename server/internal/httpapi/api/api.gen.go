@@ -4201,6 +4201,9 @@ type SyncHeld struct {
 
 	// Notebook Whether the caller is in the notebook (open), or it is there and they are not (closed). Unknown is one that is gone or never was, or that the caller has shown no row of.
 	Notebook SyncHeldNotebook `json:"notebook"`
+
+	// Since When the oldest backup was made that the server was restored from since the device's copy came. What was written later may be lost. Left out when it is not known.
+	Since *time.Time `json:"since,omitempty"`
 }
 
 // SyncHeldNotebook Whether the caller is in the notebook (open), or it is there and they are not (closed). Unknown is one that is gone or never was, or that the caller has shown no row of.

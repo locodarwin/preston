@@ -5,16 +5,28 @@ import { noteName } from '../noteName';
 import type { Entity, Values } from '../sync/entities';
 import { docKey } from '../sync/liveBody';
 import type { Op, Replica } from '../sync/replica.svelte';
-import { recoveredDB, type Part, type Recovered, type RecoveredKind } from './store';
+import {
+	recoveredDB,
+	type Part,
+	type Recovered,
+	type RecoveredFile,
+	type RecoveredKind
+} from './store';
 
 /** The fields a person writes in, and what each is called. */
-const WRITTEN: Partial<Record<Entity, { kind: RecoveredKind; fields: Record<string, string> }>> = {
+export const WRITTEN: Partial<
+	Record<Entity, { kind: RecoveredKind; fields: Record<string, string> }>
+> = {
 	subnotebook: { kind: 'subnotebook', fields: { name: 'Name', description: 'Description' } },
 	note: { kind: 'note', fields: { title: 'Title', aliases: 'Other names', body: 'Text' } },
 	note_template: { kind: 'template', fields: { name: 'Name', fields: 'Fields', body: 'Text' } },
 	dictionary_word: { kind: 'word', fields: { word: 'Word' } },
 	note_comment: { kind: 'comment', fields: { body: 'Comment' } },
-	drawing_shape: { kind: 'drawing', fields: { text: 'Text' } }
+	drawing_shape: { kind: 'drawing', fields: { text: 'Text' } },
+	// The text is what its shapes say, when a drawing is kept whole (restored.ts).
+	note_drawing: { kind: 'drawing', fields: { name: 'Name', text: 'Text' } },
+	// One that was not uploaded yet goes along as it is.
+	file: { kind: 'file', fields: {} }
 };
 
 export const NO_REASON = 'The server gave no reason.';
@@ -23,15 +35,20 @@ export interface Refused {
 	op: Op;
 	/** The server's words, or empty when it gave none. */
 	why: string;
+	/** What goes along with the words. */
+	file?: RecoveredFile;
 }
 
+/** What is asked of a copy: what things are called, and the rest of a document. */
+export type Names = Pick<Replica, 'get' | 'noteUpdates' | 'gone'>;
+
 /** The note an op types in, or null for any other edit. */
-export function typingIn(op: Op, replica?: Replica): string | null {
+export function typingIn(op: Op, replica?: Names): string | null {
 	return op.entity === 'note_update' ? noteOf(op, replica) : null;
 }
 
 /** The note an edit is to, or to something on. An edit of a row there already does not say, but the row does. */
-export function noteOf(op: Op, replica?: Replica): string | null {
+export function noteOf(op: Op, replica?: Names): string | null {
 	if (op.entity === 'note') return op.id;
 	const id = op.fields.note_id ?? replica?.get(op.entity, op.id)?.values.note_id;
 	return typeof id === 'string' && id ? id : null;
@@ -54,8 +71,56 @@ const madeAt = (op: Op) => new Date(Number(op.hlc.slice(0, 13)) || Date.now()).t
 /** What has a name of its own. */
 type Named = 'subnotebook' | 'note' | 'template';
 
+/**
+ * A person's recovered text, to add to. What is there already is read once, however
+ * much is added: a whole notebook may be.
+ */
+export class Shelf {
+	/** The edits it has. */
+	readonly ops = new Set<string>();
+	/** What things in it were called last, by notebook and key. */
+	readonly #names = new Map<string, Pick<Recovered, 'name' | 'where'>>();
+	#read = 0;
+
+	private constructor(readonly user: string) {}
+
+	static async of(user: string): Promise<Shelf> {
+		const shelf = new Shelf(user);
+		await shelf.#more();
+		return shelf;
+	}
+
+	/** Reads what was added since, by another tab too. */
+	async #more() {
+		await recoveredDB.texts
+			.where(':id')
+			.above(this.#read)
+			.each((r) => {
+				this.#read = Math.max(this.#read, r.n!);
+				if (r.user !== this.user) return;
+				for (const op of r.ops) this.ops.add(op);
+				this.#names.set(`${r.ws} ${r.key}`, { name: r.name, where: r.where });
+			});
+	}
+
+	was(ws: string, key: string) {
+		return this.#names.get(`${ws} ${key}`);
+	}
+
+	/** Adds these in one write, but for those whose edits it has. Says how many. */
+	async add(entries: Recovered[]): Promise<number> {
+		if (!entries.length) return 0;
+		return recoveredDB.transaction('rw', recoveredDB.texts, async () => {
+			await this.#more();
+			const fresh = entries.filter((e) => !e.ops.some((op) => this.ops.has(op)));
+			await recoveredDB.texts.bulkAdd(fresh);
+			return fresh.length;
+		});
+	}
+}
+
 /** What things were called and where they were, from the replica or what was kept before. */
-function namesFrom(ws: string, had: Recovered[], refused: Refused[], replica?: Replica) {
+function namesFrom(ws: string, shelf: Shelf, refused: Refused[], replica?: Names) {
 	// What a row held here, or, once its own creation was taken back, what was kept of it.
 	const valuesOf = (entity: Entity, id: string): Values | undefined =>
 		replica?.get(entity, id)?.values ??
@@ -63,14 +128,14 @@ function namesFrom(ws: string, had: Recovered[], refused: Refused[], replica?: R
 		refused.find((r) => r.op.entity === entity && r.op.id === id)?.op.fields;
 	const nameOf = (kind: Named, id: string): string => {
 		const v = valuesOf(kind === 'template' ? 'note_template' : kind, id);
-		if (!v) return had.findLast((r) => r.ws === ws && r.key === `${kind}:${id}`)?.name ?? '';
+		if (!v) return shelf.was(ws, `${kind}:${id}`)?.name ?? '';
 		return kind === 'note' ? noteName(str(v.title), str(v.body)) : str(v.name).trim();
 	};
 	/** The subnotebook a note is in, or that it was in this person's Unfiled. */
 	const whereIs = (kind: RecoveredKind, id: string): string => {
 		if (kind !== 'note') return '';
 		const v = valuesOf(kind, id);
-		if (!v) return had.findLast((r) => r.ws === ws && r.key === `${kind}:${id}`)?.where ?? '';
+		if (!v) return shelf.was(ws, `${kind}:${id}`)?.where ?? '';
 		const subnotebook = str(v.subnotebook_id);
 		return subnotebook ? nameOf('subnotebook', subnotebook) : v.unfiled_by ? 'Unfiled' : '';
 	};
@@ -87,13 +152,14 @@ export async function keep(
 	user: string,
 	ws: string,
 	refused: Refused[],
-	replica?: Replica
+	replica?: Names,
+	shelf?: Shelf
 ): Promise<number> {
-	const had = await recoveredDB.texts.where('user').equals(user).toArray();
-	const known = new Set(had.flatMap((r) => r.ops));
+	shelf ??= await Shelf.of(user);
+	const known = shelf.ops;
 	const made = new Map<string, Recovered>();
 
-	const { valuesOf, nameOf, whereIs } = namesFrom(ws, had, refused, replica);
+	const { valuesOf, nameOf, whereIs } = namesFrom(ws, shelf, refused, replica);
 
 	const entry = (kind: RecoveredKind, id: string, name: string, where: string, r: Refused) => {
 		const key = `${kind}:${id}`;
@@ -147,17 +213,21 @@ export async function keep(
 			const text = wordsIn(op.fields[field]);
 			if (text.trim()) parts.push({ label, text });
 		}
-		if (!parts.length) continue;
+		if (!parts.length && !r.file) continue;
 		const { kind } = written;
 		const name =
 			kind === 'comment' || kind === 'drawing'
 				? on && nameOf('note', on)
 				: kind === 'word'
 					? ''
-					: nameOf(kind, op.id);
-		put(entry(kind, op.id, name, whereIs(kind, op.id), r), parts);
+					: kind === 'file'
+						? str(op.fields.name)
+						: nameOf(kind, op.id);
+		const e = entry(kind, op.id, name, whereIs(kind, op.id), r);
+		put(e, parts);
+		if (r.file) e.file = r.file;
 	}
-	if (made.size) await recoveredDB.texts.bulkAdd([...made.values()]);
+	await shelf.add([...made.values()]);
 	return made.size;
 }
 
@@ -168,6 +238,11 @@ function fieldPart(
 	nameOf: (kind: Named, id: string) => string
 ): Part | null {
 	const value = str(op.fields.value);
+	// Its name is all there is of one that is not filled in yet.
+	if (!value.trim() && 'name' in op.fields && !field?.field_id) {
+		const name = str(op.fields.name);
+		return name.trim() ? { label: 'Field', text: name } : null;
+	}
 	// A picture is a file, which is still on the note.
 	if (!value.trim() || field?.kind === 'picture') return null;
 	const text = field?.kind === 'link' ? nameOf('note', value) : value;
@@ -184,7 +259,7 @@ function put(e: Recovered, parts: Part[]) {
 }
 
 /** The rows of a document that were not refused, as this device has them. */
-function rowsOf(note: string, replica?: Replica, refused: Refused[] = []): string[] {
+function rowsOf(note: string, replica?: Names, refused: Refused[] = []): string[] {
 	const out = new Set(refused.map((r) => r.op.id));
 	return (replica?.noteUpdates(note) ?? [])
 		.filter((r) => !out.has(r.id))
@@ -197,25 +272,49 @@ export async function keepTyping(
 	ws: string,
 	note: string,
 	data: string,
-	replica?: Replica
+	replica?: Names
 ): Promise<void> {
-	const had = await recoveredDB.texts.where('user').equals(user).toArray();
-	const names = namesFrom(ws, had, [], replica);
-	await recoveredDB.texts.add({
-		user,
+	const shelf = await Shelf.of(user);
+	const at = new Date().toISOString();
+	const typing = { at, typed: data, rows: rowsOf(note, replica), why: '' };
+	await shelf.add([typingOf(shelf, ws, note, typing, replica)]);
+}
+
+/** What was typed in a document, and what is known of it. */
+interface Typing {
+	/** Names it, so that it is kept once. */
+	op?: string;
+	at: string;
+	typed: string;
+	/** The rest of the document. */
+	rows: string[];
+	why: string;
+}
+
+/** Typing in a document as Recovered text holds it, to be read into words later. */
+export function typingOf(
+	shelf: Shelf,
+	ws: string,
+	note: string,
+	{ op, at, typed, rows, why }: Typing,
+	replica?: Names
+): Recovered {
+	const names = namesFrom(ws, shelf, [], replica);
+	return {
+		user: shelf.user,
 		ws,
 		key: docKey(note),
 		kind: 'note',
 		name: names.nameOf('note', note),
 		where: names.whereIs('note', note),
-		at: new Date().toISOString(),
-		why: '',
+		at,
+		why,
 		parts: [],
-		ops: [],
-		updates: [data],
+		ops: op ? [op] : [],
+		updates: [typed],
 		fresh: true,
-		rows: rowsOf(note, replica)
-	});
+		rows
+	};
 }
 
 /**
@@ -228,15 +327,15 @@ export async function keepWords(
 	ws: string,
 	note: string,
 	words: { id: string; text: string; why: string },
-	replica?: Replica
+	replica?: Names
 ): Promise<void> {
 	if (!words.text.trim()) return;
-	await recoveredDB.transaction('rw', recoveredDB.texts, async () => {
-		const had = await recoveredDB.texts.where('user').equals(user).toArray();
-		const op = `words:${words.id}`;
-		if (had.some((r) => r.ws === ws && r.ops.includes(op))) return;
-		const names = namesFrom(ws, had, [], replica);
-		await recoveredDB.texts.add({
+	const shelf = await Shelf.of(user);
+	const op = `words:${words.id}`;
+	if (shelf.ops.has(op)) return;
+	const names = namesFrom(ws, shelf, [], replica);
+	await shelf.add([
+		{
 			user,
 			ws,
 			key: docKey(note),
@@ -249,55 +348,6 @@ export async function keepWords(
 			ops: [op],
 			updates: [],
 			fresh: true
-		});
-	});
-}
-
-/**
- * Keeps the notes whose text here is newer than in the copy of a server that
- * was put back from a backup, before that copy takes the place of this one.
- * Says how many.
- */
-export async function keepNewer(
-	user: string,
-	ws: string,
-	epoch: string,
-	copy: { entity: string; id: string; fields: Values; clocks: Record<string, string> }[],
-	replica: Replica
-): Promise<number> {
-	const there = new Map(copy.filter((r) => r.entity === 'note').map((r) => [r.id, r]));
-	const had = await recoveredDB.texts.where('user').equals(user).toArray();
-	const known = new Set(had.flatMap((r) => r.ops));
-	const names = namesFrom(ws, had, [], replica);
-	const kept: Recovered[] = [];
-	for (const row of replica.rows.values()) {
-		if (row.entity !== 'note' || row.values.deleted_at != null) continue;
-		const now = there.get(row.id);
-		const parts = [
-			{ field: 'title', label: 'Title' },
-			{ field: 'body', label: 'Text' }
-		].flatMap(({ field, label }) => {
-			const text = str(row.values[field]);
-			const newer = (row.clocks[field] ?? '') > (now?.clocks[field] ?? '');
-			return newer && text.trim() && text !== str(now?.fields[field]) ? [{ label, text }] : [];
-		});
-		const op = `restored:${epoch}:${row.id}`;
-		if (!parts.length || known.has(op)) continue;
-		kept.push({
-			user,
-			ws,
-			key: docKey(row.id),
-			kind: 'note',
-			name: names.nameOf('note', row.id),
-			where: names.whereIs('note', row.id),
-			at: new Date().toISOString(),
-			why: 'The server was put back to a copy older than this.',
-			parts,
-			ops: [op],
-			updates: [],
-			fresh: true
-		});
-	}
-	if (kept.length) await recoveredDB.texts.bulkAdd(kept);
-	return kept.length;
+		}
+	]);
 }

@@ -71,6 +71,16 @@ export function outlived(noSession: boolean, owner = deviceOwner()): boolean {
 	return noSession && owner !== null;
 }
 
+/** When the server was restored: an epoch is a UUID of the kind that starts with the time. */
+export const epochTime = (epoch: string) =>
+	parseInt(epoch.replaceAll('-', '').slice(0, 12), 16) || 0;
+
+/**
+ * Holds what is still to be said of a restore of the server: a page can close
+ * between putting words in Recovered text and saying so (recovered/restored.ts).
+ */
+export const RESTORED_KEY = 'preston.restored';
+
 export function setOwner(user: string | null) {
 	try {
 		if (user) localStorage.setItem(OWNER_KEY, user);

@@ -16,6 +16,7 @@ import {
 	claimDevice,
 	forgetEnded,
 	releaseHeld,
+	sayLeft,
 	sessionEnded,
 	signingOut,
 	startAgain
@@ -149,6 +150,7 @@ export const load: LayoutLoad = async ({ url }) => {
 		const notebooks = session.notebooks.map((w) => w.id);
 		await releaseHeld(session.user.id, notebooks);
 		await engine.start(notebooks);
+		sayLeft(session.user.id);
 		session.syncTimezone();
 		started = true;
 	} else if (!session.user) {

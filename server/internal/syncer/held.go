@@ -36,6 +36,10 @@ type Held struct {
 	// Behind is whether the backup had all that the device's copy did: what is
 	// not here now was deleted before, and nothing of it was lost.
 	Behind bool `json:"behind"`
+	// Since is when the oldest of the backups was made that the database went back
+	// to since the copy was: what was written after that may be lost. Left out when
+	// that is not known.
+	Since *time.Time `json:"since,omitempty"`
 	// Closed are the IDs of the rows that are there and not theirs to see.
 	Closed []string `json:"closed"`
 }
@@ -69,11 +73,20 @@ func (s *Service) Held(ctx context.Context, userID, notebookID, epoch string, se
 	if err != nil {
 		return nil, err
 	}
+	restores = restoresSince(restores, epoch)
+	for _, r := range restores {
+		if out.Since == nil || r.From.Before(*out.Since) {
+			out.Since = &r.From
+		}
+	}
+	if out.Since != nil && out.Since.IsZero() {
+		out.Since = nil
+	}
 	if v != nil {
 		out.Notebook, out.Members = HeldOpen, v.inNotebook()
-		out.Behind = behind(restoresSince(restores, epoch), notebookID, seq)
+		out.Behind = behind(restores, notebookID, seq)
 	} else {
-		out.Behind = isOlder(restoresSince(restores, epoch), notebookID)
+		out.Behind = isOlder(restores, notebookID)
 	}
 
 	d := s.st.DB()
@@ -131,7 +144,7 @@ func (s *Service) Held(ctx context.Context, userID, notebookID, epoch string, se
 				viewers[r.notebookID] = who
 			}
 			if v == nil && r.notebookID == notebookID {
-				return &Held{Notebook: HeldClosed, Closed: []string{}}, nil
+				return &Held{Notebook: HeldClosed, Since: out.Since, Closed: []string{}}, nil
 			}
 			if who == nil || !who.sees(scopes[r.id]) {
 				out.Closed = append(out.Closed, r.id)
