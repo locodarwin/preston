@@ -1,3 +1,0 @@
-# The label of the runner every job asks for (deploy/runner), which actionlint does not know.
-self-hosted-runner:
-  labels: [preston]

@@ -25,7 +25,7 @@
 			"groupName": "web tooling"
 		},
 		{
-			"description": "Playwright, its pinned image (Makefile, CI) and so the visual baselines move together; the image is tracked through the npm version below",
+			"description": "Playwright, its pinned image (Makefile) and so the visual baselines move together; the image is tracked through the npm version below",
 			"matchPackageNames": ["@playwright/test"],
 			"groupName": "Playwright",
 			"rangeStrategy": "pin",
@@ -34,22 +34,10 @@
 			]
 		},
 		{
-			"description": "Preston's own image stays by tag in the self-hosting files, so docker compose pull updates them; Caddy and Postgres are pinned by digest",
-			"matchDatasources": ["docker"],
-			"matchPackageNames": ["ghcr.io/locodarwin/preston"],
-			"pinDigests": false
-		},
-		{
-			"description": "The Linux app is built on Ubuntu 22.04 for its older glibc, and stays there",
+			"description": "The desktop app is built on Ubuntu releases chosen for what they hold (desktop/scripts/Containerfile), and stays there",
 			"matchDatasources": ["docker"],
 			"matchPackageNames": ["ubuntu", "docker.io/library/ubuntu"],
 			"matchUpdateTypes": ["major", "minor"],
-			"enabled": false
-		},
-		{
-			"description": "Made on the runner's own computer, not in any registry (deploy/runner)",
-			"matchDatasources": ["docker"],
-			"matchPackageNames": ["localhost/**"],
 			"enabled": false
 		},
 		{
@@ -62,8 +50,8 @@
 	"customManagers": [
 		{
 			"customType": "regex",
-			"description": "The Playwright image tag in the Makefile and CI follows @playwright/test",
-			"managerFilePatterns": ["/^Makefile$/", "/^\\.github/workflows/.+\\.ya?ml$/"],
+			"description": "The Playwright image tag in the Makefile follows @playwright/test",
+			"managerFilePatterns": ["/^Makefile$/"],
 			"matchStrings": ["mcr\\.microsoft\\.com/playwright:v(?<currentValue>\\d+\\.\\d+\\.\\d+)-noble"],
 			"depNameTemplate": "@playwright/test",
 			"datasourceTemplate": "npm"

@@ -1,0 +1,99 @@
+name: Long tests
+
+# The tests too slow, or too far from what a commit usually touches, to run on every push
+# (ci.yml): the long sync fuzz run, the Go tests under the race detector, the browser
+# tests on the phone layout and visual regression. Run by hand (Actions, Long tests, Run
+# workflow); nothing runs it on a schedule. The performance budgets are not here: they
+# mean something only on a computer that is doing nothing else (make budgets).
+on:
+  workflow_dispatch:
+
+# Nothing unless a job says so.
+permissions: {}
+
+jobs:
+  # Many more rounds of the sync convergence fuzz test than every build runs, on SQLite,
+  # three times over, since each run starts from the clock and plays out differently.
+  fuzz:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Convergence fuzz, 20,000 rounds
+        env:
+          PRESTON_FUZZ_ROUNDS: "20000"
+        run: cd server && go test -count=3 -timeout 90m -run TestConvergence -v ./internal/syncer/
+
+  go-race:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Tests on SQLite under the race detector
+        run: cd server && go test -race -timeout 60m ./...
+
+  e2e-phone:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: cd web && npm ci && npx playwright install --with-deps chromium
+      - run: cd web && npx playwright test --project=phone
+        env:
+          CI: "1"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: playwright-results-phone
+          path: web/test-results
+
+  # Every theme against its baselines, in the Playwright image they were made in.
+  visual:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: make visual CONTAINER=docker
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: visual-diffs
+          path: web/test-results

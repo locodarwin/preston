@@ -1,58 +1,67 @@
 name: CI
 
-# What every push runs: the Go tests on SQLite and Postgres, the web checks and
-# unit tests, and the browser tests on the desktop layout; then, on main, the
-# image. The rest (the race detector, the phone layout, the performance
-# budgets, visual regression and the long fuzz run) is in nightly.yml, run by
-# hand.
+# What every push to main and every pull request runs: the scripts' own checks, the Go
+# tests on SQLite and Postgres, the web checks and unit tests, the browser tests on the
+# desktop layout, and a build of the image. Nothing is published. The slower tests are in
+# long.yml, run by hand.
 #
-# The jobs take turns, though none needs what another makes: each may use up to
-# 24 GB of the computer they share with everything else on it. One that fails
-# doesn't stop the next.
-#
-# Every job of every workflow runs on Preston's own runner (deploy/runner): a
-# fresh container for each, with its own Postgres on the address the tests
-# use, no Docker and no way to root. A pull request starts nothing: the branch
-# it comes from has its checks from being pushed, and one from a fork must
-# never run there. scripts/check-workflows.sh holds the workflows to that.
+# Every job runs on GitHub's own runners, with no secret and no right to write.
+# scripts/check-workflows.sh holds the workflows to that.
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
+  pull_request:
 
-# Nothing unless a job says so; each asks for the least it needs.
+# Nothing unless a job says so.
 permissions: {}
 
-# One run at a time, whatever the branch. A newer push waits for the one that is
-# running, in place of any other that was waiting.
+# A newer push takes the place of the run before it on the same branch.
 concurrency:
-  group: ci
-  cancel-in-progress: false
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  go:
-    runs-on: [self-hosted, preston]
+  scripts:
+    runs-on: ubuntu-latest
     permissions:
       contents: read
-    defaults:
-      run:
-        working-directory: server
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # The job's token stays out of .git/config, where install scripts
           # and tests could read it.
           persist-credentials: false
+      - run: make lint-scripts
+
+  go:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: docker.io/library/postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+        env:
+          POSTGRES_USER: preston
+          POSTGRES_PASSWORD: preston
+          POSTGRES_DB: preston
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U preston" --health-interval 2s --health-timeout 5s --health-retries 30
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - name: Every job asks for Preston's own runner
-        run: ../scripts/check-workflows.sh
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l .; exit 1)
       - run: go vet ./...
-      # The tests can't run on Windows here; this holds the code and the tests to
+      # The tests don't run on Windows; this holds the code and the tests to
       # building for it.
       - run: go vet ./...
         env:
@@ -65,20 +74,30 @@ jobs:
           (cd internal/store && go generate)
           (cd internal/httpapi/api && go generate)
           git diff --exit-code -- internal/store internal/httpapi ../shared/openapi.yaml
-      # The race detector and the server budgets run nightly
-      # (nightly.yml), where their time keeps no one waiting.
+      # The tests of a full disk fill this one.
+      - name: A small disk
+        run: |
+          sudo mkdir /small-disk
+          sudo mount -t tmpfs -o size=32m,mode=1777 tmpfs /small-disk
+      # Every connection of the tests, each with a schema of its own, takes locks.
+      - name: Room for the tests' locks in Postgres
+        env:
+          PG: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$PG" psql -U preston -c 'ALTER SYSTEM SET max_locks_per_transaction = 256'
+          docker restart "$PG"
+          until docker exec "$PG" pg_isready -U preston; do sleep 1; done
       - name: Tests on SQLite and Postgres
         env:
           PRESTON_TEST_POSTGRES_URL: postgres://preston:preston@localhost:5432/preston?sslmode=disable
           PRESTON_TEST_REQUIRE_POSTGRES: "1"
+          PRESTON_TEST_SMALL_DISK_AT: /small-disk
         run: go test ./...
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
   web:
-    needs: go
-    if: ${{ !cancelled() }}
-    runs-on: [self-hosted, preston]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     defaults:
@@ -87,8 +106,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The job's token stays out of .git/config, where install scripts
-          # and tests could read it.
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -107,16 +124,12 @@ jobs:
         run: npm audit --omit=dev --audit-level=moderate
 
   e2e:
-    needs: [go, web]
-    if: ${{ !cancelled() }}
-    runs-on: [self-hosted, preston]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The job's token stays out of .git/config, where install scripts
-          # and tests could read it.
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
@@ -127,12 +140,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
-      # Chromium at the version @playwright/test pins; the libraries it needs are in
-      # the runner's image.
-      - run: cd web && npm ci && npx playwright install chromium
-      # Desktop only; the phone layout's run is nightly. The last project (tests
+      # Chromium at the version @playwright/test pins.
+      - run: cd web && npm ci && npx playwright install --with-deps chromium
+      # Desktop only; the phone layout is in long.yml. The last project (tests
       # that change how everyone signs in) runs after it.
-      - run: cd web && npx playwright test --project=desktop --project=last --workers=6
+      - run: cd web && npx playwright test --project=desktop --project=last
         env:
           CI: "1"
       # Preston as the desktop app runs it on this computer, on a server of its own.
@@ -145,11 +157,14 @@ jobs:
           name: playwright-results
           path: web/test-results
 
-  # Every commit on main whose tests pass becomes an image, tagged main.
+  # The image is built, to see that it does, and goes nowhere.
   image:
-    needs: [go, web, e2e]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
-    uses: ./.github/workflows/image.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: docker build -t preston .
+      - run: docker run --rm preston version

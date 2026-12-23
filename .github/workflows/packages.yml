@@ -1,0 +1,86 @@
+name: Packages
+
+# Builds what people would install: the desktop app for Linux and Windows, and the server
+# program for each system with its packages and install script. Run by hand (Actions,
+# Packages, Run workflow). What it makes stays with the run for a week; it makes no
+# release and publishes nothing. The Linux app tries itself; nothing here starts the
+# Windows one.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to build, such as 0.1.0
+        required: true
+
+# Nothing unless a job says so.
+permissions: {}
+
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: desktop
+            system: linux
+          - target: desktop-windows
+            system: windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build it
+        env:
+          APP_VERSION: ${{ inputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: make "$TARGET" CONTAINER=docker VERSION="v$APP_VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: preston-desktop-${{ matrix.system }}
+          if-no-files-found: error
+          retention-days: 7
+          path: bin/desktop/*
+
+  programs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # The .deb needs dpkg-deb, which is there, and the .rpm rpmbuild.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm
+      - name: Build them
+        env:
+          APP_VERSION: ${{ inputs.version }}
+        run: |
+          make release-bins VERSION="v$APP_VERSION"
+          make release-packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: preston-programs
+          if-no-files-found: error
+          retention-days: 7
+          path: bin/release/*
