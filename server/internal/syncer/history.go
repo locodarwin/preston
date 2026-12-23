@@ -179,8 +179,8 @@ func (v *viewer) mayReadHistory(projectID string) error {
 }
 
 // inTrash are the entities whose deleted rows the trash lists, for people to
-// bring back. A deleted jot is only in its writer's.
-var inTrash = []string{"series", "project", "section", "space", "page_template", "page", "folder", "file", "jot", "draft"}
+// bring back. A page of someone's Unfiled is only in theirs.
+var inTrash = []string{"project", "page_template", "page", "folder", "file"}
 
 // Trash returns the deleted rows of those entities that the user may see and
 // Purge has not yet removed, the one the server took last first, each with the time the server took it

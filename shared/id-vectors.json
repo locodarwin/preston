@@ -1,5 +1,5 @@
 {
-	"_comment": "Rows whose ID is worked out from their fields, so that devices apart make one row, and the ID each gets: a version 8 UUID over the first 16 bytes of a SHA-256. Checked by server/internal/syncer/workedids_test.go, and by the web app's own derivation. templates are the IDs of the built-in page templates in the library.",
+	"_comment": "Rows whose ID is worked out from their fields, so that devices apart make one row, and the ID each gets: a version 8 UUID over the first 16 bytes of a SHA-256. A word with neither user_id nor project_id is in the library's list. Checked by server/internal/syncer/workedids_test.go, and by the web app's own derivation. templates are the IDs of the built-in page templates in the library.",
 	"rows": [
 		{
 			"entity": "page_file",
@@ -20,67 +20,13 @@
 			"id": "13085704-949f-8419-9fab-5232c8b6704a"
 		},
 		{
-			"entity": "space",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"fields": {
-				"project_id": "0193a000-0000-7000-8000-00000000000b",
-				"kind": "bible"
-			},
-			"id": "74a3bd94-0753-87a9-8c95-b389b35835f8"
-		},
-		{
-			"entity": "space",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"fields": {
-				"series_id": "0193a000-0000-7000-8000-00000000000c",
-				"kind": "bible"
-			},
-			"id": "434f8331-d3c3-8137-ab6b-08081215285d"
-		},
-		{
-			"entity": "space",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"fields": {
-				"project_id": "0193a000-0000-7000-8000-00000000000b",
-				"kind": "notes"
-			},
-			"id": "0f9c9dc0-9f36-8f19-86f8-89398a7b9e61"
-		},
-		{
-			"entity": "space",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"fields": {
-				"series_id": "0193a000-0000-7000-8000-00000000000c",
-				"kind": "notes"
-			},
-			"id": "26b2ea7a-bb40-84ec-9799-de40f7fa66a6"
-		},
-		{
-			"entity": "space_link",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"fields": {
-				"space_id": "74a3bd94-0753-87a9-8c95-b389b35835f8",
-				"series_id": "0193a000-0000-7000-8000-00000000000c"
-			},
-			"id": "e27692c5-c775-844a-8484-7067e3f3ff18"
-		},
-		{
-			"entity": "space_link",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"fields": {
-				"space_id": "74a3bd94-0753-87a9-8c95-b389b35835f8",
-				"project_id": "0193a000-0000-7000-8000-00000000000f"
-			},
-			"id": "f9ab47b6-4090-8597-92a3-59791753584e"
-		},
-		{
 			"entity": "page_field",
 			"library_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
 				"page_id": "0193a000-0000-7000-8000-00000000000e",
-				"field_id": "character-born"
+				"field_id": "meeting-date"
 			},
-			"id": "b7f88b1e-693f-8a96-bdbd-8d465ec030a9"
+			"id": "46f82396-aab7-8101-b0ae-6127672a9aee"
 		},
 		{
 			"entity": "dictionary_word",
@@ -158,42 +104,36 @@
 			"entity": "dictionary_word",
 			"library_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
-				"series_id": "0193a000-0000-7000-8000-00000000000c",
 				"word": "Mara"
 			},
-			"id": "d5db080c-7c8f-8f04-952e-50c80f64cd12"
+			"id": "6aadca5f-1d54-81da-a310-5a27e7c7b9ec"
 		}
 	],
 	"templates": [
 		{
 			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"key": "character",
-			"id": "202af41a-f2ba-8077-ae27-b11e7e504dc0"
+			"key": "meeting",
+			"id": "a69d91f0-135a-893e-8a0c-742047320017"
 		},
 		{
 			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"key": "minor-character",
-			"id": "95eda3c6-8838-8688-9a0c-8698e05aa530"
+			"key": "person",
+			"id": "3a6100ad-bb37-8491-bd49-033854a3cd32"
 		},
 		{
 			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"key": "place",
-			"id": "a46ed976-b70c-8d6a-8848-3c21cd167872"
+			"key": "recipe",
+			"id": "7931b159-6330-8370-aeaa-bd63a2f23bf5"
 		},
 		{
 			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"key": "faction",
-			"id": "504fb0e5-16a7-8ba2-b489-b8230e363976"
+			"key": "trip",
+			"id": "4d951ba2-389c-8037-bee0-1b698dbe852a"
 		},
 		{
 			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"key": "object",
-			"id": "ddc3d366-7af6-8004-973f-e8d21bce15a3"
-		},
-		{
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
-			"key": "event",
-			"id": "e783ff1c-f5f0-8780-bda1-b430be177677"
+			"key": "how-to",
+			"id": "bdfe5cbd-b2b0-8913-b69a-e11465983071"
 		}
 	]
 }

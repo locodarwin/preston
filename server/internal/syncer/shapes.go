@@ -202,7 +202,7 @@ const (
 var templateFieldsSchema = []string{"type: array", "maxItems: 100", "items:", "  type: object", "  required: [id, name, kind]", "  properties:",
 	"    id: { type: string, maxLength: 64, description: \"The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another.\" }",
 	"    name: { type: string, minLength: 1, maxLength: 200 }",
-	"    kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: \"What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id.\" }",
+	"    kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: \"What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.\" }",
 	"    choices: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 200 }, description: \"What a choice offers, in order.\" }"}
 
 // templateFieldsShape: a list of {id, name, kind, choices}, each with an ID

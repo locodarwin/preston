@@ -453,11 +453,17 @@ func (g *gen) schemas(entities []syncer.EntityInfo) string {
 		for _, f := range e.Fields {
 			required = append(required, f.Name)
 		}
+		for _, f := range e.Worked {
+			required = append(required, f.Name)
+		}
 		required = append(required, "created_at", "updated_at")
 		fmt.Fprintf(&b, "  required: [%s]\n  properties:\n", strings.Join(required, ", "))
 		b.WriteString("    id: { type: string, readOnly: true }\n")
 		for _, f := range e.Fields {
 			property(&b, e, f, "    ", false, f.ServerSet)
+		}
+		for _, f := range e.Worked {
+			property(&b, e, f, "    ", false, true)
 		}
 		b.WriteString("    created_at: { type: string, format: date-time, readOnly: true }\n")
 		b.WriteString("    updated_at: { type: string, format: date-time, readOnly: true }\n")

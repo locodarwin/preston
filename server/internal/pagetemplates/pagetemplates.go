@@ -40,12 +40,11 @@ type Field struct {
 type Template struct {
 	// Key stands for the template in its row's ID and its fields' IDs. It
 	// never changes, whatever the template comes to be called.
-	Key        string
-	Name       string
-	Color      string
-	Recognized bool
-	Fields     []Field
-	Body       string
+	Key    string
+	Name   string
+	Color  string
+	Fields []Field
+	Body   string
 }
 
 // headings is a page's starting text: a heading for each part of it.
@@ -56,74 +55,51 @@ func headings(names ...string) string {
 // BuiltIn are the templates, in the order they are listed.
 var BuiltIn = []Template{
 	{
-		Key: "character", Name: "Character", Color: "blue", Recognized: true,
+		Key: "meeting", Name: "Meeting", Color: "blue",
 		Fields: []Field{
-			{ID: "character-born", Name: "Born", Kind: Date},
-			{ID: "character-role", Name: "Role", Kind: ShortText},
-			{ID: "character-home", Name: "Home", Kind: Link},
-			{ID: "character-looks", Name: "Looks", Kind: LongText},
-			{ID: "character-wants", Name: "Wants", Kind: LongText},
-			{ID: "character-afraid-of", Name: "Afraid of", Kind: LongText},
-			{ID: "character-fate", Name: "Fate", Kind: LongText},
+			{ID: "meeting-date", Name: "Date", Kind: Date},
+			{ID: "meeting-where", Name: "Where", Kind: ShortText},
+			{ID: "meeting-who", Name: "Who was there", Kind: LongText},
 		},
-		Body: headings("Who they are", "Voice", "History", "Book by book"),
+		Body: headings("What we talked about", "What we decided", "Next steps"),
 	},
 	{
-		Key: "minor-character", Name: "Minor character", Color: "cyan", Recognized: true,
+		Key: "person", Name: "Person", Color: "green",
 		Fields: []Field{
-			{ID: "minor-character-role", Name: "Role", Kind: ShortText},
-			{ID: "minor-character-home", Name: "Home", Kind: Link},
-			{ID: "minor-character-looks", Name: "Looks", Kind: ShortText},
-			{ID: "minor-character-knows", Name: "Knows", Kind: Link},
+			{ID: "person-birthday", Name: "Birthday", Kind: Date},
+			{ID: "person-email", Name: "Email", Kind: ShortText},
+			{ID: "person-phone", Name: "Phone", Kind: ShortText},
+			{ID: "person-lives-in", Name: "Lives in", Kind: ShortText},
+			{ID: "person-know-from", Name: "How we know each other", Kind: LongText},
 		},
-		Body: headings("Who they are", "Where they appear"),
+		Body: headings("About them", "Last time we talked"),
 	},
 	{
-		Key: "place", Name: "Place", Color: "green", Recognized: true,
+		Key: "recipe", Name: "Recipe", Color: "orange",
 		Fields: []Field{
-			{ID: "place-kind", Name: "Kind of place", Kind: ShortText},
-			{ID: "place-in", Name: "Part of", Kind: Link},
-			{ID: "place-who", Name: "Who lives there", Kind: LongText},
-			{ID: "place-held-by", Name: "Held by", Kind: Link},
-			{ID: "place-climate", Name: "Climate", Kind: ShortText},
+			{ID: "recipe-serves", Name: "Serves", Kind: Number},
+			{ID: "recipe-time", Name: "Time it takes", Kind: ShortText},
+			{ID: "recipe-from", Name: "Where it is from", Kind: ShortText},
 		},
-		Body: headings("What it is like", "Getting there", "Rules and customs", "History", "Book by book"),
+		Body: headings("Ingredients", "Steps", "Next time"),
 	},
 	{
-		Key: "faction", Name: "Faction", Color: "red", Recognized: true,
+		Key: "trip", Name: "Trip", Color: "purple",
 		Fields: []Field{
-			{ID: "faction-kind", Name: "Kind of group", Kind: ShortText},
-			{ID: "faction-leader", Name: "Leader", Kind: Link},
-			{ID: "faction-based-in", Name: "Based in", Kind: Link},
-			{ID: "faction-founded", Name: "Founded", Kind: Date},
-			{ID: "faction-size", Name: "Size", Kind: ShortText},
-			{ID: "faction-wants", Name: "Wants", Kind: LongText},
-			{ID: "faction-allies", Name: "Allies", Kind: LongText},
-			{ID: "faction-enemies", Name: "Enemies", Kind: LongText},
+			{ID: "trip-leave", Name: "Leave", Kind: Date},
+			{ID: "trip-return", Name: "Come back", Kind: Date},
+			{ID: "trip-staying", Name: "Staying at", Kind: LongText},
+			{ID: "trip-bookings", Name: "Booking numbers", Kind: LongText},
 		},
-		Body: headings("Who they are", "How they work", "Members", "History", "Book by book"),
+		Body: headings("Plan", "To pack", "To see"),
 	},
 	{
-		Key: "object", Name: "Object", Color: "amber",
+		Key: "how-to", Name: "How-to", Color: "teal",
 		Fields: []Field{
-			{ID: "object-kind", Name: "Kind of object", Kind: ShortText},
-			{ID: "object-looks", Name: "Looks", Kind: LongText},
-			{ID: "object-owner", Name: "Owner", Kind: Link},
-			{ID: "object-kept-at", Name: "Kept at", Kind: Link},
-			{ID: "object-made", Name: "Made", Kind: Date},
+			{ID: "how-to-needs", Name: "What you need", Kind: LongText},
+			{ID: "how-to-checked", Name: "Last checked", Kind: Date},
 		},
-		Body: headings("What it does", "History", "Book by book"),
-	},
-	{
-		Key: "event", Name: "Event", Color: "purple",
-		Fields: []Field{
-			{ID: "event-start", Name: "Starts", Kind: Date},
-			{ID: "event-end", Name: "Ends", Kind: Date},
-			{ID: "event-place", Name: "Place", Kind: Link},
-			{ID: "event-present", Name: "Who was there", Kind: LongText},
-			{ID: "event-outcome", Name: "Outcome", Kind: LongText},
-		},
-		Body: headings("What happened", "What led to it", "What came of it"),
+		Body: headings("Steps", "If it goes wrong"),
 	},
 }
 
@@ -139,7 +115,7 @@ func ID(libraryID, key string) string {
 func Add(ctx context.Context, q store.Queries, libraryID string, now time.Time) error {
 	stamp := fmt.Sprintf("%013d-0000-server", now.UnixMilli())
 	clocks := map[string]string{}
-	for _, name := range []string{"name", "color", "recognized", "fields", "body", "sort_key", "deleted_at"} {
+	for _, name := range []string{"name", "color", "fields", "body", "sort_key", "deleted_at"} {
 		clocks[name] = stamp
 	}
 	rawClocks, err := json.Marshal(clocks)
@@ -152,7 +128,7 @@ func Add(ctx context.Context, q store.Queries, libraryID string, now time.Time) 
 			return err
 		}
 		if err := q.InsertPageTemplate(ctx, sqlitedb.InsertPageTemplateParams{
-			ID: ID(libraryID, t.Key), LibraryID: libraryID, Name: t.Name, Color: t.Color, Recognized: t.Recognized,
+			ID: ID(libraryID, t.Key), LibraryID: libraryID, Name: t.Name, Color: t.Color,
 			Fields: string(fields), Body: t.Body, SortKey: fmt.Sprintf("a%d", i), Clocks: string(rawClocks), Now: now,
 		}); err != nil {
 			return err

@@ -451,9 +451,10 @@ export interface paths {
 		 * @description Deletes the caller's account, for good. The personal library goes,
 		 *     and so does every shared library where the caller is the only
 		 *     member; in shared libraries with others, what the caller wrote
-		 *     stays, credited to "Deleted user", except the caller's private books
-		 *     that no co-author takes over, which go too (getDeletionPreview). It is refused (409) while the caller is the only owner of a shared
-		 *     library others use, or the instance's only admin. Every session
+		 *     stays, credited to "Deleted user", except what is in the caller's
+		 *     Unfiled and the private projects that no editor takes over, which go
+		 *     too (getDeletionPreview). It is refused (409) while the caller is the
+		 *     only owner of a shared library others use, or the instance's only admin. Every session
 		 *     ends; the response clears the cookie. Needs a sign-in from the last
 		 *     10 minutes: an older session gets 403 with the code sign_in_again.
 		 */
@@ -471,7 +472,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description What deleting the account would do to the caller's private books, to show before they delete it. */
+		/** @description What deleting the account would do to the caller's private projects and Unfiled pages, to show before they delete it. */
 		get: operations['getDeletionPreview'];
 		put?: never;
 		post?: never;
@@ -1151,7 +1152,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The library's guests and whether each is in the project. For whoever manages its people. The project's people (listBookPeople) say more. */
+		/** @description The library's guests and whether each is in the project. For whoever manages its people. The project's people (listProjectPeople) say more. */
 		get: operations['listProjectGuests'];
 		put?: never;
 		post?: never;
@@ -1169,7 +1170,7 @@ export interface paths {
 			cookie?: never;
 		};
 		get?: never;
-		/** @description Makes a guest a co-author of the project, unless they have a role in it (setBookRole gives any). Their devices load the library afresh and the project arrives. */
+		/** @description Makes a guest an editor of the project, unless they have a role in it (setProjectRole gives any). Their devices load the library afresh and the project arrives. */
 		put: operations['shareProject'];
 		post?: never;
 		/** @description Takes the project from a guest. Their devices load the library afresh, and the project's content disappears from them. */
@@ -1186,8 +1187,8 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Who is in a book, its owner first, as far as the caller may know: a guest is told of the people they work with there, and a reader of its writers only. Email addresses are for whoever manages the book's people. */
-		get: operations['listBookPeople'];
+		/** @description Who is in a project, its owner first, as far as the caller may know: commenters and readers are told of its owner, editors and commenters, and not of its readers. Email addresses are for whoever manages the project's people. */
+		get: operations['listProjectPeople'];
 		put?: never;
 		post?: never;
 		delete?: never;
@@ -1204,11 +1205,11 @@ export interface paths {
 			cookie?: never;
 		};
 		get?: never;
-		/** @description Gives someone who is in the library a role in the book, or changes the one they have: a guest in any book, and a member in a private one (they are co-authors of every other). For the book's owner, and in a book that is not private the library's owners and admins. Their devices load the library afresh. */
-		put: operations['setBookRole'];
+		/** @description Gives someone who is in the library a role in the project, or changes the one they have: a guest in any project, and a member in a private one (they are editors of every other). For the project's owner, and in a project that is not private the library's owners and admins. Their devices load the library afresh. Not in a personal library (403 personal_library). */
+		put: operations['setProjectRole'];
 		post?: never;
-		/** @description Takes someone out of a book, or leaves it when the user is the caller. Their devices load the library afresh, and the book disappears from them. */
-		delete: operations['leaveBook'];
+		/** @description Takes someone out of a project, or leaves it when the user is the caller. Their devices load the library afresh, and the project disappears from them. */
+		delete: operations['leaveProject'];
 		options?: never;
 		head?: never;
 		patch?: never;
@@ -1222,8 +1223,8 @@ export interface paths {
 			cookie?: never;
 		};
 		get?: never;
-		/** @description Hands a book to another member of its library, who is then its owner. Whose it was stays in it as a co-author, and is told. For whoever manages the book's people. Needs a sign-in from the last ten minutes (403 sign_in_again). */
-		put: operations['handOverBook'];
+		/** @description Hands a project to another member of its library, who is then its owner. Whose it was stays in it as an editor, and is told. For whoever manages the project's people. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		put: operations['handOverProject'];
 		post?: never;
 		delete?: never;
 		options?: never;
@@ -1238,10 +1239,10 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The members who see the book now and would not once it is private, for its owner to pick whom to keep. Empty for a book that is private. */
-		get: operations['previewPrivateBook'];
-		/** @description Makes a book private, or opens it to the library again. For its owner only, not for the library's owners and admins. The members in keep stay in it, as co-authors; its guests stay as they are; every other device lets go of it. Links from other books and series to its compendium are removed. Not in a personal library. */
-		put: operations['setBookPrivate'];
+		/** @description The members who see the project now and would not once it is private, for its owner to pick whom to keep. Empty for a project that is private. */
+		get: operations['previewPrivateProject'];
+		/** @description Makes a project private, or opens it to the library again. For its owner only, not for the library's owners and admins. The members in keep stay in it, as editors; its guests stay as they are; every other device lets go of it. Not in a personal library (403 personal_library). */
+		put: operations['setProjectPrivate'];
 		post?: never;
 		delete?: never;
 		options?: never;
@@ -1249,7 +1250,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/projects/{projectId}/drafts': {
+	'/libraries/{libraryId}/projects/{projectId}/library': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1257,107 +1258,9 @@ export interface paths {
 			cookie?: never;
 		};
 		get?: never;
-		put?: never;
-		/**
-		 * @description Freezes a project's whole text under a name. Nothing changes what is
-		 *     in the draft from then on. Without sections, the project is frozen as
-		 *     it is on the server now.
-		 *
-		 *     A device that froze its own copy, perhaps without a connection, sends
-		 *     sections: the list of them with a hash of each text. The texts the
-		 *     server has already it uses; where some are missing, nothing is made
-		 *     and the answer is 409 with the code texts_missing and their hashes in
-		 *     missing. Send those with createDraftTexts, then the same draft again.
-		 *
-		 *     Give an id to be able to send it again when an answer is lost: a draft
-		 *     that is there already under it answers 200 as it is. An id that is in
-		 *     use for something else answers 409 with the code conflict. A project
-		 *     holds 200 drafts at most, those a restore made not counted, and a
-		 *     draft 5,000 sections.
-		 */
-		post: operations['createDraft'];
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/projects/{projectId}/draft-texts': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		get?: never;
-		put?: never;
-		/** @description Sends texts that a draft was refused for (texts_missing). They wait for the draft that names them, for a day at least. Sending one again does no harm. A request is 8 MB at most; send several for more. */
-		post: operations['createDraftTexts'];
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/drafts/{draftId}/sections': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/** @description What is in a draft, in reading order: every section as it was, with the hash that names its text (listDraftTexts). The answer for a draft never changes, so it can be kept. */
-		get: operations['listDraftSections'];
-		put?: never;
+		/** @description Moves a project to another library, whole: its pages with their text, history, comments and everything on them, its files and its words, and what is in the trash. For the project's owner, who must be in the other library and not as a guest there; to share a project of a personal library, its owner moves it. The people and open invitations of the project stay behind: whoever sees it from then on is decided in the other library. Its owner stays its owner if they are a member there, and the caller is otherwise. Files checked out are released, pages lose their template, and pages elsewhere lose their links to its files. A project in the trash is refused (409). Not open to API tokens. */
+		put: operations['moveProject'];
 		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/drafts/{draftId}/texts': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/** @description The texts of a draft as Markdown, each once: all of them, or those named with hash (100 at most). A hash the draft does not have is left out. */
-		get: operations['listDraftTexts'];
-		put?: never;
-		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/drafts/{draftId}/restore': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		get?: never;
-		put?: never;
-		/**
-		 * @description Makes the project as it was in the draft: every section's place,
-		 *     details and text, all at once or not at all. Sections the draft does
-		 *     not have go to the trash, and those that were deleted since come back.
-		 *     Pictures that were deleted since stay in the trash.
-		 *     The project's own title and details stay as they are.
-		 *
-		 *     The text as it was just before is kept first, in a new draft that is
-		 *     the answer (automatic is true), with the sections in the trash that
-		 *     the restore brings back (trashed is true). To take a restore back,
-		 *     restore that one. Where the last such draft is yours and holds just
-		 *     what the project says now, it is the answer and no other is made. Give an id for it to be able to send the request again when an
-		 *     answer is lost: with one that is there already, nothing is restored a
-		 *     second time.
-		 */
-		post: operations['restoreDraft'];
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -1371,8 +1274,8 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description What happened to a book itself, newest first: that it went to someone else, or was made private or opened again. */
-		get: operations['listBookActivity'];
+		/** @description What happened to a project itself, newest first: that it went to someone else, was made private or opened again, or came from another library. For its editors and owner. */
+		get: operations['listProjectActivity'];
 		put?: never;
 		post?: never;
 		delete?: never;
@@ -1388,26 +1291,26 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The open invitations to a book, for whoever manages its people. */
-		get: operations['listBookInvites'];
+		/** @description The open invitations to a project, for whoever manages its people. */
+		get: operations['listProjectInvites'];
 		put?: never;
-		/** @description Invites someone to one book by email, for whoever manages its people. They join the library as a guest who sees that book. The email names the book, not the library. Someone who is in the library already is given the role at once and no invitation is sent. Allowed in a personal library too. */
-		post: operations['createBookInvite'];
+		/** @description Invites someone to one project by email, for whoever manages its people. They join the library as a guest who sees that project. The email names the project, not the library. Someone who is in the library already is given the role at once and no invitation is sent. Not in a personal library (403 personal_library). */
+		post: operations['createProjectInvite'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/private-books': {
+	'/libraries/{libraryId}/private-projects': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description How many private books the library holds and the room they take, for its owners and admins. Nothing else is said of those they are not in. */
-		get: operations['getPrivateBooksUse'];
+		/** @description How many private projects the library holds and the room they take, for its owners and admins. Nothing else is said of those they are not in. */
+		get: operations['getPrivateProjectsUse'];
 		put?: never;
 		post?: never;
 		delete?: never;
@@ -1426,11 +1329,11 @@ export interface paths {
 		get?: never;
 		put?: never;
 		post?: never;
-		/** @description Removes a member, or leaves the library when the user is the caller. Their books go to the library's first owner, except private ones: those go to the co-author, a member of the library, who has been in them the longest, with a copy to whoever left, or else to the personal library of whoever left. Removing someone else needs a sign-in from the last ten minutes (403 sign_in_again); leaving doesn't. */
+		/** @description Removes a member, or leaves the library when the user is the caller. Their projects go to the library's first owner, except private ones: those go to the editor, a member of the library, who has been in them the longest, with a copy to whoever left, or else to the personal library of whoever left. What is in their Unfiled goes to the Unfiled of their personal library, and nobody else is told of it. Removing someone else needs a sign-in from the last ten minutes (403 sign_in_again); leaving doesn't. */
 		delete: operations['removeMember'];
 		options?: never;
 		head?: never;
-		/** @description Changes a member's role. One who becomes a guest sees only the books they were given, and the library's first owner owns theirs that are not private. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		/** @description Changes a member's role. One who becomes a guest sees only the projects they were given and their own Unfiled, and the library's first owner owns theirs that are not private. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		patch: operations['changeMemberRole'];
 		trace?: never;
 	};
@@ -1441,10 +1344,10 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Open invitations, without those to a private book whose people the caller doesn't manage. */
+		/** @description Open invitations, without those to a private project whose people the caller doesn't manage. */
 		get: operations['listInvites'];
 		put?: never;
-		/** @description Invites someone by email. Inviting an owner or an admin needs a sign-in from the last ten minutes (403 sign_in_again). */
+		/** @description Invites someone by email. Inviting an owner or an admin needs a sign-in from the last ten minutes (403 sign_in_again). Not to a personal library (403 personal_library). */
 		post: operations['createInvite'];
 		delete?: never;
 		options?: never;
@@ -1462,7 +1365,7 @@ export interface paths {
 		get?: never;
 		put?: never;
 		post?: never;
-		/** @description Cancels an invitation. One to a book is for whoever manages its people. */
+		/** @description Cancels an invitation. One to a project is for whoever manages its people. */
 		delete: operations['revokeInvite'];
 		options?: never;
 		head?: never;
@@ -1477,8 +1380,8 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * @description Every live row of the library the caller may see, and the change
-		 *     number they reflect. An app that syncs another schema version, or
+		 * @description Every row of the library the caller may see, those in the trash too, and
+		 *     the change number they reflect. An app that syncs another schema version, or
 		 *     names none, is answered 426 with the code update_required, so that
 		 *     it reloads before it reads what it may not know how to keep.
 		 */
@@ -1499,7 +1402,9 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * @description Changes after a change number, a page at a time. 410 Gone means the
+		 * @description Changes after a change number, a stretch at a time. A page that moved
+		 *     into what the caller sees comes whole, with everything on it, and one
+		 *     that moved out of it comes as gone (SyncChange). 410 Gone means the
 		 *     device is out of step and must bootstrap again: the server was
 		 *     restored from a backup (the epoch differs), or the device has not
 		 *     pulled for longer than the change log keeps changes (30 days).
@@ -1533,9 +1438,44 @@ export interface paths {
 		 *     from before the caller's access changed is refused whole with 410: the
 		 *     app loads the library afresh, then sends its operations again. An
 		 *     operation the caller's role does not allow is refused by itself, with
-		 *     the code not_allowed.
+		 *     the code not_allowed; so is one on a row the caller does not see, as one
+		 *     on a row that does not exist is.
 		 */
 		post: operations['syncPush'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/libraries/{libraryId}/page-moves': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Moves pages in one step: into a project, under another page, or into
+		 *     your own Unfiled (project_id and parent_id both null). Everything under
+		 *     and on each page goes along. All of them move or none does. A page
+		 *     given together with one it is under goes along with that one and stays
+		 *     under it.
+		 *
+		 *     Taking a page out of a project needs the right to delete it there, and
+		 *     putting it in a project needs an editor's. A page you do not see, and a
+		 *     project or a page to move to that you do not see or that is in the
+		 *     trash, answer 404; a locked page, or one with a locked page under it,
+		 *     answers 409 with the code page_locked; a page moved under itself, or
+		 *     deeper than 64, answers 400. Pages already in the place asked for stay as
+		 *     they are.
+		 *
+		 *     Whoever sees the new place has the pages at once, with their history, and
+		 *     whoever does not lets go of them.
+		 */
+		post: operations['movePages'];
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -1549,42 +1489,8 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Series, projects, sections, spaces, page templates, pages, folders, files and your own jots in the trash, the one the server took last first. Each stays 30 days from when the server took its deletion (trashedAt, the server's last change to it), whatever its deleted_at, which the deleting device or script sent. It stays longer while something in it is live or was deleted later, someone still writes in it, or other projects and series use its compendium. Restore one by syncing deleted_at back to null. */
+		/** @description Projects, page templates, pages, folders and files in the trash that the caller sees, the pages of their own Unfiled too, the one the server took last first. Each stays 30 days from when the server took its deletion (trashedAt, the server's last change to it), whatever its deleted_at, which the deleting device or script sent. It stays longer while something in it is live or was deleted later, or someone still writes in it. Restore one by syncing deleted_at back to null. */
 		get: operations['listTrash'];
-		put?: never;
-		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/sections/{sectionId}/activity': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/** @description What happened to a section, newest first: its name, place, synopsis and the rest of its fields. Its text's history is its versions. */
-		get: operations['listActivity'];
-		put?: never;
-		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/sections/{sectionId}/versions': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/** @description The history of a section's text, newest first: its body after each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most, or until much of the text is taken out at once), and as each body written whole (a restore, a REST write) left it. A version with no actorId is the text the section had before its history began. The history thins with age: every version of the last two days is kept, then the last and the longest of each hour for thirty days, and then of each day. Past 500 versions or 50 MB it thins sooner, but keeps the last version of every day. */
-		get: operations['listSectionVersions'];
 		put?: never;
 		post?: never;
 		delete?: never;
@@ -1600,7 +1506,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description A page's history, newest first, as listSectionVersions gives a section's: its body after each editing session, and as each body written whole left it. A version with no actorId is the body the page had before its history began. It thins with age as a section's does, and holds the page's last 100 locks and unlocks besides. */
+		/** @description The history of a page's text, newest first: its body after each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most, or until much of the text is taken out at once), and as each body written whole (a restore, a REST write) left it. A version with no actorId is the text the page had before its history began. The history thins with age: every version of the last two days is kept, then the last and the longest of each hour for thirty days, and then of each day. Past 500 versions or 50 MB it thins sooner, but keeps the last version of every day. It holds the page's last 100 locks and unlocks besides. It goes along when the page moves, so it holds what was written before the page was shared. For editors and owners of its project, and whoever's Unfiled it is in. */
 		get: operations['listPageVersions'];
 		put?: never;
 		post?: never;
@@ -1651,7 +1557,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The file of a page's attachment. Images display in the browser; everything else downloads. */
+		/** @description The file of a page's attachment, for whoever sees the page. Images display in the browser; everything else downloads. The address goes on working when its page moves to another library. */
 		get: operations['downloadAttachment'];
 		put?: never;
 		post?: never;
@@ -1843,7 +1749,7 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * @description Joins the invited library, or the invited book as a guest of its
+		 * @description Joins the invited library, or the invited project as a guest of its
 		 *     library. Signed in, the caller joins as
 		 *     themselves. Otherwise a new account is made for the invited address
 		 *     (name required) and signed in, unless the address signs in with the
@@ -2164,58 +2070,6 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/series': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * List series
-		 * @description The series you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
-		 */
-		get: operations['listSeries'];
-		put?: never;
-		/**
-		 * Make a series
-		 * @description Makes a series through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other series. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
-		 */
-		post: operations['createSeries'];
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/series/{seriesId}': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * Get a series
-		 * @description One series. A deleted one comes back with deleted_at set until it is purged.
-		 */
-		get: operations['getSeries'];
-		put?: never;
-		post?: never;
-		/**
-		 * Delete a series
-		 * @description Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back.
-		 */
-		delete: operations['deleteSeries'];
-		options?: never;
-		head?: never;
-		/**
-		 * Change a series
-		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
-		 */
-		patch: operations['updateSeries'];
-		trace?: never;
-	};
 	'/libraries/{libraryId}/projects': {
 		parameters: {
 			query?: never;
@@ -2266,158 +2120,6 @@ export interface paths {
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
 		patch: operations['updateProject'];
-		trace?: never;
-	};
-	'/libraries/{libraryId}/sections': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * List sections
-		 * @description The sections you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
-		 */
-		get: operations['listSections'];
-		put?: never;
-		/**
-		 * Make a section
-		 * @description Makes a section through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other section. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
-		 */
-		post: operations['createSection'];
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/sections/{sectionId}': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * Get a section
-		 * @description One section. A deleted one comes back with deleted_at set until it is purged.
-		 */
-		get: operations['getSection'];
-		put?: never;
-		post?: never;
-		/**
-		 * Delete a section
-		 * @description Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back.
-		 */
-		delete: operations['deleteSection'];
-		options?: never;
-		head?: never;
-		/**
-		 * Change a section
-		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
-		 */
-		patch: operations['updateSection'];
-		trace?: never;
-	};
-	'/libraries/{libraryId}/spaces': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * List spaces
-		 * @description The spaces you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
-		 */
-		get: operations['listSpaces'];
-		put?: never;
-		/**
-		 * Make a space
-		 * @description Adds a space. Its ID is made from project_id or series_id, and kind, so adding the same one again answers 200 with the row it has, brought back if it was deleted.
-		 */
-		post: operations['createSpace'];
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/spaces/{spaceId}': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * Get a space
-		 * @description One space. A deleted one comes back with deleted_at set until it is purged.
-		 */
-		get: operations['getSpace'];
-		put?: never;
-		post?: never;
-		/**
-		 * Delete a space
-		 * @description Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back.
-		 */
-		delete: operations['deleteSpace'];
-		options?: never;
-		head?: never;
-		/**
-		 * Change a space
-		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
-		 */
-		patch: operations['updateSpace'];
-		trace?: never;
-	};
-	'/libraries/{libraryId}/space-links': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * List space links
-		 * @description The space links you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
-		 */
-		get: operations['listSpaceLinks'];
-		put?: never;
-		/**
-		 * Make a space link
-		 * @description Adds a space link. Its ID is made from space_id, and project_id or series_id, so adding the same one again answers 200 with the row it has, brought back if it was deleted.
-		 */
-		post: operations['createSpaceLink'];
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/space-links/{spaceLinkId}': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * Get a space link
-		 * @description One space link. A deleted one comes back with deleted_at set until it is purged.
-		 */
-		get: operations['getSpaceLink'];
-		put?: never;
-		post?: never;
-		/**
-		 * Delete a space link
-		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
-		 */
-		delete: operations['deleteSpaceLink'];
-		options?: never;
-		head?: never;
-		patch?: never;
 		trace?: never;
 	};
 	'/libraries/{libraryId}/page-templates': {
@@ -2481,7 +2183,7 @@ export interface paths {
 		};
 		/**
 		 * List pages
-		 * @description The pages you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
+		 * @description The pages you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
 		 */
 		get: operations['listPages'];
 		put?: never;
@@ -3028,58 +2730,6 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/jots': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * List jots
-		 * @description The jots you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
-		 */
-		get: operations['listJots'];
-		put?: never;
-		/**
-		 * Make a jot
-		 * @description Makes a jot through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other jot. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
-		 */
-		post: operations['createJot'];
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/jots/{jotId}': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * Get a jot
-		 * @description One jot. A deleted one comes back with deleted_at set until it is purged.
-		 */
-		get: operations['getJot'];
-		put?: never;
-		post?: never;
-		/**
-		 * Delete a jot
-		 * @description Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back.
-		 */
-		delete: operations['deleteJot'];
-		options?: never;
-		head?: never;
-		/**
-		 * Change a jot
-		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
-		 */
-		patch: operations['updateJot'];
-		trace?: never;
-	};
 	'/libraries/{libraryId}/dictionary-words': {
 		parameters: {
 			query?: never;
@@ -3095,7 +2745,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Make a dictionary word
-		 * @description Adds a dictionary word. Its ID is made from the library, the list (user_id, project_id or series_id) and the word, so adding the same one again answers 200 with the row it has, brought back if it was deleted.
+		 * @description Adds a dictionary word. Its ID is made from the library, the list (user_id, project_id, or neither for the library's own) and the word, so adding the same one again answers 200 with the row it has, brought back if it was deleted.
 		 */
 		post: operations['createDictionaryWord'];
 		delete?: never;
@@ -3130,54 +2780,6 @@ export interface paths {
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
 		patch: operations['updateDictionaryWord'];
-		trace?: never;
-	};
-	'/libraries/{libraryId}/drafts': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * List drafts
-		 * @description The drafts you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
-		 */
-		get: operations['listDrafts'];
-		put?: never;
-		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/drafts/{draftId}': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * Get a draft
-		 * @description One draft. A deleted one comes back with deleted_at set until it is purged.
-		 */
-		get: operations['getDraft'];
-		put?: never;
-		post?: never;
-		/**
-		 * Delete a draft
-		 * @description Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back.
-		 */
-		delete: operations['deleteDraft'];
-		options?: never;
-		head?: never;
-		/**
-		 * Change a draft
-		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
-		 */
-		patch: operations['updateDraft'];
 		trace?: never;
 	};
 	'/libraries/{libraryId}/library-themes': {
@@ -3310,7 +2912,7 @@ export interface components {
 			hideRead: boolean;
 			/** @description Whether shortcuts of one key without a modifier work. */
 			singleKeyShortcuts: boolean;
-			/** @description The keys the person changed, by command id ("quick-add": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i". */
+			/** @description The keys the person changed, by command id ("quick-note": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i". */
 			shortcuts: {
 				[key: string]: string[];
 			};
@@ -3361,7 +2963,7 @@ export interface components {
 			hideRead?: boolean;
 			/** @description Whether shortcuts of one key without a modifier work. */
 			singleKeyShortcuts?: boolean;
-			/** @description The keys the person changed, by command id ("quick-add": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i". */
+			/** @description The keys the person changed, by command id ("quick-note": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i". */
 			shortcuts?: {
 				[key: string]: string[];
 			};
@@ -3511,44 +3113,49 @@ export interface components {
 		/** @enum {string} */
 		Role: 'owner' | 'admin' | 'member' | 'guest';
 		/**
-		 * @description What someone may do in a book. An owner and a co-author may change anything; an editor changes the words, comments, and reads the story compendium; a commenter reads the text and comments; a reader reads the text.
+		 * @description What someone may do in a project. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another library, and decides who is in it.
 		 * @enum {string}
 		 */
-		BookRole: 'owner' | 'co_author' | 'editor' | 'commenter' | 'reader';
+		ProjectRole: 'owner' | 'editor' | 'commenter' | 'reader';
 		/**
-		 * @description A role someone can be given in a book.
+		 * @description A role someone can be given in a project.
 		 * @enum {string}
 		 */
-		GivenBookRole: 'co_author' | 'editor' | 'commenter' | 'reader';
-		BookPerson: {
+		GivenProjectRole: 'editor' | 'commenter' | 'reader';
+		ProjectPerson: {
 			userId: string;
 			name: string;
 			/** @description The picture's path, /api/v1/avatars/<key>, or null to show initials. */
 			avatar: string | null;
-			role: components['schemas']['BookRole'];
-			/** @description True for someone there because of their role in the library, which is not the book's to change. */
+			role: components['schemas']['ProjectRole'];
+			/** @description True for someone there because of their role in the library, which is not the project's to change. */
 			throughLibrary: boolean;
-			/** @description Only for whoever manages the book's people. */
+			/** @description Only for whoever manages the project's people. */
 			email?: string;
 		};
-		PrivateBookLoser: {
+		PrivateProjectLoser: {
 			userId: string;
-			/** @description Whether they wrote or did anything in the book, to start them off as kept. */
+			/** @description Whether they wrote or did anything in the project, to start them off as kept. */
 			worked: boolean;
 		};
-		PrivateBooksUse: {
+		PrivateProjectsUse: {
 			/** Format: int64 */
-			books: number;
+			projects: number;
 			/** Format: int64 */
 			bytes: number;
 		};
 		DeletionPreview: {
-			/** @description The caller's private books in libraries they share. */
-			privateBooks: {
+			/**
+			 * Format: int64
+			 * @description How many pages are in the caller's Unfiled in libraries they share, which are deleted with the account.
+			 */
+			unfiled: number;
+			/** @description The caller's private projects in libraries they share. */
+			privateProjects: {
 				projectId: string;
 				libraryId: string;
 				name: string;
-				/** @description Whether a co-author who is a member of the library takes it over. If not, it is deleted with the account. */
+				/** @description Whether an editor who is a member of the library takes it over. If not, it is deleted with the account. */
 				passesOn: boolean;
 			}[];
 		};
@@ -3581,9 +3188,9 @@ export interface components {
 			id: string;
 			email: string;
 			role: components['schemas']['Role'];
-			/** @description The book it is to */
+			/** @description The project it is to, if it is to one. */
 			projectId?: string;
-			bookRole?: components['schemas']['BookRole'];
+			projectRole?: components['schemas']['ProjectRole'];
 			/** Format: date-time */
 			createdAt: string;
 			/** Format: date-time */
@@ -3592,11 +3199,11 @@ export interface components {
 		InvitePreview: {
 			/** @description So the page can say when whoever is signed in is in the library already. */
 			libraryId: string;
-			/** @description Empty for an invitation to a book. */
+			/** @description Empty for an invitation to a project. */
 			libraryName: string;
-			/** @description The book it is to, if it is to one. */
-			bookName?: string;
-			bookRole?: components['schemas']['BookRole'];
+			/** @description The project it is to, if it is to one. */
+			projectName?: string;
+			projectRole?: components['schemas']['ProjectRole'];
 			invitedByName: string;
 			email: string;
 			role: components['schemas']['Role'];
@@ -3690,12 +3297,7 @@ export interface components {
 		SyncRow: {
 			/** @enum {string} */
 			entity:
-				| 'series'
 				| 'project'
-				| 'section'
-				| 'section_update'
-				| 'space'
-				| 'space_link'
 				| 'page_template'
 				| 'page'
 				| 'page_field'
@@ -3709,7 +3311,6 @@ export interface components {
 				| 'file_version'
 				| 'page_file'
 				| 'page_attachment'
-				| 'jot'
 				| 'dictionary_word'
 				| 'library_theme';
 			id: string;
@@ -3728,23 +3329,12 @@ export interface components {
 		};
 		ActivityEvent: {
 			id: string;
-			/** @description Who made the change; empty for someone the viewer may not name (to a guest, another guest they share no project with), whose actorName is Someone. */
+			/** @description Who did it; empty for someone the viewer may not name (to a guest, another guest they share no project with), whose actorName is Someone. */
 			actorId: string;
 			actorName: string;
-			/** @description The API token it was made through. */
-			via?: string;
-			entity: string;
-			entityId: string;
 			/** @enum {string} */
-			kind:
-				| 'created'
-				| 'changed'
-				| 'deleted'
-				| 'restored'
-				| 'handed_over'
-				| 'made_private'
-				| 'made_shared';
-			/** @description The fields the change set, with their new values; for handed_over, the IDs of whose the book was (from) and whose it is (to). */
+			kind: 'handed_over' | 'made_private' | 'made_shared' | 'moved';
+			/** @description For handed_over, the IDs of whose the project was (from) and whose it is (to); empty for the rest. */
 			fields: {
 				[key: string]: unknown;
 			};
@@ -3769,69 +3359,18 @@ export interface components {
 			 */
 			at: string;
 		};
-		NewDraft: {
-			/** @description An ID of your own for the draft, such as a UUID; left out, the server draws one. */
-			id?: string;
-			name: string;
-			note?: string;
-			/**
-			 * Format: date-time
-			 * @description When the text was frozen, for a draft made earlier on a device. Left out or in the future, it is now.
-			 */
-			made_at?: string;
-			/** @description The ID of the person who froze it, when the sender knows it. If the session is someone else's by now, the answer is 409 with the code other_user. */
-			user?: string;
-			book?: components['schemas']['DraftBook'];
-			/** @description The project's sections as they were when it was frozen. Left out, they are what the server has now. */
-			sections?: components['schemas']['NewDraftSection'][];
-		};
-		/** @description What the title page said. Left out of a new draft, it is what the project says now. */
-		DraftBook: {
-			title: string;
-			subtitle: string;
-			author: string;
-		};
-		NewDraftSection: {
-			/** @description The section's own ID. */
-			id: string;
-			/** @description The section of the draft it is in, or null at the top. */
-			parent_id: string | null;
-			kind: string;
-			role: string;
-			title: string;
-			synopsis: string;
-			numbered: boolean;
-			included: boolean;
-			sort_key: string;
-			/** @description The SHA-256 of its text as Markdown in UTF-8, in lower-case hex. */
-			hash: string;
-		};
-		DraftSection: components['schemas']['NewDraftSection'] & {
-			/**
-			 * Format: int64
-			 * @description The words of its own text.
-			 */
-			words: number;
-			/** @description It was in the trash, not in the project: a draft that a restore made holds these too, where the restore brought them back. Restoring the draft puts them in the trash again. Left out when false. */
-			trashed?: boolean;
-		};
-		DraftText: {
-			hash: string;
-			/** @description The text as Markdown. */
-			text: string;
-		};
-		DraftRefused: {
-			/** @description texts_missing, or another code. */
-			error: string;
-			message: string;
-			field?: string;
-			/** @description With texts_missing, the hashes of the texts to send. */
-			missing?: string[];
+		PageMove: {
+			/** @description The pages to move, in the order they are to have there. They go after what is there already. */
+			page_ids: string[];
+			/** @description The project to move them into. Null or left out, your own Unfiled. */
+			project_id?: string | null;
+			/** @description The page to move them under, which decides the place: with it, project_id may be left out, and is refused if it names another. Null or left out, the top. */
+			parent_id?: string | null;
 		};
 		SyncSnapshot: {
 			/** @description The role the caller was given in each project they were given one in, by project ID. With the project's owner_id and private and the caller's role in the library, it says what they may do there. */
-			books: {
-				[key: string]: components['schemas']['BookRole'];
+			projects: {
+				[key: string]: components['schemas']['ProjectRole'];
 			};
 			/** Format: int64 */
 			seq: number;
@@ -3842,6 +3381,8 @@ export interface components {
 		SyncChange: components['schemas']['SyncRow'] & {
 			/** Format: int64 */
 			seq: number;
+			/** @description True for a page the caller does not see any more, because it was moved out of their sight; fields and clocks are empty. The device lets go of the page and of every row with its page_id, and keeps what was typed on it and not sent as recovered text. A page that comes into sight comes as ordinary changes, the page first and then every row on it, whatever the device had of it before. */
+			gone?: boolean;
 		};
 		SyncChanges: {
 			/**
@@ -3861,7 +3402,7 @@ export interface components {
 			fields: {
 				[key: string]: unknown;
 			};
-			/** @description True for a row of a document (section_update, page_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written. */
+			/** @description True for a row of a document (page_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written. */
 			restore?: boolean;
 		};
 		SyncResult: {
@@ -3869,7 +3410,7 @@ export interface components {
 			/** @enum {string} */
 			status: 'applied' | 'duplicate' | 'rejected';
 			message?: string;
-			/** @description Tells some rejections apart. page_locked is a change to a locked page; doc_full is a row of a document (a section or a page) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows. */
+			/** @description Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; page_locked is a change to a locked page; doc_full is a row of a document (a page) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows. */
 			code?: string;
 			row?: components['schemas']['SyncRow'];
 		};
@@ -4013,7 +3554,7 @@ export interface components {
 		};
 		/** @enum {string} */
 		NotificationKind:
-			'mention' | 'page_comment' | 'invite_accepted' | 'file_checkout' | 'book_owner';
+			'mention' | 'page_comment' | 'invite_accepted' | 'file_checkout' | 'project_owner';
 		Notification: {
 			id: string;
 			libraryId: string;
@@ -4232,79 +3773,10 @@ export interface components {
 			/** Format: date-time */
 			expiresAt: string;
 		};
-		/** @description A series: projects that belong together. A project names its series in series_id. Guests don't see series. Deleting one leaves its projects where they are. */
-		Series: {
-			readonly id: string;
-			name: string;
-			description: string;
-			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
-			sort_key: string;
-			/** Format: date-time */
-			deleted_at: string | null;
-			/** Format: date-time */
-			readonly created_at: string;
-			/** Format: date-time */
-			readonly updated_at: string;
-		};
-		SeriesPage: {
-			items: components['schemas']['Series'][];
-			/** @description Pass as after for the next page; absent when this page came back short. */
-			next?: string;
-		};
-		SeriesCreate: {
-			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
-			id?: string;
-			name: string;
-			/** @default  */
-			description: string;
-			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
-			sort_key?: string;
-			/**
-			 * Format: date-time
-			 * @default null
-			 */
-			deleted_at: string | null;
-		};
-		SeriesPatch: {
-			name?: string;
-			description?: string;
-			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
-			sort_key?: string;
-			/** Format: date-time */
-			deleted_at?: string | null;
-		};
-		/** @description A project: one piece of work, such as a novel or an essay, whose text is its sections. Whoever makes one owns it (owner_id); its owner and private change with PUT .../projects/{projectId}/owner and .../private. In a project that is not private the library's members are co-authors, and its owners and admins can do what the project's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: co_author, editor, commenter or reader (GET .../projects/{projectId}/people). A row the caller's role does not show them is answered as one that does not exist. */
+		/** @description A project: what pages and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../projects/{projectId}/owner and .../private. In a project that is not private the library's members are editors, and its owners and admins can do what the project's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../projects/{projectId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist. */
 		Project: {
 			readonly id: string;
-			/** @description The working title. */
 			name: string;
-			subtitle: string;
-			/** @description The author as printed, a pen name if there is one. */
-			author_name: string;
-			/**
-			 * @description What kind of work it is.
-			 * @enum {string}
-			 */
-			type:
-				| 'novel'
-				| 'novella'
-				| 'short_story'
-				| 'collection'
-				| 'memoir'
-				| 'nonfiction'
-				| 'essay'
-				| 'poetry'
-				| 'screenplay'
-				| 'stage_play'
-				| 'comic'
-				| 'other';
-			/**
-			 * @description How far along it is.
-			 * @enum {string}
-			 */
-			status: 'idea' | 'planning' | 'drafting' | 'revising' | 'finished' | 'published';
-			/** @description The language it is written in, as a BCP 47 tag such as en-US, or empty. */
-			language: string;
 			description: string;
 			/** @enum {string} */
 			color:
@@ -4320,10 +3792,8 @@ export interface components {
 				| 'indigo'
 				| 'purple'
 				| 'pink';
-			/** @description The series it is part of, or null. A series in the trash can't be given. */
-			series_id: string | null;
-			/** @description Its place in the series, as text, such as 2 or 2.5. */
-			series_number: string;
+			/** @description The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty. */
+			language: string;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key: string;
 			/** Format: date-time */
@@ -4347,43 +3817,7 @@ export interface components {
 		ProjectCreate: {
 			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
-			/** @description The working title. */
 			name: string;
-			/** @default  */
-			subtitle: string;
-			/**
-			 * @description The author as printed, a pen name if there is one.
-			 * @default
-			 */
-			author_name: string;
-			/**
-			 * @description What kind of work it is.
-			 * @enum {string}
-			 */
-			type:
-				| 'novel'
-				| 'novella'
-				| 'short_story'
-				| 'collection'
-				| 'memoir'
-				| 'nonfiction'
-				| 'essay'
-				| 'poetry'
-				| 'screenplay'
-				| 'stage_play'
-				| 'comic'
-				| 'other';
-			/**
-			 * @description How far along it is.
-			 * @default drafting
-			 * @enum {string}
-			 */
-			status: 'idea' | 'planning' | 'drafting' | 'revising' | 'finished' | 'published';
-			/**
-			 * @description The language it is written in, as a BCP 47 tag such as en-US, or empty.
-			 * @default en-US
-			 */
-			language: string;
 			/** @default  */
 			description: string;
 			/**
@@ -4404,15 +3838,10 @@ export interface components {
 				| 'purple'
 				| 'pink';
 			/**
-			 * @description The series it is part of, or null. A series in the trash can't be given.
-			 * @default null
+			 * @description The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
+			 * @default en-US
 			 */
-			series_id: string | null;
-			/**
-			 * @description Its place in the series, as text, such as 2 or 2.5.
-			 * @default
-			 */
-			series_number: string;
+			language: string;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
 			/**
@@ -4427,35 +3856,7 @@ export interface components {
 			deleted_at: string | null;
 		};
 		ProjectPatch: {
-			/** @description The working title. */
 			name?: string;
-			subtitle?: string;
-			/** @description The author as printed, a pen name if there is one. */
-			author_name?: string;
-			/**
-			 * @description What kind of work it is.
-			 * @enum {string}
-			 */
-			type?:
-				| 'novel'
-				| 'novella'
-				| 'short_story'
-				| 'collection'
-				| 'memoir'
-				| 'nonfiction'
-				| 'essay'
-				| 'poetry'
-				| 'screenplay'
-				| 'stage_play'
-				| 'comic'
-				| 'other';
-			/**
-			 * @description How far along it is.
-			 * @enum {string}
-			 */
-			status?: 'idea' | 'planning' | 'drafting' | 'revising' | 'finished' | 'published';
-			/** @description The language it is written in, as a BCP 47 tag such as en-US, or empty. */
-			language?: string;
 			description?: string;
 			/** @enum {string} */
 			color?:
@@ -4471,10 +3872,8 @@ export interface components {
 				| 'indigo'
 				| 'purple'
 				| 'pink';
-			/** @description The series it is part of, or null. A series in the trash can't be given. */
-			series_id?: string | null;
-			/** @description Its place in the series, as text, such as 2 or 2.5. */
-			series_number?: string;
+			/** @description The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty. */
+			language?: string;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
 			/** Format: date-time */
@@ -4482,291 +3881,7 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/**
-		 * @description A section of a project: a part, a chapter, a scene, or a piece of front or back matter. Sections make one tree in each project, six deep at most, in sort_key order under each parent_id. Deleting a section does not delete the sections in it: delete them too.
-		 *
-		 *     body is Markdown, written as the editor writes it; a write replaces it whole and is kept as a version of its own in the section's history (GET .../sections/{sectionId}/versions). A link whose address in the app has ?section=<id> or ?page=<id> refers to that section or page; when it is renamed, links whose text was its old name take the new one.
-		 */
-		Section: {
-			readonly id: string;
-			/** @description The ID of a project in this library. Set when the row is made; it never changes. */
-			project_id: string;
-			/** @description The section it is in, in the same project, or null at the top. Sections go six deep at most, the top one counted. */
-			parent_id: string | null;
-			/**
-			 * @description What it is: a part, a chapter, a scene, or matter (front or back matter).
-			 * @enum {string}
-			 */
-			kind: 'part' | 'chapter' | 'scene' | 'matter';
-			/**
-			 * @description What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section.
-			 * @enum {string}
-			 */
-			role:
-				| ''
-				| 'title-page'
-				| 'copyright'
-				| 'dedication'
-				| 'epigraph'
-				| 'contents'
-				| 'foreword'
-				| 'preface'
-				| 'introduction'
-				| 'prologue'
-				| 'interlude'
-				| 'epilogue'
-				| 'afterword'
-				| 'acknowledgments'
-				| 'about-author'
-				| 'also-by'
-				| 'other';
-			title: string;
-			synopsis: string;
-			/** @description The section's text as Markdown. The text itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ. */
-			body: string;
-			/** @description Whether a chapter or part takes a number in the book. */
-			numbered: boolean;
-			/** @description Whether it goes into the finished work. */
-			included: boolean;
-			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
-			sort_key: string;
-			/** Format: date-time */
-			deleted_at: string | null;
-			/** Format: date-time */
-			readonly created_at: string;
-			/** Format: date-time */
-			readonly updated_at: string;
-		};
-		SectionPage: {
-			items: components['schemas']['Section'][];
-			/** @description Pass as after for the next page; absent when this page came back short. */
-			next?: string;
-		};
-		SectionCreate: {
-			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
-			id?: string;
-			/** @description The ID of a project in this library. Set when the row is made; it never changes. */
-			project_id: string;
-			/**
-			 * @description The section it is in, in the same project, or null at the top. Sections go six deep at most, the top one counted.
-			 * @default null
-			 */
-			parent_id: string | null;
-			/**
-			 * @description What it is: a part, a chapter, a scene, or matter (front or back matter).
-			 * @enum {string}
-			 */
-			kind: 'part' | 'chapter' | 'scene' | 'matter';
-			/**
-			 * @description What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section.
-			 * @default
-			 * @enum {string}
-			 */
-			role:
-				| ''
-				| 'title-page'
-				| 'copyright'
-				| 'dedication'
-				| 'epigraph'
-				| 'contents'
-				| 'foreword'
-				| 'preface'
-				| 'introduction'
-				| 'prologue'
-				| 'interlude'
-				| 'epilogue'
-				| 'afterword'
-				| 'acknowledgments'
-				| 'about-author'
-				| 'also-by'
-				| 'other';
-			/** @default  */
-			title: string;
-			/** @default  */
-			synopsis: string;
-			/**
-			 * @description The section's text as Markdown. The text itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
-			 * @default
-			 */
-			body: string;
-			/**
-			 * @description Whether a chapter or part takes a number in the book.
-			 * @default true
-			 */
-			numbered: boolean;
-			/**
-			 * @description Whether it goes into the finished work.
-			 * @default true
-			 */
-			included: boolean;
-			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
-			sort_key?: string;
-			/**
-			 * Format: date-time
-			 * @default null
-			 */
-			deleted_at: string | null;
-		};
-		SectionPatch: {
-			/** @description The section it is in, in the same project, or null at the top. Sections go six deep at most, the top one counted. */
-			parent_id?: string | null;
-			/**
-			 * @description What it is: a part, a chapter, a scene, or matter (front or back matter).
-			 * @enum {string}
-			 */
-			kind?: 'part' | 'chapter' | 'scene' | 'matter';
-			/**
-			 * @description What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section.
-			 * @enum {string}
-			 */
-			role?:
-				| ''
-				| 'title-page'
-				| 'copyright'
-				| 'dedication'
-				| 'epigraph'
-				| 'contents'
-				| 'foreword'
-				| 'preface'
-				| 'introduction'
-				| 'prologue'
-				| 'interlude'
-				| 'epilogue'
-				| 'afterword'
-				| 'acknowledgments'
-				| 'about-author'
-				| 'also-by'
-				| 'other';
-			title?: string;
-			synopsis?: string;
-			/** @description The section's text as Markdown. The text itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ. */
-			body?: string;
-			/** @description Whether a chapter or part takes a number in the book. */
-			numbered?: boolean;
-			/** @description Whether it goes into the finished work. */
-			included?: boolean;
-			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
-			sort_key?: string;
-			/** Format: date-time */
-			deleted_at?: string | null;
-		};
-		/**
-		 * @description A tree of pages: the compendium or the notes of a project or a series. Each has one of each kind at most; its ID is made from the owner's ID and the kind, so making one that is there answers with it. A project's compendium is for its co-authors and editors, who may comment on it, and its notes are for its co-authors; those of a series are for the library's members. A deleted space's pages come back with it.
-		 *
-		 *     A project compendium becomes the series' when its project joins a series: make the series' space, if it has none, and set moved_to_id on the project's to it. Every page moves, beside any the series has already.
-		 */
-		Space: {
-			readonly id: string;
-			/**
-			 * @description What its pages are: a compendium, the project's or the series' (bible), or notes. Set when the row is made; it never changes.
-			 * @enum {string}
-			 */
-			kind: 'bible' | 'notes';
-			/** @description The project it is for. It has this or series_id. Set when the row is made; it never changes. */
-			project_id: string | null;
-			/** @description The series it is for; guests never see its pages. It has this or project_id. Set when the row is made; it never changes. */
-			series_id: string | null;
-			/** @description A name of its own, or empty to go by its kind. */
-			name: string;
-			/** @description The series' compendium that this project compendium became, or for notes the series' notes; null otherwise. Set it, while the project is in that series, to move every page there with what is under it, its comments, files and versions; what is still sent for this space then goes there too. The pages stay with the series if the project leaves it: this is null again, and the project gets a space link to that compendium. */
-			moved_to_id: string | null;
-			/** Format: date-time */
-			deleted_at: string | null;
-			/** Format: date-time */
-			readonly created_at: string;
-			/** Format: date-time */
-			readonly updated_at: string;
-		};
-		SpacePage: {
-			items: components['schemas']['Space'][];
-			/** @description Pass as after for the next page; absent when this page came back short. */
-			next?: string;
-		};
-		SpaceCreate: {
-			/** @description Made from project_id or series_id, and kind; leave it out. */
-			id?: string;
-			/**
-			 * @description What its pages are: a compendium, the project's or the series' (bible), or notes. Set when the row is made; it never changes.
-			 * @enum {string}
-			 */
-			kind: 'bible' | 'notes';
-			/**
-			 * @description The project it is for. It has this or series_id. Set when the row is made; it never changes.
-			 * @default null
-			 */
-			project_id: string | null;
-			/**
-			 * @description The series it is for; guests never see its pages. It has this or project_id. Set when the row is made; it never changes.
-			 * @default null
-			 */
-			series_id: string | null;
-			/**
-			 * @description A name of its own, or empty to go by its kind.
-			 * @default
-			 */
-			name: string;
-			/**
-			 * @description The series' compendium that this project compendium became, or for notes the series' notes; null otherwise. Set it, while the project is in that series, to move every page there with what is under it, its comments, files and versions; what is still sent for this space then goes there too. The pages stay with the series if the project leaves it: this is null again, and the project gets a space link to that compendium.
-			 * @default null
-			 */
-			moved_to_id: string | null;
-			/**
-			 * Format: date-time
-			 * @default null
-			 */
-			deleted_at: string | null;
-		};
-		SpacePatch: {
-			/** @description A name of its own, or empty to go by its kind. */
-			name?: string;
-			/** @description The series' compendium that this project compendium became, or for notes the series' notes; null otherwise. Set it, while the project is in that series, to move every page there with what is under it, its comments, files and versions; what is still sent for this space then goes there too. The pages stay with the series if the project leaves it: this is null again, and the project gets a space link to that compendium. */
-			moved_to_id?: string | null;
-			/** Format: date-time */
-			deleted_at?: string | null;
-		};
-		/** @description Another project or series that uses a compendium as well as whose it is, but never that of a private project. The app shows the compendium there too; it lets nobody see a page they could not see before, and guests don't see these. Its ID is made from the compendium and who uses it. */
-		SpaceLink: {
-			readonly id: string;
-			/** @description The compendium that is used. Set when the row is made; it never changes. */
-			space_id: string;
-			/** @description The project that uses it. It has this or series_id. Set when the row is made; it never changes. */
-			project_id: string | null;
-			/** @description The series that uses it. It has this or project_id. Set when the row is made; it never changes. */
-			series_id: string | null;
-			/** Format: date-time */
-			deleted_at: string | null;
-			/** Format: date-time */
-			readonly created_at: string;
-			/** Format: date-time */
-			readonly updated_at: string;
-		};
-		SpaceLinkPage: {
-			items: components['schemas']['SpaceLink'][];
-			/** @description Pass as after for the next page; absent when this page came back short. */
-			next?: string;
-		};
-		SpaceLinkCreate: {
-			/** @description Made from space_id, and project_id or series_id; leave it out. */
-			id?: string;
-			/** @description The compendium that is used. Set when the row is made; it never changes. */
-			space_id: string;
-			/**
-			 * @description The project that uses it. It has this or series_id. Set when the row is made; it never changes.
-			 * @default null
-			 */
-			project_id: string | null;
-			/**
-			 * @description The series that uses it. It has this or project_id. Set when the row is made; it never changes.
-			 * @default null
-			 */
-			series_id: string | null;
-			/**
-			 * Format: date-time
-			 * @default null
-			 */
-			deleted_at: string | null;
-		};
-		/** @description What a new page can start from, such as a character or a place: fields and text. A page keeps its own copy of both, so changing or deleting a template changes no page. Every library starts with six; a library holds 200 at most. For members; guests don't see them. */
+		/** @description What a new page can start from, such as a meeting or a recipe: fields and text. A page keeps its own copy of both, so changing or deleting a template changes no page. Every library starts with five; a library holds 200 at most. For members; guests don't see them. */
 		PageTemplate: {
 			readonly id: string;
 			name: string;
@@ -4784,15 +3899,13 @@ export interface components {
 				| 'indigo'
 				| 'purple'
 				| 'pink';
-			/** @description Whether the names of its pages are picked out in the text of the books, for a page that does not say itself. */
-			recognized: boolean;
 			/** @description The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON. */
 			fields: {
 				/** @description The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another. */
 				id: string;
 				name: string;
 				/**
-				 * @description What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+				 * @description What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
 				 * @enum {string}
 				 */
 				kind: 'short_text' | 'long_text' | 'number' | 'date' | 'choice' | 'link' | 'picture';
@@ -4837,11 +3950,6 @@ export interface components {
 				| 'purple'
 				| 'pink';
 			/**
-			 * @description Whether the names of its pages are picked out in the text of the books, for a page that does not say itself.
-			 * @default false
-			 */
-			recognized: boolean;
-			/**
 			 * @description The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON.
 			 * @default []
 			 */
@@ -4850,7 +3958,7 @@ export interface components {
 				id: string;
 				name: string;
 				/**
-				 * @description What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+				 * @description What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
 				 * @enum {string}
 				 */
 				kind: 'short_text' | 'long_text' | 'number' | 'date' | 'choice' | 'link' | 'picture';
@@ -4886,15 +3994,13 @@ export interface components {
 				| 'indigo'
 				| 'purple'
 				| 'pink';
-			/** @description Whether the names of its pages are picked out in the text of the books, for a page that does not say itself. */
-			recognized?: boolean;
 			/** @description The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON. */
 			fields?: {
 				/** @description The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another. */
 				id: string;
 				name: string;
 				/**
-				 * @description What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+				 * @description What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
 				 * @enum {string}
 				 */
 				kind: 'short_text' | 'long_text' | 'number' | 'date' | 'choice' | 'link' | 'picture';
@@ -4909,25 +4015,28 @@ export interface components {
 			deleted_at?: string | null;
 		};
 		/**
-		 * @description A page of a compendium or of notes, in a space: whoever sees the space sees it. A page with a parent_id is under that page, in the same space; without one it is in the space's top list. Moving a page takes everything under it along. Deleting a page does not delete its subpages: delete them too.
+		 * @description A page: in a project, for whoever is in that project, or in your own Unfiled (project_id null), which nobody else sees. A page with a parent_id is under that page, in the same place; without one it is at the top. Moving a page takes everything under it and on it along, its history too, and changes who sees all of it. A page someone else has in their Unfiled is answered as one that does not exist. Deleting a page does not delete its subpages: delete them too.
 		 *
-		 *     body is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). A link whose address in the app has ?section=<id> or ?page=<id> refers to that section or page; when it is renamed, links whose text was its old name take the new one. An image of a file attached to the page is ![name](/api/v1/libraries/<libraryId>/attachments/<attachmentId>/file).
+		 *     body is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). A link whose address in the app has ?page=<id> refers to that page; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the page is ![name](/api/v1/libraries/<libraryId>/attachments/<attachmentId>/file).
 		 */
 		Page: {
 			readonly id: string;
-			/** @description The space it is in, whose project or series says who sees it. A page under another is always in that page's space: to move a page set parent_id, and for the top of a space set space_id with parent_id null. Everything under it goes along. */
-			space_id: string;
-			/** @description The page it is under, in the same space, or null at the top. */
+			/** @description The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves. */
+			project_id: string | null;
+			/** @description Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out. */
+			unfiled_by: string | null;
+			/** @description The page it is under, in the same place, or null at the top. Pages go 64 deep at most. */
 			parent_id: string | null;
+			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
+			created_by: string;
 			/** @description The template it was made from or goes by, or null. Changing it changes nothing else of the page. */
 			template_id: string | null;
+			/** @description The title it was given, or empty. name says what it is called without one. */
 			title: string;
 			/** @description The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ. */
 			body: string;
-			/** @description Other names for what the page is about, picked out in the text of the books as its title is. At most 50,000 bytes as compact JSON. */
+			/** @description Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON. */
 			aliases: string[];
-			/** @description Whether its title and other names are picked out in the text of the books; null goes by its template, and is no for a page without one. */
-			recognized: boolean | null;
 			/** @description Its picture, one of the page's own files, or null. */
 			picture_id: string | null;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
@@ -4941,6 +4050,8 @@ export interface components {
 			 * @description When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 			 */
 			locked_at: string | null;
+			/** @description What the page is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either. */
+			readonly name: string;
 			/** Format: date-time */
 			readonly created_at: string;
 			/** Format: date-time */
@@ -4954,19 +4065,29 @@ export interface components {
 		PageCreate: {
 			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
-			/** @description The space it is in, whose project or series says who sees it. A page under another is always in that page's space: to move a page set parent_id, and for the top of a space set space_id with parent_id null. Everything under it goes along. */
-			space_id: string;
 			/**
-			 * @description The page it is under, in the same space, or null at the top.
+			 * @description The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves.
+			 * @default null
+			 */
+			project_id: string | null;
+			/** @description Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out. */
+			unfiled_by?: string | null;
+			/**
+			 * @description The page it is under, in the same place, or null at the top. Pages go 64 deep at most.
 			 * @default null
 			 */
 			parent_id: string | null;
+			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
+			created_by?: string;
 			/**
 			 * @description The template it was made from or goes by, or null. Changing it changes nothing else of the page.
 			 * @default null
 			 */
 			template_id: string | null;
-			/** @default  */
+			/**
+			 * @description The title it was given, or empty. name says what it is called without one.
+			 * @default
+			 */
 			title: string;
 			/**
 			 * @description The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
@@ -4974,15 +4095,10 @@ export interface components {
 			 */
 			body: string;
 			/**
-			 * @description Other names for what the page is about, picked out in the text of the books as its title is. At most 50,000 bytes as compact JSON.
+			 * @description Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
 			 * @default []
 			 */
 			aliases: string[];
-			/**
-			 * @description Whether its title and other names are picked out in the text of the books; null goes by its template, and is no for a page without one.
-			 * @default null
-			 */
-			recognized: boolean | null;
 			/**
 			 * @description Its picture, one of the page's own files, or null.
 			 * @default null
@@ -5005,19 +4121,20 @@ export interface components {
 			locked_at: string | null;
 		};
 		PagePatch: {
-			/** @description The space it is in, whose project or series says who sees it. A page under another is always in that page's space: to move a page set parent_id, and for the top of a space set space_id with parent_id null. Everything under it goes along. */
-			space_id?: string;
-			/** @description The page it is under, in the same space, or null at the top. */
+			/** @description The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves. */
+			project_id?: string | null;
+			/** @description Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out. */
+			unfiled_by?: string | null;
+			/** @description The page it is under, in the same place, or null at the top. Pages go 64 deep at most. */
 			parent_id?: string | null;
 			/** @description The template it was made from or goes by, or null. Changing it changes nothing else of the page. */
 			template_id?: string | null;
+			/** @description The title it was given, or empty. name says what it is called without one. */
 			title?: string;
 			/** @description The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ. */
 			body?: string;
-			/** @description Other names for what the page is about, picked out in the text of the books as its title is. At most 50,000 bytes as compact JSON. */
+			/** @description Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON. */
 			aliases?: string[];
-			/** @description Whether its title and other names are picked out in the text of the books; null goes by its template, and is no for a page without one. */
-			recognized?: boolean | null;
 			/** @description Its picture, one of the page's own files, or null. */
 			picture_id?: string | null;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
@@ -5032,7 +4149,7 @@ export interface components {
 			 */
 			locked_at?: string | null;
 		};
-		/** @description Comments pinned to some words of a page. Anyone who can read the page can comment and can resolve or reopen a thread. Only the project's owner can delete one that holds other people's comments, or in a series the library's owners and admins. */
+		/** @description Comments pinned to some words of a page, or to the whole page. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the project's owner can delete one that holds other people's comments. */
 		PageThread: {
 			readonly id: string;
 			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
@@ -5088,7 +4205,7 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A comment in a thread on a page. Only its author changes it; the project's owner may delete it, or in a series the library's owners and admins. */
+		/** @description A comment in a thread on a page. Only its author changes it; the project's owner may delete it. */
 		PageComment: {
 			readonly id: string;
 			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
@@ -5097,7 +4214,7 @@ export interface components {
 			thread_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			author_id: string;
-			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?section=<section ID> or ?page=<page ID> refers to that section or page. The app writes section or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written. */
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body: string;
 			/** Format: date-time */
 			edited_at: string | null;
@@ -5122,7 +4239,7 @@ export interface components {
 			thread_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			author_id?: string;
-			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?section=<section ID> or ?page=<page ID> refers to that section or page. The app writes section or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written. */
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body: string;
 			/**
 			 * Format: date-time
@@ -5136,7 +4253,7 @@ export interface components {
 			deleted_at: string | null;
 		};
 		PageCommentPatch: {
-			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?section=<section ID> or ?page=<page ID> refers to that section or page. The app writes section or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written. */
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body?: string;
 			/** Format: date-time */
 			edited_at?: string | null;
@@ -5186,7 +4303,7 @@ export interface components {
 			 * @enum {string}
 			 */
 			kind: 'short_text' | 'long_text' | 'number' | 'date' | 'choice' | 'link' | 'picture';
-			/** @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as the story writes it, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files. */
+			/** @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files. */
 			value: string;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key: string;
@@ -5220,7 +4337,7 @@ export interface components {
 			 */
 			kind: 'short_text' | 'long_text' | 'number' | 'date' | 'choice' | 'link' | 'picture';
 			/**
-			 * @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as the story writes it, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
+			 * @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
 			 * @default
 			 */
 			value: string;
@@ -5235,7 +4352,7 @@ export interface components {
 		PageFieldPatch: {
 			/** @description What it is called, as the template called it when the page got it. */
 			name?: string;
-			/** @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as the story writes it, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files. */
+			/** @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files. */
 			value?: string;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
@@ -5502,7 +4619,7 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A folder in Files: with project_id, in that project's files (its Files tab), which are for its co-authors; without, in Library Files, which guests do not see. Deleting a folder does not delete what it holds: delete that too. */
+		/** @description A folder in Files: with project_id, in that project's files (its Files tab), for whoever is in the project; without, in Library Files, which guests do not see. A project's editors change them. Deleting a folder does not delete what it holds: delete that too. */
 		Folder: {
 			readonly id: string;
 			/** @description The project whose Files tab holds the folder, or null for Library Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first. */
@@ -5555,7 +4672,7 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A file in Files, for the co-authors of its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. Its bytes are its versions; the newest one not deleted is the one it shows. One shown as a picture in the text of a section (in_text, which the server sets) is seen by whoever reads the text. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in. */
+		/** @description A file in Files, for whoever is in its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. A project's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in. */
 		File: {
 			readonly id: string;
 			/** @description The project whose Files tab holds the file, or null for Library Files. */
@@ -5565,8 +4682,6 @@ export interface components {
 			name: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			uploaded_by: string;
-			/** @description Whether it is a picture shown in the text of its project, which everyone who reads the text sees. The project's other files are for its owner and co-authors. */
-			readonly in_text: boolean;
 			/** Format: date-time */
 			deleted_at: string | null;
 			/** @description Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in do the same. */
@@ -5634,7 +4749,7 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A file in Files that a page links to; the page shows the file's newest version. Its ID is made from the pair, so adding the same file again brings back the same row. */
+		/** @description A file in Files that a page links to; the page shows the file's newest version, to those who see the file. The link goes along when the page moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row. */
 		PageFile: {
 			readonly id: string;
 			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
@@ -5670,68 +4785,13 @@ export interface components {
 			 */
 			deleted_at: string | null;
 		};
-		/** @description A quick note that nobody but whoever wrote it sees, owners and admins included. */
-		Jot: {
-			readonly id: string;
-			/** @description The project it is about, or null. It is no less private for that. */
-			project_id: string | null;
-			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
-			created_by: string;
-			/** @description The note, as Markdown. */
-			body: string;
-			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
-			sort_key: string;
-			/** Format: date-time */
-			deleted_at: string | null;
-			/** Format: date-time */
-			readonly created_at: string;
-			/** Format: date-time */
-			readonly updated_at: string;
-		};
-		JotPage: {
-			items: components['schemas']['Jot'][];
-			/** @description Pass as after for the next page; absent when this page came back short. */
-			next?: string;
-		};
-		JotCreate: {
-			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
-			id?: string;
-			/**
-			 * @description The project it is about, or null. It is no less private for that.
-			 * @default null
-			 */
-			project_id: string | null;
-			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
-			created_by?: string;
-			/** @description The note, as Markdown. */
-			body: string;
-			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
-			sort_key?: string;
-			/**
-			 * Format: date-time
-			 * @default null
-			 */
-			deleted_at: string | null;
-		};
-		JotPatch: {
-			/** @description The project it is about, or null. It is no less private for that. */
-			project_id?: string | null;
-			/** @description The note, as Markdown. */
-			body?: string;
-			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
-			sort_key?: string;
-			/** Format: date-time */
-			deleted_at?: string | null;
-		};
-		/** @description A word the spell checker accepts: in your own list, which nobody else sees, in a project's, for whoever sees its compendium, or in a series', for the library's members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted. A project's words stay with it whatever series it is in. */
+		/** @description A word the spell checker accepts: in your own list, which nobody else sees; in a project's, for whoever is in it; or in the library's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted. */
 		DictionaryWord: {
 			readonly id: string;
-			/** @description You, for a word in your own list, which nobody else sees; or null. It has exactly one of this, project_id and series_id. Set when the row is made; it never changes. */
+			/** @description You, for a word in your own list, which nobody else sees; or null. With this and project_id both null the word is in the library's list, for its members. Set when the row is made; it never changes. */
 			user_id: string | null;
-			/** @description The project whose list it is in, or null. Set when the row is made; it never changes. */
+			/** @description The project whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes. */
 			project_id: string | null;
-			/** @description The series whose list it is in, or null. Set when the row is made; it never changes. */
-			series_id: string | null;
 			/** @description The word, exactly as it is accepted: Mara and mara are two words. Set when the row is made; it never changes. */
 			word: string;
 			/** @description true for a word to pass over everywhere rather than one to learn: its plural and possessive are not accepted with it. */
@@ -5749,20 +4809,15 @@ export interface components {
 			next?: string;
 		};
 		DictionaryWordCreate: {
-			/** @description Made from the library, the list (user_id, project_id or series_id) and the word; leave it out. */
+			/** @description Made from the library, the list (user_id, project_id, or neither for the library's own) and the word; leave it out. */
 			id?: string;
-			/** @description You, for a word in your own list, which nobody else sees; or null. It has exactly one of this, project_id and series_id. Set when the row is made; it never changes. */
+			/** @description You, for a word in your own list, which nobody else sees; or null. With this and project_id both null the word is in the library's list, for its members. Set when the row is made; it never changes. */
 			user_id?: string | null;
 			/**
-			 * @description The project whose list it is in, or null. Set when the row is made; it never changes.
+			 * @description The project whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes.
 			 * @default null
 			 */
 			project_id: string | null;
-			/**
-			 * @description The series whose list it is in, or null. Set when the row is made; it never changes.
-			 * @default null
-			 */
-			series_id: string | null;
 			/** @description The word, exactly as it is accepted: Mara and mara are two words. Set when the row is made; it never changes. */
 			word: string;
 			/**
@@ -5779,56 +4834,6 @@ export interface components {
 		DictionaryWordPatch: {
 			/** @description true for a word to pass over everywhere rather than one to learn: its plural and possessive are not accepted with it. */
 			ignored?: boolean;
-			/** Format: date-time */
-			deleted_at?: string | null;
-		};
-		/** @description A named draft: a whole project's text as it was at one moment, which nothing changes from then on. Only its name, its note and whether it is in the trash can change. Editors and up see it; co-authors make, rename and restore drafts; the project's owner deletes them, and one stays in the trash for 30 days. Make one with POST /libraries/{libraryId}/projects/{projectId}/drafts, read what is in it with GET .../drafts/{draftId}/sections and .../texts, and make the project as it was in it with POST .../drafts/{draftId}/restore. A project holds 200 at most, those that a restore makes (automatic) not counted. */
-		Draft: {
-			readonly id: string;
-			/** @description The ID of a project in this library. Set when the row is made; it never changes. */
-			project_id: string;
-			name: string;
-			note: string;
-			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
-			created_by: string;
-			/**
-			 * Format: date-time
-			 * @description When the text was as it is in the draft: when it was frozen, which on a device without a connection may be long before the draft came.
-			 */
-			readonly made_at: string;
-			/**
-			 * Format: int64
-			 * @description The words in it, without front and back matter and what is left out of the finished work.
-			 */
-			readonly words: number;
-			/**
-			 * Format: int64
-			 * @description How many sections it has.
-			 */
-			readonly sections: number;
-			/** @description What the title page said then. At most 10,000 bytes as compact JSON. */
-			readonly book: {
-				title: string;
-				subtitle: string;
-				author: string;
-			};
-			/** @description Whether the server made it, of the text as it was just before another draft was restored. */
-			readonly automatic: boolean;
-			/** Format: date-time */
-			deleted_at: string | null;
-			/** Format: date-time */
-			readonly created_at: string;
-			/** Format: date-time */
-			readonly updated_at: string;
-		};
-		DraftPage: {
-			items: components['schemas']['Draft'][];
-			/** @description Pass as after for the next page; absent when this page came back short. */
-			next?: string;
-		};
-		DraftPatch: {
-			name?: string;
-			note?: string;
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
@@ -5984,10 +4989,6 @@ export interface components {
 		IfNoneMatch: string;
 		/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
 		IdempotencyKey: string;
-		SeriesId: string;
-		SectionId: string;
-		SpaceId: string;
-		SpaceLinkId: string;
 		PageTemplateId: string;
 		PageId: string;
 		PageThreadId: string;
@@ -6000,9 +5001,7 @@ export interface components {
 		FileId: string;
 		FileVersionId: string;
 		PageFileId: string;
-		JotId: string;
 		DictionaryWordId: string;
-		DraftId: string;
 		LibraryThemeId: string;
 	};
 	requestBodies: never;
@@ -7651,7 +6650,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listBookPeople: {
+	listProjectPeople: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -7669,13 +6668,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['BookPerson'][];
+					'application/json': components['schemas']['ProjectPerson'][];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	setBookRole: {
+	setProjectRole: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -7689,7 +6688,7 @@ export interface operations {
 		requestBody: {
 			content: {
 				'application/json': {
-					role: components['schemas']['GivenBookRole'];
+					role: components['schemas']['GivenProjectRole'];
 				};
 			};
 		};
@@ -7704,7 +6703,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	leaveBook: {
+	leaveProject: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -7727,7 +6726,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	handOverBook: {
+	handOverProject: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -7755,7 +6754,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	previewPrivateBook: {
+	previewPrivateProject: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -7773,13 +6772,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PrivateBookLoser'][];
+					'application/json': components['schemas']['PrivateProjectLoser'][];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	setBookPrivate: {
+	setProjectPrivate: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -7809,53 +6808,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	createDraft: {
-		parameters: {
-			query?: never;
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': components['schemas']['NewDraft'];
-			};
-		};
-		responses: {
-			/** @description It was made before, under the same id. */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Draft'];
-				};
-			};
-			/** @description Made. */
-			201: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Draft'];
-				};
-			};
-			/** @description Texts are missing, or the id is in use. */
-			409: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['DraftRefused'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	createDraftTexts: {
+	moveProject: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -7868,12 +6821,15 @@ export interface operations {
 		requestBody: {
 			content: {
 				'application/json': {
-					texts: components['schemas']['DraftText'][];
+					/** @description The library to move it to. The one it is in is refused (400). */
+					libraryId: string;
+					/** @description Whether it is private there. Left out, it stays as it is. In a personal library it never is. */
+					private?: boolean;
 				};
 			};
 		};
 		responses: {
-			/** @description Kept. */
+			/** @description Moved. */
 			204: {
 				headers: {
 					[name: string]: unknown;
@@ -7883,88 +6839,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listDraftSections: {
-		parameters: {
-			query?: never;
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				draftId: components['parameters']['DraftId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description OK */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['DraftSection'][];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	listDraftTexts: {
-		parameters: {
-			query?: {
-				hash?: string[];
-			};
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				draftId: components['parameters']['DraftId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description OK */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['DraftText'][];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	restoreDraft: {
-		parameters: {
-			query?: never;
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				draftId: components['parameters']['DraftId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': {
-					/** @description The ID for the draft of the text as it was before. */
-					id?: string;
-				};
-			};
-		};
-		responses: {
-			/** @description Restored. The draft of the text as it was just before. */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Draft'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	listBookActivity: {
+	listProjectActivity: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -7988,7 +6863,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listBookInvites: {
+	listProjectInvites: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -8012,7 +6887,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	createBookInvite: {
+	createProjectInvite: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -8026,7 +6901,7 @@ export interface operations {
 			content: {
 				'application/json': {
 					email: string;
-					role: components['schemas']['GivenBookRole'];
+					role: components['schemas']['GivenProjectRole'];
 				};
 			};
 		};
@@ -8050,7 +6925,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	getPrivateBooksUse: {
+	getPrivateProjectsUse: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -8067,7 +6942,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PrivateBooksUse'];
+					'application/json': components['schemas']['PrivateProjectsUse'];
 				};
 			};
 			default: components['responses']['Error'];
@@ -8295,6 +7170,35 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	movePages: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				libraryId: components['parameters']['LibraryId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['PageMove'];
+			};
+		};
+		responses: {
+			/** @description Moved. Every page that moved, those under the ones asked for too, as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						items: components['schemas']['Page'][];
+					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	listTrash: {
 		parameters: {
 			query?: never;
@@ -8313,54 +7217,6 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['SyncRow'][];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	listActivity: {
-		parameters: {
-			query?: never;
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				sectionId: components['parameters']['SectionId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description OK */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['ActivityEvent'][];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	listSectionVersions: {
-		parameters: {
-			query?: never;
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				sectionId: components['parameters']['SectionId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description OK */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['PageVersion'][];
 				};
 			};
 			default: components['responses']['Error'];
@@ -8842,7 +7698,7 @@ export interface operations {
 				content: {
 					'application/json': {
 						libraryId: string;
-						/** @description The book the invitation was to, if it was to one. */
+						/** @description The project the invitation was to, if it was to one. */
 						projectId?: string;
 						/** @description True when the caller is signed in after accepting. */
 						signedIn: boolean;
@@ -9292,170 +8148,6 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listSeries: {
-		parameters: {
-			query?: {
-				/** @description The ID of the last row of the page before; the next field of that page. */
-				after?: components['parameters']['ListAfter'];
-				/** @description How many rows, from 1 to 500. */
-				limit?: components['parameters']['ListLimit'];
-				/** @description true to list deleted rows too, which the trash still holds. */
-				include_deleted?: components['parameters']['IncludeDeleted'];
-			};
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description A page of series. */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['SeriesPage'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	createSeries: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
-				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': components['schemas']['SeriesCreate'];
-			};
-		};
-		responses: {
-			/** @description The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key). */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Series'];
-				};
-			};
-			/** @description Made. */
-			201: {
-				headers: {
-					Location?: string;
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Series'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	getSeries: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag you hold: answers 304 if the row is unchanged. */
-				'If-None-Match'?: components['parameters']['IfNoneMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				seriesId: components['parameters']['SeriesId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description OK */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Series'];
-				};
-			};
-			/** @description Not modified since the ETag given in If-None-Match. */
-			304: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	deleteSeries: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
-				'If-Match'?: components['parameters']['IfMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				seriesId: components['parameters']['SeriesId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description Deleted. */
-			204: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	updateSeries: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
-				'If-Match'?: components['parameters']['IfMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				seriesId: components['parameters']['SeriesId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': components['schemas']['SeriesPatch'];
-			};
-		};
-		responses: {
-			/** @description The row as it stands now. */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Series'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
 	listProjects: {
 		parameters: {
 			query?: {
@@ -9465,14 +8157,8 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose type is this. */
-				type?: string;
-				/** @description Only rows whose status is this. */
-				status?: string;
 				/** @description Only rows whose color is this. */
 				color?: string;
-				/** @description Only rows whose series_id is this; empty for none. */
-				series_id?: string;
 				/** @description Only rows whose private is this. */
 				private?: string;
 			};
@@ -9630,492 +8316,6 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listSections: {
-		parameters: {
-			query?: {
-				/** @description The ID of the last row of the page before; the next field of that page. */
-				after?: components['parameters']['ListAfter'];
-				/** @description How many rows, from 1 to 500. */
-				limit?: components['parameters']['ListLimit'];
-				/** @description true to list deleted rows too, which the trash still holds. */
-				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose project_id is this. */
-				project_id?: string;
-				/** @description Only rows whose parent_id is this; empty for none. */
-				parent_id?: string;
-				/** @description Only rows whose kind is this. */
-				kind?: string;
-				/** @description Only rows whose role is this; empty for none. */
-				role?: string;
-				/** @description Only rows whose numbered is this. */
-				numbered?: string;
-				/** @description Only rows whose included is this. */
-				included?: string;
-			};
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description A page of sections. */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['SectionPage'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	createSection: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
-				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': components['schemas']['SectionCreate'];
-			};
-		};
-		responses: {
-			/** @description The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key). */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Section'];
-				};
-			};
-			/** @description Made. */
-			201: {
-				headers: {
-					Location?: string;
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Section'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	getSection: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag you hold: answers 304 if the row is unchanged. */
-				'If-None-Match'?: components['parameters']['IfNoneMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				sectionId: components['parameters']['SectionId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description OK */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Section'];
-				};
-			};
-			/** @description Not modified since the ETag given in If-None-Match. */
-			304: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	deleteSection: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
-				'If-Match'?: components['parameters']['IfMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				sectionId: components['parameters']['SectionId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description Deleted. */
-			204: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	updateSection: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
-				'If-Match'?: components['parameters']['IfMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				sectionId: components['parameters']['SectionId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': components['schemas']['SectionPatch'];
-			};
-		};
-		responses: {
-			/** @description The row as it stands now. */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Section'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	listSpaces: {
-		parameters: {
-			query?: {
-				/** @description The ID of the last row of the page before; the next field of that page. */
-				after?: components['parameters']['ListAfter'];
-				/** @description How many rows, from 1 to 500. */
-				limit?: components['parameters']['ListLimit'];
-				/** @description true to list deleted rows too, which the trash still holds. */
-				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose kind is this. */
-				kind?: string;
-				/** @description Only rows whose project_id is this; empty for none. */
-				project_id?: string;
-				/** @description Only rows whose series_id is this; empty for none. */
-				series_id?: string;
-				/** @description Only rows whose moved_to_id is this; empty for none. */
-				moved_to_id?: string;
-			};
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description A page of spaces. */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['SpacePage'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	createSpace: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
-				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': components['schemas']['SpaceCreate'];
-			};
-		};
-		responses: {
-			/** @description The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key). */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Space'];
-				};
-			};
-			/** @description Made. */
-			201: {
-				headers: {
-					Location?: string;
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Space'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	getSpace: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag you hold: answers 304 if the row is unchanged. */
-				'If-None-Match'?: components['parameters']['IfNoneMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				spaceId: components['parameters']['SpaceId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description OK */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Space'];
-				};
-			};
-			/** @description Not modified since the ETag given in If-None-Match. */
-			304: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	deleteSpace: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
-				'If-Match'?: components['parameters']['IfMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				spaceId: components['parameters']['SpaceId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description Deleted. */
-			204: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	updateSpace: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
-				'If-Match'?: components['parameters']['IfMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				spaceId: components['parameters']['SpaceId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': components['schemas']['SpacePatch'];
-			};
-		};
-		responses: {
-			/** @description The row as it stands now. */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Space'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	listSpaceLinks: {
-		parameters: {
-			query?: {
-				/** @description The ID of the last row of the page before; the next field of that page. */
-				after?: components['parameters']['ListAfter'];
-				/** @description How many rows, from 1 to 500. */
-				limit?: components['parameters']['ListLimit'];
-				/** @description true to list deleted rows too, which the trash still holds. */
-				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose space_id is this. */
-				space_id?: string;
-				/** @description Only rows whose project_id is this; empty for none. */
-				project_id?: string;
-				/** @description Only rows whose series_id is this; empty for none. */
-				series_id?: string;
-			};
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description A page of space links. */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['SpaceLinkPage'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	createSpaceLink: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
-				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': components['schemas']['SpaceLinkCreate'];
-			};
-		};
-		responses: {
-			/** @description The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key). */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['SpaceLink'];
-				};
-			};
-			/** @description Made. */
-			201: {
-				headers: {
-					Location?: string;
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['SpaceLink'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	getSpaceLink: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag you hold: answers 304 if the row is unchanged. */
-				'If-None-Match'?: components['parameters']['IfNoneMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				spaceLinkId: components['parameters']['SpaceLinkId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description OK */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['SpaceLink'];
-				};
-			};
-			/** @description Not modified since the ETag given in If-None-Match. */
-			304: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	deleteSpaceLink: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
-				'If-Match'?: components['parameters']['IfMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				spaceLinkId: components['parameters']['SpaceLinkId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description Deleted. */
-			204: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
 	listPageTemplates: {
 		parameters: {
 			query?: {
@@ -10127,8 +8327,6 @@ export interface operations {
 				include_deleted?: components['parameters']['IncludeDeleted'];
 				/** @description Only rows whose color is this. */
 				color?: string;
-				/** @description Only rows whose recognized is this. */
-				recognized?: string;
 			};
 			header?: never;
 			path: {
@@ -10293,14 +8491,16 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose space_id is this. */
-				space_id?: string;
+				/** @description Only rows whose project_id is this; empty for none. */
+				project_id?: string;
+				/** @description Only rows whose unfiled_by is this; empty for none. */
+				unfiled_by?: string;
 				/** @description Only rows whose parent_id is this; empty for none. */
 				parent_id?: string;
+				/** @description Only rows whose created_by is this. */
+				created_by?: string;
 				/** @description Only rows whose template_id is this; empty for none. */
 				template_id?: string;
-				/** @description Only rows whose recognized is this; empty for none. */
-				recognized?: string;
 				/** @description Only rows whose picture_id is this; empty for none. */
 				picture_id?: string;
 				/** @description Only rows whose locked_by is this; empty for none. */
@@ -11625,8 +9825,6 @@ export interface operations {
 				folder_id?: string;
 				/** @description Only rows whose uploaded_by is this. */
 				uploaded_by?: string;
-				/** @description Only rows whose in_text is this. */
-				in_text?: string;
 				/** @description Only rows whose checked_out_by is this; empty for none. */
 				checked_out_by?: string;
 			};
@@ -12006,174 +10204,6 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listJots: {
-		parameters: {
-			query?: {
-				/** @description The ID of the last row of the page before; the next field of that page. */
-				after?: components['parameters']['ListAfter'];
-				/** @description How many rows, from 1 to 500. */
-				limit?: components['parameters']['ListLimit'];
-				/** @description true to list deleted rows too, which the trash still holds. */
-				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose project_id is this; empty for none. */
-				project_id?: string;
-				/** @description Only rows whose created_by is this. */
-				created_by?: string;
-			};
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description A page of jots. */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['JotPage'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	createJot: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
-				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': components['schemas']['JotCreate'];
-			};
-		};
-		responses: {
-			/** @description The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key). */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Jot'];
-				};
-			};
-			/** @description Made. */
-			201: {
-				headers: {
-					Location?: string;
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Jot'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	getJot: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag you hold: answers 304 if the row is unchanged. */
-				'If-None-Match'?: components['parameters']['IfNoneMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				jotId: components['parameters']['JotId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description OK */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Jot'];
-				};
-			};
-			/** @description Not modified since the ETag given in If-None-Match. */
-			304: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	deleteJot: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
-				'If-Match'?: components['parameters']['IfMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				jotId: components['parameters']['JotId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description Deleted. */
-			204: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	updateJot: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
-				'If-Match'?: components['parameters']['IfMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				jotId: components['parameters']['JotId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': components['schemas']['JotPatch'];
-			};
-		};
-		responses: {
-			/** @description The row as it stands now. */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Jot'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
 	listDictionaryWords: {
 		parameters: {
 			query?: {
@@ -12187,8 +10217,6 @@ export interface operations {
 				user_id?: string;
 				/** @description Only rows whose project_id is this; empty for none. */
 				project_id?: string;
-				/** @description Only rows whose series_id is this; empty for none. */
-				series_id?: string;
 				/** @description Only rows whose ignored is this. */
 				ignored?: string;
 			};
@@ -12341,134 +10369,6 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['DictionaryWord'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	listDrafts: {
-		parameters: {
-			query?: {
-				/** @description The ID of the last row of the page before; the next field of that page. */
-				after?: components['parameters']['ListAfter'];
-				/** @description How many rows, from 1 to 500. */
-				limit?: components['parameters']['ListLimit'];
-				/** @description true to list deleted rows too, which the trash still holds. */
-				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose project_id is this. */
-				project_id?: string;
-				/** @description Only rows whose created_by is this. */
-				created_by?: string;
-				/** @description Only rows whose automatic is this. */
-				automatic?: string;
-			};
-			header?: never;
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description A page of drafts. */
-			200: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['DraftPage'];
-				};
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	getDraft: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag you hold: answers 304 if the row is unchanged. */
-				'If-None-Match'?: components['parameters']['IfNoneMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				draftId: components['parameters']['DraftId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description OK */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Draft'];
-				};
-			};
-			/** @description Not modified since the ETag given in If-None-Match. */
-			304: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	deleteDraft: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
-				'If-Match'?: components['parameters']['IfMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				draftId: components['parameters']['DraftId'];
-			};
-			cookie?: never;
-		};
-		requestBody?: never;
-		responses: {
-			/** @description Deleted. */
-			204: {
-				headers: {
-					[name: string]: unknown;
-				};
-				content?: never;
-			};
-			default: components['responses']['Error'];
-		};
-	};
-	updateDraft: {
-		parameters: {
-			query?: never;
-			header?: {
-				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
-				'If-Match'?: components['parameters']['IfMatch'];
-			};
-			path: {
-				libraryId: components['parameters']['LibraryId'];
-				draftId: components['parameters']['DraftId'];
-			};
-			cookie?: never;
-		};
-		requestBody: {
-			content: {
-				'application/json': components['schemas']['DraftPatch'];
-			};
-		};
-		responses: {
-			/** @description The row as it stands now. */
-			200: {
-				headers: {
-					ETag?: string;
-					[name: string]: unknown;
-				};
-				content: {
-					'application/json': components['schemas']['Draft'];
 				};
 			};
 			default: components['responses']['Error'];

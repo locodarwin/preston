@@ -18,31 +18,22 @@ import (
 
 // Defines values for ActivityEventKind.
 const (
-	Changed     ActivityEventKind = "changed"
-	Created     ActivityEventKind = "created"
-	Deleted     ActivityEventKind = "deleted"
 	HandedOver  ActivityEventKind = "handed_over"
 	MadePrivate ActivityEventKind = "made_private"
 	MadeShared  ActivityEventKind = "made_shared"
-	Restored    ActivityEventKind = "restored"
+	Moved       ActivityEventKind = "moved"
 )
 
 // Valid indicates whether the value is a known member of the ActivityEventKind enum.
 func (e ActivityEventKind) Valid() bool {
 	switch e {
-	case Changed:
-		return true
-	case Created:
-		return true
-	case Deleted:
-		return true
 	case HandedOver:
 		return true
 	case MadePrivate:
 		return true
 	case MadeShared:
 		return true
-	case Restored:
+	case Moved:
 		return true
 	default:
 		return false
@@ -106,33 +97,6 @@ func (e BackupKind) Valid() bool {
 	case Premigrate:
 		return true
 	case Prerestore:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BookRole.
-const (
-	BookRoleCoAuthor  BookRole = "co_author"
-	BookRoleCommenter BookRole = "commenter"
-	BookRoleEditor    BookRole = "editor"
-	BookRoleOwner     BookRole = "owner"
-	BookRoleReader    BookRole = "reader"
-)
-
-// Valid indicates whether the value is a known member of the BookRole enum.
-func (e BookRole) Valid() bool {
-	switch e {
-	case BookRoleCoAuthor:
-		return true
-	case BookRoleCommenter:
-		return true
-	case BookRoleEditor:
-		return true
-	case BookRoleOwner:
-		return true
-	case BookRoleReader:
 		return true
 	default:
 		return false
@@ -736,24 +700,21 @@ func (e DrawingShapePatchStyleToSide) Valid() bool {
 	}
 }
 
-// Defines values for GivenBookRole.
+// Defines values for GivenProjectRole.
 const (
-	GivenBookRoleCoAuthor  GivenBookRole = "co_author"
-	GivenBookRoleCommenter GivenBookRole = "commenter"
-	GivenBookRoleEditor    GivenBookRole = "editor"
-	GivenBookRoleReader    GivenBookRole = "reader"
+	GivenProjectRoleCommenter GivenProjectRole = "commenter"
+	GivenProjectRoleEditor    GivenProjectRole = "editor"
+	GivenProjectRoleReader    GivenProjectRole = "reader"
 )
 
-// Valid indicates whether the value is a known member of the GivenBookRole enum.
-func (e GivenBookRole) Valid() bool {
+// Valid indicates whether the value is a known member of the GivenProjectRole enum.
+func (e GivenProjectRole) Valid() bool {
 	switch e {
-	case GivenBookRoleCoAuthor:
+	case GivenProjectRoleCommenter:
 		return true
-	case GivenBookRoleCommenter:
+	case GivenProjectRoleEditor:
 		return true
-	case GivenBookRoleEditor:
-		return true
-	case GivenBookRoleReader:
+	case GivenProjectRoleReader:
 		return true
 	default:
 		return false
@@ -780,18 +741,16 @@ func (e LibraryNotifications) Valid() bool {
 
 // Defines values for NotificationKind.
 const (
-	NotificationKindBookOwner      NotificationKind = "book_owner"
 	NotificationKindFileCheckout   NotificationKind = "file_checkout"
 	NotificationKindInviteAccepted NotificationKind = "invite_accepted"
 	NotificationKindMention        NotificationKind = "mention"
 	NotificationKindPageComment    NotificationKind = "page_comment"
+	NotificationKindProjectOwner   NotificationKind = "project_owner"
 )
 
 // Valid indicates whether the value is a known member of the NotificationKind enum.
 func (e NotificationKind) Valid() bool {
 	switch e {
-	case NotificationKindBookOwner:
-		return true
 	case NotificationKindFileCheckout:
 		return true
 	case NotificationKindInviteAccepted:
@@ -799,6 +758,8 @@ func (e NotificationKind) Valid() bool {
 	case NotificationKindMention:
 		return true
 	case NotificationKindPageComment:
+		return true
+	case NotificationKindProjectOwner:
 		return true
 	default:
 		return false
@@ -1552,84 +1513,6 @@ func (e ProjectColor) Valid() bool {
 	}
 }
 
-// Defines values for ProjectStatus.
-const (
-	ProjectStatusDrafting  ProjectStatus = "drafting"
-	ProjectStatusFinished  ProjectStatus = "finished"
-	ProjectStatusIdea      ProjectStatus = "idea"
-	ProjectStatusPlanning  ProjectStatus = "planning"
-	ProjectStatusPublished ProjectStatus = "published"
-	ProjectStatusRevising  ProjectStatus = "revising"
-)
-
-// Valid indicates whether the value is a known member of the ProjectStatus enum.
-func (e ProjectStatus) Valid() bool {
-	switch e {
-	case ProjectStatusDrafting:
-		return true
-	case ProjectStatusFinished:
-		return true
-	case ProjectStatusIdea:
-		return true
-	case ProjectStatusPlanning:
-		return true
-	case ProjectStatusPublished:
-		return true
-	case ProjectStatusRevising:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ProjectType.
-const (
-	ProjectTypeCollection ProjectType = "collection"
-	ProjectTypeComic      ProjectType = "comic"
-	ProjectTypeEssay      ProjectType = "essay"
-	ProjectTypeMemoir     ProjectType = "memoir"
-	ProjectTypeNonfiction ProjectType = "nonfiction"
-	ProjectTypeNovel      ProjectType = "novel"
-	ProjectTypeNovella    ProjectType = "novella"
-	ProjectTypeOther      ProjectType = "other"
-	ProjectTypePoetry     ProjectType = "poetry"
-	ProjectTypeScreenplay ProjectType = "screenplay"
-	ProjectTypeShortStory ProjectType = "short_story"
-	ProjectTypeStagePlay  ProjectType = "stage_play"
-)
-
-// Valid indicates whether the value is a known member of the ProjectType enum.
-func (e ProjectType) Valid() bool {
-	switch e {
-	case ProjectTypeCollection:
-		return true
-	case ProjectTypeComic:
-		return true
-	case ProjectTypeEssay:
-		return true
-	case ProjectTypeMemoir:
-		return true
-	case ProjectTypeNonfiction:
-		return true
-	case ProjectTypeNovel:
-		return true
-	case ProjectTypeNovella:
-		return true
-	case ProjectTypeOther:
-		return true
-	case ProjectTypePoetry:
-		return true
-	case ProjectTypeScreenplay:
-		return true
-	case ProjectTypeShortStory:
-		return true
-	case ProjectTypeStagePlay:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ProjectCreateColor.
 const (
 	ProjectCreateColorAmber  ProjectCreateColor = "amber"
@@ -1672,84 +1555,6 @@ func (e ProjectCreateColor) Valid() bool {
 	case ProjectCreateColorTeal:
 		return true
 	case ProjectCreateColorYellow:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ProjectCreateStatus.
-const (
-	ProjectCreateStatusDrafting  ProjectCreateStatus = "drafting"
-	ProjectCreateStatusFinished  ProjectCreateStatus = "finished"
-	ProjectCreateStatusIdea      ProjectCreateStatus = "idea"
-	ProjectCreateStatusPlanning  ProjectCreateStatus = "planning"
-	ProjectCreateStatusPublished ProjectCreateStatus = "published"
-	ProjectCreateStatusRevising  ProjectCreateStatus = "revising"
-)
-
-// Valid indicates whether the value is a known member of the ProjectCreateStatus enum.
-func (e ProjectCreateStatus) Valid() bool {
-	switch e {
-	case ProjectCreateStatusDrafting:
-		return true
-	case ProjectCreateStatusFinished:
-		return true
-	case ProjectCreateStatusIdea:
-		return true
-	case ProjectCreateStatusPlanning:
-		return true
-	case ProjectCreateStatusPublished:
-		return true
-	case ProjectCreateStatusRevising:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ProjectCreateType.
-const (
-	ProjectCreateTypeCollection ProjectCreateType = "collection"
-	ProjectCreateTypeComic      ProjectCreateType = "comic"
-	ProjectCreateTypeEssay      ProjectCreateType = "essay"
-	ProjectCreateTypeMemoir     ProjectCreateType = "memoir"
-	ProjectCreateTypeNonfiction ProjectCreateType = "nonfiction"
-	ProjectCreateTypeNovel      ProjectCreateType = "novel"
-	ProjectCreateTypeNovella    ProjectCreateType = "novella"
-	ProjectCreateTypeOther      ProjectCreateType = "other"
-	ProjectCreateTypePoetry     ProjectCreateType = "poetry"
-	ProjectCreateTypeScreenplay ProjectCreateType = "screenplay"
-	ProjectCreateTypeShortStory ProjectCreateType = "short_story"
-	ProjectCreateTypeStagePlay  ProjectCreateType = "stage_play"
-)
-
-// Valid indicates whether the value is a known member of the ProjectCreateType enum.
-func (e ProjectCreateType) Valid() bool {
-	switch e {
-	case ProjectCreateTypeCollection:
-		return true
-	case ProjectCreateTypeComic:
-		return true
-	case ProjectCreateTypeEssay:
-		return true
-	case ProjectCreateTypeMemoir:
-		return true
-	case ProjectCreateTypeNonfiction:
-		return true
-	case ProjectCreateTypeNovel:
-		return true
-	case ProjectCreateTypeNovella:
-		return true
-	case ProjectCreateTypeOther:
-		return true
-	case ProjectCreateTypePoetry:
-		return true
-	case ProjectCreateTypeScreenplay:
-		return true
-	case ProjectCreateTypeShortStory:
-		return true
-	case ProjectCreateTypeStagePlay:
 		return true
 	default:
 		return false
@@ -1804,78 +1609,24 @@ func (e ProjectPatchColor) Valid() bool {
 	}
 }
 
-// Defines values for ProjectPatchStatus.
+// Defines values for ProjectRole.
 const (
-	ProjectPatchStatusDrafting  ProjectPatchStatus = "drafting"
-	ProjectPatchStatusFinished  ProjectPatchStatus = "finished"
-	ProjectPatchStatusIdea      ProjectPatchStatus = "idea"
-	ProjectPatchStatusPlanning  ProjectPatchStatus = "planning"
-	ProjectPatchStatusPublished ProjectPatchStatus = "published"
-	ProjectPatchStatusRevising  ProjectPatchStatus = "revising"
+	ProjectRoleCommenter ProjectRole = "commenter"
+	ProjectRoleEditor    ProjectRole = "editor"
+	ProjectRoleOwner     ProjectRole = "owner"
+	ProjectRoleReader    ProjectRole = "reader"
 )
 
-// Valid indicates whether the value is a known member of the ProjectPatchStatus enum.
-func (e ProjectPatchStatus) Valid() bool {
+// Valid indicates whether the value is a known member of the ProjectRole enum.
+func (e ProjectRole) Valid() bool {
 	switch e {
-	case ProjectPatchStatusDrafting:
+	case ProjectRoleCommenter:
 		return true
-	case ProjectPatchStatusFinished:
+	case ProjectRoleEditor:
 		return true
-	case ProjectPatchStatusIdea:
+	case ProjectRoleOwner:
 		return true
-	case ProjectPatchStatusPlanning:
-		return true
-	case ProjectPatchStatusPublished:
-		return true
-	case ProjectPatchStatusRevising:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ProjectPatchType.
-const (
-	ProjectPatchTypeCollection ProjectPatchType = "collection"
-	ProjectPatchTypeComic      ProjectPatchType = "comic"
-	ProjectPatchTypeEssay      ProjectPatchType = "essay"
-	ProjectPatchTypeMemoir     ProjectPatchType = "memoir"
-	ProjectPatchTypeNonfiction ProjectPatchType = "nonfiction"
-	ProjectPatchTypeNovel      ProjectPatchType = "novel"
-	ProjectPatchTypeNovella    ProjectPatchType = "novella"
-	ProjectPatchTypeOther      ProjectPatchType = "other"
-	ProjectPatchTypePoetry     ProjectPatchType = "poetry"
-	ProjectPatchTypeScreenplay ProjectPatchType = "screenplay"
-	ProjectPatchTypeShortStory ProjectPatchType = "short_story"
-	ProjectPatchTypeStagePlay  ProjectPatchType = "stage_play"
-)
-
-// Valid indicates whether the value is a known member of the ProjectPatchType enum.
-func (e ProjectPatchType) Valid() bool {
-	switch e {
-	case ProjectPatchTypeCollection:
-		return true
-	case ProjectPatchTypeComic:
-		return true
-	case ProjectPatchTypeEssay:
-		return true
-	case ProjectPatchTypeMemoir:
-		return true
-	case ProjectPatchTypeNonfiction:
-		return true
-	case ProjectPatchTypeNovel:
-		return true
-	case ProjectPatchTypeNovella:
-		return true
-	case ProjectPatchTypeOther:
-		return true
-	case ProjectPatchTypePoetry:
-		return true
-	case ProjectPatchTypeScreenplay:
-		return true
-	case ProjectPatchTypeShortStory:
-		return true
-	case ProjectPatchTypeStagePlay:
+	case ProjectRoleReader:
 		return true
 	default:
 		return false
@@ -1963,267 +1714,6 @@ func (e SecondStepRuleWho) Valid() bool {
 	case SecondStepRuleWhoEveryone:
 		return true
 	case SecondStepRuleWhoNone:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SectionKind.
-const (
-	SectionKindChapter SectionKind = "chapter"
-	SectionKindMatter  SectionKind = "matter"
-	SectionKindPart    SectionKind = "part"
-	SectionKindScene   SectionKind = "scene"
-)
-
-// Valid indicates whether the value is a known member of the SectionKind enum.
-func (e SectionKind) Valid() bool {
-	switch e {
-	case SectionKindChapter:
-		return true
-	case SectionKindMatter:
-		return true
-	case SectionKindPart:
-		return true
-	case SectionKindScene:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SectionRole.
-const (
-	SectionRoleAboutAuthor     SectionRole = "about-author"
-	SectionRoleAcknowledgments SectionRole = "acknowledgments"
-	SectionRoleAfterword       SectionRole = "afterword"
-	SectionRoleAlsoBy          SectionRole = "also-by"
-	SectionRoleContents        SectionRole = "contents"
-	SectionRoleCopyright       SectionRole = "copyright"
-	SectionRoleDedication      SectionRole = "dedication"
-	SectionRoleEmpty           SectionRole = ""
-	SectionRoleEpigraph        SectionRole = "epigraph"
-	SectionRoleEpilogue        SectionRole = "epilogue"
-	SectionRoleForeword        SectionRole = "foreword"
-	SectionRoleInterlude       SectionRole = "interlude"
-	SectionRoleIntroduction    SectionRole = "introduction"
-	SectionRoleOther           SectionRole = "other"
-	SectionRolePreface         SectionRole = "preface"
-	SectionRolePrologue        SectionRole = "prologue"
-	SectionRoleTitlePage       SectionRole = "title-page"
-)
-
-// Valid indicates whether the value is a known member of the SectionRole enum.
-func (e SectionRole) Valid() bool {
-	switch e {
-	case SectionRoleAboutAuthor:
-		return true
-	case SectionRoleAcknowledgments:
-		return true
-	case SectionRoleAfterword:
-		return true
-	case SectionRoleAlsoBy:
-		return true
-	case SectionRoleContents:
-		return true
-	case SectionRoleCopyright:
-		return true
-	case SectionRoleDedication:
-		return true
-	case SectionRoleEmpty:
-		return true
-	case SectionRoleEpigraph:
-		return true
-	case SectionRoleEpilogue:
-		return true
-	case SectionRoleForeword:
-		return true
-	case SectionRoleInterlude:
-		return true
-	case SectionRoleIntroduction:
-		return true
-	case SectionRoleOther:
-		return true
-	case SectionRolePreface:
-		return true
-	case SectionRolePrologue:
-		return true
-	case SectionRoleTitlePage:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SectionCreateKind.
-const (
-	SectionCreateKindChapter SectionCreateKind = "chapter"
-	SectionCreateKindMatter  SectionCreateKind = "matter"
-	SectionCreateKindPart    SectionCreateKind = "part"
-	SectionCreateKindScene   SectionCreateKind = "scene"
-)
-
-// Valid indicates whether the value is a known member of the SectionCreateKind enum.
-func (e SectionCreateKind) Valid() bool {
-	switch e {
-	case SectionCreateKindChapter:
-		return true
-	case SectionCreateKindMatter:
-		return true
-	case SectionCreateKindPart:
-		return true
-	case SectionCreateKindScene:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SectionCreateRole.
-const (
-	SectionCreateRoleAboutAuthor     SectionCreateRole = "about-author"
-	SectionCreateRoleAcknowledgments SectionCreateRole = "acknowledgments"
-	SectionCreateRoleAfterword       SectionCreateRole = "afterword"
-	SectionCreateRoleAlsoBy          SectionCreateRole = "also-by"
-	SectionCreateRoleContents        SectionCreateRole = "contents"
-	SectionCreateRoleCopyright       SectionCreateRole = "copyright"
-	SectionCreateRoleDedication      SectionCreateRole = "dedication"
-	SectionCreateRoleEmpty           SectionCreateRole = ""
-	SectionCreateRoleEpigraph        SectionCreateRole = "epigraph"
-	SectionCreateRoleEpilogue        SectionCreateRole = "epilogue"
-	SectionCreateRoleForeword        SectionCreateRole = "foreword"
-	SectionCreateRoleInterlude       SectionCreateRole = "interlude"
-	SectionCreateRoleIntroduction    SectionCreateRole = "introduction"
-	SectionCreateRoleOther           SectionCreateRole = "other"
-	SectionCreateRolePreface         SectionCreateRole = "preface"
-	SectionCreateRolePrologue        SectionCreateRole = "prologue"
-	SectionCreateRoleTitlePage       SectionCreateRole = "title-page"
-)
-
-// Valid indicates whether the value is a known member of the SectionCreateRole enum.
-func (e SectionCreateRole) Valid() bool {
-	switch e {
-	case SectionCreateRoleAboutAuthor:
-		return true
-	case SectionCreateRoleAcknowledgments:
-		return true
-	case SectionCreateRoleAfterword:
-		return true
-	case SectionCreateRoleAlsoBy:
-		return true
-	case SectionCreateRoleContents:
-		return true
-	case SectionCreateRoleCopyright:
-		return true
-	case SectionCreateRoleDedication:
-		return true
-	case SectionCreateRoleEmpty:
-		return true
-	case SectionCreateRoleEpigraph:
-		return true
-	case SectionCreateRoleEpilogue:
-		return true
-	case SectionCreateRoleForeword:
-		return true
-	case SectionCreateRoleInterlude:
-		return true
-	case SectionCreateRoleIntroduction:
-		return true
-	case SectionCreateRoleOther:
-		return true
-	case SectionCreateRolePreface:
-		return true
-	case SectionCreateRolePrologue:
-		return true
-	case SectionCreateRoleTitlePage:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SectionPatchKind.
-const (
-	SectionPatchKindChapter SectionPatchKind = "chapter"
-	SectionPatchKindMatter  SectionPatchKind = "matter"
-	SectionPatchKindPart    SectionPatchKind = "part"
-	SectionPatchKindScene   SectionPatchKind = "scene"
-)
-
-// Valid indicates whether the value is a known member of the SectionPatchKind enum.
-func (e SectionPatchKind) Valid() bool {
-	switch e {
-	case SectionPatchKindChapter:
-		return true
-	case SectionPatchKindMatter:
-		return true
-	case SectionPatchKindPart:
-		return true
-	case SectionPatchKindScene:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SectionPatchRole.
-const (
-	SectionPatchRoleAboutAuthor     SectionPatchRole = "about-author"
-	SectionPatchRoleAcknowledgments SectionPatchRole = "acknowledgments"
-	SectionPatchRoleAfterword       SectionPatchRole = "afterword"
-	SectionPatchRoleAlsoBy          SectionPatchRole = "also-by"
-	SectionPatchRoleContents        SectionPatchRole = "contents"
-	SectionPatchRoleCopyright       SectionPatchRole = "copyright"
-	SectionPatchRoleDedication      SectionPatchRole = "dedication"
-	SectionPatchRoleEmpty           SectionPatchRole = ""
-	SectionPatchRoleEpigraph        SectionPatchRole = "epigraph"
-	SectionPatchRoleEpilogue        SectionPatchRole = "epilogue"
-	SectionPatchRoleForeword        SectionPatchRole = "foreword"
-	SectionPatchRoleInterlude       SectionPatchRole = "interlude"
-	SectionPatchRoleIntroduction    SectionPatchRole = "introduction"
-	SectionPatchRoleOther           SectionPatchRole = "other"
-	SectionPatchRolePreface         SectionPatchRole = "preface"
-	SectionPatchRolePrologue        SectionPatchRole = "prologue"
-	SectionPatchRoleTitlePage       SectionPatchRole = "title-page"
-)
-
-// Valid indicates whether the value is a known member of the SectionPatchRole enum.
-func (e SectionPatchRole) Valid() bool {
-	switch e {
-	case SectionPatchRoleAboutAuthor:
-		return true
-	case SectionPatchRoleAcknowledgments:
-		return true
-	case SectionPatchRoleAfterword:
-		return true
-	case SectionPatchRoleAlsoBy:
-		return true
-	case SectionPatchRoleContents:
-		return true
-	case SectionPatchRoleCopyright:
-		return true
-	case SectionPatchRoleDedication:
-		return true
-	case SectionPatchRoleEmpty:
-		return true
-	case SectionPatchRoleEpigraph:
-		return true
-	case SectionPatchRoleEpilogue:
-		return true
-	case SectionPatchRoleForeword:
-		return true
-	case SectionPatchRoleInterlude:
-		return true
-	case SectionPatchRoleIntroduction:
-		return true
-	case SectionPatchRoleOther:
-		return true
-	case SectionPatchRolePreface:
-		return true
-	case SectionPatchRolePrologue:
-		return true
-	case SectionPatchRoleTitlePage:
 		return true
 	default:
 		return false
@@ -2323,42 +1813,6 @@ func (e SecurityEventKind) Valid() bool {
 	}
 }
 
-// Defines values for SpaceKind.
-const (
-	SpaceKindBible SpaceKind = "bible"
-	SpaceKindNotes SpaceKind = "notes"
-)
-
-// Valid indicates whether the value is a known member of the SpaceKind enum.
-func (e SpaceKind) Valid() bool {
-	switch e {
-	case SpaceKindBible:
-		return true
-	case SpaceKindNotes:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SpaceCreateKind.
-const (
-	SpaceCreateKindBible SpaceCreateKind = "bible"
-	SpaceCreateKindNotes SpaceCreateKind = "notes"
-)
-
-// Valid indicates whether the value is a known member of the SpaceCreateKind enum.
-func (e SpaceCreateKind) Valid() bool {
-	switch e {
-	case SpaceCreateKindBible:
-		return true
-	case SpaceCreateKindNotes:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for SyncChangeEntity.
 const (
 	SyncChangeEntityDictionaryWord SyncChangeEntity = "dictionary_word"
@@ -2366,7 +1820,6 @@ const (
 	SyncChangeEntityFile           SyncChangeEntity = "file"
 	SyncChangeEntityFileVersion    SyncChangeEntity = "file_version"
 	SyncChangeEntityFolder         SyncChangeEntity = "folder"
-	SyncChangeEntityJot            SyncChangeEntity = "jot"
 	SyncChangeEntityLibraryTheme   SyncChangeEntity = "library_theme"
 	SyncChangeEntityPage           SyncChangeEntity = "page"
 	SyncChangeEntityPageAttachment SyncChangeEntity = "page_attachment"
@@ -2378,11 +1831,6 @@ const (
 	SyncChangeEntityPageThread     SyncChangeEntity = "page_thread"
 	SyncChangeEntityPageUpdate     SyncChangeEntity = "page_update"
 	SyncChangeEntityProject        SyncChangeEntity = "project"
-	SyncChangeEntitySection        SyncChangeEntity = "section"
-	SyncChangeEntitySectionUpdate  SyncChangeEntity = "section_update"
-	SyncChangeEntitySeries         SyncChangeEntity = "series"
-	SyncChangeEntitySpace          SyncChangeEntity = "space"
-	SyncChangeEntitySpaceLink      SyncChangeEntity = "space_link"
 )
 
 // Valid indicates whether the value is a known member of the SyncChangeEntity enum.
@@ -2397,8 +1845,6 @@ func (e SyncChangeEntity) Valid() bool {
 	case SyncChangeEntityFileVersion:
 		return true
 	case SyncChangeEntityFolder:
-		return true
-	case SyncChangeEntityJot:
 		return true
 	case SyncChangeEntityLibraryTheme:
 		return true
@@ -2421,16 +1867,6 @@ func (e SyncChangeEntity) Valid() bool {
 	case SyncChangeEntityPageUpdate:
 		return true
 	case SyncChangeEntityProject:
-		return true
-	case SyncChangeEntitySection:
-		return true
-	case SyncChangeEntitySectionUpdate:
-		return true
-	case SyncChangeEntitySeries:
-		return true
-	case SyncChangeEntitySpace:
-		return true
-	case SyncChangeEntitySpaceLink:
 		return true
 	default:
 		return false
@@ -2465,7 +1901,6 @@ const (
 	SyncRowEntityFile           SyncRowEntity = "file"
 	SyncRowEntityFileVersion    SyncRowEntity = "file_version"
 	SyncRowEntityFolder         SyncRowEntity = "folder"
-	SyncRowEntityJot            SyncRowEntity = "jot"
 	SyncRowEntityLibraryTheme   SyncRowEntity = "library_theme"
 	SyncRowEntityPage           SyncRowEntity = "page"
 	SyncRowEntityPageAttachment SyncRowEntity = "page_attachment"
@@ -2477,11 +1912,6 @@ const (
 	SyncRowEntityPageThread     SyncRowEntity = "page_thread"
 	SyncRowEntityPageUpdate     SyncRowEntity = "page_update"
 	SyncRowEntityProject        SyncRowEntity = "project"
-	SyncRowEntitySection        SyncRowEntity = "section"
-	SyncRowEntitySectionUpdate  SyncRowEntity = "section_update"
-	SyncRowEntitySeries         SyncRowEntity = "series"
-	SyncRowEntitySpace          SyncRowEntity = "space"
-	SyncRowEntitySpaceLink      SyncRowEntity = "space_link"
 )
 
 // Valid indicates whether the value is a known member of the SyncRowEntity enum.
@@ -2496,8 +1926,6 @@ func (e SyncRowEntity) Valid() bool {
 	case SyncRowEntityFileVersion:
 		return true
 	case SyncRowEntityFolder:
-		return true
-	case SyncRowEntityJot:
 		return true
 	case SyncRowEntityLibraryTheme:
 		return true
@@ -2520,16 +1948,6 @@ func (e SyncRowEntity) Valid() bool {
 	case SyncRowEntityPageUpdate:
 		return true
 	case SyncRowEntityProject:
-		return true
-	case SyncRowEntitySection:
-		return true
-	case SyncRowEntitySectionUpdate:
-		return true
-	case SyncRowEntitySeries:
-		return true
-	case SyncRowEntitySpace:
-		return true
-	case SyncRowEntitySpaceLink:
 		return true
 	default:
 		return false
@@ -2655,20 +2073,15 @@ func (e SetTimezoneJSONBodyDateOrder) Valid() bool {
 
 // ActivityEvent defines model for ActivityEvent.
 type ActivityEvent struct {
-	// ActorId Who made the change; empty for someone the viewer may not name (to a guest, another guest they share no project with), whose actorName is Someone.
+	// ActorId Who did it; empty for someone the viewer may not name (to a guest, another guest they share no project with), whose actorName is Someone.
 	ActorId   string    `json:"actorId"`
 	ActorName string    `json:"actorName"`
 	At        time.Time `json:"at"`
-	Entity    string    `json:"entity"`
-	EntityId  string    `json:"entityId"`
 
-	// Fields The fields the change set, with their new values; for handed_over, the IDs of whose the book was (from) and whose it is (to).
+	// Fields For handed_over, the IDs of whose the project was (from) and whose it is (to); empty for the rest.
 	Fields map[string]interface{} `json:"fields"`
 	Id     string                 `json:"id"`
 	Kind   ActivityEventKind      `json:"kind"`
-
-	// Via The API token it was made through.
-	Via *string `json:"via,omitempty"`
 }
 
 // ActivityEventKind defines model for ActivityEvent.Kind.
@@ -2847,26 +2260,6 @@ type BackupStatus struct {
 	Recent []Backup `json:"recent"`
 }
 
-// BookPerson defines model for BookPerson.
-type BookPerson struct {
-	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
-	Avatar *string `json:"avatar"`
-
-	// Email Only for whoever manages the book's people.
-	Email *string `json:"email,omitempty"`
-	Name  string  `json:"name"`
-
-	// Role What someone may do in a book. An owner and a co-author may change anything; an editor changes the words, comments, and reads the story compendium; a commenter reads the text and comments; a reader reads the text.
-	Role BookRole `json:"role"`
-
-	// ThroughLibrary True for someone there because of their role in the library, which is not the book's to change.
-	ThroughLibrary bool   `json:"throughLibrary"`
-	UserId         string `json:"userId"`
-}
-
-// BookRole What someone may do in a book. An owner and a co-author may change anything; an editor changes the words, comments, and reads the story compendium; a commenter reads the text and comments; a reader reads the text.
-type BookRole string
-
 // Ceremony defines model for Ceremony.
 type Ceremony struct {
 	CeremonyId string `json:"ceremonyId"`
@@ -2901,8 +2294,7 @@ type CustomTheme struct {
 		Hue    *float32                 `json:"hue,omitempty"`
 		Manual *CustomThemeAccentManual `json:"manual,omitempty"`
 	} `json:"accent,omitempty"`
-	Base    CustomThemeBase    `json:"base"`
-	Preston CustomThemePreston `json:"preston"`
+	Base CustomThemeBase `json:"base"`
 
 	// Dark Tokens set for the dark scheme, by name.
 	Dark *map[string]ThemeValue `json:"dark,omitempty"`
@@ -2914,7 +2306,8 @@ type CustomTheme struct {
 	Light *map[string]ThemeValue `json:"light,omitempty"`
 
 	// Name Control characters are removed and the ends trimmed.
-	Name string `json:"name"`
+	Name    string             `json:"name"`
+	Preston CustomThemePreston `json:"preston"`
 
 	// Target The contrast the app checks the theme against.
 	Target *CustomThemeTarget `json:"target,omitempty"`
@@ -2940,15 +2333,18 @@ type CustomThemeTarget string
 
 // DeletionPreview defines model for DeletionPreview.
 type DeletionPreview struct {
-	// PrivateBooks The caller's private books in libraries they share.
-	PrivateBooks []struct {
+	// PrivateProjects The caller's private projects in libraries they share.
+	PrivateProjects []struct {
 		LibraryId string `json:"libraryId"`
 		Name      string `json:"name"`
 
-		// PassesOn Whether a co-author who is a member of the library takes it over. If not, it is deleted with the account.
+		// PassesOn Whether an editor who is a member of the library takes it over. If not, it is deleted with the account.
 		PassesOn  bool   `json:"passesOn"`
 		ProjectId string `json:"projectId"`
-	} `json:"privateBooks"`
+	} `json:"privateProjects"`
+
+	// Unfiled How many pages are in the caller's Unfiled in libraries they share, which are deleted with the account.
+	Unfiled int64 `json:"unfiled"`
 }
 
 // DesktopCode defines model for DesktopCode.
@@ -2956,7 +2352,7 @@ type DesktopCode struct {
 	Code string `json:"code"`
 }
 
-// DictionaryWord A word the spell checker accepts: in your own list, which nobody else sees, in a project's, for whoever sees its compendium, or in a series', for the library's members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted. A project's words stay with it whatever series it is in.
+// DictionaryWord A word the spell checker accepts: in your own list, which nobody else sees; in a project's, for whoever is in it; or in the library's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted.
 type DictionaryWord struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at"`
@@ -2965,14 +2361,11 @@ type DictionaryWord struct {
 	// Ignored true for a word to pass over everywhere rather than one to learn: its plural and possessive are not accepted with it.
 	Ignored bool `json:"ignored"`
 
-	// ProjectId The project whose list it is in, or null. Set when the row is made; it never changes.
-	ProjectId *string `json:"project_id"`
-
-	// SeriesId The series whose list it is in, or null. Set when the row is made; it never changes.
-	SeriesId  *string    `json:"series_id"`
+	// ProjectId The project whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes.
+	ProjectId *string    `json:"project_id"`
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 
-	// UserId You, for a word in your own list, which nobody else sees; or null. It has exactly one of this, project_id and series_id. Set when the row is made; it never changes.
+	// UserId You, for a word in your own list, which nobody else sees; or null. With this and project_id both null the word is in the library's list, for its members. Set when the row is made; it never changes.
 	UserId *string `json:"user_id"`
 
 	// Word The word, exactly as it is accepted: Mara and mara are two words. Set when the row is made; it never changes.
@@ -2983,19 +2376,16 @@ type DictionaryWord struct {
 type DictionaryWordCreate struct {
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 
-	// Id Made from the library, the list (user_id, project_id or series_id) and the word; leave it out.
+	// Id Made from the library, the list (user_id, project_id, or neither for the library's own) and the word; leave it out.
 	Id *string `json:"id,omitempty"`
 
 	// Ignored true for a word to pass over everywhere rather than one to learn: its plural and possessive are not accepted with it.
 	Ignored *bool `json:"ignored,omitempty"`
 
-	// ProjectId The project whose list it is in, or null. Set when the row is made; it never changes.
+	// ProjectId The project whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes.
 	ProjectId *string `json:"project_id,omitempty"`
 
-	// SeriesId The series whose list it is in, or null. Set when the row is made; it never changes.
-	SeriesId *string `json:"series_id,omitempty"`
-
-	// UserId You, for a word in your own list, which nobody else sees; or null. It has exactly one of this, project_id and series_id. Set when the row is made; it never changes.
+	// UserId You, for a word in your own list, which nobody else sees; or null. With this and project_id both null the word is in the library's list, for its members. Set when the row is made; it never changes.
 	UserId *string `json:"user_id,omitempty"`
 
 	// Word The word, exactly as it is accepted: Mara and mara are two words. Set when the row is made; it never changes.
@@ -3016,106 +2406,6 @@ type DictionaryWordPatch struct {
 
 	// Ignored true for a word to pass over everywhere rather than one to learn: its plural and possessive are not accepted with it.
 	Ignored *bool `json:"ignored,omitempty"`
-}
-
-// Draft A named draft: a whole project's text as it was at one moment, which nothing changes from then on. Only its name, its note and whether it is in the trash can change. Editors and up see it; co-authors make, rename and restore drafts; the project's owner deletes them, and one stays in the trash for 30 days. Make one with POST /libraries/{libraryId}/projects/{projectId}/drafts, read what is in it with GET .../drafts/{draftId}/sections and .../texts, and make the project as it was in it with POST .../drafts/{draftId}/restore. A project holds 200 at most, those that a restore makes (automatic) not counted.
-type Draft struct {
-	// Automatic Whether the server made it, of the text as it was just before another draft was restored.
-	Automatic *bool `json:"automatic,omitempty"`
-
-	// Book What the title page said then. At most 10,000 bytes as compact JSON.
-	Book *struct {
-		Author   string `json:"author"`
-		Subtitle string `json:"subtitle"`
-		Title    string `json:"title"`
-	} `json:"book,omitempty"`
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-
-	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	CreatedBy string     `json:"created_by"`
-	DeletedAt *time.Time `json:"deleted_at"`
-	Id        *string    `json:"id,omitempty"`
-
-	// MadeAt When the text was as it is in the draft: when it was frozen, which on a device without a connection may be long before the draft came.
-	MadeAt *time.Time `json:"made_at,omitempty"`
-	Name   string     `json:"name"`
-	Note   string     `json:"note"`
-
-	// ProjectId The ID of a project in this library. Set when the row is made; it never changes.
-	ProjectId string `json:"project_id"`
-
-	// Sections How many sections it has.
-	Sections  *int64     `json:"sections,omitempty"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-
-	// Words The words in it, without front and back matter and what is left out of the finished work.
-	Words *int64 `json:"words,omitempty"`
-}
-
-// DraftBook What the title page said. Left out of a new draft, it is what the project says now.
-type DraftBook struct {
-	Author   string `json:"author"`
-	Subtitle string `json:"subtitle"`
-	Title    string `json:"title"`
-}
-
-// DraftPage defines model for DraftPage.
-type DraftPage struct {
-	Items []Draft `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// DraftPatch defines model for DraftPatch.
-type DraftPatch struct {
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-	Name      *string    `json:"name,omitempty"`
-	Note      *string    `json:"note,omitempty"`
-}
-
-// DraftRefused defines model for DraftRefused.
-type DraftRefused struct {
-	// Error texts_missing, or another code.
-	Error   string  `json:"error"`
-	Field   *string `json:"field,omitempty"`
-	Message string  `json:"message"`
-
-	// Missing With texts_missing, the hashes of the texts to send.
-	Missing *[]string `json:"missing,omitempty"`
-}
-
-// DraftSection defines model for DraftSection.
-type DraftSection struct {
-	// Hash The SHA-256 of its text as Markdown in UTF-8, in lower-case hex.
-	Hash string `json:"hash"`
-
-	// Id The section's own ID.
-	Id       string `json:"id"`
-	Included bool   `json:"included"`
-	Kind     string `json:"kind"`
-	Numbered bool   `json:"numbered"`
-
-	// ParentId The section of the draft it is in, or null at the top.
-	ParentId *string `json:"parent_id"`
-	Role     string  `json:"role"`
-	SortKey  string  `json:"sort_key"`
-	Synopsis string  `json:"synopsis"`
-	Title    string  `json:"title"`
-
-	// Trashed It was in the trash, not in the project: a draft that a restore made holds these too, where the restore brought them back. Restoring the draft puts them in the trash again. Left out when false.
-	Trashed *bool `json:"trashed,omitempty"`
-
-	// Words The words of its own text.
-	Words int64 `json:"words"`
-}
-
-// DraftText defines model for DraftText.
-type DraftText struct {
-	Hash string `json:"hash"`
-
-	// Text The text as Markdown.
-	Text string `json:"text"`
 }
 
 // DrawingShape A shape of a drawing: a box, ellipse, diamond, cylinder, text, sticky note, line, arrow, pen stroke or picture, with its place, words and look. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order. A drawing holds 2,000 shapes at most.
@@ -3361,7 +2651,7 @@ type Error struct {
 	Message string  `json:"message"`
 }
 
-// File A file in Files, for the co-authors of its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. Its bytes are its versions; the newest one not deleted is the one it shows. One shown as a picture in the text of a section (in_text, which the server sets) is seen by whoever reads the text. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in.
+// File A file in Files, for whoever is in its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. A project's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in.
 type File struct {
 	// CheckedOutAt When the file was checked out, or null while it is not. It goes with checked_out_by; a write that gives checked_out_by alone fills it in.
 	CheckedOutAt *time.Time `json:"checked_out_at"`
@@ -3374,10 +2664,7 @@ type File struct {
 	// FolderId The folder it is in, in the same project, or null for the top.
 	FolderId *string `json:"folder_id"`
 	Id       *string `json:"id,omitempty"`
-
-	// InText Whether it is a picture shown in the text of its project, which everyone who reads the text sees. The project's other files are for its owner and co-authors.
-	InText *bool  `json:"in_text,omitempty"`
-	Name   string `json:"name"`
+	Name     string  `json:"name"`
 
 	// ProjectId The project whose Files tab holds the file, or null for Library Files.
 	ProjectId *string    `json:"project_id"`
@@ -3472,7 +2759,7 @@ type FilesUsage struct {
 	Used int64 `json:"used"`
 }
 
-// Folder A folder in Files: with project_id, in that project's files (its Files tab), which are for its co-authors; without, in Library Files, which guests do not see. Deleting a folder does not delete what it holds: delete that too.
+// Folder A folder in Files: with project_id, in that project's files (its Files tab), for whoever is in the project; without, in Library Files, which guests do not see. A project's editors change them. Deleting a folder does not delete what it holds: delete that too.
 type Folder struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at"`
@@ -3536,12 +2823,12 @@ type FormerMember struct {
 	UserId  string `json:"userId"`
 }
 
-// GivenBookRole A role someone can be given in a book.
-type GivenBookRole string
+// GivenProjectRole A role someone can be given in a project.
+type GivenProjectRole string
 
 // HeldFile A file after its check-out changed, and the version it shows, its newest one not deleted.
 type HeldFile struct {
-	// File A file in Files, for the co-authors of its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. Its bytes are its versions; the newest one not deleted is the one it shows. One shown as a picture in the text of a section (in_text, which the server sets) is seen by whoever reads the text. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in.
+	// File A file in Files, for whoever is in its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. A project's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in.
 	File File `json:"file"`
 
 	// Version One upload of a file's bytes. Fetch them from /libraries/{libraryId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.
@@ -3556,93 +2843,36 @@ type Instance struct {
 
 // Invite defines model for Invite.
 type Invite struct {
-	// BookRole What someone may do in a book. An owner and a co-author may change anything; an editor changes the words, comments, and reads the story compendium; a commenter reads the text and comments; a reader reads the text.
-	BookRole  *BookRole `json:"bookRole,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	Email     string    `json:"email"`
 	ExpiresAt time.Time `json:"expiresAt"`
 	Id        string    `json:"id"`
 
-	// ProjectId The book it is to
+	// ProjectId The project it is to, if it is to one.
 	ProjectId *string `json:"projectId,omitempty"`
-	Role      Role    `json:"role"`
+
+	// ProjectRole What someone may do in a project. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another library, and decides who is in it.
+	ProjectRole *ProjectRole `json:"projectRole,omitempty"`
+	Role        Role         `json:"role"`
 }
 
 // InvitePreview defines model for InvitePreview.
 type InvitePreview struct {
-	// BookName The book it is to, if it is to one.
-	BookName *string `json:"bookName,omitempty"`
-
-	// BookRole What someone may do in a book. An owner and a co-author may change anything; an editor changes the words, comments, and reads the story compendium; a commenter reads the text and comments; a reader reads the text.
-	BookRole      *BookRole `json:"bookRole,omitempty"`
-	Email         string    `json:"email"`
-	InvitedByName string    `json:"invitedByName"`
+	Email         string `json:"email"`
+	InvitedByName string `json:"invitedByName"`
 
 	// LibraryId So the page can say when whoever is signed in is in the library already.
 	LibraryId string `json:"libraryId"`
 
-	// LibraryName Empty for an invitation to a book.
+	// LibraryName Empty for an invitation to a project.
 	LibraryName string `json:"libraryName"`
-	Role        Role   `json:"role"`
-}
 
-// Jot A quick note that nobody but whoever wrote it sees, owners and admins included.
-type Jot struct {
-	// Body The note, as Markdown.
-	Body      string     `json:"body"`
-	CreatedAt *time.Time `json:"created_at,omitempty"`
+	// ProjectName The project it is to, if it is to one.
+	ProjectName *string `json:"projectName,omitempty"`
 
-	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	CreatedBy string     `json:"created_by"`
-	DeletedAt *time.Time `json:"deleted_at"`
-	Id        *string    `json:"id,omitempty"`
-
-	// ProjectId The project it is about, or null. It is no less private for that.
-	ProjectId *string `json:"project_id"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey   string     `json:"sort_key"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-}
-
-// JotCreate defines model for JotCreate.
-type JotCreate struct {
-	// Body The note, as Markdown.
-	Body string `json:"body"`
-
-	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	CreatedBy *string    `json:"created_by,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
-	Id *string `json:"id,omitempty"`
-
-	// ProjectId The project it is about, or null. It is no less private for that.
-	ProjectId *string `json:"project_id,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-}
-
-// JotPage defines model for JotPage.
-type JotPage struct {
-	Items []Jot `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// JotPatch defines model for JotPatch.
-type JotPatch struct {
-	// Body The note, as Markdown.
-	Body      *string    `json:"body,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// ProjectId The project it is about, or null. It is no less private for that.
-	ProjectId *string `json:"project_id,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
+	// ProjectRole What someone may do in a project. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another library, and decides who is in it.
+	ProjectRole *ProjectRole `json:"projectRole,omitempty"`
+	Role        Role         `json:"role"`
 }
 
 // Library defines model for Library.
@@ -3796,45 +3026,6 @@ type NewApiToken struct {
 	Token  ApiToken `json:"token"`
 }
 
-// NewDraft defines model for NewDraft.
-type NewDraft struct {
-	// Book What the title page said. Left out of a new draft, it is what the project says now.
-	Book *DraftBook `json:"book,omitempty"`
-
-	// Id An ID of your own for the draft, such as a UUID; left out, the server draws one.
-	Id *string `json:"id,omitempty"`
-
-	// MadeAt When the text was frozen, for a draft made earlier on a device. Left out or in the future, it is now.
-	MadeAt *time.Time `json:"made_at,omitempty"`
-	Name   string     `json:"name"`
-	Note   *string    `json:"note,omitempty"`
-
-	// Sections The project's sections as they were when it was frozen. Left out, they are what the server has now.
-	Sections *[]NewDraftSection `json:"sections,omitempty"`
-
-	// User The ID of the person who froze it, when the sender knows it. If the session is someone else's by now, the answer is 409 with the code other_user.
-	User *string `json:"user,omitempty"`
-}
-
-// NewDraftSection defines model for NewDraftSection.
-type NewDraftSection struct {
-	// Hash The SHA-256 of its text as Markdown in UTF-8, in lower-case hex.
-	Hash string `json:"hash"`
-
-	// Id The section's own ID.
-	Id       string `json:"id"`
-	Included bool   `json:"included"`
-	Kind     string `json:"kind"`
-	Numbered bool   `json:"numbered"`
-
-	// ParentId The section of the draft it is in, or null at the top.
-	ParentId *string `json:"parent_id"`
-	Role     string  `json:"role"`
-	SortKey  string  `json:"sort_key"`
-	Synopsis string  `json:"synopsis"`
-	Title    string  `json:"title"`
-}
-
 // Notification defines model for Notification.
 type Notification struct {
 	// ActorAvatar The actor's picture's path, /api/v1/avatars/<key>, or null to show initials.
@@ -3984,16 +3175,19 @@ type OrgSignInSettings struct {
 // OrgSignInSettingsProvider defines model for OrgSignInSettings.Provider.
 type OrgSignInSettingsProvider string
 
-// Page A page of a compendium or of notes, in a space: whoever sees the space sees it. A page with a parent_id is under that page, in the same space; without one it is in the space's top list. Moving a page takes everything under it along. Deleting a page does not delete its subpages: delete them too.
+// Page A page: in a project, for whoever is in that project, or in your own Unfiled (project_id null), which nobody else sees. A page with a parent_id is under that page, in the same place; without one it is at the top. Moving a page takes everything under it and on it along, its history too, and changes who sees all of it. A page someone else has in their Unfiled is answered as one that does not exist. Deleting a page does not delete its subpages: delete them too.
 //
-// body is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). A link whose address in the app has ?section=<id> or ?page=<id> refers to that section or page; when it is renamed, links whose text was its old name take the new one. An image of a file attached to the page is ![name](/api/v1/libraries/<libraryId>/attachments/<attachmentId>/file).
+// body is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). A link whose address in the app has ?page=<id> refers to that page; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the page is ![name](/api/v1/libraries/<libraryId>/attachments/<attachmentId>/file).
 type Page struct {
-	// Aliases Other names for what the page is about, picked out in the text of the books as its title is. At most 50,000 bytes as compact JSON.
+	// Aliases Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
 	Aliases []string `json:"aliases"`
 
 	// Body The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
 	Body      string     `json:"body"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
+
+	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	CreatedBy string     `json:"created_by"`
 	DeletedAt *time.Time `json:"deleted_at"`
 	Id        *string    `json:"id,omitempty"`
 
@@ -4003,25 +3197,30 @@ type Page struct {
 	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).
 	LockedBy *string `json:"locked_by"`
 
-	// ParentId The page it is under, in the same space, or null at the top.
+	// Name What the page is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either.
+	Name *string `json:"name,omitempty"`
+
+	// ParentId The page it is under, in the same place, or null at the top. Pages go 64 deep at most.
 	ParentId *string `json:"parent_id"`
 
 	// PictureId Its picture, one of the page's own files, or null.
 	PictureId *string `json:"picture_id"`
 
-	// Recognized Whether its title and other names are picked out in the text of the books; null goes by its template, and is no for a page without one.
-	Recognized *bool `json:"recognized"`
+	// ProjectId The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves.
+	ProjectId *string `json:"project_id"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey string `json:"sort_key"`
 
-	// SpaceId The space it is in, whose project or series says who sees it. A page under another is always in that page's space: to move a page set parent_id, and for the top of a space set space_id with parent_id null. Everything under it goes along.
-	SpaceId string `json:"space_id"`
-
 	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the page.
-	TemplateId *string    `json:"template_id"`
-	Title      string     `json:"title"`
-	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
+	TemplateId *string `json:"template_id"`
+
+	// Title The title it was given, or empty. name says what it is called without one.
+	Title string `json:"title"`
+
+	// UnfiledBy Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out.
+	UnfiledBy *string    `json:"unfiled_by"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
 // PageAttachment A file on a page. Upload one with POST /libraries/{libraryId}/pages/{pageId}/attachments, and fetch its bytes from /libraries/{libraryId}/attachments/{attachmentId}/file.
@@ -4056,12 +3255,12 @@ type PageAttachmentPatch struct {
 	Filename  *string    `json:"filename,omitempty"`
 }
 
-// PageComment A comment in a thread on a page. Only its author changes it; the project's owner may delete it, or in a series the library's owners and admins.
+// PageComment A comment in a thread on a page. Only its author changes it; the project's owner may delete it.
 type PageComment struct {
 	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
 	AuthorId string `json:"author_id"`
 
-	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?section=<section ID> or ?page=<page ID> refers to that section or page. The app writes section or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written.
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written.
 	Body      string     `json:"body"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at"`
@@ -4081,7 +3280,7 @@ type PageCommentCreate struct {
 	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
 	AuthorId *string `json:"author_id,omitempty"`
 
-	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?section=<section ID> or ?page=<page ID> refers to that section or page. The app writes section or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written.
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written.
 	Body      string     `json:"body"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	EditedAt  *time.Time `json:"edited_at,omitempty"`
@@ -4106,7 +3305,7 @@ type PageCommentPage struct {
 
 // PageCommentPatch defines model for PageCommentPatch.
 type PageCommentPatch struct {
-	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?section=<section ID> or ?page=<page ID> refers to that section or page. The app writes section or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written.
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written.
 	Body      *string    `json:"body,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	EditedAt  *time.Time `json:"edited_at,omitempty"`
@@ -4114,11 +3313,14 @@ type PageCommentPatch struct {
 
 // PageCreate defines model for PageCreate.
 type PageCreate struct {
-	// Aliases Other names for what the page is about, picked out in the text of the books as its title is. At most 50,000 bytes as compact JSON.
+	// Aliases Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
 	Aliases *[]string `json:"aliases,omitempty"`
 
 	// Body The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
-	Body      *string    `json:"body,omitempty"`
+	Body *string `json:"body,omitempty"`
+
+	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	CreatedBy *string    `json:"created_by,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 
 	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
@@ -4130,24 +3332,26 @@ type PageCreate struct {
 	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).
 	LockedBy *string `json:"locked_by,omitempty"`
 
-	// ParentId The page it is under, in the same space, or null at the top.
+	// ParentId The page it is under, in the same place, or null at the top. Pages go 64 deep at most.
 	ParentId *string `json:"parent_id,omitempty"`
 
 	// PictureId Its picture, one of the page's own files, or null.
 	PictureId *string `json:"picture_id,omitempty"`
 
-	// Recognized Whether its title and other names are picked out in the text of the books; null goes by its template, and is no for a page without one.
-	Recognized *bool `json:"recognized,omitempty"`
+	// ProjectId The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves.
+	ProjectId *string `json:"project_id,omitempty"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
 
-	// SpaceId The space it is in, whose project or series says who sees it. A page under another is always in that page's space: to move a page set parent_id, and for the top of a space set space_id with parent_id null. Everything under it goes along.
-	SpaceId string `json:"space_id"`
-
 	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the page.
 	TemplateId *string `json:"template_id,omitempty"`
-	Title      *string `json:"title,omitempty"`
+
+	// Title The title it was given, or empty. name says what it is called without one.
+	Title *string `json:"title,omitempty"`
+
+	// UnfiledBy Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out.
+	UnfiledBy *string `json:"unfiled_by,omitempty"`
 }
 
 // PageDrawing A drawing in a page, which the page's body names with <!-- preston:drawing <id> --> and a picture of it. Its shapes are drawing_shape rows. A page holds 50 drawings at most.
@@ -4234,7 +3438,7 @@ type PageField struct {
 	SortKey   string     `json:"sort_key"`
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 
-	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as the story writes it, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
+	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
 	Value string `json:"value"`
 }
 
@@ -4263,7 +3467,7 @@ type PageFieldCreate struct {
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
 
-	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as the story writes it, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
+	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
 	Value *string `json:"value,omitempty"`
 }
 
@@ -4288,11 +3492,11 @@ type PageFieldPatch struct {
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
 
-	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as the story writes it, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
+	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
 	Value *string `json:"value,omitempty"`
 }
 
-// PageFile A file in Files that a page links to; the page shows the file's newest version. Its ID is made from the pair, so adding the same file again brings back the same row.
+// PageFile A file in Files that a page links to; the page shows the file's newest version, to those who see the file. The link goes along when the page moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row.
 type PageFile struct {
 	// AddedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
 	AddedBy   string     `json:"added_by"`
@@ -4332,6 +3536,18 @@ type PageFilePage struct {
 	Next *string `json:"next,omitempty"`
 }
 
+// PageMove defines model for PageMove.
+type PageMove struct {
+	// PageIds The pages to move, in the order they are to have there. They go after what is there already.
+	PageIds []string `json:"page_ids"`
+
+	// ParentId The page to move them under, which decides the place: with it, project_id may be left out, and is refused if it names another. Null or left out, the top.
+	ParentId *string `json:"parent_id,omitempty"`
+
+	// ProjectId The project to move them into. Null or left out, your own Unfiled.
+	ProjectId *string `json:"project_id,omitempty"`
+}
+
 // PagePage defines model for PagePage.
 type PagePage struct {
 	Items []Page `json:"items"`
@@ -4342,7 +3558,7 @@ type PagePage struct {
 
 // PagePatch defines model for PagePatch.
 type PagePatch struct {
-	// Aliases Other names for what the page is about, picked out in the text of the books as its title is. At most 50,000 bytes as compact JSON.
+	// Aliases Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
 	Aliases *[]string `json:"aliases,omitempty"`
 
 	// Body The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
@@ -4355,27 +3571,29 @@ type PagePatch struct {
 	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).
 	LockedBy *string `json:"locked_by,omitempty"`
 
-	// ParentId The page it is under, in the same space, or null at the top.
+	// ParentId The page it is under, in the same place, or null at the top. Pages go 64 deep at most.
 	ParentId *string `json:"parent_id,omitempty"`
 
 	// PictureId Its picture, one of the page's own files, or null.
 	PictureId *string `json:"picture_id,omitempty"`
 
-	// Recognized Whether its title and other names are picked out in the text of the books; null goes by its template, and is no for a page without one.
-	Recognized *bool `json:"recognized,omitempty"`
+	// ProjectId The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves.
+	ProjectId *string `json:"project_id,omitempty"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
 
-	// SpaceId The space it is in, whose project or series says who sees it. A page under another is always in that page's space: to move a page set parent_id, and for the top of a space set space_id with parent_id null. Everything under it goes along.
-	SpaceId *string `json:"space_id,omitempty"`
-
 	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the page.
 	TemplateId *string `json:"template_id,omitempty"`
-	Title      *string `json:"title,omitempty"`
+
+	// Title The title it was given, or empty. name says what it is called without one.
+	Title *string `json:"title,omitempty"`
+
+	// UnfiledBy Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out.
+	UnfiledBy *string `json:"unfiled_by,omitempty"`
 }
 
-// PageTemplate What a new page can start from, such as a character or a place: fields and text. A page keeps its own copy of both, so changing or deleting a template changes no page. Every library starts with six; a library holds 200 at most. For members; guests don't see them.
+// PageTemplate What a new page can start from, such as a meeting or a recipe: fields and text. A page keeps its own copy of both, so changing or deleting a template changes no page. Every library starts with five; a library holds 200 at most. For members; guests don't see them.
 type PageTemplate struct {
 	// Body The Markdown a page made from it starts with.
 	Body      string            `json:"body"`
@@ -4391,15 +3609,12 @@ type PageTemplate struct {
 		// Id The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another.
 		Id string `json:"id"`
 
-		// Kind What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+		// Kind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
 		Kind PageTemplateFieldsKind `json:"kind"`
 		Name string                 `json:"name"`
 	} `json:"fields"`
 	Id   *string `json:"id,omitempty"`
 	Name string  `json:"name"`
-
-	// Recognized Whether the names of its pages are picked out in the text of the books, for a page that does not say itself.
-	Recognized bool `json:"recognized"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey   string     `json:"sort_key"`
@@ -4409,7 +3624,7 @@ type PageTemplate struct {
 // PageTemplateColor defines model for PageTemplate.Color.
 type PageTemplateColor string
 
-// PageTemplateFieldsKind What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+// PageTemplateFieldsKind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
 type PageTemplateFieldsKind string
 
 // PageTemplateCreate defines model for PageTemplateCreate.
@@ -4427,7 +3642,7 @@ type PageTemplateCreate struct {
 		// Id The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another.
 		Id string `json:"id"`
 
-		// Kind What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+		// Kind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
 		Kind PageTemplateCreateFieldsKind `json:"kind"`
 		Name string                       `json:"name"`
 	} `json:"fields,omitempty"`
@@ -4436,9 +3651,6 @@ type PageTemplateCreate struct {
 	Id   *string `json:"id,omitempty"`
 	Name string  `json:"name"`
 
-	// Recognized Whether the names of its pages are picked out in the text of the books, for a page that does not say itself.
-	Recognized *bool `json:"recognized,omitempty"`
-
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
 }
@@ -4446,7 +3658,7 @@ type PageTemplateCreate struct {
 // PageTemplateCreateColor defines model for PageTemplateCreate.Color.
 type PageTemplateCreateColor string
 
-// PageTemplateCreateFieldsKind What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+// PageTemplateCreateFieldsKind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
 type PageTemplateCreateFieldsKind string
 
 // PageTemplatePage defines model for PageTemplatePage.
@@ -4472,14 +3684,11 @@ type PageTemplatePatch struct {
 		// Id The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another.
 		Id string `json:"id"`
 
-		// Kind What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+		// Kind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
 		Kind PageTemplatePatchFieldsKind `json:"kind"`
 		Name string                      `json:"name"`
 	} `json:"fields,omitempty"`
 	Name *string `json:"name,omitempty"`
-
-	// Recognized Whether the names of its pages are picked out in the text of the books, for a page that does not say itself.
-	Recognized *bool `json:"recognized,omitempty"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
@@ -4488,10 +3697,10 @@ type PageTemplatePatch struct {
 // PageTemplatePatchColor defines model for PageTemplatePatch.Color.
 type PageTemplatePatchColor string
 
-// PageTemplatePatchFieldsKind What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+// PageTemplatePatchFieldsKind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
 type PageTemplatePatchFieldsKind string
 
-// PageThread Comments pinned to some words of a page. Anyone who can read the page can comment and can resolve or reopen a thread. Only the project's owner can delete one that holds other people's comments, or in a series the library's owners and admins.
+// PageThread Comments pinned to some words of a page, or to the whole page. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the project's owner can delete one that holds other people's comments.
 type PageThread struct {
 	// Anchor Where the thread is pinned: positions in the page's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes.
 	Anchor    string     `json:"anchor"`
@@ -4593,7 +3802,7 @@ type Preferences struct {
 	HideRead bool              `json:"hideRead"`
 	Scheme   PreferencesScheme `json:"scheme"`
 
-	// Shortcuts The keys the person changed, by command id ("quick-add": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i".
+	// Shortcuts The keys the person changed, by command id ("quick-note": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i".
 	Shortcuts map[string][]string `json:"shortcuts"`
 
 	// SingleKeyShortcuts Whether shortcuts of one key without a modifier work.
@@ -4651,7 +3860,7 @@ type PreferencesPatch struct {
 	HideRead *bool                   `json:"hideRead,omitempty"`
 	Scheme   *PreferencesPatchScheme `json:"scheme,omitempty"`
 
-	// Shortcuts The keys the person changed, by command id ("quick-add": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i".
+	// Shortcuts The keys the person changed, by command id ("quick-note": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i".
 	Shortcuts *map[string][]string `json:"shortcuts,omitempty"`
 
 	// SingleKeyShortcuts Whether shortcuts of one key without a modifier work.
@@ -4689,37 +3898,32 @@ type PreferencesPatchTheme string
 // PreferencesPatchWeekStart The first day of the week; auto follows the device's region.
 type PreferencesPatchWeekStart string
 
-// PrivateBookLoser defines model for PrivateBookLoser.
-type PrivateBookLoser struct {
+// PrivateProjectLoser defines model for PrivateProjectLoser.
+type PrivateProjectLoser struct {
 	UserId string `json:"userId"`
 
-	// Worked Whether they wrote or did anything in the book, to start them off as kept.
+	// Worked Whether they wrote or did anything in the project, to start them off as kept.
 	Worked bool `json:"worked"`
 }
 
-// PrivateBooksUse defines model for PrivateBooksUse.
-type PrivateBooksUse struct {
-	Books int64 `json:"books"`
-	Bytes int64 `json:"bytes"`
+// PrivateProjectsUse defines model for PrivateProjectsUse.
+type PrivateProjectsUse struct {
+	Bytes    int64 `json:"bytes"`
+	Projects int64 `json:"projects"`
 }
 
-// Project A project: one piece of work, such as a novel or an essay, whose text is its sections. Whoever makes one owns it (owner_id); its owner and private change with PUT .../projects/{projectId}/owner and .../private. In a project that is not private the library's members are co-authors, and its owners and admins can do what the project's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: co_author, editor, commenter or reader (GET .../projects/{projectId}/people). A row the caller's role does not show them is answered as one that does not exist.
+// Project A project: what pages and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../projects/{projectId}/owner and .../private. In a project that is not private the library's members are editors, and its owners and admins can do what the project's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../projects/{projectId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist.
 type Project struct {
-	ArchivedAt *time.Time `json:"archived_at"`
-
-	// AuthorName The author as printed, a pen name if there is one.
-	AuthorName  string       `json:"author_name"`
+	ArchivedAt  *time.Time   `json:"archived_at"`
 	Color       ProjectColor `json:"color"`
 	CreatedAt   *time.Time   `json:"created_at,omitempty"`
 	DeletedAt   *time.Time   `json:"deleted_at"`
 	Description string       `json:"description"`
 	Id          *string      `json:"id,omitempty"`
 
-	// Language The language it is written in, as a BCP 47 tag such as en-US, or empty.
+	// Language The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
 	Language string `json:"language"`
-
-	// Name The working title.
-	Name string `json:"name"`
+	Name     string `json:"name"`
 
 	// OwnerId Whose it is: whoever made it, until they hand it to someone else (PUT /libraries/{libraryId}/projects/{projectId}/owner). In a project that is not private, the library's owners and admins can do what its owner can.
 	OwnerId *string `json:"owner_id,omitempty"`
@@ -4727,39 +3931,17 @@ type Project struct {
 	// Private Whether it is hidden from everyone in the library who is not in it themselves.
 	Private *bool `json:"private,omitempty"`
 
-	// SeriesId The series it is part of, or null. A series in the trash can't be given.
-	SeriesId *string `json:"series_id"`
-
-	// SeriesNumber Its place in the series, as text, such as 2 or 2.5.
-	SeriesNumber string `json:"series_number"`
-
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey string `json:"sort_key"`
-
-	// Status How far along it is.
-	Status   ProjectStatus `json:"status"`
-	Subtitle string        `json:"subtitle"`
-
-	// Type What kind of work it is.
-	Type      ProjectType `json:"type"`
-	UpdatedAt *time.Time  `json:"updated_at,omitempty"`
+	SortKey   string     `json:"sort_key"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
 // ProjectColor defines model for Project.Color.
 type ProjectColor string
 
-// ProjectStatus How far along it is.
-type ProjectStatus string
-
-// ProjectType What kind of work it is.
-type ProjectType string
-
 // ProjectCreate defines model for ProjectCreate.
 type ProjectCreate struct {
-	ArchivedAt *time.Time `json:"archived_at,omitempty"`
-
-	// AuthorName The author as printed, a pen name if there is one.
-	AuthorName  *string             `json:"author_name,omitempty"`
+	ArchivedAt  *time.Time          `json:"archived_at,omitempty"`
 	Color       *ProjectCreateColor `json:"color,omitempty"`
 	DeletedAt   *time.Time          `json:"deleted_at,omitempty"`
 	Description *string             `json:"description,omitempty"`
@@ -4767,37 +3949,16 @@ type ProjectCreate struct {
 	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
 	Id *string `json:"id,omitempty"`
 
-	// Language The language it is written in, as a BCP 47 tag such as en-US, or empty.
+	// Language The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
 	Language *string `json:"language,omitempty"`
-
-	// Name The working title.
-	Name string `json:"name"`
-
-	// SeriesId The series it is part of, or null. A series in the trash can't be given.
-	SeriesId *string `json:"series_id,omitempty"`
-
-	// SeriesNumber Its place in the series, as text, such as 2 or 2.5.
-	SeriesNumber *string `json:"series_number,omitempty"`
+	Name     string  `json:"name"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
-
-	// Status How far along it is.
-	Status   *ProjectCreateStatus `json:"status,omitempty"`
-	Subtitle *string              `json:"subtitle,omitempty"`
-
-	// Type What kind of work it is.
-	Type ProjectCreateType `json:"type"`
 }
 
 // ProjectCreateColor defines model for ProjectCreate.Color.
 type ProjectCreateColor string
-
-// ProjectCreateStatus How far along it is.
-type ProjectCreateStatus string
-
-// ProjectCreateType What kind of work it is.
-type ProjectCreateType string
 
 // ProjectGuest defines model for ProjectGuest.
 type ProjectGuest struct {
@@ -4820,45 +3981,41 @@ type ProjectPage struct {
 
 // ProjectPatch defines model for ProjectPatch.
 type ProjectPatch struct {
-	ArchivedAt *time.Time `json:"archived_at,omitempty"`
-
-	// AuthorName The author as printed, a pen name if there is one.
-	AuthorName  *string            `json:"author_name,omitempty"`
+	ArchivedAt  *time.Time         `json:"archived_at,omitempty"`
 	Color       *ProjectPatchColor `json:"color,omitempty"`
 	DeletedAt   *time.Time         `json:"deleted_at,omitempty"`
 	Description *string            `json:"description,omitempty"`
 
-	// Language The language it is written in, as a BCP 47 tag such as en-US, or empty.
+	// Language The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
 	Language *string `json:"language,omitempty"`
-
-	// Name The working title.
-	Name *string `json:"name,omitempty"`
-
-	// SeriesId The series it is part of, or null. A series in the trash can't be given.
-	SeriesId *string `json:"series_id,omitempty"`
-
-	// SeriesNumber Its place in the series, as text, such as 2 or 2.5.
-	SeriesNumber *string `json:"series_number,omitempty"`
+	Name     *string `json:"name,omitempty"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
-
-	// Status How far along it is.
-	Status   *ProjectPatchStatus `json:"status,omitempty"`
-	Subtitle *string             `json:"subtitle,omitempty"`
-
-	// Type What kind of work it is.
-	Type *ProjectPatchType `json:"type,omitempty"`
 }
 
 // ProjectPatchColor defines model for ProjectPatch.Color.
 type ProjectPatchColor string
 
-// ProjectPatchStatus How far along it is.
-type ProjectPatchStatus string
+// ProjectPerson defines model for ProjectPerson.
+type ProjectPerson struct {
+	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
+	Avatar *string `json:"avatar"`
 
-// ProjectPatchType What kind of work it is.
-type ProjectPatchType string
+	// Email Only for whoever manages the project's people.
+	Email *string `json:"email,omitempty"`
+	Name  string  `json:"name"`
+
+	// Role What someone may do in a project. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another library, and decides who is in it.
+	Role ProjectRole `json:"role"`
+
+	// ThroughLibrary True for someone there because of their role in the library, which is not the project's to change.
+	ThroughLibrary bool   `json:"throughLibrary"`
+	UserId         string `json:"userId"`
+}
+
+// ProjectRole What someone may do in a project. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another library, and decides who is in it.
+type ProjectRole string
 
 // RecoveryCodes defines model for RecoveryCodes.
 type RecoveryCodes struct {
@@ -4925,127 +4082,6 @@ type SecondStepStatus struct {
 	Steps    []SecondStep `json:"steps"`
 }
 
-// Section A section of a project: a part, a chapter, a scene, or a piece of front or back matter. Sections make one tree in each project, six deep at most, in sort_key order under each parent_id. Deleting a section does not delete the sections in it: delete them too.
-//
-// body is Markdown, written as the editor writes it; a write replaces it whole and is kept as a version of its own in the section's history (GET .../sections/{sectionId}/versions). A link whose address in the app has ?section=<id> or ?page=<id> refers to that section or page; when it is renamed, links whose text was its old name take the new one.
-type Section struct {
-	// Body The section's text as Markdown. The text itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
-	Body      string     `json:"body"`
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at"`
-	Id        *string    `json:"id,omitempty"`
-
-	// Included Whether it goes into the finished work.
-	Included bool `json:"included"`
-
-	// Kind What it is: a part, a chapter, a scene, or matter (front or back matter).
-	Kind SectionKind `json:"kind"`
-
-	// Numbered Whether a chapter or part takes a number in the book.
-	Numbered bool `json:"numbered"`
-
-	// ParentId The section it is in, in the same project, or null at the top. Sections go six deep at most, the top one counted.
-	ParentId *string `json:"parent_id"`
-
-	// ProjectId The ID of a project in this library. Set when the row is made; it never changes.
-	ProjectId string `json:"project_id"`
-
-	// Role What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section.
-	Role SectionRole `json:"role"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey   string     `json:"sort_key"`
-	Synopsis  string     `json:"synopsis"`
-	Title     string     `json:"title"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-}
-
-// SectionKind What it is: a part, a chapter, a scene, or matter (front or back matter).
-type SectionKind string
-
-// SectionRole What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section.
-type SectionRole string
-
-// SectionCreate defines model for SectionCreate.
-type SectionCreate struct {
-	// Body The section's text as Markdown. The text itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
-	Body      *string    `json:"body,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
-	Id *string `json:"id,omitempty"`
-
-	// Included Whether it goes into the finished work.
-	Included *bool `json:"included,omitempty"`
-
-	// Kind What it is: a part, a chapter, a scene, or matter (front or back matter).
-	Kind SectionCreateKind `json:"kind"`
-
-	// Numbered Whether a chapter or part takes a number in the book.
-	Numbered *bool `json:"numbered,omitempty"`
-
-	// ParentId The section it is in, in the same project, or null at the top. Sections go six deep at most, the top one counted.
-	ParentId *string `json:"parent_id,omitempty"`
-
-	// ProjectId The ID of a project in this library. Set when the row is made; it never changes.
-	ProjectId string `json:"project_id"`
-
-	// Role What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section.
-	Role *SectionCreateRole `json:"role,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey  *string `json:"sort_key,omitempty"`
-	Synopsis *string `json:"synopsis,omitempty"`
-	Title    *string `json:"title,omitempty"`
-}
-
-// SectionCreateKind What it is: a part, a chapter, a scene, or matter (front or back matter).
-type SectionCreateKind string
-
-// SectionCreateRole What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section.
-type SectionCreateRole string
-
-// SectionPage defines model for SectionPage.
-type SectionPage struct {
-	Items []Section `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// SectionPatch defines model for SectionPatch.
-type SectionPatch struct {
-	// Body The section's text as Markdown. The text itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
-	Body      *string    `json:"body,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// Included Whether it goes into the finished work.
-	Included *bool `json:"included,omitempty"`
-
-	// Kind What it is: a part, a chapter, a scene, or matter (front or back matter).
-	Kind *SectionPatchKind `json:"kind,omitempty"`
-
-	// Numbered Whether a chapter or part takes a number in the book.
-	Numbered *bool `json:"numbered,omitempty"`
-
-	// ParentId The section it is in, in the same project, or null at the top. Sections go six deep at most, the top one counted.
-	ParentId *string `json:"parent_id,omitempty"`
-
-	// Role What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section.
-	Role *SectionPatchRole `json:"role,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey  *string `json:"sort_key,omitempty"`
-	Synopsis *string `json:"synopsis,omitempty"`
-	Title    *string `json:"title,omitempty"`
-}
-
-// SectionPatchKind What it is: a part, a chapter, a scene, or matter (front or back matter).
-type SectionPatchKind string
-
-// SectionPatchRole What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section.
-type SectionPatchRole string
-
 // SecurityEvent defines model for SecurityEvent.
 type SecurityEvent struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -5079,50 +4115,6 @@ type SecurityEventPage struct {
 	More bool `json:"more"`
 }
 
-// Series A series: projects that belong together. A project names its series in series_id. Guests don't see series. Deleting one leaves its projects where they are.
-type Series struct {
-	CreatedAt   *time.Time `json:"created_at,omitempty"`
-	DeletedAt   *time.Time `json:"deleted_at"`
-	Description string     `json:"description"`
-	Id          *string    `json:"id,omitempty"`
-	Name        string     `json:"name"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey   string     `json:"sort_key"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-}
-
-// SeriesCreate defines model for SeriesCreate.
-type SeriesCreate struct {
-	DeletedAt   *time.Time `json:"deleted_at,omitempty"`
-	Description *string    `json:"description,omitempty"`
-
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
-	Id   *string `json:"id,omitempty"`
-	Name string  `json:"name"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-}
-
-// SeriesPage defines model for SeriesPage.
-type SeriesPage struct {
-	Items []Series `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// SeriesPatch defines model for SeriesPatch.
-type SeriesPatch struct {
-	DeletedAt   *time.Time `json:"deleted_at,omitempty"`
-	Description *string    `json:"description,omitempty"`
-	Name        *string    `json:"name,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-}
-
 // Session defines model for Session.
 type Session struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -5144,129 +4136,17 @@ type SetupRequest struct {
 	Token string `json:"token"`
 }
 
-// Space A tree of pages: the compendium or the notes of a project or a series. Each has one of each kind at most; its ID is made from the owner's ID and the kind, so making one that is there answers with it. A project's compendium is for its co-authors and editors, who may comment on it, and its notes are for its co-authors; those of a series are for the library's members. A deleted space's pages come back with it.
-//
-// A project compendium becomes the series' when its project joins a series: make the series' space, if it has none, and set moved_to_id on the project's to it. Every page moves, beside any the series has already.
-type Space struct {
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at"`
-	Id        *string    `json:"id,omitempty"`
-
-	// Kind What its pages are: a compendium, the project's or the series' (bible), or notes. Set when the row is made; it never changes.
-	Kind SpaceKind `json:"kind"`
-
-	// MovedToId The series' compendium that this project compendium became, or for notes the series' notes; null otherwise. Set it, while the project is in that series, to move every page there with what is under it, its comments, files and versions; what is still sent for this space then goes there too. The pages stay with the series if the project leaves it: this is null again, and the project gets a space link to that compendium.
-	MovedToId *string `json:"moved_to_id"`
-
-	// Name A name of its own, or empty to go by its kind.
-	Name string `json:"name"`
-
-	// ProjectId The project it is for. It has this or series_id. Set when the row is made; it never changes.
-	ProjectId *string `json:"project_id"`
-
-	// SeriesId The series it is for; guests never see its pages. It has this or project_id. Set when the row is made; it never changes.
-	SeriesId  *string    `json:"series_id"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-}
-
-// SpaceKind What its pages are: a compendium, the project's or the series' (bible), or notes. Set when the row is made; it never changes.
-type SpaceKind string
-
-// SpaceCreate defines model for SpaceCreate.
-type SpaceCreate struct {
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// Id Made from project_id or series_id, and kind; leave it out.
-	Id *string `json:"id,omitempty"`
-
-	// Kind What its pages are: a compendium, the project's or the series' (bible), or notes. Set when the row is made; it never changes.
-	Kind SpaceCreateKind `json:"kind"`
-
-	// MovedToId The series' compendium that this project compendium became, or for notes the series' notes; null otherwise. Set it, while the project is in that series, to move every page there with what is under it, its comments, files and versions; what is still sent for this space then goes there too. The pages stay with the series if the project leaves it: this is null again, and the project gets a space link to that compendium.
-	MovedToId *string `json:"moved_to_id,omitempty"`
-
-	// Name A name of its own, or empty to go by its kind.
-	Name *string `json:"name,omitempty"`
-
-	// ProjectId The project it is for. It has this or series_id. Set when the row is made; it never changes.
-	ProjectId *string `json:"project_id,omitempty"`
-
-	// SeriesId The series it is for; guests never see its pages. It has this or project_id. Set when the row is made; it never changes.
-	SeriesId *string `json:"series_id,omitempty"`
-}
-
-// SpaceCreateKind What its pages are: a compendium, the project's or the series' (bible), or notes. Set when the row is made; it never changes.
-type SpaceCreateKind string
-
-// SpaceLink Another project or series that uses a compendium as well as whose it is, but never that of a private project. The app shows the compendium there too; it lets nobody see a page they could not see before, and guests don't see these. Its ID is made from the compendium and who uses it.
-type SpaceLink struct {
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at"`
-	Id        *string    `json:"id,omitempty"`
-
-	// ProjectId The project that uses it. It has this or series_id. Set when the row is made; it never changes.
-	ProjectId *string `json:"project_id"`
-
-	// SeriesId The series that uses it. It has this or project_id. Set when the row is made; it never changes.
-	SeriesId *string `json:"series_id"`
-
-	// SpaceId The compendium that is used. Set when the row is made; it never changes.
-	SpaceId   string     `json:"space_id"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-}
-
-// SpaceLinkCreate defines model for SpaceLinkCreate.
-type SpaceLinkCreate struct {
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// Id Made from space_id, and project_id or series_id; leave it out.
-	Id *string `json:"id,omitempty"`
-
-	// ProjectId The project that uses it. It has this or series_id. Set when the row is made; it never changes.
-	ProjectId *string `json:"project_id,omitempty"`
-
-	// SeriesId The series that uses it. It has this or project_id. Set when the row is made; it never changes.
-	SeriesId *string `json:"series_id,omitempty"`
-
-	// SpaceId The compendium that is used. Set when the row is made; it never changes.
-	SpaceId string `json:"space_id"`
-}
-
-// SpaceLinkPage defines model for SpaceLinkPage.
-type SpaceLinkPage struct {
-	Items []SpaceLink `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// SpacePage defines model for SpacePage.
-type SpacePage struct {
-	Items []Space `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// SpacePatch defines model for SpacePatch.
-type SpacePatch struct {
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// MovedToId The series' compendium that this project compendium became, or for notes the series' notes; null otherwise. Set it, while the project is in that series, to move every page there with what is under it, its comments, files and versions; what is still sent for this space then goes there too. The pages stay with the series if the project leaves it: this is null again, and the project gets a space link to that compendium.
-	MovedToId *string `json:"moved_to_id,omitempty"`
-
-	// Name A name of its own, or empty to go by its kind.
-	Name *string `json:"name,omitempty"`
-}
-
 // SyncChange defines model for SyncChange.
 type SyncChange struct {
 	// Clocks The HLC that last set each field.
 	Clocks map[string]string      `json:"clocks"`
 	Entity SyncChangeEntity       `json:"entity"`
 	Fields map[string]interface{} `json:"fields"`
-	Id     string                 `json:"id"`
-	Seq    int64                  `json:"seq"`
+
+	// Gone True for a page the caller does not see any more, because it was moved out of their sight; fields and clocks are empty. The device lets go of the page and of every row with its page_id, and keeps what was typed on it and not sent as recovered text. A page that comes into sight comes as ordinary changes, the page first and then every row on it, whatever the device had of it before.
+	Gone *bool  `json:"gone,omitempty"`
+	Id   string `json:"id"`
+	Seq  int64  `json:"seq"`
 
 	// TrashedAt In the trash's list only, when the server took the last change to it (its deletion, as a rule), by its own clock. The trash keeps it 30 days from then.
 	TrashedAt *time.Time `json:"trashedAt,omitempty"`
@@ -5294,13 +4174,13 @@ type SyncOp struct {
 	Id   string `json:"id"`
 	OpId string `json:"opId"`
 
-	// Restore True for a row of a document (section_update, page_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written.
+	// Restore True for a row of a document (page_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written.
 	Restore *bool `json:"restore,omitempty"`
 }
 
 // SyncResult defines model for SyncResult.
 type SyncResult struct {
-	// Code Tells some rejections apart. page_locked is a change to a locked page; doc_full is a row of a document (a section or a page) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows.
+	// Code Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; page_locked is a change to a locked page; doc_full is a row of a document (a page) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows.
 	Code    *string          `json:"code,omitempty"`
 	Message *string          `json:"message,omitempty"`
 	OpId    string           `json:"opId"`
@@ -5328,13 +4208,13 @@ type SyncRowEntity string
 
 // SyncSnapshot defines model for SyncSnapshot.
 type SyncSnapshot struct {
-	// Books The role the caller was given in each project they were given one in, by project ID. With the project's owner_id and private and the caller's role in the library, it says what they may do there.
-	Books map[string]BookRole `json:"books"`
-
 	// Epoch The instance's sync epoch, sent back with every pull. It changes when the database is restored from a backup.
-	Epoch string    `json:"epoch"`
-	Rows  []SyncRow `json:"rows"`
-	Seq   int64     `json:"seq"`
+	Epoch string `json:"epoch"`
+
+	// Projects The role the caller was given in each project they were given one in, by project ID. With the project's owner_id and private and the caller's role in the library, it says what they may do there.
+	Projects map[string]ProjectRole `json:"projects"`
+	Rows     []SyncRow              `json:"rows"`
+	Seq      int64                  `json:"seq"`
 }
 
 // ThemeList defines model for ThemeList.
@@ -5473,9 +4353,6 @@ type AvatarKey = string
 // DictionaryWordId defines model for DictionaryWordId.
 type DictionaryWordId = string
 
-// DraftId defines model for DraftId.
-type DraftId = string
-
 // DrawingShapeId defines model for DrawingShapeId.
 type DrawingShapeId = string
 
@@ -5502,9 +4379,6 @@ type IncludeDeleted = bool
 
 // InviteId defines model for InviteId.
 type InviteId = string
-
-// JotId defines model for JotId.
-type JotId = string
 
 // LibraryId defines model for LibraryId.
 type LibraryId = string
@@ -5551,20 +4425,8 @@ type PasskeyId = string
 // ProjectId defines model for ProjectId.
 type ProjectId = string
 
-// SectionId defines model for SectionId.
-type SectionId = string
-
-// SeriesId defines model for SeriesId.
-type SeriesId = string
-
 // SessionId defines model for SessionId.
 type SessionId = string
-
-// SpaceId defines model for SpaceId.
-type SpaceId = string
-
-// SpaceLinkId defines model for SpaceLinkId.
-type SpaceLinkId = string
 
 // SyncSchema defines model for SyncSchema.
 type SyncSchema = int
@@ -5667,9 +4529,6 @@ type ListDictionaryWordsParams struct {
 	// ProjectId Only rows whose project_id is this; empty for none.
 	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
 
-	// SeriesId Only rows whose series_id is this; empty for none.
-	SeriesId *string `form:"series_id,omitempty" json:"series_id,omitempty"`
-
 	// Ignored Only rows whose ignored is this.
 	Ignored *string `form:"ignored,omitempty" json:"ignored,omitempty"`
 }
@@ -5696,56 +4555,6 @@ type GetDictionaryWordParams struct {
 type UpdateDictionaryWordParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// ListDraftsParams defines parameters for ListDrafts.
-type ListDraftsParams struct {
-	// After The ID of the last row of the page before; the next field of that page.
-	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
-
-	// Limit How many rows, from 1 to 500.
-	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// IncludeDeleted true to list deleted rows too, which the trash still holds.
-	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
-
-	// ProjectId Only rows whose project_id is this.
-	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
-
-	// CreatedBy Only rows whose created_by is this.
-	CreatedBy *string `form:"created_by,omitempty" json:"created_by,omitempty"`
-
-	// Automatic Only rows whose automatic is this.
-	Automatic *string `form:"automatic,omitempty" json:"automatic,omitempty"`
-}
-
-// DeleteDraftParams defines parameters for DeleteDraft.
-type DeleteDraftParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// GetDraftParams defines parameters for GetDraft.
-type GetDraftParams struct {
-	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
-	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
-}
-
-// UpdateDraftParams defines parameters for UpdateDraft.
-type UpdateDraftParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// RestoreDraftJSONBody defines parameters for RestoreDraft.
-type RestoreDraftJSONBody struct {
-	// Id The ID for the draft of the text as it was before.
-	Id *string `json:"id,omitempty"`
-}
-
-// ListDraftTextsParams defines parameters for ListDraftTexts.
-type ListDraftTextsParams struct {
-	Hash *[]string `form:"hash,omitempty" json:"hash,omitempty"`
 }
 
 // ListDrawingShapesParams defines parameters for ListDrawingShapes.
@@ -5885,9 +4694,6 @@ type ListFilesParams struct {
 	// UploadedBy Only rows whose uploaded_by is this.
 	UploadedBy *string `form:"uploaded_by,omitempty" json:"uploaded_by,omitempty"`
 
-	// InText Only rows whose in_text is this.
-	InText *string `form:"in_text,omitempty" json:"in_text,omitempty"`
-
 	// CheckedOutBy Only rows whose checked_out_by is this; empty for none.
 	CheckedOutBy *string `form:"checked_out_by,omitempty" json:"checked_out_by,omitempty"`
 }
@@ -5972,48 +4778,6 @@ type UpdateFolderParams struct {
 type CreateInviteJSONBody struct {
 	Email string `json:"email"`
 	Role  Role   `json:"role"`
-}
-
-// ListJotsParams defines parameters for ListJots.
-type ListJotsParams struct {
-	// After The ID of the last row of the page before; the next field of that page.
-	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
-
-	// Limit How many rows, from 1 to 500.
-	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// IncludeDeleted true to list deleted rows too, which the trash still holds.
-	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
-
-	// ProjectId Only rows whose project_id is this; empty for none.
-	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
-
-	// CreatedBy Only rows whose created_by is this.
-	CreatedBy *string `form:"created_by,omitempty" json:"created_by,omitempty"`
-}
-
-// CreateJotParams defines parameters for CreateJot.
-type CreateJotParams struct {
-	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
-	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
-// DeleteJotParams defines parameters for DeleteJot.
-type DeleteJotParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// GetJotParams defines parameters for GetJot.
-type GetJotParams struct {
-	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
-	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
-}
-
-// UpdateJotParams defines parameters for UpdateJot.
-type UpdateJotParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
 // ListLibraryThemesParams defines parameters for ListLibraryThemes.
@@ -6283,9 +5047,6 @@ type ListPageTemplatesParams struct {
 
 	// Color Only rows whose color is this.
 	Color *string `form:"color,omitempty" json:"color,omitempty"`
-
-	// Recognized Only rows whose recognized is this.
-	Recognized *string `form:"recognized,omitempty" json:"recognized,omitempty"`
 }
 
 // CreatePageTemplateParams defines parameters for CreatePageTemplate.
@@ -6365,17 +5126,20 @@ type ListPagesParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// SpaceId Only rows whose space_id is this.
-	SpaceId *string `form:"space_id,omitempty" json:"space_id,omitempty"`
+	// ProjectId Only rows whose project_id is this; empty for none.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// UnfiledBy Only rows whose unfiled_by is this; empty for none.
+	UnfiledBy *string `form:"unfiled_by,omitempty" json:"unfiled_by,omitempty"`
 
 	// ParentId Only rows whose parent_id is this; empty for none.
 	ParentId *string `form:"parent_id,omitempty" json:"parent_id,omitempty"`
 
+	// CreatedBy Only rows whose created_by is this.
+	CreatedBy *string `form:"created_by,omitempty" json:"created_by,omitempty"`
+
 	// TemplateId Only rows whose template_id is this; empty for none.
 	TemplateId *string `form:"template_id,omitempty" json:"template_id,omitempty"`
-
-	// Recognized Only rows whose recognized is this; empty for none.
-	Recognized *string `form:"recognized,omitempty" json:"recognized,omitempty"`
 
 	// PictureId Only rows whose picture_id is this; empty for none.
 	PictureId *string `form:"picture_id,omitempty" json:"picture_id,omitempty"`
@@ -6428,17 +5192,8 @@ type ListProjectsParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// Type Only rows whose type is this.
-	Type *string `form:"type,omitempty" json:"type,omitempty"`
-
-	// Status Only rows whose status is this.
-	Status *string `form:"status,omitempty" json:"status,omitempty"`
-
 	// Color Only rows whose color is this.
 	Color *string `form:"color,omitempty" json:"color,omitempty"`
-
-	// SeriesId Only rows whose series_id is this; empty for none.
-	SeriesId *string `form:"series_id,omitempty" json:"series_id,omitempty"`
 
 	// Private Only rows whose private is this.
 	Private *string `form:"private,omitempty" json:"private,omitempty"`
@@ -6468,212 +5223,39 @@ type UpdateProjectParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// CreateDraftTextsJSONBody defines parameters for CreateDraftTexts.
-type CreateDraftTextsJSONBody struct {
-	Texts []DraftText `json:"texts"`
-}
-
-// CreateBookInviteJSONBody defines parameters for CreateBookInvite.
-type CreateBookInviteJSONBody struct {
+// CreateProjectInviteJSONBody defines parameters for CreateProjectInvite.
+type CreateProjectInviteJSONBody struct {
 	Email string `json:"email"`
 
-	// Role A role someone can be given in a book.
-	Role GivenBookRole `json:"role"`
+	// Role A role someone can be given in a project.
+	Role GivenProjectRole `json:"role"`
 }
 
-// HandOverBookJSONBody defines parameters for HandOverBook.
-type HandOverBookJSONBody struct {
+// MoveProjectJSONBody defines parameters for MoveProject.
+type MoveProjectJSONBody struct {
+	// LibraryId The library to move it to. The one it is in is refused (400).
+	LibraryId string `json:"libraryId"`
+
+	// Private Whether it is private there. Left out, it stays as it is. In a personal library it never is.
+	Private *bool `json:"private,omitempty"`
+}
+
+// HandOverProjectJSONBody defines parameters for HandOverProject.
+type HandOverProjectJSONBody struct {
 	UserId string `json:"userId"`
 }
 
-// SetBookRoleJSONBody defines parameters for SetBookRole.
-type SetBookRoleJSONBody struct {
-	// Role A role someone can be given in a book.
-	Role GivenBookRole `json:"role"`
+// SetProjectRoleJSONBody defines parameters for SetProjectRole.
+type SetProjectRoleJSONBody struct {
+	// Role A role someone can be given in a project.
+	Role GivenProjectRole `json:"role"`
 }
 
-// SetBookPrivateJSONBody defines parameters for SetBookPrivate.
-type SetBookPrivateJSONBody struct {
+// SetProjectPrivateJSONBody defines parameters for SetProjectPrivate.
+type SetProjectPrivateJSONBody struct {
 	// Keep The members to keep in it when making it private.
 	Keep    *[]string `json:"keep,omitempty"`
 	Private bool      `json:"private"`
-}
-
-// ListSectionsParams defines parameters for ListSections.
-type ListSectionsParams struct {
-	// After The ID of the last row of the page before; the next field of that page.
-	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
-
-	// Limit How many rows, from 1 to 500.
-	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// IncludeDeleted true to list deleted rows too, which the trash still holds.
-	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
-
-	// ProjectId Only rows whose project_id is this.
-	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
-
-	// ParentId Only rows whose parent_id is this; empty for none.
-	ParentId *string `form:"parent_id,omitempty" json:"parent_id,omitempty"`
-
-	// Kind Only rows whose kind is this.
-	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
-
-	// Role Only rows whose role is this; empty for none.
-	Role *string `form:"role,omitempty" json:"role,omitempty"`
-
-	// Numbered Only rows whose numbered is this.
-	Numbered *string `form:"numbered,omitempty" json:"numbered,omitempty"`
-
-	// Included Only rows whose included is this.
-	Included *string `form:"included,omitempty" json:"included,omitempty"`
-}
-
-// CreateSectionParams defines parameters for CreateSection.
-type CreateSectionParams struct {
-	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
-	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
-// DeleteSectionParams defines parameters for DeleteSection.
-type DeleteSectionParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// GetSectionParams defines parameters for GetSection.
-type GetSectionParams struct {
-	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
-	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
-}
-
-// UpdateSectionParams defines parameters for UpdateSection.
-type UpdateSectionParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// ListSeriesParams defines parameters for ListSeries.
-type ListSeriesParams struct {
-	// After The ID of the last row of the page before; the next field of that page.
-	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
-
-	// Limit How many rows, from 1 to 500.
-	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// IncludeDeleted true to list deleted rows too, which the trash still holds.
-	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
-}
-
-// CreateSeriesParams defines parameters for CreateSeries.
-type CreateSeriesParams struct {
-	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
-	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
-// DeleteSeriesParams defines parameters for DeleteSeries.
-type DeleteSeriesParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// GetSeriesParams defines parameters for GetSeries.
-type GetSeriesParams struct {
-	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
-	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
-}
-
-// UpdateSeriesParams defines parameters for UpdateSeries.
-type UpdateSeriesParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// ListSpaceLinksParams defines parameters for ListSpaceLinks.
-type ListSpaceLinksParams struct {
-	// After The ID of the last row of the page before; the next field of that page.
-	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
-
-	// Limit How many rows, from 1 to 500.
-	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// IncludeDeleted true to list deleted rows too, which the trash still holds.
-	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
-
-	// SpaceId Only rows whose space_id is this.
-	SpaceId *string `form:"space_id,omitempty" json:"space_id,omitempty"`
-
-	// ProjectId Only rows whose project_id is this; empty for none.
-	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
-
-	// SeriesId Only rows whose series_id is this; empty for none.
-	SeriesId *string `form:"series_id,omitempty" json:"series_id,omitempty"`
-}
-
-// CreateSpaceLinkParams defines parameters for CreateSpaceLink.
-type CreateSpaceLinkParams struct {
-	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
-	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
-// DeleteSpaceLinkParams defines parameters for DeleteSpaceLink.
-type DeleteSpaceLinkParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// GetSpaceLinkParams defines parameters for GetSpaceLink.
-type GetSpaceLinkParams struct {
-	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
-	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
-}
-
-// ListSpacesParams defines parameters for ListSpaces.
-type ListSpacesParams struct {
-	// After The ID of the last row of the page before; the next field of that page.
-	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
-
-	// Limit How many rows, from 1 to 500.
-	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// IncludeDeleted true to list deleted rows too, which the trash still holds.
-	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
-
-	// Kind Only rows whose kind is this.
-	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
-
-	// ProjectId Only rows whose project_id is this; empty for none.
-	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
-
-	// SeriesId Only rows whose series_id is this; empty for none.
-	SeriesId *string `form:"series_id,omitempty" json:"series_id,omitempty"`
-
-	// MovedToId Only rows whose moved_to_id is this; empty for none.
-	MovedToId *string `form:"moved_to_id,omitempty" json:"moved_to_id,omitempty"`
-}
-
-// CreateSpaceParams defines parameters for CreateSpace.
-type CreateSpaceParams struct {
-	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
-	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
-// DeleteSpaceParams defines parameters for DeleteSpace.
-type DeleteSpaceParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// GetSpaceParams defines parameters for GetSpace.
-type GetSpaceParams struct {
-	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
-	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
-}
-
-// UpdateSpaceParams defines parameters for UpdateSpace.
-type UpdateSpaceParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
 // SyncBootstrapParams defines parameters for SyncBootstrap.
@@ -6895,12 +5477,6 @@ type CreateDictionaryWordJSONRequestBody = DictionaryWordCreate
 // UpdateDictionaryWordJSONRequestBody defines body for UpdateDictionaryWord for application/json ContentType.
 type UpdateDictionaryWordJSONRequestBody = DictionaryWordPatch
 
-// UpdateDraftJSONRequestBody defines body for UpdateDraft for application/json ContentType.
-type UpdateDraftJSONRequestBody = DraftPatch
-
-// RestoreDraftJSONRequestBody defines body for RestoreDraft for application/json ContentType.
-type RestoreDraftJSONRequestBody RestoreDraftJSONBody
-
 // CreateDrawingShapeJSONRequestBody defines body for CreateDrawingShape for application/json ContentType.
 type CreateDrawingShapeJSONRequestBody = DrawingShapeCreate
 
@@ -6933,12 +5509,6 @@ type UpdateFolderJSONRequestBody = FolderPatch
 
 // CreateInviteJSONRequestBody defines body for CreateInvite for application/json ContentType.
 type CreateInviteJSONRequestBody CreateInviteJSONBody
-
-// CreateJotJSONRequestBody defines body for CreateJot for application/json ContentType.
-type CreateJotJSONRequestBody = JotCreate
-
-// UpdateJotJSONRequestBody defines body for UpdateJot for application/json ContentType.
-type UpdateJotJSONRequestBody = JotPatch
 
 // CreateLibraryThemeJSONRequestBody defines body for CreateLibraryTheme for application/json ContentType.
 type CreateLibraryThemeJSONRequestBody = LibraryThemeCreate
@@ -6973,6 +5543,9 @@ type UpdatePageFieldJSONRequestBody = PageFieldPatch
 // CreatePageFileJSONRequestBody defines body for CreatePageFile for application/json ContentType.
 type CreatePageFileJSONRequestBody = PageFileCreate
 
+// MovePagesJSONRequestBody defines body for MovePages for application/json ContentType.
+type MovePagesJSONRequestBody = PageMove
+
 // CreatePageTemplateJSONRequestBody defines body for CreatePageTemplate for application/json ContentType.
 type CreatePageTemplateJSONRequestBody = PageTemplateCreate
 
@@ -7003,44 +5576,20 @@ type CreateProjectJSONRequestBody = ProjectCreate
 // UpdateProjectJSONRequestBody defines body for UpdateProject for application/json ContentType.
 type UpdateProjectJSONRequestBody = ProjectPatch
 
-// CreateDraftTextsJSONRequestBody defines body for CreateDraftTexts for application/json ContentType.
-type CreateDraftTextsJSONRequestBody CreateDraftTextsJSONBody
+// CreateProjectInviteJSONRequestBody defines body for CreateProjectInvite for application/json ContentType.
+type CreateProjectInviteJSONRequestBody CreateProjectInviteJSONBody
 
-// CreateDraftJSONRequestBody defines body for CreateDraft for application/json ContentType.
-type CreateDraftJSONRequestBody = NewDraft
+// MoveProjectJSONRequestBody defines body for MoveProject for application/json ContentType.
+type MoveProjectJSONRequestBody MoveProjectJSONBody
 
-// CreateBookInviteJSONRequestBody defines body for CreateBookInvite for application/json ContentType.
-type CreateBookInviteJSONRequestBody CreateBookInviteJSONBody
+// HandOverProjectJSONRequestBody defines body for HandOverProject for application/json ContentType.
+type HandOverProjectJSONRequestBody HandOverProjectJSONBody
 
-// HandOverBookJSONRequestBody defines body for HandOverBook for application/json ContentType.
-type HandOverBookJSONRequestBody HandOverBookJSONBody
+// SetProjectRoleJSONRequestBody defines body for SetProjectRole for application/json ContentType.
+type SetProjectRoleJSONRequestBody SetProjectRoleJSONBody
 
-// SetBookRoleJSONRequestBody defines body for SetBookRole for application/json ContentType.
-type SetBookRoleJSONRequestBody SetBookRoleJSONBody
-
-// SetBookPrivateJSONRequestBody defines body for SetBookPrivate for application/json ContentType.
-type SetBookPrivateJSONRequestBody SetBookPrivateJSONBody
-
-// CreateSectionJSONRequestBody defines body for CreateSection for application/json ContentType.
-type CreateSectionJSONRequestBody = SectionCreate
-
-// UpdateSectionJSONRequestBody defines body for UpdateSection for application/json ContentType.
-type UpdateSectionJSONRequestBody = SectionPatch
-
-// CreateSeriesJSONRequestBody defines body for CreateSeries for application/json ContentType.
-type CreateSeriesJSONRequestBody = SeriesCreate
-
-// UpdateSeriesJSONRequestBody defines body for UpdateSeries for application/json ContentType.
-type UpdateSeriesJSONRequestBody = SeriesPatch
-
-// CreateSpaceLinkJSONRequestBody defines body for CreateSpaceLink for application/json ContentType.
-type CreateSpaceLinkJSONRequestBody = SpaceLinkCreate
-
-// CreateSpaceJSONRequestBody defines body for CreateSpace for application/json ContentType.
-type CreateSpaceJSONRequestBody = SpaceCreate
-
-// UpdateSpaceJSONRequestBody defines body for UpdateSpace for application/json ContentType.
-type UpdateSpaceJSONRequestBody = SpacePatch
+// SetProjectPrivateJSONRequestBody defines body for SetProjectPrivate for application/json ContentType.
+type SetProjectPrivateJSONRequestBody SetProjectPrivateJSONBody
 
 // SyncPushJSONRequestBody defines body for SyncPush for application/json ContentType.
 type SyncPushJSONRequestBody SyncPushJSONBody
@@ -7530,27 +6079,6 @@ type ServerInterface interface {
 	// UpdateDictionaryWord Change a dictionary word
 	// (PATCH /libraries/{libraryId}/dictionary-words/{dictionaryWordId})
 	UpdateDictionaryWord(w http.ResponseWriter, r *http.Request, libraryId LibraryId, dictionaryWordId DictionaryWordId, params UpdateDictionaryWordParams)
-	// ListDrafts List drafts
-	// (GET /libraries/{libraryId}/drafts)
-	ListDrafts(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListDraftsParams)
-	// DeleteDraft Delete a draft
-	// (DELETE /libraries/{libraryId}/drafts/{draftId})
-	DeleteDraft(w http.ResponseWriter, r *http.Request, libraryId LibraryId, draftId DraftId, params DeleteDraftParams)
-	// GetDraft Get a draft
-	// (GET /libraries/{libraryId}/drafts/{draftId})
-	GetDraft(w http.ResponseWriter, r *http.Request, libraryId LibraryId, draftId DraftId, params GetDraftParams)
-	// UpdateDraft Change a draft
-	// (PATCH /libraries/{libraryId}/drafts/{draftId})
-	UpdateDraft(w http.ResponseWriter, r *http.Request, libraryId LibraryId, draftId DraftId, params UpdateDraftParams)
-
-	// (POST /libraries/{libraryId}/drafts/{draftId}/restore)
-	RestoreDraft(w http.ResponseWriter, r *http.Request, libraryId LibraryId, draftId DraftId)
-
-	// (GET /libraries/{libraryId}/drafts/{draftId}/sections)
-	ListDraftSections(w http.ResponseWriter, r *http.Request, libraryId LibraryId, draftId DraftId)
-
-	// (GET /libraries/{libraryId}/drafts/{draftId}/texts)
-	ListDraftTexts(w http.ResponseWriter, r *http.Request, libraryId LibraryId, draftId DraftId, params ListDraftTextsParams)
 	// ListDrawingShapes List drawing shapes
 	// (GET /libraries/{libraryId}/drawing-shapes)
 	ListDrawingShapes(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListDrawingShapesParams)
@@ -7638,21 +6166,6 @@ type ServerInterface interface {
 
 	// (DELETE /libraries/{libraryId}/invites/{inviteId})
 	RevokeInvite(w http.ResponseWriter, r *http.Request, libraryId LibraryId, inviteId InviteId)
-	// ListJots List jots
-	// (GET /libraries/{libraryId}/jots)
-	ListJots(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListJotsParams)
-	// CreateJot Make a jot
-	// (POST /libraries/{libraryId}/jots)
-	CreateJot(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreateJotParams)
-	// DeleteJot Delete a jot
-	// (DELETE /libraries/{libraryId}/jots/{jotId})
-	DeleteJot(w http.ResponseWriter, r *http.Request, libraryId LibraryId, jotId JotId, params DeleteJotParams)
-	// GetJot Get a jot
-	// (GET /libraries/{libraryId}/jots/{jotId})
-	GetJot(w http.ResponseWriter, r *http.Request, libraryId LibraryId, jotId JotId, params GetJotParams)
-	// UpdateJot Change a jot
-	// (PATCH /libraries/{libraryId}/jots/{jotId})
-	UpdateJot(w http.ResponseWriter, r *http.Request, libraryId LibraryId, jotId JotId, params UpdateJotParams)
 	// ListLibraryThemes List library themes
 	// (GET /libraries/{libraryId}/library-themes)
 	ListLibraryThemes(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListLibraryThemesParams)
@@ -7746,6 +6259,9 @@ type ServerInterface interface {
 	// GetPageFile Get a page file
 	// (GET /libraries/{libraryId}/page-files/{pageFileId})
 	GetPageFile(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageFileId PageFileId, params GetPageFileParams)
+
+	// (POST /libraries/{libraryId}/page-moves)
+	MovePages(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
 	// ListPageTemplates List page templates
 	// (GET /libraries/{libraryId}/page-templates)
 	ListPageTemplates(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListPageTemplatesParams)
@@ -7804,8 +6320,8 @@ type ServerInterface interface {
 	// (GET /libraries/{libraryId}/people)
 	ListLibraryPeople(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
 
-	// (GET /libraries/{libraryId}/private-books)
-	GetPrivateBooksUse(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
+	// (GET /libraries/{libraryId}/private-projects)
+	GetPrivateProjectsUse(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
 	// ListProjects List projects
 	// (GET /libraries/{libraryId}/projects)
 	ListProjects(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListProjectsParams)
@@ -7823,13 +6339,7 @@ type ServerInterface interface {
 	UpdateProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, params UpdateProjectParams)
 
 	// (GET /libraries/{libraryId}/projects/{projectId}/activity)
-	ListBookActivity(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-
-	// (POST /libraries/{libraryId}/projects/{projectId}/draft-texts)
-	CreateDraftTexts(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-
-	// (POST /libraries/{libraryId}/projects/{projectId}/drafts)
-	CreateDraft(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
+	ListProjectActivity(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
 
 	// (GET /libraries/{libraryId}/projects/{projectId}/guests)
 	ListProjectGuests(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
@@ -7841,91 +6351,31 @@ type ServerInterface interface {
 	ShareProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, userId UserId)
 
 	// (GET /libraries/{libraryId}/projects/{projectId}/invites)
-	ListBookInvites(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
+	ListProjectInvites(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
 
 	// (POST /libraries/{libraryId}/projects/{projectId}/invites)
-	CreateBookInvite(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
+	CreateProjectInvite(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
+
+	// (PUT /libraries/{libraryId}/projects/{projectId}/library)
+	MoveProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
 
 	// (PUT /libraries/{libraryId}/projects/{projectId}/owner)
-	HandOverBook(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
+	HandOverProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
 
 	// (GET /libraries/{libraryId}/projects/{projectId}/people)
-	ListBookPeople(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
+	ListProjectPeople(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
 
 	// (DELETE /libraries/{libraryId}/projects/{projectId}/people/{userId})
-	LeaveBook(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, userId UserId)
+	LeaveProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, userId UserId)
 
 	// (PUT /libraries/{libraryId}/projects/{projectId}/people/{userId})
-	SetBookRole(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, userId UserId)
+	SetProjectRole(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, userId UserId)
 
 	// (GET /libraries/{libraryId}/projects/{projectId}/private)
-	PreviewPrivateBook(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
+	PreviewPrivateProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
 
 	// (PUT /libraries/{libraryId}/projects/{projectId}/private)
-	SetBookPrivate(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-	// ListSections List sections
-	// (GET /libraries/{libraryId}/sections)
-	ListSections(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListSectionsParams)
-	// CreateSection Make a section
-	// (POST /libraries/{libraryId}/sections)
-	CreateSection(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreateSectionParams)
-	// DeleteSection Delete a section
-	// (DELETE /libraries/{libraryId}/sections/{sectionId})
-	DeleteSection(w http.ResponseWriter, r *http.Request, libraryId LibraryId, sectionId SectionId, params DeleteSectionParams)
-	// GetSection Get a section
-	// (GET /libraries/{libraryId}/sections/{sectionId})
-	GetSection(w http.ResponseWriter, r *http.Request, libraryId LibraryId, sectionId SectionId, params GetSectionParams)
-	// UpdateSection Change a section
-	// (PATCH /libraries/{libraryId}/sections/{sectionId})
-	UpdateSection(w http.ResponseWriter, r *http.Request, libraryId LibraryId, sectionId SectionId, params UpdateSectionParams)
-
-	// (GET /libraries/{libraryId}/sections/{sectionId}/activity)
-	ListActivity(w http.ResponseWriter, r *http.Request, libraryId LibraryId, sectionId SectionId)
-
-	// (GET /libraries/{libraryId}/sections/{sectionId}/versions)
-	ListSectionVersions(w http.ResponseWriter, r *http.Request, libraryId LibraryId, sectionId SectionId)
-	// ListSeries List series
-	// (GET /libraries/{libraryId}/series)
-	ListSeries(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListSeriesParams)
-	// CreateSeries Make a series
-	// (POST /libraries/{libraryId}/series)
-	CreateSeries(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreateSeriesParams)
-	// DeleteSeries Delete a series
-	// (DELETE /libraries/{libraryId}/series/{seriesId})
-	DeleteSeries(w http.ResponseWriter, r *http.Request, libraryId LibraryId, seriesId SeriesId, params DeleteSeriesParams)
-	// GetSeries Get a series
-	// (GET /libraries/{libraryId}/series/{seriesId})
-	GetSeries(w http.ResponseWriter, r *http.Request, libraryId LibraryId, seriesId SeriesId, params GetSeriesParams)
-	// UpdateSeries Change a series
-	// (PATCH /libraries/{libraryId}/series/{seriesId})
-	UpdateSeries(w http.ResponseWriter, r *http.Request, libraryId LibraryId, seriesId SeriesId, params UpdateSeriesParams)
-	// ListSpaceLinks List space links
-	// (GET /libraries/{libraryId}/space-links)
-	ListSpaceLinks(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListSpaceLinksParams)
-	// CreateSpaceLink Make a space link
-	// (POST /libraries/{libraryId}/space-links)
-	CreateSpaceLink(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreateSpaceLinkParams)
-	// DeleteSpaceLink Delete a space link
-	// (DELETE /libraries/{libraryId}/space-links/{spaceLinkId})
-	DeleteSpaceLink(w http.ResponseWriter, r *http.Request, libraryId LibraryId, spaceLinkId SpaceLinkId, params DeleteSpaceLinkParams)
-	// GetSpaceLink Get a space link
-	// (GET /libraries/{libraryId}/space-links/{spaceLinkId})
-	GetSpaceLink(w http.ResponseWriter, r *http.Request, libraryId LibraryId, spaceLinkId SpaceLinkId, params GetSpaceLinkParams)
-	// ListSpaces List spaces
-	// (GET /libraries/{libraryId}/spaces)
-	ListSpaces(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListSpacesParams)
-	// CreateSpace Make a space
-	// (POST /libraries/{libraryId}/spaces)
-	CreateSpace(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreateSpaceParams)
-	// DeleteSpace Delete a space
-	// (DELETE /libraries/{libraryId}/spaces/{spaceId})
-	DeleteSpace(w http.ResponseWriter, r *http.Request, libraryId LibraryId, spaceId SpaceId, params DeleteSpaceParams)
-	// GetSpace Get a space
-	// (GET /libraries/{libraryId}/spaces/{spaceId})
-	GetSpace(w http.ResponseWriter, r *http.Request, libraryId LibraryId, spaceId SpaceId, params GetSpaceParams)
-	// UpdateSpace Change a space
-	// (PATCH /libraries/{libraryId}/spaces/{spaceId})
-	UpdateSpace(w http.ResponseWriter, r *http.Request, libraryId LibraryId, spaceId SpaceId, params UpdateSpaceParams)
+	SetProjectPrivate(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
 
 	// (GET /libraries/{libraryId}/sync/bootstrap)
 	SyncBootstrap(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params SyncBootstrapParams)
@@ -9045,19 +7495,6 @@ func (siw *ServerInterfaceWrapper) ListDictionaryWords(w http.ResponseWriter, r 
 		return
 	}
 
-	// ------------- Optional query parameter "series_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "series_id", r.URL.Query(), &params.SeriesId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "series_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "series_id", Err: err})
-		}
-		return
-	}
-
 	// ------------- Optional query parameter "ignored" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "ignored", r.URL.Query(), &params.Ignored, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -9300,411 +7737,6 @@ func (siw *ServerInterfaceWrapper) UpdateDictionaryWord(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateDictionaryWord(w, r, libraryId, dictionaryWordId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListDrafts operation middleware
-func (siw *ServerInterfaceWrapper) ListDrafts(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListDraftsParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "project_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "created_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "created_by", r.URL.Query(), &params.CreatedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created_by", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "automatic" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "automatic", r.URL.Query(), &params.Automatic, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "automatic"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "automatic", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDrafts(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteDraft operation middleware
-func (siw *ServerInterfaceWrapper) DeleteDraft(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "draftId" -------------
-	var draftId DraftId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "draftId", r.PathValue("draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteDraftParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteDraft(w, r, libraryId, draftId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetDraft operation middleware
-func (siw *ServerInterfaceWrapper) GetDraft(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "draftId" -------------
-	var draftId DraftId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "draftId", r.PathValue("draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetDraftParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetDraft(w, r, libraryId, draftId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateDraft operation middleware
-func (siw *ServerInterfaceWrapper) UpdateDraft(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "draftId" -------------
-	var draftId DraftId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "draftId", r.PathValue("draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateDraftParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateDraft(w, r, libraryId, draftId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RestoreDraft operation middleware
-func (siw *ServerInterfaceWrapper) RestoreDraft(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "draftId" -------------
-	var draftId DraftId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "draftId", r.PathValue("draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RestoreDraft(w, r, libraryId, draftId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListDraftSections operation middleware
-func (siw *ServerInterfaceWrapper) ListDraftSections(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "draftId" -------------
-	var draftId DraftId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "draftId", r.PathValue("draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDraftSections(w, r, libraryId, draftId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListDraftTexts operation middleware
-func (siw *ServerInterfaceWrapper) ListDraftTexts(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "draftId" -------------
-	var draftId DraftId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "draftId", r.PathValue("draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListDraftTextsParams
-
-	// ------------- Optional query parameter "hash" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "hash", r.URL.Query(), &params.Hash, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hash"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hash", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDraftTexts(w, r, libraryId, draftId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10557,19 +8589,6 @@ func (siw *ServerInterfaceWrapper) ListFiles(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// ------------- Optional query parameter "in_text" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "in_text", r.URL.Query(), &params.InText, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "in_text"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "in_text", Err: err})
-		}
-		return
-	}
-
 	// ------------- Optional query parameter "checked_out_by" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "checked_out_by", r.URL.Query(), &params.CheckedOutBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -11340,327 +9359,6 @@ func (siw *ServerInterfaceWrapper) RevokeInvite(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeInvite(w, r, libraryId, inviteId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListJots operation middleware
-func (siw *ServerInterfaceWrapper) ListJots(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListJotsParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "project_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "created_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "created_by", r.URL.Query(), &params.CreatedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created_by", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListJots(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateJot operation middleware
-func (siw *ServerInterfaceWrapper) CreateJot(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateJotParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateJot(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteJot operation middleware
-func (siw *ServerInterfaceWrapper) DeleteJot(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "jotId" -------------
-	var jotId JotId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "jotId", r.PathValue("jotId"), &jotId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jotId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteJotParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteJot(w, r, libraryId, jotId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetJot operation middleware
-func (siw *ServerInterfaceWrapper) GetJot(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "jotId" -------------
-	var jotId JotId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "jotId", r.PathValue("jotId"), &jotId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jotId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetJotParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetJot(w, r, libraryId, jotId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateJot operation middleware
-func (siw *ServerInterfaceWrapper) UpdateJot(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "jotId" -------------
-	var jotId JotId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "jotId", r.PathValue("jotId"), &jotId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jotId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateJotParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateJot(w, r, libraryId, jotId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13622,6 +11320,32 @@ func (siw *ServerInterfaceWrapper) GetPageFile(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// MovePages operation middleware
+func (siw *ServerInterfaceWrapper) MovePages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "libraryId" -------------
+	var libraryId LibraryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MovePages(w, r, libraryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPageTemplates operation middleware
 func (siw *ServerInterfaceWrapper) ListPageTemplates(w http.ResponseWriter, r *http.Request) {
 
@@ -13688,19 +11412,6 @@ func (siw *ServerInterfaceWrapper) ListPageTemplates(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "color"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "color", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "recognized" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "recognized", r.URL.Query(), &params.Recognized, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "recognized"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recognized", Err: err})
 		}
 		return
 	}
@@ -14321,15 +12032,28 @@ func (siw *ServerInterfaceWrapper) ListPages(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// ------------- Optional query parameter "space_id" -------------
+	// ------------- Optional query parameter "project_id" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "space_id", r.URL.Query(), &params.SpaceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "space_id"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "space_id", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "unfiled_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unfiled_by", r.URL.Query(), &params.UnfiledBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unfiled_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unfiled_by", Err: err})
 		}
 		return
 	}
@@ -14347,6 +12071,19 @@ func (siw *ServerInterfaceWrapper) ListPages(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "created_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "created_by", r.URL.Query(), &params.CreatedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created_by", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "template_id" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "template_id", r.URL.Query(), &params.TemplateId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -14356,19 +12093,6 @@ func (siw *ServerInterfaceWrapper) ListPages(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "template_id"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "template_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "recognized" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "recognized", r.URL.Query(), &params.Recognized, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "recognized"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recognized", Err: err})
 		}
 		return
 	}
@@ -14768,8 +12492,8 @@ func (siw *ServerInterfaceWrapper) ListLibraryPeople(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
-// GetPrivateBooksUse operation middleware
-func (siw *ServerInterfaceWrapper) GetPrivateBooksUse(w http.ResponseWriter, r *http.Request) {
+// GetPrivateProjectsUse operation middleware
+func (siw *ServerInterfaceWrapper) GetPrivateProjectsUse(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -14784,7 +12508,7 @@ func (siw *ServerInterfaceWrapper) GetPrivateBooksUse(w http.ResponseWriter, r *
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPrivateBooksUse(w, r, libraryId)
+		siw.Handler.GetPrivateProjectsUse(w, r, libraryId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14851,32 +12575,6 @@ func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// ------------- Optional query parameter "type" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "status" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
-		}
-		return
-	}
-
 	// ------------- Optional query parameter "color" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "color", r.URL.Query(), &params.Color, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -14886,19 +12584,6 @@ func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.R
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "color"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "color", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "series_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "series_id", r.URL.Query(), &params.SeriesId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "series_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "series_id", Err: err})
 		}
 		return
 	}
@@ -15154,8 +12839,8 @@ func (siw *ServerInterfaceWrapper) UpdateProject(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// ListBookActivity operation middleware
-func (siw *ServerInterfaceWrapper) ListBookActivity(w http.ResponseWriter, r *http.Request) {
+// ListProjectActivity operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectActivity(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -15179,77 +12864,7 @@ func (siw *ServerInterfaceWrapper) ListBookActivity(w http.ResponseWriter, r *ht
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListBookActivity(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateDraftTexts operation middleware
-func (siw *ServerInterfaceWrapper) CreateDraftTexts(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateDraftTexts(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateDraft operation middleware
-func (siw *ServerInterfaceWrapper) CreateDraft(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateDraft(w, r, libraryId, projectId)
+		siw.Handler.ListProjectActivity(w, r, libraryId, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15382,8 +12997,8 @@ func (siw *ServerInterfaceWrapper) ShareProject(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// ListBookInvites operation middleware
-func (siw *ServerInterfaceWrapper) ListBookInvites(w http.ResponseWriter, r *http.Request) {
+// ListProjectInvites operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectInvites(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -15407,7 +13022,7 @@ func (siw *ServerInterfaceWrapper) ListBookInvites(w http.ResponseWriter, r *htt
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListBookInvites(w, r, libraryId, projectId)
+		siw.Handler.ListProjectInvites(w, r, libraryId, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15417,8 +13032,8 @@ func (siw *ServerInterfaceWrapper) ListBookInvites(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// CreateBookInvite operation middleware
-func (siw *ServerInterfaceWrapper) CreateBookInvite(w http.ResponseWriter, r *http.Request) {
+// CreateProjectInvite operation middleware
+func (siw *ServerInterfaceWrapper) CreateProjectInvite(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -15442,7 +13057,7 @@ func (siw *ServerInterfaceWrapper) CreateBookInvite(w http.ResponseWriter, r *ht
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateBookInvite(w, r, libraryId, projectId)
+		siw.Handler.CreateProjectInvite(w, r, libraryId, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15452,8 +13067,8 @@ func (siw *ServerInterfaceWrapper) CreateBookInvite(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
-// HandOverBook operation middleware
-func (siw *ServerInterfaceWrapper) HandOverBook(w http.ResponseWriter, r *http.Request) {
+// MoveProject operation middleware
+func (siw *ServerInterfaceWrapper) MoveProject(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -15477,7 +13092,7 @@ func (siw *ServerInterfaceWrapper) HandOverBook(w http.ResponseWriter, r *http.R
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.HandOverBook(w, r, libraryId, projectId)
+		siw.Handler.MoveProject(w, r, libraryId, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15487,8 +13102,8 @@ func (siw *ServerInterfaceWrapper) HandOverBook(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// ListBookPeople operation middleware
-func (siw *ServerInterfaceWrapper) ListBookPeople(w http.ResponseWriter, r *http.Request) {
+// HandOverProject operation middleware
+func (siw *ServerInterfaceWrapper) HandOverProject(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -15512,7 +13127,7 @@ func (siw *ServerInterfaceWrapper) ListBookPeople(w http.ResponseWriter, r *http
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListBookPeople(w, r, libraryId, projectId)
+		siw.Handler.HandOverProject(w, r, libraryId, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15522,8 +13137,43 @@ func (siw *ServerInterfaceWrapper) ListBookPeople(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// LeaveBook operation middleware
-func (siw *ServerInterfaceWrapper) LeaveBook(w http.ResponseWriter, r *http.Request) {
+// ListProjectPeople operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectPeople(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "libraryId" -------------
+	var libraryId LibraryId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjectPeople(w, r, libraryId, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LeaveProject operation middleware
+func (siw *ServerInterfaceWrapper) LeaveProject(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -15556,7 +13206,7 @@ func (siw *ServerInterfaceWrapper) LeaveBook(w http.ResponseWriter, r *http.Requ
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.LeaveBook(w, r, libraryId, projectId, userId)
+		siw.Handler.LeaveProject(w, r, libraryId, projectId, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15566,8 +13216,8 @@ func (siw *ServerInterfaceWrapper) LeaveBook(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
-// SetBookRole operation middleware
-func (siw *ServerInterfaceWrapper) SetBookRole(w http.ResponseWriter, r *http.Request) {
+// SetProjectRole operation middleware
+func (siw *ServerInterfaceWrapper) SetProjectRole(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -15600,7 +13250,7 @@ func (siw *ServerInterfaceWrapper) SetBookRole(w http.ResponseWriter, r *http.Re
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetBookRole(w, r, libraryId, projectId, userId)
+		siw.Handler.SetProjectRole(w, r, libraryId, projectId, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15610,8 +13260,8 @@ func (siw *ServerInterfaceWrapper) SetBookRole(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// PreviewPrivateBook operation middleware
-func (siw *ServerInterfaceWrapper) PreviewPrivateBook(w http.ResponseWriter, r *http.Request) {
+// PreviewPrivateProject operation middleware
+func (siw *ServerInterfaceWrapper) PreviewPrivateProject(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -15635,7 +13285,7 @@ func (siw *ServerInterfaceWrapper) PreviewPrivateBook(w http.ResponseWriter, r *
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PreviewPrivateBook(w, r, libraryId, projectId)
+		siw.Handler.PreviewPrivateProject(w, r, libraryId, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15645,8 +13295,8 @@ func (siw *ServerInterfaceWrapper) PreviewPrivateBook(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
-// SetBookPrivate operation middleware
-func (siw *ServerInterfaceWrapper) SetBookPrivate(w http.ResponseWriter, r *http.Request) {
+// SetProjectPrivate operation middleware
+func (siw *ServerInterfaceWrapper) SetProjectPrivate(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -15670,1367 +13320,7 @@ func (siw *ServerInterfaceWrapper) SetBookPrivate(w http.ResponseWriter, r *http
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetBookPrivate(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListSections operation middleware
-func (siw *ServerInterfaceWrapper) ListSections(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListSectionsParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "project_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "parent_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "parent_id", r.URL.Query(), &params.ParentId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parent_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parent_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "kind" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "role" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "role", r.URL.Query(), &params.Role, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "role"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "numbered" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "numbered", r.URL.Query(), &params.Numbered, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "numbered"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "numbered", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "included" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "included", r.URL.Query(), &params.Included, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "included"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "included", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListSections(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateSection operation middleware
-func (siw *ServerInterfaceWrapper) CreateSection(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateSectionParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateSection(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteSection operation middleware
-func (siw *ServerInterfaceWrapper) DeleteSection(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "sectionId" -------------
-	var sectionId SectionId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", r.PathValue("sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteSectionParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteSection(w, r, libraryId, sectionId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetSection operation middleware
-func (siw *ServerInterfaceWrapper) GetSection(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "sectionId" -------------
-	var sectionId SectionId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", r.PathValue("sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetSectionParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetSection(w, r, libraryId, sectionId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateSection operation middleware
-func (siw *ServerInterfaceWrapper) UpdateSection(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "sectionId" -------------
-	var sectionId SectionId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", r.PathValue("sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateSectionParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateSection(w, r, libraryId, sectionId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListActivity operation middleware
-func (siw *ServerInterfaceWrapper) ListActivity(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "sectionId" -------------
-	var sectionId SectionId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", r.PathValue("sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListActivity(w, r, libraryId, sectionId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListSectionVersions operation middleware
-func (siw *ServerInterfaceWrapper) ListSectionVersions(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "sectionId" -------------
-	var sectionId SectionId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", r.PathValue("sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListSectionVersions(w, r, libraryId, sectionId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListSeries operation middleware
-func (siw *ServerInterfaceWrapper) ListSeries(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListSeriesParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListSeries(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateSeries operation middleware
-func (siw *ServerInterfaceWrapper) CreateSeries(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateSeriesParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateSeries(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteSeries operation middleware
-func (siw *ServerInterfaceWrapper) DeleteSeries(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "seriesId" -------------
-	var seriesId SeriesId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "seriesId", r.PathValue("seriesId"), &seriesId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seriesId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteSeriesParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteSeries(w, r, libraryId, seriesId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetSeries operation middleware
-func (siw *ServerInterfaceWrapper) GetSeries(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "seriesId" -------------
-	var seriesId SeriesId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "seriesId", r.PathValue("seriesId"), &seriesId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seriesId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetSeriesParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetSeries(w, r, libraryId, seriesId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateSeries operation middleware
-func (siw *ServerInterfaceWrapper) UpdateSeries(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "seriesId" -------------
-	var seriesId SeriesId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "seriesId", r.PathValue("seriesId"), &seriesId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seriesId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateSeriesParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateSeries(w, r, libraryId, seriesId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListSpaceLinks operation middleware
-func (siw *ServerInterfaceWrapper) ListSpaceLinks(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListSpaceLinksParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "space_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "space_id", r.URL.Query(), &params.SpaceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "space_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "space_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "project_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "series_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "series_id", r.URL.Query(), &params.SeriesId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "series_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "series_id", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListSpaceLinks(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateSpaceLink operation middleware
-func (siw *ServerInterfaceWrapper) CreateSpaceLink(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateSpaceLinkParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateSpaceLink(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteSpaceLink operation middleware
-func (siw *ServerInterfaceWrapper) DeleteSpaceLink(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "spaceLinkId" -------------
-	var spaceLinkId SpaceLinkId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "spaceLinkId", r.PathValue("spaceLinkId"), &spaceLinkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "spaceLinkId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteSpaceLinkParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteSpaceLink(w, r, libraryId, spaceLinkId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetSpaceLink operation middleware
-func (siw *ServerInterfaceWrapper) GetSpaceLink(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "spaceLinkId" -------------
-	var spaceLinkId SpaceLinkId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "spaceLinkId", r.PathValue("spaceLinkId"), &spaceLinkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "spaceLinkId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetSpaceLinkParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetSpaceLink(w, r, libraryId, spaceLinkId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListSpaces operation middleware
-func (siw *ServerInterfaceWrapper) ListSpaces(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListSpacesParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "kind" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "project_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "series_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "series_id", r.URL.Query(), &params.SeriesId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "series_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "series_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "moved_to_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "moved_to_id", r.URL.Query(), &params.MovedToId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "moved_to_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "moved_to_id", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListSpaces(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateSpace operation middleware
-func (siw *ServerInterfaceWrapper) CreateSpace(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateSpaceParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateSpace(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteSpace operation middleware
-func (siw *ServerInterfaceWrapper) DeleteSpace(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "spaceId" -------------
-	var spaceId SpaceId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "spaceId", r.PathValue("spaceId"), &spaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "spaceId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteSpaceParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteSpace(w, r, libraryId, spaceId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetSpace operation middleware
-func (siw *ServerInterfaceWrapper) GetSpace(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "spaceId" -------------
-	var spaceId SpaceId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "spaceId", r.PathValue("spaceId"), &spaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "spaceId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetSpaceParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetSpace(w, r, libraryId, spaceId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateSpace operation middleware
-func (siw *ServerInterfaceWrapper) UpdateSpace(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "spaceId" -------------
-	var spaceId SpaceId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "spaceId", r.PathValue("spaceId"), &spaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "spaceId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateSpaceParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateSpace(w, r, libraryId, spaceId, params)
+		siw.Handler.SetProjectPrivate(w, r, libraryId, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18228,21 +14518,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/guests", wrapper.ListProjectGuests)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/guests/{userId}", wrapper.UnshareProject)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/guests/{userId}", wrapper.ShareProject)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/people", wrapper.ListBookPeople)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/people/{userId}", wrapper.LeaveBook)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/people/{userId}", wrapper.SetBookRole)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/owner", wrapper.HandOverBook)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/private", wrapper.PreviewPrivateBook)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/private", wrapper.SetBookPrivate)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/drafts", wrapper.CreateDraft)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/draft-texts", wrapper.CreateDraftTexts)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/drafts/{draftId}/sections", wrapper.ListDraftSections)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/drafts/{draftId}/texts", wrapper.ListDraftTexts)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/drafts/{draftId}/restore", wrapper.RestoreDraft)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/activity", wrapper.ListBookActivity)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/invites", wrapper.ListBookInvites)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/invites", wrapper.CreateBookInvite)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/private-books", wrapper.GetPrivateBooksUse)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/people", wrapper.ListProjectPeople)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/people/{userId}", wrapper.LeaveProject)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/people/{userId}", wrapper.SetProjectRole)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/owner", wrapper.HandOverProject)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/private", wrapper.PreviewPrivateProject)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/private", wrapper.SetProjectPrivate)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/library", wrapper.MoveProject)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/activity", wrapper.ListProjectActivity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/invites", wrapper.ListProjectInvites)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/invites", wrapper.CreateProjectInvite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/private-projects", wrapper.GetPrivateProjectsUse)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/members/{userId}", wrapper.RemoveMember)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/members/{userId}", wrapper.ChangeMemberRole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/invites", wrapper.ListInvites)
@@ -18251,9 +14537,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/sync/bootstrap", wrapper.SyncBootstrap)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/sync/changes", wrapper.SyncChanges)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/sync/push", wrapper.SyncPush)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/page-moves", wrapper.MovePages)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/trash", wrapper.ListTrash)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/sections/{sectionId}/activity", wrapper.ListActivity)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/sections/{sectionId}/versions", wrapper.ListSectionVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/pages/{pageId}/versions", wrapper.ListPageVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/pages/{pageId}/attachments", wrapper.UploadPageAttachment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/pages/{pageId}/linked-images", wrapper.FetchPageLinkedImage)
@@ -18290,30 +14575,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/users/{userId}/avatar", wrapper.AdminRemoveAvatar)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/invites", wrapper.ListAdminInvites)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/invites/{inviteId}", wrapper.CancelAdminInvite)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/series", wrapper.ListSeries)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/series", wrapper.CreateSeries)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/series/{seriesId}", wrapper.DeleteSeries)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/series/{seriesId}", wrapper.GetSeries)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/series/{seriesId}", wrapper.UpdateSeries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects", wrapper.ListProjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/projects", wrapper.CreateProject)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}", wrapper.DeleteProject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}", wrapper.GetProject)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}", wrapper.UpdateProject)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/sections", wrapper.ListSections)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/sections", wrapper.CreateSection)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/sections/{sectionId}", wrapper.DeleteSection)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/sections/{sectionId}", wrapper.GetSection)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/sections/{sectionId}", wrapper.UpdateSection)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/spaces", wrapper.ListSpaces)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/spaces", wrapper.CreateSpace)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/spaces/{spaceId}", wrapper.DeleteSpace)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/spaces/{spaceId}", wrapper.GetSpace)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/spaces/{spaceId}", wrapper.UpdateSpace)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/space-links", wrapper.ListSpaceLinks)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/space-links", wrapper.CreateSpaceLink)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/space-links/{spaceLinkId}", wrapper.DeleteSpaceLink)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/space-links/{spaceLinkId}", wrapper.GetSpaceLink)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-templates", wrapper.ListPageTemplates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/page-templates", wrapper.CreatePageTemplate)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/page-templates/{pageTemplateId}", wrapper.DeletePageTemplate)
@@ -18370,20 +14636,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/page-files", wrapper.CreatePageFile)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/page-files/{pageFileId}", wrapper.DeletePageFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-files/{pageFileId}", wrapper.GetPageFile)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/jots", wrapper.ListJots)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/jots", wrapper.CreateJot)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/jots/{jotId}", wrapper.DeleteJot)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/jots/{jotId}", wrapper.GetJot)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/jots/{jotId}", wrapper.UpdateJot)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/dictionary-words", wrapper.ListDictionaryWords)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/dictionary-words", wrapper.CreateDictionaryWord)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/dictionary-words/{dictionaryWordId}", wrapper.DeleteDictionaryWord)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/dictionary-words/{dictionaryWordId}", wrapper.GetDictionaryWord)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/dictionary-words/{dictionaryWordId}", wrapper.UpdateDictionaryWord)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/drafts", wrapper.ListDrafts)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/drafts/{draftId}", wrapper.DeleteDraft)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/drafts/{draftId}", wrapper.GetDraft)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/drafts/{draftId}", wrapper.UpdateDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/library-themes", wrapper.ListLibraryThemes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/library-themes", wrapper.CreateLibraryTheme)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/library-themes/{libraryThemeId}", wrapper.DeleteLibraryTheme)

@@ -19,23 +19,22 @@ info:
     {"type":"people"} when someone they
     share a library with changed their name or picture, and
     {"type":"reset","library":id}
-    when what they may see in a library changed (a guest given or denied
-    a project): the app pulls, the pull answers 410, and the app loads the
-    library afresh.
+    when what they may see in a library changed (given or denied a
+    project): the app pulls, the pull answers 410, and the app loads the
+    library afresh. A page that moves in or out of what someone sees needs no
+    reset: the pull says it (see SyncChange).
 
     A script or another app authenticates with a personal API token, made
     in Settings, API tokens, and sent as Authorization: Bearer <token>. It
     acts as its owner, read only or read and write, in one library or
-    all of theirs. It reaches the rows below with a section's versions and
-    history and a page's versions and attachments, and files' bytes; and,
-    to read only, GET /me, GET /libraries, a library and its people,
+    all of theirs. It reaches the rows below with a page's versions and
+    attachments, page-moves, and files' bytes; and, to read only, GET /me, GET /libraries, a library and its people,
     members and trash. Anything else (the rest of /me among it) answers
     403 token_not_allowed, and a token that is not valid answers 401
     invalid_token.
 
-    Every synced entity (series, projects, sections, compendiums and notes with
-    their pages, jots, dictionary words, files and what hangs off them) can
-    also be read and written a row at a time under
+    Every synced entity (projects, pages, dictionary words, files and what
+    hangs off them) can also be read and written a row at a time under
     /libraries/{libraryId}/<collection>. These are
     generated from the server's entity registry. Rows are flat JSON with
     the same snake_case fields sync uses, plus read-only id, created_at
@@ -65,24 +64,16 @@ tags:
   - name: notifications
   - name: admin
   # >>> restgen: tags (generated, do not edit)
-  - name: series
-    description: "A series: projects that belong together. A project names its series in series_id. Guests don't see series. Deleting one leaves its projects where they are."
   - name: projects
-    description: "A project: one piece of work, such as a novel or an essay, whose text is its sections. Whoever makes one owns it (owner_id); its owner and private change with PUT .../projects/{projectId}/owner and .../private. In a project that is not private the library's members are co-authors, and its owners and admins can do what the project's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: co_author, editor, commenter or reader (GET .../projects/{projectId}/people). A row the caller's role does not show them is answered as one that does not exist."
-  - name: sections
-    description: "A section of a project: a part, a chapter, a scene, or a piece of front or back matter. Sections make one tree in each project, six deep at most, in sort_key order under each parent_id. Deleting a section does not delete the sections in it: delete them too.\n\nbody is Markdown, written as the editor writes it; a write replaces it whole and is kept as a version of its own in the section's history (GET .../sections/{sectionId}/versions). A link whose address in the app has ?section=<id> or ?page=<id> refers to that section or page; when it is renamed, links whose text was its old name take the new one."
-  - name: spaces
-    description: "A tree of pages: the compendium or the notes of a project or a series. Each has one of each kind at most; its ID is made from the owner's ID and the kind, so making one that is there answers with it. A project's compendium is for its co-authors and editors, who may comment on it, and its notes are for its co-authors; those of a series are for the library's members. A deleted space's pages come back with it.\n\nA project compendium becomes the series' when its project joins a series: make the series' space, if it has none, and set moved_to_id on the project's to it. Every page moves, beside any the series has already."
-  - name: space-links
-    description: "Another project or series that uses a compendium as well as whose it is, but never that of a private project. The app shows the compendium there too; it lets nobody see a page they could not see before, and guests don't see these. Its ID is made from the compendium and who uses it."
+    description: "A project: what pages and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../projects/{projectId}/owner and .../private. In a project that is not private the library's members are editors, and its owners and admins can do what the project's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../projects/{projectId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist."
   - name: page-templates
-    description: "What a new page can start from, such as a character or a place: fields and text. A page keeps its own copy of both, so changing or deleting a template changes no page. Every library starts with six; a library holds 200 at most. For members; guests don't see them."
+    description: "What a new page can start from, such as a meeting or a recipe: fields and text. A page keeps its own copy of both, so changing or deleting a template changes no page. Every library starts with five; a library holds 200 at most. For members; guests don't see them."
   - name: pages
-    description: "A page of a compendium or of notes, in a space: whoever sees the space sees it. A page with a parent_id is under that page, in the same space; without one it is in the space's top list. Moving a page takes everything under it along. Deleting a page does not delete its subpages: delete them too.\n\nbody is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). A link whose address in the app has ?section=<id> or ?page=<id> refers to that section or page; when it is renamed, links whose text was its old name take the new one. An image of a file attached to the page is ![name](/api/v1/libraries/<libraryId>/attachments/<attachmentId>/file)."
+    description: "A page: in a project, for whoever is in that project, or in your own Unfiled (project_id null), which nobody else sees. A page with a parent_id is under that page, in the same place; without one it is at the top. Moving a page takes everything under it and on it along, its history too, and changes who sees all of it. A page someone else has in their Unfiled is answered as one that does not exist. Deleting a page does not delete its subpages: delete them too.\n\nbody is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). A link whose address in the app has ?page=<id> refers to that page; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the page is ![name](/api/v1/libraries/<libraryId>/attachments/<attachmentId>/file)."
   - name: page-threads
-    description: "Comments pinned to some words of a page. Anyone who can read the page can comment and can resolve or reopen a thread. Only the project's owner can delete one that holds other people's comments, or in a series the library's owners and admins."
+    description: "Comments pinned to some words of a page, or to the whole page. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the project's owner can delete one that holds other people's comments."
   - name: page-comments
-    description: "A comment in a thread on a page. Only its author changes it; the project's owner may delete it, or in a series the library's owners and admins."
+    description: "A comment in a thread on a page. Only its author changes it; the project's owner may delete it."
   - name: page-attachments
     description: "A file on a page. Upload one with POST /libraries/{libraryId}/pages/{pageId}/attachments, and fetch its bytes from /libraries/{libraryId}/attachments/{attachmentId}/file."
   - name: page-fields
@@ -92,19 +83,15 @@ tags:
   - name: drawing-shapes
     description: "A shape of a drawing: a box, ellipse, diamond, cylinder, text, sticky note, line, arrow, pen stroke or picture, with its place, words and look. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order. A drawing holds 2,000 shapes at most."
   - name: folders
-    description: "A folder in Files: with project_id, in that project's files (its Files tab), which are for its co-authors; without, in Library Files, which guests do not see. Deleting a folder does not delete what it holds: delete that too."
+    description: "A folder in Files: with project_id, in that project's files (its Files tab), for whoever is in the project; without, in Library Files, which guests do not see. A project's editors change them. Deleting a folder does not delete what it holds: delete that too."
   - name: files
-    description: "A file in Files, for the co-authors of its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. Its bytes are its versions; the newest one not deleted is the one it shows. One shown as a picture in the text of a section (in_text, which the server sets) is seen by whoever reads the text. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in."
+    description: "A file in Files, for whoever is in its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. A project's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in."
   - name: file-versions
     description: "One upload of a file's bytes. Fetch them from /libraries/{libraryId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one."
   - name: page-files
-    description: "A file in Files that a page links to; the page shows the file's newest version. Its ID is made from the pair, so adding the same file again brings back the same row."
-  - name: jots
-    description: "A quick note that nobody but whoever wrote it sees, owners and admins included."
+    description: "A file in Files that a page links to; the page shows the file's newest version, to those who see the file. The link goes along when the page moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row."
   - name: dictionary-words
-    description: "A word the spell checker accepts: in your own list, which nobody else sees, in a project's, for whoever sees its compendium, or in a series', for the library's members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted. A project's words stay with it whatever series it is in."
-  - name: drafts
-    description: "A named draft: a whole project's text as it was at one moment, which nothing changes from then on. Only its name, its note and whether it is in the trash can change. Editors and up see it; co-authors make, rename and restore drafts; the project's owner deletes them, and one stays in the trash for 30 days. Make one with POST /libraries/{libraryId}/projects/{projectId}/drafts, read what is in it with GET .../drafts/{draftId}/sections and .../texts, and make the project as it was in it with POST .../drafts/{draftId}/restore. A project holds 200 at most, those that a restore makes (automatic) not counted."
+    description: "A word the spell checker accepts: in your own list, which nobody else sees; in a project's, for whoever is in it; or in the library's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted."
   - name: library-themes
     description: "A theme the library offers everyone in it, guests too, as the app's Settings, Library themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a library offers 10 at most."
   # <<< restgen
@@ -612,9 +599,10 @@ paths:
         Deletes the caller's account, for good. The personal library goes,
         and so does every shared library where the caller is the only
         member; in shared libraries with others, what the caller wrote
-        stays, credited to "Deleted user", except the caller's private books
-        that no co-author takes over, which go too (getDeletionPreview). It is refused (409) while the caller is the only owner of a shared
-        library others use, or the instance's only admin. Every session
+        stays, credited to "Deleted user", except what is in the caller's
+        Unfiled and the private projects that no editor takes over, which go
+        too (getDeletionPreview). It is refused (409) while the caller is the
+        only owner of a shared library others use, or the instance's only admin. Every session
         ends; the response clears the cookie. Needs a sign-in from the last
         10 minutes: an older session gets 403 with the code sign_in_again.
       requestBody:
@@ -634,7 +622,7 @@ paths:
     get:
       tags: [me]
       operationId: getDeletionPreview
-      description: What deleting the account would do to the caller's private books, to show before they delete it.
+      description: What deleting the account would do to the caller's private projects and Unfiled pages, to show before they delete it.
       responses:
         "200":
           description: OK
@@ -1015,7 +1003,6 @@ paths:
         "204": { description: Removed. }
         default: { $ref: "#/components/responses/Error" }
 
-
   # Second step (MS04): after an email link, a code from an authenticator
   # app, a security key, a passkey or a recovery code.
 
@@ -1372,7 +1359,7 @@ paths:
       operationId: listProjectGuests
       description: >-
         The library's guests and whether each is in the project. For whoever
-        manages its people. The project's people (listBookPeople) say more.
+        manages its people. The project's people (listProjectPeople) say more.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/ProjectId" }
@@ -1391,8 +1378,8 @@ paths:
       tags: [libraries]
       operationId: shareProject
       description: >-
-        Makes a guest a co-author of the project, unless they have a role in
-        it (setBookRole gives any). Their devices load the library afresh and
+        Makes a guest an editor of the project, unless they have a role in
+        it (setProjectRole gives any). Their devices load the library afresh and
         the project arrives.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
@@ -1418,11 +1405,12 @@ paths:
   /libraries/{libraryId}/projects/{projectId}/people:
     get:
       tags: [libraries]
-      operationId: listBookPeople
+      operationId: listProjectPeople
       description: >-
-        Who is in a book, its owner first, as far as the caller may know: a
-        guest is told of the people they work with there, and a reader of its
-        writers only. Email addresses are for whoever manages the book's people.
+        Who is in a project, its owner first, as far as the caller may know:
+        commenters and readers are told of its owner, editors and commenters,
+        and not of its readers. Email addresses are for whoever manages the
+        project's people.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/ProjectId" }
@@ -1433,19 +1421,19 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/BookPerson" }
+                items: { $ref: "#/components/schemas/ProjectPerson" }
         default: { $ref: "#/components/responses/Error" }
 
   /libraries/{libraryId}/projects/{projectId}/people/{userId}:
     put:
       tags: [libraries]
-      operationId: setBookRole
+      operationId: setProjectRole
       description: >-
-        Gives someone who is in the library a role in the book, or changes the
-        one they have: a guest in any book, and a member in a private one (they
-        are co-authors of every other). For the book's owner, and in a book
-        that is not private the library's owners and admins. Their devices load
-        the library afresh.
+        Gives someone who is in the library a role in the project, or changes the
+        one they have: a guest in any project, and a member in a private one
+        (they are editors of every other). For the project's owner, and in a
+        project that is not private the library's owners and admins. Their devices load
+        the library afresh. Not in a personal library (403 personal_library).
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/ProjectId" }
@@ -1458,16 +1446,17 @@ paths:
               type: object
               required: [role]
               properties:
-                role: { $ref: "#/components/schemas/GivenBookRole" }
+                role: { $ref: "#/components/schemas/GivenProjectRole" }
       responses:
         "204": { description: Given. }
         default: { $ref: "#/components/responses/Error" }
     delete:
       tags: [libraries]
-      operationId: leaveBook
+      operationId: leaveProject
       description: >-
-        Takes someone out of a book, or leaves it when the user is the caller.
-        Their devices load the library afresh, and the book disappears from them.
+        Takes someone out of a project, or leaves it when the user is the caller.
+        Their devices load the library afresh, and the project disappears from
+        them.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/ProjectId" }
@@ -1479,11 +1468,11 @@ paths:
   /libraries/{libraryId}/projects/{projectId}/owner:
     put:
       tags: [libraries]
-      operationId: handOverBook
+      operationId: handOverProject
       description: >-
-        Hands a book to another member of its library, who is then its owner.
-        Whose it was stays in it as a co-author, and is told. For whoever
-        manages the book's people. Needs a sign-in from the last ten minutes
+        Hands a project to another member of its library, who is then its owner.
+        Whose it was stays in it as an editor, and is told. For whoever
+        manages the project's people. Needs a sign-in from the last ten minutes
         (403 sign_in_again).
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
@@ -1504,10 +1493,10 @@ paths:
   /libraries/{libraryId}/projects/{projectId}/private:
     get:
       tags: [libraries]
-      operationId: previewPrivateBook
+      operationId: previewPrivateProject
       description: >-
-        The members who see the book now and would not once it is private, for
-        its owner to pick whom to keep. Empty for a book that is private.
+        The members who see the project now and would not once it is private, for
+        its owner to pick whom to keep. Empty for a project that is private.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/ProjectId" }
@@ -1518,17 +1507,16 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/PrivateBookLoser" }
+                items: { $ref: "#/components/schemas/PrivateProjectLoser" }
         default: { $ref: "#/components/responses/Error" }
     put:
       tags: [libraries]
-      operationId: setBookPrivate
+      operationId: setProjectPrivate
       description: >-
-        Makes a book private, or opens it to the library again. For its owner
+        Makes a project private, or opens it to the library again. For its owner
         only, not for the library's owners and admins. The members in keep stay
-        in it, as co-authors; its guests stay as they are; every other device
-        lets go of it. Links from other books and series to its compendium are
-        removed. Not in a personal library.
+        in it, as editors; its guests stay as they are; every other device lets
+        go of it. Not in a personal library (403 personal_library).
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/ProjectId" }
@@ -1550,60 +1538,21 @@ paths:
         "204": { description: Changed. }
         default: { $ref: "#/components/responses/Error" }
 
-  /libraries/{libraryId}/projects/{projectId}/drafts:
-    post:
-      tags: [drafts]
-      operationId: createDraft
-      description: |
-        Freezes a project's whole text under a name. Nothing changes what is
-        in the draft from then on. Without sections, the project is frozen as
-        it is on the server now.
-
-        A device that froze its own copy, perhaps without a connection, sends
-        sections: the list of them with a hash of each text. The texts the
-        server has already it uses; where some are missing, nothing is made
-        and the answer is 409 with the code texts_missing and their hashes in
-        missing. Send those with createDraftTexts, then the same draft again.
-
-        Give an id to be able to send it again when an answer is lost: a draft
-        that is there already under it answers 200 as it is. An id that is in
-        use for something else answers 409 with the code conflict. A project
-        holds 200 drafts at most, those a restore made not counted, and a
-        draft 5,000 sections.
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/ProjectId" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/NewDraft" }
-      responses:
-        "201":
-          description: Made.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Draft" }
-        "200":
-          description: It was made before, under the same id.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Draft" }
-        "409":
-          description: Texts are missing, or the id is in use.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/DraftRefused" }
-        default: { $ref: "#/components/responses/Error" }
-
-  /libraries/{libraryId}/projects/{projectId}/draft-texts:
-    post:
-      tags: [drafts]
-      operationId: createDraftTexts
+  /libraries/{libraryId}/projects/{projectId}/library:
+    put:
+      tags: [libraries]
+      operationId: moveProject
       description: >-
-        Sends texts that a draft was refused for (texts_missing). They wait for
-        the draft that names them, for a day at least. Sending one again does
-        no harm. A request is 8 MB at most; send several for more.
+        Moves a project to another library, whole: its pages with their text,
+        history, comments and everything on them, its files and its words, and
+        what is in the trash. For the project's owner, who must be in the other
+        library and not as a guest there; to share a project of a personal library,
+        its owner moves it. The people and open invitations of the project stay
+        behind: whoever sees it from then on is decided in the other library. Its
+        owner stays its owner if they are a member there, and the caller is
+        otherwise. Files checked out are released, pages lose their template,
+        and pages elsewhere lose their links to its files. A project in the trash
+        is refused (409). Not open to API tokens.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/ProjectId" }
@@ -1613,112 +1562,24 @@ paths:
           application/json:
             schema:
               type: object
-              required: [texts]
+              required: [libraryId]
               properties:
-                texts:
-                  type: array
-                  minItems: 1
-                  maxItems: 500
-                  items: { $ref: "#/components/schemas/DraftText" }
+                libraryId: { type: string, description: The library to move it to. The one it is in is refused (400). }
+                private:
+                  type: boolean
+                  description: Whether it is private there. Left out, it stays as it is. In a personal library it never is.
       responses:
-        "204": { description: Kept. }
-        default: { $ref: "#/components/responses/Error" }
-
-  /libraries/{libraryId}/drafts/{draftId}/sections:
-    get:
-      tags: [drafts]
-      operationId: listDraftSections
-      description: >-
-        What is in a draft, in reading order: every section as it was, with the
-        hash that names its text (listDraftTexts). The answer for a draft never
-        changes, so it can be kept.
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/DraftId" }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/DraftSection" }
-        default: { $ref: "#/components/responses/Error" }
-
-  /libraries/{libraryId}/drafts/{draftId}/texts:
-    get:
-      tags: [drafts]
-      operationId: listDraftTexts
-      description: >-
-        The texts of a draft as Markdown, each once: all of them, or those
-        named with hash (100 at most). A hash the draft does not have is left
-        out.
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/DraftId" }
-        - name: hash
-          in: query
-          required: false
-          schema:
-            type: array
-            maxItems: 100
-            items: { type: string }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/DraftText" }
-        default: { $ref: "#/components/responses/Error" }
-
-  /libraries/{libraryId}/drafts/{draftId}/restore:
-    post:
-      tags: [drafts]
-      operationId: restoreDraft
-      description: |
-        Makes the project as it was in the draft: every section's place,
-        details and text, all at once or not at all. Sections the draft does
-        not have go to the trash, and those that were deleted since come back.
-        Pictures that were deleted since stay in the trash.
-        The project's own title and details stay as they are.
-
-        The text as it was just before is kept first, in a new draft that is
-        the answer (automatic is true), with the sections in the trash that
-        the restore brings back (trashed is true). To take a restore back,
-        restore that one. Where the last such draft is yours and holds just
-        what the project says now, it is the answer and no other is made. Give an id for it to be able to send the request again when an
-        answer is lost: with one that is there already, nothing is restored a
-        second time.
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/DraftId" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                id:
-                  type: string
-                  description: The ID for the draft of the text as it was before.
-      responses:
-        "200":
-          description: Restored. The draft of the text as it was just before.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Draft" }
+        "204": { description: Moved. }
         default: { $ref: "#/components/responses/Error" }
 
   /libraries/{libraryId}/projects/{projectId}/activity:
     get:
       tags: [sync]
-      operationId: listBookActivity
+      operationId: listProjectActivity
       description: >-
-        What happened to a book itself, newest first: that it went to someone
-        else, or was made private or opened again.
+        What happened to a project itself, newest first: that it went to someone
+        else, was made private or opened again, or came from another library. For
+        its editors and owner.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/ProjectId" }
@@ -1735,8 +1596,8 @@ paths:
   /libraries/{libraryId}/projects/{projectId}/invites:
     get:
       tags: [libraries]
-      operationId: listBookInvites
-      description: The open invitations to a book, for whoever manages its people.
+      operationId: listProjectInvites
+      description: The open invitations to a project, for whoever manages its people.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/ProjectId" }
@@ -1751,13 +1612,13 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     post:
       tags: [libraries]
-      operationId: createBookInvite
+      operationId: createProjectInvite
       description: >-
-        Invites someone to one book by email, for whoever manages its people.
-        They join the library as a guest who sees that book. The email names
-        the book, not the library. Someone who is in the library already is
-        given the role at once and no invitation is sent. Allowed in a personal
-        library too.
+        Invites someone to one project by email, for whoever manages its people.
+        They join the library as a guest who sees that project. The email names
+        the project, not the library. Someone who is in the library already is
+        given the role at once and no invitation is sent. Not in a personal
+        library (403 personal_library).
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/ProjectId" }
@@ -1770,7 +1631,7 @@ paths:
               required: [email, role]
               properties:
                 email: { type: string }
-                role: { $ref: "#/components/schemas/GivenBookRole" }
+                role: { $ref: "#/components/schemas/GivenProjectRole" }
       responses:
         "201":
           description: Sent.
@@ -1780,13 +1641,13 @@ paths:
         "204": { description: They were in the library already and have the role now. }
         default: { $ref: "#/components/responses/Error" }
 
-  /libraries/{libraryId}/private-books:
+  /libraries/{libraryId}/private-projects:
     get:
       tags: [libraries]
-      operationId: getPrivateBooksUse
+      operationId: getPrivateProjectsUse
       description: >-
-        How many private books the library holds and the room they take, for its
-        owners and admins. Nothing else is said of those they are not in.
+        How many private projects the library holds and the room they take, for
+        its owners and admins. Nothing else is said of those they are not in.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
       responses:
@@ -1794,7 +1655,7 @@ paths:
           description: OK
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/PrivateBooksUse" }
+              schema: { $ref: "#/components/schemas/PrivateProjectsUse" }
         default: { $ref: "#/components/responses/Error" }
 
   /libraries/{libraryId}/members/{userId}:
@@ -1802,8 +1663,8 @@ paths:
       tags: [libraries]
       operationId: changeMemberRole
       description: >-
-        Changes a member's role. One who becomes a guest sees only the books
-        they were given, and the library's first owner owns theirs that are not
+        Changes a member's role. One who becomes a guest sees only the projects
+        they were given and their own Unfiled, and the library's first owner owns theirs that are not
         private. Needs a sign-in from the last ten minutes (403
         sign_in_again).
       parameters:
@@ -1826,10 +1687,11 @@ paths:
       operationId: removeMember
       description: >-
         Removes a member, or leaves the library when the user is the caller.
-        Their books go to the library's first owner, except private ones: those
-        go to the co-author, a member of the library, who has been in them the
+        Their projects go to the library's first owner, except private ones: those
+        go to the editor, a member of the library, who has been in them the
         longest, with a copy to whoever left, or else to the personal library
-        of whoever left.
+        of whoever left. What is in their Unfiled goes to the Unfiled of their
+        personal library, and nobody else is told of it.
         Removing someone else needs a sign-in from the last ten minutes (403
         sign_in_again); leaving doesn't.
       parameters:
@@ -1843,7 +1705,7 @@ paths:
     get:
       tags: [libraries]
       operationId: listInvites
-      description: Open invitations, without those to a private book whose people the caller doesn't manage.
+      description: Open invitations, without those to a private project whose people the caller doesn't manage.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
       responses:
@@ -1860,7 +1722,8 @@ paths:
       operationId: createInvite
       description: >-
         Invites someone by email. Inviting an owner or an admin needs a sign-in
-        from the last ten minutes (403 sign_in_again).
+        from the last ten minutes (403 sign_in_again). Not to a personal library
+        (403 personal_library).
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
       requestBody:
@@ -1885,7 +1748,7 @@ paths:
     delete:
       tags: [libraries]
       operationId: revokeInvite
-      description: Cancels an invitation. One to a book is for whoever manages its people.
+      description: Cancels an invitation. One to a project is for whoever manages its people.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/InviteId" }
@@ -1898,8 +1761,8 @@ paths:
       tags: [sync]
       operationId: syncBootstrap
       description: |
-        Every live row of the library the caller may see, and the change
-        number they reflect. An app that syncs another schema version, or
+        Every row of the library the caller may see, those in the trash too, and
+        the change number they reflect. An app that syncs another schema version, or
         names none, is answered 426 with the code update_required, so that
         it reloads before it reads what it may not know how to keep.
       parameters:
@@ -1918,7 +1781,9 @@ paths:
       tags: [sync]
       operationId: syncChanges
       description: |
-        Changes after a change number, a page at a time. 410 Gone means the
+        Changes after a change number, a stretch at a time. A page that moved
+        into what the caller sees comes whole, with everything on it, and one
+        that moved out of it comes as gone (SyncChange). 410 Gone means the
         device is out of step and must bootstrap again: the server was
         restored from a backup (the epoch differs), or the device has not
         pulled for longer than the change log keeps changes (30 days).
@@ -1957,7 +1822,8 @@ paths:
         from before the caller's access changed is refused whole with 410: the
         app loads the library afresh, then sends its operations again. An
         operation the caller's role does not allow is refused by itself, with
-        the code not_allowed.
+        the code not_allowed; so is one on a row the caller does not see, as one
+        on a row that does not exist is.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
       requestBody:
@@ -2002,18 +1868,60 @@ paths:
                   seq: { type: integer, format: int64 }
         default: { $ref: "#/components/responses/Error" }
 
+  /libraries/{libraryId}/page-moves:
+    post:
+      tags: [sync]
+      operationId: movePages
+      description: |
+        Moves pages in one step: into a project, under another page, or into
+        your own Unfiled (project_id and parent_id both null). Everything under
+        and on each page goes along. All of them move or none does. A page
+        given together with one it is under goes along with that one and stays
+        under it.
+
+        Taking a page out of a project needs the right to delete it there, and
+        putting it in a project needs an editor's. A page you do not see, and a
+        project or a page to move to that you do not see or that is in the
+        trash, answer 404; a locked page, or one with a locked page under it,
+        answers 409 with the code page_locked; a page moved under itself, or
+        deeper than 64, answers 400. Pages already in the place asked for stay as
+        they are.
+
+        Whoever sees the new place has the pages at once, with their history, and
+        whoever does not lets go of them.
+      parameters:
+        - { $ref: "#/components/parameters/LibraryId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PageMove" }
+      responses:
+        "200":
+          description: Moved. Every page that moved, those under the ones asked for too, as it is now.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Page" }
+        default: { $ref: "#/components/responses/Error" }
+
   /libraries/{libraryId}/trash:
     get:
       tags: [sync]
       operationId: listTrash
       description: >-
-        Series, projects, sections, spaces, page templates, pages, folders,
-        files and your own jots in the trash, the one the server took last
-        first. Each stays 30 days from when the server took its deletion
+        Projects, page templates, pages, folders and files in the trash that the
+        caller sees, the pages of their own Unfiled too, the one the server took
+        last first. Each stays 30 days from when the server took its deletion
         (trashedAt, the server's last change to it), whatever its deleted_at,
         which the deleting device or script sent. It stays longer while
-        something in it is live or was deleted later, someone still writes in
-        it, or other projects and series use its compendium.
+        something in it is live or was deleted later, or someone still writes in
+        it.
         Restore one by syncing deleted_at back to null.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
@@ -2027,60 +1935,20 @@ paths:
                 items: { $ref: "#/components/schemas/SyncRow" }
         default: { $ref: "#/components/responses/Error" }
 
-  /libraries/{libraryId}/sections/{sectionId}/activity:
-    get:
-      tags: [sync]
-      operationId: listActivity
-      description: >-
-        What happened to a section, newest first: its name, place, synopsis and the rest of its
-        fields. Its text's history is its versions.
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SectionId" }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/ActivityEvent" }
-        default: { $ref: "#/components/responses/Error" }
-
-  /libraries/{libraryId}/sections/{sectionId}/versions:
-    get:
-      tags: [sync]
-      operationId: listSectionVersions
-      description: >-
-        The history of a section's text, newest first: its body after each editing session (one
-        person's edits with no gap of more than five minutes, for fifteen minutes at most, or until
-        much of the text is taken out at once), and as each body written whole (a restore, a REST
-        write) left it. A version with no actorId is the text the section had before its history
-        began. The history thins with age: every version of the last two days is kept, then the last
-        and the longest of each hour for thirty days, and then of each day. Past 500 versions or 50 MB
-        it thins sooner, but keeps the last version of every day.
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SectionId" }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/PageVersion" }
-        default: { $ref: "#/components/responses/Error" }
-
   /libraries/{libraryId}/pages/{pageId}/versions:
     get:
       tags: [sync]
       operationId: listPageVersions
       description: >-
-        A page's history, newest first, as listSectionVersions gives a section's: its body after each
-        editing session, and as each body written whole left it. A version with no actorId is the body
-        the page had before its history began. It thins with age as a section's does, and holds the
-        page's last 100 locks and unlocks besides.
+        The history of a page's text, newest first: its body after each editing session (one
+        person's edits with no gap of more than five minutes, for fifteen minutes at most, or until
+        much of the text is taken out at once), and as each body written whole (a restore, a REST
+        write) left it. A version with no actorId is the text the page had before its history
+        began. The history thins with age: every version of the last two days is kept, then the last
+        and the longest of each hour for thirty days, and then of each day. Past 500 versions or 50 MB
+        it thins sooner, but keeps the last version of every day. It holds the page's last 100 locks
+        and unlocks besides. It goes along when the page moves, so it holds what was written before the
+        page was shared. For editors and owners of its project, and whoever's Unfiled it is in.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/PageId" }
@@ -2161,7 +2029,7 @@ paths:
     get:
       tags: [sync]
       operationId: downloadAttachment
-      description: The file of a page's attachment. Images display in the browser; everything else downloads.
+      description: The file of a page's attachment, for whoever sees the page. Images display in the browser; everything else downloads. The address goes on working when its page moves to another library.
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/AttachmentId" }
@@ -2467,7 +2335,7 @@ paths:
       operationId: acceptInvite
       security: []
       description: |
-        Joins the invited library, or the invited book as a guest of its
+        Joins the invited library, or the invited project as a guest of its
         library. Signed in, the caller joins as
         themselves. Otherwise a new account is made for the invited address
         (name required) and signed in, unless the address signs in with the
@@ -2493,7 +2361,7 @@ paths:
                 required: [libraryId, signedIn]
                 properties:
                   libraryId: { type: string }
-                  projectId: { type: string, description: "The book the invitation was to, if it was to one." }
+                  projectId: { type: string, description: "The project the invitation was to, if it was to one." }
                   signedIn:
                     type: boolean
                     description: True when the caller is signed in after accepting.
@@ -2835,112 +2703,6 @@ paths:
         default: { $ref: "#/components/responses/Error" }
 
   # >>> restgen: paths (generated, do not edit)
-  /libraries/{libraryId}/series:
-    get:
-      tags: [series]
-      operationId: listSeries
-      summary: "List series"
-      description: "The series you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/ListAfter" }
-        - { $ref: "#/components/parameters/ListLimit" }
-        - { $ref: "#/components/parameters/IncludeDeleted" }
-      responses:
-        "200":
-          description: "A page of series."
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SeriesPage" }
-        default: { $ref: "#/components/responses/Error" }
-    post:
-      tags: [series]
-      operationId: createSeries
-      summary: "Make a series"
-      description: "Makes a series through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other series. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/IdempotencyKey" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/SeriesCreate" }
-      responses:
-        "201":
-          description: "Made."
-          headers:
-            Location: { schema: { type: string } }
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Series" }
-        "200":
-          description: "The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key)."
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Series" }
-        default: { $ref: "#/components/responses/Error" }
-  /libraries/{libraryId}/series/{seriesId}:
-    get:
-      tags: [series]
-      operationId: getSeries
-      summary: "Get a series"
-      description: "One series. A deleted one comes back with deleted_at set until it is purged."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SeriesId" }
-        - { $ref: "#/components/parameters/IfNoneMatch" }
-      responses:
-        "200":
-          description: "OK"
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Series" }
-        "304":
-          description: Not modified since the ETag given in If-None-Match.
-        default: { $ref: "#/components/responses/Error" }
-    patch:
-      tags: [series]
-      operationId: updateSeries
-      summary: "Change a series"
-      description: "Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SeriesId" }
-        - { $ref: "#/components/parameters/IfMatch" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/SeriesPatch" }
-      responses:
-        "200":
-          description: "The row as it stands now."
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Series" }
-        default: { $ref: "#/components/responses/Error" }
-    delete:
-      tags: [series]
-      operationId: deleteSeries
-      summary: "Delete a series"
-      description: "Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SeriesId" }
-        - { $ref: "#/components/parameters/IfMatch" }
-      responses:
-        "204":
-          description: Deleted.
-        default: { $ref: "#/components/responses/Error" }
-
   /libraries/{libraryId}/projects:
     get:
       tags: [projects]
@@ -2952,21 +2714,9 @@ paths:
         - { $ref: "#/components/parameters/ListAfter" }
         - { $ref: "#/components/parameters/ListLimit" }
         - { $ref: "#/components/parameters/IncludeDeleted" }
-        - name: type
-          in: query
-          description: "Only rows whose type is this."
-          schema: { type: string }
-        - name: status
-          in: query
-          description: "Only rows whose status is this."
-          schema: { type: string }
         - name: color
           in: query
           description: "Only rows whose color is this."
-          schema: { type: string }
-        - name: series_id
-          in: query
-          description: "Only rows whose series_id is this; empty for none."
           schema: { type: string }
         - name: private
           in: query
@@ -3067,353 +2817,6 @@ paths:
           description: Deleted.
         default: { $ref: "#/components/responses/Error" }
 
-  /libraries/{libraryId}/sections:
-    get:
-      tags: [sections]
-      operationId: listSections
-      summary: "List sections"
-      description: "The sections you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/ListAfter" }
-        - { $ref: "#/components/parameters/ListLimit" }
-        - { $ref: "#/components/parameters/IncludeDeleted" }
-        - name: project_id
-          in: query
-          description: "Only rows whose project_id is this."
-          schema: { type: string }
-        - name: parent_id
-          in: query
-          description: "Only rows whose parent_id is this; empty for none."
-          schema: { type: string }
-        - name: kind
-          in: query
-          description: "Only rows whose kind is this."
-          schema: { type: string }
-        - name: role
-          in: query
-          description: "Only rows whose role is this; empty for none."
-          schema: { type: string }
-        - name: numbered
-          in: query
-          description: "Only rows whose numbered is this."
-          schema: { type: string }
-        - name: included
-          in: query
-          description: "Only rows whose included is this."
-          schema: { type: string }
-      responses:
-        "200":
-          description: "A page of sections."
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SectionPage" }
-        default: { $ref: "#/components/responses/Error" }
-    post:
-      tags: [sections]
-      operationId: createSection
-      summary: "Make a section"
-      description: "Makes a section through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other section. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/IdempotencyKey" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/SectionCreate" }
-      responses:
-        "201":
-          description: "Made."
-          headers:
-            Location: { schema: { type: string } }
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Section" }
-        "200":
-          description: "The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key)."
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Section" }
-        default: { $ref: "#/components/responses/Error" }
-  /libraries/{libraryId}/sections/{sectionId}:
-    get:
-      tags: [sections]
-      operationId: getSection
-      summary: "Get a section"
-      description: "One section. A deleted one comes back with deleted_at set until it is purged."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SectionId" }
-        - { $ref: "#/components/parameters/IfNoneMatch" }
-      responses:
-        "200":
-          description: "OK"
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Section" }
-        "304":
-          description: Not modified since the ETag given in If-None-Match.
-        default: { $ref: "#/components/responses/Error" }
-    patch:
-      tags: [sections]
-      operationId: updateSection
-      summary: "Change a section"
-      description: "Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SectionId" }
-        - { $ref: "#/components/parameters/IfMatch" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/SectionPatch" }
-      responses:
-        "200":
-          description: "The row as it stands now."
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Section" }
-        default: { $ref: "#/components/responses/Error" }
-    delete:
-      tags: [sections]
-      operationId: deleteSection
-      summary: "Delete a section"
-      description: "Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SectionId" }
-        - { $ref: "#/components/parameters/IfMatch" }
-      responses:
-        "204":
-          description: Deleted.
-        default: { $ref: "#/components/responses/Error" }
-
-  /libraries/{libraryId}/spaces:
-    get:
-      tags: [spaces]
-      operationId: listSpaces
-      summary: "List spaces"
-      description: "The spaces you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/ListAfter" }
-        - { $ref: "#/components/parameters/ListLimit" }
-        - { $ref: "#/components/parameters/IncludeDeleted" }
-        - name: kind
-          in: query
-          description: "Only rows whose kind is this."
-          schema: { type: string }
-        - name: project_id
-          in: query
-          description: "Only rows whose project_id is this; empty for none."
-          schema: { type: string }
-        - name: series_id
-          in: query
-          description: "Only rows whose series_id is this; empty for none."
-          schema: { type: string }
-        - name: moved_to_id
-          in: query
-          description: "Only rows whose moved_to_id is this; empty for none."
-          schema: { type: string }
-      responses:
-        "200":
-          description: "A page of spaces."
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SpacePage" }
-        default: { $ref: "#/components/responses/Error" }
-    post:
-      tags: [spaces]
-      operationId: createSpace
-      summary: "Make a space"
-      description: "Adds a space. Its ID is made from project_id or series_id, and kind, so adding the same one again answers 200 with the row it has, brought back if it was deleted."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/IdempotencyKey" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/SpaceCreate" }
-      responses:
-        "201":
-          description: "Made."
-          headers:
-            Location: { schema: { type: string } }
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Space" }
-        "200":
-          description: "The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key)."
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Space" }
-        default: { $ref: "#/components/responses/Error" }
-  /libraries/{libraryId}/spaces/{spaceId}:
-    get:
-      tags: [spaces]
-      operationId: getSpace
-      summary: "Get a space"
-      description: "One space. A deleted one comes back with deleted_at set until it is purged."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SpaceId" }
-        - { $ref: "#/components/parameters/IfNoneMatch" }
-      responses:
-        "200":
-          description: "OK"
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Space" }
-        "304":
-          description: Not modified since the ETag given in If-None-Match.
-        default: { $ref: "#/components/responses/Error" }
-    patch:
-      tags: [spaces]
-      operationId: updateSpace
-      summary: "Change a space"
-      description: "Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SpaceId" }
-        - { $ref: "#/components/parameters/IfMatch" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/SpacePatch" }
-      responses:
-        "200":
-          description: "The row as it stands now."
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Space" }
-        default: { $ref: "#/components/responses/Error" }
-    delete:
-      tags: [spaces]
-      operationId: deleteSpace
-      summary: "Delete a space"
-      description: "Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SpaceId" }
-        - { $ref: "#/components/parameters/IfMatch" }
-      responses:
-        "204":
-          description: Deleted.
-        default: { $ref: "#/components/responses/Error" }
-
-  /libraries/{libraryId}/space-links:
-    get:
-      tags: [space-links]
-      operationId: listSpaceLinks
-      summary: "List space links"
-      description: "The space links you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/ListAfter" }
-        - { $ref: "#/components/parameters/ListLimit" }
-        - { $ref: "#/components/parameters/IncludeDeleted" }
-        - name: space_id
-          in: query
-          description: "Only rows whose space_id is this."
-          schema: { type: string }
-        - name: project_id
-          in: query
-          description: "Only rows whose project_id is this; empty for none."
-          schema: { type: string }
-        - name: series_id
-          in: query
-          description: "Only rows whose series_id is this; empty for none."
-          schema: { type: string }
-      responses:
-        "200":
-          description: "A page of space links."
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SpaceLinkPage" }
-        default: { $ref: "#/components/responses/Error" }
-    post:
-      tags: [space-links]
-      operationId: createSpaceLink
-      summary: "Make a space link"
-      description: "Adds a space link. Its ID is made from space_id, and project_id or series_id, so adding the same one again answers 200 with the row it has, brought back if it was deleted."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/IdempotencyKey" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/SpaceLinkCreate" }
-      responses:
-        "201":
-          description: "Made."
-          headers:
-            Location: { schema: { type: string } }
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SpaceLink" }
-        "200":
-          description: "The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key)."
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SpaceLink" }
-        default: { $ref: "#/components/responses/Error" }
-  /libraries/{libraryId}/space-links/{spaceLinkId}:
-    get:
-      tags: [space-links]
-      operationId: getSpaceLink
-      summary: "Get a space link"
-      description: "One space link. A deleted one comes back with deleted_at set until it is purged."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SpaceLinkId" }
-        - { $ref: "#/components/parameters/IfNoneMatch" }
-      responses:
-        "200":
-          description: "OK"
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/SpaceLink" }
-        "304":
-          description: Not modified since the ETag given in If-None-Match.
-        default: { $ref: "#/components/responses/Error" }
-    delete:
-      tags: [space-links]
-      operationId: deleteSpaceLink
-      summary: "Delete a space link"
-      description: "Sets deleted_at. Deleting what is deleted already changes nothing."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/SpaceLinkId" }
-        - { $ref: "#/components/parameters/IfMatch" }
-      responses:
-        "204":
-          description: Deleted.
-        default: { $ref: "#/components/responses/Error" }
-
   /libraries/{libraryId}/page-templates:
     get:
       tags: [page-templates]
@@ -3428,10 +2831,6 @@ paths:
         - name: color
           in: query
           description: "Only rows whose color is this."
-          schema: { type: string }
-        - name: recognized
-          in: query
-          description: "Only rows whose recognized is this."
           schema: { type: string }
       responses:
         "200":
@@ -3533,27 +2932,31 @@ paths:
       tags: [pages]
       operationId: listPages
       summary: "List pages"
-      description: "The pages you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it."
+      description: "The pages you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null."
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/ListAfter" }
         - { $ref: "#/components/parameters/ListLimit" }
         - { $ref: "#/components/parameters/IncludeDeleted" }
-        - name: space_id
+        - name: project_id
           in: query
-          description: "Only rows whose space_id is this."
+          description: "Only rows whose project_id is this; empty for none."
+          schema: { type: string }
+        - name: unfiled_by
+          in: query
+          description: "Only rows whose unfiled_by is this; empty for none."
           schema: { type: string }
         - name: parent_id
           in: query
           description: "Only rows whose parent_id is this; empty for none."
           schema: { type: string }
+        - name: created_by
+          in: query
+          description: "Only rows whose created_by is this."
+          schema: { type: string }
         - name: template_id
           in: query
           description: "Only rows whose template_id is this; empty for none."
-          schema: { type: string }
-        - name: recognized
-          in: query
-          description: "Only rows whose recognized is this; empty for none."
           schema: { type: string }
         - name: picture_id
           in: query
@@ -4481,10 +3884,6 @@ paths:
           in: query
           description: "Only rows whose uploaded_by is this."
           schema: { type: string }
-        - name: in_text
-          in: query
-          description: "Only rows whose in_text is this."
-          schema: { type: string }
         - name: checked_out_by
           in: query
           description: "Only rows whose checked_out_by is this; empty for none."
@@ -4733,120 +4132,6 @@ paths:
           description: Deleted.
         default: { $ref: "#/components/responses/Error" }
 
-  /libraries/{libraryId}/jots:
-    get:
-      tags: [jots]
-      operationId: listJots
-      summary: "List jots"
-      description: "The jots you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/ListAfter" }
-        - { $ref: "#/components/parameters/ListLimit" }
-        - { $ref: "#/components/parameters/IncludeDeleted" }
-        - name: project_id
-          in: query
-          description: "Only rows whose project_id is this; empty for none."
-          schema: { type: string }
-        - name: created_by
-          in: query
-          description: "Only rows whose created_by is this."
-          schema: { type: string }
-      responses:
-        "200":
-          description: "A page of jots."
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/JotPage" }
-        default: { $ref: "#/components/responses/Error" }
-    post:
-      tags: [jots]
-      operationId: createJot
-      summary: "Make a jot"
-      description: "Makes a jot through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other jot. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/IdempotencyKey" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/JotCreate" }
-      responses:
-        "201":
-          description: "Made."
-          headers:
-            Location: { schema: { type: string } }
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Jot" }
-        "200":
-          description: "The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key)."
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Jot" }
-        default: { $ref: "#/components/responses/Error" }
-  /libraries/{libraryId}/jots/{jotId}:
-    get:
-      tags: [jots]
-      operationId: getJot
-      summary: "Get a jot"
-      description: "One jot. A deleted one comes back with deleted_at set until it is purged."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/JotId" }
-        - { $ref: "#/components/parameters/IfNoneMatch" }
-      responses:
-        "200":
-          description: "OK"
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Jot" }
-        "304":
-          description: Not modified since the ETag given in If-None-Match.
-        default: { $ref: "#/components/responses/Error" }
-    patch:
-      tags: [jots]
-      operationId: updateJot
-      summary: "Change a jot"
-      description: "Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/JotId" }
-        - { $ref: "#/components/parameters/IfMatch" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/JotPatch" }
-      responses:
-        "200":
-          description: "The row as it stands now."
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Jot" }
-        default: { $ref: "#/components/responses/Error" }
-    delete:
-      tags: [jots]
-      operationId: deleteJot
-      summary: "Delete a jot"
-      description: "Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/JotId" }
-        - { $ref: "#/components/parameters/IfMatch" }
-      responses:
-        "204":
-          description: Deleted.
-        default: { $ref: "#/components/responses/Error" }
-
   /libraries/{libraryId}/dictionary-words:
     get:
       tags: [dictionary-words]
@@ -4866,10 +4151,6 @@ paths:
           in: query
           description: "Only rows whose project_id is this; empty for none."
           schema: { type: string }
-        - name: series_id
-          in: query
-          description: "Only rows whose series_id is this; empty for none."
-          schema: { type: string }
         - name: ignored
           in: query
           description: "Only rows whose ignored is this."
@@ -4885,7 +4166,7 @@ paths:
       tags: [dictionary-words]
       operationId: createDictionaryWord
       summary: "Make a dictionary word"
-      description: "Adds a dictionary word. Its ID is made from the library, the list (user_id, project_id or series_id) and the word, so adding the same one again answers 200 with the row it has, brought back if it was deleted."
+      description: "Adds a dictionary word. Its ID is made from the library, the list (user_id, project_id, or neither for the library's own) and the word, so adding the same one again answers 200 with the row it has, brought back if it was deleted."
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -4963,94 +4244,6 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/LibraryId" }
         - { $ref: "#/components/parameters/DictionaryWordId" }
-        - { $ref: "#/components/parameters/IfMatch" }
-      responses:
-        "204":
-          description: Deleted.
-        default: { $ref: "#/components/responses/Error" }
-
-  /libraries/{libraryId}/drafts:
-    get:
-      tags: [drafts]
-      operationId: listDrafts
-      summary: "List drafts"
-      description: "The drafts you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/ListAfter" }
-        - { $ref: "#/components/parameters/ListLimit" }
-        - { $ref: "#/components/parameters/IncludeDeleted" }
-        - name: project_id
-          in: query
-          description: "Only rows whose project_id is this."
-          schema: { type: string }
-        - name: created_by
-          in: query
-          description: "Only rows whose created_by is this."
-          schema: { type: string }
-        - name: automatic
-          in: query
-          description: "Only rows whose automatic is this."
-          schema: { type: string }
-      responses:
-        "200":
-          description: "A page of drafts."
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/DraftPage" }
-        default: { $ref: "#/components/responses/Error" }
-  /libraries/{libraryId}/drafts/{draftId}:
-    get:
-      tags: [drafts]
-      operationId: getDraft
-      summary: "Get a draft"
-      description: "One draft. A deleted one comes back with deleted_at set until it is purged."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/DraftId" }
-        - { $ref: "#/components/parameters/IfNoneMatch" }
-      responses:
-        "200":
-          description: "OK"
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Draft" }
-        "304":
-          description: Not modified since the ETag given in If-None-Match.
-        default: { $ref: "#/components/responses/Error" }
-    patch:
-      tags: [drafts]
-      operationId: updateDraft
-      summary: "Change a draft"
-      description: "Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/DraftId" }
-        - { $ref: "#/components/parameters/IfMatch" }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/DraftPatch" }
-      responses:
-        "200":
-          description: "The row as it stands now."
-          headers:
-            ETag: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Draft" }
-        default: { $ref: "#/components/responses/Error" }
-    delete:
-      tags: [drafts]
-      operationId: deleteDraft
-      summary: "Delete a draft"
-      description: "Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back."
-      parameters:
-        - { $ref: "#/components/parameters/LibraryId" }
-        - { $ref: "#/components/parameters/DraftId" }
         - { $ref: "#/components/parameters/IfMatch" }
       responses:
         "204":
@@ -5201,10 +4394,6 @@ components:
     IfMatch: { name: If-Match, in: header, description: "An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.", schema: { type: string } }
     IfNoneMatch: { name: If-None-Match, in: header, description: "An ETag you hold: answers 304 if the row is unchanged.", schema: { type: string } }
     IdempotencyKey: { name: Idempotency-Key, in: header, description: "Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.", schema: { type: string, maxLength: 200 } }
-    SeriesId: { name: seriesId, in: path, required: true, schema: { type: string } }
-    SectionId: { name: sectionId, in: path, required: true, schema: { type: string } }
-    SpaceId: { name: spaceId, in: path, required: true, schema: { type: string } }
-    SpaceLinkId: { name: spaceLinkId, in: path, required: true, schema: { type: string } }
     PageTemplateId: { name: pageTemplateId, in: path, required: true, schema: { type: string } }
     PageId: { name: pageId, in: path, required: true, schema: { type: string } }
     PageThreadId: { name: pageThreadId, in: path, required: true, schema: { type: string } }
@@ -5217,9 +4406,7 @@ components:
     FileId: { name: fileId, in: path, required: true, schema: { type: string } }
     FileVersionId: { name: fileVersionId, in: path, required: true, schema: { type: string } }
     PageFileId: { name: pageFileId, in: path, required: true, schema: { type: string } }
-    JotId: { name: jotId, in: path, required: true, schema: { type: string } }
     DictionaryWordId: { name: dictionaryWordId, in: path, required: true, schema: { type: string } }
-    DraftId: { name: draftId, in: path, required: true, schema: { type: string } }
     LibraryThemeId: { name: libraryThemeId, in: path, required: true, schema: { type: string } }
     # <<< restgen
 
@@ -5345,7 +4532,7 @@ components:
             maxItems: 4
             items: { type: string, maxLength: 40 }
           description: >-
-            The keys the person changed, by command id ("quick-add": ["n"]); commands left
+            The keys the person changed, by command id ("quick-note": ["n"]); commands left
             out keep their default keys, and an empty list leaves a command without one.
             A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain
             keys in turn such as "g i".
@@ -5569,53 +4756,55 @@ components:
       type: string
       enum: [owner, admin, member, guest]
 
-    BookRole:
+    ProjectRole:
       type: string
-      enum: [owner, co_author, editor, commenter, reader]
+      enum: [owner, editor, commenter, reader]
       description: >-
-        What someone may do in a book. An owner and a co-author may change
-        anything; an editor changes the words, comments, and reads the story
-        compendium; a commenter reads the text and comments; a reader reads the text.
+        What someone may do in a project. An owner and an editor change anything in
+        it and read its history; a commenter reads and comments; a reader reads.
+        An owner also deletes it, moves it to another library, and decides who is
+        in it.
 
-    GivenBookRole:
+    GivenProjectRole:
       type: string
-      enum: [co_author, editor, commenter, reader]
-      description: A role someone can be given in a book.
+      enum: [editor, commenter, reader]
+      description: A role someone can be given in a project.
 
-    BookPerson:
+    ProjectPerson:
       type: object
       required: [userId, name, avatar, role, throughLibrary]
       properties:
         userId: { type: string }
         name: { type: string }
         avatar: { type: string, nullable: true, description: "The picture's path, /api/v1/avatars/<key>, or null to show initials." }
-        role: { $ref: "#/components/schemas/BookRole" }
+        role: { $ref: "#/components/schemas/ProjectRole" }
         throughLibrary:
           type: boolean
-          description: True for someone there because of their role in the library, which is not the book's to change.
-        email: { type: string, description: Only for whoever manages the book's people. }
+          description: True for someone there because of their role in the library, which is not the project's to change.
+        email: { type: string, description: Only for whoever manages the project's people. }
 
-    PrivateBookLoser:
+    PrivateProjectLoser:
       type: object
       required: [userId, worked]
       properties:
         userId: { type: string }
-        worked: { type: boolean, description: "Whether they wrote or did anything in the book, to start them off as kept." }
+        worked: { type: boolean, description: "Whether they wrote or did anything in the project, to start them off as kept." }
 
-    PrivateBooksUse:
+    PrivateProjectsUse:
       type: object
-      required: [books, bytes]
+      required: [projects, bytes]
       properties:
-        books: { type: integer, format: int64 }
+        projects: { type: integer, format: int64 }
         bytes: { type: integer, format: int64 }
 
     DeletionPreview:
       type: object
-      required: [privateBooks]
+      required: [privateProjects, unfiled]
       properties:
-        privateBooks:
+        unfiled: { type: integer, format: int64, description: "How many pages are in the caller's Unfiled in libraries they share, which are deleted with the account." }
+        privateProjects:
           type: array
-          description: The caller's private books in libraries they share.
+          description: The caller's private projects in libraries they share.
           items:
             type: object
             required: [projectId, libraryId, name, passesOn]
@@ -5623,7 +4812,7 @@ components:
               projectId: { type: string }
               libraryId: { type: string }
               name: { type: string }
-              passesOn: { type: boolean, description: "Whether a co-author who is a member of the library takes it over. If not, it is deleted with the account." }
+              passesOn: { type: boolean, description: "Whether an editor who is a member of the library takes it over. If not, it is deleted with the account." }
 
     Library:
       type: object
@@ -5657,8 +4846,8 @@ components:
         id: { type: string }
         email: { type: string }
         role: { $ref: "#/components/schemas/Role" }
-        projectId: { type: string, description: The book it is to, if it is to one. }
-        bookRole: { $ref: "#/components/schemas/BookRole" }
+        projectId: { type: string, description: "The project it is to, if it is to one." }
+        projectRole: { $ref: "#/components/schemas/ProjectRole" }
         createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
 
@@ -5669,9 +4858,9 @@ components:
         libraryId:
           type: string
           description: So the page can say when whoever is signed in is in the library already.
-        libraryName: { type: string, description: Empty for an invitation to a book. }
-        bookName: { type: string, description: "The book it is to, if it is to one." }
-        bookRole: { $ref: "#/components/schemas/BookRole" }
+        libraryName: { type: string, description: Empty for an invitation to a project. }
+        projectName: { type: string, description: "The project it is to, if it is to one." }
+        projectRole: { $ref: "#/components/schemas/ProjectRole" }
         invitedByName: { type: string }
         email: { type: string }
         role: { $ref: "#/components/schemas/Role" }
@@ -5757,7 +4946,7 @@ components:
       properties:
         entity:
           type: string
-          enum: [series, project, section, section_update, space, space_link, page_template, page, page_field, page_update, page_thread, page_comment, page_drawing, drawing_shape, folder, file, file_version, page_file, page_attachment, jot, dictionary_word, library_theme]
+          enum: [project, page_template, page, page_field, page_update, page_thread, page_comment, page_drawing, drawing_shape, folder, file, file_version, page_file, page_attachment, dictionary_word, library_theme]
         id: { type: string }
         fields:
           type: object
@@ -5773,19 +4962,16 @@ components:
 
     ActivityEvent:
       type: object
-      required: [id, actorId, actorName, entity, entityId, kind, fields, at]
+      required: [id, actorId, actorName, kind, fields, at]
       properties:
         id: { type: string }
-        actorId: { type: string, description: "Who made the change; empty for someone the viewer may not name (to a guest, another guest they share no project with), whose actorName is Someone." }
+        actorId: { type: string, description: "Who did it; empty for someone the viewer may not name (to a guest, another guest they share no project with), whose actorName is Someone." }
         actorName: { type: string }
-        via: { type: string, description: The API token it was made through. }
-        entity: { type: string }
-        entityId: { type: string }
-        kind: { type: string, enum: [created, changed, deleted, restored, handed_over, made_private, made_shared] }
+        kind: { type: string, enum: [handed_over, made_private, made_shared, moved] }
         fields:
           type: object
           additionalProperties: true
-          description: "The fields the change set, with their new values; for handed_over, the IDs of whose the book was (from) and whose it is (to)."
+          description: "For handed_over, the IDs of whose the project was (from) and whose it is (to); empty for the rest."
         at: { type: string, format: date-time }
 
     PageVersion:
@@ -5802,105 +4988,28 @@ components:
           description: Set for a lock or unlock of the page, by who and when, rather than a version of its body.
         at: { type: string, format: date-time, description: When the editing session ended, or the page was locked or unlocked. }
 
-    NewDraft:
+    PageMove:
       type: object
-      required: [name]
+      additionalProperties: false
+      required: [page_ids]
       properties:
-        id:
-          type: string
-          description: An ID of your own for the draft, such as a UUID; left out, the server draws one.
-        name: { type: string, minLength: 1, maxLength: 200 }
-        note: { type: string, maxLength: 10000 }
-        made_at:
-          type: string
-          format: date-time
-          description: When the text was frozen, for a draft made earlier on a device. Left out or in the future, it is now.
-        user:
-          type: string
-          description: >-
-            The ID of the person who froze it, when the sender knows it. If the
-            session is someone else's by now, the answer is 409 with the code
-            other_user.
-        book: { $ref: "#/components/schemas/DraftBook" }
-        sections:
+        page_ids:
           type: array
           minItems: 1
-          maxItems: 5000
-          description: The project's sections as they were when it was frozen. Left out, they are what the server has now.
-          items: { $ref: "#/components/schemas/NewDraftSection" }
-
-    DraftBook:
-      type: object
-      required: [title, subtitle, author]
-      description: What the title page said. Left out of a new draft, it is what the project says now.
-      properties:
-        title: { type: string }
-        subtitle: { type: string }
-        author: { type: string }
-
-    NewDraftSection:
-      type: object
-      required: [id, parent_id, kind, role, title, synopsis, numbered, included, sort_key, hash]
-      properties:
-        id: { type: string, description: The section's own ID. }
-        parent_id:
-          type: string
-          nullable: true
-          description: The section of the draft it is in, or null at the top.
-        kind: { type: string }
-        role: { type: string }
-        title: { type: string }
-        synopsis: { type: string }
-        numbered: { type: boolean }
-        included: { type: boolean }
-        sort_key: { type: string }
-        hash:
-          type: string
-          description: The SHA-256 of its text as Markdown in UTF-8, in lower-case hex.
-
-    DraftSection:
-      allOf:
-        - { $ref: "#/components/schemas/NewDraftSection" }
-        - type: object
-          required: [words]
-          properties:
-            words: { type: integer, format: int64, description: The words of its own text. }
-            trashed:
-              type: boolean
-              description: >-
-                It was in the trash, not in the project: a draft that a restore
-                made holds these too, where the restore brought them back.
-                Restoring the draft puts them in the trash again. Left out
-                when false.
-
-    DraftText:
-      type: object
-      required: [hash, text]
-      properties:
-        hash: { type: string }
-        text: { type: string, description: The text as Markdown. }
-
-    DraftRefused:
-      type: object
-      required: [error, message]
-      properties:
-        error:
-          type: string
-          description: texts_missing, or another code.
-        message: { type: string }
-        field: { type: string }
-        missing:
-          type: array
+          maxItems: 200
+          uniqueItems: true
           items: { type: string }
-          description: With texts_missing, the hashes of the texts to send.
+          description: The pages to move, in the order they are to have there. They go after what is there already.
+        project_id: { type: string, nullable: true, description: "The project to move them into. Null or left out, your own Unfiled." }
+        parent_id: { type: string, nullable: true, description: "The page to move them under, which decides the place: with it, project_id may be left out, and is refused if it names another. Null or left out, the top." }
 
     SyncSnapshot:
       type: object
-      required: [seq, epoch, books, rows]
+      required: [seq, epoch, projects, rows]
       properties:
-        books:
+        projects:
           type: object
-          additionalProperties: { $ref: "#/components/schemas/BookRole" }
+          additionalProperties: { $ref: "#/components/schemas/ProjectRole" }
           description: >-
             The role the caller was given in each project they were given one
             in, by project ID. With the project's owner_id and private and the
@@ -5920,6 +5029,15 @@ components:
           required: [seq]
           properties:
             seq: { type: integer, format: int64 }
+            gone:
+              type: boolean
+              description: >-
+                True for a page the caller does not see any more, because it was
+                moved out of their sight; fields and clocks are empty. The device
+                lets go of the page and of every row with its page_id, and keeps
+                what was typed on it and not sent as recovered text. A page that
+                comes into sight comes as ordinary changes, the page first and then
+                every row on it, whatever the device had of it before.
 
     SyncChanges:
       type: object
@@ -5950,7 +5068,7 @@ components:
         restore:
           type: boolean
           description: >-
-            True for a row of a document (section_update, page_update) that
+            True for a row of a document (page_update) that
             puts back what a text said before. It is a version of its own in
             the history, where typing joins the one being written.
 
@@ -5963,7 +5081,7 @@ components:
         message: { type: string }
         code:
           type: string
-          description: Tells some rejections apart. page_locked is a change to a locked page; doc_full is a row of a document (a section or a page) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows.
+          description: Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; page_locked is a change to a locked page; doc_full is a row of a document (a page) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows.
         row: { $ref: "#/components/schemas/SyncRow" }
 
     Session:
@@ -6146,7 +5264,7 @@ components:
 
     NotificationKind:
       type: string
-      enum: [mention, page_comment, invite_accepted, file_checkout, book_owner]
+      enum: [mention, page_comment, invite_accepted, file_checkout, project_owner]
 
     Notification:
       type: object
@@ -6406,132 +5524,26 @@ components:
         expiresAt: { type: string, format: date-time }
 
     # >>> restgen: schemas (generated, do not edit)
-    Series:
-      description: "A series: projects that belong together. A project names its series in series_id. Guests don't see series. Deleting one leaves its projects where they are."
-      type: object
-      required: [id, name, description, sort_key, deleted_at, created_at, updated_at]
-      properties:
-        id: { type: string, readOnly: true }
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        description:
-          type: string
-          maxLength: 10000
-        sort_key:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-        created_at: { type: string, format: date-time, readOnly: true }
-        updated_at: { type: string, format: date-time, readOnly: true }
-    SeriesPage:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/Series" }
-        next:
-          type: string
-          description: "Pass as after for the next page; absent when this page came back short."
-    SeriesCreate:
-      type: object
-      additionalProperties: false
-      required: [name]
-      properties:
-        id:
-          type: string
-          description: "A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row."
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        description:
-          type: string
-          maxLength: 10000
-          default: ""
-        sort_key:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-          default: null
-    SeriesPatch:
-      type: object
-      additionalProperties: false
-      minProperties: 1
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        description:
-          type: string
-          maxLength: 10000
-        sort_key:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-
     Project:
-      description: "A project: one piece of work, such as a novel or an essay, whose text is its sections. Whoever makes one owns it (owner_id); its owner and private change with PUT .../projects/{projectId}/owner and .../private. In a project that is not private the library's members are co-authors, and its owners and admins can do what the project's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: co_author, editor, commenter or reader (GET .../projects/{projectId}/people). A row the caller's role does not show them is answered as one that does not exist."
+      description: "A project: what pages and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../projects/{projectId}/owner and .../private. In a project that is not private the library's members are editors, and its owners and admins can do what the project's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../projects/{projectId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist."
       type: object
-      required: [id, name, subtitle, author_name, type, status, language, description, color, series_id, series_number, sort_key, archived_at, owner_id, private, deleted_at, created_at, updated_at]
+      required: [id, name, description, color, language, sort_key, archived_at, owner_id, private, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         name:
           type: string
           minLength: 1
           maxLength: 200
-          description: "The working title."
-        subtitle:
-          type: string
-          maxLength: 300
-        author_name:
-          type: string
-          maxLength: 200
-          description: "The author as printed, a pen name if there is one."
-        type:
-          type: string
-          enum: [novel, novella, short_story, collection, memoir, nonfiction, essay, poetry, screenplay, stage_play, comic, other]
-          description: "What kind of work it is."
-        status:
-          type: string
-          enum: [idea, planning, drafting, revising, finished, published]
-          description: "How far along it is."
-        language:
-          type: string
-          maxLength: 35
-          description: "The language it is written in, as a BCP 47 tag such as en-US, or empty."
         description:
           type: string
           maxLength: 10000
         color:
           type: string
           enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
-        series_id:
+        language:
           type: string
-          nullable: true
-          description: "The series it is part of, or null. A series in the trash can't be given."
-        series_number:
-          type: string
-          maxLength: 20
-          description: "Its place in the series, as text, such as 2 or 2.5."
+          maxLength: 35
+          description: "The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty."
         sort_key:
           type: string
           minLength: 1
@@ -6569,7 +5581,7 @@ components:
     ProjectCreate:
       type: object
       additionalProperties: false
-      required: [name, type]
+      required: [name]
       properties:
         id:
           type: string
@@ -6578,30 +5590,6 @@ components:
           type: string
           minLength: 1
           maxLength: 200
-          description: "The working title."
-        subtitle:
-          type: string
-          maxLength: 300
-          default: ""
-        author_name:
-          type: string
-          maxLength: 200
-          default: ""
-          description: "The author as printed, a pen name if there is one."
-        type:
-          type: string
-          enum: [novel, novella, short_story, collection, memoir, nonfiction, essay, poetry, screenplay, stage_play, comic, other]
-          description: "What kind of work it is."
-        status:
-          type: string
-          enum: [idea, planning, drafting, revising, finished, published]
-          default: "drafting"
-          description: "How far along it is."
-        language:
-          type: string
-          maxLength: 35
-          default: "en-US"
-          description: "The language it is written in, as a BCP 47 tag such as en-US, or empty."
         description:
           type: string
           maxLength: 10000
@@ -6610,16 +5598,11 @@ components:
           type: string
           enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
           default: "blue"
-        series_id:
+        language:
           type: string
-          nullable: true
-          default: null
-          description: "The series it is part of, or null. A series in the trash can't be given."
-        series_number:
-          type: string
-          maxLength: 20
-          default: ""
-          description: "Its place in the series, as text, such as 2 or 2.5."
+          maxLength: 35
+          default: "en-US"
+          description: "The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty."
         sort_key:
           type: string
           minLength: 1
@@ -6644,40 +5627,16 @@ components:
           type: string
           minLength: 1
           maxLength: 200
-          description: "The working title."
-        subtitle:
-          type: string
-          maxLength: 300
-        author_name:
-          type: string
-          maxLength: 200
-          description: "The author as printed, a pen name if there is one."
-        type:
-          type: string
-          enum: [novel, novella, short_story, collection, memoir, nonfiction, essay, poetry, screenplay, stage_play, comic, other]
-          description: "What kind of work it is."
-        status:
-          type: string
-          enum: [idea, planning, drafting, revising, finished, published]
-          description: "How far along it is."
-        language:
-          type: string
-          maxLength: 35
-          description: "The language it is written in, as a BCP 47 tag such as en-US, or empty."
         description:
           type: string
           maxLength: 10000
         color:
           type: string
           enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
-        series_id:
+        language:
           type: string
-          nullable: true
-          description: "The series it is part of, or null. A series in the trash can't be given."
-        series_number:
-          type: string
-          maxLength: 20
-          description: "Its place in the series, as text, such as 2 or 2.5."
+          maxLength: 35
+          description: "The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty."
         sort_key:
           type: string
           minLength: 1
@@ -6692,324 +5651,10 @@ components:
           format: date-time
           nullable: true
 
-    Section:
-      description: "A section of a project: a part, a chapter, a scene, or a piece of front or back matter. Sections make one tree in each project, six deep at most, in sort_key order under each parent_id. Deleting a section does not delete the sections in it: delete them too.\n\nbody is Markdown, written as the editor writes it; a write replaces it whole and is kept as a version of its own in the section's history (GET .../sections/{sectionId}/versions). A link whose address in the app has ?section=<id> or ?page=<id> refers to that section or page; when it is renamed, links whose text was its old name take the new one."
-      type: object
-      required: [id, project_id, parent_id, kind, role, title, synopsis, body, numbered, included, sort_key, deleted_at, created_at, updated_at]
-      properties:
-        id: { type: string, readOnly: true }
-        project_id:
-          type: string
-          description: "The ID of a project in this library. Set when the row is made; it never changes."
-        parent_id:
-          type: string
-          nullable: true
-          description: "The section it is in, in the same project, or null at the top. Sections go six deep at most, the top one counted."
-        kind:
-          type: string
-          enum: [part, chapter, scene, matter]
-          description: "What it is: a part, a chapter, a scene, or matter (front or back matter)."
-        role:
-          type: string
-          enum: ["", title-page, copyright, dedication, epigraph, contents, foreword, preface, introduction, prologue, interlude, epilogue, afterword, acknowledgments, about-author, also-by, other]
-          description: "What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section."
-        title:
-          type: string
-          maxLength: 300
-        synopsis:
-          type: string
-          maxLength: 10000
-        body:
-          type: string
-          maxLength: 1000000
-          description: "The section's text as Markdown. The text itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ."
-        numbered:
-          type: boolean
-          description: "Whether a chapter or part takes a number in the book."
-        included:
-          type: boolean
-          description: "Whether it goes into the finished work."
-        sort_key:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-        created_at: { type: string, format: date-time, readOnly: true }
-        updated_at: { type: string, format: date-time, readOnly: true }
-    SectionPage:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/Section" }
-        next:
-          type: string
-          description: "Pass as after for the next page; absent when this page came back short."
-    SectionCreate:
-      type: object
-      additionalProperties: false
-      required: [project_id, kind]
-      properties:
-        id:
-          type: string
-          description: "A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row."
-        project_id:
-          type: string
-          description: "The ID of a project in this library. Set when the row is made; it never changes."
-        parent_id:
-          type: string
-          nullable: true
-          default: null
-          description: "The section it is in, in the same project, or null at the top. Sections go six deep at most, the top one counted."
-        kind:
-          type: string
-          enum: [part, chapter, scene, matter]
-          description: "What it is: a part, a chapter, a scene, or matter (front or back matter)."
-        role:
-          type: string
-          enum: ["", title-page, copyright, dedication, epigraph, contents, foreword, preface, introduction, prologue, interlude, epilogue, afterword, acknowledgments, about-author, also-by, other]
-          default: ""
-          description: "What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section."
-        title:
-          type: string
-          maxLength: 300
-          default: ""
-        synopsis:
-          type: string
-          maxLength: 10000
-          default: ""
-        body:
-          type: string
-          maxLength: 1000000
-          default: ""
-          description: "The section's text as Markdown. The text itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ."
-        numbered:
-          type: boolean
-          default: true
-          description: "Whether a chapter or part takes a number in the book."
-        included:
-          type: boolean
-          default: true
-          description: "Whether it goes into the finished work."
-        sort_key:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-          default: null
-    SectionPatch:
-      type: object
-      additionalProperties: false
-      minProperties: 1
-      properties:
-        parent_id:
-          type: string
-          nullable: true
-          description: "The section it is in, in the same project, or null at the top. Sections go six deep at most, the top one counted."
-        kind:
-          type: string
-          enum: [part, chapter, scene, matter]
-          description: "What it is: a part, a chapter, a scene, or matter (front or back matter)."
-        role:
-          type: string
-          enum: ["", title-page, copyright, dedication, epigraph, contents, foreword, preface, introduction, prologue, interlude, epilogue, afterword, acknowledgments, about-author, also-by, other]
-          description: "What it is there for, when that has a name of its own: which piece of front or back matter it is, or for a chapter outside the numbering, a prologue or epilogue. Empty for any other section."
-        title:
-          type: string
-          maxLength: 300
-        synopsis:
-          type: string
-          maxLength: 10000
-        body:
-          type: string
-          maxLength: 1000000
-          description: "The section's text as Markdown. The text itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ."
-        numbered:
-          type: boolean
-          description: "Whether a chapter or part takes a number in the book."
-        included:
-          type: boolean
-          description: "Whether it goes into the finished work."
-        sort_key:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-
-    Space:
-      description: "A tree of pages: the compendium or the notes of a project or a series. Each has one of each kind at most; its ID is made from the owner's ID and the kind, so making one that is there answers with it. A project's compendium is for its co-authors and editors, who may comment on it, and its notes are for its co-authors; those of a series are for the library's members. A deleted space's pages come back with it.\n\nA project compendium becomes the series' when its project joins a series: make the series' space, if it has none, and set moved_to_id on the project's to it. Every page moves, beside any the series has already."
-      type: object
-      required: [id, kind, project_id, series_id, name, moved_to_id, deleted_at, created_at, updated_at]
-      properties:
-        id: { type: string, readOnly: true }
-        kind:
-          type: string
-          enum: [bible, notes]
-          description: "What its pages are: a compendium, the project's or the series' (bible), or notes. Set when the row is made; it never changes."
-        project_id:
-          type: string
-          nullable: true
-          description: "The project it is for. It has this or series_id. Set when the row is made; it never changes."
-        series_id:
-          type: string
-          nullable: true
-          description: "The series it is for; guests never see its pages. It has this or project_id. Set when the row is made; it never changes."
-        name:
-          type: string
-          maxLength: 200
-          description: "A name of its own, or empty to go by its kind."
-        moved_to_id:
-          type: string
-          nullable: true
-          description: "The series' compendium that this project compendium became, or for notes the series' notes; null otherwise. Set it, while the project is in that series, to move every page there with what is under it, its comments, files and versions; what is still sent for this space then goes there too. The pages stay with the series if the project leaves it: this is null again, and the project gets a space link to that compendium."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-        created_at: { type: string, format: date-time, readOnly: true }
-        updated_at: { type: string, format: date-time, readOnly: true }
-    SpacePage:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/Space" }
-        next:
-          type: string
-          description: "Pass as after for the next page; absent when this page came back short."
-    SpaceCreate:
-      type: object
-      additionalProperties: false
-      required: [kind]
-      properties:
-        id:
-          type: string
-          description: "Made from project_id or series_id, and kind; leave it out."
-        kind:
-          type: string
-          enum: [bible, notes]
-          description: "What its pages are: a compendium, the project's or the series' (bible), or notes. Set when the row is made; it never changes."
-        project_id:
-          type: string
-          nullable: true
-          default: null
-          description: "The project it is for. It has this or series_id. Set when the row is made; it never changes."
-        series_id:
-          type: string
-          nullable: true
-          default: null
-          description: "The series it is for; guests never see its pages. It has this or project_id. Set when the row is made; it never changes."
-        name:
-          type: string
-          maxLength: 200
-          default: ""
-          description: "A name of its own, or empty to go by its kind."
-        moved_to_id:
-          type: string
-          nullable: true
-          default: null
-          description: "The series' compendium that this project compendium became, or for notes the series' notes; null otherwise. Set it, while the project is in that series, to move every page there with what is under it, its comments, files and versions; what is still sent for this space then goes there too. The pages stay with the series if the project leaves it: this is null again, and the project gets a space link to that compendium."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-          default: null
-    SpacePatch:
-      type: object
-      additionalProperties: false
-      minProperties: 1
-      properties:
-        name:
-          type: string
-          maxLength: 200
-          description: "A name of its own, or empty to go by its kind."
-        moved_to_id:
-          type: string
-          nullable: true
-          description: "The series' compendium that this project compendium became, or for notes the series' notes; null otherwise. Set it, while the project is in that series, to move every page there with what is under it, its comments, files and versions; what is still sent for this space then goes there too. The pages stay with the series if the project leaves it: this is null again, and the project gets a space link to that compendium."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-
-    SpaceLink:
-      description: "Another project or series that uses a compendium as well as whose it is, but never that of a private project. The app shows the compendium there too; it lets nobody see a page they could not see before, and guests don't see these. Its ID is made from the compendium and who uses it."
-      type: object
-      required: [id, space_id, project_id, series_id, deleted_at, created_at, updated_at]
-      properties:
-        id: { type: string, readOnly: true }
-        space_id:
-          type: string
-          description: "The compendium that is used. Set when the row is made; it never changes."
-        project_id:
-          type: string
-          nullable: true
-          description: "The project that uses it. It has this or series_id. Set when the row is made; it never changes."
-        series_id:
-          type: string
-          nullable: true
-          description: "The series that uses it. It has this or project_id. Set when the row is made; it never changes."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-        created_at: { type: string, format: date-time, readOnly: true }
-        updated_at: { type: string, format: date-time, readOnly: true }
-    SpaceLinkPage:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/SpaceLink" }
-        next:
-          type: string
-          description: "Pass as after for the next page; absent when this page came back short."
-    SpaceLinkCreate:
-      type: object
-      additionalProperties: false
-      required: [space_id]
-      properties:
-        id:
-          type: string
-          description: "Made from space_id, and project_id or series_id; leave it out."
-        space_id:
-          type: string
-          description: "The compendium that is used. Set when the row is made; it never changes."
-        project_id:
-          type: string
-          nullable: true
-          default: null
-          description: "The project that uses it. It has this or series_id. Set when the row is made; it never changes."
-        series_id:
-          type: string
-          nullable: true
-          default: null
-          description: "The series that uses it. It has this or project_id. Set when the row is made; it never changes."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-          default: null
-
     PageTemplate:
-      description: "What a new page can start from, such as a character or a place: fields and text. A page keeps its own copy of both, so changing or deleting a template changes no page. Every library starts with six; a library holds 200 at most. For members; guests don't see them."
+      description: "What a new page can start from, such as a meeting or a recipe: fields and text. A page keeps its own copy of both, so changing or deleting a template changes no page. Every library starts with five; a library holds 200 at most. For members; guests don't see them."
       type: object
-      required: [id, name, color, recognized, fields, body, sort_key, deleted_at, created_at, updated_at]
+      required: [id, name, color, fields, body, sort_key, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         name:
@@ -7019,9 +5664,6 @@ components:
         color:
           type: string
           enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
-        recognized:
-          type: boolean
-          description: "Whether the names of its pages are picked out in the text of the books, for a page that does not say itself."
         fields:
           type: array
           maxItems: 100
@@ -7031,7 +5673,7 @@ components:
             properties:
               id: { type: string, maxLength: 64, description: "The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another." }
               name: { type: string, minLength: 1, maxLength: 200 }
-              kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: "What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id." }
+              kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: "What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id." }
               choices: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 200 }, description: "What a choice offers, in order." }
           description: "The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON."
         body:
@@ -7075,10 +5717,6 @@ components:
           type: string
           enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
           default: "blue"
-        recognized:
-          type: boolean
-          default: false
-          description: "Whether the names of its pages are picked out in the text of the books, for a page that does not say itself."
         fields:
           type: array
           maxItems: 100
@@ -7088,7 +5726,7 @@ components:
             properties:
               id: { type: string, maxLength: 64, description: "The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another." }
               name: { type: string, minLength: 1, maxLength: 200 }
-              kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: "What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id." }
+              kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: "What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id." }
               choices: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 200 }, description: "What a choice offers, in order." }
           default: []
           description: "The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON."
@@ -7119,9 +5757,6 @@ components:
         color:
           type: string
           enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
-        recognized:
-          type: boolean
-          description: "Whether the names of its pages are picked out in the text of the books, for a page that does not say itself."
         fields:
           type: array
           maxItems: 100
@@ -7131,7 +5766,7 @@ components:
             properties:
               id: { type: string, maxLength: 64, description: "The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another." }
               name: { type: string, minLength: 1, maxLength: 200 }
-              kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: "What it holds: one line, any text, a number, a date in the story as words, one of its choices, a page, or one of the page's own pictures. It never changes for an id." }
+              kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: "What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id." }
               choices: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 200 }, description: "What a choice offers, in order." }
           description: "The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON."
         body:
@@ -7149,18 +5784,26 @@ components:
           nullable: true
 
     Page:
-      description: "A page of a compendium or of notes, in a space: whoever sees the space sees it. A page with a parent_id is under that page, in the same space; without one it is in the space's top list. Moving a page takes everything under it along. Deleting a page does not delete its subpages: delete them too.\n\nbody is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). A link whose address in the app has ?section=<id> or ?page=<id> refers to that section or page; when it is renamed, links whose text was its old name take the new one. An image of a file attached to the page is ![name](/api/v1/libraries/<libraryId>/attachments/<attachmentId>/file)."
+      description: "A page: in a project, for whoever is in that project, or in your own Unfiled (project_id null), which nobody else sees. A page with a parent_id is under that page, in the same place; without one it is at the top. Moving a page takes everything under it and on it along, its history too, and changes who sees all of it. A page someone else has in their Unfiled is answered as one that does not exist. Deleting a page does not delete its subpages: delete them too.\n\nbody is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). A link whose address in the app has ?page=<id> refers to that page; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the page is ![name](/api/v1/libraries/<libraryId>/attachments/<attachmentId>/file)."
       type: object
-      required: [id, space_id, parent_id, template_id, title, body, aliases, recognized, picture_id, sort_key, deleted_at, locked_by, locked_at, created_at, updated_at]
+      required: [id, project_id, unfiled_by, parent_id, created_by, template_id, title, body, aliases, picture_id, sort_key, deleted_at, locked_by, locked_at, name, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
-        space_id:
+        project_id:
           type: string
-          description: "The space it is in, whose project or series says who sees it. A page under another is always in that page's space: to move a page set parent_id, and for the top of a space set space_id with parent_id null. Everything under it goes along."
+          nullable: true
+          description: "The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves."
+        unfiled_by:
+          type: string
+          nullable: true
+          description: "Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out."
         parent_id:
           type: string
           nullable: true
-          description: "The page it is under, in the same space, or null at the top."
+          description: "The page it is under, in the same place, or null at the top. Pages go 64 deep at most."
+        created_by:
+          type: string
+          description: "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
         template_id:
           type: string
           nullable: true
@@ -7168,6 +5811,7 @@ components:
         title:
           type: string
           maxLength: 200
+          description: "The title it was given, or empty. name says what it is called without one."
         body:
           type: string
           maxLength: 1000000
@@ -7176,11 +5820,7 @@ components:
           type: array
           maxItems: 50
           items: { type: string, minLength: 1, maxLength: 200 }
-          description: "Other names for what the page is about, picked out in the text of the books as its title is. At most 50,000 bytes as compact JSON."
-        recognized:
-          type: boolean
-          nullable: true
-          description: "Whether its title and other names are picked out in the text of the books; null goes by its template, and is no for a page without one."
+          description: "Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON."
         picture_id:
           type: string
           nullable: true
@@ -7203,6 +5843,10 @@ components:
           format: date-time
           nullable: true
           description: "When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken."
+        name:
+          type: string
+          readOnly: true
+          description: "What the page is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either."
         created_at: { type: string, format: date-time, readOnly: true }
         updated_at: { type: string, format: date-time, readOnly: true }
     PagePage:
@@ -7218,19 +5862,28 @@ components:
     PageCreate:
       type: object
       additionalProperties: false
-      required: [space_id]
+      required: []
       properties:
         id:
           type: string
           description: "A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row."
-        space_id:
+        project_id:
           type: string
-          description: "The space it is in, whose project or series says who sees it. A page under another is always in that page's space: to move a page set parent_id, and for the top of a space set space_id with parent_id null. Everything under it goes along."
+          nullable: true
+          default: null
+          description: "The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves."
+        unfiled_by:
+          type: string
+          nullable: true
+          description: "Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out."
         parent_id:
           type: string
           nullable: true
           default: null
-          description: "The page it is under, in the same space, or null at the top."
+          description: "The page it is under, in the same place, or null at the top. Pages go 64 deep at most."
+        created_by:
+          type: string
+          description: "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
         template_id:
           type: string
           nullable: true
@@ -7240,6 +5893,7 @@ components:
           type: string
           maxLength: 200
           default: ""
+          description: "The title it was given, or empty. name says what it is called without one."
         body:
           type: string
           maxLength: 1000000
@@ -7250,12 +5904,7 @@ components:
           maxItems: 50
           items: { type: string, minLength: 1, maxLength: 200 }
           default: []
-          description: "Other names for what the page is about, picked out in the text of the books as its title is. At most 50,000 bytes as compact JSON."
-        recognized:
-          type: boolean
-          nullable: true
-          default: null
-          description: "Whether its title and other names are picked out in the text of the books; null goes by its template, and is no for a page without one."
+          description: "Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON."
         picture_id:
           type: string
           nullable: true
@@ -7286,13 +5935,18 @@ components:
       additionalProperties: false
       minProperties: 1
       properties:
-        space_id:
+        project_id:
           type: string
-          description: "The space it is in, whose project or series says who sees it. A page under another is always in that page's space: to move a page set parent_id, and for the top of a space set space_id with parent_id null. Everything under it goes along."
+          nullable: true
+          description: "The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves."
+        unfiled_by:
+          type: string
+          nullable: true
+          description: "Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out."
         parent_id:
           type: string
           nullable: true
-          description: "The page it is under, in the same space, or null at the top."
+          description: "The page it is under, in the same place, or null at the top. Pages go 64 deep at most."
         template_id:
           type: string
           nullable: true
@@ -7300,6 +5954,7 @@ components:
         title:
           type: string
           maxLength: 200
+          description: "The title it was given, or empty. name says what it is called without one."
         body:
           type: string
           maxLength: 1000000
@@ -7308,11 +5963,7 @@ components:
           type: array
           maxItems: 50
           items: { type: string, minLength: 1, maxLength: 200 }
-          description: "Other names for what the page is about, picked out in the text of the books as its title is. At most 50,000 bytes as compact JSON."
-        recognized:
-          type: boolean
-          nullable: true
-          description: "Whether its title and other names are picked out in the text of the books; null goes by its template, and is no for a page without one."
+          description: "Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON."
         picture_id:
           type: string
           nullable: true
@@ -7337,7 +5988,7 @@ components:
           description: "When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken."
 
     PageThread:
-      description: "Comments pinned to some words of a page. Anyone who can read the page can comment and can resolve or reopen a thread. Only the project's owner can delete one that holds other people's comments, or in a series the library's owners and admins."
+      description: "Comments pinned to some words of a page, or to the whole page. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the project's owner can delete one that holds other people's comments."
       type: object
       required: [id, page_id, created_by, quote, anchor, resolved_at, deleted_at, created_at, updated_at]
       properties:
@@ -7424,7 +6075,7 @@ components:
           nullable: true
 
     PageComment:
-      description: "A comment in a thread on a page. Only its author changes it; the project's owner may delete it, or in a series the library's owners and admins."
+      description: "A comment in a thread on a page. Only its author changes it; the project's owner may delete it."
       type: object
       required: [id, page_id, thread_id, author_id, body, edited_at, deleted_at, created_at, updated_at]
       properties:
@@ -7442,7 +6093,7 @@ components:
           type: string
           minLength: 1
           maxLength: 20000
-          description: "The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?section=<section ID> or ?page=<page ID> refers to that section or page. The app writes section or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written."
+          description: "The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written."
         edited_at:
           type: string
           format: date-time
@@ -7484,7 +6135,7 @@ components:
           type: string
           minLength: 1
           maxLength: 20000
-          description: "The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?section=<section ID> or ?page=<page ID> refers to that section or page. The app writes section or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written."
+          description: "The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written."
         edited_at:
           type: string
           format: date-time
@@ -7504,7 +6155,7 @@ components:
           type: string
           minLength: 1
           maxLength: 20000
-          description: "The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?section=<section ID> or ?page=<page ID> refers to that section or page. The app writes section or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written."
+          description: "The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written."
         edited_at:
           type: string
           format: date-time
@@ -7601,7 +6252,7 @@ components:
         value:
           type: string
           maxLength: 20000
-          description: "What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as the story writes it, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files."
+          description: "What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files."
         sort_key:
           type: string
           minLength: 1
@@ -7653,7 +6304,7 @@ components:
           type: string
           maxLength: 20000
           default: ""
-          description: "What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as the story writes it, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files."
+          description: "What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files."
         sort_key:
           type: string
           minLength: 1
@@ -7677,7 +6328,7 @@ components:
         value:
           type: string
           maxLength: 20000
-          description: "What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as the story writes it, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files."
+          description: "What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files."
         sort_key:
           type: string
           minLength: 1
@@ -8012,7 +6663,7 @@ components:
           nullable: true
 
     Folder:
-      description: "A folder in Files: with project_id, in that project's files (its Files tab), which are for its co-authors; without, in Library Files, which guests do not see. Deleting a folder does not delete what it holds: delete that too."
+      description: "A folder in Files: with project_id, in that project's files (its Files tab), for whoever is in the project; without, in Library Files, which guests do not see. A project's editors change them. Deleting a folder does not delete what it holds: delete that too."
       type: object
       required: [id, project_id, parent_id, name, made_by, deleted_at, created_at, updated_at]
       properties:
@@ -8101,9 +6752,9 @@ components:
           nullable: true
 
     File:
-      description: "A file in Files, for the co-authors of its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. Its bytes are its versions; the newest one not deleted is the one it shows. One shown as a picture in the text of a section (in_text, which the server sets) is seen by whoever reads the text. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in."
+      description: "A file in Files, for whoever is in its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. A project's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in."
       type: object
-      required: [id, project_id, folder_id, name, uploaded_by, in_text, deleted_at, checked_out_by, checked_out_at, created_at, updated_at]
+      required: [id, project_id, folder_id, name, uploaded_by, deleted_at, checked_out_by, checked_out_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         project_id:
@@ -8121,10 +6772,6 @@ components:
         uploaded_by:
           type: string
           description: "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
-        in_text:
-          type: boolean
-          readOnly: true
-          description: "Whether it is a picture shown in the text of its project, which everyone who reads the text sees. The project's other files are for its owner and co-authors."
         deleted_at:
           type: string
           format: date-time
@@ -8241,7 +6888,7 @@ components:
           nullable: true
 
     PageFile:
-      description: "A file in Files that a page links to; the page shows the file's newest version. Its ID is made from the pair, so adding the same file again brings back the same row."
+      description: "A file in Files that a page links to; the page shows the file's newest version, to those who see the file. The link goes along when the page moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row."
       type: object
       required: [id, page_id, file_id, added_by, deleted_at, created_at, updated_at]
       properties:
@@ -8294,118 +6941,20 @@ components:
           nullable: true
           default: null
 
-    Jot:
-      description: "A quick note that nobody but whoever wrote it sees, owners and admins included."
-      type: object
-      required: [id, project_id, created_by, body, sort_key, deleted_at, created_at, updated_at]
-      properties:
-        id: { type: string, readOnly: true }
-        project_id:
-          type: string
-          nullable: true
-          description: "The project it is about, or null. It is no less private for that."
-        created_by:
-          type: string
-          description: "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
-        body:
-          type: string
-          minLength: 1
-          maxLength: 20000
-          description: "The note, as Markdown."
-        sort_key:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-        created_at: { type: string, format: date-time, readOnly: true }
-        updated_at: { type: string, format: date-time, readOnly: true }
-    JotPage:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/Jot" }
-        next:
-          type: string
-          description: "Pass as after for the next page; absent when this page came back short."
-    JotCreate:
-      type: object
-      additionalProperties: false
-      required: [body]
-      properties:
-        id:
-          type: string
-          description: "A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row."
-        project_id:
-          type: string
-          nullable: true
-          default: null
-          description: "The project it is about, or null. It is no less private for that."
-        created_by:
-          type: string
-          description: "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
-        body:
-          type: string
-          minLength: 1
-          maxLength: 20000
-          description: "The note, as Markdown."
-        sort_key:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-          default: null
-    JotPatch:
-      type: object
-      additionalProperties: false
-      minProperties: 1
-      properties:
-        project_id:
-          type: string
-          nullable: true
-          description: "The project it is about, or null. It is no less private for that."
-        body:
-          type: string
-          minLength: 1
-          maxLength: 20000
-          description: "The note, as Markdown."
-        sort_key:
-          type: string
-          minLength: 1
-          maxLength: 64
-          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-
     DictionaryWord:
-      description: "A word the spell checker accepts: in your own list, which nobody else sees, in a project's, for whoever sees its compendium, or in a series', for the library's members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted. A project's words stay with it whatever series it is in."
+      description: "A word the spell checker accepts: in your own list, which nobody else sees; in a project's, for whoever is in it; or in the library's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted."
       type: object
-      required: [id, user_id, project_id, series_id, word, ignored, deleted_at, created_at, updated_at]
+      required: [id, user_id, project_id, word, ignored, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         user_id:
           type: string
           nullable: true
-          description: "You, for a word in your own list, which nobody else sees; or null. It has exactly one of this, project_id and series_id. Set when the row is made; it never changes."
+          description: "You, for a word in your own list, which nobody else sees; or null. With this and project_id both null the word is in the library's list, for its members. Set when the row is made; it never changes."
         project_id:
           type: string
           nullable: true
-          description: "The project whose list it is in, or null. Set when the row is made; it never changes."
-        series_id:
-          type: string
-          nullable: true
-          description: "The series whose list it is in, or null. Set when the row is made; it never changes."
+          description: "The project whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes."
         word:
           type: string
           minLength: 1
@@ -8437,21 +6986,16 @@ components:
       properties:
         id:
           type: string
-          description: "Made from the library, the list (user_id, project_id or series_id) and the word; leave it out."
+          description: "Made from the library, the list (user_id, project_id, or neither for the library's own) and the word; leave it out."
         user_id:
           type: string
           nullable: true
-          description: "You, for a word in your own list, which nobody else sees; or null. It has exactly one of this, project_id and series_id. Set when the row is made; it never changes."
+          description: "You, for a word in your own list, which nobody else sees; or null. With this and project_id both null the word is in the library's list, for its members. Set when the row is made; it never changes."
         project_id:
           type: string
           nullable: true
           default: null
-          description: "The project whose list it is in, or null. Set when the row is made; it never changes."
-        series_id:
-          type: string
-          nullable: true
-          default: null
-          description: "The series whose list it is in, or null. Set when the row is made; it never changes."
+          description: "The project whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes."
         word:
           type: string
           minLength: 1
@@ -8474,88 +7018,6 @@ components:
         ignored:
           type: boolean
           description: "true for a word to pass over everywhere rather than one to learn: its plural and possessive are not accepted with it."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-
-    Draft:
-      description: "A named draft: a whole project's text as it was at one moment, which nothing changes from then on. Only its name, its note and whether it is in the trash can change. Editors and up see it; co-authors make, rename and restore drafts; the project's owner deletes them, and one stays in the trash for 30 days. Make one with POST /libraries/{libraryId}/projects/{projectId}/drafts, read what is in it with GET .../drafts/{draftId}/sections and .../texts, and make the project as it was in it with POST .../drafts/{draftId}/restore. A project holds 200 at most, those that a restore makes (automatic) not counted."
-      type: object
-      required: [id, project_id, name, note, created_by, made_at, words, sections, book, automatic, deleted_at, created_at, updated_at]
-      properties:
-        id: { type: string, readOnly: true }
-        project_id:
-          type: string
-          description: "The ID of a project in this library. Set when the row is made; it never changes."
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        note:
-          type: string
-          maxLength: 10000
-        created_by:
-          type: string
-          description: "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
-        made_at:
-          type: string
-          format: date-time
-          readOnly: true
-          description: "When the text was as it is in the draft: when it was frozen, which on a device without a connection may be long before the draft came."
-        words:
-          type: integer
-          format: int64
-          minimum: 0
-          readOnly: true
-          description: "The words in it, without front and back matter and what is left out of the finished work."
-        sections:
-          type: integer
-          format: int64
-          minimum: 0
-          readOnly: true
-          description: "How many sections it has."
-        book:
-          type: object
-          required: [title, subtitle, author]
-          properties:
-            title: { type: string }
-            subtitle: { type: string }
-            author: { type: string }
-          readOnly: true
-          description: "What the title page said then. At most 10,000 bytes as compact JSON."
-        automatic:
-          type: boolean
-          readOnly: true
-          description: "Whether the server made it, of the text as it was just before another draft was restored."
-        deleted_at:
-          type: string
-          format: date-time
-          nullable: true
-        created_at: { type: string, format: date-time, readOnly: true }
-        updated_at: { type: string, format: date-time, readOnly: true }
-    DraftPage:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/Draft" }
-        next:
-          type: string
-          description: "Pass as after for the next page; absent when this page came back short."
-    DraftPatch:
-      type: object
-      additionalProperties: false
-      minProperties: 1
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        note:
-          type: string
-          maxLength: 10000
         deleted_at:
           type: string
           format: date-time

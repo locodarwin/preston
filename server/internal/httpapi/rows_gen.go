@@ -8,28 +8,6 @@ import (
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
 )
 
-// Series
-
-func (h *handlers) ListSeries(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListSeriesParams) {
-	h.listRows(w, r, "series", ws)
-}
-
-func (h *handlers) CreateSeries(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreateSeriesParams) {
-	h.createRow(w, r, "series", ws)
-}
-
-func (h *handlers) GetSeries(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.SeriesId, _ api.GetSeriesParams) {
-	h.getRow(w, r, "series", ws, id)
-}
-
-func (h *handlers) UpdateSeries(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.SeriesId, _ api.UpdateSeriesParams) {
-	h.patchRow(w, r, "series", ws, id)
-}
-
-func (h *handlers) DeleteSeries(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.SeriesId, _ api.DeleteSeriesParams) {
-	h.deleteRow(w, r, "series", ws, id)
-}
-
 // Projects
 
 func (h *handlers) ListProjects(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListProjectsParams) {
@@ -50,68 +28,6 @@ func (h *handlers) UpdateProject(w http.ResponseWriter, r *http.Request, ws api.
 
 func (h *handlers) DeleteProject(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.ProjectId, _ api.DeleteProjectParams) {
 	h.deleteRow(w, r, "project", ws, id)
-}
-
-// Sections
-
-func (h *handlers) ListSections(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListSectionsParams) {
-	h.listRows(w, r, "section", ws)
-}
-
-func (h *handlers) CreateSection(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreateSectionParams) {
-	h.createRow(w, r, "section", ws)
-}
-
-func (h *handlers) GetSection(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.SectionId, _ api.GetSectionParams) {
-	h.getRow(w, r, "section", ws, id)
-}
-
-func (h *handlers) UpdateSection(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.SectionId, _ api.UpdateSectionParams) {
-	h.patchRow(w, r, "section", ws, id)
-}
-
-func (h *handlers) DeleteSection(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.SectionId, _ api.DeleteSectionParams) {
-	h.deleteRow(w, r, "section", ws, id)
-}
-
-// Spaces
-
-func (h *handlers) ListSpaces(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListSpacesParams) {
-	h.listRows(w, r, "space", ws)
-}
-
-func (h *handlers) CreateSpace(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreateSpaceParams) {
-	h.createRow(w, r, "space", ws)
-}
-
-func (h *handlers) GetSpace(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.SpaceId, _ api.GetSpaceParams) {
-	h.getRow(w, r, "space", ws, id)
-}
-
-func (h *handlers) UpdateSpace(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.SpaceId, _ api.UpdateSpaceParams) {
-	h.patchRow(w, r, "space", ws, id)
-}
-
-func (h *handlers) DeleteSpace(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.SpaceId, _ api.DeleteSpaceParams) {
-	h.deleteRow(w, r, "space", ws, id)
-}
-
-// SpaceLinks
-
-func (h *handlers) ListSpaceLinks(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListSpaceLinksParams) {
-	h.listRows(w, r, "space_link", ws)
-}
-
-func (h *handlers) CreateSpaceLink(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreateSpaceLinkParams) {
-	h.createRow(w, r, "space_link", ws)
-}
-
-func (h *handlers) GetSpaceLink(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.SpaceLinkId, _ api.GetSpaceLinkParams) {
-	h.getRow(w, r, "space_link", ws, id)
-}
-
-func (h *handlers) DeleteSpaceLink(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.SpaceLinkId, _ api.DeleteSpaceLinkParams) {
-	h.deleteRow(w, r, "space_link", ws, id)
 }
 
 // PageTemplates
@@ -362,28 +278,6 @@ func (h *handlers) DeletePageFile(w http.ResponseWriter, r *http.Request, ws api
 	h.deleteRow(w, r, "page_file", ws, id)
 }
 
-// Jots
-
-func (h *handlers) ListJots(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListJotsParams) {
-	h.listRows(w, r, "jot", ws)
-}
-
-func (h *handlers) CreateJot(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreateJotParams) {
-	h.createRow(w, r, "jot", ws)
-}
-
-func (h *handlers) GetJot(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.JotId, _ api.GetJotParams) {
-	h.getRow(w, r, "jot", ws, id)
-}
-
-func (h *handlers) UpdateJot(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.JotId, _ api.UpdateJotParams) {
-	h.patchRow(w, r, "jot", ws, id)
-}
-
-func (h *handlers) DeleteJot(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.JotId, _ api.DeleteJotParams) {
-	h.deleteRow(w, r, "jot", ws, id)
-}
-
 // DictionaryWords
 
 func (h *handlers) ListDictionaryWords(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListDictionaryWordsParams) {
@@ -404,24 +298,6 @@ func (h *handlers) UpdateDictionaryWord(w http.ResponseWriter, r *http.Request, 
 
 func (h *handlers) DeleteDictionaryWord(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.DictionaryWordId, _ api.DeleteDictionaryWordParams) {
 	h.deleteRow(w, r, "dictionary_word", ws, id)
-}
-
-// Drafts
-
-func (h *handlers) ListDrafts(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListDraftsParams) {
-	h.listRows(w, r, "draft", ws)
-}
-
-func (h *handlers) GetDraft(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.DraftId, _ api.GetDraftParams) {
-	h.getRow(w, r, "draft", ws, id)
-}
-
-func (h *handlers) UpdateDraft(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.DraftId, _ api.UpdateDraftParams) {
-	h.patchRow(w, r, "draft", ws, id)
-}
-
-func (h *handlers) DeleteDraft(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.DraftId, _ api.DeleteDraftParams) {
-	h.deleteRow(w, r, "draft", ws, id)
 }
 
 // LibraryThemes
