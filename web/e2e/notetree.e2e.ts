@@ -275,6 +275,27 @@ test('what was typed in a field survives a reload straight after it', async ({ b
 	await expect(page.getByLabel('Email', { exact: true })).toHaveValue('maren@example.com');
 });
 
+test('a new note leaves the cursor where the person has put it', async ({ browser }) => {
+	const { page, notebook } = await newOwner(browser);
+	const home = await makeSubnotebook(page, notebook.id, { name: 'Low Water' });
+	await page.clock.install();
+	await page.goto(`/subnotebooks/${home.id}?ws=${notebook.id}`);
+	await expect(tree(page).getByRole('button', { name: 'New note', exact: true })).toBeVisible();
+	// Held here, the note waits to put the cursor in its text, as on a slow device.
+	await page.clock.pauseAt(new Date(Date.now() + 5000));
+	await newNote(page, 'Maren Voss', 'Person');
+	const email = page.getByLabel('Email', { exact: true });
+	await email.click();
+	await page.keyboard.type('maren@');
+	await expect(noteText(page)).toBeVisible();
+	await page.clock.resume();
+	await page.waitForTimeout(500);
+	await expect(email).toBeFocused();
+	await page.keyboard.type('example.com');
+	await expect(email).toHaveValue('maren@example.com');
+	await expect(noteText(page)).not.toContainText('example.com');
+});
+
 test('a note goes to another subnotebook with those under it, and back with Undo', async ({
 	browser
 }) => {

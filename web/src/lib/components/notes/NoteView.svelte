@@ -476,7 +476,9 @@
 			const text = doc?.querySelector<HTMLElement>('.doc-body');
 			const ready = !!text && noteEditor?.currentMarkdown() != null;
 			if (ready && from.body) noteEditor?.fill(from.body);
-			if (ready && from.named && !document.querySelector('dialog[open]')) text.focus();
+			// Someone already writing elsewhere, in a field say, stays there.
+			const writing = document.activeElement?.matches('input, textarea, select, [contenteditable]');
+			if (ready && from.named && !writing && !document.querySelector('dialog[open]')) text.focus();
 			if (!ready && --left) return;
 			clearInterval(look);
 			freshNote.done(from.id);
