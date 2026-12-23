@@ -209,7 +209,9 @@
 <p>
 	If you changed a note while offline and someone locked it meanwhile, your changes are taken back
 	when they reach the server. A message says so, and Copy my changes copies what you had written, as
-	Markdown, and what you wrote is in Recovered text too, so nothing is lost.
+	Markdown, and what you wrote is in Recovered text too, so nothing is lost. If you were writing in
+	it as it was locked, your cursor is back in its place once the note is unlocked, unless you went
+	on to something else.
 </p>
 <p>
 	Deleting a subnotebook puts its notes in the trash, locked notes too. Restoring it brings them

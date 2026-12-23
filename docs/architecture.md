@@ -158,6 +158,8 @@ What the server sent is taken in on the page first, and then written to IndexedD
 
 Every window has the notes in memory for itself. IndexedDB and the outbox are shared, and one window sends what all of them wrote. So a window can be refused an edit that another one made. It keeps the words in Recovered text, puts the stored row right whether it had the edit or not, and notes in the same write that the edit was taken back (`takenBack`: which fields, and what the server has in them). Every window hears of that at once, and looks again before it pulls or sends and as it opens. It undoes the edit in what it holds, and an editor that had the refused words builds its text again. A window that did not have them is left alone, with whatever is being typed in it. The entries go after 90 days, when the note goes, and when the server takes the edit after all.
 
+An editor goes and comes back as its note is built again after a refusal, or is locked and unlocked. Someone may be writing in it right then. `web/src/lib/docs/heldCursor.ts` keeps where the cursor was and hears the keys until the editor is back. After a refusal they are typed into the new one, by the same words. While a note is locked they do nothing, and are never taken for shortcuts. The cursor is let go of when the person clicks or moves the focus elsewhere.
+
 ### Hard cases
 
 **Filing while others are offline.** Their devices get the note whole on the next pull, however long after, up to the 30 days the log is kept. After that they load the notebook, with the note in it.

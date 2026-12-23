@@ -14,6 +14,7 @@
 	import { linksIn, linkTarget } from '../../links';
 	import { session } from '../../session.svelte';
 	import type { CommentPins } from '../../docs/commentPins.svelte';
+	import { HeldCursor } from '../../docs/heldCursor';
 	import type { DocPresence, LiveDoc } from '../../sync/docs';
 	import { saysNothing } from '../../sync/blankNotes';
 	import { docKey, editable, FRAGMENT } from '../../sync/liveBody';
@@ -200,28 +201,15 @@
 	// Typing the server refused and the device took back: the document is
 	// built again from its rows.
 	const resets = $derived(resetsOf(docKey(noteId)));
-	// Where the cursor was as that happened, for someone who goes on typing, and
-	// the letters they type before the editor is back: with no editor they would
-	// go nowhere, or be taken for shortcuts.
-	let cursor: { key: string; at: number; typed: string; done: () => void } | undefined;
-	function holdCursor(key: string, at: number) {
+	// Where the cursor was as the editor went, for someone who was writing: then, or as
+	// the note is locked.
+	let cursor: HeldCursor | undefined;
+	function holdCursor(key: string, ed: Editor) {
 		cursor?.done();
-		const hear = (e: KeyboardEvent) => {
-			if (e.target !== document.body || e.ctrlKey || e.metaKey || e.altKey) return;
-			if (e.key.length !== 1) return;
-			e.preventDefault();
-			e.stopImmediatePropagation();
-			held.typed += e.key;
-		};
-		const done = () => {
-			clearTimeout(timer);
-			window.removeEventListener('keydown', hear, true);
+		const { selection, doc } = ed.state;
+		const held = new HeldCursor(key, selection.head, doc, () => {
 			if (cursor === held) cursor = undefined;
-		};
-		const held = { key, at, typed: '', done };
-		// The page may have gone with its note, and then no editor comes.
-		const timer = setTimeout(done, 1000);
-		window.addEventListener('keydown', hear, true);
+		});
 		cursor = held;
 	}
 	let element = $state<HTMLDivElement>();
@@ -317,6 +305,10 @@
 		el.append(name);
 		return el;
 	}
+
+	// Whether the note is being closed. Before the editor's own effect, so that it is known there.
+	let leaving = false;
+	$effect(() => () => (leaving = true));
 
 	// The editor loads only when a document opens, so it never weighs on
 	// the app's first load. One document per page: another builds
@@ -500,12 +492,12 @@
 					onFocus: () => (focused = true),
 					onBlur: () => (focused = false)
 				});
-				const was = cursor;
-				was?.done();
-				if (!readOnly && was?.key === resetKey && document.activeElement === document.body) {
-					made.commands.setTextSelection(Math.min(was.at, made.state.doc.content.size));
-					made.view.focus();
-					if (was.typed) made.view.dispatch(made.state.tr.insertText(was.typed));
+				if (readOnly) cursor?.lock();
+				else {
+					const was = cursor;
+					cursor = undefined;
+					if (was?.key === resetKey && document.activeElement === document.body) was.putIn(made);
+					else was?.done();
 				}
 				// None on a locked note, whatever an editor before it had.
 				Tools = toolsModule ? (toolsModule.default as never) : undefined;
@@ -560,7 +552,7 @@
 			}
 			if (shownEditor === made) shownEditor = undefined;
 			const refused = resetsNow(resetKey) !== startedAt;
-			if (refused && made?.isFocused) holdCursor(resetKey, made.state.selection.head);
+			if (!readOnly && (refused || !leaving) && made?.isFocused) holdCursor(resetKey, made);
 			focused = false;
 			made?.destroy();
 			checker?.close();
