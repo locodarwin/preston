@@ -2,7 +2,7 @@
 
 Preston is one program with the app, the server and its database inside. Its data is one folder. It uses little memory when idle, so a small server, a Raspberry Pi or a NAS is enough.
 
-There is no release yet. Until there is one, the steps below that download something have nothing to download: build the image or the program yourself, as [Building it yourself](#building-it-yourself) shows.
+There is no release yet and nothing to download: no program, no package and no container image. Everything below starts from a copy of this repository.
 
 - [What you need](#what-you-need)
 - [With Docker or Podman](#with-docker-or-podman)
@@ -15,11 +15,11 @@ There is no release yet. Until there is one, the steps below that download somet
 - [Upgrading](#upgrading)
 - [Keeping it safe](#keeping-it-safe)
 - [Building it yourself](#building-it-yourself)
-- [Releasing](#releasing)
+- [The app's own updates](#the-apps-own-updates)
 
 ## What you need
 
-- **A computer that is always on**, with Docker or Podman, or Linux with systemd. To write on one computer alone, use the desktop app instead: it needs no server.
+- **A computer that is always on**, with Docker or Podman, or Linux with systemd. To keep notes on one computer alone, use the desktop app instead: it needs no server.
 - **A domain or subdomain of its own**, such as `preston.example.com`. Preston can't live under a path such as `example.com/preston`. Passkeys need a name and HTTPS.
 - **Email, if you have it.** Preston sends sign-in links and invitations through any SMTP service. Without one, it writes them to its log.
 
@@ -27,22 +27,22 @@ Preston listens on port **8094**, so it can run beside other apps that take 8080
 
 ## With Docker or Podman
 
+The compose files build Preston's image from the repository, so run them in its `deploy` folder. `podman compose` works in place of `docker compose`.
+
 ### With its own HTTPS
 
 Caddy comes along and gets the certificate. Ports 80 and 443 must be free and open to the internet, and the domain must point at the machine.
 
-1. Copy `deploy/compose.yaml`, `deploy/Caddyfile` and `deploy/.env.example` into a folder, and rename `.env.example` to `.env`.
-2. In `.env`, set `PRESTON_DOMAIN`.
-3. Run `docker compose up -d`.
-4. Open the setup link from the log: see [The first account](#the-first-account).
+1. In `deploy`, copy `.env.example` to `.env`, and set `PRESTON_DOMAIN` in it.
+2. Run `docker compose up -d --build`.
+3. Open the setup link from the log: see [The first account](#the-first-account).
 
 ### Behind a proxy you already run
 
-1. Copy `deploy/compose.proxy.yaml` and `deploy/.env.example` into a folder, and rename `.env.example` to `.env`.
-2. In `.env`, set `PRESTON_DOMAIN`.
-3. Run `docker compose -f compose.proxy.yaml up -d`. Preston answers on `127.0.0.1:8094`, on this machine only.
-4. Point the proxy for your domain at `http://127.0.0.1:8094`. Turn WebSockets on, since every open app keeps up to date over one, and pass `X-Forwarded-For`, as proxies do by default. If the proxy limits the size of requests, allow at least 260 MB so large files get through.
-5. Open the setup link from the log.
+1. In `deploy`, copy `.env.example` to `.env`, and set `PRESTON_DOMAIN` in it.
+2. Run `docker compose -f compose.proxy.yaml up -d --build`. Preston answers on `127.0.0.1:8094`, on this machine only.
+3. Point the proxy for your domain at `http://127.0.0.1:8094`. Turn WebSockets on, since every open app keeps up to date over one, and pass `X-Forwarded-For`, as proxies do by default. If the proxy limits the size of requests, allow at least 260 MB so large files get through.
+4. Open the setup link from the log.
 
 Preston believes `X-Forwarded-For` only from the addresses in `PRESTON_TRUSTED_PROXIES`. That is how it tells visitors apart for its sign-in limits and the security log. The compose file trusts this machine. If the log says a request came through a proxy that isn't named, put the address it gives in `PRESTON_TRUSTED_PROXIES` in `.env`, and start Preston again.
 
@@ -52,41 +52,35 @@ If you change `PRESTON_BIND` so that other machines reach the port directly, set
 
 The compose files name their project, network, ports and volumes for Preston, so it shares nothing with another app on the machine. Only one program can have ports 80 and 443: with two apps, use one proxy for both, and `compose.proxy.yaml` for Preston.
 
-The network is `172.30.90.0/24`. If that is taken, set `PRESTON_SUBNET` in `.env`, with `PRESTON_IP_RANGE` and `PRESTON_CADDY_ADDRESS` for `compose.yaml`, or `PRESTON_GATEWAY` for `compose.proxy.yaml`.
+The network is `172.30.94.0/24`. If that is taken, set `PRESTON_SUBNET` in `.env`, with `PRESTON_IP_RANGE` and `PRESTON_CADDY_ADDRESS` for `compose.yaml`, or `PRESTON_GATEWAY` for `compose.proxy.yaml`.
 
 ## On Linux without containers
 
-### The install script
-
-`install.sh`, from a release, installs Preston on Linux with systemd, on amd64 or arm64. It downloads the program, checks it, makes a `preston` user, asks for the domain and whether Preston gets its own certificate or sits behind a proxy, and prints the link for the first account. Read it before running it: it runs as root.
+These steps need the files that this makes in `bin/release`, with Go 1.26 and Node 24. The version is yours to choose, as three numbers:
 
 ```sh
-sudo sh install.sh
+make release-bins VERSION=v0.1.0
 ```
 
-`--help` lists its options. Run it again to upgrade. `--uninstall` removes Preston and keeps its data; `--uninstall --purge` deletes the data too.
+### The install script
+
+`deploy/install.sh` installs Preston on Linux with systemd, on amd64 or arm64. It checks the program, makes a `preston` user, asks for the domain and whether Preston gets its own certificate or sits behind a proxy, and prints the link for the first account. Read it before running it: it runs as root.
+
+```sh
+sudo sh deploy/install.sh --from bin/release --version v0.1.0
+```
+
+`--help` lists its options. Run it again with a newer version to upgrade. `--uninstall` removes Preston and keeps its data; `--uninstall --purge` deletes the data too.
 
 Settings are in `/etc/preston/preston.toml`, which only root and Preston can read, so passwords belong there. Apply a change with `sudo systemctl restart preston`. The data is in `/var/lib/preston`.
 
 ### A package
 
-A release has a `.deb` and an `.rpm` for amd64 and arm64. After installing one, set the domain in `/etc/preston/preston.toml`, then run `sudo systemctl enable --now preston`.
+`make release-packages`, after `make release-bins`, makes a `.deb` and an `.rpm` for amd64 and arm64. It needs `dpkg-deb` and `rpmbuild`. After installing one, set the domain in `/etc/preston/preston.toml`, then run `sudo systemctl enable --now preston`.
 
 ### By hand
 
-A release's `preston_<version>_linux_<arch>.tar.gz` holds the program, a systemd unit (`preston.service`) and a drop-in for Preston's own HTTPS (`preston-https.conf`). Their comments give the commands. The Windows zip holds the program alone: `preston.exe serve` runs it in a terminal.
-
-### Checking a download
-
-`SHA256SUMS` catches a broken download. GitHub's attestation, `preston.intoto.jsonl`, shows that Preston's release workflow built the file from the release's tag, on the maintainer's own runner. With `gh` 2.49 or later:
-
-```sh
-gh attestation verify <file> --bundle preston.intoto.jsonl --repo locodarwin/preston \
-  --signer-workflow locodarwin/preston/.github/workflows/release.yml \
-  --source-ref refs/tags/<tag>
-```
-
-The install script does this by itself when `gh` is installed.
+`preston_<version>_linux_<arch>.tar.gz` holds the program, a systemd unit (`preston.service`) and a drop-in for Preston's own HTTPS (`preston-https.conf`). Their comments give the commands. The Windows zip holds the program alone: `preston.exe serve` runs it in a terminal.
 
 ### Preston's own HTTPS
 
@@ -94,34 +88,45 @@ With `PRESTON_TLS_DOMAIN` set, Preston gets a certificate from Let's Encrypt, re
 
 ## On a NAS
 
-`deploy/nas/compose.yaml` runs Preston alone on port 8094, with its data in a folder of the NAS's. Set `PRESTON_BASE_URL`, the folder and, where the table says so, the user. These steps come from each NAS's own documentation and have not been tried with Preston on a real one yet.
+`deploy/nas/compose.yaml` runs Preston alone on port 8094, with its data in a folder of the NAS's. These steps come from each NAS's own documentation and have not been tried with Preston on a real one yet.
+
+First the image. Build it on a computer with the same kind of processor as the NAS, copy the file over, and load it there in a terminal:
+
+```sh
+docker build -t localhost/preston .
+docker save -o preston.tar localhost/preston
+sudo docker load -i preston.tar     # on the NAS
+```
+
+Then set `PRESTON_BASE_URL`, the folder and, where the table says so, the user in the compose file, and paste it in.
 
 | NAS | Data folder | User | Where to paste it |
 |---|---|---|---|
 | Synology (DSM 7.2) | `/volume1/docker/preston`, given to the image's user once: `sudo chown 65532:65532 /volume1/docker/preston` | leave out | Container Manager, Project, Create |
 | TrueNAS SCALE (24.10) | a dataset with the Apps permissions preset, such as `/mnt/tank/apps/preston` | `"568:568"` | Apps, Discover Apps, Install via YAML |
 | UGREEN (UGOS Pro) | `/volume1/docker/appdata/preston`; make it first | its owner's numbers, from `ls -lnd <folder>`, such as `"1000:10"` | Docker app, Project, Create |
-| Unraid (6.12) | `/mnt/user/appdata/preston` | set by the template | see below |
 
-On Unraid, copy `deploy/unraid/preston.xml` to `/boot/config/plugins/dockerMan/templates-user/my-preston.xml`, then choose it in Docker, Add Container.
+`deploy/unraid/preston.xml` is a template for Unraid. It can't be used yet, since Unraid takes images only from a registry.
 
 The setup link is in the container's log. For a domain with HTTPS, point the NAS's reverse proxy, or one in a container, at port 8094 with WebSockets on. Then open Preston through it once: the log names the proxy's address, which goes in `PRESTON_TRUSTED_PROXIES`. Without a proxy, Preston answers at `http://<the NAS>:8094` on your network, where only email links and authenticator codes sign in.
 
 ## The desktop app
 
-The desktop app is for Windows and Linux. It keeps libraries on the computer itself, with no server and no account, or connects to a server, and switches between them from its menu.
+The desktop app is for Windows and Linux. It keeps notebooks on the computer itself, with no server and no account, or connects to a server, and switches between them from its menu.
+
+`make desktop` and `make desktop-windows` build it in a container and leave it in `bin/desktop`. Add `APP_VERSION=0.1.0` for a version number.
 
 | | Linux | Windows |
 |---|---|---|
-| What to download | `Preston_<version>_amd64.AppImage` | `Preston_<version>_x64-setup.exe`, or the portable zip |
-| Where your writing is | `~/.local/share/preston` | `%LOCALAPPDATA%\Preston Data` |
+| The file | `Preston_<version>_amd64.AppImage` | `Preston_<version>_x64-setup.exe`, or the portable zip |
+| Where your notes are | `~/.local/share/preston` | `%LOCALAPPDATA%\Preston Data` |
 | The window's own files | `~/.local/share/com.locodarwin.preston` | `%LOCALAPPDATA%\com.locodarwin.preston` |
 
-The Windows installer isn't signed by a certificate Windows knows, so Windows may warn about it: More info, then Run anyway.
+The Windows app is built on Linux and has not been started on Windows yet. Its installer isn't signed by a certificate Windows knows, so Windows may warn about it: More info, then Run anyway.
 
-**Updates.** The first screen, All places, has the choice: install updates when you close the app, when you choose, or never. The app looks at Preston's releases on GitHub once a day, and sends nothing about you. An update is installed only if it is signed with Preston's key. The portable copy doesn't update itself.
+**Updates.** The app doesn't update itself yet: see [The app's own updates](#the-apps-own-updates). Build a newer one and put it in place of the old.
 
-**Backing it up.** Close the app and copy the folder your writing is in.
+**Backing it up.** Close the app and copy the folder your notes are in.
 
 ## The first account
 
@@ -141,18 +146,18 @@ docker compose exec preston preston user make-admin you@example.com
 docker compose exec preston preston user reset-second-step you@example.com
 ```
 
-### A book whose owner can't be reached
+### A subnotebook whose owner can't be reached
 
-A private book is hidden from everyone who isn't in it, the server's admin too. If its owner can't be reached, whoever runs the server can give it to someone else in its library:
+A private subnotebook is hidden from everyone who isn't in it, the server's admin too. If its owner can't be reached, whoever runs the server can give it to someone else in its notebook:
 
 ```sh
-docker compose exec preston preston book list them@example.com
-docker compose exec preston preston book hand-over <book-id> you@example.com
+docker compose exec preston preston subnotebook list them@example.com
+docker compose exec preston preston subnotebook hand-over <subnotebook-id> you@example.com
 ```
 
-The list has each book's ID, library, date and size, and not its title. Whose it was and whose it is are both told, in the app and by email. The new owner has to be in the library, and not as a guest.
+The list has each subnotebook's ID, notebook, date and size, and not its name. Whose it was and whose it is are both told, in the app and by email. The new owner has to be in the notebook, and not as a guest.
 
-Private means hidden from the people using Preston. Whoever runs the computer it is on can read every book in the database and in the backups.
+Private means hidden from the people using Preston, and so does Unfiled. Whoever runs the computer it is on can read every note in the database and in the backups.
 
 ## Settings
 
@@ -179,7 +184,7 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_INVITE_RATE` | `2` | Invitations a person may send an hour, after a burst of ten times as many. |
 | `PRESTON_OIDC_ALLOW_PRIVATE` | `off` | `on` lets signing in with your organization reach a provider inside your own network. |
 | `PRESTON_IMAGE_LINK_ALLOW` | none | Addresses inside your network, as `IP:port`, that an image put in by its link may be fetched from. Everyone with an account can then have Preston fetch from them, so name only what holds nothing private. |
-| `PRESTON_UPDATE_CHECK` | `off` | `on` asks GitHub once a day whether a newer Preston is out, sending nothing else. |
+| `PRESTON_UPDATE_CHECK` | `off` | `on` asks GitHub once a day whether a newer Preston is out, sending nothing else. There is no release for it to find yet. |
 | `PRESTON_FORGET_SEALED` | `off` | `on`, for one start, gives up secrets that a lost `secret.key` can't open. See [Backups](#backups). |
 | `PRESTON_LOG_FORMAT` | `json` | `json` or `text`. |
 | `PRESTON_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
@@ -218,39 +223,37 @@ docker compose start preston
 
 The database as it was is backed up before it is replaced.
 
-A restore brings back who may see what as well. A book made private since the backup was made is open to its library again, and someone taken out of a book since is back in it.
+A restore brings back who may see what as well. A subnotebook made private since the backup was made is open to its notebook again, someone taken out of a subnotebook since is back in it, and a note is where it was then.
 
 ## Upgrading
 
-With Docker: `docker compose pull`, then `docker compose up -d`. With the install script, run it again. With a package, install the new one. By hand, replace the program and restart it.
+Get the newer code, then: with Docker, run the same `docker compose up` with `--build` again. With the install script, build the new version and run the script again. With a package, install the new one. By hand, replace the program and restart it.
 
-A new version updates the database as it starts, after backing it up. Preston won't start on a database that a newer version has updated, so going back means restoring the backup made just before the upgrade. It won't start on the database of a test build from before the first settled version either: it says so and changes nothing. To choose when to upgrade, name a version in `.env`, such as `PRESTON_IMAGE=ghcr.io/locodarwin/preston:1.0.0`.
+A new version updates the database as it starts, after backing it up. Preston won't start on a database that a newer version has updated, so going back means restoring the backup made just before the upgrade. It won't start on the database of a test build from before the first settled version either: it says so and changes nothing.
 
 ## Keeping it safe
 
 - Use HTTPS whenever people reach Preston from the internet. Plain HTTP on port 8094 is only for a home network you trust.
 - Set `PRESTON_TRUSTED_PROXIES` to your proxy's own address and nothing wider.
-- Keep the data folder and its copies private. They hold every book and the server's secrets.
+- Keep the data folder and its copies private. They hold every note and the server's secrets.
 - Upgrade when a new version comes out.
 
 ## Building it yourself
 
-The server's image, for the computer you are on:
+The program alone, with Go 1.26 and Node 24, is `make build`, which makes `bin/preston`. The server's image, for the computer you are on:
 
 ```sh
-podman build -t preston .          # or docker build
-podman run --rm -p 127.0.0.1:8094:8094 -v preston-data:/data preston
+podman build -t localhost/preston .          # or docker build
+podman run --rm -p 127.0.0.1:8094:8094 -v preston-data:/data localhost/preston
 ```
 
-`compose.yaml` builds the same image with `docker compose build`. For the program alone, `make build` makes `bin/preston`, with Go 1.26 and Node 24. `make desktop` makes the Linux desktop app in a container. The Windows app is built by the Release workflow, on Linux.
+`make release-bins`, `make release-packages`, `make desktop` and `make desktop-windows` make the rest. The Packages workflow (on GitHub, Actions, Packages, Run workflow) builds the same and keeps it with the run for a week.
 
-## Releasing
+## The app's own updates
 
-For the maintainer. A tag such as `v1.2.3` starts two workflows: Release builds the desktop app, the server programs and the packages, and publishes them; Image builds the container image. Nothing is published by a run by hand. Both run on the maintainer's own computer, which has to be on ([deploy/runner](../deploy/runner/README.md)).
+The desktop app has the code to update itself from Preston's releases on GitHub, when it is closed or when you say so. It is off: there are no releases, and the app has no key to check them with. A copy installed before there is a key never updates itself, and has to be replaced by hand.
 
-No workflow can start the Windows app. Before tagging, run Release by hand, and try the installer and the portable zip it makes on a Windows computer.
-
-The desktop app updates itself only from releases signed with a key that exists once, in the maintainer's hands. It has to be made before the first release: a copy installed without the public half never updates itself, and has to be replaced by hand.
+For the maintainer, what it takes to turn it on:
 
 1. Make the key pair, somewhere outside the repository, with a password:
 
@@ -259,7 +262,13 @@ The desktop app updates itself only from releases signed with a key that exists 
    npx tauri signer generate -w ~/preston-updates.key
    ```
 
-2. Put the contents of `~/preston-updates.key.pub` in `desktop/src-tauri/tauri.conf.json`, in place of `PUT-THE-PUBLIC-KEY-HERE`, and commit it.
-3. On GitHub, in the repository's Settings, Environments, make an environment named `release`, and allow only tags matching `v*` to use it. Give it two secrets: `TAURI_SIGNING_PRIVATE_KEY`, the contents of `~/preston-updates.key`, and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-4. Keep the key file and its password in a safe place, such as a password manager, with a second copy. If either is lost, no installed copy can be updated again.
-5. Make the repository public before the release, after going through [the list for that](../deploy/runner/README.md#before-going-public), and then the container package too. The install script and the app's updates can't reach a private one, and GitHub attests only public ones.
+2. Put the contents of `~/preston-updates.key.pub` in `desktop/src-tauri/tauri.conf.json`, in place of `PUT-THE-PUBLIC-KEY-HERE`, and commit it. This key is Preston's alone: never use another app's.
+3. Keep the key file and its password in a safe place, such as a password manager, with a second copy. If either is lost, no installed copy can be updated again.
+4. For a release, build both apps with the same `APP_VERSION`, and sign them:
+
+   ```sh
+   export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/preston-updates.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=...
+   desktop/scripts/sign-updates.sh bin/desktop 1.0.0
+   ```
+
+   That writes `latest.json`, which belongs in the release beside the two apps. The repository has to be public for installed copies to reach it.
