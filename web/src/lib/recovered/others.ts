@@ -98,7 +98,7 @@ export async function dropEdits(edits: Pending[]) {
 /** Whether what a comment is being written on is still there. */
 function hasPlace(d: CommentDraft): boolean {
 	const replica = engine.replica(d.ws);
-	if (!replica) return false;
+	if (!replica) return engine.isIn(d.ws);
 	// Not here yet is not gone.
 	if (!engine.hasCopy(d.ws)) return true;
 	const there = (entity: 'note' | 'note_thread' | 'note_comment', id: string) => {
@@ -113,8 +113,8 @@ function hasPlace(d: CommentDraft): boolean {
 	);
 }
 
-/** Puts a person's comments on what is gone in Recovered text; says how many. */
-export async function keepUnpostable(user: string): Promise<number> {
+/** Puts a person's comments on what is gone in Recovered text; says which. */
+export async function keepUnpostable(user: string): Promise<CommentDraft[]> {
 	const lost = draftsOf(user).filter((d) => !hasPlace(d));
 	for (const ws of new Set(lost.map((d) => d.ws)))
 		await keep(
@@ -125,5 +125,5 @@ export async function keepUnpostable(user: string): Promise<number> {
 		);
 	const ids = new Set(lost.map(draftId));
 	if (ids.size) dropDrafts((d) => d.user === user && ids.has(draftId(d)));
-	return lost.length;
+	return lost;
 }

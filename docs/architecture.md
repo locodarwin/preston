@@ -272,7 +272,7 @@ A session ends when someone signs out here, in another tab or from another devic
 
 **Someone else signs in** before the first person is back. What waited, and what is left in a copy nobody signed out of, goes to the first person's Recovered text. Each edit and each picture on the device says whose it is, and nobody else's is ever sent or shown.
 
-**A comment being written** is in no note until it is posted. The device keeps it as it is typed (`preston.drafts`), and the box shows it again after a reload, a closed tab or signing in again. A comment on something that is gone goes to Recovered text.
+**A comment being written** is in no note until it is posted. The device keeps it as it is typed (`preston.drafts`), and the box shows it again after a reload, a closed tab or signing in again. When its note goes out of sight or in the trash, or the thread or the comment it is on is deleted, it goes to Recovered text right then and the person is told (`keepComments` in the engine). If it can't be written there, it stays where it is and is tried again.
 
 ## After a restore
 

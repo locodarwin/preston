@@ -292,7 +292,7 @@ export async function warnOfUnsent(
 	saveTyping(true);
 	await engine.flush();
 	await engine.lastWords();
-	await commentsOnNothing();
+	await engine.keepComments();
 	await lastPictures();
 	const waits = await waitingHere();
 	if ([...waits.ids].every((id) => may(agreed, id))) return false;
@@ -312,19 +312,6 @@ async function lastPictures() {
 	const { sendPictures } = await import('./sync/pictures');
 	await Promise.race([sendPictures(), new Promise((done) => setTimeout(done, 5000))]);
 }
-
-/** Comments being written on what is gone since can't be posted: they go to Recovered text. */
-async function commentsOnNothing() {
-	const user = session.user?.id;
-	if (!user || !engine.running || !draftsOf(user).length) return;
-	try {
-		const n = await (await import('./recovered/others')).keepUnpostable(user);
-		if (n) await (await import('./recovered/notice')).sayRecovered(user, NO_PLACE);
-	} catch (err) {
-		console.warn('Preston: a comment on what is gone waits:', err);
-	}
-}
-const NO_PLACE = 'What you were writing a comment on is gone.';
 
 /** How long a copy waits for its person after the server was restored. */
 const WAITS = 30 * 24 * 60 * 60 * 1000;

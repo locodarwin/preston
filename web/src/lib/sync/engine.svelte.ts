@@ -1,6 +1,7 @@
 // The sync engine: keeps every notebook's replica in IndexedDB, sends
 // local edits from the outbox, pulls changes when the server pokes, and
 // carries on offline.
+import { tick } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { api, ApiError, call } from '../api/client';
 import type { components } from '../api/schema';
@@ -14,6 +15,7 @@ import {
 	type TakenBack
 } from './db';
 import * as journal from './journal';
+import { draftsOf, type CommentDraft } from './commentDrafts';
 import { saveTyping } from './openTexts';
 import { SYNC_SCHEMA, type Entity, type Values } from './entities';
 import { deviceClock, rightNow } from './deviceClock';
@@ -44,6 +46,8 @@ import type { SubnotebookRole } from '../roles';
 
 /** Why what was written on a note that has gone is in Recovered text. */
 const MOVED_AWAY = 'This note was moved to a place you can’t see, or deleted for good.';
+
+const NO_PLACE = 'What you were writing a comment on is gone.';
 
 type SyncChange = components['schemas']['SyncChange'];
 
@@ -236,6 +240,7 @@ class SyncEngine {
 		clearTimeout(this.#flushTimer);
 		this.#flushTimer = undefined;
 		clearTimeout(this.#leaveTimer);
+		clearTimeout(this.#commentsTimer);
 		this.#retry = 0;
 		this.#refusedElsewhere?.();
 		this.#refusedElsewhere = undefined;
@@ -268,6 +273,7 @@ class SyncEngine {
 	 * device still holds from before they were removed while it was closed.
 	 */
 	async setNotebooks(ids: string[]) {
+		this.#theirs = new Set(ids);
 		// What was typed a moment ago in one they are no longer in is kept with the rest.
 		if ([...this.replicas.keys()].some((ws) => !ids.includes(ws))) saveTyping(true);
 		// Edits on their way into IndexedDB are in it first.
@@ -318,6 +324,10 @@ class SyncEngine {
 				})
 		);
 	}
+
+	/** The notebooks this person is in, loaded or not. */
+	#theirs: ReadonlySet<string> = new Set();
+	isIn = (ws: string) => this.#theirs.has(ws);
 
 	/** Notebooks they are not in whose copy is here still: what is in them can't be sent. */
 	#apart = new Set<string>();
@@ -382,6 +392,8 @@ class SyncEngine {
 		// Anyone else's pictures here are not this person's to do away with.
 		if ((await picturesHere(ws, this.user ?? '')).length)
 			await (await import('./pictures')).leaveNotes(ws, 'all', replica);
+		// While the copy can still say what they are on.
+		await this.keepComments();
 		const { meta, rows, outbox, takenBack, written } = local;
 		const tables = [rows, outbox, takenBack, written];
 		await local.transaction('rw', [meta, ...tables], async () => {
@@ -953,6 +965,7 @@ class SyncEngine {
 		show();
 		this.#queue.push(entry);
 		const written = this.#writeQueue();
+		if (staged.some(({ op }) => op.fields.deleted_at)) void this.keepComments();
 		return kept ? Promise.resolve() : written;
 	}
 
@@ -1579,6 +1592,7 @@ class SyncEngine {
 		}
 		this.#finish(ws, kept.edits);
 		this.#closed(ws, left, kept.words);
+		void this.keepComments();
 		const subnotebooks = $state.snapshot(this.#subnotebooks.get(ws));
 		await this.#store(ws, { ws, seq: note.seq, epoch, subnotebooks });
 		if (away.length) await this.#recount();
@@ -1642,8 +1656,37 @@ class SyncEngine {
 				name: shownName({ title: String(r.values.title ?? ''), body: String(r.values.body ?? '') })
 			}));
 		if (!notes.length) return;
-		this.onNotesGone(ws, notes, said || words > 0);
+		const isOn = (d: CommentDraft) => d.ws === ws && notes.some((n) => n.id === d.note);
+		// Where a comment being written there went is said too, once it is kept.
+		const isWritten = draftsOf(this.user ?? '').some(isOn);
+		this.onNotesGone(ws, notes, said || words > 0 || isWritten);
 		if (words) this.#say(MOVED_AWAY, words);
+	}
+
+	#comments: Promise<void> = Promise.resolve();
+	#commentsTimer: ReturnType<typeof setTimeout> | undefined;
+
+	/** Comments being written on what is gone can't be posted: they go to Recovered text. */
+	keepComments(): Promise<void> {
+		return (this.#comments = this.#comments.then(async () => {
+			const user = this.user;
+			if (!user || !this.#running || !draftsOf(user).length) return;
+			// Their boxes close first, and keep what was typed in them last.
+			await tick();
+			saveTyping(true);
+			try {
+				const { keepUnpostable } = await import('../recovered/others');
+				const lost = await keepUnpostable(user);
+				if (!lost.length) return;
+				const isAway = lost.every((d) => this.replicas.get(d.ws)?.gone.has(d.note));
+				this.#say(isAway ? MOVED_AWAY : NO_PLACE, lost.length);
+			} catch (err) {
+				// They stay where they are kept as they are written.
+				console.warn('Preston: a comment on what is gone waits:', err);
+				clearTimeout(this.#commentsTimer);
+				this.#commentsTimer = setTimeout(() => void this.keepComments(), 30_000);
+			}
+		}));
 	}
 
 	/** Forgets the rest of what this device holds of notes that have gone. */
@@ -1806,6 +1849,7 @@ class SyncEngine {
 			this.#subnotebooks.set(ws, snap.subnotebooks ?? {});
 			this.#online = true;
 			this.#behind.delete(ws);
+			void this.keepComments();
 			markSynced(ws, snap.rows.length);
 			if (restored) {
 				this.#full = false;
