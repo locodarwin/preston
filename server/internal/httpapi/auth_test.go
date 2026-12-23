@@ -234,6 +234,36 @@ func TestSetupAndSession(t *testing.T) {
 	}
 }
 
+// An answer to a request sent before a sign-in may arrive after it. Were it to
+// take the cookie of the session that ended, it would take the new one.
+func TestAnEndedSessionTakesNoCookie(t *testing.T) {
+	s := newAuthServer(t)
+	c := s.browser(t)
+	s.setup(t, c)
+	old := c.http.Jar.Cookies(mustURL(c.base))
+	if len(old) == 0 {
+		t.Fatal("no session cookie to try")
+	}
+	if resp, _ := c.do("POST", "/auth/sign-out", nil); resp.StatusCode != 204 || resp.Header.Get("Set-Cookie") == "" {
+		t.Fatalf("signing out = %d, and it must take the cookie: %v", resp.StatusCode, resp.Header)
+	}
+	for _, ask := range [][2]string{{"GET", "/auth/state"}, {"GET", "/me"}, {"POST", "/auth/sign-out?ended=true"}} {
+		req, _ := http.NewRequest(ask[0], c.base+ask[1], nil)
+		req.Header.Set("Origin", c.origin)
+		for _, k := range old {
+			req.AddCookie(k)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if got := resp.Header.Values("Set-Cookie"); len(got) != 0 {
+			t.Errorf("%s %s with an ended session sets a cookie: %v", ask[0], ask[1], got)
+		}
+	}
+}
+
 func (c *client) doList(method, path string) (*http.Response, []map[string]any) {
 	c.t.Helper()
 	req, _ := http.NewRequest(method, c.base+path, nil)

@@ -187,7 +187,9 @@ func (h *handlers) authenticate(next http.Handler) http.Handler {
 		case err == nil:
 			r = r.WithContext(context.WithValue(r.Context(), authKey{}, auth))
 		case accounts.KindOf(err) == accounts.Unauthenticated:
-			h.clearSessionCookie(w)
+			// The cookie of a session that ended stays, and is refused like this
+			// each time. The answer may arrive after a sign-in in another tab, and
+			// would take the new cookie, not this one.
 		default:
 			h.fail(w, r, err)
 			return
@@ -551,8 +553,9 @@ func (h *handlers) FinishPasskeySignIn(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) SignOut(w http.ResponseWriter, r *http.Request, params api.SignOutParams) {
 	// Clearing up after a session found over: a session signed in since,
-	// in another tab, is not this one's to end.
-	if params.Ended != nil && *params.Ended && authOf(r) != nil {
+	// in another tab, is not this one's to end, nor is its cookie to take. The
+	// browser may get that one while this is being answered.
+	if params.Ended != nil && *params.Ended {
 		clearSiteCache(w)
 		noContent(w)
 		return
