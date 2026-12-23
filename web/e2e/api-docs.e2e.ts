@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, makeSubnotebook, OWNER, SIGNED_OUT } from './helpers';
 

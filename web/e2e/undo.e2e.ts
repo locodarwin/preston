@@ -1,7 +1,7 @@
 // Undo and redo in a note, in the real editor: all the way back and all the way forth, with
 // somebody else writing in between, across a move of the note and a reload. The long
 // random runs of the same are in src/lib/docs/undoRuns.spec.ts.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import {
 	apiCall,
 	makeNote,

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './test';
 import { axe, settle } from './axe';
 import { appCode } from './fixtures/totp';
 import { atHome, SIGNED_OUT, emailTo, linkFromEmail, newPerson } from './helpers';

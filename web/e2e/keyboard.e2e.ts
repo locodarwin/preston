@@ -2,7 +2,7 @@
 // visible focus, dialogs that give focus back, and Escape closing only the
 // innermost thing. The list of notes' own keys are in notetree.e2e.ts. Desktop
 // only; phones have their own focus test in phone.e2e.ts.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import {
 	atHome,
 	apiCall,

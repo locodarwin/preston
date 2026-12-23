@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { atHome, OWNER, SIGNED_OUT, newPerson } from './helpers';
 
 test.use({ storageState: OWNER });

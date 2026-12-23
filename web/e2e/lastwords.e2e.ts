@@ -1,7 +1,7 @@
 // The last words before a session or a page ends: typed a moment ago, or still being
 // written, in a note, its title, a field, another name, a comment or a Quick note.
 // They are sent, or kept for whoever wrote them, or the person is asked first.
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, routed, test, type Browser, type BrowserContext, type Page } from './test';
 import { SERVER } from '../playwright.config';
 import {
 	atHome,
@@ -19,8 +19,6 @@ import {
 } from './helpers';
 
 test.use(SIGNED_OUT);
-test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())));
-
 const POSTED = '**/api/v1/auth/sign-out*';
 
 /** Someone in a notebook whose owner can look at what the server has. */
@@ -143,37 +141,37 @@ for (const [place, { write, says }] of Object.entries(PLACES)) {
 	});
 }
 
-test('what is typed after Sign out is pressed is kept until the person is back', async ({
-	browser,
-	isMobile
-}) => {
-	test.skip(isMobile, 'a phone signs out from Settings, away from the text');
-	const p = await person(browser, 'Ada');
-	const { page, context } = p;
-	await openNote(page, p.at);
-	await noteText(page).click();
-	await page.keyboard.type('Before.');
-	let go = () => {};
-	const held = new Promise<void>((done) => (go = done));
-	// The server ends the session at once, and its answer is long on its way.
-	await context.route(POSTED, async (route) => {
-		const answer = await route.fetch();
-		await held;
-		await route.fulfill({ response: answer });
-	});
-	const asked = page.waitForRequest(POSTED);
-	await signOut(page);
-	await asked;
-	await noteText(page).click();
-	await page.keyboard.press('End');
-	await page.keyboard.type(' After.');
-	go();
-	await expect(page).toHaveURL(/login/);
-	await expect(alerts(page, 'Sign in again to send')).toBeVisible();
-	await context.unroute(POSTED);
-	await serverSignIn(context, p.email);
-	await expect.poll(p.body).toContain('Before. After.');
-});
+routed(
+	'what is typed after Sign out is pressed is kept until the person is back',
+	async ({ browser, isMobile }) => {
+		test.skip(isMobile, 'a phone signs out from Settings, away from the text');
+		const p = await person(browser, 'Ada');
+		const { page, context } = p;
+		await openNote(page, p.at);
+		await noteText(page).click();
+		await page.keyboard.type('Before.');
+		let go = () => {};
+		const held = new Promise<void>((done) => (go = done));
+		// The server ends the session at once, and its answer is long on its way.
+		await context.route(POSTED, async (route) => {
+			const answer = await route.fetch();
+			await held;
+			await route.fulfill({ response: answer });
+		});
+		const asked = page.waitForRequest(POSTED);
+		await signOut(page);
+		await asked;
+		await noteText(page).click();
+		await page.keyboard.press('End');
+		await page.keyboard.type(' After.');
+		go();
+		await expect(page).toHaveURL(/login/);
+		await expect(alerts(page, 'Sign in again to send')).toBeVisible();
+		await context.unroute(POSTED);
+		await serverSignIn(context, p.email);
+		await expect.poll(p.body).toContain('Before. After.');
+	}
+);
 
 test('signing out in one window keeps what was just typed in another, for that person alone', async ({
 	browser
@@ -233,62 +231,65 @@ test('and if the same person comes back, it is sent', async ({ browser, isMobile
 	await expect.poll(p.body).toContain('Two windows.');
 });
 
-test('someone else signing in leaves what was not sent in Recovered text', async ({ browser }) => {
-	const p = await person(browser, 'Ada');
-	const { page, context } = p;
-	const { email: other } = await newMember(p.owner, () => browser.newContext(SIGNED_OUT), 'Ned');
-	await openNote(page, p.at);
-	await synced(page);
-	await context.route('**/sync/push', (route) => route.abort());
-	await noteText(page).click();
-	await page.keyboard.type('Never sent.');
-	// The page closes before it hears that the session is over.
-	await page.close();
-	await endSession(context);
-	await context.unroute('**/sync/push');
-	const ned = await serverSignIn(context, other);
-	await synced(ned);
-	expect(await p.body()).toBe('');
-	await expect(ned.getByRole('link', { name: /^Recovered text/ })).toHaveCount(0);
-	await endSession(context);
-	await ned.goto('/login');
-	const back = await serverSignIn(context, p.email);
-	await back.goto('/recovered');
-	const kept = back.getByRole('article', { name: 'The harbor' });
-	await expect(kept).toContainText('Never sent.');
-	await expect(kept).toContainText('Someone else signed in');
-});
+routed(
+	'someone else signing in leaves what was not sent in Recovered text',
+	async ({ browser }) => {
+		const p = await person(browser, 'Ada');
+		const { page, context } = p;
+		const { email: other } = await newMember(p.owner, () => browser.newContext(SIGNED_OUT), 'Ned');
+		await openNote(page, p.at);
+		await synced(page);
+		await context.route('**/sync/push', (route) => route.abort());
+		await noteText(page).click();
+		await page.keyboard.type('Never sent.');
+		// The page closes before it hears that the session is over.
+		await page.close();
+		await endSession(context);
+		await context.unroute('**/sync/push');
+		const ned = await serverSignIn(context, other);
+		await synced(ned);
+		expect(await p.body()).toBe('');
+		await expect(ned.getByRole('link', { name: /^Recovered text/ })).toHaveCount(0);
+		await endSession(context);
+		await ned.goto('/login');
+		const back = await serverSignIn(context, p.email);
+		await back.goto('/recovered');
+		const kept = back.getByRole('article', { name: 'The harbor' });
+		await expect(kept).toContainText('Never sent.');
+		await expect(kept).toContainText('Someone else signed in');
+	}
+);
 
-test('Sign out anyway asks again when more was written since it warned', async ({
-	browser,
-	isMobile
-}) => {
-	test.skip(isMobile, 'a phone signs out from Settings, away from the text');
-	const p = await person(browser, 'Ada');
-	const { page, context } = p;
-	await openNote(page, p.at);
-	await synced(page);
-	await context.route('**/sync/push', (route) => route.abort());
-	await noteText(page).click();
-	await page.keyboard.type('One.');
-	await signOut(page);
-	await expect(alerts(page, '1 change not sent yet')).toBeVisible();
-	await noteText(page).click();
-	await page.keyboard.press('End');
-	await page.keyboard.type(' Two.');
-	await page.getByRole('button', { name: 'Sign out anyway' }).click();
-	await expect(alerts(page, '2 changes not sent yet')).toBeVisible();
-	// The first warning fades as the second comes.
-	await expect(page.getByRole('button', { name: 'Sign out anyway' })).toHaveCount(1);
-	await expect(page).not.toHaveURL(/login/);
-	await page.getByRole('button', { name: 'Sign out anyway' }).click();
-	await expect(page).toHaveURL(/login/);
-	// Those the person let go of are gone.
-	await context.unroute('**/sync/push');
-	const back = await serverSignIn(context, p.email);
-	await synced(back);
-	expect(await p.body()).toBe('');
-});
+routed(
+	'Sign out anyway asks again when more was written since it warned',
+	async ({ browser, isMobile }) => {
+		test.skip(isMobile, 'a phone signs out from Settings, away from the text');
+		const p = await person(browser, 'Ada');
+		const { page, context } = p;
+		await openNote(page, p.at);
+		await synced(page);
+		await context.route('**/sync/push', (route) => route.abort());
+		await noteText(page).click();
+		await page.keyboard.type('One.');
+		await signOut(page);
+		await expect(alerts(page, '1 change not sent yet')).toBeVisible();
+		await noteText(page).click();
+		await page.keyboard.press('End');
+		await page.keyboard.type(' Two.');
+		await page.getByRole('button', { name: 'Sign out anyway' }).click();
+		await expect(alerts(page, '2 changes not sent yet')).toBeVisible();
+		// The first warning fades as the second comes.
+		await expect(page.getByRole('button', { name: 'Sign out anyway' })).toHaveCount(1);
+		await expect(page).not.toHaveURL(/login/);
+		await page.getByRole('button', { name: 'Sign out anyway' }).click();
+		await expect(page).toHaveURL(/login/);
+		// Those the person let go of are gone.
+		await context.unroute('**/sync/push');
+		const back = await serverSignIn(context, p.email);
+		await synced(back);
+		expect(await p.body()).toBe('');
+	}
+);
 
 test('a comment being written is there after a reload, a closed tab and another note', async ({
 	browser
@@ -419,31 +420,32 @@ test('a Quick note keeps its last words when the session ends, and as another wi
 	await expect.poll(unfiled).toContain('|Second');
 });
 
-test('switching accounts in another window keeps what was just typed, and in Recovered text', async ({
-	browser
-}) => {
-	const p = await person(browser, 'Ada');
-	const { page, context } = p;
-	const { email: other } = await newMember(p.owner, () => browser.newContext(SIGNED_OUT), 'Ned');
-	await openNote(page, p.at);
-	await synced(page);
-	await page.route('**/sync/push', (route) => route.abort());
-	await noteText(page).click();
-	await page.keyboard.type('Before Ned.');
-	// The browser is Ned's from here on, and Ada's window starts again as Ned.
-	const ned = await serverSignIn(context, other);
-	await atHome(ned);
-	await expect(noteText(page)).toHaveCount(0);
-	await expect(ned.getByRole('link', { name: /^Recovered text/ })).toHaveCount(0);
-	expect(await p.body()).toBe('');
-	await endSession(context);
-	await ned.goto('/login');
-	const back = await serverSignIn(context, p.email);
-	await back.goto('/recovered');
-	const kept = back.getByRole('article', { name: 'The harbor' });
-	await expect(kept).toContainText('Before Ned.');
-	await expect(kept).toContainText('Someone else signed in');
-});
+routed(
+	'switching accounts in another window keeps what was just typed, and in Recovered text',
+	async ({ browser }) => {
+		const p = await person(browser, 'Ada');
+		const { page, context } = p;
+		const { email: other } = await newMember(p.owner, () => browser.newContext(SIGNED_OUT), 'Ned');
+		await openNote(page, p.at);
+		await synced(page);
+		await page.route('**/sync/push', (route) => route.abort());
+		await noteText(page).click();
+		await page.keyboard.type('Before Ned.');
+		// The browser is Ned's from here on, and Ada's window starts again as Ned.
+		const ned = await serverSignIn(context, other);
+		await atHome(ned);
+		await expect(noteText(page)).toHaveCount(0);
+		await expect(ned.getByRole('link', { name: /^Recovered text/ })).toHaveCount(0);
+		expect(await p.body()).toBe('');
+		await endSession(context);
+		await ned.goto('/login');
+		const back = await serverSignIn(context, p.email);
+		await back.goto('/recovered');
+		const kept = back.getByRole('article', { name: 'The harbor' });
+		await expect(kept).toContainText('Before Ned.');
+		await expect(kept).toContainText('Someone else signed in');
+	}
+);
 
 test('a comment on some words, and one on what has gone since', async ({ browser, isMobile }) => {
 	test.skip(isMobile, 'the same boxes, in a sheet');

@@ -1,7 +1,7 @@
 // Where a picture goes that takes a while to read, as a large one from a slow disk, with the person writing on and
 // somebody else writing in the same line: where it was asked for. Longer random runs
 // are in src/lib/docs/imagePlace.spec.ts.
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from './test';
 import {
 	anotherDevice,
 	apiCall,

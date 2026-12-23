@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, routed, test, type Page } from './test';
 import {
 	atHome,
 	controlled,
@@ -97,52 +97,52 @@ test('the app opens with no network in its own fonts', async ({ page, context })
 	await context.setOffline(false);
 });
 
-test('a tab whose part went with an update of the server opens in the new build', async ({
-	browser,
-	isMobile
-}) => {
-	const { context, page, notebook } = await newPerson(
-		// As over plain HTTP on a home network, where no service worker holds the old build.
-		() => browser.newContext({ ...SIGNED_OUT, serviceWorkers: 'block' }),
-		'Yara'
-	);
-	const { id, notes } = await makeSubnotebook(page, notebook.id, { name: 'Garden' }, [
-		{ title: 'The gate' }
-	]);
-	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}&note=${notes[0]}`);
-	const text = noteText(page);
-	await text.click();
-	await page.keyboard.type('Before the update.');
-	// On a phone the tabs are on the list of notes, not over the note.
-	if (isMobile) {
-		await page.getByRole('button', { name: 'Done' }).click();
-		await page.getByRole('button', { name: 'Show the list of notes' }).click();
-	}
+routed(
+	'a tab whose part went with an update of the server opens in the new build',
+	async ({ browser, isMobile }) => {
+		const { context, page, notebook } = await newPerson(
+			// As over plain HTTP on a home network, where no service worker holds the old build.
+			() => browser.newContext(SIGNED_OUT),
+			'Yara'
+		);
+		const { id, notes } = await makeSubnotebook(page, notebook.id, { name: 'Garden' }, [
+			{ title: 'The gate' }
+		]);
+		await page.goto(`/subnotebooks/${id}?ws=${notebook.id}&note=${notes[0]}`);
+		const text = noteText(page);
+		await text.click();
+		await page.keyboard.type('Before the update.');
+		// On a phone the tabs are on the list of notes, not over the note.
+		if (isMobile) {
+			await page.getByRole('button', { name: 'Done' }).click();
+			await page.getByRole('button', { name: 'Show the list of notes' }).click();
+		}
 
-	// The server is updated: it has another version, and none of this one's files.
-	// A page that starts now is of the new build.
-	let started = false;
-	page.on('request', (r) => (started ||= r.isNavigationRequest()));
-	await page.route('**/_app/version.json', (r) =>
-		started ? r.continue() : r.fulfill({ json: { version: 'newer' } })
-	);
-	await page.route('**/_app/immutable/**', (r) =>
-		started ? r.continue() : r.fulfill({ status: 404 })
-	);
-	const tab = (name: string) =>
-		page
-			.getByRole('navigation', { name: 'Parts of this subnotebook' })
-			.getByRole('link', { name, exact: true });
-	await tab('Files').click();
-	await expect(page.getByRole('button', { name: 'Upload' }).first()).toBeVisible();
-	expect(started).toBe(true);
-	await expect(page).toHaveURL(/tab=files/);
-	// What was typed just before is there.
-	await tab('Notes').click();
-	if (isMobile) await page.getByRole('treeitem', { name: 'The gate' }).click();
-	await expect(text).toContainText('Before the update.');
-	await context.close();
-});
+		// The server is updated: it has another version, and none of this one's files.
+		// A page that starts now is of the new build.
+		let started = false;
+		page.on('request', (r) => (started ||= r.isNavigationRequest()));
+		await page.route('**/_app/version.json', (r) =>
+			started ? r.continue() : r.fulfill({ json: { version: 'newer' } })
+		);
+		await page.route('**/_app/immutable/**', (r) =>
+			started ? r.continue() : r.fulfill({ status: 404 })
+		);
+		const tab = (name: string) =>
+			page
+				.getByRole('navigation', { name: 'Parts of this subnotebook' })
+				.getByRole('link', { name, exact: true });
+		await tab('Files').click();
+		await expect(page.getByRole('button', { name: 'Upload' }).first()).toBeVisible();
+		expect(started).toBe(true);
+		await expect(page).toHaveURL(/tab=files/);
+		// What was typed just before is there.
+		await tab('Notes').click();
+		if (isMobile) await page.getByRole('treeitem', { name: 'The gate' }).click();
+		await expect(text).toContainText('Before the update.');
+		await context.close();
+	}
+);
 
 test('navigation moves between the archive, the trash and Unfiled', async ({ page, isMobile }) => {
 	test.skip(isMobile, 'phone.e2e.ts goes through the rows of a phone');
@@ -180,7 +180,7 @@ test('signing out is in reach on every screen size', async ({ browser, isMobile 
 	await context.close();
 });
 
-test('the saved theme is applied before the app starts', async ({ page }) => {
+routed('the saved theme is applied before the app starts', async ({ page }) => {
 	await page.addInitScript(() =>
 		localStorage.setItem(
 			'preston.appearance',

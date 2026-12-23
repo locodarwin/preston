@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, routed, test, type Browser, type Page } from './test';
 import { axe } from './axe';
 import { atHome, newPerson, OWNER, saved, SIGNED_OUT } from './helpers';
 
@@ -49,7 +49,7 @@ test('preferences follow the person to another device', async ({ browser }) => {
 	await phone.context().close();
 });
 
-test('XL and XXL make text and rows larger, and paint first', async ({ browser }) => {
+routed('XL and XXL make text and rows larger, and paint first', async ({ browser }) => {
 	const { page: own } = await person(browser, 'Xavier');
 	await own.goto('/settings/appearance');
 	const heading = own.getByRole('heading', { name: 'Appearance' });
@@ -71,7 +71,7 @@ test('XL and XXL make text and rows larger, and paint first', async ({ browser }
 	await own.context().close();
 });
 
-test('the accent is painted before the app starts', async ({ browser }) => {
+routed('the accent is painted before the app starts', async ({ browser }) => {
 	const { page: own } = await person(browser, 'Indigo');
 	await own.goto('/settings/appearance');
 	await own.getByRole('slider', { name: 'Accent hue' }).fill('140');

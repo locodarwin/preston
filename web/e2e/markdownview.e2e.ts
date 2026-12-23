@@ -1,7 +1,7 @@
 // A note's Markdown view writes the whole note, so it must not write out what
 // came in while it was open: a picture on its way in, which it waits for, and
 // what someone else, or this person elsewhere, wrote meanwhile.
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, routed, test, type Browser, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, makeNote, OWNER, noteAt, pngBuffer } from './helpers';
 import { holdFiles } from './pictures';
@@ -92,36 +92,36 @@ test('a pasted picture still being read is kept when the note is edited as Markd
 	await expect(body(page).getByRole('img', { name: 'shot' })).toBeVisible();
 });
 
-test("a drawing's picture still uploading is kept when the note is edited as Markdown", async ({
-	page,
-	isMobile
-}) => {
-	const { saved } = await seed(page);
-	await body(page).click();
-	await page.keyboard.type('/draw');
-	await page.getByRole('option', { name: 'Drawing' }).click();
-	await page
-		.getByRole('dialog', { name: 'Insert a drawing' })
-		.getByRole('button', { name: /Flowchart/ })
-		.click();
-	const editor = page.getByRole('dialog', { name: 'Edit Flowchart' });
-	await expect(
-		editor.getByRole('application').getByRole('button', { name: 'Diamond: Approved?' })
-	).toBeVisible();
-	const { started, letGo } = await holdUploads(page);
-	await editor.getByRole('button', { name: 'Done' }).click();
-	await expect(editor).toBeHidden();
-	await started;
+routed(
+	"a drawing's picture still uploading is kept when the note is edited as Markdown",
+	async ({ page, isMobile }) => {
+		const { saved } = await seed(page);
+		await body(page).click();
+		await page.keyboard.type('/draw');
+		await page.getByRole('option', { name: 'Drawing' }).click();
+		await page
+			.getByRole('dialog', { name: 'Insert a drawing' })
+			.getByRole('button', { name: /Flowchart/ })
+			.click();
+		const editor = page.getByRole('dialog', { name: 'Edit Flowchart' });
+		await expect(
+			editor.getByRole('application').getByRole('button', { name: 'Diamond: Approved?' })
+		).toBeVisible();
+		const { started, letGo } = await holdUploads(page);
+		await editor.getByRole('button', { name: 'Done' }).click();
+		await expect(editor).toBeHidden();
+		await started;
 
-	await toggle(page, isMobile);
-	await expect(markdown(page)).toHaveValue(/preston:drawing/);
-	await add(page, '\n\nWritten too soon.');
-	letGo();
-	await expect(markdown(page)).toHaveValue(/preston:drawing [^]*!\[Flowchart\]\(/);
-	await add(page, '\n\nAfter the drawing.');
-	await expect.poll(saved).toContain('After the drawing.');
-	expect(await saved()).toMatch(/preston:drawing [^]*!\[Flowchart\]\([^]*After the drawing\./);
-});
+		await toggle(page, isMobile);
+		await expect(markdown(page)).toHaveValue(/preston:drawing/);
+		await add(page, '\n\nWritten too soon.');
+		letGo();
+		await expect(markdown(page)).toHaveValue(/preston:drawing [^]*!\[Flowchart\]\(/);
+		await add(page, '\n\nAfter the drawing.');
+		await expect.poll(saved).toContain('After the drawing.');
+		expect(await saved()).toMatch(/preston:drawing [^]*!\[Flowchart\]\([^]*After the drawing\./);
+	}
+);
 
 test('while a picture is read, the Markdown view says so and takes no typing', async ({
 	page,

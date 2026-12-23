@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from './test';
 import { apiCall, newPerson, openNote, pngBuffer, SIGNED_OUT } from './helpers';
 
 // Images put in at their own size, at the left, each with a line after it

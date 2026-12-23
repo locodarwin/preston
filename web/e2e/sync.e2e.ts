@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, routed, test, type Page } from './test';
 import { SYNC_SCHEMA } from '../src/lib/sync/entities';
 import { crossedRows, SAYS } from '../src/lib/sync/testRows';
 import { axe } from './axe';
@@ -240,92 +240,92 @@ test('signing out deletes everything this device held', async ({ browser }) => {
 	await context.close();
 });
 
-test('an app the server no longer syncs with keeps its edits and offers a reload', async ({
-	page,
-	browser
-}) => {
-	const ws = await ownNotebook(page, 'Gate');
-	await addSubnotebook(page, 'Before the update');
-	// A second device, which sees what reaches the server.
-	const other = await browser.newContext({ storageState: OWNER });
-	const laptop = await other.newPage();
-	await laptop.goto(`/?ws=${ws}`);
-	await expect(inList(laptop, 'Before the update')).toBeVisible();
+routed(
+	'an app the server no longer syncs with keeps its edits and offers a reload',
+	async ({ page, browser }) => {
+		const ws = await ownNotebook(page, 'Gate');
+		await addSubnotebook(page, 'Before the update');
+		// A second device, which sees what reaches the server.
+		const other = await browser.newContext({ storageState: OWNER });
+		const laptop = await other.newPage();
+		await laptop.goto(`/?ws=${ws}`);
+		await expect(inList(laptop, 'Before the update')).toBeVisible();
 
-	// A new server is deployed that wants a newer app.
-	const push = '**/api/v1/notebooks/*/sync/push';
-	await page.route(push, (route) =>
-		route.fulfill({
-			status: 426,
-			json: { error: 'update_required', message: 'A new version of Preston is available.' }
-		})
-	);
-	await addSubnotebook(page, 'Waiting for the update');
-	const toast = page.locator('.toaster').filter({ hasText: 'Preston has been updated' });
-	await expect(toast).toBeVisible();
-	await expect(toast.getByRole('button', { name: 'Reload' })).toBeVisible();
-	// Edits are waiting: it cannot be put off.
-	await expect(toast.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
-	// The sync indicator does not claim everything is synced.
-	await expect(page.locator('.sync.paused')).toContainText(/Update needed · \d+ not sent/);
-	await expect(page.locator('.sync.synced')).toHaveCount(0);
-	await axe(page);
+		// A new server is deployed that wants a newer app.
+		const push = '**/api/v1/notebooks/*/sync/push';
+		await page.route(push, (route) =>
+			route.fulfill({
+				status: 426,
+				json: { error: 'update_required', message: 'A new version of Preston is available.' }
+			})
+		);
+		await addSubnotebook(page, 'Waiting for the update');
+		const toast = page.locator('.toaster').filter({ hasText: 'Preston has been updated' });
+		await expect(toast).toBeVisible();
+		await expect(toast.getByRole('button', { name: 'Reload' })).toBeVisible();
+		// Edits are waiting: it cannot be put off.
+		await expect(toast.getByRole('button', { name: 'Dismiss' })).toHaveCount(0);
+		// The sync indicator does not claim everything is synced.
+		await expect(page.locator('.sync.paused')).toContainText(/Update needed · \d+ not sent/);
+		await expect(page.locator('.sync.synced')).toHaveCount(0);
+		await axe(page);
 
-	// Nothing reached the server.
-	await laptop.reload();
-	await expect(inList(laptop, 'Before the update')).toBeVisible();
-	await expect(inList(laptop, 'Waiting for the update')).toHaveCount(0);
-
-	// The reload brings the new app, which sends the edits it kept.
-	await page.unroute(push);
-	await toast.getByRole('button', { name: 'Reload' }).click();
-	await expect(heading(page, 'Waiting for the update')).toBeVisible();
-	await expect(page.locator('.toaster')).not.toContainText('Preston has been updated');
-	await expect(page.locator('.sync.paused')).toHaveCount(0);
-	await expect(inList(laptop, 'Waiting for the update')).toBeVisible();
-	await other.close();
-});
-
-test('edits the server puts off wait on the device and go when it said', async ({
-	page,
-	browser
-}) => {
-	const ws = await ownNotebook(page, 'Budget');
-	await addSubnotebook(page, 'Before the limit');
-	const other = await browser.newContext({ storageState: OWNER });
-	const laptop = await other.newPage();
-	await laptop.goto(`/?ws=${ws}`);
-	await expect(inList(laptop, 'Before the limit')).toBeVisible();
-
-	// The server has had too much from this person in the last hour.
-	const push = '**/api/v1/notebooks/*/sync/push';
-	let refused = 0;
-	await page.route(push, (route) => {
-		refused++;
-		return route.fulfill({
-			status: 429,
-			headers: { 'Retry-After': '5' },
-			json: { error: 'rate_limited', message: 'Too much was written in the last hour.' }
-		});
-	});
-	await addSubnotebook(page, 'Over the limit');
-	await addSubnotebook(page, 'Over it again');
-	const toast = page.locator('.toaster').filter({ hasText: 'saved a great deal' });
-	await expect(toast).toHaveCount(1);
-	await expect.poll(() => refused).toBeGreaterThan(0);
-	await laptop.reload();
-	await expect(inList(laptop, 'Before the limit')).toBeVisible();
-	await expect(inList(laptop, 'Over the limit')).toHaveCount(0);
-
-	// Once the wait is over the kept edits go, with no new edit to send them.
-	await page.unroute(push);
-	await expect(async () => {
+		// Nothing reached the server.
 		await laptop.reload();
-		await expect(inList(laptop, 'Over it again')).toBeVisible({ timeout: 1000 });
-	}).toPass({ timeout: 15_000 });
-	await expect(inList(laptop, 'Over the limit')).toBeVisible();
-	await other.close();
-});
+		await expect(inList(laptop, 'Before the update')).toBeVisible();
+		await expect(inList(laptop, 'Waiting for the update')).toHaveCount(0);
+
+		// The reload brings the new app, which sends the edits it kept.
+		await page.unroute(push);
+		await toast.getByRole('button', { name: 'Reload' }).click();
+		await expect(heading(page, 'Waiting for the update')).toBeVisible();
+		await expect(page.locator('.toaster')).not.toContainText('Preston has been updated');
+		await expect(page.locator('.sync.paused')).toHaveCount(0);
+		await expect(inList(laptop, 'Waiting for the update')).toBeVisible();
+		await other.close();
+	}
+);
+
+routed(
+	'edits the server puts off wait on the device and go when it said',
+	async ({ page, browser }) => {
+		const ws = await ownNotebook(page, 'Budget');
+		await addSubnotebook(page, 'Before the limit');
+		const other = await browser.newContext({ storageState: OWNER });
+		const laptop = await other.newPage();
+		await laptop.goto(`/?ws=${ws}`);
+		await expect(inList(laptop, 'Before the limit')).toBeVisible();
+
+		// The server has had too much from this person in the last hour.
+		const push = '**/api/v1/notebooks/*/sync/push';
+		let refused = 0;
+		await page.route(push, (route) => {
+			refused++;
+			return route.fulfill({
+				status: 429,
+				headers: { 'Retry-After': '5' },
+				json: { error: 'rate_limited', message: 'Too much was written in the last hour.' }
+			});
+		});
+		await addSubnotebook(page, 'Over the limit');
+		await addSubnotebook(page, 'Over it again');
+		const toast = page.locator('.toaster').filter({ hasText: 'saved a great deal' });
+		await expect(toast).toHaveCount(1);
+		await expect.poll(() => refused).toBeGreaterThan(0);
+		await laptop.reload();
+		await expect(inList(laptop, 'Before the limit')).toBeVisible();
+		await expect(inList(laptop, 'Over the limit')).toHaveCount(0);
+
+		// Once the wait is over the kept edits go, with no new edit to send them.
+		await page.unroute(push);
+		await expect(async () => {
+			await laptop.reload();
+			await expect(inList(laptop, 'Over it again')).toBeVisible({ timeout: 1000 });
+		}).toPass({ timeout: 15_000 });
+		await expect(inList(laptop, 'Over the limit')).toBeVisible();
+		await other.close();
+	}
+);
 
 test('a note made offline under one deleted meanwhile stays, at the top', async ({
 	page,

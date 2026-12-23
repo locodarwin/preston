@@ -2,7 +2,7 @@
 // open, toasts, and the sign-in flows. The standard theme runs here in light
 // and dark on desktop and phone; the other three characters run on desktop
 // below, with someone of their own, since a theme is a preference.
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from './test';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { axe, axeViolations } from './axe';

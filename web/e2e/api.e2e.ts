@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { axe } from './axe';
 import { apiCall, newPerson, OWNER, SIGNED_OUT } from './helpers';
 

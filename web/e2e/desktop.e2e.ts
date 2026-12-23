@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, routed, test, type BrowserContext, type Page } from './test';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -122,43 +122,44 @@ test.describe('signing in to the desktop app', () => {
 		}
 	});
 
-	test("in the app's window, a link for a new tab goes through the window's address", async ({
-		browser
-	}) => {
-		const person = await newPerson(() => browser.newContext(SIGNED_OUT), 'Cleo');
-		// Where the app would refuse it and pass it to the browser.
-		await person.context.route('https://outside.invalid/**', (route) =>
-			route.fulfill({ contentType: 'text/html', body: 'outside' })
-		);
-		await person.context.addInitScript(() => {
-			(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
-				invoke: async () => undefined
-			};
-		});
-		await person.page.goto('/');
-		await expect(person.page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-		// The app has one window, so its menus offer no new tab.
-		await person.page.getByRole('button', { name: 'New subnotebook' }).first().click();
-		const dialog = person.page.getByRole('dialog', { name: 'New subnotebook' });
-		await dialog.getByLabel('Name').fill('Garden');
-		await dialog.getByRole('button', { name: 'Create subnotebook' }).click();
-		await person.page.getByRole('button', { name: 'More for this subnotebook' }).click();
-		await expect(person.page.getByRole('menuitem', { name: 'Edit details' })).toBeVisible();
-		await expect(person.page.getByRole('menuitem', { name: 'Open in a new tab' })).toHaveCount(0);
-		await person.page.keyboard.press('Escape');
-		await person.page.evaluate(() => {
-			const link = document.createElement('a');
-			link.href = 'https://outside.invalid/from-a-comment';
-			link.target = '_blank';
-			link.id = 'outside';
-			link.textContent = 'outside';
-			document.body.append(link);
-		});
-		const pages = person.context.pages().length;
-		await person.page.locator('#outside').dispatchEvent('click');
-		await expect(person.page).toHaveURL('https://outside.invalid/from-a-comment');
-		expect(person.context.pages()).toHaveLength(pages);
-	});
+	routed(
+		"in the app's window, a link for a new tab goes through the window's address",
+		async ({ browser }) => {
+			const person = await newPerson(() => browser.newContext(SIGNED_OUT), 'Cleo');
+			// Where the app would refuse it and pass it to the browser.
+			await person.context.route('https://outside.invalid/**', (route) =>
+				route.fulfill({ contentType: 'text/html', body: 'outside' })
+			);
+			await person.context.addInitScript(() => {
+				(window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+					invoke: async () => undefined
+				};
+			});
+			await person.page.goto('/');
+			await expect(person.page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+			// The app has one window, so its menus offer no new tab.
+			await person.page.getByRole('button', { name: 'New subnotebook' }).first().click();
+			const dialog = person.page.getByRole('dialog', { name: 'New subnotebook' });
+			await dialog.getByLabel('Name').fill('Garden');
+			await dialog.getByRole('button', { name: 'Create subnotebook' }).click();
+			await person.page.getByRole('button', { name: 'More for this subnotebook' }).click();
+			await expect(person.page.getByRole('menuitem', { name: 'Edit details' })).toBeVisible();
+			await expect(person.page.getByRole('menuitem', { name: 'Open in a new tab' })).toHaveCount(0);
+			await person.page.keyboard.press('Escape');
+			await person.page.evaluate(() => {
+				const link = document.createElement('a');
+				link.href = 'https://outside.invalid/from-a-comment';
+				link.target = '_blank';
+				link.id = 'outside';
+				link.textContent = 'outside';
+				document.body.append(link);
+			});
+			const pages = person.context.pages().length;
+			await person.page.locator('#outside').dispatchEvent('click');
+			await expect(person.page).toHaveURL('https://outside.invalid/from-a-comment');
+			expect(person.context.pages()).toHaveLength(pages);
+		}
+	);
 
 	test('a used code or a wrong secret says so', async ({ browser }) => {
 		const context = await browser.newContext(SIGNED_OUT);
@@ -210,7 +211,7 @@ test("in the app, a right-click opens only Preston's menus, and text's", async (
 }) => {
 	test.skip(isMobile, 'the desktop app is on a desktop');
 	// Whether the page stops the webview's own menu for a right-click on each.
-	const stops = (page: import('@playwright/test').Page) =>
+	const stops = (page: import('./test').Page) =>
 		page.evaluate(() =>
 			['h1', 'input[type="email"]', 'body'].map((selector) => {
 				const el = document.querySelector(selector)!;
@@ -302,7 +303,7 @@ test.describe("clearing the app's copy of a server", () => {
 		await context.close();
 	});
 
-	test('it asks about changes not sent yet, and Cancel changes nothing', async ({ browser }) => {
+	routed('it asks about changes not sent yet, and Cancel changes nothing', async ({ browser }) => {
 		const { page, context } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ivo');
 		await context.route('**/api/v1/notebooks/*/sync/push', (route) => route.abort());
 		await addSubnotebook(page, 'Ivo wrote this');

@@ -1,7 +1,7 @@
 // The layout: the resizable sidebar, menus on the screen, names at their
 // longest, moving between pages, reduced motion, the installable app, and
 // what signing out leaves behind.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { settle } from './axe';
 import {
 	addSubnotebook,

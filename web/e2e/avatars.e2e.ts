@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, routed, test, type Page } from './test';
 import { axe } from './axe';
 import {
 	apiCall,
@@ -107,69 +107,70 @@ test('a picture is cropped with the keyboard, and shows to others at once', asyn
 	await context.close();
 });
 
-test('a picture can be dropped or pasted, falls back to initials, and is removed', async ({
-	browser
-}) => {
-	const { context, page: quin } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Quin');
-	await quin.goto('/settings/profile');
-	await expect(quin.getByText('Choose a picture, or drop or paste one here.')).toBeVisible();
-	const dialog = quin.getByRole('dialog', { name: 'Crop your picture' });
+routed(
+	'a picture can be dropped or pasted, falls back to initials, and is removed',
+	async ({ browser }) => {
+		const { context, page: quin } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Quin');
+		await quin.goto('/settings/profile');
+		await expect(quin.getByText('Choose a picture, or drop or paste one here.')).toBeVisible();
+		const dialog = quin.getByRole('dialog', { name: 'Crop your picture' });
 
-	// Dropped on the section, then canceled.
-	await give(quin, 'drop');
-	await expect(dialog).toBeVisible();
-	await quin.keyboard.press('Escape');
-	await expect(dialog).toBeHidden();
-	expect((await apiCall(quin, 'GET', '/me')).body.avatar).toBeNull();
+		// Dropped on the section, then canceled.
+		await give(quin, 'drop');
+		await expect(dialog).toBeVisible();
+		await quin.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+		expect((await apiCall(quin, 'GET', '/me')).body.avatar).toBeNull();
 
-	// Pasted, then saved.
-	await give(quin, 'paste');
-	await expect(dialog).toBeVisible();
-	await dialog.getByRole('button', { name: 'Save' }).click();
-	await expect(dialog).toBeHidden();
-	const mine = quin.getByRole('img', { name: 'Your picture' });
-	await shows(mine);
-	expect((await apiCall(quin, 'GET', '/me')).body.avatar).toMatch(PICTURE);
+		// Pasted, then saved.
+		await give(quin, 'paste');
+		await expect(dialog).toBeVisible();
+		await dialog.getByRole('button', { name: 'Save' }).click();
+		await expect(dialog).toBeHidden();
+		const mine = quin.getByRole('img', { name: 'Your picture' });
+		await shows(mine);
+		expect((await apiCall(quin, 'GET', '/me')).body.avatar).toMatch(PICTURE);
 
-	// A picture that cannot be fetched leaves the initials.
-	await quin.route('**/api/v1/avatars/**', (r) => r.abort());
-	await quin.reload();
-	await expect(mine).toHaveText('Q');
-	await expect(mine.locator('img')).toHaveCount(0);
-	await quin.unroute('**/api/v1/avatars/**');
-	// Back online, it is tried again without a reload.
-	await quin.evaluate(() => window.dispatchEvent(new Event('online')));
-	await shows(mine);
+		// A picture that cannot be fetched leaves the initials.
+		await quin.route('**/api/v1/avatars/**', (r) => r.abort());
+		await quin.reload();
+		await expect(mine).toHaveText('Q');
+		await expect(mine.locator('img')).toHaveCount(0);
+		await quin.unroute('**/api/v1/avatars/**');
+		// Back online, it is tried again without a reload.
+		await quin.evaluate(() => window.dispatchEvent(new Event('online')));
+		await shows(mine);
 
-	// With no connection, nothing can be changed, and the page says why.
-	await context.setOffline(true);
-	await quin.evaluate(() => window.dispatchEvent(new Event('offline')));
-	await expect(quin.getByText('Changing your picture needs a connection.')).toBeVisible();
-	await expect(quin.getByLabel('Upload picture')).toBeDisabled();
-	await expect(quin.getByRole('button', { name: 'Remove picture' })).toBeDisabled();
-	// A picture dropped meanwhile neither opens in the browser nor the cropper.
-	await give(quin, 'drop');
-	await expect(
-		quin.getByRole('alert').filter({ hasText: 'Changing your picture needs a connection.' })
-	).toBeVisible();
-	await expect(dialog).toBeHidden();
-	await expect(quin).toHaveURL(/\/settings\/profile$/);
-	await context.setOffline(false);
-	await quin.evaluate(() => window.dispatchEvent(new Event('online')));
-	await expect(quin.getByRole('button', { name: 'Remove picture' })).toBeEnabled();
+		// With no connection, nothing can be changed, and the page says why.
+		await context.setOffline(true);
+		await quin.evaluate(() => window.dispatchEvent(new Event('offline')));
+		await expect(quin.getByText('Changing your picture needs a connection.')).toBeVisible();
+		await expect(quin.getByLabel('Upload picture')).toBeDisabled();
+		await expect(quin.getByRole('button', { name: 'Remove picture' })).toBeDisabled();
+		// A picture dropped meanwhile neither opens in the browser nor the cropper.
+		await give(quin, 'drop');
+		await expect(
+			quin.getByRole('alert').filter({ hasText: 'Changing your picture needs a connection.' })
+		).toBeVisible();
+		await expect(dialog).toBeHidden();
+		await expect(quin).toHaveURL(/\/settings\/profile$/);
+		await context.setOffline(false);
+		await quin.evaluate(() => window.dispatchEvent(new Event('online')));
+		await expect(quin.getByRole('button', { name: 'Remove picture' })).toBeEnabled();
 
-	// Removed, the initials show again.
-	await quin.getByRole('button', { name: 'Remove picture' }).click();
-	await expect(quin.getByText('Picture removed')).toBeVisible();
-	await expect(
-		quin.getByRole('img', { name: 'No picture; your initials show instead' })
-	).toHaveText('Q');
-	await expect(quin.getByRole('button', { name: 'Remove picture' })).toHaveCount(0);
-	// Focus does not fall to the page: it is on Upload picture, beside where the button was.
-	await expect(quin.getByLabel('Upload picture')).toBeFocused();
-	expect((await apiCall(quin, 'GET', '/me')).body.avatar).toBeNull();
-	await context.close();
-});
+		// Removed, the initials show again.
+		await quin.getByRole('button', { name: 'Remove picture' }).click();
+		await expect(quin.getByText('Picture removed')).toBeVisible();
+		await expect(
+			quin.getByRole('img', { name: 'No picture; your initials show instead' })
+		).toHaveText('Q');
+		await expect(quin.getByRole('button', { name: 'Remove picture' })).toHaveCount(0);
+		// Focus does not fall to the page: it is on Upload picture, beside where the button was.
+		await expect(quin.getByLabel('Upload picture')).toBeFocused();
+		expect((await apiCall(quin, 'GET', '/me')).body.avatar).toBeNull();
+		await context.close();
+	}
+);
 
 test("an admin removes someone's picture", async ({ page, browser }) => {
 	// A name of its own: the desktop and phone runs of this test share the list.

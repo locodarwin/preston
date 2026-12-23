@@ -1,7 +1,7 @@
 // The server is restored from an older backup while people have their notes
 // open: what they wrote since is not on it, and what their devices still have
 // of that is offered back in Recovered text. A real server, backup and restore.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, routed, test, type Page } from './test';
 import { PlainDoc } from '../src/lib/sync/plainDoc';
 import { axe } from './axe';
 import {
@@ -398,45 +398,48 @@ test('restored again and again, each time keeps what was new', async ({ browser 
 	await context.close();
 });
 
-test('a notebook the backup does not have is kept, however often the page closes meanwhile', async ({
-	browser
-}) => {
-	const { page, context } = await server.setUp(browser);
-	const backup = server.backup();
-	const ws = await shared(page);
-	const { notes } = await makeSubnotebook(
-		page,
-		ws,
-		{ name: 'Low Water' },
-		Array.from({ length: 60 }, (_, i) => ({ title: `Note ${i}`, body: `Word${i}.` }))
-	);
-	await page.goto(noteAt(ws, notes[0]!));
-	await expect(noteText(page)).toContainText('Word0.');
-	await expect.poll(() => stored(page)).toContain('Word59.');
-	await synced(page);
-	await page.close();
-	await server.restore(backup);
+routed(
+	'a notebook the backup does not have is kept, however often the page closes meanwhile',
+	async ({ browser }) => {
+		const { page, context } = await server.setUp(browser);
+		const backup = server.backup();
+		const ws = await shared(page);
+		const { notes } = await makeSubnotebook(
+			page,
+			ws,
+			{ name: 'Low Water' },
+			Array.from({ length: 60 }, (_, i) => ({ title: `Note ${i}`, body: `Word${i}.` }))
+		);
+		await page.goto(noteAt(ws, notes[0]!));
+		await expect(noteText(page)).toContainText('Word0.');
+		await expect.poll(() => stored(page)).toContain('Word59.');
+		await synced(page);
+		await page.close();
+		await server.restore(backup);
 
-	// Opened with no connection first: nothing can be told yet, and nothing goes.
-	const early = await context.newPage();
-	await early.route('**/api/**', (route) => route.abort());
-	await early.goto(server.url).catch(() => {});
-	await early.waitForTimeout(500);
-	await early.close();
-	for (let i = 0; i < 6; i++) {
-		const quick = await context.newPage();
-		await quick.goto('/', { waitUntil: 'commit' });
-		await quick.waitForTimeout(120 + 60 * i);
-		await quick.close();
+		// Opened with no connection first: nothing can be told yet, and nothing goes.
+		const early = await context.newPage();
+		await early.route('**/api/**', (route) => route.abort());
+		await early.goto(server.url).catch(() => {});
+		await early.waitForTimeout(500);
+		await early.close();
+		for (let i = 0; i < 6; i++) {
+			const quick = await context.newPage();
+			await quick.goto('/', { waitUntil: 'commit' });
+			await quick.waitForTimeout(120 + 60 * i);
+			await quick.close();
+		}
+		const last = await context.newPage();
+		await last.goto('/');
+		await expect(message(last)).toContainText('kept in Recovered text');
+		const kept = await recovered(last);
+		for (let i = 0; i < 60; i++) expect(kept.split(`Word${i}.`)).toHaveLength(2);
+		await expect
+			.poll(() => stored(last).then((s) => s.includes(ws + '"') && s.length))
+			.toBeTruthy();
+		await context.close();
 	}
-	const last = await context.newPage();
-	await last.goto('/');
-	await expect(message(last)).toContainText('kept in Recovered text');
-	const kept = await recovered(last);
-	for (let i = 0; i < 60; i++) expect(kept.split(`Word${i}.`)).toHaveLength(2);
-	await expect.poll(() => stored(last).then((s) => s.includes(ws + '"') && s.length)).toBeTruthy();
-	await context.close();
-});
+);
 
 test('with several tabs open every word is kept, and once', async ({ browser }) => {
 	const { page, context } = await server.setUp(browser);
@@ -478,7 +481,7 @@ test('with several tabs open every word is kept, and once', async ({ browser }) 
 	await context.close();
 });
 
-test('stopping, starting and going slow is never taken for a restore', async ({ browser }) => {
+routed('stopping, starting and going slow is never taken for a restore', async ({ browser }) => {
 	const { page, context } = await server.setUp(browser);
 	const { ws, note, at } = await harbor(page);
 	await open(page, at);
@@ -695,35 +698,36 @@ test('thousands of notes are kept without freezing the page', async ({ browser }
 	await context.close();
 });
 
-test('a picture not sent yet goes where its note is, or to Recovered text without it', async ({
-	browser
-}) => {
-	const { page, context } = await server.setUp(browser);
-	const { ws, at } = await harbor(page);
-	const backup = server.backup();
-	const later = await make(page, ws, 'notes', { title: 'Later', body: 'Since.' });
-	await context.route('**/notes/*/attachments*', (route) => route.abort());
-	for (const [to, name, says] of [
-		[at, 'boat.png', 'Monday.'],
-		[noteAt(ws, later), 'map.png', 'Since.']
-	]) {
-		await open(page, to!, says);
-		await paste(page, name!);
-		await shows(page, name!.replace('.png', ''));
-		await synced(page);
+routed(
+	'a picture not sent yet goes where its note is, or to Recovered text without it',
+	async ({ browser }) => {
+		const { page, context } = await server.setUp(browser);
+		const { ws, at } = await harbor(page);
+		const backup = server.backup();
+		const later = await make(page, ws, 'notes', { title: 'Later', body: 'Since.' });
+		await context.route('**/notes/*/attachments*', (route) => route.abort());
+		for (const [to, name, says] of [
+			[at, 'boat.png', 'Monday.'],
+			[noteAt(ws, later), 'map.png', 'Since.']
+		]) {
+			await open(page, to!, says);
+			await paste(page, name!);
+			await shows(page, name!.replace('.png', ''));
+			await synced(page);
+		}
+		expect(await waitingHere(page)).toBe(2);
+		await server.restore(backup);
+		await expect(message(page)).toBeVisible();
+		await context.unroute('**/notes/*/attachments*');
+		await page.reload();
+		await expect.poll(() => files(page, ws)).toEqual(['boat.png']);
+		await expect.poll(() => waitingHere(page)).toBe(0);
+		await page.goto('/recovered');
+		const map = page.getByRole('article', { name: 'map.png' });
+		await expect(map).toHaveCount(1);
+		await expect
+			.poll(() => map.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth))
+			.toBe(40);
+		await expect(page.getByRole('article', { name: 'boat.png' })).toHaveCount(0);
 	}
-	expect(await waitingHere(page)).toBe(2);
-	await server.restore(backup);
-	await expect(message(page)).toBeVisible();
-	await context.unroute('**/notes/*/attachments*');
-	await page.reload();
-	await expect.poll(() => files(page, ws)).toEqual(['boat.png']);
-	await expect.poll(() => waitingHere(page)).toBe(0);
-	await page.goto('/recovered');
-	const map = page.getByRole('article', { name: 'map.png' });
-	await expect(map).toHaveCount(1);
-	await expect
-		.poll(() => map.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth))
-		.toBe(40);
-	await expect(page.getByRole('article', { name: 'boat.png' })).toHaveCount(0);
-});
+);

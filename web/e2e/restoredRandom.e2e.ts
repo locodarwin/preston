@@ -3,7 +3,7 @@
 // that person's Recovered text, or a person deleted or replaced it. A run is told by its
 // seed, which is in the test's name. Others are run with, for instance,
 //   PRESTON_SEEDS=100-140 make test-e2e E2E=e2e/restoredRandom.e2e.ts E2E_SHARDS=1
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from './test';
 import { random } from '../src/lib/random';
 import {
 	apiCall,

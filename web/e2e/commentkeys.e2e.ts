@@ -1,9 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { apiCall, makeNote, newOwner, noteAt, SIGNED_OUT } from './helpers';
 
 test.use(SIGNED_OUT);
-test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())));
-
 // Chrome on Android hands the editor no Enter key, for the sake of keyboards on the
 // screen; one that is plugged in has Ctrl+Enter too. The phone's run is such a Chrome.
 test('Ctrl+Enter sends a comment, and Enter alone begins a line in it', async ({ browser }) => {

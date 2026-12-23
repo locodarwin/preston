@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, makeNote, newPerson, noteAt, SIGNED_OUT } from './helpers';
 

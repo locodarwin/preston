@@ -1,6 +1,6 @@
 // Writing in a note on more than one device: live, offline and after, through
 // reloads and closed tabs, with nothing typed lost.
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from './test';
 import {
 	anotherDevice,
 	apiCall,
@@ -22,8 +22,6 @@ import {
 test.skip(({ isMobile }) => isMobile, 'the same editor on a phone; its layout is tested apart');
 
 // Each test opens browsers of its own, and one left open goes on syncing beside the rest.
-test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())));
-
 /** The paragraphs of the open note. */
 const lines = (page: Page) =>
 	noteText(page).evaluate((el) => [...el.querySelectorAll(':scope > p')].map((p) => p.textContent));

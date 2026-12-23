@@ -2,7 +2,7 @@
 // fonts from the formatting bar, columns and a foldable section from the `/`
 // menu, and the note's own font and size from its menu, each kept as the
 // Markdown the note is saved in.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, routed, test, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, openNote, OWNER, pngBuffer } from './helpers';
 
@@ -238,7 +238,7 @@ test.describe('formatting beyond Markdown', () => {
 			.toMatch(/!\[beds\]\([^)]+\)<!-- preston:image 50 right -->\n\*The three beds\*/);
 	});
 
-	test('an image put in a new note waits for the note to reach the server', async ({ page }) => {
+	routed('an image put in a new note waits for the note to reach the server', async ({ page }) => {
 		const { ws, subnotebook } = await seed(page);
 		// The note is made on this visit, and its row is slow to send.
 		await page.route('**/api/v1/notebooks/*/sync/push', async (route) => {

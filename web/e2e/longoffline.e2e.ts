@@ -1,6 +1,6 @@
 // A long time offline: more writing than one push to the server may hold, all
 // there once the connection is back.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { makeSubnotebook, newPerson, noteText, noteTitle, serverNote, SIGNED_OUT } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'the same engine on a phone');

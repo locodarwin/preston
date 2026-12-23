@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { atHome, noteTitle, apiCall, newPerson, OWNER, SIGNED_OUT } from './helpers';
 
 // Switching notebooks goes somewhere in the new one: the last place there,
@@ -18,7 +18,7 @@ async function switchTo(page: Page, name: string) {
 }
 
 /** Someone in a team's notebook and their own, with subnotebooks made through the API. */
-async function twoNotebooks(browser: import('@playwright/test').Browser, name: string) {
+async function twoNotebooks(browser: import('./test').Browser, name: string) {
 	const { page, notebook: team } = await newPerson(() => browser.newContext(SIGNED_OUT), name);
 	const all = (await apiCall(page, 'GET', '/notebooks')).body as {
 		id: string;

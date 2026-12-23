@@ -2,7 +2,7 @@
 // conflicts it finds, and the changed keys working everywhere a key is
 // shown or pressed. Shortcuts are a preference, so each test signs up
 // someone new. Desktop only: shortcuts need a keyboard.
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from './test';
 import {
 	atHome,
 	apiCall,

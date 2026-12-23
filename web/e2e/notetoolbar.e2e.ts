@@ -2,7 +2,7 @@
 // and menus, kept as Markdown; the keyboard; folding to fit a short bar, the
 // path giving way first; the person's setting to hide it; and the row above
 // the keyboard on a phone.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { axe } from './axe';
 import {
 	apiCall,

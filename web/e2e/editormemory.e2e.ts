@@ -1,11 +1,9 @@
 // An editor goes with the note it was for. One that is held on to keeps its note, and
 // everything drawn of it, for as long as the app is open.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { makeNote, newOwner, noteAt, noteText, SIGNED_OUT } from './helpers';
 
 test.use(SIGNED_OUT);
-test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())));
-
 /** The editors in the page's memory once it has been tidied, shown or not, and its size. */
 async function kept(page: Page) {
 	const cdp = await page.context().newCDPSession(page);

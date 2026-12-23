@@ -1,7 +1,7 @@
 // Writing the server refuses is kept on the device: Recovered text, reached
 // from the message and from the link by the sync status, survives a reload
 // and signing out and in, and goes only when the person deletes it.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, routed, test, type Page } from './test';
 import { readFileSync } from 'node:fs';
 import { axe } from './axe';
 import {
@@ -32,76 +32,76 @@ async function refuseAll(page: Page, message?: string) {
 	});
 }
 
-test('refused words and a refused subnotebook are kept, to save and delete', async ({
-	browser,
-	isMobile
-}) => {
-	test.skip(!!isMobile, 'the phone has its own test');
-	const { page, context, notebook, email } = await newPerson(
-		() => browser.newContext(SIGNED_OUT),
-		'Reva'
-	);
-	await openNote(page, notebook.id, { title: 'The harbor' });
-	const link = page.getByRole('link', { name: /^Recovered text \(\d+\)$/ });
-	await expect(link).toHaveCount(0);
+routed(
+	'refused words and a refused subnotebook are kept, to save and delete',
+	async ({ browser, isMobile }) => {
+		test.skip(!!isMobile, 'the phone has its own test');
+		const { page, context, notebook, email } = await newPerson(
+			() => browser.newContext(SIGNED_OUT),
+			'Reva'
+		);
+		await openNote(page, notebook.id, { title: 'The harbor' });
+		const link = page.getByRole('link', { name: /^Recovered text \(\d+\)$/ });
+		await expect(link).toHaveCount(0);
 
-	await refuseAll(page, 'This subnotebook takes no more changes.');
-	await noteText(page).click();
-	await page.keyboard.type('Ines looks for her brother.');
-	const toast = page.getByRole('alert').filter({ hasText: 'kept in Recovered text' });
-	await expect(toast).toContainText('This subnotebook takes no more changes.');
-	await expect(link).toHaveAccessibleName('Recovered text (1)');
-	await page.getByRole('button', { name: 'Show', exact: true }).click();
-	await expect(page).toHaveURL(/\/recovered$/);
-	const item = page.getByRole('article', { name: 'The harbor' });
-	await expect(item).toContainText('Home');
-	await expect(item).toContainText('This subnotebook takes no more changes.');
-	await expect(item.getByRole('group')).toHaveText('Ines looks for her brother.');
-	await axe(page);
+		await refuseAll(page, 'This subnotebook takes no more changes.');
+		await noteText(page).click();
+		await page.keyboard.type('Ines looks for her brother.');
+		const toast = page.getByRole('alert').filter({ hasText: 'kept in Recovered text' });
+		await expect(toast).toContainText('This subnotebook takes no more changes.');
+		await expect(link).toHaveAccessibleName('Recovered text (1)');
+		await page.getByRole('button', { name: 'Show', exact: true }).click();
+		await expect(page).toHaveURL(/\/recovered$/);
+		const item = page.getByRole('article', { name: 'The harbor' });
+		await expect(item).toContainText('Home');
+		await expect(item).toContainText('This subnotebook takes no more changes.');
+		await expect(item.getByRole('group')).toHaveText('Ines looks for her brother.');
+		await axe(page);
 
-	// A new subnotebook, refused with no reason.
-	await page.unroute('**/sync/push');
-	await refuseAll(page);
-	await page.goto('/');
-	await addSubnotebook(page, 'Windfall');
-	await expect(link).toHaveAccessibleName('Recovered text (2)');
-	await link.click();
-	await expect(page.getByRole('article', { name: 'Windfall' })).toContainText(
-		'The server gave no reason.'
-	);
+		// A new subnotebook, refused with no reason.
+		await page.unroute('**/sync/push');
+		await refuseAll(page);
+		await page.goto('/');
+		await addSubnotebook(page, 'Windfall');
+		await expect(link).toHaveAccessibleName('Recovered text (2)');
+		await link.click();
+		await expect(page.getByRole('article', { name: 'Windfall' })).toContainText(
+			'The server gave no reason.'
+		);
 
-	// Still there after a reload, and after signing out and in again.
-	await page.unroute('**/sync/push');
-	await page.reload();
-	await expect(page.getByRole('article')).toHaveCount(2);
-	await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-	await expect(page).toHaveURL(/\/login/);
-	const back = await freshSignIn(context, email);
-	await back.goto('/recovered');
-	await expect(back.getByRole('article')).toHaveCount(2);
+		// Still there after a reload, and after signing out and in again.
+		await page.unroute('**/sync/push');
+		await page.reload();
+		await expect(page.getByRole('article')).toHaveCount(2);
+		await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+		await expect(page).toHaveURL(/\/login/);
+		const back = await freshSignIn(context, email);
+		await back.goto('/recovered');
+		await expect(back.getByRole('article')).toHaveCount(2);
 
-	const kept = back.getByRole('article', { name: 'The harbor' });
-	const saving = back.waitForEvent('download');
-	await kept.getByRole('button', { name: 'Save The harbor as text' }).click();
-	const file = await saving;
-	expect(file.suggestedFilename()).toBe('The harbor.txt');
-	expect(readFileSync(await file.path(), 'utf8')).toBe('Ines looks for her brother.\n');
+		const kept = back.getByRole('article', { name: 'The harbor' });
+		const saving = back.waitForEvent('download');
+		await kept.getByRole('button', { name: 'Save The harbor as text' }).click();
+		const file = await saving;
+		expect(file.suggestedFilename()).toBe('The harbor.txt');
+		expect(readFileSync(await file.path(), 'utf8')).toBe('Ines looks for her brother.\n');
 
-	await kept.getByRole('button', { name: /^Delete/ }).click();
-	await expect(kept).toHaveCount(0);
-	await back.getByRole('button', { name: 'Undo', exact: true }).click();
-	await expect(kept).toBeVisible();
-	await kept.getByRole('button', { name: /^Delete/ }).click();
-	await back
-		.getByRole('article', { name: 'Windfall' })
-		.getByRole('button', { name: /^Delete/ })
-		.click();
-	await expect(back.getByText('No recovered text')).toBeVisible();
-	await expect(back.getByRole('link', { name: /^Recovered text \(/ })).toHaveCount(0);
-	await context.close();
-});
+		await kept.getByRole('button', { name: /^Delete/ }).click();
+		await expect(kept).toHaveCount(0);
+		await back.getByRole('button', { name: 'Undo', exact: true }).click();
+		await expect(kept).toBeVisible();
+		await kept.getByRole('button', { name: /^Delete/ }).click();
+		await back
+			.getByRole('article', { name: 'Windfall' })
+			.getByRole('button', { name: /^Delete/ })
+			.click();
+		await expect(back.getByText('No recovered text')).toBeVisible();
+		await expect(back.getByRole('link', { name: /^Recovered text \(/ })).toHaveCount(0);
+		await context.close();
+	}
+);
 
-test('a phone has the link in its top bar', async ({ browser, isMobile }) => {
+routed('a phone has the link in its top bar', async ({ browser, isMobile }) => {
 	test.skip(!isMobile, 'a phone');
 	const { page, context, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Rhea');
 	await openNote(page, notebook.id, { title: 'The harbor' });
@@ -207,42 +207,43 @@ test('words moved into a line of a note that is deleted meanwhile are in Recover
 	await context.close();
 });
 
-test('words still to be read say so, and never that the page has to be loaded again', async ({
-	browser
-}) => {
-	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Wren');
-	const id = await openNote(page, notebook.id);
-	await synced(page);
-	await refuseAll(page, 'Not this time.');
-	await noteText(page).click();
-	await page.keyboard.type('Low tide at six.');
-	await page.goto('/recovered');
-	const kept = page.getByRole('article');
-	await expect(kept).toContainText('Low tide at six.');
-	// As when the page closed before they were read: put back to how they were kept at first.
-	await page.evaluate(async (note) => {
-		const done = <T>(r: IDBRequest<T>) =>
-			new Promise<T>((ok, no) => {
-				r.onsuccess = () => ok(r.result);
-				r.onerror = () => no(r.error);
-			});
-		const { name } = (await indexedDB.databases()).find((d) => /recovered/.test(d.name!))!;
-		const db = await done(indexedDB.open(name!));
-		const texts = db.transaction('texts', 'readwrite').objectStore('texts');
-		for (const r of await done(texts.getAll()))
-			if (r.key === `note:${note}`) await done(texts.put({ ...r, parts: [], fresh: true }));
-		db.close();
-	}, id);
-	await page.addInitScript(() => {
-		const said: string[] = ((window as { said?: string[] }).said = []);
-		new MutationObserver(() => {
-			const text = document.querySelector('main article')?.textContent;
-			if (text && said.at(-1) !== text) said.push(text);
-		}).observe(document, { childList: true, subtree: true, characterData: true });
-	});
-	await page.reload();
-	await expect(kept).toContainText('Low tide at six.');
-	const said = await page.evaluate(() => (window as { said?: string[] }).said!);
-	expect(said.length).toBeGreaterThan(1);
-	expect(said.filter((s) => s.includes('Reload the page'))).toEqual([]);
-});
+routed(
+	'words still to be read say so, and never that the page has to be loaded again',
+	async ({ browser }) => {
+		const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Wren');
+		const id = await openNote(page, notebook.id);
+		await synced(page);
+		await refuseAll(page, 'Not this time.');
+		await noteText(page).click();
+		await page.keyboard.type('Low tide at six.');
+		await page.goto('/recovered');
+		const kept = page.getByRole('article');
+		await expect(kept).toContainText('Low tide at six.');
+		// As when the page closed before they were read: put back to how they were kept at first.
+		await page.evaluate(async (note) => {
+			const done = <T>(r: IDBRequest<T>) =>
+				new Promise<T>((ok, no) => {
+					r.onsuccess = () => ok(r.result);
+					r.onerror = () => no(r.error);
+				});
+			const { name } = (await indexedDB.databases()).find((d) => /recovered/.test(d.name!))!;
+			const db = await done(indexedDB.open(name!));
+			const texts = db.transaction('texts', 'readwrite').objectStore('texts');
+			for (const r of await done(texts.getAll()))
+				if (r.key === `note:${note}`) await done(texts.put({ ...r, parts: [], fresh: true }));
+			db.close();
+		}, id);
+		await page.addInitScript(() => {
+			const said: string[] = ((window as { said?: string[] }).said = []);
+			new MutationObserver(() => {
+				const text = document.querySelector('main article')?.textContent;
+				if (text && said.at(-1) !== text) said.push(text);
+			}).observe(document, { childList: true, subtree: true, characterData: true });
+		});
+		await page.reload();
+		await expect(kept).toContainText('Low tide at six.');
+		const said = await page.evaluate(() => (window as { said?: string[] }).said!);
+		expect(said.length).toBeGreaterThan(1);
+		expect(said.filter((s) => s.includes('Reload the page'))).toEqual([]);
+	}
+);

@@ -1,7 +1,7 @@
 // Files' right-click menus (a file's, a folder's in the list and the tree,
 // the empty space's, several selected, from the keyboard and as a phone's
 // sheet) and moving by dragging, with the subnotebook tab's and guests' limits.
-import { expect, request, test, type Locator, type Page } from '@playwright/test';
+import { expect, request, test, type Locator, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, INVITER, makeNote, newPerson, noteAt, SIGNED_OUT } from './helpers';
 

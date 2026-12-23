@@ -4,7 +4,7 @@
 // copy. A theme below the contrast floors cannot be published. Fresh
 // people throughout, since the shared owner's themes are other tests'.
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { axe } from './axe';
 import {
 	atHome,

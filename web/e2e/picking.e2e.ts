@@ -1,5 +1,5 @@
 // Several notes picked in a list, and moved or deleted together, in one step to undo.
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from './test';
 import { axe } from './axe';
 import {
 	apiCall,
@@ -17,8 +17,6 @@ import {
 } from './helpers';
 
 // Each test opens browsers of its own, and one left open goes on syncing beside the rest.
-test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())));
-
 const pane = (page: Page) => page.getByRole('navigation', { name: /^Notes in / });
 const row = (page: Page, title: string) =>
 	pane(page).locator('[data-note-row]').filter({ hasText: title });

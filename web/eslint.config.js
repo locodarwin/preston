@@ -65,5 +65,30 @@ export default defineConfig(
 				}
 			]
 		}
+	},
+	{
+		// The other suites (e2e/budgets, local and visual) share their windows between tests.
+		files: ['e2e/*.e2e.ts', 'e2e/*.last.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [
+						{
+							name: '@playwright/test',
+							message: 'Its test leaves windows open. Use e2e/test.ts, which has all the rest too.'
+						}
+					]
+				}
+			],
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector:
+						"CallExpression[callee.name='test'] CallExpression[callee.property.name='route']",
+					message: 'The service worker can send past this. Use routed (e2e/test.ts) for test.'
+				}
+			]
+		}
 	}
 );

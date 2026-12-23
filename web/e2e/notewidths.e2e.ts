@@ -2,7 +2,7 @@
 // path, the toolbar), and the panel beside it, are worked out from the room
 // there is, and must never change that room in turn. When they did, the note
 // was drawn again every frame and could not be used at all.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { makeNote, newOwner, openNote } from './helpers';
 
 // Scroll bars that take room, as on most computers. The test browser hides them.

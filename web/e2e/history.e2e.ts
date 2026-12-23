@@ -1,6 +1,6 @@
 // A note's earlier versions: comparing one with the note now, and putting it
 // back, or one paragraph of it, with someone else writing meanwhile.
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from './test';
 import { axe } from './axe';
 import {
 	apiCall,
@@ -13,8 +13,6 @@ import {
 	SIGNED_OUT,
 	synced
 } from './helpers';
-
-test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())));
 
 const FIRST = [
 	'The ferry came in at six, an hour late.',

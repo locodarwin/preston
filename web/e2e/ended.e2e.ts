@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from './test';
 import {
 	addSubnotebook,
 	apiCall,
@@ -179,6 +179,8 @@ test('a session that ended keeps its copy while the server cannot be asked', asy
 
 	// The server out of reach behind its proxy: nothing is wiped either.
 	await context.setOffline(false);
+	// The service worker has the page already (withCopy), and is needed offline.
+	// eslint-disable-next-line no-restricted-syntax
 	await context.route('**/api/v1/**', (route) =>
 		route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' })
 	);
@@ -207,6 +209,8 @@ test("a proxy's refusal leaves the open app's copy, and it syncs once let throug
 	// A proxy in front of Preston asks for its own sign-in: every call, the
 	// check of the session included, is refused with its page, not Preston's.
 	let asked = 0;
+	// The service worker has the page already (withCopy), and is needed offline.
+	// eslint-disable-next-line no-restricted-syntax
 	await context.route('**/api/v1/**', (route) => {
 		if (new URL(route.request().url()).pathname === '/api/v1/auth/state') asked++;
 		return route.fulfill({

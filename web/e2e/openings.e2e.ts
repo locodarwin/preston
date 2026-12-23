@@ -1,6 +1,6 @@
 // A paragraph may begin with a short word and a dot, or with a year. None of them is
 // a list's marker, however the words get there: typed, pasted, read from Markdown.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { apiCall, makeNote, noteAt, noteText, OWNER, serverNote } from './helpers';
 
 test.use({ storageState: OWNER });

@@ -1,6 +1,6 @@
 // A note in use: the path to it, the list and the panel beside it, their widths,
 // the phone's own bar and editing, and two people in one note.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { axe } from './axe';
 import {
 	noteTitle,

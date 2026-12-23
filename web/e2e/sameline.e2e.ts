@@ -1,7 +1,7 @@
 // Two people who begin to write in the same new line at the same moment: every letter is
 // there once, for both, also after an Enter elsewhere. More of it, with letters on their
 // way for longer, is in src/lib/docs/liveText.spec.ts.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { apiCall, makeNote, makeSubnotebook, noteAt, noteText, OWNER, serverNote } from './helpers';
 
 test.use({ storageState: OWNER });

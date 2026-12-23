@@ -1,6 +1,6 @@
 // Right-click menus: a subnotebook's and a note's, from the pointer and from
 // the keyboard, and on a phone from a held finger.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, hold, makeSubnotebook, noteTitle, OWNER } from './helpers';
 

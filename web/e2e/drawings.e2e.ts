@@ -1,7 +1,7 @@
 // Drawings in notes: one made from the / menu opens full screen, takes
 // shapes, words and arrows, moves by keyboard, and closes into the note,
 // which keeps a marker and a picture of it in its Markdown.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, openNote, OWNER, pngBuffer } from './helpers';
 

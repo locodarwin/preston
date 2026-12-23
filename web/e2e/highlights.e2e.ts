@@ -1,7 +1,7 @@
 // Highlights in fixed colors, the same in every theme and scheme, with the
 // same dark words on each, red, orange and purple among them; and the bar's
 // Font list, one font to a line, gone through with the arrow keys.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, openNote, OWNER } from './helpers';
 

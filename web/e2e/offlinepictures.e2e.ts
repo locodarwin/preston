@@ -1,7 +1,7 @@
 // Pictures put in a note with no connection: they show at once, outlast a reload and a
 // closed tab, and go up by themselves later. Meanwhile, and when something goes wrong,
 // nobody sees a broken image, and none is lost without a word.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import {
 	apiCall,
 	make,
@@ -26,8 +26,6 @@ import {
 } from './pictures';
 
 test.use(SIGNED_OUT);
-test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())));
-
 test('pasted offline, a picture shows, outlasts a reload and a closed tab, and goes up by itself', async ({
 	browser
 }) => {

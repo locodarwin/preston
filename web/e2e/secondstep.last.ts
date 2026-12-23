@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { axe } from './axe';
 import { addApp, emailLink } from './fixtures/secondstep';
 import { atHome, OWNER, SIGNED_OUT, emailTo, serverSignIn, newPerson } from './helpers';

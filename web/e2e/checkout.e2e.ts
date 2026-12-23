@@ -1,4 +1,4 @@
-import { expect, request, test, type Page } from '@playwright/test';
+import { expect, request, test, type Page } from './test';
 import { axe } from './axe';
 import { docx } from './fixtures/documents';
 import { INVITER, newPerson, SIGNED_OUT } from './helpers';

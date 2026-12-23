@@ -1,4 +1,4 @@
-import { expect, request, test, type Page } from '@playwright/test';
+import { expect, request, routed, test, type Page } from './test';
 import { axe } from './axe';
 import {
 	atHome,
@@ -216,43 +216,48 @@ test('owners manage members and invitations', async ({ browser }) => {
 	await ownerContext.close();
 });
 
-test("a notebook's owner changes offer to sign in again when they ask for that", async ({
-	browser
-}) => {
-	const { context: ownerContext, page } = await newOwner(browser);
-	const { context, notebook } = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Ira');
-	const refuse = (message: string) => ({
-		status: 403,
-		contentType: 'application/json',
-		body: JSON.stringify({ error: 'sign_in_again', message })
-	});
-	await page.route(/\/api\/v1\/notebooks\/[^/]+\/members\/[^/]+$/, (route) => {
-		const method = route.request().method();
-		if (method === 'PATCH') return route.fulfill(refuse('Sign in again to change a role.'));
-		if (method === 'DELETE') return route.fulfill(refuse('Sign in again to remove someone.'));
-		return route.continue();
-	});
-	await page.goto(`/settings/w/${notebook.id}/people`);
-	const toast = (text: string) => page.locator('.toast').filter({ hasText: text });
-	const members = page.getByRole('list', { name: 'Members' });
-	const ira = members.getByRole('listitem').filter({ hasText: 'Ira' });
+routed(
+	"a notebook's owner changes offer to sign in again when they ask for that",
+	async ({ browser }) => {
+		const { context: ownerContext, page } = await newOwner(browser);
+		const { context, notebook } = await newMember(
+			page,
+			() => browser.newContext(SIGNED_OUT),
+			'Ira'
+		);
+		const refuse = (message: string) => ({
+			status: 403,
+			contentType: 'application/json',
+			body: JSON.stringify({ error: 'sign_in_again', message })
+		});
+		await page.route(/\/api\/v1\/notebooks\/[^/]+\/members\/[^/]+$/, (route) => {
+			const method = route.request().method();
+			if (method === 'PATCH') return route.fulfill(refuse('Sign in again to change a role.'));
+			if (method === 'DELETE') return route.fulfill(refuse('Sign in again to remove someone.'));
+			return route.continue();
+		});
+		await page.goto(`/settings/w/${notebook.id}/people`);
+		const toast = (text: string) => page.locator('.toast').filter({ hasText: text });
+		const members = page.getByRole('list', { name: 'Members' });
+		const ira = members.getByRole('listitem').filter({ hasText: 'Ira' });
 
-	// The role goes back, since nothing changed.
-	await members.getByLabel('Role for Ira').selectOption('admin');
-	await expect(
-		toast('Sign in again to change a role.').getByRole('button', { name: 'Sign in again' })
-	).toBeVisible();
-	await expect(members.getByLabel('Role for Ira')).toHaveValue('member');
+		// The role goes back, since nothing changed.
+		await members.getByLabel('Role for Ira').selectOption('admin');
+		await expect(
+			toast('Sign in again to change a role.').getByRole('button', { name: 'Sign in again' })
+		).toBeVisible();
+		await expect(members.getByLabel('Role for Ira')).toHaveValue('member');
 
-	await ira.getByRole('button', { name: 'Remove' }).click();
-	await toast('Sign in again to remove someone.')
-		.getByRole('button', { name: 'Sign in again' })
-		.click();
-	await expect(page.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
-	await expect(page).toHaveURL(/[?&]next=%2Fsettings%2Fw%2F/);
-	await context.close();
-	await ownerContext.close();
-});
+		await ira.getByRole('button', { name: 'Remove' }).click();
+		await toast('Sign in again to remove someone.')
+			.getByRole('button', { name: 'Sign in again' })
+			.click();
+		await expect(page.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
+		await expect(page).toHaveURL(/[?&]next=%2Fsettings%2Fw%2F/);
+		await context.close();
+		await ownerContext.close();
+	}
+);
 
 test('signing out another device ends its session', async ({ browser }) => {
 	const {
@@ -378,74 +383,72 @@ test('a sign-in link for another account asks before switching', async ({ browse
 	await context.close();
 });
 
-test("switching accounts by link leaves none of the first one's notebooks on the device", async ({
-	browser
-}) => {
-	const {
-		context,
-		page: dana,
-		notebook
-	} = await newPerson(
-		// No service worker: a page it has come to control sends past Playwright's routes,
-		// and the change below would reach the server.
-		() => browser.newContext({ ...SIGNED_OUT, serviceWorkers: 'block' }),
-		'Dana'
-	);
-	const eli = await newPerson(() => browser.newContext(SIGNED_OUT), 'Eli');
-	await eli.context.close();
-	await dana.goto('/');
-	await atHome(dana);
-	// A subnotebook made: one change that cannot be sent yet.
-	// Every tab of hers shares the edits on the device, so none may send it.
-	await context.route('**/api/v1/notebooks/*/sync/push', (route) => route.abort());
-	await addSubnotebook(dana, 'Dana alone knows this');
-	// A second tab of Dana's, open meanwhile.
-	const other = await context.newPage();
-	await other.goto('/');
-	await atHome(other);
+routed(
+	"switching accounts by link leaves none of the first one's notebooks on the device",
+	async ({ browser }) => {
+		const {
+			context,
+			page: dana,
+			notebook
+		} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
+		const eli = await newPerson(() => browser.newContext(SIGNED_OUT), 'Eli');
+		await eli.context.close();
+		await dana.goto('/');
+		await atHome(dana);
+		// A subnotebook made: one change that cannot be sent yet.
+		// Every tab of hers shares the edits on the device, so none may send it.
+		await context.route('**/api/v1/notebooks/*/sync/push', (route) => route.abort());
+		await addSubnotebook(dana, 'Dana alone knows this');
+		// A second tab of Dana's, open meanwhile.
+		const other = await context.newPage();
+		await other.goto('/');
+		await atHome(other);
 
-	const res = await apiCall(dana, 'POST', '/auth/magic-link', { email: eli.email });
-	expect(res.status).toBe(204);
-	await dana.goto(await linkFromEmail(eli.email));
-	await expect(dana.getByRole('heading', { name: 'Switch accounts?' })).toBeVisible();
-	await expect(dana.getByText(/1 change not sent yet goes to their Recovered text/)).toBeVisible();
-	await context.unroute('**/api/v1/notebooks/*/sync/push');
-	await dana.getByRole('button', { name: `Sign in to ${eli.email}` }).click();
-	await atHome(dana);
-	expect((await apiCall(dana, 'GET', '/me')).body.name).toBe('Eli');
+		const res = await apiCall(dana, 'POST', '/auth/magic-link', { email: eli.email });
+		expect(res.status).toBe(204);
+		await dana.goto(await linkFromEmail(eli.email));
+		await expect(dana.getByRole('heading', { name: 'Switch accounts?' })).toBeVisible();
+		await expect(
+			dana.getByText(/1 change not sent yet goes to their Recovered text/)
+		).toBeVisible();
+		await context.unroute('**/api/v1/notebooks/*/sync/push');
+		await dana.getByRole('button', { name: `Sign in to ${eli.email}` }).click();
+		await atHome(dana);
+		expect((await apiCall(dana, 'GET', '/me')).body.name).toBe('Eli');
 
-	// Nothing of Dana's is left on the device, and her changes went nowhere.
-	const held = await dana.evaluate(async (ws) => {
-		const db = await new Promise<IDBDatabase>((ok, fail) => {
-			const req = indexedDB.open('preston');
-			req.onsuccess = () => ok(req.result);
-			req.onerror = () => fail(req.error);
-		});
-		const count = (store: string) =>
-			new Promise<number>((ok) => {
-				const req = db.transaction(store).objectStore(store).index('ws').count(ws);
+		// Nothing of Dana's is left on the device, and her changes went nowhere.
+		const held = await dana.evaluate(async (ws) => {
+			const db = await new Promise<IDBDatabase>((ok, fail) => {
+				const req = indexedDB.open('preston');
 				req.onsuccess = () => ok(req.result);
+				req.onerror = () => fail(req.error);
 			});
-		const n = { rows: await count('rows'), outbox: await count('outbox') };
-		db.close();
-		return n;
-	}, notebook.id);
-	expect(held).toEqual({ rows: 0, outbox: 0 });
-	const subnotebooks = await apiCall(dana, 'GET', `/notebooks/${notebook.id}/subnotebooks`);
-	expect(subnotebooks.status).not.toBe(200);
+			const count = (store: string) =>
+				new Promise<number>((ok) => {
+					const req = db.transaction(store).objectStore(store).index('ws').count(ws);
+					req.onsuccess = () => ok(req.result);
+				});
+			const n = { rows: await count('rows'), outbox: await count('outbox') };
+			db.close();
+			return n;
+		}, notebook.id);
+		expect(held).toEqual({ rows: 0, outbox: 0 });
+		const subnotebooks = await apiCall(dana, 'GET', `/notebooks/${notebook.id}/subnotebooks`);
+		expect(subnotebooks.status).not.toBe(200);
 
-	// The other tab starts again as Eli.
-	await atHome(other);
-	await expect
-		.poll(() => other.evaluate(() => localStorage.getItem('preston.owner')))
-		.not.toBe(null);
-	expect(await other.evaluate(() => localStorage.getItem('preston.owner'))).toBe(
-		await dana.evaluate(() => localStorage.getItem('preston.owner'))
-	);
-	await context.close();
-});
+		// The other tab starts again as Eli.
+		await atHome(other);
+		await expect
+			.poll(() => other.evaluate(() => localStorage.getItem('preston.owner')))
+			.not.toBe(null);
+		expect(await other.evaluate(() => localStorage.getItem('preston.owner'))).toBe(
+			await dana.evaluate(() => localStorage.getItem('preston.owner'))
+		);
+		await context.close();
+	}
+);
 
-test('a tab that finds its session ended signs nobody else out', async ({ browser }) => {
+routed('a tab that finds its session ended signs nobody else out', async ({ browser }) => {
 	const { context, page: dana } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
 	const eli = await newPerson(() => browser.newContext(SIGNED_OUT), 'Eli');
 	await eli.context.close();

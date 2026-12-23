@@ -4,12 +4,20 @@
 // made from Omarchy's against every contrast pair, and reduced motion. A theme is a person's own, so each
 // test signs up someone new.
 import { readFileSync } from 'node:fs';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, routed, test, type Browser, type Page } from './test';
 import { oklchToLinearSrgb, toHex } from '../src/lib/theme/color';
 import { check, pairTokens } from '../src/lib/theme/contrast';
 import { parseColor, type Resolved } from '../src/lib/theme/resolve';
 import { axe } from './axe';
-import { addSubnotebook, apiCall, deviceLook, newPerson, OWNER, SIGNED_OUT } from './helpers';
+import {
+	addSubnotebook,
+	apiCall,
+	deviceLook,
+	newPerson,
+	OWNER,
+	saved,
+	SIGNED_OUT
+} from './helpers';
 
 const SAMPLE = JSON.parse(
 	readFileSync(new URL('./visual/fixtures/sample.preston-theme.json', import.meta.url), 'utf8')
@@ -100,35 +108,36 @@ async function savedTheme(page: Page, id: string, test: (t: Record<string, unkno
 		.toBe(true);
 }
 
-test('a new theme changes the preview, not the app, until it is used, and paints first', async ({
-	browser
-}) => {
-	const own = await person(browser, 'Thea');
-	const id = await newTheme(own);
-	await expect(own.getByText('Based on Calm')).toBeVisible();
-	const appBefore = await background(own, 'body');
-	await setColor(own, 'Page', '#f0e6d2');
-	// The preview draws it at once; the app does not wear it yet.
-	await expect.poll(() => background(own, '.theme-preview[data-scheme="light"]')).toBe('#f0e6d2');
-	expect(await background(own, 'body')).toBe(appBefore);
-	await expect(own.getByText('Changed', { exact: true })).toBeVisible();
-	await savedTheme(own, id, (t) => JSON.stringify(t).includes('surface-0'));
+routed(
+	'a new theme changes the preview, not the app, until it is used, and paints first',
+	async ({ browser }) => {
+		const own = await person(browser, 'Thea');
+		const id = await newTheme(own);
+		await expect(own.getByText('Based on Calm')).toBeVisible();
+		const appBefore = await background(own, 'body');
+		await setColor(own, 'Page', '#f0e6d2');
+		// The preview draws it at once; the app does not wear it yet.
+		await expect.poll(() => background(own, '.theme-preview[data-scheme="light"]')).toBe('#f0e6d2');
+		expect(await background(own, 'body')).toBe(appBefore);
+		await expect(own.getByText('Changed', { exact: true })).toBeVisible();
+		await savedTheme(own, id, (t) => JSON.stringify(t).includes('surface-0'));
 
-	// Used, the app wears it.
-	await own.getByRole('button', { name: 'Use this theme' }).click();
-	await expect(own.locator('html')).toHaveAttribute('data-custom-theme', id);
-	await expect.poll(() => background(own, 'body')).toBe('#f0e6d2');
-	await expect(own.getByText('In use', { exact: true })).toBeVisible();
+		// Used, the app wears it.
+		await own.getByRole('button', { name: 'Use this theme' }).click();
+		await expect(own.locator('html')).toHaveAttribute('data-custom-theme', id);
+		await expect.poll(() => background(own, 'body')).toBe('#f0e6d2');
+		await expect(own.getByText('In use', { exact: true })).toBeVisible();
 
-	// The next load paints it before any script runs: only the pre-paint
-	// script, with the scripts blocked (not the stylesheets), can.
-	await own.route(/\/_app\/immutable\/.*\.js$/, (r) => r.abort());
-	await own.reload();
-	await expect(own.locator('html')).toHaveAttribute('data-custom-theme', id);
-	expect(await background(own, 'body')).toBe('#f0e6d2');
-	await own.unroute(/\/_app\/immutable\/.*\.js$/);
-	await own.context().close();
-});
+		// The next load paints it before any script runs: only the pre-paint
+		// script, with the scripts blocked (not the stylesheets), can.
+		await own.route(/\/_app\/immutable\/.*\.js$/, (r) => r.abort());
+		await own.reload();
+		await expect(own.locator('html')).toHaveAttribute('data-custom-theme', id);
+		expect(await background(own, 'body')).toBe('#f0e6d2');
+		await own.unroute(/\/_app\/immutable\/.*\.js$/);
+		await own.context().close();
+	}
+);
 
 test('a theme below the floors cannot be used, and the theme in use keeps its last good look', async ({
 	browser
@@ -415,57 +424,59 @@ test('every theme from Omarchy passes every contrast pair as drawn', async ({ br
 	await context.close();
 });
 
-test('a theme from Omarchy is picked like a built-in, takes its scheme, paints first and can be copied', async ({
-	browser
-}) => {
-	const own = await person(browser, 'Omar');
-	const tokyo = omarchy('tokyo-night');
-	await own.goto('/settings/appearance');
-	const picker = own.getByRole('group', { name: 'Theme' });
-	await expect(picker.getByText('From Omarchy')).toBeVisible();
-	await picker.getByText('Tokyo Night', { exact: true }).click();
-	// Omarchy has it in dark only, so the scheme follows.
-	await expect(own.locator('html')).toHaveAttribute('data-custom-theme', tokyo.doc.id);
-	await expect(own.locator('html')).toHaveAttribute('data-scheme', 'dark');
-	await expect(own.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
-	// Omarchy's own page color, exactly.
-	const page = '#1a1b26';
-	await expect.poll(() => background(own, 'body')).toBe(page);
-	// Light still works, from the same hues.
-	const schemes = own.getByRole('group', { name: 'Scheme' });
-	await schemes.getByText('Light', { exact: true }).click();
-	await expect(own.locator('html')).toHaveAttribute('data-scheme', 'light');
-	await expect(own.locator('html')).toHaveAttribute('data-custom-theme', tokyo.doc.id);
-	await schemes.getByText('Dark', { exact: true }).click();
-	await expect.poll(() => background(own, 'body')).toBe(page);
+routed(
+	'a theme from Omarchy is picked like a built-in, takes its scheme, paints first and can be copied',
+	async ({ browser }) => {
+		const own = await person(browser, 'Omar');
+		const tokyo = omarchy('tokyo-night');
+		await own.goto('/settings/appearance');
+		const picker = own.getByRole('group', { name: 'Theme' });
+		await expect(picker.getByText('From Omarchy')).toBeVisible();
+		await picker.getByText('Tokyo Night', { exact: true }).click();
+		// Omarchy has it in dark only, so the scheme follows.
+		await expect(own.locator('html')).toHaveAttribute('data-custom-theme', tokyo.doc.id);
+		await expect(own.locator('html')).toHaveAttribute('data-scheme', 'dark');
+		await expect(own.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
+		// Omarchy's own page color, exactly.
+		const page = '#1a1b26';
+		await expect.poll(() => background(own, 'body')).toBe(page);
+		// Light still works, from the same hues.
+		const schemes = own.getByRole('group', { name: 'Scheme' });
+		await schemes.getByText('Light', { exact: true }).click();
+		await expect(own.locator('html')).toHaveAttribute('data-scheme', 'light');
+		await expect(own.locator('html')).toHaveAttribute('data-custom-theme', tokyo.doc.id);
+		await schemes.getByText('Dark', { exact: true }).click();
+		await expect.poll(() => background(own, 'body')).toBe(page);
+		await saved(own, 'customTheme', tokyo.doc.id);
 
-	// The next load paints it before any script runs.
-	await own.route(/\/_app\/immutable\/.*\.js$/, (r) => r.abort());
-	await own.reload();
-	await expect(own.locator('html')).toHaveAttribute('data-custom-theme', tokyo.doc.id);
-	expect(await background(own, 'body')).toBe(page);
-	await own.unroute(/\/_app\/immutable\/.*\.js$/);
+		// The next load paints it before any script runs.
+		await own.route(/\/_app\/immutable\/.*\.js$/, (r) => r.abort());
+		await own.reload();
+		await expect(own.locator('html')).toHaveAttribute('data-custom-theme', tokyo.doc.id);
+		expect(await background(own, 'body')).toBe(page);
+		await own.unroute(/\/_app\/immutable\/.*\.js$/);
 
-	// Another device, which never kept it, gets it from the preference.
-	const { cookies } = await own.context().storageState();
-	const other = await (
-		await browser.newContext({ storageState: { cookies, origins: [] } })
-	).newPage();
-	await other.goto('/');
-	await expect(other.locator('html')).toHaveAttribute('data-custom-theme', tokyo.doc.id);
-	await expect.poll(() => background(other, 'body')).toBe(page);
-	await other.context().close();
+		// Another device, which never kept it, gets it from the preference.
+		const { cookies } = await own.context().storageState();
+		const other = await (
+			await browser.newContext({ storageState: { cookies, origins: [] } })
+		).newPage();
+		await other.goto('/');
+		await expect(other.locator('html')).toHaveAttribute('data-custom-theme', tokyo.doc.id);
+		await expect.poll(() => background(other, 'body')).toBe(page);
+		await other.context().close();
 
-	// A copy is the way to change one: it is the person's own, under the same name.
-	await own.reload();
-	await own.goto('/settings/themes');
-	await own.getByLabel('Start from').selectOption({ label: 'Tokyo Night' });
-	await own.getByRole('button', { name: 'New theme', exact: true }).click();
-	await expect(own).toHaveURL(/\/settings\/themes\/[0-9a-f-]{36}$/);
-	await expect(own.getByLabel('Theme name')).toHaveValue('Tokyo Night');
-	expect(own.url()).not.toContain(tokyo.doc.id);
-	await own.context().close();
-});
+		// A copy is the way to change one: it is the person's own, under the same name.
+		await own.reload();
+		await own.goto('/settings/themes');
+		await own.getByLabel('Start from').selectOption({ label: 'Tokyo Night' });
+		await own.getByRole('button', { name: 'New theme', exact: true }).click();
+		await expect(own).toHaveURL(/\/settings\/themes\/[0-9a-f-]{36}$/);
+		await expect(own.getByLabel('Theme name')).toHaveValue('Tokyo Night');
+		expect(own.url()).not.toContain(tokyo.doc.id);
+		await own.context().close();
+	}
+);
 
 test("reduced motion keeps a custom theme's durations out", async ({ browser }) => {
 	const own = await person(browser, 'Rhea');

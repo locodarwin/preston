@@ -1,4 +1,4 @@
-import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request, routed, test, type APIRequestContext, type Page } from './test';
 import { axe } from './axe';
 import {
 	noteTitle,
@@ -144,7 +144,7 @@ test('a mention reaches the person, live, with a link to the note', async ({ pag
 	await context.close();
 });
 
-test('notification settings save, and the test email arrives', async ({ browser }) => {
+routed('notification settings save, and the test email arrives', async ({ browser }) => {
 	const {
 		context,
 		page: lee,
@@ -540,73 +540,74 @@ test('read notifications can be hidden, each leaving once its page is left', asy
 	await expect(dana.getByRole('checkbox', { name: 'Hide read notifications' })).toBeChecked();
 });
 
-test('with read ones hidden, Show older goes back until an unread one shows', async ({
-	browser
-}) => {
-	const { page: dana, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
-	const baseURL = test.info().project.use.baseURL!;
-	const owner = await request.newContext({
-		baseURL,
-		storageState: INVITER,
-		extraHTTPHeaders: { Origin: baseURL }
-	});
-	const thread = await discussed(dana, notebook.id, `Older pages ${Date.now()}`);
-	// Two pages and one more (the panel loads 30 at a time): all but the oldest read.
-	for (let i = 0; i < 61; i++) {
-		await answer(owner, notebook.id, thread, i === 0 ? 'The oldest word' : `Word ${i}`);
+routed(
+	'with read ones hidden, Show older goes back until an unread one shows',
+	async ({ browser }) => {
+		const { page: dana, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
+		const baseURL = test.info().project.use.baseURL!;
+		const owner = await request.newContext({
+			baseURL,
+			storageState: INVITER,
+			extraHTTPHeaders: { Origin: baseURL }
+		});
+		const thread = await discussed(dana, notebook.id, `Older pages ${Date.now()}`);
+		// Two pages and one more (the panel loads 30 at a time): all but the oldest read.
+		for (let i = 0; i < 61; i++) {
+			await answer(owner, notebook.id, thread, i === 0 ? 'The oldest word' : `Word ${i}`);
+		}
+		await owner.dispose();
+		const all = async () =>
+			(await apiCall(dana, 'GET', '/me/notifications?limit=100')).body.items as {
+				id: string;
+				body: string;
+			}[];
+		await expect.poll(async () => (await all()).length).toBe(61);
+		const listed = await all();
+		const oldest = listed.find((n) => n.body.includes('The oldest word'))!;
+		const read = (ids: string[]) =>
+			dana.evaluate(async (ids) => {
+				for (const id of ids) {
+					const res = await fetch(`/api/v1/me/notifications/${id}/read`, { method: 'POST' });
+					if (!res.ok) throw new Error(`read ${id}: ${res.status}`);
+				}
+			}, ids);
+		await read(listed.filter((n) => n.id !== oldest.id).map((n) => n.id));
+
+		const bell = dana.getByRole('button', { name: /^Notifications/ }).first();
+		const panel = dana.getByRole('dialog', { name: 'Notifications' });
+		await bell.click();
+		await panel.getByText('Hide read', { exact: true }).click();
+		await expect(panel.getByText('No unread notifications.')).toBeVisible();
+		await expect(panel.getByRole('link')).toHaveCount(0);
+
+		// One press goes past both pages of read ones, busy while it loads.
+		let release = () => {};
+		const held = new Promise<void>((r) => (release = r));
+		await dana.route(/\/api\/v1\/me\/notifications\?.*before=/, async (route) => {
+			await held;
+			await route.continue();
+		});
+		const more = panel.getByRole('button', { name: 'Show older' });
+		await more.click();
+		await expect(more).toBeDisabled();
+		await expect(more).toHaveAttribute('aria-busy', 'true');
+		release();
+		await expect(panel.getByRole('link', { name: /The oldest word/ })).toBeVisible();
+		await expect(panel.getByRole('link')).toHaveCount(1);
+		// That was the end of the list.
+		await expect(more).toHaveCount(0);
+		await dana.unrouteAll();
+		await dana.keyboard.press('Escape');
+		await expect(panel).toBeHidden();
+
+		// With nothing unread further back, it says so rather than seeming to do nothing.
+		await read([oldest.id]);
+		await bell.click();
+		await expect(panel.getByText('No unread notifications.')).toBeVisible();
+		await more.click();
+		await expect(panel.getByText('No unread notifications further back.')).toBeVisible();
+		await expect(panel.getByRole('link')).toHaveCount(0);
+		await expect(more).toHaveCount(0);
+		await axe(dana);
 	}
-	await owner.dispose();
-	const all = async () =>
-		(await apiCall(dana, 'GET', '/me/notifications?limit=100')).body.items as {
-			id: string;
-			body: string;
-		}[];
-	await expect.poll(async () => (await all()).length).toBe(61);
-	const listed = await all();
-	const oldest = listed.find((n) => n.body.includes('The oldest word'))!;
-	const read = (ids: string[]) =>
-		dana.evaluate(async (ids) => {
-			for (const id of ids) {
-				const res = await fetch(`/api/v1/me/notifications/${id}/read`, { method: 'POST' });
-				if (!res.ok) throw new Error(`read ${id}: ${res.status}`);
-			}
-		}, ids);
-	await read(listed.filter((n) => n.id !== oldest.id).map((n) => n.id));
-
-	const bell = dana.getByRole('button', { name: /^Notifications/ }).first();
-	const panel = dana.getByRole('dialog', { name: 'Notifications' });
-	await bell.click();
-	await panel.getByText('Hide read', { exact: true }).click();
-	await expect(panel.getByText('No unread notifications.')).toBeVisible();
-	await expect(panel.getByRole('link')).toHaveCount(0);
-
-	// One press goes past both pages of read ones, busy while it loads.
-	let release = () => {};
-	const held = new Promise<void>((r) => (release = r));
-	await dana.route(/\/api\/v1\/me\/notifications\?.*before=/, async (route) => {
-		await held;
-		await route.continue();
-	});
-	const more = panel.getByRole('button', { name: 'Show older' });
-	await more.click();
-	await expect(more).toBeDisabled();
-	await expect(more).toHaveAttribute('aria-busy', 'true');
-	release();
-	await expect(panel.getByRole('link', { name: /The oldest word/ })).toBeVisible();
-	await expect(panel.getByRole('link')).toHaveCount(1);
-	// That was the end of the list.
-	await expect(more).toHaveCount(0);
-	await dana.unrouteAll();
-	await dana.keyboard.press('Escape');
-	await expect(panel).toBeHidden();
-
-	// With nothing unread further back, it says so rather than seeming to do nothing.
-	await read([oldest.id]);
-	await bell.click();
-	await expect(panel.getByText('No unread notifications.')).toBeVisible();
-	await more.click();
-	await expect(panel.getByText('No unread notifications further back.')).toBeVisible();
-	await expect(panel.getByRole('link')).toHaveCount(0);
-	await expect(more).toHaveCount(0);
-	await axe(dana);
-});
+);

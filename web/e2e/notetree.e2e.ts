@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { SYNC_SCHEMA } from '../src/lib/sync/entities';
 import { axe } from './axe';
 import {

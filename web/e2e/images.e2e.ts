@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, newPerson, openNote, OWNER, pngBuffer, SIGNED_OUT, startThread } from './helpers';
 import { IMAGE_SITE } from '../playwright.config';

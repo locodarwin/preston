@@ -29,6 +29,8 @@ make generate  # code generated from the API spec and the queries
 
 After a change meant to look different, `make visual-update` makes every baseline again. Look at the new pictures before committing them.
 
+Browser tests take `test` from `web/e2e/test.ts`, which closes every window a test opened. One that holds or answers requests itself is a `routed` test, with no service worker to send past it. `make lint` says so when one forgets.
+
 ## Sending a change
 
 - [docs/architecture.md](docs/architecture.md) has the data model and the names used in the code. A new feature starts there.

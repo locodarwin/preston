@@ -2,7 +2,7 @@
 // itself never overflows: if it did, Windows and other systems with scrollbars that
 // take room would draw a second, useless scrollbar at the window's edge.
 import { readFileSync } from 'node:fs';
-import { expect, request, test, type Page } from '@playwright/test';
+import { expect, request, test, type Page } from './test';
 import {
 	apiCall,
 	INVITER,

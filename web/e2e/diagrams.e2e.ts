@@ -2,7 +2,7 @@
 // Inserted from the `/` menu, its source shows beside or under
 // the drawing while the caret is in it, a mistake keeps the last drawing, and
 // the note keeps it as a fenced code block.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, openNote, OWNER } from './helpers';
 

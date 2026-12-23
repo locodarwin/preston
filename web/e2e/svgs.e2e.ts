@@ -1,14 +1,12 @@
 // An SVG can carry scripts, and ask for other files. Wherever the app shows one that is
 // here, nothing in it runs and nothing is asked for: not of another site, nor of this
 // Preston, in the image or opened by itself.
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from './test';
 import { SERVER } from '../playwright.config';
 import { apiCall, newOwner, noteText, SIGNED_OUT } from './helpers';
 import { files, paste, pasteFiles, picture, shows, two } from './pictures';
 
 test.use(SIGNED_OUT);
-test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())));
-
 /** One that tries everything, with `own` a picture of this Preston's, by its address. */
 const evil = (own: string, more = '') =>
 	`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="30" onload="top.ran=1;localStorage.ran=1">

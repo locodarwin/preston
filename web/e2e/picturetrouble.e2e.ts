@@ -1,6 +1,6 @@
 // Pictures that wait on a device when something is wrong with them, with their note, with
 // the device or with who is signed in: none is lost, or seen by someone else, without a word.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './test';
 import { SERVER } from '../playwright.config';
 import {
 	accept,
@@ -24,8 +24,6 @@ import {
 } from './pictures';
 
 test.use(SIGNED_OUT);
-test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())));
-
 /** A picture in Recovered text, whole. */
 async function recovered(page: Page, name: string) {
 	await page.goto('/recovered');

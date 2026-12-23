@@ -1,6 +1,6 @@
 // The Quick note: written in at once, wherever it is opened, with nothing typed lost
 // and nothing left behind when there is nothing in it.
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from './test';
 import { axe } from './axe';
 import {
 	anotherDevice,
@@ -21,8 +21,6 @@ import {
 } from './helpers';
 
 // Each test opens browsers of its own, and one left open goes on syncing beside the rest.
-test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())));
-
 const onPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 720;
 const quick = (page: Page) => page.getByRole('dialog', { name: 'Quick note' });
 const text = (page: Page) => quick(page).getByRole('textbox', { name: 'Note', exact: true });

@@ -1,6 +1,6 @@
 // Help: reaching it from the sidebar, the phone's top bar and the
 // palette; searching it; a topic that is not there; and topics offline.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { axe } from './axe';
 import { atHome, OWNER } from './helpers';
 
