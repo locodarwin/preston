@@ -175,7 +175,7 @@ func TestUploadsShareTheRoom(t *testing.T) {
 		// Dana's 3 MB would fit in what the disk has free, not beside it: a
 		// page's file is refused before a byte is read, and one to Files,
 		// which is told the room, is too large for it.
-		page := owner.biblePage(ws, "", "With files")
+		page := owner.note(ws, "", "With files")
 		b := dana.startUpload("/libraries/"+ws+"/pages/"+page+"/attachments", "b.bin", 3*mb, true)
 		if code, out := b.result(); code != 503 || !strings.Contains(out["message"].(string), "almost out of disk space") {
 			t.Fatalf("b beside a = %d %v", code, out)
@@ -268,7 +268,7 @@ func TestUploadsAtOnce(t *testing.T) {
 		_, team := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
 		ws := team["id"].(string)
 		dana := s.join(t, owner, ws, "dana@example.com", "Dana", "member")
-		page := owner.biblePage(ws, "", "With files")
+		page := owner.note(ws, "", "With files")
 		path := "/libraries/" + ws + "/file-uploads"
 		attach := "/libraries/" + ws + "/pages/" + page + "/attachments"
 		var open []*sending

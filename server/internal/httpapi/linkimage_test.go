@@ -43,7 +43,7 @@ func TestLinkedImages(t *testing.T) {
 	s.setup(t, owner)
 	_, made := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
 	ws := made["id"].(string)
-	page := owner.biblePage(ws, owner.project(ws, "Garden"), "Beds")
+	page := owner.note(ws, owner.project(ws, "Garden"), "Beds")
 	fetch := func(c *client, path, address string) (int, map[string]any) {
 		t.Helper()
 		resp, body := c.do("POST", "/libraries/"+ws+"/"+path+"/linked-images", map[string]any{"url": address})

@@ -87,14 +87,14 @@ func TestNULsAreRefused(t *testing.T) {
 			t.Errorf("a library named with a backslash = %d %v", resp.StatusCode, body)
 		}
 
-		resp, body = w.owner.do("GET", "/libraries/"+w.ws+"/sections?project_id=%00", nil)
+		resp, body = w.owner.do("GET", "/libraries/"+w.ws+"/pages?project_id=%00", nil)
 		refused("a lookup by a NUL", resp, body)
-		resp, body = w.owner.do("GET", "/libraries/%00/sections", nil)
+		resp, body = w.owner.do("GET", "/libraries/%00/pages", nil)
 		refused("a NUL in the path", resp, body)
 
 		// Bytes that aren't UTF-8 are refused at the door too (Postgres
 		// refuses them in text), and in a JSON field.
-		for _, path := range []string{"/libraries/%FF/sections", "/libraries/" + w.ws + "/sections?project_id=%FF"} {
+		for _, path := range []string{"/libraries/%FF/pages", "/libraries/" + w.ws + "/pages?project_id=%FF"} {
 			resp, body = w.owner.do("GET", path, nil)
 			if resp.StatusCode != http.StatusBadRequest {
 				t.Errorf("%s = %d %v, want 400", path, resp.StatusCode, body)
@@ -117,7 +117,7 @@ func TestNULsAreRefused(t *testing.T) {
 			t.Errorf("a theme whose body isn't UTF-8 = %d, want 400", got.StatusCode)
 		}
 
-		resp, body = w.owner.do("POST", "/libraries/"+w.ws+"/projects", map[string]string{"name": "Gar\x00den", "type": "novel"})
+		resp, body = w.owner.do("POST", "/libraries/"+w.ws+"/projects", map[string]string{"name": "Gar\x00den"})
 		refused("a row with one", resp, body)
 
 		// None of it was stored.

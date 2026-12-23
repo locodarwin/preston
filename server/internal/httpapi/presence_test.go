@@ -56,10 +56,10 @@ func sayPresence(t *testing.T, ctx context.Context, sock *websocket.Conn, ws, do
 	}
 }
 
-// A guest's device that keeps a section open and says nothing more hears
+// A guest's device that keeps a page open and says nothing more hears
 // nobody in it once its project is no longer shared with them: that puts the
 // device out of its documents, as any other change of access does.
-func TestAGuestHearsNobodyInASectionNoLongerShared(t *testing.T) {
+func TestAGuestHearsNobodyInAPageNoLongerShared(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newTokenWorld(t, d)
 		guest := w.s.join(t, w.owner, w.ws, "gus@example.com", "Gus", "guest")
@@ -68,7 +68,7 @@ func TestAGuestHearsNobodyInASectionNoLongerShared(t *testing.T) {
 		if resp, _ := w.owner.do("PUT", share, nil); resp.StatusCode != 204 {
 			t.Fatalf("share = %d", resp.StatusCode)
 		}
-		doc := "section:" + w.owner.section(w.ws, project, "Plan")
+		doc := "page:" + w.owner.note(w.ws, project, "Plan")
 
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -86,13 +86,13 @@ func TestAGuestHearsNobodyInASectionNoLongerShared(t *testing.T) {
 		if resp, _ := w.owner.do("DELETE", share, nil); resp.StatusCode != 204 {
 			t.Fatalf("unshare = %d", resp.StatusCode)
 		}
-		// The owner hears the guest's device leave the section.
+		// The owner hears the guest's device leave the page.
 		gone, done := context.WithTimeout(ctx, 3*time.Second)
 		defer done()
 		for {
 			_, raw, err := mine.Read(gone)
 			if err != nil {
-				t.Fatalf("the owner never heard the guest leave the section: %v", err)
+				t.Fatalf("the owner never heard the guest leave the page: %v", err)
 			}
 			if strings.Contains(string(raw), `"presence"`) {
 				break
@@ -116,7 +116,7 @@ func TestAGuestHearsNobodyInASectionNoLongerShared(t *testing.T) {
 			_ = json.Unmarshal(raw, &m)
 			switch m["type"] {
 			case "presence":
-				t.Fatalf("the guest still hears who is in the section: %s", raw)
+				t.Fatalf("the guest still hears who is in the page: %s", raw)
 			case "reset":
 				reset = true
 			}
@@ -127,7 +127,7 @@ func TestAGuestHearsNobodyInASectionNoLongerShared(t *testing.T) {
 	})
 }
 
-// presenceIn waits for the next presence message of a book's room that has a
+// presenceIn waits for the next presence message of a page's room that has a
 // word in it, failing at the end of a few seconds.
 func presenceIn(t *testing.T, ctx context.Context, sock *websocket.Conn, word string) {
 	t.Helper()
@@ -147,8 +147,9 @@ func presenceIn(t *testing.T, ctx context.Context, sock *websocket.Conn, word st
 	}
 }
 
-// quiet fails the test if a device hears of anyone in a room for a while.
-func quiet(t *testing.T, ctx context.Context, sock *websocket.Conn) {
+// never fails the test if a device hears a word in a room for a while. The socket
+// is no use after it.
+func never(t *testing.T, ctx context.Context, sock *websocket.Conn, word string) {
 	t.Helper()
 	ctx, stop := context.WithTimeout(ctx, 400*time.Millisecond)
 	defer stop()
@@ -157,93 +158,55 @@ func quiet(t *testing.T, ctx context.Context, sock *websocket.Conn) {
 		if err != nil {
 			return
 		}
-		if strings.Contains(string(raw), `"presence"`) {
-			t.Fatalf("still hears %s", raw)
+		var m struct{ Type, Update string }
+		_ = json.Unmarshal(raw, &m)
+		if update, _ := base64.StdEncoding.DecodeString(m.Update); strings.Contains(string(update), word) {
+			t.Fatalf("still hears %q", update)
 		}
 	}
 }
 
-// The room of a whole book: a guest is in those of the projects they see,
-// for as long as they see them, and nobody is in that of a project in the
-// trash.
-func TestWhoIsInABooksRoom(t *testing.T) {
+// A page that is moved puts out of its room, at once, everyone who does not see
+// it where it went, and nobody else.
+func TestAMoveEmptiesTheRoomOfWhoCannotFollow(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newTokenWorld(t, d)
-		guest := w.s.join(t, w.owner, w.ws, "gus@example.com", "Gus", "guest")
 		dana := w.s.join(t, w.owner, w.ws, "dana@example.com", "Dana", "member")
-		base := "/libraries/" + w.ws + "/projects/"
-		project, hidden := w.owner.project(w.ws, "Shared"), w.owner.project(w.ws, "Hidden")
-		share := base + project + "/guests/" + guest.userID()
-		if resp, _ := w.owner.do("PUT", share, nil); resp.StatusCode != 204 {
+		guest := w.s.join(t, w.owner, w.ws, "gus@example.com", "Gus", "guest")
+		shared, hidden := w.owner.project(w.ws, "Shared"), w.owner.project(w.ws, "Hidden")
+		if resp, _ := w.owner.do("PUT", "/libraries/"+w.ws+"/projects/"+shared+"/guests/"+guest.userID(), nil); resp.StatusCode != 204 {
 			t.Fatalf("share = %d", resp.StatusCode)
 		}
-		here, elsewhere := w.owner.section(w.ws, project, "One"), w.owner.section(w.ws, hidden, "Two")
-		at := func(section string) string { return `{"book":{"sectionId":"` + section + `"}}` }
-
+		page := w.owner.note(w.ws, shared, "Plan")
+		doc := "page:" + page
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		mine := socket(t, ctx, w.s, w.owner)
-		sayPresence(t, ctx, mine, w.ws, "project:"+project, 1, 1, at(here))
-		sayPresence(t, ctx, mine, w.ws, "project:"+hidden, 2, 1, at(elsewhere))
-
-		// Of the other project the guest hears nothing, nor is heard.
-		outside := socket(t, ctx, w.s, guest)
-		sayPresence(t, ctx, outside, w.ws, "project:"+hidden, 3, 1, `{}`)
-		quiet(t, ctx, outside)
-
-		theirs := socket(t, ctx, w.s, guest)
-		sayPresence(t, ctx, theirs, w.ws, "project:"+project, 4, 1, at(here))
-		presenceIn(t, ctx, theirs, here)
+		mine, danas, theirs := socket(t, ctx, w.s, w.owner), socket(t, ctx, w.s, dana), socket(t, ctx, w.s, guest)
+		sayPresence(t, ctx, mine, w.ws, doc, 1, 1, `{}`)
+		sayPresence(t, ctx, danas, w.ws, doc, 2, 1, `{}`)
+		sayPresence(t, ctx, theirs, w.ws, doc, 3, 1, `{}`)
+		presenceIn(t, ctx, theirs, dana.userID())
 		presenceIn(t, ctx, mine, guest.userID())
-		// A cursor said to be in another project's section reaches nobody so.
-		sayPresence(t, ctx, mine, w.ws, "project:"+project, 1, 2, at(elsewhere))
-		presenceIn(t, ctx, theirs, `"book":null`)
 
-		// The project is taken from the guest, who is out at once and stays so.
-		if resp, _ := w.owner.do("DELETE", share, nil); resp.StatusCode != 204 {
-			t.Fatalf("unshare = %d", resp.StatusCode)
-		}
-		presenceIn(t, ctx, mine, "null")
-		sayPresence(t, ctx, theirs, w.ws, "project:"+project, 4, 2, at(here))
-		sayPresence(t, ctx, mine, w.ws, "project:"+project, 1, 3, at(here))
-		quiet(t, ctx, theirs)
-
-		// In the trash it has no room, for a guest or anyone.
-		if resp, _ := w.owner.do("PUT", share, nil); resp.StatusCode != 204 {
-			t.Fatalf("share again = %d", resp.StatusCode)
-		}
-		theirs, member := socket(t, ctx, w.s, guest), socket(t, ctx, w.s, dana)
-		mine = socket(t, ctx, w.s, w.owner)
-		sayPresence(t, ctx, mine, w.ws, "project:"+project, 5, 1, at(here))
-		sayPresence(t, ctx, theirs, w.ws, "project:"+project, 6, 1, at(here))
-		presenceIn(t, ctx, theirs, w.owner.userID())
-		sayPresence(t, ctx, member, w.ws, "project:"+project, 7, 1, at(here))
-		presenceIn(t, ctx, member, guest.userID())
-		if resp, _ := w.owner.request("DELETE", base+project, nil); resp.StatusCode != 204 {
-			t.Fatalf("delete the project = %d", resp.StatusCode)
-		}
-		// What was on its way before may still come; then nothing does.
-		time.Sleep(100 * time.Millisecond)
-		// Nor is anyone let in again.
-		sayPresence(t, ctx, theirs, w.ws, "project:"+project, 6, 2, `{}`)
-		sayPresence(t, ctx, member, w.ws, "project:"+project, 7, 2, `{}`)
-		time.Sleep(100 * time.Millisecond)
-		sayPresence(t, ctx, mine, w.ws, "project:"+project, 5, 2, `{}`)
-		for _, sock := range []*websocket.Conn{theirs, member} {
-			none, stop := context.WithTimeout(ctx, 400*time.Millisecond)
-			for {
-				_, raw, err := sock.Read(none)
-				if err != nil {
-					break
-				}
-				var m struct{ Type, Update string }
-				_ = json.Unmarshal(raw, &m)
-				update, _ := base64.StdEncoding.DecodeString(m.Update)
-				if m.Type == "presence" && len(update) > 2 && update[1] == 5 && update[2] >= 2 && strings.Contains(string(update), "book") {
-					t.Errorf("heard in the room of a project in the trash: %q", update)
-				}
+		move := func(project any) {
+			t.Helper()
+			if resp, out := w.owner.do("POST", "/libraries/"+w.ws+"/page-moves", map[string]any{"page_ids": []string{page}, "project_id": project}); resp.StatusCode != 200 {
+				t.Fatalf("move = %d %v", resp.StatusCode, out)
 			}
-			stop()
 		}
+		// Out of the guest's sight, not the member's.
+		move(hidden)
+		presenceIn(t, ctx, mine, "null")
+		sayPresence(t, ctx, mine, w.ws, doc, 1, 2, `{"at":"hidden"}`)
+		presenceIn(t, ctx, danas, `{"at":"hidden"`)
+		sayPresence(t, ctx, theirs, w.ws, doc, 3, 2, `{"at":"let in"}`)
+		never(t, ctx, theirs, `"at":"hidden"`)
+		// Into the owner's own Unfiled, where nobody else is.
+		move(nil)
+		presenceIn(t, ctx, mine, "null")
+		sayPresence(t, ctx, mine, w.ws, doc, 1, 3, `{"at":"mine"}`)
+		sayPresence(t, ctx, danas, w.ws, doc, 2, 2, `{"at":"let in"}`)
+		never(t, ctx, danas, `"at":"mine"`)
+		never(t, ctx, mine, `"at":"let in"`)
 	})
 }

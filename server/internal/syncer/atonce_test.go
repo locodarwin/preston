@@ -24,14 +24,14 @@ func TestARenameAndTypingInWhatLinksToItAtOnce(t *testing.T) {
 		now := time.Now()
 		project := w.project("Garden")
 		target := uuid.NewString()
-		wantStatus(t, w.push("owner", op("section", target, hlcAt(now, "a"), newSection(project, "Title 0")))[0], "applied")
+		wantStatus(t, w.push("owner", op("page", target, hlcAt(now, "a"), newPage(project, nil, "Title 0")))[0], "applied")
 		var holders []string
 		for i := range 4 {
 			id := uuid.NewString()
 			holders = append(holders, id)
 			w.push("owner",
-				op("section", id, hlcAt(now, "a"), newSection(project, "Holder")),
-				op("section_update", uuid.NewString(), hlcAt(now, "a"), sectionRow(id, edit(t, uint64(100+i), "See [Title 0](/?section="+target+").")))) //nolint:gosec // small
+				op("page", id, hlcAt(now, "a"), newPage(project, nil, "Holder")),
+				op("page_update", uuid.NewString(), hlcAt(now, "a"), pageRow(id, edit(t, uint64(100+i), "See [Title 0](/?page="+target+").")))) //nolint:gosec // small
 		}
 		const rounds = 25
 		var wg sync.WaitGroup
@@ -45,14 +45,14 @@ func TestARenameAndTypingInWhatLinksToItAtOnce(t *testing.T) {
 		}
 		wg.Go(func() {
 			for i := range rounds {
-				try("owner", op("section", target, hlcAt(now.Add(time.Duration(i+1)*time.Millisecond), "a"), map[string]any{"title": fmt.Sprintf("Title %d", i+1)}))
+				try("owner", op("page", target, hlcAt(now.Add(time.Duration(i+1)*time.Millisecond), "a"), map[string]any{"title": fmt.Sprintf("Title %d", i+1)}))
 			}
 		})
 		for n, id := range holders {
 			wg.Go(func() {
 				for i := range rounds {
-					try("member", op("section_update", uuid.NewString(), hlcAt(now.Add(time.Duration(i+1)*time.Millisecond), "b"),
-						sectionRow(id, edit(t, uint64(1000+n*rounds+i), fmt.Sprintf("Line %d.", i))))) //nolint:gosec // small
+					try("member", op("page_update", uuid.NewString(), hlcAt(now.Add(time.Duration(i+1)*time.Millisecond), "b"),
+						pageRow(id, edit(t, uint64(1000+n*rounds+i), fmt.Sprintf("Line %d.", i))))) //nolint:gosec // small
 				}
 			})
 		}

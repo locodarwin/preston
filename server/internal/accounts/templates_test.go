@@ -54,18 +54,15 @@ func TestALibraryStartsWithTheTemplatesOnce(t *testing.T) {
 		}
 		f.join(t, owner.User, team.ID, "dana@example.com", "Dana", authz.Member)
 		each(t, d)
-		if rows(t, d, "library_id = ?", team.ID) != 6 || rows(t, d, "id = ? AND name = 'Character' AND recognized", pagetemplates.ID(team.ID, "character")) != 1 {
-			t.Error("not the six")
+		if rows(t, d, "library_id = ?", team.ID) != 5 || rows(t, d, "id = ? AND name = 'Meeting'", pagetemplates.ID(team.ID, "meeting")) != 1 {
+			t.Error("not the five")
 		}
-		if n := rows(t, d, "library_id = ? AND recognized", team.ID); n != 4 {
-			t.Errorf("%d are recognized, want 4", n)
-		}
-		if _, err := d.ExecContext(ctx, rebind(d, "DELETE FROM page_templates WHERE id = ?"), pagetemplates.ID(team.ID, "event")); err != nil {
+		if _, err := d.ExecContext(ctx, rebind(d, "DELETE FROM page_templates WHERE id = ?"), pagetemplates.ID(team.ID, "trip")); err != nil {
 			t.Fatal(err)
 		}
 		f.join(t, owner.User, team.ID, "eve@example.com", "Eve", authz.Guest)
 		f.signIn(t, "dana@example.com", accounts.Client{})
-		if n := rows(t, d, "library_id = ?", team.ID); n != 5 {
+		if n := rows(t, d, "library_id = ?", team.ID); n != 4 {
 			t.Errorf("%d templates after one was deleted", n)
 		}
 	})
@@ -77,7 +74,7 @@ func TestALibraryStartsWithTheTemplatesOnce(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if rows(t, d, "1 = 1") != 6 {
+			if rows(t, d, "1 = 1") != 5 {
 				t.Errorf("%d templates", rows(t, d, "1 = 1"))
 			}
 			each(t, d)

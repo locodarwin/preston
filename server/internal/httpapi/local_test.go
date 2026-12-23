@@ -186,7 +186,7 @@ func TestLocalModeOpensTokens(t *testing.T) {
 		t.Fatalf("tokens = %d %v", resp.StatusCode, tokens)
 	}
 	projects := "/libraries/" + ws + "/projects"
-	if code, out := tokenCall(t, s, secret, "POST", projects, `{"name":"Garden","type":"novel"}`, nil); code != 201 {
+	if code, out := tokenCall(t, s, secret, "POST", projects, `{"name":"Garden"}`, nil); code != 201 {
 		t.Fatalf("the token = %d %v", code, out)
 	}
 	if resp, body := window.do("PATCH", "/me/tokens/"+mine, map[string]any{"libraryIds": nil}); resp.StatusCode != 200 {

@@ -34,9 +34,9 @@ func newCheckoutWorld(t *testing.T, d *db.DB) checkoutWorld {
 	must(t, w.st.CreateMembership(ctx, sqlitedb.CreateMembershipParams{LibraryID: w.ws, UserID: admin, Role: "admin", Now: store.Now()}))
 	w.users["admin"] = admin
 	c := checkoutWorld{world: w, project: uuid.NewString(), folder: uuid.NewString()}
-	wantStatus(t, w.push("owner", op("project", c.project, later(0), newProject("Proposals")), bibleOf(c.project, later(0)))[1], "applied")
+	wantStatus(t, w.push("owner", op("project", c.project, later(0), newProject("Proposals")))[0], "applied")
 	wantStatus(t, w.push("owner", op("folder", c.folder, later(1), map[string]any{
-		"project_id": c.project, "parent_id": nil, "name": "Drafts", "made_by": w.users["owner"]}))[0], "applied")
+		"project_id": c.project, "parent_id": nil, "name": "Plans", "made_by": w.users["owner"]}))[0], "applied")
 	w.share(c.project, true)
 	up, err := w.svc.CreateFile(ctx, w.users["member"], w.ws, syncer.NewFile{ProjectID: c.project, FolderID: c.folder, Name: "Proposal.docx", Mime: "application/octet-stream", StorageKey: "k1", Size: 10}, syncer.Limits{})
 	must(t, err)

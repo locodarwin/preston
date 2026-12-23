@@ -106,7 +106,7 @@ func newWorld(t *testing.T, d *db.DB) *world {
 		w.users[role], w.names[role] = id, name
 	}
 	w.project = uuid.NewString()
-	w.push("owner", "project", w.project, map[string]any{"name": "Home", "type": "novel", "sort_key": "a0"})
+	w.push("owner", "project", w.project, map[string]any{"name": "Home", "sort_key": "a0"})
 	w.share(w.project, "guest")
 	return w
 }
@@ -144,9 +144,9 @@ func (w *world) pushAt(role string, at time.Time, entity, id string, fields map[
 
 func (w *world) share(project, role string) {
 	d := w.st.DB()
-	q := "INSERT INTO project_people (project_id, user_id, role, created_at) VALUES (?, ?, 'co_author', ?)"
+	q := "INSERT INTO project_people (project_id, user_id, role, created_at) VALUES (?, ?, 'editor', ?)"
 	if d.Dialect == db.Postgres {
-		q = "INSERT INTO project_people (project_id, user_id, role, created_at) VALUES ($1, $2, 'co_author', $3)"
+		q = "INSERT INTO project_people (project_id, user_id, role, created_at) VALUES ($1, $2, 'editor', $3)"
 	}
 	_, err := d.ExecContext(w.ctx, q, project, w.users[role], store.Now())
 	must(w.t, err)
@@ -263,7 +263,7 @@ func TestCommentsAndMentions(t *testing.T) {
 		m := sent[0]
 		if m.Subject != "Lee mentioned you in The lighthouse" ||
 			!strings.Contains(m.Text, "> Ask @Shawn and @Dana") ||
-			!strings.Contains(m.Text, "Open Team: "+base+"/projects/"+w.project+"?page="+in.page+"&tab=bible&thread="+in.id+"&ws="+w.ws+"&n=") ||
+			!strings.Contains(m.Text, "Open Team: "+base+"/projects/"+w.project+"?page="+in.page+"&thread="+in.id+"&ws="+w.ws+"&n=") ||
 			!strings.Contains(m.Text, base+"/settings/notifications") {
 			t.Fatalf("email:\n%s\n%s", m.Subject, m.Text)
 		}
@@ -590,8 +590,8 @@ func TestExcerptAndMentions(t *testing.T) {
 		t.Fatalf("Excerpt with a path that is no page = %q", got)
 	}
 	// Excerpt alone names no page: who may see a title is for the service.
-	ref := "[The shed](/projects/0192f0a0-0000-7000-8000-000000000003?tab=bible&page=0192f0a0-0000-7000-8000-000000000001) and [page](/series/0192f0a0-0000-7000-8000-000000000004?tab=bible&page=0192f0a0-0000-7000-8000-000000000002#soil)"
-	if got := notify.Excerpt(ref, 100); got != "a page and a page" {
+	ref := "[The shed](/projects/0192f0a0-0000-7000-8000-000000000003?page=0192f0a0-0000-7000-8000-000000000001) and [page](/projects/0192f0a0-0000-7000-8000-000000000004?page=0192f0a0-0000-7000-8000-000000000002#soil)"
+	if got := notify.Excerpt(ref, 100); got != "a note and a note" {
 		t.Fatalf("Excerpt with references = %q", got)
 	}
 	if got := notify.Excerpt("Read [this](https://example.com) now", 100); got != "Read this (https://example.com) now" {
@@ -643,14 +643,14 @@ func TestExcerptTitlesFollowWhoSees(t *testing.T) {
 		w.comment("guest", in, "Little")
 		shared := w.page("member", w.project, "The gate")
 		private := uuid.NewString()
-		w.push("owner", "project", private, map[string]any{"name": "Private", "type": "novel", "sort_key": "a1"})
+		w.push("owner", "project", private, map[string]any{"name": "Private", "sort_key": "a1"})
 		secret := w.page("owner", private, "Secret plans")
 		gone := uuid.NewString()
 		w.run()
 		w.mail.take()
 
-		at := func(project, page string) string { return "/projects/" + project + "?tab=bible&page=" + page }
-		w.comment("owner", in, "See [Old title]("+at(w.project, shared)+"), [page]("+at(private, secret)+") and [Secret plans](/series/0192f0a0-0000-7000-8000-000000000004?tab=bible&page="+gone+")")
+		at := func(project, page string) string { return "/projects/" + project + "?page=" + page }
+		w.comment("owner", in, "See [Old title]("+at(w.project, shared)+"), [page]("+at(private, secret)+") and [Secret plans](/projects/0192f0a0-0000-7000-8000-000000000004?page="+gone+")")
 		w.run()
 		bodies := func(role string) []string {
 			page, err := w.svc.List(w.ctx, w.users[role], "", 100)
@@ -663,10 +663,10 @@ func TestExcerptTitlesFollowWhoSees(t *testing.T) {
 			}
 			return out
 		}
-		if got := bodies("member"); !slices.Equal(got, []string{"See The gate, Secret plans and a page"}) {
+		if got := bodies("member"); !slices.Equal(got, []string{"See The gate, Secret plans and a note"}) {
 			t.Fatalf("member's = %q", got)
 		}
-		if got := bodies("guest"); !slices.Equal(got, []string{"See The gate, a page and a page"}) {
+		if got := bodies("guest"); !slices.Equal(got, []string{"See The gate, a note and a note"}) {
 			t.Fatalf("guest's = %q", got)
 		}
 	})

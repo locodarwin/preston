@@ -12,50 +12,6 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// newPage is a page of a project's story bible.
-func newPage(project string, parent any, title string) map[string]any {
-	return pageIn(syncer.SpaceID(project, "bible"), parent, title)
-}
-
-func pageIn(space string, parent any, title string) map[string]any {
-	return map[string]any{"space_id": space, "parent_id": parent, "template_id": nil, "title": title, "body": "", "aliases": []any{},
-		"recognized": nil, "picture_id": nil, "sort_key": "a0", "deleted_at": nil}
-}
-
-// newSpace is a space of a project (or, with none, of a series).
-func newSpace(kind string, project, series any) map[string]any {
-	return map[string]any{"kind": kind, "project_id": project, "series_id": series, "name": "", "moved_to_id": nil, "deleted_at": nil}
-}
-
-// topPage is an ID for a page at the top of a project's story bible, the
-// same each time, for tests to share.
-func topPage(of string) string { return uuid.NewSHA1(uuid.NameSpaceOID, []byte(of)).String() }
-
-// bibleOf makes the op that makes a project's story bible.
-func bibleOf(project, hlc string) syncer.Op {
-	return op("space", syncer.SpaceID(project, "bible"), hlc, newSpace("bible", project, nil))
-}
-
-// seriesBibleOf makes the op that makes a series' bible.
-func seriesBibleOf(series, hlc string) syncer.Op {
-	return op("space", syncer.SpaceID(series, "bible"), hlc, newSpace("bible", nil, series))
-}
-
-// membersBible is the bible of a series of the library's, for pages that no
-// guest sees, made the first time it is asked for.
-func (w *world) membersBible() string {
-	w.t.Helper()
-	series := uuid.NewSHA1(uuid.NameSpaceURL, []byte(w.ws)).String()
-	space := syncer.SpaceID(series, "bible")
-	if w.count("spaces", "id = ?", space) == 0 {
-		h := hlcAt(time.Now().Add(-time.Minute), "a")
-		for _, res := range w.push("owner", op("series", series, h, newSeries("Saga")), seriesBibleOf(series, h)) {
-			wantStatus(w.t, res, "applied")
-		}
-	}
-	return space
-}
-
 func TestPagesKeepTheirShape(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
@@ -64,7 +20,7 @@ func TestPagesKeepTheirShape(t *testing.T) {
 		project := w.project("House")
 		a, b, c := uuid.NewString(), uuid.NewString(), uuid.NewString()
 
-		// The top of a space is a list.
+		// The top of a project is a list.
 		wantStatus(t, w.push("owner", op("page", a, h, newPage(project, nil, "Paint")))[0], "applied")
 		wantStatus(t, w.push("owner", op("page", c, h, newPage(project, nil, "Floors")))[0], "applied")
 		wantStatus(t, w.push("owner", op("page", b, h, newPage(project, a, "Colors")))[0], "applied")
@@ -75,8 +31,15 @@ func TestPagesKeepTheirShape(t *testing.T) {
 		wantStatus(t, w.push("owner", op("page", b, next, map[string]any{"parent_id": c}))[0], "applied")
 		wantStatus(t, w.push("owner", op("page", b, hlcAt(now.Add(2*time.Second), "a"), map[string]any{"parent_id": nil}))[0], "applied")
 		wantStatus(t, w.push("owner", op("page", b, hlcAt(now.Add(2*time.Second), "a"), map[string]any{"deleted_at": now}))[0], "applied")
-		// Each is in a space.
+		// One that says nothing of a place is in its maker's Unfiled, and one
+		// that doesn't say who made it isn't made.
+		lost := uuid.NewString()
+		wantStatus(t, w.push("owner", op("page", lost, h, map[string]any{"title": "Lost", "sort_key": "a0", "created_by": w.users["owner"]}))[0], "applied")
+		if got := w.rowFields("page", lost); got["unfiled_by"] != w.users["owner"] || got["project_id"] != nil {
+			t.Errorf("a page with no place: %v", got)
+		}
 		wantStatus(t, w.push("owner", op("page", uuid.NewString(), h, map[string]any{"title": "Lost", "sort_key": "a0"}))[0], "rejected")
+		wantRefused(t, "a page made in another's name", w.push("owner", op("page", uuid.NewString(), h, map[string]any{"title": "Lost", "sort_key": "a0", "created_by": w.users["member"]}))[0], "")
 	})
 }
 
@@ -98,7 +61,7 @@ func TestAPagesBodyIsALiveDocument(t *testing.T) {
 			t.Fatalf("%d rows", n)
 		}
 		// Presence goes by who may see the page.
-		seen, err := w.svc.SeesDoc(context.Background(), w.users["member"], w.ws, "page:"+main)
+		_, seen, err := w.svc.SeesDoc(context.Background(), w.users["member"], w.ws, "page:"+main)
 		if err != nil || !seen {
 			t.Fatalf("a member cannot see the page: %v", err)
 		}
@@ -117,7 +80,7 @@ func TestGuestsSeeThePagesOfTheirProjectsOnly(t *testing.T) {
 			w.push("owner", op("page", topPage(p), h, newPage(p, nil, "")))
 		}
 		home := topPage(w.ws)
-		w.push("owner", op("page", home, h, pageIn(w.membersBible(), nil, "")))
+		w.all("owner", op("page", home, h, newPage(nil, nil, "")))
 		snap, err := w.svc.Bootstrap(context.Background(), w.users["guest"], w.ws)
 		must(t, err)
 		var pages []string
@@ -129,11 +92,13 @@ func TestGuestsSeeThePagesOfTheirProjectsOnly(t *testing.T) {
 		if len(pages) != 1 || pages[0] != topPage(shared) {
 			t.Fatalf("the guest sees pages %v", pages)
 		}
-		// The guest writes in the shared project's pages, not the library's.
+		// The guest writes in the shared project's pages, and what they write for another is their own.
 		wantStatus(t, w.push("guest", op("page", uuid.NewString(), h, newPage(shared, topPage(shared), "Mine")))[0], "applied")
-		wantStatus(t, w.push("guest", op("page", uuid.NewString(), h, pageIn(w.membersBible(), home, "Sneaky")))[0], "rejected")
-		if seen, _ := w.svc.SeesDoc(context.Background(), w.users["guest"], w.ws, "page:"+home); seen {
-			t.Fatal("the guest can open a page of the series'")
+		if got := w.takes("guest", op("page", uuid.NewString(), h, newPage(hidden, topPage(hidden), "Sneaky"))); got["project_id"] != nil || got["unfiled_by"] != w.users["guest"] {
+			t.Errorf("a guest's page for a hidden project is in %v", got)
+		}
+		if _, seen, _ := w.svc.SeesDoc(context.Background(), w.users["guest"], w.ws, "page:"+home); seen {
+			t.Fatal("the guest can open a page of the owner's own")
 		}
 	})
 }

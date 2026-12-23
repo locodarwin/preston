@@ -33,7 +33,7 @@ func TestAvatars(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		f := newFixture(t, d)
-		rec := &recorder{}
+		rec := &recorder{st: f.st}
 		f.svc.SetEvents(rec)
 		f.svc.SetContent(rec)
 		owner := f.setup(t)
@@ -57,7 +57,7 @@ func TestAvatars(t *testing.T) {
 		rec.takePeople()
 
 		// Setting a picture tells everyone who may know of Dana, and Dana;
-		// not Eli, who left, nor Gil, a guest with no book in common.
+		// not Eli, who left, nor Gil, a guest with no project in common.
 		u, err := f.svc.SetAvatar(ctx, dana.ID, "0123456789abcdef0123456789abcdef")
 		if err != nil || u.Avatar.String != "0123456789abcdef0123456789abcdef" {
 			t.Fatalf("SetAvatar = %+v, %v", u.Avatar, err)

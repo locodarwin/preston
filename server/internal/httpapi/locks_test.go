@@ -13,7 +13,7 @@ import (
 func TestALockedPageRefusesTheAPI(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newTokenWorld(t, d)
-		page := "/libraries/" + w.ws + "/pages/" + w.owner.biblePage(w.ws, "", "Plan")
+		page := "/libraries/" + w.ws + "/pages/" + w.owner.note(w.ws, "", "Plan")
 		owner := w.owner.userID()
 		patch := func(body string) (int, map[string]any) {
 			t.Helper()

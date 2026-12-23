@@ -60,7 +60,7 @@ type table struct {
 	// refs maps a column to the table it references, and to its column.
 	refs map[string]string
 	to   map[string]string
-	// self maps a column that references this same table (a section's
+	// self maps a column that references this same table (a page's
 	// parent) to the column it references.
 	self map[string]string
 }

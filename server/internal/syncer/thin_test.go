@@ -105,13 +105,13 @@ func TestAHistoryPastItsBoundsKeepsEveryDay(t *testing.T) {
 
 // A sharp cut is text taken out, not text typed, moved or put right.
 func TestWhatIsASharpCut(t *testing.T) {
-	var scene, other, japanese strings.Builder
+	var text, other, japanese strings.Builder
 	for i := range 300 {
-		fmt.Fprintf(&scene, "Sentence %d of the scene says something new. ", i)
+		fmt.Fprintf(&text, "Sentence %d of the page says something new. ", i)
 		fmt.Fprintf(&other, "%d other words altogether. ", 1000+i)
 		japanese.WriteRune(rune('一' + i))
 	}
-	s, half := scene.String(), scene.Len()/2
+	s, half := text.String(), text.Len()/2
 	for _, c := range []struct {
 		what, was, now string
 		want           bool

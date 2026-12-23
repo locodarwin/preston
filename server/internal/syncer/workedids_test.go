@@ -56,11 +56,11 @@ func TestSharedIDVectors(t *testing.T) {
 // and each of their fields can go on a page.
 func TestBuiltInTemplatesAreSound(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
-		s := newSaga(t, d)
+		s := newTree(t, d)
 		seen := map[string]bool{}
 		for _, b := range pagetemplates.BuiltIn {
 			s.all("owner", op("page_template", uuid.NewString(), s.at(1, "a"), map[string]any{
-				"name": b.Name, "color": b.Color, "recognized": b.Recognized, "fields": b.Fields, "body": b.Body, "sort_key": "a0"}))
+				"name": b.Name, "color": b.Color, "fields": b.Fields, "body": b.Body, "sort_key": "a0"}))
 			page := uuid.NewString()
 			s.all("owner", op("page", page, s.at(1, "a"), newPage(s.project, nil, b.Name)))
 			for _, f := range b.Fields {

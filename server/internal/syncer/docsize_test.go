@@ -216,9 +216,9 @@ func TestADocumentPastItsBoundIsMergedToTakeEditsAgain(t *testing.T) {
 func TestRowsPushedAtOnceTakeTurnsAtTheBound(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		section := uuid.NewString()
+		note := uuid.NewString()
 		project := w.project("Garden")
-		wantStatus(t, w.push("owner", op("section", section, hlcAt(time.Now(), "a"), newSection(project, "Beds")))[0], "applied")
+		wantStatus(t, w.push("owner", op("page", note, hlcAt(time.Now(), "a"), newPage(project, nil, "Beds")))[0], "applied")
 		// A page of three rows of about 88,000 parts.
 		t.Run("page", func(t *testing.T) {
 			md := ""
@@ -229,14 +229,14 @@ func TestRowsPushedAtOnceTakeTurnsAtTheBound(t *testing.T) {
 			}
 			takeTurns(t, w, d, "page_update", "page_updates", "page_id", newBigPage(t, w).id, pageRow, updates)
 		})
-		// A section, of rows of deletions of what never came, which show
+		// A page, of rows of deletions of what never came, which show
 		// nothing and merge into no row.
-		t.Run("section", func(t *testing.T) {
+		t.Run("page", func(t *testing.T) {
 			var updates [][]byte
 			for i := range 3 {
 				updates = append(updates, deletions(999, 2*88_000*i, 88_000))
 			}
-			takeTurns(t, w, d, "section_update", "section_updates", "section_id", section, sectionRow, updates)
+			takeTurns(t, w, d, "page_update", "page_updates", "page_id", note, pageRow, updates)
 		})
 	})
 }
@@ -333,23 +333,23 @@ func TestARowNamingWhatTheDocumentLacksIsRefused(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
 		now := time.Now()
-		section := uuid.NewString()
+		note := uuid.NewString()
 		project := w.project("Garden")
-		wantStatus(t, w.push("owner", op("section", section, hlcAt(now, "a"), newSection(project, "Beds")))[0], "applied")
+		wantStatus(t, w.push("owner", op("page", note, hlcAt(now, "a"), newPage(project, nil, "Beds")))[0], "applied")
 		first := edit(t, 11, "Buy cedar boards.")
-		wantStatus(t, w.push("owner", op("section_update", uuid.NewString(), hlcAt(now, "a"), sectionRow(section, first)))[0], "applied")
-		res := w.push("member", op("section_update", uuid.NewString(), hlcAt(now, "b"), sectionRow(section, deletions(999, 1, 1000))))[0]
+		wantStatus(t, w.push("owner", op("page_update", uuid.NewString(), hlcAt(now, "a"), pageRow(note, first)))[0], "applied")
+		res := w.push("member", op("page_update", uuid.NewString(), hlcAt(now, "b"), pageRow(note, deletions(999, 1, 1000))))[0]
 		wantStatus(t, res, "rejected")
 		// Named, so the device builds its copy again from the rows.
 		if res.Code != syncer.RefusedCode {
 			t.Fatalf("code %q", res.Code)
 		}
-		if n := w.count("section_updates", "section_id = ?", section); n != 1 {
+		if n := w.count("page_updates", "page_id = ?", note); n != 1 {
 			t.Fatalf("%d rows", n)
 		}
 		// Deleting what it holds is an edit like any other.
-		wantStatus(t, w.push("member", op("section_update", uuid.NewString(), hlcAt(now, "b"), sectionRow(section, edit(t, 12, "Buy boards.", first))))[0], "applied")
-		if got := w.rowFields("section", section)["body"]; got != "Buy boards." {
+		wantStatus(t, w.push("member", op("page_update", uuid.NewString(), hlcAt(now, "b"), pageRow(note, edit(t, 12, "Buy boards.", first))))[0], "applied")
+		if got := w.rowFields("page", note)["body"]; got != "Buy boards." {
 			t.Fatalf("body = %q", got)
 		}
 	})
@@ -361,26 +361,26 @@ func TestARowWithALinkToANumberIsRefused(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
 		now := time.Now()
-		section := uuid.NewString()
+		note := uuid.NewString()
 		project := w.project("Garden")
-		wantStatus(t, w.push("owner", op("section", section, hlcAt(now, "a"), newSection(project, "Beds")))[0], "applied")
+		wantStatus(t, w.push("owner", op("page", note, hlcAt(now, "a"), newPage(project, nil, "Beds")))[0], "applied")
 		doc := &ydoc.Node{Type: "doc", Content: []*ydoc.Node{{Type: "paragraph", Content: []*ydoc.Node{
 			{Type: "text", Text: "here", Marks: []ydoc.Mark{{Type: "link", Attrs: map[string]any{"href": 123}}}},
 		}}}}
 		u, err := ydoc.Replace(nil, doc, 11)
 		must(t, err)
-		res := w.push("member", op("section_update", uuid.NewString(), hlcAt(now, "b"), sectionRow(section, u)))[0]
+		res := w.push("member", op("page_update", uuid.NewString(), hlcAt(now, "b"), pageRow(note, u)))[0]
 		wantStatus(t, res, "rejected")
 		if !strings.Contains(res.Message, "link") || res.Code != syncer.RefusedCode {
 			t.Fatalf("message %q, code %q", res.Message, res.Code)
 		}
 		// So is a row the server can't read at all, but not a refusal
 		// of another field.
-		res = w.push("member", op("section_update", uuid.NewString(), hlcAt(now, "b"), map[string]any{"section_id": section, "data": "////", "deleted_at": nil}))[0]
+		res = w.push("member", op("page_update", uuid.NewString(), hlcAt(now, "b"), map[string]any{"page_id": note, "data": "////", "deleted_at": nil}))[0]
 		if res.Status != "rejected" || res.Code != syncer.RefusedCode {
 			t.Fatalf("unreadable: %s, code %q", res.Status, res.Code)
 		}
-		res = w.push("member", op("section", section, hlcAt(now, "c"), map[string]any{"title": "a\nb"}))[0]
+		res = w.push("member", op("page", note, hlcAt(now, "c"), map[string]any{"title": "a\nb"}))[0]
 		if res.Status != "rejected" || res.Code != "" {
 			t.Fatalf("a title of two lines: %s, code %q", res.Status, res.Code)
 		}
@@ -394,24 +394,24 @@ func TestARowWithALinkToANumberIsRefused(t *testing.T) {
 func TestTypingPastABodysLengthIsOfferedBack(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		p := w.project("Book")
-		linked, s := w.section(p, "Home").ID, w.section(p, "One").ID
-		link := fmt.Sprintf("[Home](/projects/%s?section=%s)\n\n", p, linked)
+		p := w.project("House")
+		linked, s := w.page(p, "Home").ID, w.page(p, "One").ID
+		link := fmt.Sprintf("[Home](/projects/%s?page=%s)\n\n", p, linked)
 		full := link + strings.Repeat("a", 999_990-len(link))
 		base := edit(t, 11, full)
-		wantStatus(t, w.push("owner", op("section_update", uuid.NewString(), later(1), sectionRow(s, base)))[0], "applied")
-		res := w.push("owner", op("section_update", uuid.NewString(), later(2), sectionRow(s, edit(t, 11, full+"\n\nThe next paragraph.", base))))[0]
+		wantStatus(t, w.push("owner", op("page_update", uuid.NewString(), later(1), pageRow(s, base)))[0], "applied")
+		res := w.push("owner", op("page_update", uuid.NewString(), later(2), pageRow(s, edit(t, 11, full+"\n\nThe next paragraph.", base))))[0]
 		wantRefused(t, "typing past the length", res, "too large")
 		if res.Code != syncer.FullCode {
 			t.Errorf("typing past the length has the code %q, want %q", res.Code, syncer.FullCode)
 		}
-		wantStatus(t, w.push("owner", op("section", linked, later(3), map[string]any{"title": "Home, sweet home"}))[0], "applied")
-		if got := w.rowFields("section", s)["body"]; got != full {
+		wantStatus(t, w.push("owner", op("page", linked, later(3), map[string]any{"title": "Home, sweet home"}))[0], "applied")
+		if got := w.rowFields("page", s)["body"]; got != full {
 			t.Errorf("the body is now %d characters", len(got.(string)))
 		}
 		short := edit(t, 12, link+"Cut down.", base)
-		wantStatus(t, w.push("owner", op("section_update", uuid.NewString(), later(4), sectionRow(s, short)))[0], "applied")
-		if got := w.rowFields("section", s)["body"]; got != link+"Cut down." {
+		wantStatus(t, w.push("owner", op("page_update", uuid.NewString(), later(4), pageRow(s, short)))[0], "applied")
+		if got := w.rowFields("page", s)["body"]; got != link+"Cut down." {
 			t.Errorf("after a cut the body is %.80q", got)
 		}
 	})

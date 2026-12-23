@@ -46,16 +46,16 @@ func TestAccessLostInTheMiddleOfAPushEndsIt(t *testing.T) {
 		w.share(p, true)
 		w.svc.SetWatcher(&takesAway{w: w, project: p})
 		first, second := uuid.NewString(), uuid.NewString()
-		_, _, err := w.svc.Push(context.Background(), w.users["guest"], w.ws, []syncer.Op{
-			op("section", first, later(0), newSection(p, "Before")),
-			op("section", second, later(1), newSection(p, "After")),
-		})
+		_, _, err := w.svc.Push(context.Background(), w.users["guest"], w.ws, w.signed("guest",
+			op("page", first, later(0), newPage(p, nil, "Before")),
+			op("page", second, later(1), newPage(p, nil, "After")),
+		))
 		if apperr.KindOf(err) != apperr.Gone {
 			t.Errorf("the push answers %v, want that access changed", err)
 		}
-		if w.count("sections", "id = ?", first) != 1 || w.count("sections", "id = ?", second) != 0 {
+		if w.count("pages", "id = ?", first) != 1 || w.count("pages", "id = ?", second) != 0 {
 			t.Errorf("made %d before and %d after the project was taken away, want 1 and 0",
-				w.count("sections", "id = ?", first), w.count("sections", "id = ?", second))
+				w.count("pages", "id = ?", first), w.count("pages", "id = ?", second))
 		}
 	})
 }
@@ -85,7 +85,7 @@ func TestAPullAcrossAChangeOfAccessSaysSo(t *testing.T) {
 		plain := w.st.Queries
 		w.st.Queries = meanwhile{plain, func() {
 			w.share(p, true)
-			w.push("owner", op("section", uuid.NewString(), later(0), newSection(p, "New")))
+			w.push("owner", op("page", uuid.NewString(), later(0), newPage(p, nil, "New")))
 		}}
 		_, err = w.svc.Pull(ctx, w.users["guest"], w.ws, seq)
 		w.st.Queries = plain
@@ -96,22 +96,22 @@ func TestAPullAcrossAChangeOfAccessSaysSo(t *testing.T) {
 }
 
 // A guest's trash holds what is deleted in the projects shared with them,
-// and nothing of any other, of the library's or of its series.
+// and nothing of any other, of the library's or of anyone's Unfiled.
 func TestAGuestsTrashIsTheirProjectsAlone(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
-		shared, hidden, gone, series := w.project("Shared"), w.project("Hidden"), w.project("Unannounced"), uuid.NewString()
+		shared, hidden, gone := w.project("Shared"), w.project("Hidden"), w.project("Unannounced")
 		w.share(shared, true)
-		w.push("owner", op("series", series, later(0), newSeries("Saga")), op("series", series, later(1), deletedNow()), op("project", gone, later(1), deletedNow()))
+		w.push("owner", op("project", gone, later(1), deletedNow()))
 		var theirs []string
-		all := 2
+		all := 1
 		for _, project := range []any{shared, hidden, nil} {
 			made := map[string]map[string]any{"folder": w.newFolder("owner", project, "Maps")}
 			if p, ok := project.(string); ok {
-				made["section"], made["page"] = newSection(p, "Scene"), newPage(p, w.mainPage(p), "Notes")
+				made["page"] = newPage(p, w.mainPage(p), "Notes")
 			} else {
-				made["page"] = pageIn(w.membersBible(), nil, "Notes")
+				made["page_template"] = map[string]any{"name": "Ship", "sort_key": "a0"}
 			}
 			for entity, row := range made {
 				id := uuid.NewString()
@@ -135,6 +135,12 @@ func TestAGuestsTrashIsTheirProjectsAlone(t *testing.T) {
 			return ids
 		}
 		slices.Sort(theirs)
+		// Something of the owner's own is in nobody else's.
+		own := uuid.NewString()
+		w.all("owner", op("page", own, later(1), newPage(nil, nil, "Mine")), op("page", own, later(2), deletedNow()))
+		if got := listed("owner"); !slices.Contains(got, own) {
+			t.Errorf("the owner's trash lacks their own page: %v", got)
+		}
 		if got := listed("guest"); !slices.Equal(got, theirs) {
 			t.Errorf("the guest's trash holds %v, want %v", got, theirs)
 		}

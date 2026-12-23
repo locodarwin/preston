@@ -8,16 +8,17 @@ import (
 
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/dbtest"
-	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// page makes a page in a project's story bible; thread pins a thread to
-// it, as the first comment's author does.
+// page makes a page in a project, or with "" in someone's own Unfiled; thread
+// pins a thread to it, as the first comment's author does.
 func (w *world) page(role, project, title string) string {
-	space := syncer.SpaceID(project, "bible")
-	w.push(role, "space", space, map[string]any{"kind": "bible", "project_id": project})
+	var in, unfiled any = project, nil
+	if project == "" {
+		in, unfiled = nil, w.users[role]
+	}
 	id := uuid.NewString()
-	w.push(role, "page", id, map[string]any{"space_id": space, "title": title, "sort_key": "a1"})
+	w.push(role, "page", id, map[string]any{"project_id": in, "unfiled_by": unfiled, "created_by": w.users[role], "title": title, "sort_key": "a1"})
 	return id
 }
 
@@ -60,7 +61,7 @@ func TestCommentsOnPages(t *testing.T) {
 		list, err := w.svc.List(w.ctx, w.users["member"], "", 10)
 		must(t, err)
 		url := list.Items[0].URL
-		for _, part := range []string{"/projects/" + w.project + "?", "page=" + page, "thread=" + thread, "tab=bible", "ws=" + w.ws} {
+		for _, part := range []string{"/projects/" + w.project + "?", "page=" + page, "thread=" + thread, "ws=" + w.ws} {
 			if !strings.Contains(url, part) {
 				t.Fatalf("url %q lacks %q", url, part)
 			}
@@ -74,20 +75,10 @@ func TestPageCommentsReachOnlyWhoSeesThePage(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
 		hidden := uuid.NewString()
-		w.push("owner", "project", hidden, map[string]any{"name": "Hidden", "type": "novel", "sort_key": "a1"})
+		w.push("owner", "project", hidden, map[string]any{"name": "Hidden", "sort_key": "a1"})
 		page := w.page("owner", hidden, "Secret")
 		thread := w.thread("owner", page)
 		w.threadComment("owner", page, thread, "Ask "+w.mention("guest"))
-		w.run()
-		want(t, w.inbox("guest"))
-
-		// A series' bible is never a guest's either.
-		series, main := uuid.NewString(), uuid.NewString()
-		w.push("owner", "series", series, map[string]any{"name": "Saga", "sort_key": "a0"})
-		w.push("owner", "space", syncer.SpaceID(series, "bible"), map[string]any{"kind": "bible", "series_id": series})
-		w.push("owner", "page", main, map[string]any{"space_id": syncer.SpaceID(series, "bible"), "sort_key": "a0"})
-		onSeries := w.thread("owner", main)
-		w.threadComment("owner", main, onSeries, "Ask "+w.mention("guest"))
 		w.run()
 		want(t, w.inbox("guest"))
 	})
@@ -116,23 +107,19 @@ func TestPageCommentsAreMarkdown(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
 		private := uuid.NewString()
-		w.push("owner", "project", private, map[string]any{"name": "Private", "type": "novel", "sort_key": "a1"})
+		w.push("owner", "project", private, map[string]any{"name": "Private", "sort_key": "a1"})
 		secret := w.page("owner", private, "Secret plans")
 		shared := w.page("owner", w.project, "The gate")
 		page := w.page("owner", w.project, "Roasting schedule")
-		scene, hidden := uuid.NewString(), uuid.NewString()
-		w.push("owner", "section", scene, map[string]any{"project_id": w.project, "kind": "scene", "title": "The storm", "sort_key": "a0"})
-		w.push("owner", "section", hidden, map[string]any{"project_id": private, "kind": "scene", "title": "The twist", "sort_key": "a0"})
 		thread := w.thread("owner", page)
 		w.threadComment("owner", page, thread, "**Ask** "+w.mention("guest")+" and `"+w.mention("member")+"`:\n\n"+
-			"- [ ] see [Old title](/projects/"+w.project+"?tab=bible&page="+shared+")\n- [x] and [page](/projects/"+private+"?tab=bible&page="+secret+")\n\n"+
-			"[section](/projects/"+w.project+"?section="+scene+") then [section](/projects/"+private+"?section="+hidden+")\n\n```\nrows: 6\n```")
+			"- [ ] see [Old title](/projects/"+w.project+"?page="+shared+")\n- [x] and [page](/projects/"+private+"?page="+secret+")\n\n```\nrows: 6\n```")
 		w.run()
 		want(t, w.inbox("member"))
 		want(t, w.inbox("guest"), "mention: Shawn mentioned you in Roasting schedule")
 		list, err := w.svc.List(w.ctx, w.users["guest"], "", 10)
 		must(t, err)
-		if got := list.Items[0].Body; got != "Ask @Lee and @Dana: ☐ see The gate ☑ and a page The storm then a section rows: 6" {
+		if got := list.Items[0].Body; got != "Ask @Lee and @Dana: ☐ see The gate ☑ and a note rows: 6" {
 			t.Fatalf("the guest's excerpt = %q", got)
 		}
 	})
@@ -151,5 +138,71 @@ func TestPageWideThreadsTell(t *testing.T) {
 		w.threadComment("owner", page, thread, "Yes")
 		w.run()
 		want(t, w.inbox("member"), "page_comment: Shawn commented on Roasting schedule")
+	})
+}
+
+// Nobody hears of what is said on a page in someone's Unfiled: not as it is
+// written, not when the page is filed right after, and not later.
+func TestCommentsInUnfiledTellNobody(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		page := w.page("member", "", "Roasting schedule")
+		thread := w.thread("member", page)
+		w.threadComment("member", page, thread, "Ask "+w.mention("owner"))
+		w.run()
+		filed := func(project any) {
+			w.push("member", "page", page, map[string]any{"project_id": project, "parent_id": nil})
+		}
+		filed(w.project)
+		w.run()
+		want(t, w.inbox("owner"))
+		// Filed before the queue had its turn.
+		quick := w.page("member", "", "On second thought")
+		at := w.thread("member", quick)
+		w.threadComment("member", quick, at, "Ask "+w.mention("owner"))
+		w.push("member", "page", quick, map[string]any{"project_id": w.project})
+		w.run()
+		want(t, w.inbox("owner"))
+		if w.stored("owner") != 0 || len(w.mail.take()) != 0 {
+			t.Fatal("something is kept or was sent for the owner")
+		}
+
+		// What is said once it is filed does tell, and is taken back out of the
+		// list with the page, not lost: it is there again when the page is.
+		w.threadComment("member", page, thread, "Now, "+w.mention("owner"))
+		w.run()
+		want(t, w.inbox("owner"), "mention: Dana mentioned you in Roasting schedule")
+		filed(nil)
+		want(t, w.inbox("owner"))
+		if list, err := w.svc.List(w.ctx, w.users["owner"], "", 10); err != nil || list.Unread != 0 {
+			t.Errorf("a notification they can't see is counted: %d, %v", list.Unread, err)
+		}
+		filed(w.project)
+		want(t, w.inbox("owner"), "mention: Dana mentioned you in Roasting schedule")
+
+		// Its writer's own list leads to it in Unfiled.
+		w.threadComment("owner", page, thread, "Tuesday")
+		w.run()
+		filed(nil)
+		list, err := w.svc.List(w.ctx, w.users["member"], "", 10)
+		must(t, err)
+		if len(list.Items) != 1 || !strings.HasPrefix(list.Items[0].URL, "/unfiled?") && !strings.Contains(list.Items[0].URL, "/unfiled?") {
+			t.Errorf("the writer is told %+v", list.Items)
+		}
+	})
+}
+
+// A note without a title is named by its first words in what people are told.
+func TestAnUntitledNoteIsNamedByItsFirstWords(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		page := w.page("member", w.project, "")
+		w.push("member", "page", page, map[string]any{"body": "## Milk and *eggs*\n\nOn the way home."})
+		w.threadComment("member", page, w.thread("member", page), "Right, "+w.mention("owner")+"?")
+		empty := w.page("member", w.project, "")
+		w.run()
+		w.threadComment("member", empty, w.thread("member", empty), "And "+w.mention("owner")+"?")
+		w.run()
+		want(t, w.inbox("owner"), "mention: Dana mentioned you in Untitled note", "mention: Dana mentioned you in Milk and eggs")
 	})
 }

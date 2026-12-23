@@ -55,11 +55,11 @@ func (w *world) count(table, where string, args ...any) int {
 	return n
 }
 
-// section makes a scene through REST.
-func (w *world) section(project, title string) *syncer.Record {
+// page makes a page at the top of a project through REST.
+func (w *world) page(project, title string) *syncer.Record {
 	w.t.Helper()
-	return w.mustWrite("owner", syncer.Write{Entity: "section", Mode: syncer.Create,
-		Fields: fields(map[string]any{"project_id": project, "kind": "scene", "title": title})})
+	return w.mustWrite("owner", syncer.Write{Entity: "page", Mode: syncer.Create,
+		Fields: fields(map[string]any{"project_id": project, "title": title})})
 }
 
 // file uploads a file to Library Files.
@@ -71,11 +71,11 @@ func (w *world) file(name string) string {
 	return up.File.ID
 }
 
-// mainPage makes a page at the top of a project's bible through REST.
+// mainPage makes the page topPage names through REST.
 func (w *world) mainPage(project string) string {
 	w.t.Helper()
 	return w.mustWrite("owner", syncer.Write{Entity: "page", ID: topPage(project), Mode: syncer.Create,
-		Fields: fields(map[string]any{"space_id": syncer.SpaceID(project, "bible")})}).ID
+		Fields: fields(map[string]any{"project_id": project})}).ID
 }
 
 func TestRESTStampObservesTheFieldsItWrites(t *testing.T) {
@@ -84,26 +84,26 @@ func TestRESTStampObservesTheFieldsItWrites(t *testing.T) {
 		project := w.project("Garden")
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		w.svc.SetNow(func() time.Time { return now })
-		section := w.section(project, "Seeds")
+		note := w.page(project, "Seeds")
 		// A device 50 seconds ahead writes the title.
 		ahead := hlcAt(now.Add(50*time.Second), "fast")
-		wantStatus(t, w.push("owner", op("section", section.ID, ahead, map[string]any{"title": "From the future"}))[0], "applied")
+		wantStatus(t, w.push("owner", op("page", note.ID, ahead, map[string]any{"title": "From the future"}))[0], "applied")
 
-		rec := w.mustWrite("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Update, Fields: fields(map[string]any{"title": "Mine"})})
+		rec := w.mustWrite("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Update, Fields: fields(map[string]any{"title": "Mine"})})
 		if rec.Fields["title"] != "Mine" || rec.Clocks["title"] <= ahead || !strings.HasSuffix(rec.Clocks["title"], "-api") {
 			t.Fatalf("after a REST write over a clock ahead: title %v at %s, the device's was %s", rec.Fields["title"], rec.Clocks["title"], ahead)
 		}
 		// Another field of the row is stamped now, not after the skewed one.
-		rec = w.mustWrite("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Update, Fields: fields(map[string]any{"synopsis": "Tomatoes"})})
-		if want := fmt.Sprintf("%013d-", now.UnixMilli()); !strings.HasPrefix(rec.Clocks["synopsis"], want) {
-			t.Fatalf("synopsis stamped %s, want the millisecond %s", rec.Clocks["synopsis"], want)
+		rec = w.mustWrite("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Update, Fields: fields(map[string]any{"aliases": []any{"Tomatoes"}})})
+		if want := fmt.Sprintf("%013d-", now.UnixMilli()); !strings.HasPrefix(rec.Clocks["aliases"], want) {
+			t.Fatalf("the aliases stamped %s, want the millisecond %s", rec.Clocks["aliases"], want)
 		}
 
 		// Two writes to one field in the same millisecond both apply, in order.
-		first := w.mustWrite("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Update, Fields: fields(map[string]any{"synopsis": "One"})})
-		second := w.mustWrite("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Update, Fields: fields(map[string]any{"synopsis": "Two"})})
-		if second.Fields["synopsis"] != "Two" || second.Clocks["synopsis"] <= first.Clocks["synopsis"] {
-			t.Fatalf("same-millisecond writes: %v at %s after %s", second.Fields["synopsis"], second.Clocks["synopsis"], first.Clocks["synopsis"])
+		first := w.mustWrite("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Update, Fields: fields(map[string]any{"title": "One"})})
+		second := w.mustWrite("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Update, Fields: fields(map[string]any{"title": "Two"})})
+		if second.Fields["title"] != "Two" || second.Clocks["title"] <= first.Clocks["title"] {
+			t.Fatalf("same-millisecond writes: %v at %s after %s", second.Fields["title"], second.Clocks["title"], first.Clocks["title"])
 		}
 	})
 }
@@ -132,16 +132,16 @@ func TestStampAfter(t *testing.T) {
 func TestRESTIfMatch(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		section := w.section(w.project("Garden"), "Seeds")
-		etag := syncer.ETag(section.Clocks)
-		changed := w.mustWrite("member", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Update, IfMatch: etag, Fields: fields(map[string]any{"title": "More seeds"})})
+		note := w.page(w.project("Garden"), "Seeds")
+		etag := syncer.ETag(note.Clocks)
+		changed := w.mustWrite("member", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Update, IfMatch: etag, Fields: fields(map[string]any{"title": "More seeds"})})
 		if syncer.ETag(changed.Clocks) == etag {
 			t.Fatal("the ETag stayed the same after a change")
 		}
 		logged := w.count("change_log", "library_id = ?", w.ws)
-		_, _, err := w.write("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Update, IfMatch: etag, Fields: fields(map[string]any{"title": "Stale"})})
+		_, _, err := w.write("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Update, IfMatch: etag, Fields: fields(map[string]any{"title": "Stale"})})
 		wantKind(t, err, apperr.PreconditionFailed)
-		_, _, err = w.write("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Delete, IfMatch: etag})
+		_, _, err = w.write("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Delete, IfMatch: etag})
 		wantKind(t, err, apperr.PreconditionFailed)
 		if n := w.count("change_log", "library_id = ?", w.ws); n != logged {
 			t.Fatalf("a refused write logged %d changes", n-logged)
@@ -150,14 +150,14 @@ func TestRESTIfMatch(t *testing.T) {
 		// Writers with the same version at once: exactly one wins. On
 		// Postgres this needs the row lock; SQLite's writes take turns.
 		for round := range 5 {
-			current, err := w.svc.Get(context.Background(), w.users["owner"], w.ws, "section", section.ID)
+			current, err := w.svc.Get(context.Background(), w.users["owner"], w.ws, "page", note.ID)
 			must(t, err)
 			etag := syncer.ETag(current.Clocks)
 			var wg sync.WaitGroup
 			errs := make([]error, 8)
 			for i := range errs {
 				wg.Go(func() {
-					_, _, errs[i] = w.write("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Update, IfMatch: etag,
+					_, _, errs[i] = w.write("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Update, IfMatch: etag,
 						Fields: fields(map[string]any{"title": fmt.Sprintf("Racer %d.%d", round, i)})})
 				})
 			}
@@ -181,8 +181,8 @@ func TestRESTIdempotencyKey(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
 		p := w.project("Garden")
-		create := syncer.Write{Entity: "section", Mode: syncer.Create, Key: "retry-me",
-			Fields: fields(map[string]any{"title": "Plant", "project_id": p, "kind": "scene"})}
+		create := syncer.Write{Entity: "page", Mode: syncer.Create, Key: "retry-me",
+			Fields: fields(map[string]any{"title": "Plant", "project_id": p})}
 		first, created, err := w.write("owner", create)
 		must(t, err)
 		again, createdAgain, err := w.write("owner", create)
@@ -192,9 +192,6 @@ func TestRESTIdempotencyKey(t *testing.T) {
 		}
 		if n := w.count("change_log", "entity_id = ?", first.ID); n != 1 {
 			t.Fatalf("a retried create logged %d changes", n)
-		}
-		if n := w.count("activity", "entity_id = ?", first.ID); n != 1 {
-			t.Fatalf("a retried create wrote %d history entries", n)
 		}
 		// The same key from someone else is their own.
 		theirs, created, err := w.write("member", create)
@@ -210,29 +207,29 @@ func TestRESTCreates(t *testing.T) {
 		ctx := context.Background()
 		w := newWorld(t, d)
 		p := w.project("Garden")
-		section := w.section(p, "Plant")
+		note := w.page(p, "Plant")
 
 		// The log entry of a create holds every field, defaults and all.
 		changes, err := w.svc.Pull(ctx, w.users["owner"], w.ws, 0)
 		must(t, err)
 		var logged *syncer.Change
 		for i, c := range changes.Changes {
-			if c.ID == section.ID {
+			if c.ID == note.ID {
 				logged = &changes.Changes[i]
 			}
 		}
-		if want := len(describe(t, "section").Fields); logged == nil || len(logged.Fields) != want {
+		if want := len(describe(t, "page").Fields); logged == nil || len(logged.Fields) != want {
 			t.Fatalf("the create's log entry = %v, want all %d fields", logged, want)
 		}
-		if logged.Fields["numbered"] != true || logged.Fields["included"] != true || logged.Fields["role"] != "" || logged.Fields["sort_key"] != "a0" {
+		if logged.Fields["created_by"] != w.users["owner"] || logged.Fields["unfiled_by"] != nil || logged.Fields["body"] != "" || logged.Fields["sort_key"] != "a0" {
 			t.Fatalf("filled fields = %v", logged.Fields)
 		}
-		// So does a project's: only a name and a type are asked for.
-		made := w.mustWrite("owner", syncer.Write{Entity: "project", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Beds", "type": "nonfiction"})})
-		if made.Fields["status"] != "drafting" || made.Fields["language"] != "en-US" || made.Fields["series_id"] != nil || made.Fields["sort_key"] != "a1" {
+		// So does a project's: only a name is asked for.
+		made := w.mustWrite("owner", syncer.Write{Entity: "project", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Beds"})})
+		if made.Fields["color"] != "blue" || made.Fields["language"] != "en-US" || made.Fields["archived_at"] != nil || made.Fields["sort_key"] != "a1" {
 			t.Fatalf("a project's filled fields = %v", made.Fields)
 		}
-		_, _, err = w.write("owner", syncer.Write{Entity: "project", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Untyped"})})
+		_, _, err = w.write("owner", syncer.Write{Entity: "project", Mode: syncer.Create, Fields: fields(map[string]any{"color": "red"})})
 		wantKind(t, err, apperr.Invalid)
 
 		// Racing creates of one ID: one makes it, the rest are told it is
@@ -242,8 +239,8 @@ func TestRESTCreates(t *testing.T) {
 		var wg sync.WaitGroup
 		for i := range errs {
 			wg.Go(func() {
-				_, _, errs[i] = w.write("owner", syncer.Write{Entity: "section", ID: racing, Mode: syncer.Create,
-					Fields: fields(map[string]any{"title": "Race", "project_id": p, "kind": "scene"})})
+				_, _, errs[i] = w.write("owner", syncer.Write{Entity: "page", ID: racing, Mode: syncer.Create,
+					Fields: fields(map[string]any{"title": "Race", "project_id": p})})
 			})
 		}
 		wg.Wait()
@@ -260,8 +257,8 @@ func TestRESTCreates(t *testing.T) {
 		}
 
 		// Taken IDs and bad pairs.
-		_, _, err = w.write("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Create,
-			Fields: fields(map[string]any{"title": "Again", "project_id": p, "kind": "scene"})})
+		_, _, err = w.write("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Create,
+			Fields: fields(map[string]any{"title": "Again", "project_id": p})})
 		wantKind(t, err, apperr.Conflict)
 		page, file := w.mainPage(p), w.file("plan.pdf")
 		_, _, err = w.write("owner", syncer.Write{Entity: "page_file", ID: uuid.NewString(), Mode: syncer.Upsert,
@@ -284,20 +281,20 @@ func TestRESTCreates(t *testing.T) {
 		}
 
 		// An unchanged write is the newest word on its fields, but no news
-		// for the section's history.
-		history := w.count("activity", "section_id = ?", section.ID)
-		same := w.mustWrite("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Update, Fields: fields(map[string]any{"title": "Plant", "role": ""})})
-		if same.Clocks["title"] <= section.Clocks["title"] || w.count("activity", "section_id = ?", section.ID) != history {
+		// for the page's history.
+		history := w.count("page_versions", "page_id = ?", note.ID)
+		same := w.mustWrite("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Update, Fields: fields(map[string]any{"title": "Plant", "body": ""})})
+		if same.Clocks["title"] <= note.Clocks["title"] || w.count("page_versions", "page_id = ?", note.ID) != history {
 			t.Fatalf("an unchanged write: title clock %s from %s, %d history entries from %d",
-				same.Clocks["title"], section.Clocks["title"], w.count("activity", "section_id = ?", section.ID), history)
+				same.Clocks["title"], note.Clocks["title"], w.count("page_versions", "page_id = ?", note.ID), history)
 		}
-		// Deleting twice keeps the first time, and makes one history entry.
-		deleted := w.mustWrite("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Delete})
-		history = w.count("activity", "section_id = ?", section.ID)
-		again := w.mustWrite("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Delete})
+		// Deleting twice keeps the first time.
+		deleted := w.mustWrite("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Delete})
+		history = w.count("page_versions", "page_id = ?", note.ID)
+		again := w.mustWrite("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Delete})
 		if again.Fields["deleted_at"] != deleted.Fields["deleted_at"] || again.Clocks["deleted_at"] <= deleted.Clocks["deleted_at"] ||
-			w.count("activity", "section_id = ?", section.ID) != history {
-			t.Fatalf("deleting a deleted section: %v at %s, was %v at %s", again.Fields["deleted_at"], again.Clocks["deleted_at"], deleted.Fields["deleted_at"], deleted.Clocks["deleted_at"])
+			w.count("page_versions", "page_id = ?", note.ID) != history {
+			t.Fatalf("deleting a deleted page: %v at %s, was %v at %s", again.Fields["deleted_at"], again.Clocks["deleted_at"], deleted.Fields["deleted_at"], deleted.Clocks["deleted_at"])
 		}
 	})
 }
@@ -312,32 +309,32 @@ func TestRESTUnchangedWritesStillWin(t *testing.T) {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		at := func(offset time.Duration) { w.svc.SetNow(func() time.Time { return now.Add(offset) }) }
 		at(0)
-		section, other := w.section(p, "A"), w.section(p, "Gone")
+		note, other := w.page(p, "A"), w.page(p, "Gone")
 		page, file := w.mainPage(p), w.file("plan.pdf")
 		add := syncer.Write{Entity: "page_file", Mode: syncer.Upsert, Fields: fields(map[string]any{"page_id": page, "file_id": file})}
 		pair := w.mustWrite("owner", add)
-		w.mustWrite("owner", syncer.Write{Entity: "section", ID: other.ID, Mode: syncer.Delete})
+		w.mustWrite("owner", syncer.Write{Entity: "page", ID: other.ID, Mode: syncer.Delete})
 
-		// Offline at +1s, a phone renames the section, restores the deleted
+		// Offline at +1s, a phone renames the page, restores the deleted
 		// one and takes the file off the page.
 		offline := []syncer.Op{
-			op("section", section.ID, hlcAt(now.Add(time.Second), "phone"), map[string]any{"title": "B"}),
-			op("section", other.ID, hlcAt(now.Add(time.Second), "phone"), map[string]any{"deleted_at": nil}),
+			op("page", note.ID, hlcAt(now.Add(time.Second), "phone"), map[string]any{"title": "B"}),
+			op("page", other.ID, hlcAt(now.Add(time.Second), "phone"), map[string]any{"deleted_at": nil}),
 			op("page_file", pair.ID, hlcAt(now.Add(time.Second), "phone"), map[string]any{"deleted_at": now.Add(time.Second).Format(time.RFC3339Nano)}),
 		}
 		// At +5s a script says the same as the server holds.
 		at(5 * time.Second)
-		w.mustWrite("owner", syncer.Write{Entity: "section", ID: section.ID, Mode: syncer.Update, Fields: fields(map[string]any{"title": "A"})})
-		w.mustWrite("owner", syncer.Write{Entity: "section", ID: other.ID, Mode: syncer.Delete})
+		w.mustWrite("owner", syncer.Write{Entity: "page", ID: note.ID, Mode: syncer.Update, Fields: fields(map[string]any{"title": "A"})})
+		w.mustWrite("owner", syncer.Write{Entity: "page", ID: other.ID, Mode: syncer.Delete})
 		w.mustWrite("owner", add)
 		// Then the phone comes back.
 		for _, r := range w.push("member", offline...) {
 			wantStatus(t, r, "applied")
 		}
 		ctx := context.Background()
-		got, err := w.svc.Get(ctx, w.users["owner"], w.ws, "section", section.ID)
+		got, err := w.svc.Get(ctx, w.users["owner"], w.ws, "page", note.ID)
 		must(t, err)
-		gone, err := w.svc.Get(ctx, w.users["owner"], w.ws, "section", other.ID)
+		gone, err := w.svc.Get(ctx, w.users["owner"], w.ws, "page", other.ID)
 		must(t, err)
 		added, err := w.svc.Get(ctx, w.users["owner"], w.ws, "page_file", pair.ID)
 		must(t, err)
@@ -353,10 +350,10 @@ func TestRESTRetryAfterLosingSight(t *testing.T) {
 		w := newWorld(t, d)
 		p := w.project("Shared")
 		w.share(p, true)
-		create := syncer.Write{Entity: "section", Mode: syncer.Create, Key: "k1",
-			Fields: fields(map[string]any{"title": "Mine", "project_id": p, "kind": "scene"})}
+		create := syncer.Write{Entity: "page", Mode: syncer.Create, Key: "k1",
+			Fields: fields(map[string]any{"title": "Mine", "project_id": p})}
 		made := w.mustWrite("guest", create)
-		w.mustWrite("owner", syncer.Write{Entity: "section", ID: made.ID, Mode: syncer.Update, Fields: fields(map[string]any{"synopsis": "Private now"})})
+		w.mustWrite("owner", syncer.Write{Entity: "page", ID: made.ID, Mode: syncer.Update, Fields: fields(map[string]any{"body": "Private now"})})
 		w.share(p, false)
 		_, _, err := w.write("guest", create)
 		wantKind(t, err, apperr.NotFound)
@@ -471,14 +468,14 @@ func TestRESTSight(t *testing.T) {
 		w := newWorld(t, d)
 		shared, private := w.project("Shared"), w.project("Private")
 		w.share(shared, true)
-		mine, hidden := w.section(shared, "Seen"), w.section(private, "Hidden")
-		home := w.mustWrite("owner", syncer.Write{Entity: "page", ID: topPage(w.ws), Mode: syncer.Create, Fields: fields(map[string]any{"space_id": w.membersBible()})})
-		series := w.mustWrite("owner", syncer.Write{Entity: "series", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Unannounced"})})
+		mine, hidden := w.page(shared, "Seen"), w.page(private, "Hidden")
+		home := w.mustWrite("owner", syncer.Write{Entity: "page", ID: topPage(w.ws), Mode: syncer.Create, Fields: fields(map[string]any{"title": "Of the owner alone"})})
+		template := w.mustWrite("owner", syncer.Write{Entity: "page_template", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Unannounced"})})
 
 		// A guest neither changes nor reads what they cannot see.
-		for entity, id := range map[string]string{"section": hidden.ID, "page": home.ID, "series": series.ID} {
+		for id, entity := range map[string]string{hidden.ID: "page", home.ID: "page", template.ID: "page_template"} {
 			field := "title"
-			if entity == "series" {
+			if entity == "page_template" {
 				field = "name"
 			}
 			_, _, err := w.write("guest", syncer.Write{Entity: entity, ID: id, Mode: syncer.Update, Fields: fields(map[string]any{field: "Mine now"})})
@@ -488,28 +485,28 @@ func TestRESTSight(t *testing.T) {
 			_, err = w.svc.Get(ctx, w.users["guest"], w.ws, entity, id)
 			wantKind(t, err, apperr.NotFound)
 		}
-		w.mustWrite("guest", syncer.Write{Entity: "section", ID: mine.ID, Mode: syncer.Update, Fields: fields(map[string]any{"title": "Seen and changed"})})
-		_, _, err := w.write("guest", syncer.Write{Entity: "section", Mode: syncer.Create, Fields: fields(map[string]any{"project_id": private, "kind": "scene"})})
+		w.mustWrite("guest", syncer.Write{Entity: "page", ID: mine.ID, Mode: syncer.Update, Fields: fields(map[string]any{"title": "Seen and changed"})})
+		_, _, err := w.write("guest", syncer.Write{Entity: "page", Mode: syncer.Create, Fields: fields(map[string]any{"project_id": private})})
 		if err == nil {
-			t.Fatal("a guest made a section in a project not theirs")
+			t.Fatal("a guest made a page in a project not theirs")
 		}
-		_, _, err = w.write("guest", syncer.Write{Entity: "series", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Mine"})})
+		_, _, err = w.write("guest", syncer.Write{Entity: "page_template", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Mine"})})
 		wantKind(t, err, apperr.Forbidden)
-		listed, err := w.svc.List(ctx, w.users["guest"], w.ws, "series", syncer.Query{})
+		listed, err := w.svc.List(ctx, w.users["guest"], w.ws, "page_template", syncer.Query{})
 		must(t, err)
 		if len(listed.Rows) != 0 {
-			t.Fatalf("a guest lists %d series", len(listed.Rows))
+			t.Fatalf("a guest lists %d templates", len(listed.Rows))
 		}
 
 		// Lists show a guest only what they see, a page at a time.
 		for range 3 {
-			w.section(shared, "More")
-			w.section(private, "Hidden")
+			w.page(shared, "More")
+			w.page(private, "Hidden")
 		}
 		var got []string
 		after := ""
 		for pages := 0; ; pages++ {
-			page, err := w.svc.List(ctx, w.users["guest"], w.ws, "section", syncer.Query{After: after, Limit: 2})
+			page, err := w.svc.List(ctx, w.users["guest"], w.ws, "page", syncer.Query{After: after, Limit: 2})
 			must(t, err)
 			if len(page.Rows) != 2 && page.Next != "" {
 				t.Fatalf("page %d holds %d rows and a next", pages, len(page.Rows))
@@ -526,7 +523,7 @@ func TestRESTSight(t *testing.T) {
 			after = page.Next
 		}
 		if len(got) != 4 {
-			t.Fatalf("the guest listed %d sections, want 4", len(got))
+			t.Fatalf("the guest listed %d pages, want 4", len(got))
 		}
 
 		// Filters: null included, and an enum's own empty value.
@@ -540,27 +537,28 @@ func TestRESTSight(t *testing.T) {
 			}
 			return ids
 		}
-		w.mainPage(shared)
-		if got := list("page", map[string]string{"space_id": w.membersBible()}); len(got) != 1 || got[0] != home.ID {
-			t.Fatalf("the series' pages: %v", got)
+		w.mustWrite("member", syncer.Write{Entity: "page", Mode: syncer.Create, Fields: fields(map[string]any{"title": "Of the member alone"})})
+		if got := list("page", map[string]string{"project_id": ""}); len(got) != 1 || got[0] != home.ID {
+			t.Fatalf("what is in the owner's own Unfiled: %v", got)
 		}
-		prologue := w.mustWrite("owner", syncer.Write{Entity: "section", Mode: syncer.Create,
-			Fields: fields(map[string]any{"project_id": shared, "kind": "chapter", "role": "prologue"})})
-		if got := list("section", map[string]string{"project_id": shared, "role": "prologue"}); len(got) != 1 || got[0] != prologue.ID {
-			t.Fatalf("the prologues: %v", got)
+		below := w.mustWrite("owner", syncer.Write{Entity: "page", Mode: syncer.Create, Fields: fields(map[string]any{"parent_id": mine.ID})})
+		if got := list("page", map[string]string{"project_id": shared, "parent_id": mine.ID}); len(got) != 1 || got[0] != below.ID {
+			t.Fatalf("what is under a page: %v", got)
 		}
-		if got := list("section", map[string]string{"project_id": shared, "role": ""}); len(got) != 4 {
-			t.Fatalf("the sections with no role: %v", got)
+		if got := list("page", map[string]string{"project_id": shared, "parent_id": ""}); len(got) != 4 {
+			t.Fatalf("what is at the top of the project: %v", got)
 		}
-		if got := list("section", map[string]string{"parent_id": "", "kind": "chapter"}); len(got) != 1 {
-			t.Fatalf("the chapters at the top: %v", got)
+		w.mustWrite("owner", syncer.Write{Entity: "page_field", Mode: syncer.Create, Fields: fields(map[string]any{"page_id": mine.ID, "name": "Due", "kind": "date"})})
+		if got := list("page_field", map[string]string{"kind": "date"}); len(got) != 1 {
+			t.Fatalf("the dates: %v", got)
 		}
-		for name, value := range map[string]string{"title": "Seen", "kind": "act", "role": "colophon"} {
-			_, err = w.svc.List(ctx, w.users["owner"], w.ws, "section", syncer.Query{Filters: map[string]string{name: value}})
-			wantKind(t, err, apperr.Invalid)
+		if _, err = w.svc.List(ctx, w.users["owner"], w.ws, "page", syncer.Query{Filters: map[string]string{"title": "Seen"}}); apperr.KindOf(err) != apperr.Invalid {
+			t.Fatalf("a filter by title: %v", err)
 		}
+		_, err = w.svc.List(ctx, w.users["owner"], w.ws, "page_field", syncer.Query{Filters: map[string]string{"kind": "mood"}})
+		wantKind(t, err, apperr.Invalid)
 		// Strangers learn nothing about the library.
-		_, err = w.svc.List(ctx, uuid.NewString(), w.ws, "section", syncer.Query{})
+		_, err = w.svc.List(ctx, uuid.NewString(), w.ws, "page", syncer.Query{})
 		wantKind(t, err, apperr.NotFound)
 	})
 }
@@ -606,45 +604,45 @@ func TestRESTSortKeys(t *testing.T) {
 		w := newWorld(t, d)
 		now := time.Now()
 		// "a0" sorts after "Zz" byte by byte, though not in most locales.
-		wantStatus(t, w.push("owner", op("series", uuid.NewString(), hlcAt(now, "a"), map[string]any{"name": "One", "sort_key": "a0"}))[0], "applied")
-		wantStatus(t, w.push("owner", op("series", uuid.NewString(), hlcAt(now, "a"), map[string]any{"name": "Two", "sort_key": "Zz"}))[0], "applied")
-		third := w.mustWrite("owner", syncer.Write{Entity: "series", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Three"})})
+		wantStatus(t, w.push("owner", op("page_template", uuid.NewString(), hlcAt(now, "a"), map[string]any{"name": "One", "sort_key": "a0"}))[0], "applied")
+		wantStatus(t, w.push("owner", op("page_template", uuid.NewString(), hlcAt(now, "a"), map[string]any{"name": "Two", "sort_key": "Zz"}))[0], "applied")
+		third := w.mustWrite("owner", syncer.Write{Entity: "page_template", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Three"})})
 		if third.Fields["sort_key"] != "a1" {
-			t.Fatalf("a new series' key = %v, want a1", third.Fields["sort_key"])
+			t.Fatalf("a new template's key = %v, want a1", third.Fields["sort_key"])
 		}
-		_, _, err := w.write("owner", syncer.Write{Entity: "series", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Bad", "sort_key": "a00"})})
+		_, _, err := w.write("owner", syncer.Write{Entity: "page_template", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Bad", "sort_key": "a00"})})
 		wantKind(t, err, apperr.Invalid)
-		// Sections go after the last in the project, wherever it is.
+		// Pages go after the last in the project, wherever it is.
 		p := w.project("Garden")
-		first, second := w.section(p, "One"), w.section(p, "Two")
+		first, second := w.page(p, "One"), w.page(p, "Two")
 		if first.Fields["sort_key"] != "a0" || second.Fields["sort_key"] != "a1" {
-			t.Fatalf("two sections' keys: %v, %v", first.Fields["sort_key"], second.Fields["sort_key"])
+			t.Fatalf("two pages' keys: %v, %v", first.Fields["sort_key"], second.Fields["sort_key"])
 		}
 		// Sync refuses a key the server cannot follow, as REST does, and
 		// takes every key the app could make.
 		for _, k := range v.Invalid {
-			res := w.push("owner", op("series", uuid.NewString(), hlcAt(now, "a"), map[string]any{"name": "Odd", "sort_key": k}))[0]
+			res := w.push("owner", op("page_template", uuid.NewString(), hlcAt(now, "a"), map[string]any{"name": "Odd", "sort_key": k}))[0]
 			wantStatus(t, res, "rejected")
 		}
 		for _, c := range v.After[:5] {
-			wantStatus(t, w.push("owner", op("series", uuid.NewString(), hlcAt(now, "a"), map[string]any{"name": "Fine", "sort_key": c[1]}))[0], "applied")
+			wantStatus(t, w.push("owner", op("page_template", uuid.NewString(), hlcAt(now, "a"), map[string]any{"name": "Fine", "sort_key": c[1]}))[0], "applied")
 		}
 		// A key from before the check, which the server cannot follow,
 		// is passed over: a new row goes after the largest valid key.
 		odd := uuid.NewString()
-		wantStatus(t, w.push("owner", op("series", odd, hlcAt(now, "a"), map[string]any{"name": "Odd", "sort_key": "a5"}))[0], "applied")
-		_, err = d.ExecContext(context.Background(), rebind(d, "UPDATE series SET sort_key = ? WHERE id = ?"), "~~~", odd)
+		wantStatus(t, w.push("owner", op("page_template", odd, hlcAt(now, "a"), map[string]any{"name": "Odd", "sort_key": "a5"}))[0], "applied")
+		_, err = d.ExecContext(context.Background(), rebind(d, "UPDATE page_templates SET sort_key = ? WHERE id = ?"), "~~~", odd)
 		must(t, err)
-		four := w.mustWrite("owner", syncer.Write{Entity: "series", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Four"})})
+		four := w.mustWrite("owner", syncer.Write{Entity: "page_template", Mode: syncer.Create, Fields: fields(map[string]any{"name": "Four"})})
 		if four.Fields["sort_key"] != "b01" { // after b00, the largest valid key
-			t.Fatalf("a series after a key the server cannot follow got %v, want b01", four.Fields["sort_key"])
+			t.Fatalf("a template after a key the server cannot follow got %v, want b01", four.Fields["sort_key"])
 		}
 	})
 }
 
 func TestDescribeCoversEveryEntity(t *testing.T) {
-	want := []string{"series", "project", "section", "space", "space_link", "page_template", "page", "page_thread", "page_comment", "page_attachment",
-		"page_field", "page_drawing", "drawing_shape", "folder", "file", "file_version", "page_file", "jot", "dictionary_word", "draft", "library_theme"}
+	want := []string{"project", "page_template", "page", "page_thread", "page_comment", "page_attachment",
+		"page_field", "page_drawing", "drawing_shape", "folder", "file", "file_version", "page_file", "dictionary_word", "library_theme"}
 	got := syncer.Describe()
 	if len(got) != len(want) {
 		t.Fatalf("Describe lists %d entities, want %d", len(got), len(want))

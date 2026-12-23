@@ -94,10 +94,10 @@ func TestAPITokens(t *testing.T) {
 		if code, body := asToken(t, s, reader, "GET", projects, ""); code != 200 {
 			t.Fatalf("read = %d %s", code, body)
 		}
-		if code, body := asToken(t, s, reader, "POST", projects, `{"name":"No","type":"novel"}`); code != 403 || !strings.Contains(body, "read only") {
+		if code, body := asToken(t, s, reader, "POST", projects, `{"name":"No"}`); code != 403 || !strings.Contains(body, "read only") {
 			t.Fatalf("write with read only = %d %s", code, body)
 		}
-		code, body := asToken(t, s, writer, "POST", projects, `{"name":"From a script","type":"novel"}`)
+		code, body := asToken(t, s, writer, "POST", projects, `{"name":"From a script"}`)
 		if code != 201 {
 			t.Fatalf("write = %d %s", code, body)
 		}
@@ -127,8 +127,8 @@ func TestAPITokens(t *testing.T) {
 			{"GET", "/libraries/" + wsID + "/projects/" + uuid.NewString() + "/guests"},
 			{"PUT", "/libraries/" + wsID + "/projects/" + uuid.NewString() + "/guests/" + owner.userID()},
 			{"DELETE", "/libraries/" + wsID + "/projects/" + uuid.NewString() + "/guests/" + owner.userID()},
-			{"GET", "/libraries/" + wsID + "/sections/" + uuid.NewString() + "/anything"},
-			{"GET", "/libraries/" + wsID + "/sections/" + uuid.NewString() + "/activity/more"},
+			{"GET", "/libraries/" + wsID + "/pages/" + uuid.NewString() + "/anything"},
+			{"GET", "/libraries/" + wsID + "/pages/" + uuid.NewString() + "/versions/more"},
 		} {
 			if code, body := asToken(t, s, strong, c.method, c.path, ""); code != 403 || !strings.Contains(body, "token_not_allowed") {
 				t.Errorf("%s %s = %d %s", c.method, c.path, code, body)
@@ -198,16 +198,16 @@ func TestATokenHasOnlyItsOwnersRights(t *testing.T) {
 		_, scoped := member.do("POST", "/me/tokens", map[string]any{"name": "Dana's team", "canWrite": true, "libraryId": wsID})
 		projects := "/libraries/" + wsID + "/projects"
 
-		// A change is the person's, marked with the token it came through.
-		code, body := asToken(t, s, secret, "POST", "/libraries/"+wsID+"/sections", `{"kind":"scene","title":"Scripted","project_id":"`+member.project(wsID, "Garden")+`"}`)
+		// A change is the person's.
+		code, body := asToken(t, s, secret, "POST", "/libraries/"+wsID+"/pages", `{"title":"Scripted","body":"By hand.","project_id":"`+member.project(wsID, "Garden")+`"}`)
 		if code != 201 {
 			t.Fatalf("write = %d %s", code, body)
 		}
 		id := body[strings.Index(body, `"id":"`)+6:]
 		id = id[:strings.Index(id, `"`)]
-		_, events := owner.doList("GET", "/libraries/"+wsID+"/sections/"+id+"/activity")
-		if len(events) == 0 || events[0]["actorName"] != "Dana" || events[0]["via"] != "Dana's" || events[0]["fields"].(map[string]any)["_via"] != nil {
-			t.Fatalf("activity = %v", events)
+		_, events := owner.doList("GET", "/libraries/"+wsID+"/pages/"+id+"/versions")
+		if len(events) == 0 || events[0]["actorName"] != "Dana" {
+			t.Fatalf("versions = %v", events)
 		}
 
 		// Nothing another library of someone else's.
@@ -251,7 +251,7 @@ func TestAHiddenGuestsTokenStaysHidden(t *testing.T) {
 		wsID := ws["id"].(string)
 		root := "/libraries/" + wsID
 		pid := owner.project(wsID, "Shared")
-		section := root + "/sections/" + owner.section(wsID, pid, "Shared scene")
+		page := root + "/pages/" + owner.note(wsID, pid, "Shared page")
 
 		ann := s.join(t, owner, wsID, "ann@example.com", "Ann", "guest")
 		ben := s.join(t, owner, wsID, "ben@example.com", "Ben", "guest")
@@ -260,18 +260,18 @@ func TestAHiddenGuestsTokenStaysHidden(t *testing.T) {
 			t.Fatalf("share = %d", resp.StatusCode)
 		}
 		_, made := ann.do("POST", "/me/tokens", map[string]any{"name": "Ann's secret project", "canWrite": true})
-		if code, body := asToken(t, s, made["secret"].(string), "PATCH", section, `{"title":"Changed"}`); code != 200 {
+		if code, body := asToken(t, s, made["secret"].(string), "PATCH", page, `{"title":"Changed","body":"By a script."}`); code != 200 {
 			t.Fatalf("write = %d %s", code, body)
 		}
 		// Ann loses the project, and Ben, who shares nothing with her, gets it.
 		owner.do("DELETE", share+ann.userID(), nil)
 		owner.do("PUT", share+ben.userID(), nil)
-		_, events := ben.doList("GET", section+"/activity")
-		if strings.Contains(fmt.Sprint(events), "Ann") {
+		_, events := ben.doList("GET", page+"/versions")
+		if len(events) == 0 || strings.Contains(fmt.Sprint(events), "Ann") {
 			t.Fatalf("a hidden guest shows: %v", events)
 		}
-		_, seen := owner.doList("GET", section+"/activity")
-		if !strings.Contains(fmt.Sprint(seen), "secret project") {
+		_, seen := owner.doList("GET", page+"/versions")
+		if !strings.Contains(fmt.Sprint(seen), "Ann") {
 			t.Fatalf("a member should see it: %v", seen)
 		}
 	})

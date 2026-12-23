@@ -15,7 +15,7 @@ func threadWorld(t *testing.T, w *world) (project, page, thread, comment string)
 	t.Helper()
 	project, page, thread, comment = uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	main := topPage(project)
-	for _, r := range w.push("owner", op("project", project, later(0), newProject("Garden")), bibleOf(project, later(0)),
+	for _, r := range w.push("owner", op("project", project, later(0), newProject("Garden")),
 		op("page", main, later(1), newPage(project, nil, "Garden")),
 		op("page", page, later(2), newPage(project, main, "Plan"))) {
 		wantStatus(t, r, "applied")

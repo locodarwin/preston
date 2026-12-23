@@ -57,8 +57,8 @@ func (s *Service) BareDefaults(ctx context.Context, libraryID, userID string) ([
 		now := store.Now()
 		args := []any{id, libraryID, "{}", now, now}
 		for _, f := range e.fields {
-			// The first of what a row has exactly one of stands for the rest.
-			if one := oneOf[name]; !f.required && (len(one) == 0 || one[0] != f.name) {
+			// A page with no project is in someone's Unfiled.
+			if !f.required && (name != "page" || f.name != "unfiled_by") {
 				continue
 			}
 			var v any
@@ -94,7 +94,7 @@ func (s *Service) BareDefaults(ctx context.Context, libraryID, userID string) ([
 		for i := range e.fields {
 			f := &e.fields[i]
 			def, ok := defaultOf(f)
-			if one := oneOf[name]; !ok || len(one) > 0 && one[0] == f.name {
+			if !ok || name == "page" && f.name == "unfiled_by" {
 				continue
 			}
 			want, _ := json.Marshal(def)
@@ -123,8 +123,17 @@ func WorkedID(entity, libraryID string, fields map[string]any) string {
 	return workedIDOf(entities[entity], libraryID, fields)
 }
 
-// CountWords exposes the word count to the external tests.
-var CountWords = countWords
+// SetPause has fn called at each point of a read where a move may come in
+// between, until the test ends.
+func (s *Service) SetPause(t interface{ Cleanup(func()) }, fn func(step string)) {
+	s.pause = fn
+	t.Cleanup(func() { s.pause = nil })
+}
 
-// MaxDrafts exposes the most drafts a project may have.
-const MaxDrafts = maxDrafts
+// SetMaxPull changes about how many bytes a pull answers with, until the test
+// ends.
+func SetMaxPull(t interface{ Cleanup(func()) }, n int) {
+	was := maxPullBytes
+	maxPullBytes = n
+	t.Cleanup(func() { maxPullBytes = was })
+}

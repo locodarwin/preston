@@ -26,7 +26,7 @@ func TestAnAttachmentSentAgain(t *testing.T) {
 		ws, other := team["id"].(string), away["id"].(string)
 		dana := s.join(t, c, ws, "dana@example.com", "Dana", "member")
 		gus := s.join(t, c, ws, "gus@example.com", "Gus", "guest")
-		page, beside, elsewhere := c.biblePage(ws, "", "Korrin"), c.biblePage(ws, "", "Tides"), c.biblePage(other, "", "Away")
+		page, beside, elsewhere := c.note(ws, "", "Korrin"), c.note(ws, "", "Tides"), c.note(other, "", "Away")
 		to := func(ws, page string) string { return "/libraries/" + ws + "/pages/" + page + "/attachments" }
 		as := func(id string) map[string]string { return map[string]string{"attachment_id": id} }
 

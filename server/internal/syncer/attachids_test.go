@@ -46,7 +46,7 @@ func TestAPagesFileIsItsLibrarysOwn(t *testing.T) {
 
 		// Another library cannot take the ID for a file of its own.
 		there := topPage(elsewhere.ws)
-		wantStatus(t, elsewhere.push("owner", op("page", there, later(0), pageIn(elsewhere.membersBible(), nil, "")))[0], "applied")
+		wantStatus(t, elsewhere.push("owner", op("page", there, later(0), newPage(elsewhere.membersProject(), nil, "")))[0], "applied")
 		file.PageID, file.Filename = there, "squat.pdf"
 		if _, err := elsewhere.svc.CreateAttachment(ctx, elsewhere.users["owner"], elsewhere.ws, file); err == nil {
 			t.Fatal("another library took the ID of this one's file")
@@ -63,7 +63,7 @@ func TestAPagesFileIsItsLibrarysOwn(t *testing.T) {
 func TestAPageComesBeforeItsPicture(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		p := w.project("Book")
+		p := w.project("House")
 		page, other, picture := uuid.NewString(), uuid.NewString(), uuid.NewString()
 		field := syncer.PageFieldID(page, "map")
 		if got := w.takes("member", op("page", page, later(0), merge(newPage(p, nil, "Korrin"), map[string]any{"picture_id": picture}))); got["picture_id"] != nil || got["title"] != "Korrin" {

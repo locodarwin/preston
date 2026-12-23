@@ -16,12 +16,11 @@ import (
 	"github.com/locodarwin/preston/server/internal/dbtest"
 )
 
-// eitherOr are the tables whose rows have exactly one of a few columns: a
-// document's section or page, a space's project or series.
+// eitherOr are the tables whose rows have exactly one of a few columns: a page is
+// in a project or in someone's Unfiled, and a word in one list.
 var eitherOr = map[string][]string{
-	"doc_versions": {"section_id", "page_id"}, "doc_links": {"section_id", "page_id"},
-	"spaces": {"project_id", "series_id"}, "space_links": {"project_id", "series_id"},
-	"dictionary_words": {"user_id", "project_id", "series_id"},
+	"pages":            {"project_id", "unfiled_by"},
+	"dictionary_words": {"user_id", "project_id"},
 }
 
 // fill puts two rows in every table of a SQLite database, made up from
@@ -200,7 +199,7 @@ func canonical(v any, kind string) string {
 // TestCopyRoundTrip copies a full SQLite instance into each database and
 // back into a new SQLite file, and expects every row of every table to
 // come through unchanged: types converted both ways, times to the
-// microsecond, sections before their parents fixed up.
+// microsecond, pages before their parents fixed up.
 func TestCopyRoundTrip(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, mid *db.DB) {
 		ctx := context.Background()

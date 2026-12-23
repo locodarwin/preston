@@ -29,7 +29,7 @@ func newLockWorld(t *testing.T, w *world) lockWorld {
 		drawing: uuid.NewString(), shape: uuid.NewString(), thread: uuid.NewString(), comment: uuid.NewString()}
 	l.main = topPage(l.project)
 	member := w.users["member"]
-	for _, r := range w.push("owner", op("project", l.project, later(0), newProject("Garden")), bibleOf(l.project, later(0)),
+	for _, r := range w.push("owner", op("project", l.project, later(0), newProject("Garden")),
 		op("page", l.main, later(1), newPage(l.project, nil, "Garden")),
 		op("page", l.page, later(2), newPage(l.project, l.main, "Plan")),
 		op("page", l.sub, later(3), newPage(l.project, l.page, "Beds"))) {
@@ -183,10 +183,10 @@ func TestWhoLocksAPage(t *testing.T) {
 		wantStatus(t, w.push("guest", lockOp(l.page, guest, 11))[0], "applied")
 		wantLocked(t, "a guest's edit", w.push("guest", op("page", l.page, later(12), map[string]any{"title": "Guest's"}))[0])
 		wantStatus(t, w.push("member", unlockOp(l.page, 13))[0], "applied")
-		// A series' pages are never a guest's.
+		// Another project's pages are not the guest's.
 		ws := uuid.NewString()
-		wantStatus(t, w.push("owner", op("page", topPage(w.ws), later(14), pageIn(w.membersBible(), nil, "")),
-			op("page", ws, later(15), pageIn(w.membersBible(), topPage(w.ws), "Policies")))[1], "applied")
+		wantStatus(t, w.push("owner", op("page", topPage(w.ws), later(14), newPage(w.membersProject(), nil, "")),
+			op("page", ws, later(15), newPage(w.membersProject(), topPage(w.ws), "Policies")))[1], "applied")
 		wantStatus(t, w.push("guest", lockOp(ws, guest, 16))[0], "rejected")
 	})
 }
@@ -384,7 +384,7 @@ func TestLocksNeverCrowdOutVersions(t *testing.T) {
 			t.Errorf("%d locks and unlocks kept, want the newest 100", events)
 		}
 		var stored int
-		query := "SELECT COUNT(*) FROM doc_versions WHERE page_id = ? AND event <> ''"
+		query := "SELECT COUNT(*) FROM page_versions WHERE page_id = ? AND event <> ''"
 		if d.Dialect == db.Postgres {
 			query = strings.Replace(query, "?", "$1", 1)
 		}

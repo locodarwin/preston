@@ -79,40 +79,28 @@ func (c *client) make(ws, collection string, fields map[string]any) string {
 	return row["id"].(string)
 }
 
-// project makes a novel, and section a scene in one.
+// project makes a project, and note a page in one, or for "" in one that every
+// member is in and no guest.
 func (c *client) project(ws, name string) string {
 	c.t.Helper()
-	return c.make(ws, "projects", map[string]any{"name": name, "type": "novel"})
+	return c.make(ws, "projects", map[string]any{"name": name})
 }
 
-func (c *client) section(ws, project, title string) string {
+func (c *client) note(ws, project, title string) string {
 	c.t.Helper()
-	return c.make(ws, "sections", map[string]any{"project_id": project, "kind": "scene", "title": title})
-}
-
-// biblePage makes a page in the bible of a project, or of a series of the
-// library's when project is "", making those too if there are none.
-func (c *client) biblePage(ws, project, title string) string {
-	c.t.Helper()
-	owner := map[string]any{"kind": "bible", "project_id": project}
 	if project == "" {
-		resp, list := c.do("GET", "/libraries/"+ws+"/series", nil)
-		if resp.StatusCode != 200 {
-			c.t.Fatalf("GET series = %d", resp.StatusCode)
+		const everyones = "Everyone's"
+		_, list := c.do("GET", "/libraries/"+ws+"/projects", nil)
+		for _, p := range list["items"].([]any) {
+			if named(p, "name") == everyones {
+				project = named(p, "id")
+			}
 		}
-		var series string
-		if items := list["items"].([]any); len(items) > 0 {
-			series = items[0].(map[string]any)["id"].(string)
-		} else {
-			series = c.make(ws, "series", map[string]any{"name": "Saga"})
+		if project == "" {
+			project = c.project(ws, everyones)
 		}
-		owner = map[string]any{"kind": "bible", "series_id": series}
 	}
-	resp, space := c.do("POST", "/libraries/"+ws+"/spaces", owner)
-	if resp.StatusCode != 201 && resp.StatusCode != 200 {
-		c.t.Fatalf("POST spaces = %d %v", resp.StatusCode, space)
-	}
-	return c.make(ws, "pages", map[string]any{"space_id": space["id"], "title": title})
+	return c.make(ws, "pages", map[string]any{"project_id": project, "title": title})
 }
 
 // besidesTemplates is a bootstrap's rows without the page templates every

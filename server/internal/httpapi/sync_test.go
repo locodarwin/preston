@@ -72,7 +72,7 @@ func TestSyncOverHTTPAndSocket(t *testing.T) {
 	project := uuid.NewString()
 	resp, body := phone.do("POST", "/libraries/"+ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{map[string]any{
 		"opId": uuid.NewString(), "entity": "project", "id": project, "hlc": hlcNow("phone"),
-		"fields": map[string]any{"name": "The storm", "type": "novel", "sort_key": "a0"},
+		"fields": map[string]any{"name": "The storm", "sort_key": "a0"},
 	}}})
 	if resp.StatusCode != 200 || body["seq"] != float64(1) {
 		t.Fatalf("push = %d %v", resp.StatusCode, body)
@@ -149,7 +149,7 @@ func TestAttachmentsUploadAndDownload(t *testing.T) {
 	s.setup(t, c)
 	_, list := c.doList("GET", "/libraries")
 	ws := list[0]["id"].(string)
-	page := c.biblePage(ws, "", "With files")
+	page := c.note(ws, "", "With files")
 
 	upload := func(name, ctype string, body []byte) (*http.Response, map[string]any) {
 		var buf bytes.Buffer
@@ -230,29 +230,23 @@ func TestAttachmentsUploadAndDownload(t *testing.T) {
 	}
 }
 
-// A section's history and versions: who changed what, and its text as it was,
-// to whoever sees the section.
-func TestSectionHistoryAndVersions(t *testing.T) {
+// A page's versions: its text as it was, and who left it so, to whoever sees the
+// page.
+func TestPageVersionsOverHTTP(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newTokenWorld(t, d)
 		project := w.owner.project(w.ws, "Garden")
-		section := w.owner.section(w.ws, project, "The storm")
-		at := "/libraries/" + w.ws + "/sections/" + section
+		page := w.owner.note(w.ws, project, "The storm")
+		at := "/libraries/" + w.ws + "/pages/" + page
 		if code, out := tokenCall(t, w.s, w.writer, "PATCH", at, `{"title":"The flood","body":"It rained."}`, nil); code != 200 || out["body"] != "It rained." {
 			t.Fatalf("patch = %d %v", code, out)
 		}
-		resp, events := w.owner.doList("GET", at+"/activity")
-		if resp.StatusCode != 200 || len(events) < 2 || events[0]["actorName"] != "Shawn" || events[0]["via"] != "Script" {
-			t.Fatalf("activity = %d %v", resp.StatusCode, events)
-		}
-		if resp, versions := w.owner.doList("GET", at+"/versions"); resp.StatusCode != 200 || len(versions) == 0 {
+		if resp, versions := w.owner.doList("GET", at+"/versions"); resp.StatusCode != 200 || len(versions) == 0 || versions[0]["actorName"] != "Shawn" {
 			t.Fatalf("versions = %d %v", resp.StatusCode, versions)
 		}
 		guest := w.s.join(t, w.owner, w.ws, "gus@example.com", "Gus", "guest")
-		for _, what := range []string{"activity", "versions"} {
-			if resp, _ := guest.do("GET", at+"/"+what, nil); resp.StatusCode != 404 {
-				t.Errorf("a guest without the project reads its %s = %d", what, resp.StatusCode)
-			}
+		if resp, _ := guest.do("GET", at+"/versions", nil); resp.StatusCode != 404 {
+			t.Errorf("a guest without the project reads its versions = %d", resp.StatusCode)
 		}
 	})
 }
@@ -276,7 +270,7 @@ func TestAPushToABusyDatabaseIsPutOff(t *testing.T) {
 	_, ws := c.do("POST", "/libraries", map[string]string{"name": "Team"})
 	push := map[string]any{"schema": syncer.Schema, "ops": []any{map[string]any{
 		"opId": uuid.NewString(), "entity": "project", "id": uuid.NewString(), "hlc": hlcNow("phone"),
-		"fields": map[string]any{"name": "The storm", "type": "novel", "sort_key": "a0"},
+		"fields": map[string]any{"name": "The storm", "sort_key": "a0"},
 	}}}
 	other, err := db.Open(ctx, url)
 	if err != nil {

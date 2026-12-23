@@ -114,7 +114,7 @@ func TestSetup(t *testing.T) {
 			t.Errorf("owner = %+v", in.User)
 		}
 		ws, err := f.svc.Libraries(ctx, in.User.ID)
-		if err != nil || len(ws) != 1 || !ws[0].IsPersonal || ws[0].Name != "My Writing Projects" || ws[0].Role != "owner" {
+		if err != nil || len(ws) != 1 || !ws[0].IsPersonal || ws[0].Name != "My Notebook" || ws[0].Role != "owner" {
 			t.Errorf("personal library = %+v, %v", ws, err)
 		}
 		if link, err := f.svc.SetupLink(ctx); err != nil || link != "" {
@@ -340,7 +340,7 @@ func TestInviteRules(t *testing.T) {
 		owner := f.setup(t)
 		list, _ := f.svc.Libraries(ctx, owner.User.ID)
 		_, err := f.svc.Invite(ctx, owner.User, list[0].ID, "x@example.com", authz.Member)
-		wantKind(t, err, accounts.Invalid) // personal library
+		wantKind(t, err, accounts.Forbidden) // personal library
 
 		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
 		_, err = f.svc.Invite(ctx, owner.User, ws.ID, "shawn@example.com", authz.Member)

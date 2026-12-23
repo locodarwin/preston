@@ -103,12 +103,6 @@ func sample(t *testing.T, e syncer.EntityInfo, f syncer.FieldInfo, made map[stri
 	}
 	// What a row's other fields allow.
 	switch e.Name + "." + f.Name {
-	case "space.series_id", "dictionary_word.series_id": // it is the project's
-		return nil, false
-	case "space_link.project_id": // it is whose bible it is already
-		return nil, false
-	case "space.kind": // which a link to it needs
-		return "bible", true
 	case "page_field.kind":
 		return "long_text", true
 	}
@@ -297,8 +291,6 @@ func TestRowsRoundTrip(t *testing.T) {
 					made["file_version"] = out["version"].(map[string]any)["id"].(string)
 				case "file_version":
 					id = made["file_version"]
-				case "draft":
-					id = c.make(ws, "projects/"+made["project"]+"/drafts", map[string]any{"name": "Draft 1"})
 				default:
 					t.Fatalf("no upload for %s", e.Name)
 				}
@@ -333,7 +325,11 @@ func TestRowsRoundTrip(t *testing.T) {
 				t.Fatalf("GET %s = %d %s", id, resp.StatusCode, raw)
 			}
 			got := row(t, raw)
-			if len(got) != len(e.Fields)+3 || str(got["created_at"]) == "" || str(got["updated_at"]) == "" {
+			extra := 3
+			if e.Name == "page" {
+				extra++ // its name, worked out
+			}
+			if len(got) != len(e.Fields)+extra || str(got["created_at"]) == "" || str(got["updated_at"]) == "" {
 				t.Fatalf("%s row = %s", e.Name, raw)
 			}
 			for _, f := range e.Fields {
@@ -412,20 +408,17 @@ func TestRowsRoundTrip(t *testing.T) {
 
 		// Field filters and empty values on projects.
 		projects := base + "projects"
-		if ids, _ := c.page(projects + "?series_id="); slices.Contains(ids, made["project"]) {
-			t.Fatal("a project in a series is listed as in none")
+		if ids, _ := c.page(base + "pages?project_id="); slices.Contains(ids, made["page"]) {
+			t.Fatal("a page in a project is listed as in none")
 		}
-		if ids, _ := c.page(base + "sections?kind=part"); slices.Contains(ids, made["section"]) {
-			t.Fatal("front matter is listed as a part")
-		}
-		for _, q := range []string{"?name=Sample", "?type=saga", "?limit=0", "?limit=501", "?include_deleted=maybe", "?after=a%20b", "?series_id=a&series_id=b"} {
+		for _, q := range []string{"?name=Sample", "?color=mauve", "?limit=0", "?limit=501", "?include_deleted=maybe", "?after=a%20b", "?include_deleted=true&include_deleted=false"} {
 			if resp, raw := c.request("GET", projects+q, nil); resp.StatusCode != 400 || !strings.Contains(string(raw), `"invalid"`) {
 				t.Fatalf("GET projects%s = %d %s", q, resp.StatusCode, raw)
 			}
 		}
 		// Pages of one.
 		for range 2 {
-			if resp, raw := c.request("POST", projects, map[string]any{"name": "More", "type": "novel"}); resp.StatusCode != 201 {
+			if resp, raw := c.request("POST", projects, map[string]any{"name": "More"}); resp.StatusCode != 201 {
 				t.Fatalf("POST project = %d %s", resp.StatusCode, raw)
 			}
 		}
@@ -447,17 +440,17 @@ func TestRowsRoundTrip(t *testing.T) {
 		}
 
 		// Bodies the API refuses.
-		for _, b := range []any{"[1]", "not json", map[string]any{"name": "", "type": "novel"}, map[string]any{"name": "x", "type": "novel", "created_at": "2026-10-28T00:00:00Z"},
-			map[string]any{"name": "x", "type": "novel", "nonsense": 1}, map[string]any{"name": "x", "type": "novel", "sort_key": "a00"}, map[string]any{"name": "x", "type": "novel", "id": "not an id"}} {
+		for _, b := range []any{"[1]", "not json", map[string]any{"name": ""}, map[string]any{"name": "x", "created_at": "2026-10-28T00:00:00Z"},
+			map[string]any{"name": "x", "nonsense": 1}, map[string]any{"name": "x", "sort_key": "a00"}, map[string]any{"name": "x", "id": "not an id"}} {
 			if resp, raw := c.request("POST", projects, b); resp.StatusCode != 400 {
 				t.Fatalf("POST projects %v = %d %s", b, resp.StatusCode, raw)
 			}
 		}
-		resp, raw := c.request("POST", projects, map[string]any{"name": "", "type": "novel"})
+		resp, raw := c.request("POST", projects, map[string]any{"name": ""})
 		if !strings.Contains(string(raw), `"field":"name"`) {
 			t.Fatalf("an invalid name names no field: %d %s", resp.StatusCode, raw)
 		}
-		if resp, raw := c.request("POST", projects, `{"type":"novel","name":"`+strings.Repeat("x", maxRowBody)+`"}`); resp.StatusCode != 400 || !strings.Contains(string(raw), "1 MiB") {
+		if resp, raw := c.request("POST", projects, `{"name":"`+strings.Repeat("x", maxRowBody)+`"}`); resp.StatusCode != 400 || !strings.Contains(string(raw), "1 MiB") {
 			t.Fatalf("an oversized body = %d %.200s", resp.StatusCode, raw)
 		}
 		for _, b := range []any{map[string]any{}, map[string]any{"id": uuid.NewString()}, map[string]any{"updated_at": nil}} {
@@ -465,15 +458,15 @@ func TestRowsRoundTrip(t *testing.T) {
 				t.Fatalf("PATCH project %v = %d %s", b, resp.StatusCode, raw)
 			}
 		}
-		if resp, raw := c.request("POST", projects, map[string]any{"id": made["project"], "name": "Taken", "type": "novel"}); resp.StatusCode != 409 {
+		if resp, raw := c.request("POST", projects, map[string]any{"id": made["project"], "name": "Taken"}); resp.StatusCode != 409 {
 			t.Fatalf("POST a taken ID = %d %s", resp.StatusCode, raw)
 		}
 		if resp, _ := c.request("GET", projects+"/"+uuid.NewString(), nil); resp.StatusCode != 404 {
 			t.Fatalf("GET a missing project = %d", resp.StatusCode)
 		}
 		// A retry with the same key makes one project.
-		first, raw1 := c.request("POST", projects, map[string]any{"name": "Once", "type": "novel"}, "Idempotency-Key", "k1")
-		again, raw2 := c.request("POST", projects, map[string]any{"name": "Once", "type": "novel"}, "Idempotency-Key", "k1")
+		first, raw1 := c.request("POST", projects, map[string]any{"name": "Once"}, "Idempotency-Key", "k1")
+		again, raw2 := c.request("POST", projects, map[string]any{"name": "Once"}, "Idempotency-Key", "k1")
 		if first.StatusCode != 201 || again.StatusCode != 200 || str(row(t, raw1)["id"]) != str(row(t, raw2)["id"]) {
 			t.Fatalf("idempotent create = %d then %d: %s %s", first.StatusCode, again.StatusCode, raw1, raw2)
 		}
@@ -566,10 +559,10 @@ func TestRowsPermissions(t *testing.T) {
 		if resp, _ := owner.do("PUT", "/libraries/"+ws+"/projects/"+shared+"/guests/"+people["guest"].userID(), nil); resp.StatusCode != 204 {
 			t.Fatalf("share = %d", resp.StatusCode)
 		}
-		section := owner.section(ws, shared, "Shared scene")
-		hidden := owner.section(ws, private, "Private scene")
+		page := owner.note(ws, shared, "Shared page")
+		hidden := owner.note(ws, private, "Private page")
 
-		// What each person may do to a section in the shared project.
+		// What each person may do to a page in the shared project.
 		cases := []struct {
 			who                                string
 			list, get, create, update, deleted int
@@ -585,50 +578,50 @@ func TestRowsPermissions(t *testing.T) {
 		for _, c := range cases {
 			p := people[c.who]
 			got := []int{}
-			resp, _ := p.request("GET", base+"sections", nil)
+			resp, _ := p.request("GET", base+"pages", nil)
 			got = append(got, resp.StatusCode)
-			resp, _ = p.request("GET", base+"sections/"+section, nil)
+			resp, _ = p.request("GET", base+"pages/"+page, nil)
 			got = append(got, resp.StatusCode)
-			resp, _ = p.request("POST", base+"sections", map[string]any{"title": "By " + c.who, "project_id": shared, "kind": "scene"})
+			resp, _ = p.request("POST", base+"pages", map[string]any{"title": "By " + c.who, "project_id": shared})
 			got = append(got, resp.StatusCode)
-			resp, _ = p.request("PATCH", base+"sections/"+section, map[string]any{"synopsis": "By " + c.who})
+			resp, _ = p.request("PATCH", base+"pages/"+page, map[string]any{"title": "Changed by " + c.who})
 			got = append(got, resp.StatusCode)
-			resp, _ = p.request("DELETE", base+"sections/"+section, nil)
+			resp, _ = p.request("DELETE", base+"pages/"+page, nil)
 			got = append(got, resp.StatusCode)
 			if want := []int{c.list, c.get, c.create, c.update, c.deleted}; !slices.Equal(got, want) {
 				t.Errorf("%s: list, get, create, update, delete = %v, want %v", c.who, got, want)
 			}
-			owner.request("PATCH", base+"sections/"+section, map[string]any{"deleted_at": nil})
+			owner.request("PATCH", base+"pages/"+page, map[string]any{"deleted_at": nil})
 		}
 
-		// A guest lists only their project's sections, in full pages, and
+		// A guest lists only their project's pages, in full pages, and
 		// cannot reach the rest or what only members change.
 		guest := people["guest"]
-		ids, _ := guest.page(base + "sections")
+		ids, _ := guest.page(base + "pages")
 		for _, id := range ids {
-			_, raw := owner.request("GET", base+"sections/"+id, nil)
+			_, raw := owner.request("GET", base+"pages/"+id, nil)
 			if str(row(t, raw)["project_id"]) != shared {
 				t.Fatalf("the guest lists %s", raw)
 			}
 		}
 		if len(ids) < 3 {
-			t.Fatalf("the guest lists %d sections", len(ids))
+			t.Fatalf("the guest lists %d pages", len(ids))
 		}
-		if one, next := guest.page(base + "sections?limit=1"); len(one) != 1 || next == "" {
+		if one, next := guest.page(base + "pages?limit=1"); len(one) != 1 || next == "" {
 			t.Fatalf("a guest's page of one = %v, next %q", one, next)
 		}
-		if resp, _ := guest.request("PATCH", base+"sections/"+hidden, map[string]any{"title": "Mine"}); resp.StatusCode != 404 {
-			t.Fatalf("guest PATCH of a section they cannot see = %d", resp.StatusCode)
+		if resp, _ := guest.request("PATCH", base+"pages/"+hidden, map[string]any{"title": "Mine"}); resp.StatusCode != 404 {
+			t.Fatalf("guest PATCH of a page they cannot see = %d", resp.StatusCode)
 		}
-		if resp, _ := guest.request("POST", base+"series", map[string]any{"name": "Mine"}); resp.StatusCode != 403 {
-			t.Fatalf("guest POST series = %d", resp.StatusCode)
+		if resp, _ := guest.request("POST", base+"page-templates", map[string]any{"name": "Mine"}); resp.StatusCode != 403 {
+			t.Fatalf("guest POST page template = %d", resp.StatusCode)
 		}
-		if resp, _ := guest.request("POST", base+"sections", map[string]any{"title": "Mine", "project_id": private, "kind": "scene"}); resp.StatusCode != 403 && resp.StatusCode != 404 {
+		if resp, _ := guest.request("POST", base+"pages", map[string]any{"title": "Mine", "project_id": private}); resp.StatusCode != 403 && resp.StatusCode != 404 {
 			t.Fatalf("a guest adding to a project out of sight = %d", resp.StatusCode)
 		}
 
 		// Comments are their author's; admins may only delete them.
-		page := owner.biblePage(ws, "", "Notes")
+		page = owner.note(ws, "", "Notes")
 		thread := str(post(people["member"], "page-threads", map[string]any{"page_id": page, "quote": ""})["id"])
 		comment := str(post(people["member"], "page-comments", map[string]any{"page_id": page, "thread_id": thread, "body": "Mine"})["id"])
 		if resp, _ := people["admin"].request("PATCH", base+"page-comments/"+comment, map[string]any{"body": "Edited"}); resp.StatusCode != 403 {
@@ -644,26 +637,26 @@ func TestRowsPermissions(t *testing.T) {
 			t.Fatalf("admin deleting a member's comment = %d", resp.StatusCode)
 		}
 
-		// A guest never sees the library's series, nor makes one.
-		series := str(post(owner, "series", map[string]any{"name": "The secret saga"})["id"])
-		if resp, _ := guest.request("GET", base+"series/"+series, nil); resp.StatusCode != 404 {
-			t.Fatalf("a guest reading a series = %d", resp.StatusCode)
+		// A guest never sees the library's templates.
+		template := str(post(owner, "page-templates", map[string]any{"name": "The secret plan"})["id"])
+		if resp, _ := guest.request("GET", base+"page-templates/"+template, nil); resp.StatusCode != 404 {
+			t.Fatalf("a guest reading a template = %d", resp.StatusCode)
 		}
-		if ids, _ := guest.page(base + "series"); len(ids) != 0 {
-			t.Fatalf("a guest lists series %v", ids)
+		if ids, _ := guest.page(base + "page-templates"); len(ids) != 0 {
+			t.Fatalf("a guest lists templates %v", ids)
 		}
 
 		// A script with the cookie must say where it comes from.
 		bad := *owner
 		bad.origin = "https://evil.example"
-		if resp, raw := bad.request("POST", base+"sections", map[string]any{"title": "x"}); resp.StatusCode != 403 || !strings.Contains(string(raw), "bad_origin") {
+		if resp, raw := bad.request("POST", base+"pages", map[string]any{"title": "x"}); resp.StatusCode != 403 || !strings.Contains(string(raw), "bad_origin") {
 			t.Fatalf("POST from another origin = %d %s", resp.StatusCode, raw)
 		}
 		bad.origin = ""
-		if resp, raw := bad.request("PATCH", base+"sections/"+section, map[string]any{"title": "x"}); resp.StatusCode != 403 || !strings.Contains(string(raw), "bad_origin") {
+		if resp, raw := bad.request("PATCH", base+"pages/"+page, map[string]any{"title": "x"}); resp.StatusCode != 403 || !strings.Contains(string(raw), "bad_origin") {
 			t.Fatalf("PATCH with no Origin = %d %s", resp.StatusCode, raw)
 		}
-		if resp, _ := bad.request("GET", base+"sections/"+section, nil); resp.StatusCode != 200 {
+		if resp, _ := bad.request("GET", base+"pages/"+page, nil); resp.StatusCode != 200 {
 			t.Fatalf("GET with no Origin = %d", resp.StatusCode)
 		}
 	})
@@ -703,11 +696,11 @@ func TestRowsReachDevices(t *testing.T) {
 
 		project := owner.project(ws, "Garden")
 		read()
-		resp, raw := owner.request("POST", base+"sections", map[string]any{"title": "From a script", "kind": "scene", "project_id": project})
+		resp, raw := owner.request("POST", base+"pages", map[string]any{"title": "From a script", "project_id": project})
 		if resp.StatusCode != 201 {
 			t.Fatalf("POST = %d %s", resp.StatusCode, raw)
 		}
-		section := str(row(t, raw)["id"])
+		page := str(row(t, raw)["id"])
 		if m := read(); m["type"] != "poke" || m["library"] != ws {
 			t.Fatalf("after a REST write the socket got %v", m)
 		}
@@ -717,7 +710,7 @@ func TestRowsReachDevices(t *testing.T) {
 		c := got[len(got)-1].(map[string]any)
 		fields, clocks := c["fields"].(map[string]any), c["clocks"].(map[string]any)
 		// Every field, the ones left out as well.
-		if c["id"] != section || len(fields) != 11 {
+		if c["id"] != page || len(fields) != 13 {
 			t.Fatalf("the change = %v", c)
 		}
 		for name, clock := range clocks {
@@ -728,7 +721,7 @@ func TestRowsReachDevices(t *testing.T) {
 
 		// A comment on a page someone wrote in brings its notifications.
 		member := s.join(t, owner, ws, "dana@example.com", "Dana", "member")
-		page := owner.biblePage(ws, "", "Notes")
+		page = owner.note(ws, "", "Notes")
 		_, thread := owner.do("POST", base+"page-threads", map[string]any{"page_id": page, "quote": ""})
 		jobsBefore := countRows(t, s, "jobs")
 		if resp, raw := member.request("POST", base+"page-comments", map[string]any{"page_id": page, "thread_id": thread["id"], "body": "Over to you"}); resp.StatusCode != 201 {
@@ -770,11 +763,11 @@ func TestRowsRateLimit(t *testing.T) {
 	_, list := c.doList("GET", "/libraries")
 	projects := "/libraries/" + list[0]["id"].(string) + "/projects"
 	for i := range 2 {
-		if resp, raw := c.request("POST", projects, map[string]any{"name": "Fine", "type": "novel"}); resp.StatusCode != 201 {
+		if resp, raw := c.request("POST", projects, map[string]any{"name": "Fine"}); resp.StatusCode != 201 {
 			t.Fatalf("write %d = %d %s", i, resp.StatusCode, raw)
 		}
 	}
-	resp, raw := c.request("POST", projects, map[string]any{"name": "Too many", "type": "novel"})
+	resp, raw := c.request("POST", projects, map[string]any{"name": "Too many"})
 	if resp.StatusCode != 429 || resp.Header.Get("Retry-After") != "60" || !strings.Contains(string(raw), "rate_limited") {
 		t.Fatalf("third write = %d %v %s", resp.StatusCode, resp.Header, raw)
 	}
@@ -813,15 +806,15 @@ func TestAPIDocsRoute(t *testing.T) {
 	var spec struct {
 		Paths map[string]any `json:"paths"`
 	}
-	if err := json.Unmarshal(openAPI, &spec); err != nil || spec.Paths["/libraries/{libraryId}/sections/{sectionId}"] == nil {
-		t.Fatalf("the embedded spec has no section endpoints: %v", err)
+	if err := json.Unmarshal(openAPI, &spec); err != nil || spec.Paths["/libraries/{libraryId}/pages/{pageId}"] == nil {
+		t.Fatalf("the embedded spec has no page endpoints: %v", err)
 	}
 	if rec := get(h, "/api/docsx"); rec.Code != 404 {
 		t.Fatalf("/api/docsx = %d", rec.Code)
 	}
 }
 
-// A section and a page take a body as long as one may be in any script, as
+// A page takes a body as long as one may be in any script, as
 // itself or written as JSON escapes, and no request of any size: what is too
 // long is refused as that, and other rows keep to a smaller limit.
 func TestAWholeBodyFitsInARequest(t *testing.T) {
@@ -831,9 +824,9 @@ func TestAWholeBodyFitsInARequest(t *testing.T) {
 		s.setup(t, c)
 		_, ws := c.do("POST", "/libraries", map[string]string{"name": "Team"})
 		root := "/libraries/" + ws["id"].(string)
-		_, project := c.do("POST", root+"/projects", map[string]any{"name": "Book", "type": "novel"})
-		_, made := c.do("POST", root+"/sections", map[string]any{"project_id": project["id"], "kind": "scene"})
-		section := root + "/sections/" + made["id"].(string)
+		_, project := c.do("POST", root+"/projects", map[string]any{"name": "Garden"})
+		_, made := c.do("POST", root+"/pages", map[string]any{"project_id": project["id"]})
+		page := root + "/pages/" + made["id"].(string)
 		const long = 1_000_000
 		japanese := strings.Repeat("\u6625", long)
 		for what, body := range map[string]string{
@@ -841,14 +834,14 @@ func TestAWholeBodyFitsInARequest(t *testing.T) {
 			"Japanese":             japanese,
 			"Japanese, as escapes": strings.Repeat(`\u6625`, long),
 		} {
-			if resp, raw := c.request("PATCH", section, `{"body":"`+body+`"}`); resp.StatusCode != 200 {
+			if resp, raw := c.request("PATCH", page, `{"body":"`+body+`"}`); resp.StatusCode != 200 {
 				t.Errorf("a whole body in %s = %d %.200s", what, resp.StatusCode, raw)
 			}
 		}
-		if resp, raw := c.request("PATCH", section, `{"body":"`+japanese+`x"}`); resp.StatusCode != 400 || !strings.Contains(string(raw), "at most 1000000 characters") {
+		if resp, raw := c.request("PATCH", page, `{"body":"`+japanese+`x"}`); resp.StatusCode != 400 || !strings.Contains(string(raw), "at most 1000000 characters") {
 			t.Errorf("one character more = %d %.200s", resp.StatusCode, raw)
 		}
-		if resp, raw := c.request("PATCH", section, `{"body":"`+strings.Repeat("x", maxTextBody)+`"}`); resp.StatusCode != 400 || !strings.Contains(string(raw), "8 MiB") {
+		if resp, raw := c.request("PATCH", page, `{"body":"`+strings.Repeat("x", maxTextBody)+`"}`); resp.StatusCode != 400 || !strings.Contains(string(raw), "8 MiB") {
 			t.Errorf("a body past the limit = %d %.200s", resp.StatusCode, raw)
 		}
 		if resp, raw := c.request("PATCH", root+"/projects/"+project["id"].(string), `{"description":"`+japanese+`"}`); resp.StatusCode != 400 || !strings.Contains(string(raw), "1 MiB") {
@@ -867,8 +860,8 @@ func TestTheLargestRowFitsInAPush(t *testing.T) {
 		_, ws := c.do("POST", "/libraries", map[string]string{"name": "Team"})
 		push := func(chars int) (*http.Response, map[string]any) {
 			return c.do("POST", "/libraries/"+ws["id"].(string)+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{map[string]any{
-				"opId": uuid.NewString(), "entity": "section_update", "id": uuid.NewString(), "hlc": hlcNow("phone"),
-				"fields": map[string]any{"section_id": uuid.NewString(), "data": strings.Repeat("A", chars)},
+				"opId": uuid.NewString(), "entity": "page_update", "id": uuid.NewString(), "hlc": hlcNow("phone"),
+				"fields": map[string]any{"page_id": uuid.NewString(), "data": strings.Repeat("A", chars)},
 			}}})
 		}
 		if resp, body := push(4_400_000); resp.StatusCode != 200 || len(body["results"].([]any)) != 1 {

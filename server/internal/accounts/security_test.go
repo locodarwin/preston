@@ -224,7 +224,7 @@ func TestInstanceAdmins(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		f := newFixture(t, d)
-		rec := &recorder{}
+		rec := &recorder{st: f.st}
 		f.svc.SetEvents(rec)
 		owner := f.setup(t)
 		team, err := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
@@ -324,7 +324,7 @@ func TestShareProject(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		f := newFixture(t, d)
-		rec := &recorder{}
+		rec := &recorder{st: f.st}
 		f.svc.SetEvents(rec)
 		owner := f.setup(t)
 		team, err := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
@@ -349,7 +349,7 @@ func TestShareProject(t *testing.T) {
 		}
 		project := uuid.NewString()
 		now := store.Now()
-		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO projects (id, library_id, name, type, sort_key, clocks, created_at, updated_at) VALUES (?, ?, 'Garden', 'novel', 'a0', '{}', ?, ?)"),
+		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO projects (id, library_id, name, sort_key, clocks, created_at, updated_at) VALUES (?, ?, 'Garden', 'a0', '{}', ?, ?)"),
 			project, team.ID, now, now); err != nil {
 			t.Fatal(err)
 		}

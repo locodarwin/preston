@@ -258,7 +258,7 @@ func TestShareProjectOverHTTP(t *testing.T) {
 	gusID := me["id"].(string)
 
 	project := owner.project(wsID, "Garden")
-	owner.section(wsID, project, "Plant beans")
+	owner.note(wsID, project, "Plant beans")
 	rows := func() int {
 		_, snap := guest.do("GET", "/libraries/"+wsID+"/sync/bootstrap?"+syncQ, nil)
 		return len(snap["rows"].([]any))

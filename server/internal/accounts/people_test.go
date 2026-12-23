@@ -41,7 +41,7 @@ func TestPeople(t *testing.T) {
 		project := func() string {
 			id := uuid.NewString()
 			now := store.Now()
-			if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO projects (id, library_id, name, type, sort_key, owner_id, clocks, created_at, updated_at) VALUES (?, ?, 'P', 'novel', 'a0', ?, '{}', ?, ?)"),
+			if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO projects (id, library_id, name, sort_key, owner_id, clocks, created_at, updated_at) VALUES (?, ?, 'P', 'a0', ?, '{}', ?, ?)"),
 				id, team.ID, owner.User.ID, now, now); err != nil {
 				t.Fatal(err)
 			}

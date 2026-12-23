@@ -14,7 +14,7 @@ import (
 )
 
 // filled is a library with two projects, one shared with the guest, each
-// with a page in its story bible.
+// with a page in it.
 type filled struct {
 	*world
 	shared, private string

@@ -2,6 +2,7 @@ package syncer_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"regexp"
 	"strconv"
@@ -26,11 +27,11 @@ func TestCompactionSendsLateDevicesBack(t *testing.T) {
 		ctx := context.Background()
 		w := newWorld(t, d)
 		owner := w.users["owner"]
-		project, section := uuid.NewString(), uuid.NewString()
+		project, note := uuid.NewString(), uuid.NewString()
 		now := time.Now()
 		for _, r := range w.push("owner",
 			op("project", project, hlcAt(now, "own1"), newProject("Garden")),
-			op("section", section, hlcAt(now.Add(time.Millisecond), "own1"), newSection(project, "Water")),
+			op("page", note, hlcAt(now.Add(time.Millisecond), "own1"), newPage(project, nil, "Water")),
 		) {
 			wantStatus(t, r, "applied")
 		}
@@ -38,11 +39,11 @@ func TestCompactionSendsLateDevicesBack(t *testing.T) {
 		must(t, err)
 		laptopSeq := snap.Seq
 		// Made offline, sent only when the laptop is back.
-		unsent := op("section", section, hlcAt(now.Add(2*time.Millisecond), "lap1"), map[string]any{"title": "Water the beans"})
+		unsent := op("page", note, hlcAt(now.Add(2*time.Millisecond), "lap1"), map[string]any{"title": "Water the beans"})
 
 		for _, r := range w.push("owner",
-			op("section", uuid.NewString(), hlcAt(now.Add(3*time.Millisecond), "own1"), newSection(project, "Weed")),
-			op("section", section, hlcAt(now.Add(4*time.Millisecond), "own1"), map[string]any{"synopsis": "Before noon"}),
+			op("page", uuid.NewString(), hlcAt(now.Add(3*time.Millisecond), "own1"), newPage(project, nil, "Weed")),
+			op("page", note, hlcAt(now.Add(4*time.Millisecond), "own1"), map[string]any{"aliases": []any{"Before noon"}}),
 		) {
 			wantStatus(t, r, "applied")
 		}
@@ -73,14 +74,14 @@ func TestCompactionSendsLateDevicesBack(t *testing.T) {
 		}
 		snap, err = w.svc.Bootstrap(ctx, owner, w.ws)
 		must(t, err)
-		var title, synopsis any
+		var title, aliases any
 		for _, r := range snap.Rows {
-			if r.ID == section {
-				title, synopsis = r.Fields["title"], r.Fields["synopsis"]
+			if r.ID == note {
+				title, aliases = r.Fields["title"], r.Fields["aliases"]
 			}
 		}
-		if title != "Water the beans" || synopsis != "Before noon" {
-			t.Fatalf("after bootstrapping again the section is %q / %q, want the laptop's title and the owner's synopsis", title, synopsis)
+		if title != "Water the beans" || fmt.Sprint(aliases) != `["Before noon"]` {
+			t.Fatalf("after bootstrapping again the page is %q / %v, want the laptop's title and the owner's aliases", title, aliases)
 		}
 		if _, err := w.svc.Pull(ctx, owner, w.ws, snap.Seq); err != nil {
 			t.Fatalf("pull after bootstrapping again: %v", err)

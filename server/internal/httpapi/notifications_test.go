@@ -66,7 +66,7 @@ func TestNotificationsOverHTTP(t *testing.T) {
 
 	// Dana mentions the owner in a comment.
 	_, me := owner.do("GET", "/me", nil)
-	page := dana.biblePage(wsID, "", "Repaint the porch")
+	page := dana.note(wsID, "", "Repaint the porch")
 	thread, comment := uuid.NewString(), uuid.NewString()
 	dana.push(wsID,
 		op("dana", "page_thread", thread, map[string]any{"page_id": page, "created_by": dana.userID(), "quote": ""}),

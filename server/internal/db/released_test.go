@@ -33,14 +33,9 @@ import (
 //
 // for a database as that build makes it, which TestUpgradeKeepsEveryRow opens
 // from then on.
-var released = map[string]string{
-	"sqlite/00001_first.sql":                   "ff9ddf3b8bf122a41218bf3dbb069a2bb6519bc435bccdb41aaa59f4a625c555",
-	"postgres/00001_first.sql":                 "c8b2106492d06b1b62b4a7b4804ec4f4473accd57179ae6258d44b424fe20785",
-	"sqlite/00002_personal_library_name.sql":   "b0cd0ff9a1dab15dceda2792625c3c55417caded2877601f6bce1c978f6fe21a",
-	"postgres/00002_personal_library_name.sql": "b0cd0ff9a1dab15dceda2792625c3c55417caded2877601f6bce1c978f6fe21a",
-	"sqlite/00003_drafts.sql":                  "74dbfc4d3f1322d2beb4fa1e0dbf8059f95c660aac4275e7895c47a30953588f",
-	"postgres/00003_drafts.sql":                "77b6bf9275b1d18299b80b651a1ab749d61e2a965fce822586daf3b6ed6f2646",
-}
+//
+// None is out yet.
+var released = map[string]string{}
 
 func TestReleasedMigrationsNeverChange(t *testing.T) {
 	names := map[string][]string{}
@@ -69,15 +64,34 @@ func TestReleasedMigrationsNeverChange(t *testing.T) {
 	}
 }
 
-// made are the databases kept in testdata, one of each released schema, with
-// two rows in every table.
-func made(t *testing.T) []string {
+// made are databases of the builds before this one, one of each released schema,
+// kept in testdata, and one as this build makes it; each has two rows in every
+// table.
+func made(t *testing.T) map[string]func(t *testing.T) string {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join("testdata", "made-*.db.gz"))
-	if err != nil || len(files) == 0 {
+	if err != nil || len(released) > 0 && len(files) == 0 {
 		t.Fatalf("no database of an earlier build: %v", err)
 	}
-	return files
+	out := map[string]func(t *testing.T) string{ownBuild: madeNow}
+	for _, file := range files {
+		out[filepath.Base(file)] = func(t *testing.T) string { return unpack(t, file) }
+	}
+	return out
+}
+
+const ownBuild = "this build"
+
+// madeNow makes a database as this build does.
+func madeNow(t *testing.T) string {
+	t.Helper()
+	d := dbtest.Open(t)
+	fill(t, d)
+	whole := filepath.Join(t.TempDir(), "made.db")
+	if _, err := d.ExecContext(context.Background(), "VACUUM INTO ?", whole); err != nil {
+		t.Fatal(err)
+	}
+	return whole
 }
 
 func TestWriteMade(t *testing.T) {
@@ -85,17 +99,11 @@ func TestWriteMade(t *testing.T) {
 		t.Skip("PRESTON_WRITE_MADE not set")
 	}
 	ctx := context.Background()
-	d := dbtest.Open(t)
-	fill(t, d)
-	version, _, err := d.SchemaVersion(ctx)
+	_, version, err := dbtest.Open(t).SchemaVersion(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	whole := filepath.Join(t.TempDir(), "whole.db")
-	if _, err := d.ExecContext(ctx, "VACUUM INTO ?", whole); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(whole)
+	raw, err := os.ReadFile(madeNow(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +151,7 @@ func unpack(t *testing.T, file string) string {
 
 // openMade opens an earlier build's database: as it is, or, for Postgres,
 // with its rows in tables of the same version.
-func openMade(t *testing.T, file, url string) (old, d *db.DB) {
+func openMade(t *testing.T, file func(*testing.T) string, url string) (old, d *db.DB) {
 	t.Helper()
 	ctx := context.Background()
 	open := func(url string) *db.DB {
@@ -154,9 +162,9 @@ func openMade(t *testing.T, file, url string) (old, d *db.DB) {
 		t.Cleanup(func() { _ = d.Close() })
 		return d
 	}
-	old = open("sqlite://" + unpack(t, file))
+	old = open("sqlite://" + file(t))
 	if strings.HasPrefix(url, "sqlite://") {
-		return old, open("sqlite://" + unpack(t, file))
+		return old, open("sqlite://" + file(t))
 	}
 	version, _, err := old.SchemaVersion(ctx)
 	if err != nil {
@@ -214,8 +222,8 @@ func lost(t *testing.T, old, now *db.DB) []string {
 // own word on that here.
 func TestUpgradeKeepsEveryRow(t *testing.T) {
 	ctx := context.Background()
-	for _, file := range made(t) {
-		t.Run(filepath.Base(file), func(t *testing.T) {
+	for name, file := range made(t) {
+		t.Run(name, func(t *testing.T) {
 			dbtest.EachURL(t, func(t *testing.T, url string) {
 				old, d := openMade(t, file, url)
 				if _, err := d.Migrate(ctx); err != nil {
@@ -235,38 +243,6 @@ func TestUpgradeKeepsEveryRow(t *testing.T) {
 	}
 }
 
-// The second migration's word on that: a personal library called Personal is
-// My Writing Projects after it. One with a name of its person's own keeps it,
-// and so does a shared library that somebody called Personal.
-func TestUpgradeNamesPersonalLibraries(t *testing.T) {
-	ctx := context.Background()
-	dbtest.EachURL(t, func(t *testing.T, url string) {
-		_, d := openMade(t, filepath.Join("testdata", "made-1.db.gz"), url)
-		for _, l := range []struct {
-			id, name string
-			personal bool
-		}{{"as-made", "Personal", true}, {"renamed", "Night shift", true}, {"shared", "Personal", false}} {
-			if _, err := d.ExecContext(ctx, fmt.Sprintf(
-				"INSERT INTO libraries (id, name, slug, is_personal, created_at, updated_at) SELECT '%s', '%s', '%s-slug', %t, created_at, updated_at FROM libraries LIMIT 1",
-				l.id, l.name, l.id, l.personal)); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if _, err := d.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
-		for id, want := range map[string]string{"as-made": "My Writing Projects", "renamed": "Night shift", "shared": "Personal"} {
-			var name, slug string
-			if err := d.QueryRowContext(ctx, "SELECT name, slug FROM libraries WHERE id = '"+id+"'").Scan(&name, &slug); err != nil {
-				t.Fatal(err)
-			}
-			if name != want || slug != id+"-slug" {
-				t.Errorf("%s is %q at %q, want %q at its old slug", id, name, slug, want)
-			}
-		}
-	})
-}
-
 // TestUpgradeKeepsEveryRow, put to migrations there aren't yet: one that adds is
 // passed, and one that takes something away is caught.
 func TestAnUpgradeThatLosesIsCaught(t *testing.T) {
@@ -275,14 +251,14 @@ func TestAnUpgradeThatLosesIsCaught(t *testing.T) {
 		does []string
 		want string
 	}{
-		"adds":            {[]string{"ALTER TABLE sections ADD COLUMN mood TEXT", "CREATE TABLE drafts_of (id TEXT PRIMARY KEY)"}, ""},
+		"adds":            {[]string{"ALTER TABLE pages ADD COLUMN mood TEXT", "CREATE TABLE labels (id TEXT PRIMARY KEY)"}, ""},
 		"drops a row":     {[]string{"DELETE FROM page_comments WHERE id = 'page_comments.id.1'"}, "a row of page_comments"},
 		"changes a value": {[]string{"UPDATE projects SET name = UPPER(name)"}, "a row of projects"},
-		"drops a column":  {[]string{"ALTER TABLE sections DROP COLUMN synopsis"}, "the column sections.synopsis"},
+		"drops a column":  {[]string{"ALTER TABLE pages DROP COLUMN aliases"}, "the column pages.aliases"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dbtest.EachURL(t, func(t *testing.T, url string) {
-				old, d := openMade(t, made(t)[0], url)
+				old, d := openMade(t, madeNow, url)
 				d.AddMigration(goose.NewGoMigration(9000, &goose.GoFunc{RunTx: func(ctx context.Context, tx *sql.Tx) error {
 					for _, q := range c.does {
 						if _, err := tx.ExecContext(ctx, q); err != nil {
@@ -308,8 +284,8 @@ func TestAnUpgradeThatLosesIsCaught(t *testing.T) {
 func TestCheckMadeRefusesAnEarlierFirstMigration(t *testing.T) {
 	ctx := context.Background()
 	for name, change := range map[string]string{
-		"a column it lacks":     "ALTER TABLE files DROP COLUMN in_text",
-		"a column it had":       "ALTER TABLE series ADD COLUMN mood TEXT",
+		"a column it lacks":     "ALTER TABLE pages DROP COLUMN aliases",
+		"a column it had":       "ALTER TABLE projects ADD COLUMN mood TEXT",
 		"a table it lacks":      "DROP TABLE page_comments",
 		"nothing, so it opens":  "",
 		"a table not Preston's": "CREATE TABLE spatial_ref_sys (srid INTEGER)",

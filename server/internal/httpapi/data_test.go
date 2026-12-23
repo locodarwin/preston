@@ -17,7 +17,7 @@ func TestDeletingAnAccountOverHTTP(t *testing.T) {
 	team := ws["id"].(string)
 	dana := s.join(t, owner, team, "dana@example.com", "Dana", "member")
 	danaID := dana.userID()
-	page := owner.biblePage(team, "", "Plan the trip")
+	page := owner.note(team, "", "Plan the trip")
 	thread, comment := uuid.NewString(), uuid.NewString()
 	dana.push(team,
 		op("d", "page_thread", thread, map[string]any{"page_id": page, "created_by": danaID, "quote": ""}),

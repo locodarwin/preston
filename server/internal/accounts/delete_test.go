@@ -23,7 +23,9 @@ type recorder struct {
 	forgotten []string // library IDs
 	access    []string // library/user
 	people    []string // users told of a change in people
-	onForget  func()   // runs while deletion takes content out, between its checks
+	settled   []string // library/user whose Unfiled was asked after
+	st        *store.Store
+	onForget  func() // runs while deletion takes content out, between its checks
 }
 
 func (r *recorder) SessionEnded(id string) {
@@ -53,9 +55,20 @@ func (r *recorder) AccessChanged(libraryID, userID string) {
 	r.access = append(r.access, libraryID+"/"+userID)
 }
 
-func (r *recorder) SettleBooks(context.Context, string) error { return nil }
+func (r *recorder) SettleProjects(context.Context, string) error { return nil }
 
-func (r *recorder) ReturnPrivateBooks(context.Context, string, string) error { return nil }
+func (r *recorder) ReturnPrivateProjects(context.Context, string, string) error { return nil }
+
+func (r *recorder) SettleUnfiled(_ context.Context, libraryID, userID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.settled = append(r.settled, libraryID+"/"+userID)
+	return nil
+}
+
+func (r *recorder) EndLibrary(_ context.Context, _ string, end func(store.Queries) error) error {
+	return r.st.InTx(context.Background(), end)
+}
 
 func (r *recorder) Forget(_ context.Context, libraryID, _ string) error {
 	r.mu.Lock()
@@ -71,7 +84,7 @@ func TestDeleteAccount(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		f := newFixture(t, d)
-		rec := &recorder{}
+		rec := &recorder{st: f.st}
 		f.svc.SetEvents(rec)
 		f.svc.SetContent(rec)
 		owner := f.setup(t)
@@ -209,7 +222,7 @@ func TestDeleteAccountChecksAgain(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		f := newFixture(t, d)
-		rec := &recorder{}
+		rec := &recorder{st: f.st}
 		f.svc.SetEvents(rec)
 		f.svc.SetContent(rec)
 		owner := f.setup(t)
@@ -246,8 +259,8 @@ func TestDeleteAccountChecksAgain(t *testing.T) {
 	})
 }
 
-// What only the person could see goes with their account: their jots, their
-// own words, and what the change log says of either. Everyone else's stays,
+// What only the person could see goes with their account: their unfiled
+// notes, their own words, and what the change log says of either. Everyone else's stays,
 // and a deletion that is refused takes nothing.
 func TestPrivateRowsGoWithTheAccount(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
@@ -262,9 +275,9 @@ func TestPrivateRowsGoWithTheAccount(t *testing.T) {
 		seq := 100
 		for _, who := range []string{owner.User.ID, dana.User.ID} {
 			for _, q := range []string{
-				`INSERT INTO jots (id, library_id, created_by, body, sort_key, clocks, created_at, updated_at) VALUES ('j` + who + `', ?, '` + who + `', 'A secret', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
+				`INSERT INTO pages (id, library_id, unfiled_by, created_by, title, sort_key, clocks, created_at, updated_at) VALUES ('n` + who + `', ?, '` + who + `', '` + who + `', 'A secret', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
 				`INSERT INTO dictionary_words (id, library_id, user_id, word, clocks, created_at, updated_at) VALUES ('w` + who + `', ?, '` + who + `', 'Voss', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
-				fmt.Sprintf(`INSERT INTO change_log (library_id, seq, entity, entity_id, project_id, data, actor_id, created_at) VALUES (?, %d, 'jot', 'j%s', '%s', '{}', '%s', '2026-10-28T09:00:00Z')`, seq, who, store.PrivateScope(who), who),
+				fmt.Sprintf(`INSERT INTO change_log (library_id, seq, entity, entity_id, scope, data, actor_id, created_at) VALUES (?, %d, 'page', 'n%s', '%s', '{}', '%s', '2026-10-28T09:00:00Z')`, seq, who, store.PrivateScope(who), who),
 			} {
 				if _, err := d.ExecContext(ctx, rebind(d, q), team.ID); err != nil {
 					t.Fatal(err)
@@ -274,20 +287,20 @@ func TestPrivateRowsGoWithTheAccount(t *testing.T) {
 		}
 		left := func() string {
 			t.Helper()
-			var jots, words, changes int
-			if err := d.QueryRowContext(ctx, "SELECT (SELECT COUNT(*) FROM jots), (SELECT COUNT(*) FROM dictionary_words), (SELECT COUNT(*) FROM change_log)").Scan(&jots, &words, &changes); err != nil {
+			var notes, words, changes int
+			if err := d.QueryRowContext(ctx, "SELECT (SELECT COUNT(*) FROM pages), (SELECT COUNT(*) FROM dictionary_words), (SELECT COUNT(*) FROM change_log)").Scan(&notes, &words, &changes); err != nil {
 				t.Fatal(err)
 			}
-			return fmt.Sprintf("%d jots, %d words, %d changes", jots, words, changes)
+			return fmt.Sprintf("%d notes, %d words, %d changes", notes, words, changes)
 		}
 		wantKind(t, f.svc.DeleteAccount(ctx, owner.User.ID, owner.User.Email), accounts.Conflict)
-		if got := left(); got != "2 jots, 2 words, 2 changes" {
+		if got := left(); got != "2 notes, 2 words, 2 changes" {
 			t.Fatalf("after a refused deletion: %s", got)
 		}
 		if err := f.svc.DeleteAccount(ctx, dana.User.ID, "dana@example.com"); err != nil {
 			t.Fatal(err)
 		}
-		if got := left(); got != "1 jots, 1 words, 1 changes" {
+		if got := left(); got != "1 notes, 1 words, 1 changes" {
 			t.Fatalf("after deleting the account: %s", got)
 		}
 	})
@@ -304,9 +317,8 @@ func TestFormerMembers(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, q := range []string{
-			`INSERT INTO series (id, library_id, name, sort_key, clocks, created_at, updated_at) VALUES ('s1', ?, 'Saga', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
-			`INSERT INTO spaces (id, library_id, kind, series_id, clocks, created_at, updated_at) VALUES ('sp1', ?, 'bible', 's1', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
-			`INSERT INTO pages (id, library_id, space_id, title, sort_key, clocks, created_at, updated_at) VALUES ('p1', ?, 'sp1', 'Plan', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
+			`INSERT INTO projects (id, library_id, name, sort_key, clocks, created_at, updated_at) VALUES ('s1', ?, 'Garden', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
+			`INSERT INTO pages (id, library_id, project_id, created_by, title, sort_key, clocks, created_at, updated_at) VALUES ('p1', ?, 's1', '` + owner.User.ID + `', 'Plan', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
 			`INSERT INTO page_threads (id, library_id, page_id, quote, created_by, clocks, created_at, updated_at) VALUES ('t1', ?, 'p1', '', '` + dana.User.ID + `', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
 		} {
 			if _, err := d.ExecContext(ctx, rebind(d, q), team.ID); err != nil {

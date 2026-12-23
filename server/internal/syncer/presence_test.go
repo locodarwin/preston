@@ -8,17 +8,17 @@ import (
 	"log/slog"
 	"testing"
 	"time"
+
+	"github.com/locodarwin/preston/server/internal/authz"
 )
 
 type allow map[string]bool
 
-func (a allow) SeesDoc(_ context.Context, userID, _, _ string) (bool, error) { return a[userID], nil }
-
-func (a allow) InBook(_ context.Context, _, _, sectionID string) (bool, error) {
-	return a[sectionID], nil
+func (a allow) SeesDoc(_ context.Context, userID, _, _ string) (authz.ProjectRole, bool, error) {
+	return authz.Editor, a[userID], nil
 }
 
-const doc = "section:0193a000-0000-7000-8000-000000000001"
+const doc = "page:0193a000-0000-7000-8000-000000000001"
 
 func say(t *testing.T, h *Hub, c *client, entries ...awarenessEntry) {
 	t.Helper()
@@ -58,7 +58,7 @@ func TestPresenceIsPassedOnStampedToThoseWhoMaySee(t *testing.T) {
 	h.SetDocs(allow{"ann": true, "bo": true})
 	ann, bo, cy := device("ann"), device("bo"), device("cy")
 
-	// Ann opens the section, claiming to be someone else: the server says who.
+	// Ann opens the page, claiming to be someone else: the server says who.
 	say(t, h, ann, awarenessEntry{client: 1, clock: 1, state: `{"cursor":{"anchor":3},"user":{"name":"The Boss"}}`})
 	if got := heard(t, ann); len(got) != 0 {
 		t.Fatalf("ann heard %v alone", got)
@@ -73,7 +73,7 @@ func TestPresenceIsPassedOnStampedToThoseWhoMaySee(t *testing.T) {
 		t.Fatalf("ann heard %+v", got)
 	}
 
-	// Cy may not see the section: Cy is not let in, and nobody hears Cy.
+	// Cy may not see the page: Cy is not let in, and nobody hears Cy.
 	say(t, h, cy, awarenessEntry{client: 3, clock: 1, state: `{}`})
 	if len(heard(t, cy)) != 0 || len(heard(t, ann)) != 0 || len(heard(t, bo)) != 0 {
 		t.Fatal("cy got through")
@@ -93,7 +93,7 @@ func TestPresenceIsPassedOnStampedToThoseWhoMaySee(t *testing.T) {
 		t.Fatalf("bo heard %+v", got)
 	}
 
-	// Ann closes the section: Bo hears she is gone.
+	// Ann closes the page: Bo hears she is gone.
 	raw, _ := json.Marshal(presenceMessage{Type: "leave", Library: "w", Doc: doc})
 	h.receive(context.Background(), ann, raw)
 	if got := heard(t, bo); len(got) != 1 || got[0].client != 1 || got[0].state != "null" || got[0].clock != 3 {

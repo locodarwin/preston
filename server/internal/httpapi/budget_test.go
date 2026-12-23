@@ -21,7 +21,7 @@ import (
 )
 
 // The server's budgets, on a generated
-// library of 5,000 sections: the API's 95th percentile under 50 ms, and the
+// library of 5,000 pages: the API's 95th percentile under 50 ms, and the
 // server's part of a first sync (the bootstrap) well inside the 2 s the
 // whole first sync may take. They run when PRESTON_BUDGETS is set (`make
 // budgets`, and CI on both databases), since they take a while. Shared
@@ -30,7 +30,7 @@ import (
 const (
 	apiP95Budget    = 50 * time.Millisecond
 	bootstrapBudget = time.Second
-	budgetSections  = 5000
+	budgetPages     = 5000
 	// Requests per kind, and how many are in flight at once.
 	budgetRounds      = 200
 	budgetConcurrency = 4
@@ -97,10 +97,10 @@ func TestBudgets(t *testing.T) {
 			t.Errorf("bootstrap took %v, budget %v", boot, bootstrapBudget)
 		}
 
-		var sections []string
+		var pages []string
 		for _, r := range snap.Rows {
-			if r.Entity == "section" {
-				sections = append(sections, r.ID)
+			if r.Entity == "page" {
+				pages = append(pages, r.ID)
 			}
 		}
 		seq := snap.Seq
@@ -131,25 +131,29 @@ func TestBudgets(t *testing.T) {
 			{"push, 1 to 5 ops", func(i int) (int, string) {
 				var ops []syncer.Op
 				for j := range 1 + i%5 {
-					section := sections[(i*7+j)%len(sections)]
-					ops = append(ops, syncer.Op{OpID: uuid.NewString(), Entity: "section", ID: section, HLC: hlc(),
+					page := pages[(i*7+j)%len(pages)]
+					ops = append(ops, syncer.Op{OpID: uuid.NewString(), Entity: "page", ID: page, HLC: hlc(),
 						Fields: map[string]json.RawMessage{"title": json.RawMessage(fmt.Sprintf("%q", fmt.Sprintf("Edited %d.%d", i, j)))}})
 				}
 				return owner.send("POST", "/libraries/"+ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": ops})
 			}},
-			{"section history", func(i int) (int, string) {
-				return owner.get("/libraries/" + ws + "/sections/" + sections[i%len(sections)] + "/activity")
+			{"page versions", func(i int) (int, string) {
+				return owner.get("/libraries/" + ws + "/pages/" + pages[i%len(pages)] + "/versions")
 			}},
 			{"notifications", func(int) (int, string) { return owner.get("/me/notifications") }},
 			// The REST endpoints a script calls.
-			{"REST list sections", func(i int) (int, string) {
-				return owner.get(fmt.Sprintf("/libraries/%s/sections?limit=100&after=%s", ws, sections[i%len(sections)]))
+			{"REST list pages", func(i int) (int, string) {
+				return owner.get(fmt.Sprintf("/libraries/%s/pages?limit=100&after=%s", ws, pages[i%len(pages)]))
 			}},
-			{"REST get section", func(i int) (int, string) {
-				return owner.get("/libraries/" + ws + "/sections/" + sections[(i*13)%len(sections)])
+			{"REST get page", func(i int) (int, string) {
+				return owner.get("/libraries/" + ws + "/pages/" + pages[(i*13)%len(pages)])
 			}},
-			{"REST patch section", func(i int) (int, string) {
-				return owner.send("PATCH", "/libraries/"+ws+"/sections/"+sections[(i*17)%len(sections)], map[string]any{"title": fmt.Sprintf("Patched %d", i)})
+			{"REST patch page", func(i int) (int, string) {
+				return owner.send("PATCH", "/libraries/"+ws+"/pages/"+pages[(i*17)%len(pages)], map[string]any{"title": fmt.Sprintf("Patched %d", i)})
+			}},
+			{"REST move a page", func(i int) (int, string) {
+				id := pages[(i*19)%len(pages)]
+				return owner.send("POST", "/libraries/"+ws+"/page-moves", map[string]any{"page_ids": []string{id}})
 			}},
 			{"trash", func(int) (int, string) { return owner.get("/libraries/" + ws + "/trash") }},
 		}
@@ -191,9 +195,9 @@ func TestBudgets(t *testing.T) {
 	})
 }
 
-// fill gives a library books of 20 chapters of 5 scenes, each scene with a
-// synopsis, budgetSections in all, as devices push them; it returns how many
-// rows it made.
+// fill gives a library projects of 20 pages with 5 under each, budgetPages in all,
+// every fourth lot in the caller's Unfiled, as devices push them; it returns how
+// many rows it made.
 func fill(t *testing.T, c *client, ws string) int {
 	t.Helper()
 	var ops []map[string]any
@@ -212,16 +216,21 @@ func fill(t *testing.T, c *client, ws string) int {
 		return id
 	}
 	key := func(i int) string { return fmt.Sprintf("a%c%cV", 'A'+i/26, 'A'+i%26) }
-	synopsis := strings.Repeat("The rain does not stop, and nobody says why. ", 5)
-	for made, book := 0, 0; made < budgetSections; book++ {
-		project := add("project", map[string]any{"name": fmt.Sprintf("Book %d", book), "type": "novel", "sort_key": key(book)})
-		for ch := 0; ch < 20 && made < budgetSections; ch++ {
-			chapter := add("section", map[string]any{"project_id": project, "kind": "chapter", "title": fmt.Sprintf("Chapter %d", ch+1), "sort_key": key(ch)})
+	body := strings.Repeat("The rain does not stop, and nobody says why. ", 5)
+	for made, n := 0, 0; made < budgetPages; n++ {
+		var project, unfiled any = nil, c.userID()
+		if n%4 != 3 {
+			project, unfiled = add("project", map[string]any{"name": fmt.Sprintf("Project %d", n), "sort_key": key(n)}), nil
+		}
+		page := func(parent any, title string, i int) string {
 			made++
-			for sc := 0; sc < 5 && made < budgetSections; sc++ {
-				add("section", map[string]any{"project_id": project, "parent_id": chapter, "kind": "scene",
-					"title": fmt.Sprintf("Scene %d.%d", ch+1, sc+1), "synopsis": synopsis, "sort_key": key(sc)})
-				made++
+			return add("page", map[string]any{"project_id": project, "unfiled_by": unfiled, "parent_id": parent, "created_by": c.userID(),
+				"title": title, "body": body, "sort_key": key(i)})
+		}
+		for i := 0; i < 20 && made < budgetPages; i++ {
+			top := page(nil, fmt.Sprintf("Page %d", i+1), i)
+			for k := 0; k < 5 && made < budgetPages; k++ {
+				page(top, fmt.Sprintf("Page %d.%d", i+1, k+1), k)
 			}
 		}
 	}
