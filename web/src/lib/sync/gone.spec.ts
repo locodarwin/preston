@@ -350,7 +350,7 @@ describe('a page that goes out of sight', () => {
 				? {
 						code: 'not_allowed',
 						message: 'No.',
-						row: { fields: { title: 'Hose' }, clocks: { title: 'z' } }
+						row: { entity: 'page', id: 'hose', fields: { title: 'Hose' }, clocks: { title: 'z' } }
 					}
 				: null;
 		await setPageTitle(ws, 'hose', 'Green hose');

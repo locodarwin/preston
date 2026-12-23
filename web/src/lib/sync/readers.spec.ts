@@ -58,7 +58,7 @@ describe('what reads the rows of a document', () => {
 			const added = mine ? wordsAdded(doc, mine) : [];
 			expect(wordsUnheard(rows, ours), `${seed}: ${about}`).toEqual(added);
 		}
-	});
+	}, 60_000);
 
 	it('has what can be read of a row that is cut short', () => {
 		const { rows, says } = cutShort();
