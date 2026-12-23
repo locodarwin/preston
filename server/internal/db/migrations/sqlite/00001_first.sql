@@ -2,8 +2,8 @@
 -- Preston's whole schema. Column order and types match the Postgres
 -- migration exactly, so both dialects generate the same Go types.
 --
--- Synced rows are the tables from projects to library_themes, but for
--- project_people and file_checkout_reminders. Each carries clocks: a JSON
+-- Synced rows are the tables from subnotebooks to notebook_themes, but for
+-- subnotebook_people and file_checkout_reminders. Each carries clocks: a JSON
 -- map from field name to the HLC of the write that set it, which is how
 -- concurrent edits are merged. A delete is the deleted_at
 -- field like any other, so it syncs too.
@@ -38,7 +38,7 @@ CREATE INDEX jobs_due ON jobs (done_at, run_at);
 -- Accounts
 
 -- A deleted account's row stays, emptied and named "Deleted user", so what
--- the person wrote in shared libraries keeps an author; deleted_at marks
+-- the person wrote in shared notebooks keeps an author; deleted_at marks
 -- it. avatar is the key of a square picture in the attachments folder,
 -- unique so that a key names one person; null shows their initials.
 CREATE TABLE users (
@@ -116,7 +116,7 @@ CREATE TABLE webauthn_challenges (
 -- sign-ins (method says how; new_device when the browser had not signed in
 -- to this account before), accepted invitations, passkeys added and
 -- removed, devices signed out, and admin rights given or taken. detail
--- depends on the kind: the library, the passkey's name, the signed-out
+-- depends on the kind: the notebook, the passkey's name, the signed-out
 -- device's user agent, the admin's name. ip and user_agent are the
 -- request's that caused it. Kept for a year.
 CREATE TABLE security_events (
@@ -328,17 +328,17 @@ CREATE TABLE oidc_links (
 );
 CREATE UNIQUE INDEX oidc_links_subject ON oidc_links (issuer, client_id, subject);
 
--- Libraries
+-- Notebooks
 
--- What people belong to. A personal library is one person's own: nobody is
+-- What people belong to. A personal notebook is one person's own: nobody is
 -- ever invited to it, and nothing in it can be shared.
 --
--- Each library numbers its own changes. A write increments change_seq
+-- Each notebook numbers its own changes. A write increments change_seq
 -- inside its transaction, holding the row lock until commit, so sequence
 -- order is commit order and a client pulling "after N" can never miss a
 -- change. log_floor is the highest change number compacted away so far: a
 -- device that has pulled less than that bootstraps again.
-CREATE TABLE libraries (
+CREATE TABLE notebooks (
     id          TEXT PRIMARY KEY,
     name        TEXT NOT NULL,
     slug        TEXT NOT NULL UNIQUE,
@@ -350,27 +350,27 @@ CREATE TABLE libraries (
     log_floor   BIGINT NOT NULL DEFAULT 0
 );
 
--- A member's devices load the library afresh when their access to its
--- projects changes (a guest given or denied a project, a role to or from
+-- A member's devices load the notebook afresh when their access to its
+-- subnotebooks changes (a guest given or denied a subnotebook, a role to or from
 -- guest): a pull from before reset_seq answers 410, so a device that was
--- offline at the time hears of it too. Changing access raises the library's
+-- offline at the time hears of it too. Changing access raises the notebook's
 -- change number and stores it here.
 CREATE TABLE memberships (
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
     user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     role       TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL,
     reset_seq  BIGINT NOT NULL DEFAULT 0,
-    PRIMARY KEY (library_id, user_id)
+    PRIMARY KEY (notebook_id, user_id)
 );
 CREATE INDEX memberships_user ON memberships (user_id);
 
--- An invitation to one project names it in project_id, with what the person
--- is to be there in project_role; role is then guest. A personal library has
+-- An invitation to one subnotebook names it in subnotebook_id, with what the person
+-- is to be there in subnotebook_role; role is then guest. A personal notebook has
 -- none.
 CREATE TABLE invites (
     id           TEXT PRIMARY KEY,
-    library_id   TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
+    notebook_id   TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
     email        TEXT NOT NULL,
     role         TEXT NOT NULL,
     token_hash   TEXT NOT NULL UNIQUE,
@@ -379,15 +379,15 @@ CREATE TABLE invites (
     expires_at   TIMESTAMP NOT NULL,
     accepted_at  TIMESTAMP,
     revoked_at   TIMESTAMP,
-    project_id   TEXT,
-    project_role TEXT
+    subnotebook_id   TEXT,
+    subnotebook_role TEXT
 );
-CREATE INDEX invites_library ON invites (library_id);
+CREATE INDEX invites_notebook ON invites (notebook_id);
 
 -- Personal API tokens: a person's way in for a script or another app. Only
--- the token's SHA-256 is kept. all_libraries reaches every library the
--- person is in, now and later; otherwise the libraries listed in
--- api_token_libraries, which its owner can change without a new secret.
+-- the token's SHA-256 is kept. all_notebooks reaches every notebook the
+-- person is in, now and later; otherwise the notebooks listed in
+-- api_token_notebooks, which its owner can change without a new secret.
 CREATE TABLE api_tokens (
     id            TEXT PRIMARY KEY,
     user_id       TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -398,25 +398,25 @@ CREATE TABLE api_tokens (
     expires_at    TIMESTAMP,
     last_used_at  TIMESTAMP,
     revoked_at    TIMESTAMP,
-    all_libraries BOOLEAN NOT NULL DEFAULT TRUE
+    all_notebooks BOOLEAN NOT NULL DEFAULT TRUE
 );
 CREATE INDEX api_tokens_user ON api_tokens (user_id, created_at);
 
-CREATE TABLE api_token_libraries (
+CREATE TABLE api_token_notebooks (
     token_id   TEXT NOT NULL REFERENCES api_tokens (id) ON DELETE CASCADE,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    PRIMARY KEY (token_id, library_id)
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    PRIMARY KEY (token_id, notebook_id)
 );
-CREATE INDEX api_token_libraries_library ON api_token_libraries (library_id);
+CREATE INDEX api_token_notebooks_notebook ON api_token_notebooks (notebook_id);
 
--- Projects
+-- Subnotebooks
 
--- What pages are filed in. language is for the spell checker. owner_id is
--- whose it is, and private hides it from everyone in the library who is not
--- in it themselves (authz.InProject).
-CREATE TABLE projects (
+-- What notes are filed in. language is for the spell checker. owner_id is
+-- whose it is, and private hides it from everyone in the notebook who is not
+-- in it themselves (authz.InSubnotebook).
+CREATE TABLE subnotebooks (
     id          TEXT PRIMARY KEY,
-    library_id  TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
+    notebook_id  TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
     name        TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     color       TEXT NOT NULL DEFAULT 'blue',
@@ -430,27 +430,27 @@ CREATE TABLE projects (
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL
 );
-CREATE INDEX projects_library ON projects (library_id);
+CREATE INDEX subnotebooks_notebook ON subnotebooks (notebook_id);
 
--- Who was given a role in a project (editor, commenter, reader).
--- Its owner is in owner_id, and the library's members need none here.
-CREATE TABLE project_people (
-    project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+-- Who was given a role in a subnotebook (editor, commenter, reader).
+-- Its owner is in owner_id, and the notebook's members need none here.
+CREATE TABLE subnotebook_people (
+    subnotebook_id TEXT NOT NULL REFERENCES subnotebooks (id) ON DELETE CASCADE,
     user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     role       TEXT NOT NULL,
     added_by   TEXT REFERENCES users (id) ON DELETE SET NULL,
     created_at TIMESTAMP NOT NULL,
-    PRIMARY KEY (project_id, user_id)
+    PRIMARY KEY (subnotebook_id, user_id)
 );
-CREATE INDEX project_people_user ON project_people (user_id);
+CREATE INDEX subnotebook_people_user ON subnotebook_people (user_id);
 
--- Pages
+-- Notes
 
--- What a new page can start from: fields, as a JSON list, and Markdown. The
--- pages made from it keep what they have when it changes or goes.
-CREATE TABLE page_templates (
+-- What a new note can start from: fields, as a JSON list, and Markdown. The
+-- notes made from it keep what they have when it changes or goes.
+CREATE TABLE note_templates (
     id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
     name       TEXT NOT NULL,
     color      TEXT NOT NULL DEFAULT 'blue',
     fields     TEXT NOT NULL DEFAULT '[]',
@@ -461,28 +461,28 @@ CREATE TABLE page_templates (
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL
 );
-CREATE INDEX page_templates_library ON page_templates (library_id);
+CREATE INDEX note_templates_notebook ON note_templates (notebook_id);
 
--- Pages: each is in a project, or in one person's Unfiled, which nobody else
--- sees or is told of. project_id names the project and is null for an unfiled
--- page; unfiled_by names whose Unfiled it is in and is null for a filed one.
--- A page with a parent is in the same place as its parent. created_by is who
+-- Notes: each is in a subnotebook, or in one person's Unfiled, which nobody else
+-- sees or is told of. subnotebook_id names the subnotebook and is null for an unfiled
+-- note; unfiled_by names whose Unfiled it is in and is null for a filed one.
+-- A note with a parent is in the same place as its parent. created_by is who
 -- made it, wherever it went since. title is empty while nobody gave it one:
 -- the app shows the first line of its text then, worked out and never stored.
--- body is the page's live document rendered as Markdown; the document itself
--- is page_updates. While locked_by names someone, nobody changes the page,
+-- body is the note's live document rendered as Markdown; the document itself
+-- is note_updates. While locked_by names someone, nobody changes the note,
 -- moves it, deletes it or comments on it until it is unlocked: a guard
--- against accidents, which anyone who may edit the page may lift. aliases is
--- a JSON list of other names. picture_id names one of the page's own
+-- against accidents, which anyone who may edit the note may lift. aliases is
+-- a JSON list of other names. picture_id names one of the note's own
 -- attachments and holds no reference, since those rows reference this one.
-CREATE TABLE pages (
+CREATE TABLE notes (
     id          TEXT PRIMARY KEY,
-    library_id  TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    project_id  TEXT REFERENCES projects (id) ON DELETE CASCADE,
+    notebook_id  TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    subnotebook_id  TEXT REFERENCES subnotebooks (id) ON DELETE CASCADE,
     unfiled_by  TEXT REFERENCES users (id) ON DELETE CASCADE,
-    parent_id   TEXT REFERENCES pages (id) ON DELETE CASCADE,
+    parent_id   TEXT REFERENCES notes (id) ON DELETE CASCADE,
     created_by  TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    template_id TEXT REFERENCES page_templates (id) ON DELETE SET NULL,
+    template_id TEXT REFERENCES note_templates (id) ON DELETE SET NULL,
     title       TEXT NOT NULL DEFAULT '',
     body        TEXT NOT NULL DEFAULT '',
     aliases     TEXT NOT NULL DEFAULT '[]',
@@ -494,23 +494,23 @@ CREATE TABLE pages (
     clocks      TEXT NOT NULL,
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
-    CHECK ((project_id IS NULL) <> (unfiled_by IS NULL))
+    CHECK ((subnotebook_id IS NULL) <> (unfiled_by IS NULL))
 );
-CREATE INDEX pages_library ON pages (library_id);
-CREATE INDEX pages_project ON pages (project_id);
-CREATE INDEX pages_unfiled ON pages (unfiled_by, library_id);
-CREATE INDEX pages_parent ON pages (parent_id);
-CREATE INDEX pages_template ON pages (template_id);
+CREATE INDEX notes_notebook ON notes (notebook_id);
+CREATE INDEX notes_subnotebook ON notes (subnotebook_id);
+CREATE INDEX notes_unfiled ON notes (unfiled_by, notebook_id);
+CREATE INDEX notes_parent ON notes (parent_id);
+CREATE INDEX notes_template ON notes (template_id);
 
--- A field on a page, a row each, so that two people filling in different
+-- A field on a note, a row each, so that two people filling in different
 -- ones keep both. field_id names a template's field, which the row's ID is
--- then made from, with the page; a field of the page's own has none. name
+-- then made from, with the note; a field of the note's own has none. name
 -- and kind are the row's own, so it reads the same whatever becomes of the
 -- template.
-CREATE TABLE page_fields (
+CREATE TABLE note_fields (
     id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    page_id    TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    note_id    TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
     field_id   TEXT,
     name       TEXT NOT NULL,
     kind       TEXT NOT NULL DEFAULT 'short_text',
@@ -521,30 +521,30 @@ CREATE TABLE page_fields (
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL
 );
-CREATE INDEX page_fields_library ON page_fields (library_id);
-CREATE INDEX page_fields_page ON page_fields (page_id);
+CREATE INDEX note_fields_notebook ON note_fields (notebook_id);
+CREATE INDEX note_fields_note ON note_fields (note_id);
 
--- Live documents: each row is one Yjs update to a page's body, as base64.
+-- Live documents: each row is one Yjs update to a note's body, as base64.
 -- Rows are never changed, only deleted when the server merges a document's
 -- rows into one.
-CREATE TABLE page_updates (
+CREATE TABLE note_updates (
     id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    page_id    TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    note_id    TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
     data       TEXT NOT NULL,
     deleted_at TIMESTAMP,
     clocks     TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL
 );
-CREATE INDEX page_updates_page ON page_updates (page_id);
+CREATE INDEX note_updates_note ON note_updates (note_id);
 
--- Files on a page: the images it shows are among them. Only the server
+-- Files on a note: the images it shows are among them. Only the server
 -- makes these rows, when a file is uploaded; storage_key names its bytes.
-CREATE TABLE page_attachments (
+CREATE TABLE note_attachments (
     id          TEXT PRIMARY KEY,
-    library_id  TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    page_id     TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
+    notebook_id  TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    note_id     TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
     filename    TEXT NOT NULL,
     mime        TEXT NOT NULL,
     size        BIGINT NOT NULL,
@@ -555,15 +555,15 @@ CREATE TABLE page_attachments (
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL
 );
-CREATE INDEX page_attachments_page ON page_attachments (page_id);
+CREATE INDEX note_attachments_note ON note_attachments (note_id);
 
--- Comments pinned to text in a page: a thread holds where it is pinned and
+-- Comments pinned to text in a note: a thread holds where it is pinned and
 -- whether it is resolved, which anyone who can comment may change; its
 -- comments are their authors' alone.
-CREATE TABLE page_threads (
+CREATE TABLE note_threads (
     id          TEXT PRIMARY KEY,
-    library_id  TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    page_id     TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
+    notebook_id  TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    note_id     TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
     created_by  TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     quote       TEXT NOT NULL,
     anchor      TEXT NOT NULL DEFAULT '',
@@ -573,13 +573,13 @@ CREATE TABLE page_threads (
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL
 );
-CREATE INDEX page_threads_page ON page_threads (page_id);
+CREATE INDEX note_threads_note ON note_threads (note_id);
 
-CREATE TABLE page_comments (
+CREATE TABLE note_comments (
     id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    page_id    TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
-    thread_id  TEXT NOT NULL REFERENCES page_threads (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    note_id    TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
+    thread_id  TEXT NOT NULL REFERENCES note_threads (id) ON DELETE CASCADE,
     author_id  TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     body       TEXT NOT NULL,
     edited_at  TIMESTAMP,
@@ -588,16 +588,16 @@ CREATE TABLE page_comments (
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL
 );
-CREATE INDEX page_comments_thread ON page_comments (thread_id);
-CREATE INDEX page_comments_page ON page_comments (page_id);
+CREATE INDEX note_comments_thread ON note_comments (thread_id);
+CREATE INDEX note_comments_note ON note_comments (note_id);
 
--- Drawings in pages: a drawing, which the page's document names, and its
+-- Drawings in notes: a drawing, which the note's document names, and its
 -- shapes, each a row of its own so that people editing different shapes at
 -- once keep both.
-CREATE TABLE page_drawings (
+CREATE TABLE note_drawings (
     id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    page_id    TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    note_id    TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
     name       TEXT NOT NULL DEFAULT '',
     grid       BOOLEAN NOT NULL DEFAULT TRUE,
     snap       BOOLEAN NOT NULL DEFAULT TRUE,
@@ -607,15 +607,15 @@ CREATE TABLE page_drawings (
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL
 );
-CREATE INDEX page_drawings_page ON page_drawings (page_id);
+CREATE INDEX note_drawings_note ON note_drawings (note_id);
 
 -- from_id and to_id name other shapes of the drawing; they hold no
 -- reference, so nothing that copies rows has to order a drawing's shapes.
 CREATE TABLE drawing_shapes (
     id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    page_id    TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
-    drawing_id TEXT NOT NULL REFERENCES page_drawings (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    note_id    TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
+    drawing_id TEXT NOT NULL REFERENCES note_drawings (id) ON DELETE CASCADE,
     kind       TEXT NOT NULL,
     box        TEXT NOT NULL,
     points     TEXT,
@@ -623,7 +623,7 @@ CREATE TABLE drawing_shapes (
     style      TEXT NOT NULL DEFAULT '{}',
     from_id    TEXT,
     to_id      TEXT,
-    image_id   TEXT REFERENCES page_attachments (id) ON DELETE SET NULL,
+    image_id   TEXT REFERENCES note_attachments (id) ON DELETE SET NULL,
     sort_key   TEXT NOT NULL,
     deleted_at TIMESTAMP,
     clocks     TEXT NOT NULL,
@@ -631,17 +631,17 @@ CREATE TABLE drawing_shapes (
     updated_at TIMESTAMP NOT NULL
 );
 CREATE INDEX drawing_shapes_drawing ON drawing_shapes (drawing_id);
-CREATE INDEX drawing_shapes_page ON drawing_shapes (page_id);
+CREATE INDEX drawing_shapes_note ON drawing_shapes (note_id);
 
 -- Files
 
--- A library's own folders and files, and each project's, in one tree.
--- project_id null is Library Files, which guests never see; a project's are
+-- A notebook's own folders and files, and each subnotebook's, in one tree.
+-- subnotebook_id null is Notebook Files, which guests never see; a subnotebook's are
 -- its Files tab. A folder or file whose folder is purged goes to the top.
 CREATE TABLE folders (
     id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    project_id TEXT REFERENCES projects (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    subnotebook_id TEXT REFERENCES subnotebooks (id) ON DELETE CASCADE,
     parent_id  TEXT REFERENCES folders (id) ON DELETE SET NULL,
     name       TEXT NOT NULL,
     made_by    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -650,8 +650,8 @@ CREATE TABLE folders (
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL
 );
-CREATE INDEX folders_library ON folders (library_id);
-CREATE INDEX folders_project ON folders (project_id);
+CREATE INDEX folders_notebook ON folders (notebook_id);
+CREATE INDEX folders_subnotebook ON folders (subnotebook_id);
 CREATE INDEX folders_parent ON folders (parent_id);
 
 -- While checked_out_by names someone, only they add versions of the file,
@@ -659,8 +659,8 @@ CREATE INDEX folders_parent ON folders (parent_id);
 -- admin releases it. checked_out_at is when, set by the server.
 CREATE TABLE files (
     id             TEXT PRIMARY KEY,
-    library_id     TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    project_id     TEXT REFERENCES projects (id) ON DELETE CASCADE,
+    notebook_id     TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    subnotebook_id     TEXT REFERENCES subnotebooks (id) ON DELETE CASCADE,
     folder_id      TEXT REFERENCES folders (id) ON DELETE SET NULL,
     name           TEXT NOT NULL,
     uploaded_by    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -671,15 +671,15 @@ CREATE TABLE files (
     checked_out_by TEXT REFERENCES users (id) ON DELETE SET NULL,
     checked_out_at TIMESTAMP
 );
-CREATE INDEX files_library ON files (library_id);
-CREATE INDEX files_project ON files (project_id);
+CREATE INDEX files_notebook ON files (notebook_id);
+CREATE INDEX files_subnotebook ON files (subnotebook_id);
 CREATE INDEX files_folder ON files (folder_id);
 
 -- A file's bytes are its versions, the newest live one its current; old
 -- ones stay until deleted.
 CREATE TABLE file_versions (
     id          TEXT PRIMARY KEY,
-    library_id  TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
+    notebook_id  TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
     file_id     TEXT NOT NULL REFERENCES files (id) ON DELETE CASCADE,
     number      BIGINT NOT NULL,
     mime        TEXT NOT NULL,
@@ -692,15 +692,15 @@ CREATE TABLE file_versions (
     updated_at  TIMESTAMP NOT NULL
 );
 CREATE INDEX file_versions_file ON file_versions (file_id);
-CREATE INDEX file_versions_library ON file_versions (library_id);
+CREATE INDEX file_versions_notebook ON file_versions (notebook_id);
 
--- A file a page links to, which shows its newest version. The row's ID is
+-- A file a note links to, which shows its newest version. The row's ID is
 -- made from the pair, so two devices linking the same one offline make the
 -- same row instead of two.
-CREATE TABLE page_files (
+CREATE TABLE note_files (
     id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    page_id    TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    note_id    TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
     file_id    TEXT NOT NULL REFERENCES files (id) ON DELETE CASCADE,
     added_by   TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     deleted_at TIMESTAMP,
@@ -708,8 +708,8 @@ CREATE TABLE page_files (
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL
 );
-CREATE INDEX page_files_page ON page_files (page_id);
-CREATE INDEX page_files_file ON page_files (file_id);
+CREATE INDEX note_files_note ON note_files (note_id);
+CREATE INDEX note_files_file ON note_files (file_id);
 
 -- When the holder of a check-out was last reminded of it: one reminder for
 -- each check-out, so a check-out made after reminded_at is reminded of
@@ -722,31 +722,31 @@ CREATE TABLE file_checkout_reminders (
 -- Words and themes
 
 -- Words the spell checker accepts, on one person's own list (user_id), a
--- project's (project_id) or the library's (neither). A row's ID is made from
+-- subnotebook's (subnotebook_id) or the notebook's (neither). A row's ID is made from
 -- its list and its word.
 CREATE TABLE dictionary_words (
     id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
     user_id    TEXT REFERENCES users (id) ON DELETE CASCADE,
-    project_id TEXT REFERENCES projects (id) ON DELETE CASCADE,
+    subnotebook_id TEXT REFERENCES subnotebooks (id) ON DELETE CASCADE,
     word       TEXT NOT NULL,
     ignored    BOOLEAN NOT NULL DEFAULT FALSE,
     deleted_at TIMESTAMP,
     clocks     TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL,
-    CHECK (user_id IS NULL OR project_id IS NULL)
+    CHECK (user_id IS NULL OR subnotebook_id IS NULL)
 );
-CREATE INDEX dictionary_words_library ON dictionary_words (library_id);
+CREATE INDEX dictionary_words_notebook ON dictionary_words (notebook_id);
 
--- Themes a library offers its members and guests, never imposes. body is
+-- Themes a notebook offers its members and guests, never imposes. body is
 -- the theme document as JSON (web/src/lib/theme/document.ts), a copy of one
 -- of the publisher's own themes; source_id is that theme's id, for Update
 -- from my theme. The theme suggested to everyone is the one with the latest
 -- suggested_at. Owners and admins change them; everyone sees them.
-CREATE TABLE library_themes (
+CREATE TABLE notebook_themes (
     id           TEXT PRIMARY KEY,
-    library_id   TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
+    notebook_id   TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
     name         TEXT NOT NULL,
     body         TEXT NOT NULL,
     source_id    TEXT,
@@ -759,89 +759,89 @@ CREATE TABLE library_themes (
     created_at   TIMESTAMP NOT NULL,
     updated_at   TIMESTAMP NOT NULL
 );
-CREATE INDEX library_themes_library ON library_themes (library_id);
+CREATE INDEX notebook_themes_notebook ON notebook_themes (notebook_id);
 
 -- Sync
 
 -- One row per accepted op. data maps each field the op changed to its new
--- value and HLC. scope says who may be told of it: a project's ID, for whoever
--- is in that project; null for members only; * for everyone; or user:<id> for
--- one person. page_id is the page a change is about, the page's own and those
+-- value and HLC. scope says who may be told of it: a subnotebook's ID, for whoever
+-- is in that subnotebook; null for members only; * for everyone; or user:<id> for
+-- one person. note_id is the note a change is about, the note's own and those
 -- of what hangs off it: a pull leaves a change out once the one pulling may
--- not see that page any more.
+-- not see that note any more.
 --
--- moved marks a page that went from one scope to another: one row under the
+-- moved marks a note that went from one scope to another: one row under the
 -- scope it left and one under the scope it came to, whose data names the other
--- one and nothing of the page. A pull answers it with the page as it is now,
+-- one and nothing of the note. A pull answers it with the note as it is now,
 -- whole, or with word that it is gone (syncer/moved.go). Compacted after 30
 -- days.
 CREATE TABLE change_log (
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
     seq        BIGINT NOT NULL,
     entity     TEXT NOT NULL,
     entity_id  TEXT NOT NULL,
     scope      TEXT,
-    page_id    TEXT,
+    note_id    TEXT,
     moved      BOOLEAN NOT NULL DEFAULT FALSE,
     data       TEXT NOT NULL,
     actor_id   TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL,
-    PRIMARY KEY (library_id, seq)
+    PRIMARY KEY (notebook_id, seq)
 );
-CREATE INDEX change_log_created ON change_log (library_id, created_at);
-CREATE INDEX change_log_scope ON change_log (scope, library_id);
+CREATE INDEX change_log_created ON change_log (notebook_id, created_at);
+CREATE INDEX change_log_scope ON change_log (scope, notebook_id);
 
 -- Op IDs already applied, so a retried push changes nothing twice.
 CREATE TABLE applied_ops (
     op_id      TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
     created_at TIMESTAMP NOT NULL
 );
 CREATE INDEX applied_ops_created ON applied_ops (created_at);
 
--- What happened to a project itself, for its people: that it went to someone
--- else, was made private or opened again, or came from another library. Kept,
+-- What happened to a subnotebook itself, for its people: that it went to someone
+-- else, was made private or opened again, or came from another notebook. Kept,
 -- unlike the change log.
 CREATE TABLE activity (
     id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    subnotebook_id TEXT NOT NULL REFERENCES subnotebooks (id) ON DELETE CASCADE,
     actor_id   TEXT NOT NULL,
     kind       TEXT NOT NULL,
     data       TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL
 );
-CREATE INDEX activity_project ON activity (project_id, created_at);
+CREATE INDEX activity_subnotebook ON activity (subnotebook_id, created_at);
 
--- The history of a page's text: its body after each editing session. A
+-- The history of a note's text: its body after each editing session. A
 -- session is one person's edits with no gap of more than five minutes; a body
 -- written whole (a restore, a REST write) is a version of its own. actor_id is
 -- null for the body it had before its history began. event is locked or
--- unlocked for a page's locks and unlocks, which are kept among its versions
+-- unlocked for a note's locks and unlocks, which are kept among its versions
 -- with an empty body.
-CREATE TABLE page_versions (
+CREATE TABLE note_versions (
     id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    page_id    TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    note_id    TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
     actor_id   TEXT REFERENCES users (id) ON DELETE SET NULL,
     body       TEXT NOT NULL,
     event      TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL
 );
-CREATE INDEX page_versions_page ON page_versions (page_id, created_at);
+CREATE INDEX note_versions_note ON note_versions (note_id, created_at);
 
--- The links a page's body holds to other pages, one row for each page linked
--- to, kept by the server whenever the body is written. Renaming a page reads
--- this to find the pages whose links take the new name. target_id may name a
--- page that is gone, or in another library since.
-CREATE TABLE page_links (
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    page_id    TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
+-- The links a note's body holds to other notes, one row for each note linked
+-- to, kept by the server whenever the body is written. Renaming a note reads
+-- this to find the notes whose links take the new name. target_id may name a
+-- note that is gone, or in another notebook since.
+CREATE TABLE note_links (
+    notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+    note_id    TEXT NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
     target_id  TEXT NOT NULL,
-    PRIMARY KEY (page_id, target_id)
+    PRIMARY KEY (note_id, target_id)
 );
-CREATE INDEX page_links_target ON page_links (target_id);
+CREATE INDEX note_links_target ON note_links (target_id);
 
 -- Notifications
 
@@ -851,7 +851,7 @@ CREATE INDEX page_links_target ON page_links (target_id);
 CREATE TABLE notifications (
     id             TEXT PRIMARY KEY,
     user_id        TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    library_id     TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
+    notebook_id     TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
     kind           TEXT NOT NULL,
     actor_id       TEXT REFERENCES users (id) ON DELETE SET NULL,
     title          TEXT NOT NULL,
@@ -860,41 +860,41 @@ CREATE TABLE notifications (
     created_at     TIMESTAMP NOT NULL,
     read_at        TIMESTAMP,
     emailed_at     TIMESTAMP,
-    page_thread_id TEXT REFERENCES page_threads (id) ON DELETE CASCADE,
+    note_thread_id TEXT REFERENCES note_threads (id) ON DELETE CASCADE,
     file_id        TEXT REFERENCES files (id) ON DELETE CASCADE
 );
 CREATE INDEX notifications_user ON notifications (user_id, created_at);
 
 -- +goose Down
 DROP TABLE notifications;
-DROP TABLE page_links;
-DROP TABLE page_versions;
+DROP TABLE note_links;
+DROP TABLE note_versions;
 DROP TABLE activity;
 DROP TABLE applied_ops;
 DROP TABLE change_log;
-DROP TABLE library_themes;
+DROP TABLE notebook_themes;
 DROP TABLE dictionary_words;
 DROP TABLE file_checkout_reminders;
-DROP TABLE page_files;
+DROP TABLE note_files;
 DROP TABLE file_versions;
 DROP TABLE files;
 DROP TABLE folders;
 DROP TABLE drawing_shapes;
-DROP TABLE page_drawings;
-DROP TABLE page_comments;
-DROP TABLE page_threads;
-DROP TABLE page_attachments;
-DROP TABLE page_updates;
-DROP TABLE page_fields;
-DROP TABLE pages;
-DROP TABLE page_templates;
-DROP TABLE project_people;
-DROP TABLE projects;
-DROP TABLE api_token_libraries;
+DROP TABLE note_drawings;
+DROP TABLE note_comments;
+DROP TABLE note_threads;
+DROP TABLE note_attachments;
+DROP TABLE note_updates;
+DROP TABLE note_fields;
+DROP TABLE notes;
+DROP TABLE note_templates;
+DROP TABLE subnotebook_people;
+DROP TABLE subnotebooks;
+DROP TABLE api_token_notebooks;
 DROP TABLE api_tokens;
 DROP TABLE invites;
 DROP TABLE memberships;
-DROP TABLE libraries;
+DROP TABLE notebooks;
 DROP TABLE oidc_links;
 DROP TABLE oidc_signins;
 DROP TABLE app_code_people;

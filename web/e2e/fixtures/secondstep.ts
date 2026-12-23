@@ -127,7 +127,7 @@ export async function recordWebAuthn(context: BrowserContext) {
 	});
 }
 
-/** The calls `recordWebAuthn` noted in this page's tab, oldest first. */
+/** The calls `recordWebAuthn` noted in this note's tab, oldest first. */
 export async function webauthnCalls(page: Page): Promise<WebAuthnCall[]> {
 	return page.evaluate(() => JSON.parse(sessionStorage.getItem('webauthn-calls') ?? '[]'));
 }

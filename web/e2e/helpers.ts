@@ -15,8 +15,14 @@ import { deflateSync } from 'node:zlib';
 import { settle } from './axe';
 
 export const DATA = join(import.meta.dirname, '../..', process.env.PRESTON_E2E_DIR || 'tmp/e2e');
-export const OWNER = join(import.meta.dirname, `.auth/${process.env.PRESTON_E2E_PORT || '4273'}-owner.json`);
-export const INVITER = join(import.meta.dirname, `.auth/${process.env.PRESTON_E2E_PORT || '4273'}-inviter.json`);
+export const OWNER = join(
+	import.meta.dirname,
+	`.auth/${process.env.PRESTON_E2E_PORT || '4273'}-owner.json`
+);
+export const INVITER = join(
+	import.meta.dirname,
+	`.auth/${process.env.PRESTON_E2E_PORT || '4273'}-inviter.json`
+);
 
 /** Context options for a browser nobody has signed in on. */
 export const SIGNED_OUT = { storageState: { cookies: [], origins: [] } };
@@ -102,7 +108,7 @@ export async function freshSignIn(context: BrowserContext, email: string): Promi
 		.poll(() => newestLink(email), { message: `a new link to ${email}` })
 		.not.toBe(before);
 	await page.goto(newestLink(email));
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	return page;
 }
 
@@ -125,7 +131,7 @@ export async function serverSignIn(context: BrowserContext, email: string): Prom
 	await page.goto(`/auth/link?token=${token}`);
 	// This browser didn't ask for it, so the page asks first.
 	await page.getByRole('button', { name: `Sign in to ${email}` }).click();
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	return page;
 }
 
@@ -170,17 +176,17 @@ export async function apiCall(page: Page, method: string, path: string, body?: u
 }
 
 /**
- * The library Settings starts from, the one open in the sidebar: an
+ * The notebook Settings starts from, the one open in the sidebar: an
  * address from before Settings was grouped leads to its page there.
  */
-export async function settingsLibrary(page: Page): Promise<string> {
-	await page.goto('/settings/library');
+export async function settingsNotebook(page: Page): Promise<string> {
+	await page.goto('/settings/notebook');
 	await page.waitForURL(/\/settings\/w\/[^/]+\/general/);
 	return page.url().match(/\/settings\/w\/([^/]+)\//)?.[1] ?? '';
 }
 
-/** A library's pages in Settings, by the last part of their address. */
-export const LIBRARY_SETTINGS = ['general', 'people', 'themes'];
+/** A notebook's pages in Settings, by the last part of their address. */
+export const NOTEBOOK_SETTINGS = ['general', 'people', 'themes'];
 
 /** Waits until the server has a preference as given. */
 export async function saved(page: Page, key: string, value: unknown) {
@@ -190,7 +196,7 @@ export async function saved(page: Page, key: string, value: unknown) {
 }
 
 /**
- * Creates a shared library as the owner and invites a new person into it,
+ * Creates a shared notebook as the owner and invites a new person into it,
  * then accepts in a new browser context. Returns that context, signed in.
  */
 export async function newMember(
@@ -200,20 +206,20 @@ export async function newMember(
 	role = 'member'
 ) {
 	if (owner.url() === 'about:blank') await owner.goto('/');
-	const ws = await apiCall(owner, 'POST', '/libraries', { name: `${name}'s team` });
+	const ws = await apiCall(owner, 'POST', '/notebooks', { name: `${name}'s team` });
 	expect(ws.status).toBe(201);
 	const email = uniqueEmail(name.toLowerCase());
-	const inv = await apiCall(owner, 'POST', `/libraries/${ws.body.id}/invites`, { email, role });
+	const inv = await apiCall(owner, 'POST', `/notebooks/${ws.body.id}/invites`, { email, role });
 	expect(inv.status).toBe(201);
 	const joined = await accept(newContext, email, name);
-	return { ...joined, email, library: ws.body as { id: string; name: string } };
+	return { ...joined, email, notebook: ws.body as { id: string; name: string } };
 }
 
 /**
  * Someone new, signed in, for a test that never acts as the owner in their
- * library. Use newMember when it does. The library belongs to an account
+ * notebook. Use newMember when it does. The notebook belongs to an account
  * that is only ever used through the API, so it costs no page any bootstraps:
- * every library the shared owner joins is more work for each of its pages.
+ * every notebook the shared owner joins is more work for each of its pages.
  */
 export async function newPerson(
 	newContext: () => Promise<BrowserContext>,
@@ -227,22 +233,22 @@ export async function newPerson(
 		storageState: INVITER,
 		extraHTTPHeaders: { Origin: baseURL }
 	});
-	const ws = await api.post('/api/v1/libraries', { data: { name: `${name}'s team` } });
+	const ws = await api.post('/api/v1/notebooks', { data: { name: `${name}'s team` } });
 	expect(ws.status()).toBe(201);
-	const library = (await ws.json()) as { id: string; name: string };
-	const inv = await api.post(`/api/v1/libraries/${library.id}/invites`, {
+	const notebook = (await ws.json()) as { id: string; name: string };
+	const inv = await api.post(`/api/v1/notebooks/${notebook.id}/invites`, {
 		data: { email, role }
 	});
 	expect(inv.status()).toBe(201);
 	await api.dispose();
 	const joined = await accept(newContext, email, name);
-	return { ...joined, email, library };
+	return { ...joined, email, notebook };
 }
 
 /**
- * Someone new, signed in just now, to own a test's library (pass their
+ * Someone new, signed in just now, to own a test's notebook (pass their
  * page to newMember): changing a member's role, removing a member and
- * deleting a library need a sign-in from the last ten minutes, which the
+ * deleting a notebook need a sign-in from the last ten minutes, which the
  * shared owner's session, made when the run began, may no longer be, and
  * signing the shared owner in again would use up its address's links.
  */
@@ -257,7 +263,9 @@ async function accept(newContext: () => Promise<BrowserContext>, email: string, 
 	await page.goto(await linkFromEmail(email));
 	await page.getByLabel('Your name').fill(name);
 	await page.getByRole('button', { name: /^Join/ }).click();
-	await expect(page.getByRole('heading', { level: 1, name: 'Library', exact: true })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Notebook', exact: true })
+	).toBeVisible();
 	return { context, page };
 }
 
@@ -309,7 +317,7 @@ export function pngBuffer(w = 64, h = 64): Buffer {
 const onPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 720;
 
 /**
- * A tool in a page's header: its button, or on a
+ * A tool in a note's header: its button, or on a
  * phone, where the header keeps it in More, the item there.
  */
 export async function headerTool(
@@ -319,7 +327,7 @@ export async function headerTool(
 	wide: { name?: string; role?: 'button' | 'link' } = {}
 ) {
 	const plain = page.getByRole(wide.role ?? 'button', { name: wide.name ?? name, exact: true });
-	const more = page.locator('main header.page').getByRole('button', { name: /^More for / });
+	const more = page.locator('main header.note').getByRole('button', { name: /^More for / });
 	if (onPhone(page)) await plain.or(more).first().waitFor();
 	if (!onPhone(page) || (await plain.isVisible())) return plain.click();
 	await more.click();
@@ -327,8 +335,8 @@ export async function headerTool(
 }
 
 /** A row of any kind, made through the API: its ID. */
-export async function make(page: Page, library: string, kind: string, body: unknown) {
-	const res = await apiCall(page, 'POST', `/libraries/${library}/${kind}`, body);
+export async function make(page: Page, notebook: string, kind: string, body: unknown) {
+	const res = await apiCall(page, 'POST', `/notebooks/${notebook}/${kind}`, body);
 	expect(res.status, `${kind}: ${JSON.stringify(res.body)}`).toBe(201);
 	return res.body.id as string;
 }
@@ -337,19 +345,23 @@ export async function make(page: Page, library: string, kind: string, body: unkn
 export const sortKey = (i: number) =>
 	`a${String.fromCharCode(65 + Math.floor(i / 26))}${String.fromCharCode(65 + (i % 26))}V`;
 
-/** A project with the sections given, made through the API: their IDs, in order. */
-export async function makeProject(
+/** A subnotebook with the sections given, made through the API: their IDs, in order. */
+export async function makeSubnotebook(
 	page: Page,
-	library: string,
+	notebook: string,
 	fields: { name: string } & Record<string, unknown>,
 	sections: ({ title: string } & Record<string, unknown>)[] = []
 ) {
-	const id = await make(page, library, 'projects', { type: 'novel', sort_key: 'a0', ...fields });
+	const id = await make(page, notebook, 'subnotebooks', {
+		type: 'novel',
+		sort_key: 'a0',
+		...fields
+	});
 	const made: string[] = [];
 	for (const [i, s] of sections.entries())
 		made.push(
-			await make(page, library, 'sections', {
-				project_id: id,
+			await make(page, notebook, 'sections', {
+				subnotebook_id: id,
 				kind: 'scene',
 				sort_key: sortKey(i),
 				...s
@@ -358,11 +370,11 @@ export async function makeProject(
 	return { id, sections: made };
 }
 
-/** Makes a project as a person does, with N and its title, which opens it. */
-export async function addProject(page: Page, name: string, type = '') {
+/** Makes a subnotebook as a person does, with N and its title, which opens it. */
+export async function addSubnotebook(page: Page, name: string, type = '') {
 	// The app has to be there to hear the key.
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	const dialog = page.getByRole('dialog', { name: 'New writing project' });
+	const dialog = page.getByRole('dialog', { name: 'New writing subnotebook' });
 	await expect(async () => {
 		// A new book has the cursor in its first scene, where N is a letter.
 		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -371,7 +383,7 @@ export async function addProject(page: Page, name: string, type = '') {
 	}).toPass();
 	await dialog.getByLabel('Title').fill(name);
 	if (type) await dialog.getByText(type, { exact: true }).click();
-	await dialog.getByRole('button', { name: 'Create project' }).click();
+	await dialog.getByRole('button', { name: 'Create subnotebook' }).click();
 	await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 }
 
@@ -444,57 +456,61 @@ export async function drag(target: Locator, dx: number, dy = 0) {
 	);
 }
 
-/** The bible of a project, or of a book made here when none is given: made if it has none yet. */
-export async function bibleOf(page: Page, library: string, project?: string) {
+/** The bible of a subnotebook, or of a book made here when none is given: made if it has none yet. */
+export async function bibleOf(page: Page, notebook: string, subnotebook?: string) {
 	const list = async (kind: string) =>
-		(await apiCall(page, 'GET', `/libraries/${library}/${kind}`)).body.items as {
+		(await apiCall(page, 'GET', `/notebooks/${notebook}/${kind}`)).body.items as {
 			id: string;
 			kind?: string;
-			project_id?: string;
+			subnotebook_id?: string;
 		}[];
-	project ??=
-		(await list('projects'))[0]?.id ?? (await makeProject(page, library, { name: 'The book' })).id;
-	const had = (await list('spaces')).find((s) => s.project_id === project && s.kind === 'bible');
+	subnotebook ??=
+		(await list('subnotebooks'))[0]?.id ??
+		(await makeSubnotebook(page, notebook, { name: 'The book' })).id;
+	const had = (await list('spaces')).find(
+		(s) => s.subnotebook_id === subnotebook && s.kind === 'bible'
+	);
 	const space =
-		had?.id ?? (await make(page, library, 'spaces', { kind: 'bible', project_id: project }));
-	return { project, space };
+		had?.id ??
+		(await make(page, notebook, 'spaces', { kind: 'bible', subnotebook_id: subnotebook }));
+	return { subnotebook, space };
 }
 
-/** Makes a page in the bible of a project (bibleOf), through the API, and gives its ID. */
-export async function makePage(
+/** Makes a page in the bible of a subnotebook (bibleOf), through the API, and gives its ID. */
+export async function makeNote(
 	page: Page,
-	library: string,
-	fields: { title: string; body?: string; project_id?: string; parent_id?: string }
+	notebook: string,
+	fields: { title: string; body?: string; subnotebook_id?: string; parent_id?: string }
 ): Promise<string> {
-	const { project_id, ...rest } = fields;
-	const { space } = await bibleOf(page, library, project_id);
-	return make(page, library, 'pages', { sort_key: 'a0', ...rest, space_id: space });
+	const { subnotebook_id, ...rest } = fields;
+	const { space } = await bibleOf(page, notebook, subnotebook_id);
+	return make(page, notebook, 'notes', { sort_key: 'a0', ...rest, space_id: space });
 }
 
 /** Where a page opens, whichever bible or notes it is in. */
-export const pageAt = (library: string, id: string) => `/pages?ws=${library}&page=${id}`;
+export const pageAt = (notebook: string, id: string) => `/pages?ws=${notebook}&note=${id}`;
 
-/** Makes a page and opens it, ready to write on: its ID. Its text has the label "Page". */
-export async function openPage(
+/** Makes a page and opens it, ready to write on: its ID. Its text has the label "Note". */
+export async function openNote(
 	page: Page,
-	library: string,
-	fields: Partial<Parameters<typeof makePage>[2]> = {}
+	notebook: string,
+	fields: Partial<Parameters<typeof makeNote>[2]> = {}
 ): Promise<string> {
 	if (page.url() === 'about:blank') await page.goto('/');
-	const id = await makePage(page, library, { title: 'Kitchen', ...fields });
-	await page.goto(pageAt(library, id));
-	await expect(page.getByLabel('Page', { exact: true })).toBeVisible();
+	const id = await makeNote(page, notebook, { title: 'Kitchen', ...fields });
+	await page.goto(pageAt(notebook, id));
+	await expect(page.getByLabel('Note', { exact: true })).toBeVisible();
 	return id;
 }
 
 /** Starts a thread on a page as a whole, through the API, and gives its ID. */
-export async function startThread(page: Page, library: string, pageId: string, body: string) {
-	const thread = await make(page, library, 'page-threads', {
-		page_id: pageId,
+export async function startThread(page: Page, notebook: string, noteId: string, body: string) {
+	const thread = await make(page, notebook, 'note-threads', {
+		note_id: noteId,
 		quote: '',
 		anchor: ''
 	});
-	await make(page, library, 'page-comments', { page_id: pageId, thread_id: thread, body });
+	await make(page, notebook, 'note-comments', { note_id: noteId, thread_id: thread, body });
 	return thread;
 }
 

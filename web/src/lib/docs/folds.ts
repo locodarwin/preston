@@ -1,6 +1,6 @@
-// Opening the foldable sections around something in a page, so that what a link,
+// Opening the foldable sections around something in a note, so that what a link,
 // a comment or the caret goes to is there to see. Each
-// fold's node (nodeviews.ts) listens for the event. Small, so the wiki loads it
+// fold's node (nodeviews.ts) listens for the event. Small, so a note loads it
 // without the editor.
 
 /** The event a fold's node opens on. */

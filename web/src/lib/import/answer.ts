@@ -2,7 +2,7 @@
 // another way sends only the choices over.
 import type { DokuWikiOptions } from './dokuwiki';
 import { isWhole, serve, tight, type Port, type Task } from './helper';
-import { ImportError, openPicked, readPages, type Picked } from './index';
+import { ImportError, openPicked, readNotes, type Picked } from './index';
 
 export type PickedFile = { path: string; bytes: Uint8Array | Blob };
 
@@ -19,9 +19,9 @@ export function answerImports(port: Port) {
 				picked = await openPicked(files);
 				return picked.kind;
 			},
-			async pages(options: DokuWikiOptions, { signal, onProgress }: Task) {
+			async notes(options: DokuWikiOptions, { signal, onProgress }: Task) {
 				if (!picked) throw new ImportError('No files were chosen.');
-				const out = await readPages(picked, { ...options, signal, onProgress });
+				const out = await readNotes(picked, { ...options, signal, onProgress });
 				return { ...out, files: small(out.files) };
 			}
 		},

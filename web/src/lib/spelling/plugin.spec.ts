@@ -1,5 +1,5 @@
-// The plugin's record of what is marked, without an editor on a page. What
-// the page does is in trial/.
+// The plugin's record of what is marked, without an editor on a note. What
+// the note does is in trial/.
 import { Schema } from '@tiptap/pm/model';
 import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { describe, expect, it } from 'vitest';
@@ -47,7 +47,7 @@ async function start(...paragraphs: string[]) {
 	return checked(EditorState.create({ doc, plugins: [plugin] }));
 }
 
-/** Does what the page's idle time would: looks at everything and marks it. */
+/** Does what the note's idle time would: looks at everything and marks it. */
 async function checked(state: EditorState): Promise<EditorState> {
 	const { findings } = spellingKey.getState(state)!;
 	const read: ReturnType<typeof findings.read>[] = [];

@@ -1,4 +1,4 @@
-// Whose copy of the libraries this device holds: the person the app last
+// Whose copy of the notebooks this device holds: the person the app last
 // started for (claimDevice in signout.ts), and whether that copy outlived
 // its session (forgetEnded there). Small, for the sign-in pages.
 export const OWNER_KEY = 'preston.owner';

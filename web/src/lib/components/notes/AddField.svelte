@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Adds a field to one page, or to a template.
+	// Adds a field to one note, or to a template.
 	import type { FieldKind } from '../../sync/entities';
 	import Button from '../Button.svelte';
 	import Modal from '../files/Modal.svelte';

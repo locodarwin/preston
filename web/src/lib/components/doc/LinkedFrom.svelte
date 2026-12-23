@@ -1,13 +1,13 @@
 <script lang="ts">
-	// What links to a page: the pages holding a link to it, worked out on the
+	// What links to a note: the notes holding a link to it, worked out on the
 	// device from what they say, so it shows offline too.
 	import FileText from '@lucide/svelte/icons/file-text';
 	import { engine } from '../../sync/engine.svelte';
-	import { pageHref, pageTitle } from '../../pages';
+	import { noteHref, noteTitle } from '../../notes';
 
 	interface Props {
 		ws: string;
-		/** The page linked to. */
+		/** The note linked to. */
 		id: string;
 		/** Just the list, under a heading from elsewhere (a panel's). */
 		bare?: boolean;
@@ -23,8 +23,8 @@
 		{#each from as p (p.id)}
 			<li>
 				<FileText size={14} aria-hidden="true" />
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- pageHref resolves it -->
-				<a href={pageHref(p)}>{pageTitle(p)}</a>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- noteHref resolves it -->
+				<a href={noteHref(p)}>{noteTitle(p)}</a>
 			</li>
 		{/each}
 	</ul>
@@ -69,7 +69,7 @@
 		color: var(--accent-text);
 		text-decoration: underline;
 	}
-	/* On a phone, under a page: a list of rows, each opening what links here. */
+	/* On a phone, under a note: a list of rows, each opening what links here. */
 	@media (max-width: 720px) {
 		.linked {
 			gap: var(--space-1);

@@ -63,7 +63,7 @@ const PAUSE = 200;
 const LONGEST_PAUSE = 1000;
 // How long reading paragraphs may take at a time, in milliseconds.
 const SLICE = 4;
-// A change this wide is a document put in place of itself, or a very long page
+// A change this wide is a document put in place of itself, or a very long note
 // pasted: what really differs is found by comparing.
 const WIDE = 2000;
 // Ranges beyond this many are looked at as one.
@@ -394,7 +394,7 @@ class Runner {
 			return;
 		}
 		if (state.dirty.length === 0) return;
-		// Changing the page under an input method would end what it is composing.
+		// Changing the note under an input method would end what it is composing.
 		if (view.composing) {
 			this.#lastEdit = this.#firstEdit = performance.now();
 			this.#later();
@@ -439,7 +439,7 @@ class Runner {
 			marks.push(...found.marks);
 			stale.push(...found.stale);
 		}
-		// A paragraph with nothing new to show is not worth drawing the page for.
+		// A paragraph with nothing new to show is not worth drawing the note for.
 		if (marks.length + stale.length > 0 || stopped || size > WIDE) {
 			const from = performance.now();
 			note(view, { kind: 'checked', ranges: seen, marks, stale });

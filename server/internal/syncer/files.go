@@ -1,12 +1,12 @@
 package syncer
 
-// Files: a library's folders and files, and each project's, in one tree.
-// Library Files (project_id null) is for members; a project's files are
-// its Files tab, and guests see those of the projects shared with them. A
-// folder's parent and a file's folder are in the same project as it. A
+// Files: a notebook's folders and files, and each subnotebook's, in one tree.
+// Notebook Files (subnotebook_id null) is for members; a subnotebook's files are
+// its Files tab, and guests see those of the subnotebooks shared with them. A
+// folder's parent and a file's folder are in the same subnotebook as it. A
 // file's bytes are its versions: the server makes a file with its first
 // version on an upload, and a version for each upload after; the newest
-// live one is the file's current. Pages link to files (page_file) and show
+// live one is the file's current. Notes link to files (note_file) and show
 // the current version. The bytes live in the files store beside
 // attachments', and a version made from an attachment (Save to Files)
 // shares the attachment's.
@@ -52,9 +52,9 @@ func checkFileName(name string) error {
 }
 
 // checkFolder holds a folder to the tree: its parent is in the same
-// project, and is not the folder itself or inside it.
-func (s *Service) checkFolder(ctx context.Context, tx *sql.Tx, r *row, accepted []string, libraryID string) error {
-	if r.exists && !slices.Contains(accepted, "parent_id") && !slices.Contains(accepted, "project_id") {
+// subnotebook, and is not the folder itself or inside it.
+func (s *Service) checkFolder(ctx context.Context, tx *sql.Tx, r *row, accepted []string, notebookID string) error {
+	if r.exists && !slices.Contains(accepted, "parent_id") && !slices.Contains(accepted, "subnotebook_id") {
 		return nil
 	}
 	parent, _ := r.values["parent_id"].(string)
@@ -74,11 +74,11 @@ func (s *Service) checkFolder(ctx context.Context, tx *sql.Tx, r *row, accepted 
 		if err != nil {
 			return err
 		}
-		if !f.exists || f.libraryID != libraryID {
+		if !f.exists || f.notebookID != notebookID {
 			return refuse(apperr.Invalid, "parent_id", "parent_id points at a folder that does not exist.")
 		}
-		if at == parent && f.values["project_id"] != r.values["project_id"] {
-			return refuse(apperr.Invalid, "parent_id", "A folder's parent must be in the same project's files.")
+		if at == parent && f.values["subnotebook_id"] != r.values["subnotebook_id"] {
+			return refuse(apperr.Invalid, "parent_id", "A folder's parent must be in the same subnotebook's files.")
 		}
 		next, _ := f.values["parent_id"].(string)
 		if next == "" {
@@ -89,9 +89,9 @@ func (s *Service) checkFolder(ctx context.Context, tx *sql.Tx, r *row, accepted 
 	return nil
 }
 
-// checkFileFolder holds a file to its folder's project, when either is set.
+// checkFileFolder holds a file to its folder's subnotebook, when either is set.
 func (s *Service) checkFileFolder(ctx context.Context, tx *sql.Tx, r *row, accepted []string) error {
-	if r.exists && !slices.Contains(accepted, "folder_id") && !slices.Contains(accepted, "project_id") {
+	if r.exists && !slices.Contains(accepted, "folder_id") && !slices.Contains(accepted, "subnotebook_id") {
 		return nil
 	}
 	folder, _ := r.values["folder_id"].(string)
@@ -103,38 +103,38 @@ func (s *Service) checkFileFolder(ctx context.Context, tx *sql.Tx, r *row, accep
 	if err != nil {
 		return err
 	}
-	if f.values["project_id"] != r.values["project_id"] {
-		return refuse(apperr.Invalid, "folder_id", "A file's folder must be in the same project's files.")
+	if f.values["subnotebook_id"] != r.values["subnotebook_id"] {
+		return refuse(apperr.Invalid, "folder_id", "A file's folder must be in the same subnotebook's files.")
 	}
 	return nil
 }
 
 // Limits are what whoever runs the Preston allows for files: the bytes a
-// library's Files may hold in all, old versions included, and the
+// notebook's Files may hold in all, old versions included, and the
 // largest one file may be. Zero is no limit.
 type Limits struct {
-	Library int64 `json:"library"`
-	File    int64 `json:"file"`
+	Notebook int64 `json:"notebook"`
+	File     int64 `json:"file"`
 }
 
-// AllFilesUsed is the bytes a library's Files hold: every version not
+// AllFilesUsed is the bytes a notebook's Files hold: every version not
 // deleted, of files in the trash too until they are purged.
-func (s *Service) AllFilesUsed(ctx context.Context, libraryID string) (int64, error) {
-	return filesUsed(ctx, s.st.DB(), s.st.DB().Dialect, libraryID)
+func (s *Service) AllFilesUsed(ctx context.Context, notebookID string) (int64, error) {
+	return filesUsed(ctx, s.st.DB(), s.st.DB().Dialect, notebookID)
 }
 
 // FilesUsed is AllFilesUsed as far as the person asking sees them: how much is in the rest is not a
 // guest's to know.
-func (s *Service) FilesUsed(ctx context.Context, userID, libraryID string) (int64, error) {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+func (s *Service) FilesUsed(ctx context.Context, userID, notebookID string) (int64, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return 0, err
 	}
 	d := s.st.DB()
 	e := entities["file_version"]
-	args := []any{libraryID}
-	query := "SELECT SUM(size) FROM " + e.table + " WHERE library_id = ? AND deleted_at IS NULL"
-	if cond, more := seenWhere(e, v, libraryID, e.table, false, 0); cond != "" {
+	args := []any{notebookID}
+	query := "SELECT SUM(size) FROM " + e.table + " WHERE notebook_id = ? AND deleted_at IS NULL"
+	if cond, more := seenWhere(e, v, notebookID, e.table, false, 0); cond != "" {
 		query += " AND " + cond
 		args = append(args, more...)
 	}
@@ -143,22 +143,22 @@ func (s *Service) FilesUsed(ctx context.Context, userID, libraryID string) (int6
 	return used.Int64, err
 }
 
-func filesUsed(ctx context.Context, q querier, dialect db.Dialect, libraryID string) (int64, error) {
+func filesUsed(ctx context.Context, q querier, dialect db.Dialect, notebookID string) (int64, error) {
 	var used sql.NullInt64
-	err := q.QueryRowContext(ctx, rebind(dialect, "SELECT SUM(size) FROM file_versions WHERE library_id = ? AND deleted_at IS NULL"), libraryID).Scan(&used)
+	err := q.QueryRowContext(ctx, rebind(dialect, "SELECT SUM(size) FROM file_versions WHERE notebook_id = ? AND deleted_at IS NULL"), notebookID).Scan(&used)
 	return used.Int64, err
 }
 
-// NewFile is a file uploaded to Files: where it goes (a project's files or,
-// with no ProjectID, Library Files; a folder there or the top), the
+// NewFile is a file uploaded to Files: where it goes (a subnotebook's files or,
+// with no SubnotebookID, Notebook Files; a folder there or the top), the
 // folders below that it comes in (made where none of the name is), its
 // name, and its bytes as the store keeps them.
 type NewFile struct {
-	ProjectID, FolderID string
-	Dirs                []string
-	Name                string
-	Mime, StorageKey    string
-	Size                int64
+	SubnotebookID, FolderID string
+	Dirs                    []string
+	Name                    string
+	Mime, StorageKey        string
+	Size                    int64
 	// FileID and VersionID are the rows' IDs where the device chose them, for
 	// a file it named in a text before it could send it: both or neither.
 	FileID, VersionID string
@@ -180,12 +180,12 @@ var ErrOtherBytes = errUploadID
 
 // checkUploadIDs holds the IDs a device chose for an upload to what any
 // chosen ID is held to.
-func checkUploadIDs(fileID, versionID, libraryID string) error {
+func checkUploadIDs(fileID, versionID, notebookID string) error {
 	if !idPattern.MatchString(fileID) || !idPattern.MatchString(versionID) {
 		return apperr.New(apperr.Invalid, "Give file_id and version_id together, each an ID of letters, digits and dashes.")
 	}
 	for entity, id := range map[string]string{"file": fileID, "file_version": versionID} {
-		if err := checkNewID(entities[entity], &row{id: id}, libraryID, true); err != nil {
+		if err := checkNewID(entities[entity], &row{id: id}, notebookID, true); err != nil {
 			return rejectionError(err)
 		}
 	}
@@ -193,16 +193,16 @@ func checkUploadIDs(fileID, versionID, libraryID string) error {
 }
 
 // uploadedAs says whether an upload under these IDs is there already, and
-// whether it is this one sent again: the same person's, to the same project.
+// whether it is this one sent again: the same person's, to the same subnotebook.
 // It is one query, so that it sees both rows of an upload that is being made
 // meanwhile or neither.
-func (s *Service) uploadedAs(ctx context.Context, q querier, userID, libraryID, projectID, fileID, versionID string) (there, same bool, err error) {
+func (s *Service) uploadedAs(ctx context.Context, q querier, userID, notebookID, subnotebookID, fileID, versionID string) (there, same bool, err error) {
 	var taken, sent int
 	err = q.QueryRowContext(ctx, rebind(s.st.DB().Dialect, `SELECT
 		(SELECT COUNT(*) FROM files WHERE id = ?) + (SELECT COUNT(*) FROM file_versions WHERE id = ?),
 		(SELECT COUNT(*) FROM file_versions v JOIN files f ON f.id = v.file_id
-			WHERE v.id = ? AND f.id = ? AND f.library_id = ? AND COALESCE(f.project_id, '') = ? AND v.uploaded_by = ?)`),
-		fileID, versionID, versionID, fileID, libraryID, projectID, userID).Scan(&taken, &sent)
+			WHERE v.id = ? AND f.id = ? AND f.notebook_id = ? AND COALESCE(f.subnotebook_id, '') = ? AND v.uploaded_by = ?)`),
+		fileID, versionID, versionID, fileID, notebookID, subnotebookID, userID).Scan(&taken, &sent)
 	return taken > 0, sent > 0, err
 }
 
@@ -211,27 +211,27 @@ func (s *Service) uploadedAs(ctx context.Context, q querier, userID, libraryID, 
 // upload sent again, its answer lost, needs no room of its own. The caller
 // holds its bytes to those kept (ErrOtherBytes). Otherwise it says whether
 // the file may be added, as CanAddFile does.
-func (s *Service) SentBefore(ctx context.Context, userID, libraryID string, f NewFile) (*Upload, error) {
+func (s *Service) SentBefore(ctx context.Context, userID, notebookID string, f NewFile) (*Upload, error) {
 	if f.FileID == "" && f.VersionID == "" {
-		return nil, s.CanAddFile(ctx, userID, libraryID, f.ProjectID, f.FolderID)
+		return nil, s.CanAddFile(ctx, userID, notebookID, f.SubnotebookID, f.FolderID)
 	}
-	if err := checkUploadIDs(f.FileID, f.VersionID, libraryID); err != nil {
+	if err := checkUploadIDs(f.FileID, f.VersionID, notebookID); err != nil {
 		return nil, err
 	}
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
-	there, same, err := s.uploadedAs(ctx, s.st.DB(), userID, libraryID, f.ProjectID, f.FileID, f.VersionID)
+	there, same, err := s.uploadedAs(ctx, s.st.DB(), userID, notebookID, f.SubnotebookID, f.FileID, f.VersionID)
 	if err != nil {
 		return nil, err
 	}
-	if same && v.sees(filesOf(f.ProjectID)) {
+	if same && v.sees(filesOf(f.SubnotebookID)) {
 		return s.upload(ctx, f.FileID, f.VersionID)
 	}
 	// Whether they may add a file there comes first: someone who may not is
 	// told that, and nothing of the IDs.
-	if err := s.CanAddFile(ctx, userID, libraryID, f.ProjectID, f.FolderID); err != nil {
+	if err := s.CanAddFile(ctx, userID, notebookID, f.SubnotebookID, f.FolderID); err != nil {
 		return nil, err
 	}
 	if there {
@@ -240,33 +240,33 @@ func (s *Service) SentBefore(ctx context.Context, userID, libraryID string, f Ne
 	return nil, nil
 }
 
-// ErrOverLimit is an upload past a library's Files limit, and
+// ErrOverLimit is an upload past a notebook's Files limit, and
 // ErrFileTooLarge one file larger than one may be.
 var (
-	ErrOverLimit    = errors.New("over the library's files limit")
+	ErrOverLimit    = errors.New("over the notebook's files limit")
 	ErrFileTooLarge = errors.New("larger than one file may be")
 )
 
-// CanAddFile reports whether someone may put files in a project's files
-// (or Library Files) and a folder there, before the bytes are read.
-func (s *Service) CanAddFile(ctx context.Context, userID, libraryID, projectID, folderID string) error {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+// CanAddFile reports whether someone may put files in a subnotebook's files
+// (or Notebook Files) and a folder there, before the bytes are read.
+func (s *Service) CanAddFile(ctx context.Context, userID, notebookID, subnotebookID, folderID string) error {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return err
 	}
-	if projectID != "" {
+	if subnotebookID != "" {
 		d := s.st.DB()
-		p, err := loadRow(ctx, d, d.Dialect, entities["project"], projectID)
+		p, err := loadRow(ctx, d, d.Dialect, entities["subnotebook"], subnotebookID)
 		if err != nil {
 			return err
 		}
-		if !p.exists || p.libraryID != libraryID || p.values["deleted_at"] != nil || !v.in(projectID).Valid() {
-			return apperr.New(apperr.NotFound, "No such project.")
+		if !p.exists || p.notebookID != notebookID || p.values["deleted_at"] != nil || !v.in(subnotebookID).Valid() {
+			return apperr.New(apperr.NotFound, "No such subnotebook.")
 		}
 	}
-	in := filesOf(projectID)
-	if in == members && !v.inLibrary() {
-		return apperr.New(apperr.Forbidden, "Library Files are for the library's members; guests add files to the projects shared with them.")
+	in := filesOf(subnotebookID)
+	if in == members && !v.inNotebook() {
+		return apperr.New(apperr.Forbidden, "Notebook Files are for the notebook's members; guests add files to the subnotebooks shared with them.")
 	}
 	if err := v.mayWriteIn(entities["file"], in, authz.All, nil); err != nil {
 		return rejectionError(err)
@@ -277,7 +277,7 @@ func (s *Service) CanAddFile(ctx context.Context, userID, libraryID, projectID, 
 		if err != nil {
 			return err
 		}
-		if !f.exists || f.libraryID != libraryID || f.values["deleted_at"] != nil || f.values["project_id"] != nilIfEmpty(projectID) {
+		if !f.exists || f.notebookID != notebookID || f.values["deleted_at"] != nil || f.values["subnotebook_id"] != nilIfEmpty(subnotebookID) {
 			return apperr.New(apperr.NotFound, "No such folder.")
 		}
 	}
@@ -286,14 +286,14 @@ func (s *Service) CanAddFile(ctx context.Context, userID, libraryID, projectID, 
 
 // CanAddVersion reports whether someone may upload a new version of a file:
 // they may add files where it is, and nobody else has it checked out.
-func (s *Service) CanAddVersion(ctx context.Context, userID, libraryID, fileID string) error {
-	f, err := s.liveFile(ctx, userID, libraryID, fileID)
+func (s *Service) CanAddVersion(ctx context.Context, userID, notebookID, fileID string) error {
+	f, err := s.liveFile(ctx, userID, notebookID, fileID)
 	if err != nil {
 		return err
 	}
-	project, _ := f.values["project_id"].(string)
+	subnotebook, _ := f.values["subnotebook_id"].(string)
 	folder, _ := f.values["folder_id"].(string)
-	if err := s.CanAddFile(ctx, userID, libraryID, project, folder); err != nil {
+	if err := s.CanAddFile(ctx, userID, notebookID, subnotebook, folder); err != nil {
 		return err
 	}
 	if holder, _ := f.values["checked_out_by"].(string); holder != "" && holder != userID {
@@ -303,17 +303,17 @@ func (s *Service) CanAddVersion(ctx context.Context, userID, libraryID, fileID s
 	return nil
 }
 
-// filesOf is the scope of a project's files, or of Library Files.
-func filesOf(projectID string) scope {
-	if projectID == "" {
+// filesOf is the scope of a subnotebook's files, or of Notebook Files.
+func filesOf(subnotebookID string) scope {
+	if subnotebookID == "" {
 		return members
 	}
-	return scope(projectID)
+	return scope(subnotebookID)
 }
 
 // liveFile is a file someone may see, not in the trash.
-func (s *Service) liveFile(ctx context.Context, userID, libraryID, fileID string) (*row, error) {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+func (s *Service) liveFile(ctx context.Context, userID, notebookID, fileID string) (*row, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +322,7 @@ func (s *Service) liveFile(ctx context.Context, userID, libraryID, fileID string
 	if err != nil {
 		return nil, err
 	}
-	if !f.exists || f.libraryID != libraryID || f.values["deleted_at"] != nil || !v.sees(ownScope(entities["file"], f)) {
+	if !f.exists || f.notebookID != notebookID || f.values["deleted_at"] != nil || !v.sees(ownScope(entities["file"], f)) {
 		return nil, errNoFile
 	}
 	return f, nil
@@ -335,41 +335,41 @@ var errNoFile = apperr.New(apperr.NotFound, "No such file.")
 // version, in one transaction, as ops of the server's for the uploader. An
 // upload that is there already under the IDs the device chose is returned as
 // it is, with a storage_key other than f's.
-func (s *Service) CreateFile(ctx context.Context, userID, libraryID string, f NewFile, limits Limits) (*Upload, error) {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+func (s *Service) CreateFile(ctx context.Context, userID, notebookID string, f NewFile, limits Limits) (*Upload, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
 	fileID, versionID := uuid.NewString(), uuid.NewString()
 	if f.FileID != "" || f.VersionID != "" {
-		if err := checkUploadIDs(f.FileID, f.VersionID, libraryID); err != nil {
+		if err := checkUploadIDs(f.FileID, f.VersionID, notebookID); err != nil {
 			return nil, err
 		}
 		fileID, versionID = f.FileID, f.VersionID
 	}
-	err = s.applyTogether(ctx, v, libraryID, func(q store.Queries, tx *sql.Tx, add func(Op) error) error {
+	err = s.applyTogether(ctx, v, notebookID, func(q store.Queries, tx *sql.Tx, add func(Op) error) error {
 		if f.FileID != "" {
 			// Sent twice at once, the second finds the first's rows, and
 			// the caller holds its bytes to theirs.
-			if there, same, err := s.uploadedAs(ctx, tx, userID, libraryID, f.ProjectID, fileID, versionID); err != nil || same {
+			if there, same, err := s.uploadedAs(ctx, tx, userID, notebookID, f.SubnotebookID, fileID, versionID); err != nil || same {
 				return err
 			} else if there {
 				return errUploadID
 			}
 		}
-		if err := s.withinLimit(ctx, tx, libraryID, f.Size, limits); err != nil {
+		if err := s.withinLimit(ctx, tx, notebookID, f.Size, limits); err != nil {
 			return err
 		}
 		folder := f.FolderID
 		for _, name := range f.Dirs {
-			id, err := s.childFolder(ctx, tx, libraryID, f.ProjectID, folder, name)
+			id, err := s.childFolder(ctx, tx, notebookID, f.SubnotebookID, folder, name)
 			if err != nil {
 				return err
 			}
 			if id == "" {
 				id = uuid.NewString()
 				if err := add(s.serverOp("folder", id, map[string]any{
-					"project_id": nilIfEmpty(f.ProjectID), "parent_id": nilIfEmpty(folder), "name": name,
+					"subnotebook_id": nilIfEmpty(f.SubnotebookID), "parent_id": nilIfEmpty(folder), "name": name,
 					"made_by": userID, "deleted_at": nil,
 				})); err != nil {
 					return err
@@ -378,7 +378,7 @@ func (s *Service) CreateFile(ctx context.Context, userID, libraryID string, f Ne
 			folder = id
 		}
 		if err := add(s.serverOp("file", fileID, map[string]any{
-			"project_id": nilIfEmpty(f.ProjectID), "folder_id": nilIfEmpty(folder), "name": f.Name,
+			"subnotebook_id": nilIfEmpty(f.SubnotebookID), "folder_id": nilIfEmpty(folder), "name": f.Name,
 			"uploaded_by": userID, "deleted_at": nil,
 		})); err != nil {
 			return err
@@ -397,18 +397,18 @@ func (s *Service) CreateFile(ctx context.Context, userID, libraryID string, f Ne
 // AddFileVersion makes a new version of a file from bytes just uploaded,
 // which becomes its current one. With checkIn, the holder's check-out of
 // it ends with the upload, in the same transaction.
-func (s *Service) AddFileVersion(ctx context.Context, userID, libraryID, fileID, mime, storageKey string, size int64, limits Limits, checkIn bool) (*Upload, error) {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+func (s *Service) AddFileVersion(ctx context.Context, userID, notebookID, fileID, mime, storageKey string, size int64, limits Limits, checkIn bool) (*Upload, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.liveFile(ctx, userID, libraryID, fileID); err != nil {
+	if _, err := s.liveFile(ctx, userID, notebookID, fileID); err != nil {
 		return nil, err
 	}
 	versionID := uuid.NewString()
-	err = s.applyTogether(ctx, v, libraryID, func(q store.Queries, tx *sql.Tx, add func(Op) error) error {
+	err = s.applyTogether(ctx, v, notebookID, func(q store.Queries, tx *sql.Tx, add func(Op) error) error {
 		d := s.st.DB()
-		if err := s.withinLimit(ctx, tx, libraryID, size, limits); err != nil {
+		if err := s.withinLimit(ctx, tx, notebookID, size, limits); err != nil {
 			return err
 		}
 		var last sql.NullInt64
@@ -442,14 +442,14 @@ func (s *Service) AddFileVersion(ctx context.Context, userID, libraryID, fileID,
 	return s.upload(ctx, fileID, versionID)
 }
 
-// SaveToFiles puts a copy of a page's attachment in Files,
+// SaveToFiles puts a copy of a note's attachment in Files,
 // sharing its stored bytes: Save to Files.
-func (s *Service) SaveToFiles(ctx context.Context, userID, libraryID, attachmentID, projectID, folderID string, limits Limits) (*Upload, error) {
-	a, err := s.Attachment(ctx, userID, libraryID, attachmentID)
+func (s *Service) SaveToFiles(ctx context.Context, userID, notebookID, attachmentID, subnotebookID, folderID string, limits Limits) (*Upload, error) {
+	a, err := s.Attachment(ctx, userID, notebookID, attachmentID)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.CanAddFile(ctx, userID, libraryID, projectID, folderID); err != nil {
+	if err := s.CanAddFile(ctx, userID, notebookID, subnotebookID, folderID); err != nil {
 		return nil, err
 	}
 	size, _ := a.Fields["size"].(int64)
@@ -459,29 +459,29 @@ func (s *Service) SaveToFiles(ctx context.Context, userID, libraryID, attachment
 	name, _ := a.Fields["filename"].(string)
 	mime, _ := a.Fields["mime"].(string)
 	key, _ := a.Fields["storage_key"].(string)
-	return s.CreateFile(ctx, userID, libraryID, NewFile{
-		ProjectID: projectID, FolderID: folderID, Name: name, Mime: mime, StorageKey: key, Size: size,
+	return s.CreateFile(ctx, userID, notebookID, NewFile{
+		SubnotebookID: subnotebookID, FolderID: folderID, Name: name, Mime: mime, StorageKey: key, Size: size,
 	}, limits)
 }
 
 // FileVersion returns a version of a file someone may see, for its bytes:
 // neither it nor its file deleted.
-func (s *Service) FileVersion(ctx context.Context, userID, libraryID, versionID string) (*Row, string, error) {
+func (s *Service) FileVersion(ctx context.Context, userID, notebookID, versionID string) (*Row, string, error) {
 	d := s.st.DB()
-	// First, so that someone who is not in the library hears the same of
+	// First, so that someone who is not in the notebook hears the same of
 	// any ID.
-	if _, err := s.viewer(ctx, s.st, userID, libraryID); err != nil {
+	if _, err := s.viewer(ctx, s.st, userID, notebookID); err != nil {
 		return nil, "", err
 	}
 	ver, err := loadRow(ctx, d, d.Dialect, entities["file_version"], versionID)
 	if err != nil {
 		return nil, "", err
 	}
-	if !ver.exists || ver.libraryID != libraryID {
+	if !ver.exists || ver.notebookID != notebookID {
 		return nil, "", errNoFile
 	}
 	fileID, _ := ver.values["file_id"].(string)
-	f, err := s.liveFile(ctx, userID, libraryID, fileID)
+	f, err := s.liveFile(ctx, userID, notebookID, fileID)
 	if err == nil && ver.values["deleted_at"] != nil {
 		err = errNoFile
 	}
@@ -493,50 +493,50 @@ func (s *Service) FileVersion(ctx context.Context, userID, libraryID, versionID 
 	return &snap, name, nil
 }
 
-// Where is the library to look in for a file version or an attachment asked
-// for by its address. That names the library the page was in when it was
-// written into a text, and the page may have moved since: the library it is
+// Where is the notebook to look in for a file version or an attachment asked
+// for by its address. That names the notebook the note was in when it was
+// written into a text, and the note may have moved since: the notebook it is
 // in now, for someone who is in that one, and otherwise the one asked for.
-func (s *Service) Where(ctx context.Context, userID, libraryID, entity, id string) (string, error) {
+func (s *Service) Where(ctx context.Context, userID, notebookID, entity, id string) (string, error) {
 	d := s.st.DB()
 	r, err := loadRow(ctx, d, d.Dialect, entities[entity], id)
-	if err != nil || !r.exists || r.libraryID == libraryID {
-		return libraryID, err
+	if err != nil || !r.exists || r.notebookID == notebookID {
+		return notebookID, err
 	}
-	_, err = s.viewer(ctx, s.st, userID, r.libraryID)
+	_, err = s.viewer(ctx, s.st, userID, r.notebookID)
 	if apperr.KindOf(err) == apperr.NotFound {
-		return libraryID, nil
+		return notebookID, nil
 	}
-	return r.libraryID, err
+	return r.notebookID, err
 }
 
-// withinLimit refuses bytes that would take a library's Files past
+// withinLimit refuses bytes that would take a notebook's Files past
 // its limit.
-func (s *Service) withinLimit(ctx context.Context, tx *sql.Tx, libraryID string, size int64, limits Limits) error {
-	if limits.Library <= 0 {
+func (s *Service) withinLimit(ctx context.Context, tx *sql.Tx, notebookID string, size int64, limits Limits) error {
+	if limits.Notebook <= 0 {
 		return nil
 	}
-	used, err := filesUsed(ctx, tx, s.st.DB().Dialect, libraryID)
+	used, err := filesUsed(ctx, tx, s.st.DB().Dialect, notebookID)
 	if err != nil {
 		return err
 	}
-	if used+size > limits.Library {
+	if used+size > limits.Notebook {
 		return ErrOverLimit
 	}
 	return nil
 }
 
 // childFolder is the live folder of a name (any case) in a folder, or at
-// the top of a project's files or Library Files; "" if there is none.
-func (s *Service) childFolder(ctx context.Context, tx *sql.Tx, libraryID, projectID, parentID, name string) (string, error) {
+// the top of a subnotebook's files or Notebook Files; "" if there is none.
+func (s *Service) childFolder(ctx context.Context, tx *sql.Tx, notebookID, subnotebookID, parentID, name string) (string, error) {
 	d := s.st.DB()
-	q := "SELECT id, name FROM folders WHERE library_id = ? AND deleted_at IS NULL"
-	args := []any{libraryID}
-	if projectID == "" {
-		q += " AND project_id IS NULL"
+	q := "SELECT id, name FROM folders WHERE notebook_id = ? AND deleted_at IS NULL"
+	args := []any{notebookID}
+	if subnotebookID == "" {
+		q += " AND subnotebook_id IS NULL"
 	} else {
-		q += " AND project_id = ?"
-		args = append(args, projectID)
+		q += " AND subnotebook_id = ?"
+		args = append(args, subnotebookID)
 	}
 	if parentID == "" {
 		q += " AND parent_id IS NULL"
@@ -581,21 +581,21 @@ func (s *Service) serverOp(entity, id string, fields map[string]any) Op {
 
 // applyTogether applies the ops build adds, all in one transaction: any
 // refused undoes the rest, and comes back as an error for people.
-func (s *Service) applyTogether(ctx context.Context, v *viewer, libraryID string, build func(q store.Queries, tx *sql.Tx, add func(Op) error) error) error {
+func (s *Service) applyTogether(ctx context.Context, v *viewer, notebookID string, build func(q store.Queries, tx *sql.Tx, add func(Op) error) error) error {
 	now := s.now()
-	since, err := s.st.GetChangeSeq(ctx, libraryID)
+	since, err := s.st.GetChangeSeq(ctx, notebookID)
 	if err != nil {
 		return err
 	}
 	changed := false
 	var reset []string
-	var moved []movedPage
-	err = s.inLibrary(ctx, libraryID, func(q store.Queries, tx *sql.Tx) error {
+	var moved []movedNote
+	err = s.inNotebook(ctx, notebookID, func(q store.Queries, tx *sql.Tx) error {
 		changed, reset, moved = false, nil, nil
 		return build(q, tx, func(op Op) error {
 			res := Result{OpID: op.OpID, Status: "applied"}
 			var ch, created bool
-			if err := s.applyIn(ctx, q, tx, v, libraryID, op, now, &res, &ch, &created); err != nil {
+			if err := s.applyIn(ctx, q, tx, v, notebookID, op, now, &res, &ch, &created); err != nil {
 				return err
 			}
 			changed = changed || ch
@@ -606,22 +606,22 @@ func (s *Service) applyTogether(ctx context.Context, v *viewer, libraryID string
 	if err = rejectionError(err); err != nil {
 		return err
 	}
-	s.tellAccessChanged(libraryID, reset)
-	s.tellMoved(ctx, libraryID, moved)
+	s.tellAccessChanged(notebookID, reset)
+	s.tellMoved(ctx, notebookID, moved)
 	if changed {
-		return s.changed(ctx, libraryID, since)
+		return s.changed(ctx, notebookID, since)
 	}
 	return nil
 }
 
-// changed tells the library's devices and the watchers that its log grew
+// changed tells the notebook's devices and the watchers that its log grew
 // after change number since.
-func (s *Service) changed(ctx context.Context, libraryID string, since int64) error {
-	seq, err := s.st.GetChangeSeq(ctx, libraryID)
+func (s *Service) changed(ctx context.Context, notebookID string, since int64) error {
+	seq, err := s.st.GetChangeSeq(ctx, notebookID)
 	if err != nil {
 		return err
 	}
-	s.tell(ctx, libraryID, since, seq)
+	s.tell(ctx, notebookID, since, seq)
 	return nil
 }
 
@@ -651,14 +651,14 @@ func (s *Service) upload(ctx context.Context, fileID, versionID string) (*Upload
 
 // The instance settings that hold the limits, in bytes.
 const (
-	libraryLimitKey = "files.library_limit"
-	fileLimitKey    = "files.file_limit"
+	notebookLimitKey = "files.notebook_limit"
+	fileLimitKey     = "files.file_limit"
 )
 
 // FileLimits reads the limits whoever runs the Preston set: none by default.
 func (s *Service) FileLimits(ctx context.Context) (Limits, error) {
 	var out Limits
-	for key, to := range map[string]*int64{libraryLimitKey: &out.Library, fileLimitKey: &out.File} {
+	for key, to := range map[string]*int64{notebookLimitKey: &out.Notebook, fileLimitKey: &out.File} {
 		v, err := s.st.GetInstanceSetting(ctx, key)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
@@ -675,7 +675,7 @@ func (s *Service) FileLimits(ctx context.Context) (Limits, error) {
 // may (an instance admin). Zero or less is no limit.
 func (s *Service) SetFileLimits(ctx context.Context, l Limits) error {
 	return s.st.InTx(ctx, func(q store.Queries) error {
-		for key, v := range map[string]int64{libraryLimitKey: l.Library, fileLimitKey: l.File} {
+		for key, v := range map[string]int64{notebookLimitKey: l.Notebook, fileLimitKey: l.File} {
 			if v <= 0 {
 				if err := q.DeleteInstanceSetting(ctx, key); err != nil {
 					return err
@@ -692,11 +692,11 @@ func (s *Service) SetFileLimits(ctx context.Context, l Limits) error {
 
 // FileBrief is what a notification needs of a file in Files.
 type FileBrief struct {
-	ID, ProjectID, LibraryID, Name string
+	ID, SubnotebookID, NotebookID, Name string
 	// CheckedOutBy is who has it checked out, if anyone, and since when.
 	CheckedOutBy string
 	CheckedOutAt time.Time
-	// Deleted is true for a file in the trash, or in a project that is.
+	// Deleted is true for a file in the trash, or in a subnotebook that is.
 	Deleted bool
 }
 
@@ -707,18 +707,18 @@ func (s *Service) File(ctx context.Context, fileID string) (FileBrief, bool, err
 	if err != nil || !f.exists {
 		return FileBrief{}, false, err
 	}
-	b := FileBrief{ID: f.id, LibraryID: f.libraryID}
-	b.ProjectID, _ = f.values["project_id"].(string)
+	b := FileBrief{ID: f.id, NotebookID: f.notebookID}
+	b.SubnotebookID, _ = f.values["subnotebook_id"].(string)
 	b.Name, _ = f.values["name"].(string)
 	b.CheckedOutBy, _ = f.values["checked_out_by"].(string)
 	b.CheckedOutAt, _ = f.values["checked_out_at"].(time.Time)
 	b.Deleted = f.values["deleted_at"] != nil
-	if b.ProjectID != "" {
-		project, err := loadRow(ctx, d, d.Dialect, entities["project"], b.ProjectID)
+	if b.SubnotebookID != "" {
+		subnotebook, err := loadRow(ctx, d, d.Dialect, entities["subnotebook"], b.SubnotebookID)
 		if err != nil {
 			return FileBrief{}, false, err
 		}
-		b.Deleted = b.Deleted || project.values["deleted_at"] != nil
+		b.Deleted = b.Deleted || subnotebook.values["deleted_at"] != nil
 	}
 	return b, true, nil
 }

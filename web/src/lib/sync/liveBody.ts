@@ -1,12 +1,12 @@
 // What an editor needs to know of live documents before it loads Yjs
-// (docs.ts), which it loads only when a page opens.
+// (docs.ts), which it loads only when a note opens.
 import type { Row } from './replica.svelte';
 
 /** The fragment y-tiptap keeps a document under. */
 export const FRAGMENT = 'default';
 
-/** What a page's document is known by, where documents are told apart by a name. */
-export const docKey = (pageId: string): string => `page:${pageId}`;
+/** What a note's document is known by, where documents are told apart by a name. */
+export const docKey = (noteId: string): string => `note:${noteId}`;
 
 /**
  * Whether a body can be edited live here: it can once this device holds the

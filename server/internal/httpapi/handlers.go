@@ -331,7 +331,7 @@ func preferencesJSON(p accounts.Preferences) api.Preferences {
 		Clock: api.PreferencesClock(p.Clock), SingleKeyShortcuts: p.SingleKeyShortcuts,
 		Shortcuts: shortcuts, CustomTheme: customThemeJSON(p.CustomTheme),
 		ThemeAnswers: themeAnswersJSON(p.ThemeAnswers),
-		WikiToolbar:  p.WikiToolbar,
+		NoteToolbar:  p.NoteToolbar,
 		HideRead:     p.HideRead,
 	}
 }
@@ -499,7 +499,7 @@ func (h *handlers) ConfirmEmailChange(w http.ResponseWriter, r *http.Request) {
 }
 
 func ceremonyJSON(c *accounts.Ceremony) (api.Ceremony, error) {
-	// The webauthn library's options marshal to the JSON the browser's
+	// The webauthn notebook's options marshal to the JSON the browser's
 	// PublicKeyCredential.parse*OptionsFromJSON expects.
 	raw, err := json.Marshal(c.Options)
 	if err != nil {
@@ -582,7 +582,7 @@ func (h *handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
-	// Each rename tells everyone who shares a library with them.
+	// Each rename tells everyone who shares a notebook with them.
 	if !h.renameLimit.Allow(a.User.ID) {
 		w.Header().Set("Retry-After", "120")
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many name changes. Try again later.")
@@ -792,88 +792,88 @@ func (h *handlers) DeletePasskey(w http.ResponseWriter, r *http.Request, passkey
 	noContent(w)
 }
 
-// Libraries
+// Notebooks
 
-func libraryJSON(ws accounts.LibrarySummary) api.Library {
-	return api.Library{Id: ws.ID, Name: ws.Name, Slug: ws.Slug, IsPersonal: ws.IsPersonal, Role: api.Role(ws.Role)}
+func notebookJSON(ws accounts.NotebookSummary) api.Notebook {
+	return api.Notebook{Id: ws.ID, Name: ws.Name, Slug: ws.Slug, IsPersonal: ws.IsPersonal, Role: api.Role(ws.Role)}
 }
 
-func (h *handlers) ListLibraries(w http.ResponseWriter, r *http.Request) {
+func (h *handlers) ListNotebooks(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	list, err := h.acc.Libraries(r.Context(), a.User.ID)
+	list, err := h.acc.Notebooks(r.Context(), a.User.ID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	// A token for chosen libraries knows of those.
-	list = slices.DeleteFunc(list, func(ws accounts.LibrarySummary) bool { return !a.Reaches(ws.ID) })
-	// Each says how much it may tell the caller, for the library switcher.
+	// A token for chosen notebooks knows of those.
+	list = slices.DeleteFunc(list, func(ws accounts.NotebookSummary) bool { return !a.Reaches(ws.ID) })
+	// Each says how much it may tell the caller, for the notebook switcher.
 	prefs := notify.PrefsOf(a.User)
-	out := make([]api.Library, len(list))
+	out := make([]api.Notebook, len(list))
 	for i, ws := range list {
-		out[i] = libraryJSON(ws)
-		if level := prefs.Level(ws.ID); level != notify.LibraryEverything {
-			n := api.LibraryNotifications(level)
+		out[i] = notebookJSON(ws)
+		if level := prefs.Level(ws.ID); level != notify.NotebookEverything {
+			n := api.NotebookNotifications(level)
 			out[i].Notifications = &n
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *handlers) CreateLibrary(w http.ResponseWriter, r *http.Request) {
+func (h *handlers) CreateNotebook(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
-	var body api.CreateLibraryJSONRequestBody
+	var body api.CreateNotebookJSONRequestBody
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
-	ws, err := h.acc.CreateLibrary(r.Context(), a.User.ID, body.Name)
+	ws, err := h.acc.CreateNotebook(r.Context(), a.User.ID, body.Name)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, libraryJSON(ws))
+	writeJSON(w, http.StatusCreated, notebookJSON(ws))
 }
 
-func (h *handlers) RenameLibrary(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) RenameNotebook(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
-	var body api.RenameLibraryJSONRequestBody
+	var body api.RenameNotebookJSONRequestBody
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
-	if err := h.acc.RenameLibrary(r.Context(), a.User.ID, libraryID, body.Name); err != nil {
+	if err := h.acc.RenameNotebook(r.Context(), a.User.ID, notebookID, body.Name); err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	noContent(w)
 }
 
-// Deleting a library, changing a member's role, removing a member and
+// Deleting a notebook, changing a member's role, removing a member and
 // inviting someone as an owner need a recent sign-in, as an instance
 // admin's changes to people do: a stolen owner session alone must not be
-// enough to demote or remove the other owners, hand the library to
+// enough to demote or remove the other owners, hand the notebook to
 // someone, or delete it. Leaving it yourself needs none.
 
-func (h *handlers) DeleteLibrary(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) DeleteNotebook(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil || !h.requireRecentSignIn(w, r, a) {
 		return
 	}
-	if err := h.acc.DeleteLibrary(r.Context(), a.User.ID, libraryID); err != nil {
+	if err := h.acc.DeleteNotebook(r.Context(), a.User.ID, notebookID); err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	noContent(w)
 }
 
-func (h *handlers) ListMembers(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) ListMembers(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	members, err := h.acc.Members(r.Context(), a.User.ID, libraryID)
+	members, err := h.acc.Members(r.Context(), a.User.ID, notebookID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -885,25 +885,25 @@ func (h *handlers) ListMembers(w http.ResponseWriter, r *http.Request, libraryID
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *handlers) ChangeMemberRole(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, userID api.UserId) {
+func (h *handlers) ChangeMemberRole(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, userID api.UserId) {
 	a := h.requireUser(w, r)
 	var body api.ChangeMemberRoleJSONBody
 	if a == nil || !h.decode(w, r, &body) || !h.requireRecentSignIn(w, r, a) {
 		return
 	}
-	if err := h.acc.ChangeRole(r.Context(), a.User.ID, libraryID, userID, authz.Role(body.Role)); err != nil {
+	if err := h.acc.ChangeRole(r.Context(), a.User.ID, notebookID, userID, authz.Role(body.Role)); err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	noContent(w)
 }
 
-func (h *handlers) RemoveMember(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, userID api.UserId) {
+func (h *handlers) RemoveMember(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, userID api.UserId) {
 	a := h.requireUser(w, r)
 	if a == nil || userID != a.User.ID && !h.requireRecentSignIn(w, r, a) {
 		return
 	}
-	if err := h.acc.RemoveMember(r.Context(), a.User.ID, libraryID, userID); err != nil {
+	if err := h.acc.RemoveMember(r.Context(), a.User.ID, notebookID, userID); err != nil {
 		h.fail(w, r, err)
 		return
 	}
@@ -912,19 +912,19 @@ func (h *handlers) RemoveMember(w http.ResponseWriter, r *http.Request, libraryI
 
 func inviteJSON(i store.Invite) api.Invite {
 	out := api.Invite{Id: i.ID, Email: i.Email, Role: api.Role(i.Role), CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt}
-	if i.ProjectID.Valid {
-		role := api.ProjectRole(i.ProjectRole.String)
-		out.ProjectId, out.ProjectRole = &i.ProjectID.String, &role
+	if i.SubnotebookID.Valid {
+		role := api.SubnotebookRole(i.SubnotebookRole.String)
+		out.SubnotebookId, out.SubnotebookRole = &i.SubnotebookID.String, &role
 	}
 	return out
 }
 
-func (h *handlers) ListInvites(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) ListInvites(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	invites, err := h.acc.PendingInvites(r.Context(), a.User.ID, libraryID)
+	invites, err := h.acc.PendingInvites(r.Context(), a.User.ID, notebookID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -936,7 +936,7 @@ func (h *handlers) ListInvites(w http.ResponseWriter, r *http.Request, libraryID
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *handlers) CreateInvite(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) CreateInvite(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	var body api.CreateInviteJSONBody
 	// An owner or admin invited can do what the inviter can, so it asks what
@@ -949,7 +949,7 @@ func (h *handlers) CreateInvite(w http.ResponseWriter, r *http.Request, libraryI
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many invitations sent. Try again later.")
 		return
 	}
-	inv, err := h.acc.Invite(r.Context(), a.User, libraryID, body.Email, authz.Role(body.Role))
+	inv, err := h.acc.Invite(r.Context(), a.User, notebookID, body.Email, authz.Role(body.Role))
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -957,12 +957,12 @@ func (h *handlers) CreateInvite(w http.ResponseWriter, r *http.Request, libraryI
 	writeJSON(w, http.StatusCreated, inviteJSON(inv))
 }
 
-func (h *handlers) RevokeInvite(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, inviteID api.InviteId) {
+func (h *handlers) RevokeInvite(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, inviteID api.InviteId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	if err := h.acc.RevokeInvite(r.Context(), a.User.ID, libraryID, inviteID); err != nil {
+	if err := h.acc.RevokeInvite(r.Context(), a.User.ID, notebookID, inviteID); err != nil {
 		h.fail(w, r, err)
 		return
 	}
@@ -982,19 +982,19 @@ func (h *handlers) PreviewInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := api.InvitePreview{
-		LibraryId: p.LibraryID, LibraryName: p.LibraryName, InvitedByName: p.InvitedByName, Email: p.Email, Role: api.Role(p.Role),
+		NotebookId: p.NotebookID, NotebookName: p.NotebookName, InvitedByName: p.InvitedByName, Email: p.Email, Role: api.Role(p.Role),
 	}
-	if p.ProjectID.Valid {
-		// What the library is called is for its members.
-		role := api.ProjectRole(p.ProjectRole.String)
-		out.LibraryName, out.ProjectName, out.ProjectRole = "", &p.ProjectName.String, &role
+	if p.SubnotebookID.Valid {
+		// What the notebook is called is for its members.
+		role := api.SubnotebookRole(p.SubnotebookRole.String)
+		out.NotebookName, out.SubnotebookName, out.SubnotebookRole = "", &p.SubnotebookName.String, &role
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
 type acceptResult struct {
-	LibraryID          string `json:"libraryId"`
-	ProjectID          string `json:"projectId,omitempty"`
+	NotebookID         string `json:"notebookId"`
+	SubnotebookID      string `json:"subnotebookId,omitempty"`
 	SignedIn           bool   `json:"signedIn"`
 	OrganizationButton string `json:"organizationButton,omitempty"`
 }
@@ -1012,7 +1012,7 @@ func (h *handlers) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	if body.Name != nil {
 		name = *body.Name
 	}
-	in, libraryID, err := h.acc.AcceptInvite(r.Context(), body.Token, current, name, clientOf(r))
+	in, notebookID, err := h.acc.AcceptInvite(r.Context(), body.Token, current, name, clientOf(r))
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -1021,7 +1021,7 @@ func (h *handlers) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 		h.setSessionCookie(w, in.SessionToken)
 		h.setDeviceCookie(w, in.DeviceToken)
 	}
-	writeJSON(w, http.StatusOK, acceptResult{LibraryID: libraryID, ProjectID: in.ProjectID, SignedIn: current != nil || in.SessionToken != "", OrganizationButton: in.OrgButton})
+	writeJSON(w, http.StatusOK, acceptResult{NotebookID: notebookID, SubnotebookID: in.SubnotebookID, SignedIn: current != nil || in.SessionToken != "", OrganizationButton: in.OrgButton})
 }
 
 // userAgent is the request's User-Agent as text worth storing: Go lets a

@@ -11,29 +11,29 @@
 	let demoNotes = $state<Notification[]>([
 		{
 			id: 'n1',
-			libraryId: 'w',
+			notebookId: 'w',
 			kind: 'mention',
 			actorId: 'u-dana',
 			actorName: 'Dana Whitfield',
 			title: 'Dana Whitfield mentioned you on Planting',
 			body: 'Can you pick up the primer on Saturday, @Shawn? The hardware store closes at noon.',
 			createdAt: ago(4),
-			url: '/pages?page=x&thread=y'
+			url: '/notes?note=x&thread=y'
 		},
 		{
 			id: 'n2',
-			libraryId: 'w',
-			kind: 'page_comment',
+			notebookId: 'w',
+			kind: 'note_comment',
 			actorId: 'u-lee',
 			actorName: 'Lee Park',
 			title: 'Lee Park commented on Suppliers',
 			body: 'The nursery on Elm Street has closed.',
 			createdAt: ago(95),
-			url: '/pages?page=x&thread=z'
+			url: '/notes?note=x&thread=z'
 		},
 		{
 			id: 'n3',
-			libraryId: 'w',
+			notebookId: 'w',
 			kind: 'invite_accepted',
 			actorId: 'u-sam',
 			actorName: 'Sam Ortega',
@@ -47,7 +47,7 @@
 	const demoUnread = $derived(demoNotes.filter((n) => !n.readAt).length);
 	let demoKinds = $state({
 		mention: { app: true, email: true },
-		page_comment: { app: true, email: false },
+		note_comment: { app: true, email: false },
 		invite_accepted: { app: true, email: true }
 	});
 </script>

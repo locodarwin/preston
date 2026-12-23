@@ -15,11 +15,12 @@ import type { CommandId } from './commands';
 export const ACTIONS: Partial<Record<CommandId, () => unknown>> = {
 	palette: () => ui.open('palette'),
 	search: () => ui.open('palette'),
-	'page.quick': quickNote,
+	'note.quick': quickNote,
 	// A guest makes no subnotebooks.
-	'project.new': () => (!session.library || canOrganize(session.library.role)) && ui.newProject(),
+	'subnotebook.new': () =>
+		(!session.notebook || canOrganize(session.notebook.role)) && ui.newSubnotebook(),
 	help: () => ui.open('help'),
-	'go.library': () => goto(resolve('/(app)')),
+	'go.notebook': () => goto(resolve('/(app)')),
 	'go.unfiled': () => goto(resolve('/(app)/unfiled')),
 	'go.files': () => goto(resolve('/(app)/files')),
 	'go.archive': () => goto(resolve('/(app)/archive')),

@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FILES_CACHE, forgetFiles, forgetPageFiles, isFilePath, overLimit } from './fileCache';
+import { FILES_CACHE, forgetFiles, forgetNoteFiles, isFilePath, overLimit } from './fileCache';
 
 describe('isFilePath', () => {
 	it("knows a file's address and nothing else in the API", () => {
-		expect(isFilePath('/api/v1/libraries/w/attachments/a/file')).toBe(true);
-		expect(isFilePath('/api/v1/libraries/w/file-versions/v/file')).toBe(true);
-		expect(isFilePath('/api/v1/libraries/w/attachments/a')).toBe(false);
-		expect(isFilePath('/api/v1/libraries/w/sync/bootstrap')).toBe(false);
+		expect(isFilePath('/api/v1/notebooks/w/attachments/a/file')).toBe(true);
+		expect(isFilePath('/api/v1/notebooks/w/file-versions/v/file')).toBe(true);
+		expect(isFilePath('/api/v1/notebooks/w/attachments/a')).toBe(false);
+		expect(isFilePath('/api/v1/notebooks/w/sync/bootstrap')).toBe(false);
 		expect(isFilePath('/api/v1/me/exports/e/file')).toBe(false);
 	});
 });
@@ -28,7 +28,7 @@ describe('overLimit', () => {
 
 describe('letting go of files', () => {
 	afterEach(() => vi.unstubAllGlobals());
-	const at = (path: string) => `http://localhost/api/v1/libraries/${path}/file`;
+	const at = (path: string) => `http://localhost/api/v1/notebooks/${path}/file`;
 	function holding(...paths: string[]) {
 		const held = new Set(paths.map(at));
 		vi.stubGlobal('caches', {
@@ -41,14 +41,14 @@ describe('letting go of files', () => {
 		return held;
 	}
 
-	it("takes a page's own files, and no others", async () => {
+	it("takes a note's own files, and no others", async () => {
 		const held = holding(
 			'w/attachments/a',
 			'w/attachments/b',
 			'w/file-versions/a',
 			'v/attachments/a'
 		);
-		await forgetPageFiles('w', ['a']);
+		await forgetNoteFiles('w', ['a']);
 		expect([...held]).toEqual([
 			at('w/attachments/b'),
 			at('w/file-versions/a'),
@@ -56,7 +56,7 @@ describe('letting go of files', () => {
 		]);
 	});
 
-	it("takes all of a library's", async () => {
+	it("takes all of a notebook's", async () => {
 		const held = holding('w/attachments/a', 'w/file-versions/a', 'v/attachments/a');
 		await forgetFiles('w');
 		expect([...held]).toEqual([at('v/attachments/a')]);

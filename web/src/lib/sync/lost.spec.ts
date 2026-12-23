@@ -68,11 +68,11 @@ describe('words with nowhere to go', () => {
 		expect(atA[0].key).toBe(atB[0].key);
 	});
 
-	it('are what was typed in a page already in the trash', () => {
+	it('are what was typed in a note already in the trash', () => {
 		const [a, b] = pair();
 		line(b, 0).insert(0, 'late ');
 		line(b, 1).insert(0, 'more ');
-		// This one is in a paragraph that was deleted before the page was.
+		// This one is in a paragraph that was deleted before the note was.
 		a.getXmlFragment(FRAGMENT).delete(1, 1);
 		const before = Y.encodeStateAsUpdate(a);
 		expect(wordsAdded(a, news(b, a))).toMatchObject([{ text: 'late \nmore ' }]);

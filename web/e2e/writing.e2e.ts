@@ -1,11 +1,11 @@
-// Writing in a project's book on more than one device: live, offline and
+// Writing in a subnotebook's book on more than one device: live, offline and
 // after, through reloads and closed tabs, with nothing typed lost.
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
-	addProject,
+	addSubnotebook,
 	apiCall,
 	controlled,
-	makeProject,
+	makeSubnotebook,
 	newMember,
 	newPerson,
 	pngBuffer,
@@ -28,12 +28,12 @@ const lines = (page: Page, id: string) =>
 /** Someone with a book of two chapters, each of two scenes, open at the first scene. */
 async function aBook(newContext: () => Promise<BrowserContext>) {
 	const made = await newPerson(newContext, 'Ines');
-	const { page, library } = made;
-	const { id, sections } = await makeProject(page, library.id, { name: 'Low Water' });
+	const { page, notebook } = made;
+	const { id, sections } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' });
 	expect(sections).toEqual([]);
 	const add = async (kind: string, sort_key: string, parent_id?: string, title = '') => {
-		const res = await apiCall(page, 'POST', `/libraries/${library.id}/sections`, {
-			project_id: id,
+		const res = await apiCall(page, 'POST', `/notebooks/${notebook.id}/sections`, {
+			subnotebook_id: id,
 			kind,
 			sort_key,
 			title,
@@ -47,7 +47,7 @@ async function aBook(newContext: () => Promise<BrowserContext>) {
 	const s2 = await add('scene', 'aB', one);
 	const two = await add('chapter', 'aB', undefined, 'The coast');
 	const s3 = await add('scene', 'aA', two);
-	const at = (section = s1) => `/projects/${id}?ws=${library.id}&section=${section}`;
+	const at = (section = s1) => `/subnotebooks/${id}?ws=${notebook.id}&section=${section}`;
 	return { ...made, id, one, two, s1, s2, s3, at };
 }
 /** Clicks in a section's text, or in one of its lines. */
@@ -80,7 +80,7 @@ const inBook = (page: Page, id: string, want: string[]) =>
 test('the first words of a new novel are typed into its first scene', async ({ browser }) => {
 	const { page } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
 	await page.goto('/');
-	await addProject(page, 'Low Water');
+	await addSubnotebook(page, 'Low Water');
 	// The cursor is there without a click.
 	await expect(text(page)).toBeFocused();
 	await page.keyboard.type('Nothing was open yet.');
@@ -277,11 +277,11 @@ for (const finding of [false, true])
 	test(`the open scene goes to the trash from the contents${finding ? ', with Find open' : ''}`, async ({
 		browser
 	}) => {
-		const { page, library, at, s1, s2, s3 } = await aBook(() => browser.newContext(SIGNED_OUT));
+		const { page, notebook, at, s1, s2, s3 } = await aBook(() => browser.newContext(SIGNED_OUT));
 		for (const id of [s1, s2, s3])
 			expect(
 				(
-					await apiCall(page, 'PATCH', `/libraries/${library.id}/sections/${id}`, {
+					await apiCall(page, 'PATCH', `/notebooks/${notebook.id}/sections/${id}`, {
 						body: 'The tide was out.'
 					})
 				).status
@@ -353,7 +353,7 @@ for (const finding of [false, true])
 	});
 
 test('a book opens at the line where the writing was left', async ({ browser }) => {
-	const { page, library, at, s1, s2, s3 } = await aBook(() => browser.newContext(SIGNED_OUT));
+	const { page, notebook, at, s1, s2, s3 } = await aBook(() => browser.newContext(SIGNED_OUT));
 	const long = (n: number) =>
 		Array.from({ length: n }, (_, i) => `Line ${i}: the tide was out, and nobody came.`).join(
 			'\n\n'
@@ -364,7 +364,7 @@ test('a book opens at the line where the writing was left', async ({ browser }) 
 		[s3, 30]
 	] as const)
 		expect(
-			(await apiCall(page, 'PATCH', `/libraries/${library.id}/sections/${id}`, { body: long(n) }))
+			(await apiCall(page, 'PATCH', `/notebooks/${notebook.id}/sections/${id}`, { body: long(n) }))
 				.status
 		).toBe(200);
 	for (const [id, n] of [
@@ -389,14 +389,14 @@ test('a book opens at the line where the writing was left', async ({ browser }) 
 	}
 });
 
-test('Ctrl+Z on the Library page leaves a book that has been written in', async ({ browser }) => {
+test('Ctrl+Z on the Notebook page leaves a book that has been written in', async ({ browser }) => {
 	const { page } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
 	await page.goto('/');
-	await addProject(page, 'Low Water');
+	await addSubnotebook(page, 'Low Water');
 	await expect(text(page)).toBeFocused();
 	await page.keyboard.type('Nothing was open yet.');
 	await synced(page);
-	await page.getByRole('link', { name: 'Library', exact: true }).first().click();
+	await page.getByRole('link', { name: 'Notebook', exact: true }).first().click();
 	const book = page.getByRole('main').getByRole('link', { name: /Low Water/ });
 	await expect(book).toBeVisible();
 	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -464,10 +464,10 @@ test('two devices write in one scene at once, and each sees the other', async ({
 test('two people in one book see each other’s cursors', async ({ browser }) => {
 	const owner = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
 	const mate = await newMember(owner.page, () => browser.newContext(SIGNED_OUT), 'Bo');
-	const { id } = await makeProject(owner.page, mate.library.id, { name: 'Low Water' }, [
+	const { id } = await makeSubnotebook(owner.page, mate.notebook.id, { name: 'Low Water' }, [
 		{ title: 'The gate', body: 'The tide was out.' }
 	]);
-	const address = `/projects/${id}?ws=${mate.library.id}`;
+	const address = `/subnotebooks/${id}?ws=${mate.notebook.id}`;
 	for (const p of [owner.page, mate.page]) {
 		await p.goto(address);
 		await expect(text(p)).toContainText('The tide was out.');
@@ -702,16 +702,18 @@ test('a pasted picture shows, offline too, and reaches the other device', async 
 	await other.close();
 });
 
-test('a section in the trash and an archived project can be read and not written in', async ({
+test('a section in the trash and an archived subnotebook can be read and not written in', async ({
 	browser
 }) => {
-	const { page, library, at, id, s1 } = await aBook(() => browser.newContext(SIGNED_OUT));
+	const { page, notebook, at, id, s1 } = await aBook(() => browser.newContext(SIGNED_OUT));
 	await write(page, at(), s1);
 	await page.keyboard.type('Read me.');
 	await synced(page);
 	const api = (path: string, body: unknown) =>
-		apiCall(page, 'PATCH', `/libraries/${library.id}/${path}`, body);
-	expect((await api(`projects/${id}`, { archived_at: new Date().toISOString() })).status).toBe(200);
+		apiCall(page, 'PATCH', `/notebooks/${notebook.id}/${path}`, body);
+	expect((await api(`subnotebooks/${id}`, { archived_at: new Date().toISOString() })).status).toBe(
+		200
+	);
 	await expect(text(page)).toHaveAttribute('contenteditable', 'false');
 	await expect(part(page, s1)).toHaveText('Read me.');
 	// Its title and synopsis too.
@@ -719,12 +721,12 @@ test('a section in the trash and an archived project can be read and not written
 	const details = page.getByRole('complementary', { name: 'Details' });
 	const fields = [details.getByLabel('Title'), details.getByLabel('Synopsis')];
 	for (const f of fields) await expect(f).not.toBeEditable();
-	expect((await api(`projects/${id}`, { archived_at: null })).status).toBe(200);
+	expect((await api(`subnotebooks/${id}`, { archived_at: null })).status).toBe(200);
 	for (const f of fields) await expect(f).toBeEditable();
 	await expect(text(page)).toHaveAttribute('contenteditable', 'true');
 
 	expect(
-		(await apiCall(page, 'DELETE', `/libraries/${library.id}/sections/${s1}`)).status
+		(await apiCall(page, 'DELETE', `/notebooks/${notebook.id}/sections/${s1}`)).status
 	).toBeLessThan(300);
 	await page.goto(at());
 	await expect(page.getByText('This section is in the trash.')).toBeVisible();

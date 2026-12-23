@@ -1,4 +1,4 @@
-// The sync engine: keeps every library's replica in IndexedDB, sends
+// The sync engine: keeps every notebook's replica in IndexedDB, sends
 // local edits from the outbox, pulls changes when the server pokes, and
 // carries on offline.
 import { uuid } from '../uuid';
@@ -11,19 +11,19 @@ import { saveTyping } from './openTexts';
 import { SYNC_SCHEMA, type Entity, type Values } from './entities';
 import { Clock } from './hlc';
 import { onePush, PUSH_BATCH, upgrade } from './outbox';
-import { forgetFiles, forgetPageFiles } from '../fileCache';
+import { forgetFiles, forgetNoteFiles } from '../fileCache';
 import { markSynced } from '../perf';
 import { toasts } from '../toasts.svelte';
 import { Replica, rowKey, type Op, type OpResult, type Row } from './replica.svelte';
 import { isAbout, writtenSince, type Step } from './steps';
 import { resetDoc } from './docResets.svelte';
 import { docKey } from './liveBody';
-import { keep, keepNewer, NO_REASON, pageOf, typingIn, type Refused } from '../recovered/keep';
+import { keep, keepNewer, NO_REASON, noteOf, typingIn, type Refused } from '../recovered/keep';
 import { shownName } from '../noteName';
-import type { ProjectRole } from '../roles';
+import type { SubnotebookRole } from '../roles';
 
 const DEVICE_KEY = 'preston.device';
-/** Why what was written on a page that has gone is in Recovered text. */
+/** Why what was written on a note that has gone is in Recovered text. */
 const MOVED_AWAY = 'This note was moved to a place you can’t see, or deleted for good.';
 
 type SyncChange = components['schemas']['SyncChange'];
@@ -54,8 +54,8 @@ const unreadable = (err: unknown) =>
 	err instanceof ApiError &&
 	(err.status === 413 || ((err.status === 400 || err.status === 422) && !/^http_/.test(err.code)));
 
-/** Something that stands in the way of one library's edits, and perhaps not another's. */
-const oneLibrary = (err: unknown) =>
+/** Something that stands in the way of one notebook's edits, and perhaps not another's. */
+const oneNotebook = (err: unknown) =>
 	err instanceof ApiError &&
 	(unreadable(err) || ![0, 401, 409, 426, 429, 503].includes(err.status));
 
@@ -112,27 +112,27 @@ class SyncEngine {
 		return this.#running;
 	}
 	#seq = new Map<string, number>();
-	// The libraries with a copy from the server (see hasCopy), apart from
+	// The notebooks with a copy from the server (see hasCopy), apart from
 	// #seq so that what waits for a copy hears when one arrives, and not
 	// at every pull.
 	#copies = new SvelteSet<string>();
-	// The sync epoch each library's copy came with (see pull).
+	// The sync epoch each notebook's copy came with (see pull).
 	#epoch = new Map<string, string>();
-	// The role this person was given in each project they were given one in. It
-	// comes with a library's copy, which is made again when any of it changes.
-	#projects = new SvelteMap<string, Record<string, ProjectRole>>();
-	/** What they were given in a project themselves; projectRole.ts says what they are there. */
-	givenIn(ws: string, projectId: string): ProjectRole | undefined {
-		return this.#projects.get(ws)?.[projectId];
+	// The role this person was given in each subnotebook they were given one in. It
+	// comes with a notebook's copy, which is made again when any of it changes.
+	#subnotebooks = new SvelteMap<string, Record<string, SubnotebookRole>>();
+	/** What they were given in a subnotebook themselves; subnotebookRole.ts says what they are there. */
+	givenIn(ws: string, subnotebookId: string): SubnotebookRole | undefined {
+		return this.#subnotebooks.get(ws)?.[subnotebookId];
 	}
 	#onlineListener = () => this.#reconnect(0);
 
-	/** Loads and syncs the given libraries, and stays connected. */
-	async start(libraryIds: string[]) {
+	/** Loads and syncs the given notebooks, and stays connected. */
+	async start(notebookIds: string[]) {
 		this.#running = true;
 		window.addEventListener('online', this.#onlineListener);
 		await this.#recover().catch((err) => console.warn('Preston: kept edits not recovered:', err));
-		await this.setLibraries(libraryIds);
+		await this.setNotebooks(notebookIds);
 		this.pending = await local.outbox.count();
 		this.#connect();
 		void this.flush();
@@ -151,17 +151,17 @@ class SyncEngine {
 		this.#seq.clear();
 		this.#copies.clear();
 		this.#epoch.clear();
-		this.#projects.clear();
+		this.#subnotebooks.clear();
 		this.#forgetSteps(() => true);
 		this.pending = 0;
 	}
 
 	/**
-	 * Makes the replicas match the user's libraries: loads new ones, drops
+	 * Makes the replicas match the user's notebooks: loads new ones, drops
 	 * (and deletes locally) ones they no longer belong to, including any this
 	 * device still holds from before they were removed while it was closed.
 	 */
-	async setLibraries(ids: string[]) {
+	async setNotebooks(ids: string[]) {
 		// What was typed a moment ago in one they are no longer in is kept with the rest.
 		if ([...this.replicas.keys()].some((ws) => !ids.includes(ws))) saveTyping(true);
 		// Edits on their way into IndexedDB are in it first.
@@ -182,7 +182,7 @@ class SyncEngine {
 				this.#seq.delete(ws);
 				this.#copies.delete(ws);
 				this.#epoch.delete(ws);
-				this.#projects.delete(ws);
+				this.#subnotebooks.delete(ws);
 				this.#forgetSteps((s) => s.ws === ws);
 				const { meta, rows, outbox, written, pictures } = local;
 				const tables = [rows, outbox, written, pictures];
@@ -201,7 +201,7 @@ class SyncEngine {
 	}
 
 	/**
-	 * Whether this device holds a copy of the library from the server:
+	 * Whether this device holds a copy of the notebook from the server:
 	 * one kept from an earlier visit, or a first sync done. A replica is
 	 * empty until then.
 	 */
@@ -209,12 +209,12 @@ class SyncEngine {
 		return this.#copies.has(ws) || this.#samples.has(ws);
 	}
 
-	// Sample libraries, for the style guide: held in memory only, so the
+	// Sample notebooks, for the style guide: held in memory only, so the
 	// components that show them work as usual while nothing done to them is
 	// saved on the device or sent.
 	#samples = new Set<string>();
 
-	/** Makes a sample library from rows; see #samples. */
+	/** Makes a sample notebook from rows; see #samples. */
 	sample(ws: string, rows: Row[]): Replica {
 		const replica = new Replica(ws, this.#clock);
 		replica.replaceAll(rows);
@@ -237,7 +237,7 @@ class SyncEngine {
 		if (meta) {
 			this.#seq.set(ws, meta.seq);
 			this.#copies.add(ws);
-			if (meta.projects) this.#projects.set(ws, meta.projects);
+			if (meta.subnotebooks) this.#subnotebooks.set(ws, meta.subnotebooks);
 			if (meta.epoch) this.#epoch.set(ws, meta.epoch);
 			void this.pull(ws);
 		} else {
@@ -342,7 +342,7 @@ class SyncEngine {
 		if (!steps.length) return false;
 		this.#undo = this.#undo.filter((s) => s.group !== group);
 		this.canUndo = this.#undo.length > 0;
-		// Deleted at one time, so the trash brings back a page with those under it.
+		// Deleted at one time, so the trash brings back a note with those under it.
 		const deleted = { deleted_at: new Date().toISOString() };
 		for (const ws of new Set(steps.map((s) => s.ws)))
 			await this.together(
@@ -364,7 +364,7 @@ class SyncEngine {
 
 	/**
 	 * Runs edits that belong together and saves them in one write, so this
-	 * device keeps all of them or none: a page moved takes those under it along.
+	 * device keeps all of them or none: a note moved takes those under it along.
 	 * The change is not async:
 	 * only what it does before it returns is in the write. Each edit shows as
 	 * it is made, and one undo reverses them all, unless undoable is false.
@@ -443,11 +443,11 @@ class SyncEngine {
 			const replica = this.replicas.get(ws);
 			if (!replica) throw new Error('This notebook has not loaded yet.');
 			// Fields that depend on other rows, like a sort key after the last
-			// page, are worked out from the replica, which holds every earlier edit.
+			// note, are worked out from the replica, which holds every earlier edit.
 			const values = typeof fields === 'function' ? fields(replica) : fields;
 			const old = replica.get(entity, id);
 			staged = replica.prepare(entity, id, values);
-			if (replica.gone.size && replica.gone.has(pageOf(staged.op, replica) ?? ''))
+			if (replica.gone.size && replica.gone.has(noteOf(staged.op, replica) ?? ''))
 				return this.#tooLate(ws, staged.op, replica);
 			if (opts.restore) staged.op.restore = true;
 			const together = this.#gathering?.ws === ws ? this.#gathering : null;
@@ -513,8 +513,8 @@ class SyncEngine {
 
 	/**
 	 * Saves many new rows at once, in one transaction on this device, in
-	 * the order given (a project before its pages): what an import makes. They are not undone one by one; the caller undoes them as a
-	 * whole (deleting the project made).
+	 * the order given (a subnotebook before its notes): what an import makes. They are not undone one by one; the caller undoes them as a
+	 * whole (deleting the subnotebook made).
 	 */
 	insert(ws: string, rows: { entity: Entity; id: string; values: Values }[]): Promise<void> {
 		let prepared: { op: Op; row: Row }[];
@@ -592,7 +592,7 @@ class SyncEngine {
 		await this.#edits;
 		const run = async () => {
 			let most = PUSH_BATCH;
-			// Libraries whose edits are not taken now: the others' still go.
+			// Notebooks whose edits are not taken now: the others' still go.
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this run
 			const stuck = new Map<string, unknown>();
 			for (;;) {
@@ -609,7 +609,7 @@ class SyncEngine {
 					if (unreadable(err) && batch.length > 1) most = batch.length >> 1;
 					else if (unreadable(err) && (await this.#takesAny(ws)))
 						await this.#refusedAlone(ws, batch[0], (err as ApiError).message);
-					else if (oneLibrary(err)) stuck.set(ws, err);
+					else if (oneNotebook(err)) stuck.set(ws, err);
 					else throw err;
 				}
 			}
@@ -632,13 +632,13 @@ class SyncEngine {
 		}
 	}
 
-	/** Whether the server takes edits for a library at all, asked with none. */
+	/** Whether the server takes edits for a notebook at all, asked with none. */
 	async #takesAny(ws: string): Promise<boolean> {
 		try {
 			await this.#send(ws, []);
 			return true;
 		} catch (err) {
-			if (oneLibrary(err)) return false;
+			if (oneNotebook(err)) return false;
 			throw err;
 		}
 	}
@@ -656,8 +656,8 @@ class SyncEngine {
 
 	#send(ws: string, ops: Op[]) {
 		return call(
-			api.POST('/libraries/{libraryId}/sync/push', {
-				params: { path: { libraryId: ws } },
+			api.POST('/notebooks/{notebookId}/sync/push', {
+				params: { path: { notebookId: ws } },
 				body: { schema: SYNC_SCHEMA, ...(this.user ? { user: this.user } : {}), ops }
 			})
 		);
@@ -692,7 +692,7 @@ class SyncEngine {
 	async #answered(ws: string, batch: Pending[], sent: Op[], results: OpResult[]) {
 		const replica = this.replicas.get(ws);
 		const refused: Refused[] = [];
-		// Pages where typing was refused.
+		// Notes where typing was refused.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
 		const docs = new Set<string>();
 		// Those that are not there for this person: deleted for good, or out of their sight.
@@ -704,14 +704,14 @@ class SyncEngine {
 			if (result.status !== 'rejected' || result.code === 'placed_elsewhere') continue;
 			refused.push({ op, why: result.message ?? '' });
 			if (result.code === 'not_allowed' && !result.row) lacking.add(op);
-			const page = typingIn(op, replica);
-			if (page) docs.add(docKey(page));
+			const note = typingIn(op, replica);
+			if (note) docs.add(docKey(note));
 		}
 		// What was written in them is kept before anything is taken back. If it
 		// can't be, this throws, and the edits stay in the outbox.
 		const kept = refused.length ? await keep(this.user ?? '', ws, refused, replica) : 0;
-		// A page that is not there goes whole, as when a pull says so (#take).
-		const away = [...lacking].flatMap((op) => (op.entity === 'page' ? [op.id] : []));
+		// A note that is not there goes whole, as when a pull says so (#take).
+		const away = [...lacking].flatMap((op) => (op.entity === 'note' ? [op.id] : []));
 		const rest = replica
 			? await this.#keepFrom(ws, new Set(away), replica)
 			: { edits: [], words: 0 };
@@ -737,14 +737,14 @@ class SyncEngine {
 			await local.outbox.bulkDelete(batch.map((p) => p.n!));
 		});
 		if (!refused.length) return;
-		if (away.length) void this.#forgetPages(ws, away, left);
+		if (away.length) void this.#forgetNotes(ws, away, left);
 		// The device's copy of these holds the refused typing already, and
 		// everything typed after it would build on it and be refused too: their
 		// editors build them again from their rows.
 		for (const key of docs) resetDoc(key);
 		// The edit showed at once and has just been taken back: say so.
-		// Of a page that has gone meanwhile it has been said, and its words are kept.
-		if (!kept && replica && refused.every((r) => replica.gone.has(pageOf(r.op, replica) ?? '')))
+		// Of a note that has gone meanwhile it has been said, and its words are kept.
+		if (!kept && replica && refused.every((r) => replica.gone.has(noteOf(r.op, replica) ?? '')))
 			return;
 		const what = refused.length === 1 ? 'A change' : `${refused.length} changes`;
 		this.#say(`${what} could not be saved. ${refused[0].why || NO_REASON}`, kept);
@@ -762,8 +762,8 @@ class SyncEngine {
 	}
 
 	/**
-	 * Keeps what was written in a library this person is no longer in and was
-	 * never sent: it goes from the device with the library.
+	 * Keeps what was written in a notebook this person is no longer in and was
+	 * never sent: it goes from the device with the notebook.
 	 */
 	async keepUnsent(ws: string, edits: Pending[], replica?: Replica) {
 		const refused = edits.map((p) => ({
@@ -774,8 +774,8 @@ class SyncEngine {
 		if (kept) this.#say('Some changes were not sent before you left a notebook.', kept);
 	}
 
-	// One pull or first copy of a library at a time: an older answer taken in
-	// after a newer one could put back a page that has gone.
+	// One pull or first copy of a notebook at a time: an older answer taken in
+	// after a newer one could put back a note that has gone.
 	#turns = new Map<string, { again: boolean; done: Promise<void> }>();
 
 	#inTurn(ws: string, first: () => Promise<void>): Promise<void> {
@@ -813,17 +813,17 @@ class SyncEngine {
 				// The epoch changes when the server is restored from a backup;
 				// a copy from before then starts again.
 				const epoch = this.#epoch.get(ws);
-				const page = await call(
-					api.GET('/libraries/{libraryId}/sync/changes', {
-						params: { path: { libraryId: ws }, query: { after, epoch, schema: SYNC_SCHEMA } }
+				const note = await call(
+					api.GET('/notebooks/{notebookId}/sync/changes', {
+						params: { path: { notebookId: ws }, query: { after, epoch, schema: SYNC_SCHEMA } }
 					})
 				);
 				if (this.replicas.get(ws) !== replica) return;
-				const away = page.changes.filter((c) => c.gone && c.entity === 'page').map((c) => c.id);
-				const take = () => this.#take(ws, replica, page, epoch, away);
+				const away = note.changes.filter((c) => c.gone && c.entity === 'note').map((c) => c.id);
+				const take = () => this.#take(ws, replica, note, epoch, away);
 				await (away.length ? this.#alone(take) : take());
-				this.#seq.set(ws, page.seq);
-				if (!page.more) break;
+				this.#seq.set(ws, note.seq);
+				if (!note.more) break;
 			}
 			this.#online = true;
 		} catch (err) {
@@ -841,7 +841,7 @@ class SyncEngine {
 	async #take(
 		ws: string,
 		replica: Replica,
-		page: { seq: number; changes: SyncChange[] },
+		note: { seq: number; changes: SyncChange[] },
 		epoch: string | undefined,
 		away: string[]
 	) {
@@ -852,9 +852,9 @@ class SyncEngine {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this answer
 		const out = new Map<string, [string, Entity, string]>();
 		const left: Row[] = [];
-		for (const c of page.changes) {
+		for (const c of note.changes) {
 			if (c.gone) {
-				if (c.entity !== 'page') continue;
+				if (c.entity !== 'note') continue;
 				const rows = this.#letGo(ws, c.id, replica);
 				left.push(...rows);
 				for (const r of rows) {
@@ -867,7 +867,7 @@ class SyncEngine {
 			if (!row) continue;
 			const key = rowKey(c.entity, c.id);
 			// A document's rows the server merged into one are no use kept.
-			if (c.entity === 'page_update' && row.values.deleted_at != null) {
+			if (c.entity === 'note_update' && row.values.deleted_at != null) {
 				replica.forget(c.entity, c.id);
 				changed.delete(key);
 				out.set(key, [ws, c.entity, c.id]);
@@ -883,29 +883,29 @@ class SyncEngine {
 			if (kept.edits.length) await local.outbox.bulkDelete(kept.edits);
 			await local.meta.put({
 				ws,
-				seq: page.seq,
+				seq: note.seq,
 				epoch,
-				projects: $state.snapshot(this.#projects.get(ws))
+				subnotebooks: $state.snapshot(this.#subnotebooks.get(ws))
 			});
 		});
 		if (away.length) {
 			this.pending = await local.outbox.count();
-			void this.#forgetPages(ws, away, left);
+			void this.#forgetNotes(ws, away, left);
 		}
 	}
 
 	/**
-	 * Keeps what was written on pages that are going and was never sent, with
+	 * Keeps what was written on notes that are going and was never sent, with
 	 * what was typed there a moment ago: it goes to Recovered text. Says which
 	 * edits those are, to be taken out of the outbox, and how many things had
-	 * words. The caller lets the pages go in the same turn as this resolves.
+	 * words. The caller lets the notes go in the same turn as this resolves.
 	 */
 	async #keepFrom(
 		ws: string,
-		pages: ReadonlySet<string>,
+		notes: ReadonlySet<string>,
 		replica: Replica
 	): Promise<{ edits: number[]; words: number }> {
-		if (!pages.size) return { edits: [], words: 0 };
+		if (!notes.size) return { edits: [], words: 0 };
 		let words = 0;
 		for (let round = 1; ; round++) {
 			// Open editors, and fields being written in.
@@ -913,7 +913,7 @@ class SyncEngine {
 			const saved = this.#edits;
 			await saved;
 			const edits = (await local.outbox.where('ws').equals(ws).sortBy('n')).filter((p) =>
-				pages.has(pageOf(p.op, replica) ?? '')
+				notes.has(noteOf(p.op, replica) ?? '')
 			);
 			words += await keep(
 				this.user ?? '',
@@ -929,68 +929,68 @@ class SyncEngine {
 		}
 	}
 
-	/** Takes a page away, with all on it and what undo knew of it. */
-	#letGo(ws: string, pageId: string, replica: Replica): Row[] {
-		const rows = replica.takeAway(pageId);
+	/** Takes a note away, with all on it and what undo knew of it. */
+	#letGo(ws: string, noteId: string, replica: Replica): Row[] {
+		const rows = replica.takeAway(noteId);
 		if (!rows.length) return rows;
-		this.#forgetSteps((s) => s.ws === ws && isAbout(s, pageId));
+		this.#forgetSteps((s) => s.ws === ws && isAbout(s, noteId));
 		// An editor still open on it sends nothing more.
-		resetDoc(docKey(pageId));
+		resetDoc(docKey(noteId));
 		return rows;
 	}
 
-	/** Says that pages have gone: whoever shows one closes it. */
+	/** Says that notes have gone: whoever shows one closes it. */
 	#closed(ws: string, left: Row[], words: number, said = words > 0) {
-		const pages = left
-			.filter((r) => r.entity === 'page')
+		const notes = left
+			.filter((r) => r.entity === 'note')
 			.map((r) => ({
 				id: r.id,
-				projectId: typeof r.values.project_id === 'string' ? r.values.project_id : null,
+				subnotebookId: typeof r.values.subnotebook_id === 'string' ? r.values.subnotebook_id : null,
 				name: shownName({ title: String(r.values.title ?? ''), body: String(r.values.body ?? '') })
 			}));
-		if (!pages.length) return;
-		this.onPagesGone(ws, pages, said || words > 0);
+		if (!notes.length) return;
+		this.onNotesGone(ws, notes, said || words > 0);
 		if (words) this.#say(MOVED_AWAY, words);
 	}
 
-	/** Forgets the rest of what this device holds of pages that have gone. */
-	async #forgetPages(ws: string, pages: string[], rows: Row[]) {
+	/** Forgets the rest of what this device holds of notes that have gone. */
+	async #forgetNotes(ws: string, notes: string[], rows: Row[]) {
 		try {
-			await local.written.bulkDelete(pages.map((id) => [ws, id] as [string, string]));
+			await local.written.bulkDelete(notes.map((id) => [ws, id] as [string, string]));
 			await local.pictures
 				.where('ws')
 				.equals(ws)
-				.filter((p) => pages.includes(p.page ?? ''))
+				.filter((p) => notes.includes(p.note ?? ''))
 				.delete();
-			await forgetPageFiles(
+			await forgetNoteFiles(
 				ws,
-				rows.filter((r) => r.entity === 'page_attachment').map((r) => r.id)
+				rows.filter((r) => r.entity === 'note_attachment').map((r) => r.id)
 			);
 		} catch (err) {
 			console.warn('Preston: something of a note that has gone stays on this device:', err);
 		}
 	}
 
-	/** An edit made to a page that has just gone, as by a field left when it closed. */
+	/** An edit made to a note that has just gone, as by a field left when it closed. */
 	async #tooLate(ws: string, op: Op, replica: Replica): Promise<void> {
 		const kept = await keep(this.user ?? '', ws, [{ op, why: MOVED_AWAY }], replica);
 		if (kept) this.#say(MOVED_AWAY, kept);
 	}
 
 	/**
-	 * Called when pages were moved where this person can't see them, or deleted
+	 * Called when notes were moved where this person can't see them, or deleted
 	 * for good, and have left this device. `said` when a message has gone out
 	 * already, about words of theirs that were kept.
 	 */
-	onPagesGone: (
+	onNotesGone: (
 		ws: string,
-		pages: { id: string; projectId: string | null; name: string }[],
+		notes: { id: string; subnotebookId: string | null; name: string }[],
 		said: boolean
 	) => void = () => {};
 
 	/**
 	 * Replaces the replica with the server's copy, then replays this
-	 * device's unsent edits on top so none are lost. Pages this device had and
+	 * device's unsent edits on top so none are lost. Notes this device had and
 	 * the copy lacks go as they do when a pull says so.
 	 */
 	async #bootstrap(ws: string) {
@@ -998,24 +998,24 @@ class SyncEngine {
 		if (!replica) return;
 		this.#busy++;
 		try {
-			// The pages the server has given this device, or taken from it. One made here
+			// The notes the server has given this device, or taken from it. One made here
 			// and sent while the copy is read may not be in the copy, and has not gone.
 			await this.#edits;
 			const made = new Set(
 				(await local.outbox.where('ws').equals(ws).toArray())
-					.filter(({ op }) => op.entity === 'page' && 'created_by' in op.fields)
+					.filter(({ op }) => op.entity === 'note' && 'created_by' in op.fields)
 					.map(({ op }) => op.id)
 			);
 			const held = [...replica.rows.values()]
-				.filter((r) => r.entity === 'page' && !made.has(r.id))
+				.filter((r) => r.entity === 'note' && !made.has(r.id))
 				.map((r) => r.id);
 			const snap = await call(
-				api.GET('/libraries/{libraryId}/sync/bootstrap', {
-					params: { path: { libraryId: ws }, query: { schema: SYNC_SCHEMA } }
+				api.GET('/notebooks/{notebookId}/sync/bootstrap', {
+					params: { path: { notebookId: ws }, query: { schema: SYNC_SCHEMA } }
 				})
 			);
 			await this.#alone(async () => {
-				const there = new Set(snap.rows.filter((r) => r.entity === 'page').map((r) => r.id));
+				const there = new Set(snap.rows.filter((r) => r.entity === 'note').map((r) => r.id));
 				const away = held.filter((id) => !there.has(id));
 				// A server put back from a backup may be older than this device.
 				const restored = !!replica.epoch && replica.epoch !== snap.epoch;
@@ -1060,15 +1060,15 @@ class SyncEngine {
 						ws,
 						seq: snap.seq,
 						epoch: snap.epoch,
-						projects: snap.projects ?? {}
+						subnotebooks: snap.subnotebooks ?? {}
 					});
 				});
-				if (away.length) void this.#forgetPages(ws, away, left);
+				if (away.length) void this.#forgetNotes(ws, away, left);
 			});
 			this.#seq.set(ws, snap.seq);
 			this.#copies.add(ws);
 			this.#epoch.set(ws, snap.epoch);
-			this.#projects.set(ws, snap.projects ?? {});
+			this.#subnotebooks.set(ws, snap.subnotebooks ?? {});
 			this.#online = true;
 			markSynced(ws, snap.rows.length);
 		} finally {
@@ -1166,7 +1166,7 @@ class SyncEngine {
 		socket.onmessage = (e) => {
 			const msg = JSON.parse(e.data) as {
 				type: string;
-				library?: string;
+				notebook?: string;
 				seq?: number;
 				id?: string;
 				doc?: string;
@@ -1174,16 +1174,16 @@ class SyncEngine {
 			};
 			if (
 				msg.type === 'poke' &&
-				msg.library &&
-				(msg.seq ?? 0) > (this.#seq.get(msg.library) ?? 0)
+				msg.notebook &&
+				(msg.seq ?? 0) > (this.#seq.get(msg.notebook) ?? 0)
 			) {
-				void this.pull(msg.library);
-			} else if (msg.type === 'reset' && msg.library && this.replicas.has(msg.library)) {
+				void this.pull(msg.notebook);
+			} else if (msg.type === 'reset' && msg.notebook && this.replicas.has(msg.notebook)) {
 				// What this user may see there changed: the pull answers 410
-				// and the library loads afresh, rows given and taken alike.
-				void this.pull(msg.library);
-			} else if (msg.type === 'libraries') {
-				this.onLibrariesChanged();
+				// and the notebook loads afresh, rows given and taken alike.
+				void this.pull(msg.notebook);
+			} else if (msg.type === 'notebooks') {
+				this.onNotebooksChanged();
 			} else if (msg.type === 'notify') {
 				this.onNotify();
 			} else if (msg.type === 'settings') {
@@ -1193,7 +1193,7 @@ class SyncEngine {
 			} else if (msg.type === 'people') {
 				this.onPeopleChanged();
 			} else if (msg.type === 'presence' && typeof msg.update === 'string') {
-				this.#presence.get(`${msg.library}/${msg.doc}`)?.heard(msg.update);
+				this.#presence.get(`${msg.notebook}/${msg.doc}`)?.heard(msg.update);
 			}
 		};
 		socket.onclose = () => {
@@ -1211,7 +1211,7 @@ class SyncEngine {
 
 	// Presence: devices say over the socket who
 	// has a live document open and where their cursor is. One listener per
-	// open document, by library/doc.
+	// open document, by notebook/doc.
 	#presence = new Map<string, { heard: (update: string) => void; rejoin: () => void }>();
 
 	/**
@@ -1233,17 +1233,17 @@ class SyncEngine {
 			if (this.#socket?.readyState === WebSocket.OPEN) this.#socket.send(JSON.stringify(m));
 		};
 		return {
-			say: (update) => send({ type: 'presence', library: ws, doc, update }),
+			say: (update) => send({ type: 'presence', notebook: ws, doc, update }),
 			leave: () => {
 				if (this.#presence.get(key) !== entry) return;
 				this.#presence.delete(key);
-				send({ type: 'leave', library: ws, doc });
+				send({ type: 'leave', notebook: ws, doc });
 			}
 		};
 	}
 
 	/** Called when the user's memberships changed on the server. */
-	onLibrariesChanged: () => void = () => {};
+	onNotebooksChanged: () => void = () => {};
 
 	/**
 	 * Called when the user's notifications changed (a new one, or one read
@@ -1264,7 +1264,7 @@ class SyncEngine {
 	onThemes: (id: string | null) => void = () => {};
 
 	/**
-	 * Called when someone the user shares a library with changed their
+	 * Called when someone the user shares a notebook with changed their
 	 * name or picture, and on every reconnect in case that was missed.
 	 */
 	onPeopleChanged: () => void = () => {};

@@ -62,7 +62,7 @@ class Uploads {
 		return this.jobs.filter((j) => j.state === 'waiting' || j.state === 'sending').length;
 	}
 
-	/** Puts files on the queue for a place in a library's Files, and starts them. */
+	/** Puts files on the queue for a place in a notebook's Files, and starts them. */
 	add(ws: string, place: FilesPlace, picked: Picked[]) {
 		if (!picked.length) return;
 		if (!this.pending) this.#always = null;
@@ -91,7 +91,7 @@ class Uploads {
 		this.jobs.push({
 			id: next++,
 			ws,
-			place: { projectId: of.projectId, folderId: of.folderId },
+			place: { subnotebookId: of.subnotebookId, folderId: of.folderId },
 			file,
 			dirs: [],
 			name: of.name,
@@ -162,11 +162,13 @@ class Uploads {
 		if (!replica) return undefined;
 		let folder = job.place.folderId;
 		for (const dir of job.dirs) {
-			const found = replica.folders(job.place.projectId, folder).find((f) => sameName(f.name, dir));
+			const found = replica
+				.folders(job.place.subnotebookId, folder)
+				.find((f) => sameName(f.name, dir));
 			if (!found) return undefined;
 			folder = found.id;
 		}
-		return replica.files(job.place.projectId, folder).find((f) => sameName(f.name, name));
+		return replica.files(job.place.subnotebookId, folder).find((f) => sameName(f.name, name));
 	}
 
 	/** The names in the folder a job's file goes to, for keeping both. */
@@ -175,7 +177,9 @@ class Uploads {
 		if (!replica) return [];
 		let folder = job.place.folderId;
 		for (const dir of job.dirs) {
-			const found = replica.folders(job.place.projectId, folder).find((f) => sameName(f.name, dir));
+			const found = replica
+				.folders(job.place.subnotebookId, folder)
+				.find((f) => sameName(f.name, dir));
 			if (!found) return [];
 			folder = found.id;
 		}
@@ -183,7 +187,7 @@ class Uploads {
 		const going = this.jobs
 			.filter((j) => j !== job && j.dirs.join('/') === job.dirs.join('/') && j.state !== 'skipped')
 			.map((j) => j.name);
-		return [...replica.files(job.place.projectId, folder).map((f) => f.name), ...going];
+		return [...replica.files(job.place.subnotebookId, folder).map((f) => f.name), ...going];
 	}
 
 	async #ask(job: UploadJob, existing: StoredFile): Promise<Answer | 'cancel'> {

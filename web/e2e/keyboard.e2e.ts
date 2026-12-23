@@ -3,7 +3,15 @@
 // innermost thing. The contents' own keys are in contents.e2e.ts. Desktop
 // only; phones have their own focus test in phone.e2e.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { apiCall, make, makeProject, newPerson, OWNER, showDetails, SIGNED_OUT } from './helpers';
+import {
+	apiCall,
+	make,
+	makeSubnotebook,
+	newPerson,
+	OWNER,
+	showDetails,
+	SIGNED_OUT
+} from './helpers';
 
 test.use({ storageState: OWNER });
 test.beforeEach(({ context }) => showDetails(context));
@@ -13,19 +21,19 @@ const announcer = (page: Page) => page.locator('#announcer');
 const section = (page: Page, name: string) =>
 	page.getByRole('treeitem', { name: new RegExp(`^${name}, `) });
 
-/** A library with a series, two books and an essay; its first book has two scenes. */
+/** A notebook with a series, two books and an essay; its first book has two scenes. */
 async function seed(page: Page) {
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Keys ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Keys ${Date.now()}` }))
 		.body.id;
 	const series = await make(page, ws, 'series', { name: 'Tideland' });
-	const { id } = await makeProject(page, ws, { name: 'Low Water', series_id: series }, [
+	const { id } = await makeSubnotebook(page, ws, { name: 'Low Water', series_id: series }, [
 		{ title: 'The harbor' },
 		{ title: 'The boat' }
 	]);
-	await makeProject(page, ws, { name: 'Windfall', sort_key: 'a1' });
-	await makeProject(page, ws, { name: 'On Fences', type: 'essay', sort_key: 'a2' });
-	return { ws, series, project: id };
+	await makeSubnotebook(page, ws, { name: 'Windfall', sort_key: 'a1' });
+	await makeSubnotebook(page, ws, { name: 'On Fences', type: 'essay', sort_key: 'a2' });
+	return { ws, series, subnotebook: id };
 }
 
 /**
@@ -87,28 +95,28 @@ async function settled(page: Page) {
 	);
 }
 
-test('the skip link goes past the sidebar to the page', async ({ page }) => {
+test('the skip link goes past the sidebar to the note', async ({ page }) => {
 	const { ws } = await seed(page);
 	await page.goto(`/?ws=${ws}`);
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await page.keyboard.press('Tab');
 	const skip = page.getByRole('link', { name: 'Skip to content' });
 	await expect(skip).toBeFocused();
 	await expect(skip).toBeInViewport();
 	await page.keyboard.press('Enter');
 	await expect(page.locator('#main')).toBeFocused();
-	// The page's first stop: its header's controls.
+	// The note's first stop: its header's controls.
 	await page.keyboard.press('Tab');
 	await expect(page.getByRole('button', { name: 'Covers', exact: true })).toBeFocused();
 });
 
 test('every stop on the main screens shows where focus is', async ({ page }) => {
 	test.slow();
-	const { ws, series, project } = await seed(page);
+	const { ws, series, subnotebook } = await seed(page);
 	await page.goto(`/?ws=${ws}`);
 	for (const path of [
 		'/',
-		`/projects/${project}`,
+		`/subnotebooks/${subnotebook}`,
 		`/series/${series}`,
 		'/archive',
 		'/trash',
@@ -131,8 +139,8 @@ test('every stop on the main screens shows where focus is', async ({ page }) => 
 });
 
 test('the contents are one tab stop, which remembers its row', async ({ page }) => {
-	const { ws, project } = await seed(page);
-	await page.goto(`/projects/${project}?ws=${ws}`);
+	const { ws, subnotebook } = await seed(page);
+	await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
 	const add = page.getByRole('button', { name: 'Add to the contents' });
 	await add.focus();
 	await page.keyboard.press('Tab');
@@ -155,8 +163,8 @@ test('the contents are one tab stop, which remembers its row', async ({ page }) 
 test('a dialog holds focus, gives it back, and Escape closes only the innermost thing', async ({
 	page
 }) => {
-	const { ws, project } = await seed(page);
-	await page.goto(`/projects/${project}?ws=${ws}`);
+	const { ws, subnotebook } = await seed(page);
+	await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
 	const title = page.getByLabel('Title', { exact: true });
 	await title.focus();
 	await page.keyboard.press('Control+k');
@@ -174,11 +182,11 @@ test('a dialog holds focus, gives it back, and Escape closes only the innermost 
 
 	const opener = page
 		.getByRole('navigation', { name: 'Main' })
-		.getByRole('region', { name: 'Writing projects' })
-		.getByRole('button', { name: 'New writing project' });
+		.getByRole('region', { name: 'Writing subnotebooks' })
+		.getByRole('button', { name: 'New writing subnotebook' });
 	await opener.focus();
 	await page.keyboard.press('Enter');
-	const dialog = page.getByRole('dialog', { name: 'New writing project' });
+	const dialog = page.getByRole('dialog', { name: 'New writing subnotebook' });
 	await expect(dialog.getByLabel('Title')).toBeFocused();
 	for (let i = 0; i < 25; i++) {
 		await page.keyboard.press('Tab');
@@ -192,12 +200,12 @@ test('a dialog holds focus, gives it back, and Escape closes only the innermost 
 	await expect(opener).toBeFocused();
 });
 
-test('a project made with only the keyboard', async ({ page }) => {
+test('a subnotebook made with only the keyboard', async ({ page }) => {
 	const { ws } = await seed(page);
 	await page.goto(`/?ws=${ws}`);
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await page.keyboard.press('n');
-	const dialog = page.getByRole('dialog', { name: 'New writing project' });
+	const dialog = page.getByRole('dialog', { name: 'New writing subnotebook' });
 	await expect(dialog.getByLabel('Title')).toBeFocused();
 	await page.keyboard.type('Typed title');
 	// The type is one stop, chosen with the arrows.
@@ -211,18 +219,18 @@ test('a project made with only the keyboard', async ({ page }) => {
 	await expect(page.locator('#main').getByText('Novella', { exact: true })).toBeVisible();
 });
 
-test('a new library is named where its button was', async ({ page }) => {
+test('a new notebook is named where its button was', async ({ page }) => {
 	await page.goto('/');
-	await page.getByRole('button', { name: /^Switch library/ }).click();
-	await page.getByRole('button', { name: 'New library' }).click();
-	await expect(page.getByLabel('New library name')).toBeFocused();
+	await page.getByRole('button', { name: /^Switch notebook/ }).click();
+	await page.getByRole('button', { name: 'New notebook' }).click();
+	await expect(page.getByLabel('New notebook name')).toBeFocused();
 });
 
 test('a toast undone from the keyboard gives focus back and lets later toasts go', async ({
 	page
 }) => {
-	const { ws, project } = await seed(page);
-	await page.goto(`/projects/${project}?ws=${ws}`);
+	const { ws, subnotebook } = await seed(page);
+	await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
 	await section(page, 'The harbor').focus();
 	await page.keyboard.press('Delete');
 	await expect(section(page, 'The boat')).toBeFocused();
@@ -240,7 +248,7 @@ test('a toast undone from the keyboard gives focus back and lets later toasts go
 	await expect(next).toBeHidden({ timeout: 10_000 });
 });
 
-test('moving a project or a series in the sidebar is announced', async ({ page }) => {
+test('moving a subnotebook or a series in the sidebar is announced', async ({ page }) => {
 	const { ws } = await seed(page);
 	await make(page, ws, 'series', { name: 'Upland', sort_key: 'a5' });
 	await page.goto(`/?ws=${ws}`);
@@ -257,12 +265,12 @@ test('moving a project or a series in the sidebar is announced', async ({ page }
 	await expect(upland).toBeFocused();
 });
 
-test('the palette finds projects and sections, and says how many inside the dialog', async ({
+test('the palette finds subnotebooks and sections, and says how many inside the dialog', async ({
 	page
 }) => {
-	const { ws, project } = await seed(page);
+	const { ws, subnotebook } = await seed(page);
 	await page.goto(`/?ws=${ws}`);
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await page.keyboard.press('Control+k');
 	const palette = page.getByRole('dialog', { name: 'Command palette' });
 	await expect(palette).toBeVisible();
@@ -275,21 +283,21 @@ test('the palette finds projects and sections, and says how many inside the dial
 	expect(await status.evaluate((el) => !!el.closest('dialog:modal'))).toBe(true);
 	await expect(palette.getByRole('option').first()).toContainText('The boat');
 	await page.keyboard.press('Enter');
-	await expect(page).toHaveURL(new RegExp(`/projects/${project}\\?.*section=`));
+	await expect(page).toHaveURL(new RegExp(`/subnotebooks/${subnotebook}\\?.*section=`));
 	await expect(page.getByLabel('Title', { exact: true })).toHaveValue('The boat');
 });
 
 test('? on a section shows its keys with focus on the heading, and Escape goes back to it', async ({
 	page
 }) => {
-	const { ws, project } = await seed(page);
-	await page.goto(`/projects/${project}?ws=${ws}`);
+	const { ws, subnotebook } = await seed(page);
+	await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
 	await section(page, 'The boat').focus();
 	await page.keyboard.press('?');
 	const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
 	await expect(sheet.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeFocused();
 	await expect(sheet.getByRole('table', { name: 'Anywhere' })).toBeVisible();
-	const contents = "On a section in a project's contents";
+	const contents = "On a section in a subnotebook's contents";
 	await expect(sheet.getByRole('table', { name: contents })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(sheet).toBeHidden();
@@ -307,11 +315,11 @@ test('? on a section shows its keys with focus on the heading, and Escape goes b
 // again within that frame must not be undone by the late event.
 test('a dialog opened again straight after Escape stays open', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await page.locator('#main').focus();
 	for (const [key, name] of [
 		['?', 'Keyboard shortcuts'],
-		['n', 'New writing project'],
+		['n', 'New writing subnotebook'],
 		['Control+k', 'Command palette']
 	]) {
 		const dialog = page.getByRole('dialog', { name });
@@ -330,7 +338,7 @@ test('a dialog opened again straight after Escape stays open', async ({ page }) 
 
 test('G then H goes to Help, and Ctrl+/ opens the shortcuts', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await page.keyboard.press('g');
 	await page.keyboard.press('h');
 	await expect(page).toHaveURL(/\/help$/);
@@ -344,13 +352,13 @@ test('G then H goes to Help, and Ctrl+/ opens the shortcuts', async ({ page }) =
 	await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeHidden();
 });
 
-test('G goes to the library, the archive and the trash', async ({ page }) => {
+test('G goes to the notebook, the archive and the trash', async ({ page }) => {
 	await page.goto('/help');
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	for (const [key, name] of [
 		['a', 'Archive'],
 		['t', 'Trash'],
-		['l', 'Library']
+		['l', 'Notebook']
 	]) {
 		await page.keyboard.press('g');
 		await page.keyboard.press(key);

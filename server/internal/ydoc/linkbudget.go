@@ -13,7 +13,7 @@ import (
 // The Markdown reader tries each "](" as a link, looking for its address
 // along the rest of the line and for its title's end along the rest of the
 // paragraph. A paragraph of thousands that are no links (a line of "[a]("
-// over and over) takes time of their count squared: minutes for a page.
+// over and over) takes time of their count squared: minutes for a note.
 // So past linkTries failed tries in a document, a link's address and title
 // are looked for in the next linkReach bytes of their line only. Nobody
 // writes that many "](" that are not links, nor an address that long.

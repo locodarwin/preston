@@ -139,7 +139,7 @@ func TestOrgSignIn(t *testing.T) {
 		ctx := context.Background()
 		f, p := orgFixture(t, d)
 		owner := f.setup(t)
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		token := f.invite(t, owner.User, ws.ID, "dana@acme.test", authz.Member)
 		dana, _, err := f.svc.AcceptInvite(ctx, token, nil, "Dana", accounts.Client{})
 		if err != nil {
@@ -281,7 +281,7 @@ func TestOrgTryAndSave(t *testing.T) {
 		ctx := context.Background()
 		f, p := orgFixture(t, d)
 		owner := f.setup(t) // shawn@example.com
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		token := f.invite(t, owner.User, ws.ID, "dana@acme.test", authz.Member)
 		dana, _, _ := f.svc.AcceptInvite(ctx, token, nil, "Dana", accounts.Client{})
 		in := orgSettings(p, "Acme.test, @eu.acme.test")
@@ -412,7 +412,7 @@ func TestOrgDomainKeepsEmailLinks(t *testing.T) {
 		ctx := context.Background()
 		f, p := orgFixture(t, d)
 		owner := f.setup(t)
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		token := f.invite(t, owner.User, ws.ID, "dana@acme.test", authz.Member)
 		if _, _, err := f.svc.AcceptInvite(ctx, token, nil, "Dana", accounts.Client{}); err != nil {
 			t.Fatal(err)
@@ -515,7 +515,7 @@ func TestOrgSignInLinksTheSubject(t *testing.T) {
 		ctx := context.Background()
 		f, p := orgFixture(t, d)
 		owner := f.setup(t)
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		dana, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, ws.ID, "dana@acme.test", authz.Member), nil, "Dana", accounts.Client{})
 		if err != nil {
 			t.Fatal(err)

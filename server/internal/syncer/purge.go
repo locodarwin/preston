@@ -1,10 +1,10 @@
 package syncer
 
 // Emptying the trash. A purged row goes from the database, and what hangs off
-// it goes with it. A page that goes is told to the devices that have it by the
+// it goes with it. A note that goes is told to the devices that have it by the
 // entries the change log still holds of it (Pull); to those that heard of its
 // deletion long ago it stays deleted, which they show nowhere. But rows that
-// stay may name one that went (a page its template), and those are changed, so
+// stay may name one that went (a note its template), and those are changed, so
 // their change is logged as any other for every device to take.
 
 import (
@@ -19,11 +19,11 @@ import (
 )
 
 // loosened are the references that a purge of what they name sets to null.
-// The database does it (ON DELETE SET NULL), but for a page's picture, which
+// The database does it (ON DELETE SET NULL), but for a note's picture, which
 // it does not hold as a reference.
 var loosened = []struct{ entity, field string }{
-	{"page", "template_id"},
-	{"page", "picture_id"},
+	{"note", "template_id"},
+	{"note", "picture_id"},
 	{"drawing_shape", "image_id"},
 	{"folder", "parent_id"},
 	{"file", "folder_id"},
@@ -42,7 +42,7 @@ func (s *Service) Purge(ctx context.Context) (int64, error) {
 	before := now.Add(-TrashDays * 24 * time.Hour)
 	var due []string
 	for _, name := range syncOrder {
-		ids, err := queryIDs(ctx, d, rebind(d.Dialect, "SELECT DISTINCT library_id FROM "+entities[name].table+" WHERE deleted_at IS NOT NULL AND updated_at < ?"), before)
+		ids, err := queryIDs(ctx, d, rebind(d.Dialect, "SELECT DISTINCT notebook_id FROM "+entities[name].table+" WHERE deleted_at IS NOT NULL AND updated_at < ?"), before)
 		if err != nil {
 			return 0, err
 		}
@@ -50,8 +50,8 @@ func (s *Service) Purge(ctx context.Context) (int64, error) {
 	}
 	slices.Sort(due)
 	var total int64
-	for _, libraryID := range slices.Compact(due) {
-		n, err := s.purgeLibrary(ctx, libraryID, before, now)
+	for _, notebookID := range slices.Compact(due) {
+		n, err := s.purgeNotebook(ctx, notebookID, before, now)
 		total += n
 		if err != nil {
 			return total, err
@@ -60,28 +60,28 @@ func (s *Service) Purge(ctx context.Context) (int64, error) {
 	return total, s.SettleAll(ctx)
 }
 
-func (s *Service) purgeLibrary(ctx context.Context, libraryID string, before, now time.Time) (int64, error) {
+func (s *Service) purgeNotebook(ctx context.Context, notebookID string, before, now time.Time) (int64, error) {
 	d := s.st.DB()
 	var total int64
-	since, err := s.st.GetChangeSeq(ctx, libraryID)
+	since, err := s.st.GetChangeSeq(ctx, notebookID)
 	if err != nil {
 		return 0, err
 	}
 	told := false
 	var reset []string
-	err = s.inLibrary(ctx, libraryID, func(q store.Queries, tx *sql.Tx) error {
+	err = s.inNotebook(ctx, notebookID, func(q store.Queries, tx *sql.Tx) error {
 		total, told, reset = 0, false, nil
-		private, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM projects WHERE library_id = ? AND private = TRUE ORDER BY id"), libraryID)
+		private, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM subnotebooks WHERE notebook_id = ? AND private = TRUE ORDER BY id"), notebookID)
 		if err != nil {
 			return err
 		}
-		people, err := everyViewer(ctx, q, libraryID)
+		people, err := everyViewer(ctx, q, notebookID)
 		if err != nil {
 			return err
 		}
 		naming := make([]map[string]bool, len(loosened))
 		for i, l := range loosened {
-			ids, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM "+entities[l.entity].table+" WHERE library_id = ? AND "+l.field+" IS NOT NULL"), libraryID)
+			ids, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM "+entities[l.entity].table+" WHERE notebook_id = ? AND "+l.field+" IS NOT NULL"), notebookID)
 			if err != nil {
 				return err
 			}
@@ -91,7 +91,7 @@ func (s *Service) purgeLibrary(ctx context.Context, libraryID string, before, no
 			}
 		}
 		for _, name := range slices.Backward(syncOrder) {
-			query, args := "DELETE FROM "+entities[name].table+" WHERE library_id = ? AND deleted_at IS NOT NULL AND updated_at < ?", []any{libraryID, before}
+			query, args := "DELETE FROM "+entities[name].table+" WHERE notebook_id = ? AND deleted_at IS NOT NULL AND updated_at < ?", []any{notebookID, before}
 			if held, more := heldInTrash(entities[name], before); held != "" {
 				query, args = query+" AND NOT "+held, append(args, more...)
 			}
@@ -102,13 +102,13 @@ func (s *Service) purgeLibrary(ctx context.Context, libraryID string, before, no
 			n, _ := res.RowsAffected()
 			total += n
 		}
-		if _, err := tx.ExecContext(ctx, rebind(d.Dialect, `UPDATE pages SET picture_id = NULL WHERE library_id = ? AND picture_id IS NOT NULL
-			AND NOT EXISTS (SELECT 1 FROM page_attachments a WHERE a.id = pages.picture_id)`), libraryID); err != nil {
+		if _, err := tx.ExecContext(ctx, rebind(d.Dialect, `UPDATE notes SET picture_id = NULL WHERE notebook_id = ? AND picture_id IS NOT NULL
+			AND NOT EXISTS (SELECT 1 FROM note_attachments a WHERE a.id = notes.picture_id)`), notebookID); err != nil {
 			return err
 		}
 		for i, l := range loosened {
 			e := entities[l.entity]
-			ids, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM "+e.table+" WHERE library_id = ? AND "+l.field+" IS NULL ORDER BY id"), libraryID)
+			ids, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM "+e.table+" WHERE notebook_id = ? AND "+l.field+" IS NULL ORDER BY id"), notebookID)
 			if err != nil {
 				return err
 			}
@@ -125,39 +125,39 @@ func (s *Service) purgeLibrary(ctx context.Context, libraryID string, before, no
 					return err
 				}
 				// Nobody did it, so the log names nobody.
-				if err := s.follow(ctx, q, tx, "", libraryID, e, id, serverHLC(now), map[string]any{l.field: nil}, in, now); err != nil {
+				if err := s.follow(ctx, q, tx, "", notebookID, e, id, serverHLC(now), map[string]any{l.field: nil}, in, now); err != nil {
 					return err
 				}
 				told = true
 			}
 		}
-		if reset, err = forgetPrivate(ctx, q, tx, d.Dialect, libraryID, private, people); err != nil {
+		if reset, err = forgetPrivate(ctx, q, tx, d.Dialect, notebookID, private, people); err != nil {
 			return err
 		}
 		return nil
 	})
 	if err == nil {
-		s.tellAccessChanged(libraryID, reset)
+		s.tellAccessChanged(notebookID, reset)
 	}
 	if err != nil || !told {
 		return total, err
 	}
-	return total, s.changed(ctx, libraryID, since)
+	return total, s.changed(ctx, notebookID, since)
 }
 
-// forgetPrivate takes what the change log says of private projects that are
-// gone out of it. Once a project is gone nothing says that it was private,
+// forgetPrivate takes what the change log says of private subnotebooks that are
+// gone out of it. Once a subnotebook is gone nothing says that it was private,
 // and its changes would read as any other's. The people who were in it load
-// the library afresh, as a device of theirs may not have heard yet that it
+// the notebook afresh, as a device of theirs may not have heard yet that it
 // went. It returns them, to be told.
-func forgetPrivate(ctx context.Context, q store.Queries, tx *sql.Tx, dialect db.Dialect, libraryID string, private []string, people []*viewer) ([]string, error) {
-	left, err := queryIDs(ctx, tx, rebind(dialect, "SELECT id FROM projects WHERE library_id = ? AND private = TRUE"), libraryID)
+func forgetPrivate(ctx context.Context, q store.Queries, tx *sql.Tx, dialect db.Dialect, notebookID string, private []string, people []*viewer) ([]string, error) {
+	left, err := queryIDs(ctx, tx, rebind(dialect, "SELECT id FROM subnotebooks WHERE notebook_id = ? AND private = TRUE"), notebookID)
 	if err != nil {
 		return nil, err
 	}
 	gone := slices.DeleteFunc(slices.Clone(private), func(id string) bool { return slices.Contains(left, id) })
 	for _, id := range gone {
-		if err := q.DeleteScopeChanges(ctx, sqlitedb.DeleteScopeChangesParams{LibraryID: libraryID, Scope: scope(id).null()}); err != nil {
+		if err := q.DeleteScopeChanges(ctx, sqlitedb.DeleteScopeChangesParams{NotebookID: notebookID, Scope: scope(id).null()}); err != nil {
 			return nil, err
 		}
 	}
@@ -166,7 +166,7 @@ func forgetPrivate(ctx context.Context, q store.Queries, tx *sql.Tx, dialect db.
 		if !slices.ContainsFunc(gone, func(id string) bool { return v.in(id).Valid() }) {
 			continue
 		}
-		if err := store.ResetMember(ctx, q, libraryID, v.userID); err != nil {
+		if err := store.ResetMember(ctx, q, notebookID, v.userID); err != nil {
 			return nil, err
 		}
 		reset = append(reset, v.userID)

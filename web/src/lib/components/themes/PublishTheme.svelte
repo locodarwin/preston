@@ -7,18 +7,18 @@
 	import { appearance } from '../../theme/appearance.svelte';
 	import { LIMITS, uniqueName } from '../../theme/document';
 	import { themes } from '../../theme/themes.svelte';
-	import { cannotPublish, publish } from '../../theme/libraryActions';
+	import { cannotPublish, publish } from '../../theme/notebookActions';
 	import { toasts } from '../../toasts.svelte';
 	import ThemeCard from './ThemeCard.svelte';
 	import { BASE_NAMES } from './names';
 
-	// Publishing one of the admin's own themes to the library: which
+	// Publishing one of the admin's own themes to the notebook: which
 	// one, its name there, and whether to suggest it to everyone. A theme
 	// below the contrast floors cannot be chosen, and says why.
 	interface Props {
 		ws: string;
 		wsName: string;
-		/** The names the library's themes have already. */
+		/** The names the notebook's themes have already. */
 		taken: string[];
 		onclose: () => void;
 	}

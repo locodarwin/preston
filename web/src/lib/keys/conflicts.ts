@@ -95,7 +95,7 @@ export const RESERVED: { chord: string; why: string; scopes: Scope[] | typeof AL
 		'PageDown',
 		'Home',
 		'End'
-	].map((chord) => ({ chord, why: 'scrolls the page', scopes: SHELL }))
+	].map((chord) => ({ chord, why: 'scrolls the note', scopes: SHELL }))
 ];
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);

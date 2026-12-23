@@ -13,7 +13,7 @@ describe('searchHelp', () => {
 	});
 
 	it('finds keyboard commands, which lead to the shortcuts', () => {
-		const hit = searchHelp('rename').find((h) => h.command === 'page.rename');
+		const hit = searchHelp('rename').find((h) => h.command === 'note.rename');
 		expect(hit).toMatchObject({ topic: SHORTCUTS, section: 'keys-page', title: 'Rename' });
 	});
 

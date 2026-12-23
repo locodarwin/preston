@@ -45,7 +45,7 @@
 				"start": 1,
 				"type": null
 			},
-			"pageStyle": {
+			"noteStyle": {
 				"font": null,
 				"size": null
 			},
@@ -4236,7 +4236,7 @@
 		},
 		{
 			"name": "drawing",
-			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)",
+			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)",
 			"json": {
 				"type": "doc",
 				"content": [
@@ -4245,7 +4245,7 @@
 						"attrs": {
 							"id": "7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa",
 							"name": "Request flow",
-							"src": "/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
+							"src": "/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
 							"size": null
 						}
 					}
@@ -4254,7 +4254,7 @@
 		},
 		{
 			"name": "drawing at half the width",
-			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 50 -->\n![Request flow](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\nAfter it.",
+			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 50 -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\nAfter it.",
 			"json": {
 				"type": "doc",
 				"content": [
@@ -4263,7 +4263,7 @@
 						"attrs": {
 							"id": "7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa",
 							"name": "Request flow",
-							"src": "/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
+							"src": "/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
 							"size": 50
 						}
 					},
@@ -4308,7 +4308,7 @@
 		},
 		{
 			"name": "drawing with escapes in its name",
-			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![A \\*starred\\* flow](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)",
+			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![A \\*starred\\* flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)",
 			"json": {
 				"type": "doc",
 				"content": [
@@ -4317,7 +4317,7 @@
 						"attrs": {
 							"id": "7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa",
 							"name": "A *starred* flow",
-							"src": "/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
+							"src": "/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
 							"size": null
 						}
 					}
@@ -4343,13 +4343,13 @@
 			}
 		},
 		{
-			"name": "page style",
-			"md": "<!-- preston:page font=source-serif size=large -->\n\n# Title",
+			"name": "note style",
+			"md": "<!-- preston:note font=source-serif size=large -->\n\n# Title",
 			"json": {
 				"type": "doc",
 				"content": [
 					{
-						"type": "pageStyle",
+						"type": "noteStyle",
 						"attrs": {
 							"font": "source-serif",
 							"size": "large"
@@ -4371,13 +4371,13 @@
 			}
 		},
 		{
-			"name": "page style with only a size",
-			"md": "<!-- preston:page size=small -->\n\nText",
+			"name": "note style with only a size",
+			"md": "<!-- preston:note size=small -->\n\nText",
 			"json": {
 				"type": "doc",
 				"content": [
 					{
-						"type": "pageStyle",
+						"type": "noteStyle",
 						"attrs": {
 							"font": null,
 							"size": "small"
@@ -4396,8 +4396,8 @@
 			}
 		},
 		{
-			"name": "a page style with an unknown font stays text",
-			"md": "<!-- preston:page font=comic -->",
+			"name": "a note style with an unknown font stays text",
+			"md": "<!-- preston:note font=comic -->",
 			"json": {
 				"type": "doc",
 				"content": [
@@ -4406,7 +4406,7 @@
 						"content": [
 							{
 								"type": "text",
-								"text": "<!-- preston:page font=comic -->"
+								"text": "<!-- preston:note font=comic -->"
 							}
 						]
 					}
@@ -7593,13 +7593,13 @@
 			}
 		},
 		{
-			"name": "written by the editor: a page style",
-			"md": "<!-- preston:page font=nunito size=large -->\n\nunder it",
+			"name": "written by the editor: a note style",
+			"md": "<!-- preston:note font=nunito size=large -->\n\nunder it",
 			"json": {
 				"type": "doc",
 				"content": [
 					{
-						"type": "pageStyle",
+						"type": "noteStyle",
 						"attrs": {
 							"font": "nunito",
 							"size": "large"
@@ -7619,7 +7619,7 @@
 		},
 		{
 			"name": "written by the editor: drawings",
-			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 75 -->\n![a \\*star\\* \\[x\\]](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->",
+			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 75 -->\n![a \\*star\\* \\[x\\]](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->",
 			"json": {
 				"type": "doc",
 				"content": [
@@ -7628,7 +7628,7 @@
 						"attrs": {
 							"id": "7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa",
 							"name": "Request flow",
-							"src": "/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
+							"src": "/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
 							"size": null
 						}
 					},
@@ -7637,7 +7637,7 @@
 						"attrs": {
 							"id": "7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa",
 							"name": "a *star* [x]",
-							"src": "/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
+							"src": "/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
 							"size": 75
 						}
 					},
@@ -10727,12 +10727,12 @@
 			"md": "<details open>\n<summary>Soil &lt;mix&gt; &amp; more</summary>\n\nx\n\n- y\n\n</details>\n\n<details>\n<summary></summary>\n\n&nbsp;\n\n</details>"
 		},
 		{
-			"name": "a page style",
+			"name": "a note style",
 			"json": {
 				"type": "doc",
 				"content": [
 					{
-						"type": "pageStyle",
+						"type": "noteStyle",
 						"attrs": {
 							"font": "nunito",
 							"size": "large"
@@ -10749,7 +10749,7 @@
 					}
 				]
 			},
-			"md": "<!-- preston:page font=nunito size=large -->\n\nunder it"
+			"md": "<!-- preston:note font=nunito size=large -->\n\nunder it"
 		},
 		{
 			"name": "drawings",
@@ -10761,7 +10761,7 @@
 						"attrs": {
 							"id": "7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa",
 							"name": "Request flow",
-							"src": "/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
+							"src": "/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
 							"size": null
 						}
 					},
@@ -10770,7 +10770,7 @@
 						"attrs": {
 							"id": "7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa",
 							"name": "a *star* [x]",
-							"src": "/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
+							"src": "/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
 							"size": 75
 						}
 					},
@@ -10785,7 +10785,7 @@
 					}
 				]
 			},
-			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 75 -->\n![a *star* \\[x\\]](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->"
+			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 75 -->\n![a *star* \\[x\\]](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->"
 		},
 		{
 			"name": "images with a size, side and caption",
@@ -15307,13 +15307,13 @@
 						"attrs": {
 							"id": "7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa",
 							"name": "Request flow",
-							"src": "/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
+							"src": "/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
 							"size": null
 						}
 					}
 				]
 			},
-			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)"
+			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)"
 		},
 		{
 			"name": "read from drawing at half the width",
@@ -15325,7 +15325,7 @@
 						"attrs": {
 							"id": "7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa",
 							"name": "Request flow",
-							"src": "/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
+							"src": "/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
 							"size": 50
 						}
 					},
@@ -15340,7 +15340,7 @@
 					}
 				]
 			},
-			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 50 -->\n![Request flow](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\nAfter it."
+			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 50 -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\nAfter it."
 		},
 		{
 			"name": "read from drawing with no picture yet",
@@ -15379,13 +15379,13 @@
 						"attrs": {
 							"id": "7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa",
 							"name": "A *starred* flow",
-							"src": "/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
+							"src": "/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file",
 							"size": null
 						}
 					}
 				]
 			},
-			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![A *starred* flow](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)"
+			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![A *starred* flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)"
 		},
 		{
 			"name": "read from a drawing of another size stays text",
@@ -15406,12 +15406,12 @@
 			"md": "&lt;!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 60 -->"
 		},
 		{
-			"name": "read from page style",
+			"name": "read from note style",
 			"json": {
 				"type": "doc",
 				"content": [
 					{
-						"type": "pageStyle",
+						"type": "noteStyle",
 						"attrs": {
 							"font": "source-serif",
 							"size": "large"
@@ -15431,15 +15431,15 @@
 					}
 				]
 			},
-			"md": "<!-- preston:page font=source-serif size=large -->\n\n# Title"
+			"md": "<!-- preston:note font=source-serif size=large -->\n\n# Title"
 		},
 		{
-			"name": "read from page style with only a size",
+			"name": "read from note style with only a size",
 			"json": {
 				"type": "doc",
 				"content": [
 					{
-						"type": "pageStyle",
+						"type": "noteStyle",
 						"attrs": {
 							"font": null,
 							"size": "small"
@@ -15456,10 +15456,10 @@
 					}
 				]
 			},
-			"md": "<!-- preston:page size=small -->\n\nText"
+			"md": "<!-- preston:note size=small -->\n\nText"
 		},
 		{
-			"name": "read from a page style with an unknown font stays text",
+			"name": "read from a note style with an unknown font stays text",
 			"json": {
 				"type": "doc",
 				"content": [
@@ -15468,13 +15468,13 @@
 						"content": [
 							{
 								"type": "text",
-								"text": "<!-- preston:page font=comic -->"
+								"text": "<!-- preston:note font=comic -->"
 							}
 						]
 					}
 				]
 			},
-			"md": "&lt;!-- preston:page font=comic -->"
+			"md": "&lt;!-- preston:note font=comic -->"
 		},
 		{
 			"name": "read from image size and side",

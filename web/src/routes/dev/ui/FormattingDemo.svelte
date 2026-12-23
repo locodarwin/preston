@@ -1,12 +1,12 @@
 <script lang="ts">
 	// The style guide's formatting beyond Markdown: a
-	// page that uses it, drawn by the editor from its Markdown, and the dialog for its font.
+	// note that uses it, drawn by the editor from its Markdown, and the dialog for its font.
 	import Button from '#lib/components/Button.svelte';
 	import DocEditor from '#lib/components/doc/DocEditor.svelte';
-	import PageType from '#lib/components/wiki/PageType.svelte';
+	import NoteType from '#lib/components/notes/NoteType.svelte';
 	import { SAMPLE_WS } from './sample';
 
-	const MARKDOWN = `<!-- preston:page font=source-serif -->
+	const MARKDOWN = `<!-- preston:note font=source-serif -->
 
 Everything goes in after the last frost, which is <mark data-color="yellow">usually the second week of May</mark>. <span data-size="large">Check</span> <span data-font="jetbrains-mono">Frost dates</span> first, and <mark data-color="pink">never</mark> <mark data-color="blue">water</mark> <mark data-color="green">at</mark> <mark data-color="gray">night</mark>. Mark <mark data-color="red">frost</mark>, <mark data-color="orange">heat</mark> and <mark data-color="purple">rain</mark> days on the calendar.
 
@@ -52,7 +52,7 @@ A third compost, a third topsoil, a third coarse sand.
 	</p>
 	<DocEditor
 		ws={SAMPLE_WS}
-		pageId="sample-formatting"
+		noteId="sample-formatting"
 		markdown={MARKDOWN}
 		label="Formatted note"
 		placeholder=""
@@ -61,7 +61,7 @@ A third compost, a third topsoil, a third coarse sand.
 		<Button onclick={() => (typing = true)}>Font and size</Button>
 	</div>
 	{#if typing}
-		<PageType
+		<NoteType
 			bind:open={typing}
 			{font}
 			{size}

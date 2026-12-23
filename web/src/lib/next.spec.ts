@@ -9,7 +9,7 @@ describe('safeNext', () => {
 		['', '/'],
 		['/upcoming', '/upcoming'],
 		['/settings/security?x=1', '/settings/security?x=1'],
-		['/pages?page=1#part', '/pages?page=1#part'],
+		['/notes?note=1#part', '/notes?note=1#part'],
 		['//evil.example/x', '/'],
 		['/\\evil.example', '/'],
 		['https://evil.example', '/'],

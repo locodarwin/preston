@@ -11,27 +11,27 @@ describe('effective', () => {
 	});
 
 	it('lays the changes over the defaults', () => {
-		const map = effective({ 'page.quick': ['q'], 'page.lock': [] });
-		expect(map.get('page.quick')).toEqual(['q']);
-		expect(map.get('page.lock')).toEqual([]);
+		const map = effective({ 'note.quick': ['q'], 'note.lock': [] });
+		expect(map.get('note.quick')).toEqual(['q']);
+		expect(map.get('note.lock')).toEqual([]);
 		expect(map.get('search')).toEqual(['/']);
 	});
 
 	it('passes over unknown ids and bindings that are not bindings', () => {
-		const map = effective({ 'from.the-future': ['F9'], 'page.quick': ['Ctrl+n', 'q'] });
-		expect(map.get('page.quick')).toEqual(['q']);
+		const map = effective({ 'from.the-future': ['F9'], 'note.quick': ['Ctrl+n', 'q'] });
+		expect(map.get('note.quick')).toEqual(['q']);
 		expect(map.has('from.the-future' as CommandId)).toBe(false);
 	});
 
 	it('never lets a default take a key the person chose', () => {
 		// The same key in the same scope: the default goes.
-		expect(effective({ 'page.quick': ['/'] }).get('search')).toEqual([]);
+		expect(effective({ 'note.quick': ['/'] }).get('search')).toEqual([]);
 		// A default sequence started by a chosen key goes too.
-		expect(effective({ search: ['g'] }).get('go.library')).toEqual([]);
+		expect(effective({ search: ['g'] }).get('go.notebook')).toEqual([]);
 		// And a chosen sequence makes a default single key that starts it go.
-		expect(effective({ 'go.trash': ['n t'] }).get('page.quick')).toEqual([]);
+		expect(effective({ 'go.trash': ['n t'] }).get('note.quick')).toEqual([]);
 		// The same key in an overlapping scope stays: the row wins on a row.
-		expect(effective({ 'page.lock': ['n'] }).get('page.quick')).toEqual(['n']);
+		expect(effective({ 'note.lock': ['n'] }).get('note.quick')).toEqual(['n']);
 	});
 
 	it('gives a key two commands were given to the one first in COMMANDS', () => {
@@ -41,67 +41,67 @@ describe('effective', () => {
 	});
 
 	it("passes over a command's own fixed keys and keys that cannot work for it", () => {
-		expect(effective({ 'page.next': ['j', 'ArrowDown'] }).get('page.next')).toEqual(['j']);
+		expect(effective({ 'note.next': ['j', 'ArrowDown'] }).get('note.next')).toEqual(['j']);
 		expect(effective({ palette: ['q', 'Mod+p'] }).get('palette')).toEqual(['Mod+p']);
-		expect(effective({ 'page.lock': ['g x', 'c'] }).get('page.lock')).toEqual(['c']);
+		expect(effective({ 'note.lock': ['g x', 'c'] }).get('note.lock')).toEqual(['c']);
 	});
 
 	it('leaves help-only commands with their fixed keys alone', () => {
-		expect(effective({ 'page.fold': ['q'] }).get('page.fold')).toEqual([]);
+		expect(effective({ 'note.fold': ['q'] }).get('note.fold')).toEqual([]);
 	});
 });
 
 describe('assign', () => {
 	it('drops an entry equal to the defaults', () => {
-		expect(assign({ 'page.quick': ['q'] }, 'page.quick', ['n'])).toEqual({});
+		expect(assign({ 'note.quick': ['q'] }, 'note.quick', ['n'])).toEqual({});
 	});
 
 	it('sorts ids and keeps the order of keys', () => {
-		const out = assign({ undo: ['Mod+Shift+u'] }, 'page.quick', ['q', 'Alt+n']);
-		expect(Object.keys(out)).toEqual(['page.quick', 'undo']);
-		expect(out['page.quick']).toEqual(['q', 'Alt+n']);
+		const out = assign({ undo: ['Mod+Shift+u'] }, 'note.quick', ['q', 'Alt+n']);
+		expect(Object.keys(out)).toEqual(['note.quick', 'undo']);
+		expect(out['note.quick']).toEqual(['q', 'Alt+n']);
 		expect(JSON.stringify(assign(out, 'go.trash', ['F8']))).toBe(
-			'{"go.trash":["F8"],"page.quick":["q","Alt+n"],"undo":["Mod+Shift+u"]}'
+			'{"go.trash":["F8"],"note.quick":["q","Alt+n"],"undo":["Mod+Shift+u"]}'
 		);
 	});
 
 	it('says which commands changed', () => {
-		const map = effective({ 'page.quick': ['q'] });
-		expect(changed(map, 'page.quick')).toBe(true);
+		const map = effective({ 'note.quick': ['q'] });
+		expect(changed(map, 'note.quick')).toBe(true);
 		expect(changed(map, 'search')).toBe(false);
 	});
 });
 
 describe('reset', () => {
 	it('brings a command back to its defaults', () => {
-		expect(reset({ 'page.quick': ['q'], undo: ['F8'] }, 'page.quick')).toEqual({
+		expect(reset({ 'note.quick': ['q'], undo: ['F8'] }, 'note.quick')).toEqual({
 			next: { undo: ['F8'] },
 			also: []
 		});
 	});
 
 	it('takes back a default another command holds after a swap, resetting that one too', () => {
-		const swapped = { 'page.lock': ['a'], 'page.new': ['x'] };
+		const swapped = { 'note.lock': ['a'], 'note.new': ['x'] };
 		// Only removing the entry would leave Lock with no key at all.
-		expect(effective(assign(swapped, 'page.lock', ['x'])).get('page.lock')).toEqual([]);
-		const { next, also } = reset(swapped, 'page.lock');
-		expect(also).toEqual(['page.new']);
+		expect(effective(assign(swapped, 'note.lock', ['x'])).get('note.lock')).toEqual([]);
+		const { next, also } = reset(swapped, 'note.lock');
+		expect(also).toEqual(['note.new']);
 		expect(next).toEqual({});
-		expect(effective(next).get('page.lock')).toEqual(['x']);
+		expect(effective(next).get('note.lock')).toEqual(['x']);
 	});
 
 	it('goes on down the line of holders', () => {
 		const chain = {
-			'page.lock': ['a'],
-			'page.new': ['j'],
-			'page.next': ['x']
+			'note.lock': ['a'],
+			'note.new': ['j'],
+			'note.next': ['x']
 		};
-		const { next, also } = reset(chain, 'page.lock');
+		const { next, also } = reset(chain, 'note.lock');
 		// Lock's X is with Next, whose J is with New.
-		expect(also).toEqual(['page.next', 'page.new']);
+		expect(also).toEqual(['note.next', 'note.new']);
 		expect(next).toEqual({});
 		// Something else the person changed is left alone.
-		expect(reset({ ...chain, undo: ['F8'] }, 'page.lock').next).toEqual({ undo: ['F8'] });
+		expect(reset({ ...chain, undo: ['F8'] }, 'note.lock').next).toEqual({ undo: ['F8'] });
 	});
 });
 

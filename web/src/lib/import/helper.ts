@@ -13,7 +13,7 @@ type ToWorker =
 	| { say: 'do'; id: number; name: string; given: unknown }
 	| { say: 'stop'; id: number }
 	| { say: 'answer'; id: number; value: unknown };
-type ToPage =
+type ToNote =
 	| { say: 'ready' }
 	| { say: 'progress'; id: number; done: number }
 	| { say: 'question'; id: number; of: number; question: unknown }
@@ -50,7 +50,7 @@ export function serve(
 	const running = new Map<number, AbortController>();
 	const asked = new Map<number, (value: unknown) => void>();
 	let questions = 0;
-	const post = (message: ToPage, transfer: Transferable[] = []) =>
+	const post = (message: ToNote, transfer: Transferable[] = []) =>
 		port.postMessage(message, transfer);
 
 	const run = async (id: number, name: string, given: unknown) => {
@@ -223,7 +223,7 @@ export class Helper {
 					reject(why);
 				}
 			};
-			worker.onmessage = ({ data }: MessageEvent<ToPage>) => {
+			worker.onmessage = ({ data }: MessageEvent<ToNote>) => {
 				if (data.say === 'ready') {
 					ready = true;
 					resolve(worker);
@@ -241,11 +241,11 @@ export class Helper {
 			stop();
 			port1.close();
 		};
-		port1.onmessage = ({ data }: MessageEvent<ToPage>) => this.#hear(port1, data);
+		port1.onmessage = ({ data }: MessageEvent<ToNote>) => this.#hear(port1, data);
 		return port1;
 	}
 
-	#hear(port: Port, message: ToPage) {
+	#hear(port: Port, message: ToNote) {
 		if (message.say === 'ready') return;
 		const of = this.#waiting.get(message.say === 'question' ? message.of : message.id);
 		if (!of) return;

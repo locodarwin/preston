@@ -3,23 +3,23 @@
 // Font list, one font to a line, gone through with the arrow keys.
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, openPage, OWNER } from './helpers';
+import { apiCall, openNote, OWNER } from './helpers';
 
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => isMobile, 'the formatting bar is tried at the desktop width');
 
 async function seed(page: Page) {
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Marks ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Marks ${Date.now()}` }))
 		.body.id;
 	return { ws };
 }
 
-const body = (page: Page) => page.getByLabel('Page', { exact: true });
+const body = (page: Page) => page.getByLabel('Note', { exact: true });
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Formatting' });
 
-const pageBody = async (page: Page, ws: string) =>
-	(await apiCall(page, 'GET', `/libraries/${ws}/pages`)).body.items[0]?.body as string;
+const noteBody = async (page: Page, ws: string) =>
+	(await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0]?.body as string;
 
 /** Selects the line the caret is on, trying again if the editor missed it (wikiformatting). */
 async function selectLine(page: Page) {
@@ -32,9 +32,9 @@ async function selectLine(page: Page) {
 
 test('highlights are the same colors in every theme, with dark words on them', async ({ page }) => {
 	const { ws } = await seed(page);
-	const main = await openPage(page, ws);
+	const main = await openNote(page, ws);
 	const colors = ['yellow', 'green', 'blue', 'pink', 'red', 'orange', 'purple', 'gray'];
-	await apiCall(page, 'PATCH', `/libraries/${ws}/pages/${main}`, {
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${main}`, {
 		body: colors
 			.map((c) => `<mark data-color="${c}">${c} [a link](https://example.com) and \`code\`</mark>`)
 			.join('\n\n')
@@ -104,7 +104,7 @@ test('highlights are the same colors in every theme, with dark words on them', a
 
 test('the bar highlights in red, orange and purple, kept in the Markdown', async ({ page }) => {
 	const { ws } = await seed(page);
-	await openPage(page, ws);
+	await openNote(page, ws);
 	await body(page).click();
 	await page.keyboard.type('Water the beds');
 	await selectLine(page);
@@ -133,14 +133,14 @@ test('the bar highlights in red, orange and purple, kept in the Markdown', async
 		await bar(page).getByRole('button', { name, exact: true }).click();
 		await expect(body(page).locator(`mark[data-color="${color}"]`)).toHaveText('Water the beds');
 		await expect
-			.poll(() => pageBody(page, ws))
+			.poll(() => noteBody(page, ws))
 			.toBe(`<mark data-color="${color}">Water the beds</mark>`);
 	}
 });
 
 test('Font is a list, one font to a line, gone through with the arrow keys', async ({ page }) => {
 	const { ws } = await seed(page);
-	await openPage(page, ws);
+	await openNote(page, ws);
 	await body(page).click();
 	await page.keyboard.type('Sow the peas');
 	await selectLine(page);

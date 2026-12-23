@@ -20,15 +20,15 @@ vi.mock('../api/client', async (actual) => ({
 	call: (p: Promise<unknown>) => p,
 	api: {
 		GET: async (path: string) => {
-			if (path.endsWith('/bootstrap')) return { seq: 0, epoch: 'e', projects: {}, rows: [] };
+			if (path.endsWith('/bootstrap')) return { seq: 0, epoch: 'e', subnotebooks: {}, rows: [] };
 			if (gone) throw new ApiError('gone', 'Start again.', 410);
 			return { seq: 0, more: false, changes: [] };
 		},
 		POST: async (
 			_: string,
-			{ body, params }: { body: { ops: Op[] }; params: { path: { libraryId: string } } }
+			{ body, params }: { body: { ops: Op[] }; params: { path: { notebookId: string } } }
 		) => {
-			whole(body.ops, params.path.libraryId);
+			whole(body.ops, params.path.notebookId);
 			pushed.push(...body.ops);
 			return {
 				results: body.ops.map((op) => {
@@ -51,10 +51,10 @@ const { keepWords } = await import('../recovered/keep');
 const { toasts } = await import('../toasts.svelte');
 // Loaded before window and document are stood in for: the editor's code looks at them as it loads.
 await import('../recovered/notice');
-const { createProject } = await import('./data');
-const { createPage, createTemplate, setAliases, setFieldValue, setPageTitle, updateTemplate } =
-	await import('./pages');
-const { pageFieldId } = await import('./workedids');
+const { createSubnotebook } = await import('./data');
+const { createNote, createTemplate, setAliases, setFieldValue, setNoteTitle, updateTemplate } =
+	await import('./notes');
+const { noteFieldId } = await import('./workedids');
 
 const ws = 'w1';
 const refuse = (message?: string, code?: string): Answer => {
@@ -71,9 +71,9 @@ function paragraph(words: string): string {
 	doc.getXmlFragment('default').push([p]);
 	return toBase64(Y.encodeStateAsUpdate(doc));
 }
-const type = (page: string, words: string, id = crypto.randomUUID()) =>
-	engine.mutate(ws, 'page_update', id, {
-		page_id: page,
+const type = (note: string, words: string, id = crypto.randomUUID()) =>
+	engine.mutate(ws, 'note_update', id, {
+		note_id: note,
 		data: paragraph(words),
 		deleted_at: null
 	});
@@ -114,29 +114,29 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-/** A project with one page the server has. */
+/** A subnotebook with one note the server has. */
 async function saved() {
-	const project = await createProject(ws, { name: 'House' });
-	const page = await createPage(ws, { projectId: project, title: 'The hose' });
-	await type(page, 'It leaks at the tap.');
+	const subnotebook = await createSubnotebook(ws, { name: 'House' });
+	const note = await createNote(ws, { subnotebookId: subnotebook, title: 'The hose' });
+	await type(note, 'It leaks at the tap.');
 	await engine.flush();
 	expect(await local.outbox.count()).toBe(0);
-	return { project, page };
+	return { subnotebook, note };
 }
 
 describe('a refused edit', () => {
 	it.each([
-		['with a code', 'This page is full.', 'doc_full'],
+		['with a code', 'This note is full.', 'doc_full'],
 		['with no code', 'Something else.', undefined],
 		['with nothing said', undefined, undefined]
-	])("to a page's text is recovered, %s", async (_, message, code) => {
-		const { page } = await saved();
+	])("to a note's text is recovered, %s", async (_, message, code) => {
+		const { note } = await saved();
 		answer = refuse(message, code);
-		await type(page, 'Ask at the store.');
+		await type(note, 'Ask at the store.');
 		const [r, ...rest] = await send();
 		expect(rest).toEqual([]);
 		expect(r).toMatchObject({
-			key: `page:${page}`,
+			key: `note:${note}`,
 			name: 'The hose',
 			where: 'House',
 			why: message ?? 'The server gave no reason.',
@@ -144,27 +144,34 @@ describe('a refused edit', () => {
 		});
 		expect(Date.now() - Date.parse(r.at)).toBeLessThan(60_000);
 		// Taken back here, its editor told to build again, and not sent again.
-		expect(engine.replica(ws)!.pageUpdates(page)).toHaveLength(1);
-		expect(resetsOf(`page:${page}`)).toBeGreaterThan(0);
+		expect(engine.replica(ws)!.noteUpdates(note)).toHaveLength(1);
+		expect(resetsOf(`note:${note}`)).toBeGreaterThan(0);
 		expect(await local.outbox.count()).toBe(0);
 		await vi.waitFor(() => expect(toasts.items.at(-1)?.message).toContain('Recovered text'));
 		expect(toasts.items.at(-1)).toMatchObject({ sticky: true, action: { label: 'Show' } });
 	});
 
-	it('to a new project keeps it, its pages and their text', async () => {
+	it('to a new subnotebook keeps it, its notes and their text', async () => {
 		answer = refuse('No room for another subnotebook.');
-		const project = await createProject(ws, { name: 'Trip', description: 'Two weeks in May.' });
-		const rome = await createPage(ws, { projectId: project, title: 'Rome' });
-		const hotel = await createPage(ws, { projectId: project, parentId: rome, title: 'Hotel' });
+		const subnotebook = await createSubnotebook(ws, {
+			name: 'Trip',
+			description: 'Two weeks in May.'
+		});
+		const rome = await createNote(ws, { subnotebookId: subnotebook, title: 'Rome' });
+		const hotel = await createNote(ws, {
+			subnotebookId: subnotebook,
+			parentId: rome,
+			title: 'Hotel'
+		});
 		await type(hotel, 'By the river, with a balcony.');
 		const all = await send();
-		expect(engine.replica(ws)!.project(project)).toBeUndefined();
-		expect(engine.replica(ws)!.pages(project)).toEqual([]);
+		expect(engine.replica(ws)!.subnotebook(subnotebook)).toBeUndefined();
+		expect(engine.replica(ws)!.notes(subnotebook)).toEqual([]);
 		const by = (key: string) => textOf(all.find((r) => r.key === key)!);
-		expect(by(`project:${project}`)).toBe('Name:\nTrip\n\nDescription:\nTwo weeks in May.');
-		expect(by(`page:${rome}`)).toBe('Rome');
-		expect(by(`page:${hotel}`)).toBe('Title:\nHotel\n\nText:\nBy the river, with a balcony.');
-		expect(all.find((r) => r.key === `page:${hotel}`)).toMatchObject({
+		expect(by(`subnotebook:${subnotebook}`)).toBe('Name:\nTrip\n\nDescription:\nTwo weeks in May.');
+		expect(by(`note:${rome}`)).toBe('Rome');
+		expect(by(`note:${hotel}`)).toBe('Title:\nHotel\n\nText:\nBy the river, with a balcony.');
+		expect(all.find((r) => r.key === `note:${hotel}`)).toMatchObject({
 			name: 'Hotel',
 			where: 'Trip'
 		});
@@ -172,45 +179,45 @@ describe('a refused edit', () => {
 
 	it('to a quick note is recovered from Unfiled, under its first line while it has no title', async () => {
 		answer = refuse('No.');
-		const page = await createPage(ws, { projectId: null });
-		await engine.mutate(ws, 'page', page, { body: 'Buy a hose\n\nA long one.' });
+		const note = await createNote(ws, { subnotebookId: null });
+		await engine.mutate(ws, 'note', note, { body: 'Buy a hose\n\nA long one.' });
 		const [r, ...rest] = await send();
 		expect(rest).toEqual([]);
-		expect(r).toMatchObject({ key: `page:${page}`, name: 'Buy a hose', where: 'Unfiled' });
+		expect(r).toMatchObject({ key: `note:${note}`, name: 'Buy a hose', where: 'Unfiled' });
 	});
 
 	it('to a title is recovered, and to an order or a place is not', async () => {
-		const { page } = await saved();
+		const { note } = await saved();
 		answer = refuse('Not now.');
-		await setPageTitle(ws, page, 'Garden hose');
-		await engine.mutate(ws, 'page', page, { sort_key: 'zz' });
-		await engine.mutate(ws, 'page', page, { project_id: null, unfiled_by: 'ada' });
+		await setNoteTitle(ws, note, 'Garden hose');
+		await engine.mutate(ws, 'note', note, { sort_key: 'zz' });
+		await engine.mutate(ws, 'note', note, { subnotebook_id: null, unfiled_by: 'ada' });
 		const all = await send();
 		expect(all.map(textOf)).toEqual(['Garden hose']);
-		expect(engine.replica(ws)!.page(page)?.title).not.toBe('Garden hose');
+		expect(engine.replica(ws)!.note(note)?.title).not.toBe('Garden hose');
 	});
 
-	it('to a page, its fields, a template or a word is recovered under its name', async () => {
-		const { project } = await saved();
+	it('to a note, its fields, a template or a word is recovered under its name', async () => {
+		const { subnotebook } = await saved();
 		answer = refuse('No.');
 		const template = await createTemplate(ws, 'Appliance');
 		const model = { id: 'model', name: 'Model', kind: 'short_text' as const };
 		await updateTemplate(ws, template, { fields: [model] });
-		const page = await createPage(ws, {
-			projectId: project,
+		const note = await createNote(ws, {
+			subnotebookId: subnotebook,
 			title: 'Dishwasher',
 			template: engine.replica(ws)!.template(template)
 		});
-		await setAliases(ws, page, ['The machine', 'the old one']);
-		await setFieldValue(ws, pageFieldId(page, 'model'), 'QX-40');
+		await setAliases(ws, note, ['The machine', 'the old one']);
+		await setFieldValue(ws, noteFieldId(note, 'model'), 'QX-40');
 		await engine.mutate(ws, 'dictionary_word', 'd1', { user_id: 'ada', word: 'Whirlo' });
 		const all = await send();
 		const by = (key: string) => textOf(all.find((r) => r.key === key)!);
-		expect(all.find((r) => r.key === `page:${page}`)).toMatchObject({
+		expect(all.find((r) => r.key === `note:${note}`)).toMatchObject({
 			name: 'Dishwasher',
 			where: 'House'
 		});
-		expect(by(`page:${page}`)).toBe(
+		expect(by(`note:${note}`)).toBe(
 			'Title:\nDishwasher\n\nOther names:\nThe machine, the old one\n\nModel:\nQX-40'
 		);
 		expect(by(`template:${template}`)).toBe('Name:\nAppliance\n\nFields:\nModel');
@@ -221,7 +228,7 @@ describe('a refused edit', () => {
 	it('saved as another row goes without a word, since nothing is lost', async () => {
 		await saved();
 		answer = refuse('Saved in your own list.', 'placed_elsewhere');
-		await engine.mutate(ws, 'dictionary_word', 'd1', { project_id: 'gone', word: 'Whirlo' });
+		await engine.mutate(ws, 'dictionary_word', 'd1', { subnotebook_id: 'gone', word: 'Whirlo' });
 		expect(await send()).toEqual([]);
 		expect(toasts.items).toEqual([]);
 		expect(engine.replica(ws)!.get('dictionary_word', 'd1')).toBeUndefined();
@@ -229,9 +236,9 @@ describe('a refused edit', () => {
 	});
 
 	it('survives a reload, signing out and in, and shows only to whoever wrote it', async () => {
-		const { page } = await saved();
+		const { note } = await saved();
 		answer = refuse('No.');
-		await type(page, 'Kept words.');
+		await type(note, 'Kept words.');
 		await send();
 		engine.stop();
 		await wipeLocal();
@@ -242,24 +249,24 @@ describe('a refused edit', () => {
 	});
 
 	it('refused twice is kept once', async () => {
-		const { page } = await saved();
+		const { note } = await saved();
 		answer = refuse('No.');
-		await type(page, 'Once.');
+		await type(note, 'Once.');
 		const op = (await local.outbox.toArray())[0];
 		await send();
-		// The page closed after the text was kept and before the edit was taken back.
+		// The note closed after the text was kept and before the edit was taken back.
 		await local.outbox.add({ ws, op: op.op, schema: op.schema });
 		expect((await send()).map(textOf)).toEqual(['Once.']);
 	});
 
 	it('stays unsent if this device cannot keep its text', async () => {
-		const { page } = await saved();
+		const { note } = await saved();
 		answer = refuse('No.');
-		await type(page, 'Precious.');
+		await type(note, 'Precious.');
 		vi.spyOn(recoveredDB.texts, 'bulkAdd').mockRejectedValueOnce(new Error('disk full'));
 		await engine.flush();
 		expect(await local.outbox.count()).toBe(1);
-		expect(engine.replica(ws)!.pageUpdates(page)).toHaveLength(2);
+		expect(engine.replica(ws)!.noteUpdates(note)).toHaveLength(2);
 		expect((await send()).map(textOf)).toEqual(['Precious.']);
 	});
 });
@@ -267,12 +274,12 @@ describe('a refused edit', () => {
 describe('a copy started again while a refusal is on its way', () => {
 	it.each([0, 1, 2, 3, 5, 8, 13, 21])('does not bring the edit back (%i steps in)', async (n) => {
 		answer = refuse('No.');
-		const project = await createProject(ws, { name: 'Ghost' });
+		const subnotebook = await createSubnotebook(ws, { name: 'Ghost' });
 		gone = true;
 		const sent = engine.flush();
 		for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
 		await Promise.all([sent, engine.pull(ws)]);
-		expect(engine.replica(ws)!.project(project)).toBeUndefined();
+		expect(engine.replica(ws)!.subnotebook(subnotebook)).toBeUndefined();
 		expect(await local.rows.where('ws').equals(ws).count()).toBe(0);
 		expect((await send()).map((r) => r.name)).toEqual(['Ghost']);
 	});
@@ -282,19 +289,19 @@ describe('a copy started again while a refusal is on its way', () => {
 		const pulling = engine.pull(ws);
 		const made: Promise<string>[] = [];
 		for (let i = 0; i < 12; i++) {
-			made.push(createProject(ws, { name: `P${i}` }));
+			made.push(createSubnotebook(ws, { name: `P${i}` }));
 			await new Promise((r) => setImmediate(r));
 		}
 		await Promise.all([pulling, ...made]);
-		expect(engine.replica(ws)!.projects()).toHaveLength(12);
+		expect(engine.replica(ws)!.subnotebooks()).toHaveLength(12);
 	});
 });
 
 describe('typing on after a refusal', () => {
 	it('goes with the rest when its editor lets the document go', async () => {
-		const { page } = await saved();
-		const doc = new LiveDoc(ws, page);
-		doc.sync(engine.replica(ws)!.pageUpdates(page));
+		const { note } = await saved();
+		const doc = new LiveDoc(ws, note);
+		doc.sync(engine.replica(ws)!.noteUpdates(note));
 		const line = (doc.fragment.get(0) as Y.XmlElement).get(0) as Y.XmlText;
 		answer = refuse('No.');
 		line.insert(line.length, ' Fix');
@@ -310,12 +317,12 @@ describe('typing on after a refusal', () => {
 	});
 });
 
-describe('a library the person is no longer in', () => {
+describe('a notebook the person is no longer in', () => {
 	it('leaves what was not sent in Recovered text', async () => {
-		const { page } = await saved();
+		const { note } = await saved();
 		vi.spyOn(engine, 'flush').mockResolvedValue();
-		await type(page, 'Written on the train.');
-		await engine.setLibraries([]);
+		await type(note, 'Written on the train.');
+		await engine.setNotebooks([]);
 		vi.mocked(engine.flush).mockRestore();
 		const [r] = await send();
 		expect(textOf(r)).toBe('Written on the train.');
@@ -332,7 +339,7 @@ describe('a library the person is no longer in', () => {
 		});
 		const op = (id: string): Op => ({
 			opId: id,
-			entity: 'page',
+			entity: 'note',
 			id: 'g',
 			hlc: '1797900000000-0000-me',
 			fields: { title: `Held ${id}` }
@@ -348,12 +355,12 @@ describe('a library the person is no longer in', () => {
 
 describe('words that lost their place', () => {
 	it('are kept once, with where they were', async () => {
-		const { page } = await saved();
+		const { note } = await saved();
 		const keepOnce = () =>
 			keepWords(
 				'ada',
 				ws,
-				page,
+				note,
 				{ id: 'x-1', text: 'Fix it.', why: 'The paragraph was deleted.' },
 				engine.replica(ws)
 			);
@@ -366,20 +373,20 @@ describe('words that lost their place', () => {
 });
 
 describe('a push refused whole', () => {
-	const rename = (page: string, title: string) => setPageTitle(ws, page, title);
-	const title = (page: string) => engine.replica(ws)!.page(page)?.title;
+	const rename = (note: string, title: string) => setNoteTitle(ws, note, title);
+	const title = (note: string) => engine.replica(ws)!.note(note)?.title;
 
 	it('goes in smaller lots until the edit at fault is alone, which is recovered', async () => {
-		const { project, page } = await saved();
-		const other = await createPage(ws, { projectId: project });
+		const { subnotebook, note } = await saved();
+		const other = await createNote(ws, { subnotebookId: subnotebook });
 		await engine.flush();
 		pushed = [];
 		whole = (ops) => {
 			if (ops.some((op) => op.fields.body === 'Bad'))
 				throw new ApiError('invalid', 'The request could not be read.', 400);
 		};
-		for (let i = 0; i < 9; i++) await rename(page, `Title ${i}`);
-		await engine.mutate(ws, 'page', other, { body: 'Bad' });
+		for (let i = 0; i < 9; i++) await rename(note, `Title ${i}`);
+		await engine.mutate(ws, 'note', other, { body: 'Bad' });
 		for (let i = 0; i < 9; i++) await rename(other, `Other ${i}`);
 		const [r, ...rest] = await send();
 		expect(rest).toEqual([]);
@@ -391,12 +398,12 @@ describe('a push refused whole', () => {
 	});
 
 	it('for its size alone is sent in parts', async () => {
-		const { page } = await saved();
+		const { note } = await saved();
 		whole = (ops) => {
 			if (ops.length > 3) throw new ApiError('http_413', 'The server answered 413.', 413);
 		};
 		pushed = [];
-		for (let i = 0; i < 10; i++) await rename(page, `Title ${i}`);
+		for (let i = 0; i < 10; i++) await rename(note, `Title ${i}`);
 		await engine.flush();
 		expect(pushed).toHaveLength(10);
 		expect(await recoveredFor('ada')).toEqual([]);
@@ -408,13 +415,13 @@ describe('a push refused whole', () => {
 		['by an error of the server', new ApiError('internal', 'Preston is not itself.', 500)],
 		['by something in between', new ApiError('http_400', 'Preston is not itself.', 400)]
 	])('%s stays on the device, says so once, and is sent again', async (_, err) => {
-		const { page } = await saved();
+		const { note } = await saved();
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		try {
 			whole = () => {
 				throw err;
 			};
-			await rename(page, 'The tap');
+			await rename(note, 'The tap');
 			await engine.flush();
 			expect(engine.state).toBe('waiting');
 			// Once may be a server starting again.
@@ -426,7 +433,7 @@ describe('a push refused whole', () => {
 				'Preston is not itself. They are kept on this device'
 			);
 			expect(await local.outbox.count()).toBe(1);
-			expect(title(page)).toBe('The tap');
+			expect(title(note)).toBe('The tap');
 			expect(await recoveredFor('ada')).toEqual([]);
 
 			// Taken again, the message goes.
@@ -441,13 +448,13 @@ describe('a push refused whole', () => {
 	});
 
 	it('is sent again with nobody typing', async () => {
-		const { page } = await saved();
+		const { note } = await saved();
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		try {
 			whole = () => {
 				throw new ApiError('internal', 'Preston is not itself.', 500);
 			};
-			await rename(page, 'The tap');
+			await rename(note, 'The tap');
 			await engine.flush();
 			whole = () => {};
 			pushed = [];
@@ -461,13 +468,13 @@ describe('a push refused whole', () => {
 		}
 	});
 
-	it("of one library leaves another's edits going", async () => {
-		await engine.setLibraries([ws, 'w2']);
+	it("of one notebook leaves another's edits going", async () => {
+		await engine.setNotebooks([ws, 'w2']);
 		whole = (_, to) => {
 			if (to === ws) throw new ApiError('internal', 'Preston is not itself.', 500);
 		};
-		await createProject(ws, { name: 'House' });
-		await createProject('w2', { name: 'Trip' });
+		await createSubnotebook(ws, { name: 'House' });
+		await createSubnotebook('w2', { name: 'Trip' });
 		await engine.flush();
 		expect(pushed.map((op) => op.fields.name).filter(Boolean)).toEqual(['Trip']);
 		const left = await local.outbox.toArray();

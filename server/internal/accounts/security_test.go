@@ -137,7 +137,7 @@ func TestSecurityLogAndNewDevices(t *testing.T) {
 
 		// Someone joining by invite starts on their first device too, and
 		// their log says what they joined.
-		team, err := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		team, err := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,7 +195,7 @@ func TestTidy(t *testing.T) {
 		if err := f.svc.SignOut(ctx, in.SessionToken); err != nil {
 			t.Fatal(err)
 		}
-		team, err := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		team, err := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -227,7 +227,7 @@ func TestInstanceAdmins(t *testing.T) {
 		rec := &recorder{st: f.st}
 		f.svc.SetEvents(rec)
 		owner := f.setup(t)
-		team, err := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		team, err := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -237,7 +237,7 @@ func TestInstanceAdmins(t *testing.T) {
 		}
 		f.invite(t, owner.User, team.ID, "eli@example.com", authz.Member)
 
-		// A library admin is no instance admin.
+		// A notebook admin is no instance admin.
 		for _, err := range []error{
 			f.svc.InstanceAccess(ctx, dana.User.ID, authz.ViewInstance),
 			f.svc.InstanceAccess(ctx, dana.User.ID, authz.BackUpInstance),
@@ -303,9 +303,9 @@ func TestInstanceAdmins(t *testing.T) {
 			t.Fatalf("Dana's log = %v", got)
 		}
 
-		// Every open invitation, from any library, and canceling one.
+		// Every open invitation, from any notebook, and canceling one.
 		invites, err := f.svc.AllInvites(ctx, owner.User.ID)
-		if err != nil || len(invites) != 1 || invites[0].Email != "eli@example.com" || invites[0].LibraryName != "Team" || invites[0].InvitedByName != "Shawn" {
+		if err != nil || len(invites) != 1 || invites[0].Email != "eli@example.com" || invites[0].NotebookName != "Team" || invites[0].InvitedByName != "Shawn" {
 			t.Fatalf("AllInvites = %+v, %v", invites, err)
 		}
 		if err := f.svc.CancelInvite(ctx, owner.User.ID, invites[0].ID); err != nil {
@@ -320,14 +320,14 @@ func TestInstanceAdmins(t *testing.T) {
 
 func second[T any](_ T, err error) error { return err }
 
-func TestShareProject(t *testing.T) {
+func TestShareSubnotebook(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		rec := &recorder{st: f.st}
 		f.svc.SetEvents(rec)
 		owner := f.setup(t)
-		team, err := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		team, err := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -347,10 +347,10 @@ func TestShareProject(t *testing.T) {
 		if want := []string{team.ID + "/" + gus, team.ID + "/" + mo}; !equal(joined, want) {
 			t.Fatalf("access changes told on joining = %v", joined)
 		}
-		project := uuid.NewString()
+		subnotebook := uuid.NewString()
 		now := store.Now()
-		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO projects (id, library_id, name, sort_key, clocks, created_at, updated_at) VALUES (?, ?, 'Garden', 'a0', '{}', ?, ?)"),
-			project, team.ID, now, now); err != nil {
+		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO subnotebooks (id, notebook_id, name, sort_key, clocks, created_at, updated_at) VALUES (?, ?, 'Garden', 'a0', '{}', ?, ?)"),
+			subnotebook, team.ID, now, now); err != nil {
 			t.Fatal(err)
 		}
 		seq := func() int64 {
@@ -362,20 +362,20 @@ func TestShareProject(t *testing.T) {
 		}
 		resetOf := func(user string) int64 {
 			var n int64
-			if err := d.QueryRowContext(ctx, rebind(d, "SELECT reset_seq FROM memberships WHERE library_id = ? AND user_id = ?"), team.ID, user).Scan(&n); err != nil {
+			if err := d.QueryRowContext(ctx, rebind(d, "SELECT reset_seq FROM memberships WHERE notebook_id = ? AND user_id = ?"), team.ID, user).Scan(&n); err != nil {
 				t.Fatal(err)
 			}
 			return n
 		}
 
-		// Only admins share, only with guests, only projects of the
-		// library.
-		wantKind(t, f.svc.ShareProject(ctx, mo, team.ID, project, gus, true), accounts.Forbidden)
-		_, err = f.svc.ProjectGuests(ctx, mo, team.ID, project)
+		// Only admins share, only with guests, only subnotebooks of the
+		// notebook.
+		wantKind(t, f.svc.ShareSubnotebook(ctx, mo, team.ID, subnotebook, gus, true), accounts.Forbidden)
+		_, err = f.svc.SubnotebookGuests(ctx, mo, team.ID, subnotebook)
 		wantKind(t, err, accounts.Forbidden)
-		wantKind(t, f.svc.ShareProject(ctx, owner.User.ID, team.ID, project, mo, true), accounts.Invalid)
-		wantKind(t, f.svc.ShareProject(ctx, owner.User.ID, team.ID, uuid.NewString(), gus, true), accounts.NotFound)
-		wantKind(t, f.svc.ShareProject(ctx, owner.User.ID, team.ID, project, uuid.NewString(), true), accounts.NotFound)
+		wantKind(t, f.svc.ShareSubnotebook(ctx, owner.User.ID, team.ID, subnotebook, mo, true), accounts.Invalid)
+		wantKind(t, f.svc.ShareSubnotebook(ctx, owner.User.ID, team.ID, uuid.NewString(), gus, true), accounts.NotFound)
+		wantKind(t, f.svc.ShareSubnotebook(ctx, owner.User.ID, team.ID, subnotebook, uuid.NewString(), true), accounts.NotFound)
 
 		// Joining resets too, so a device of someone who was here before
 		// does not keep what it held then.
@@ -384,27 +384,27 @@ func TestShareProject(t *testing.T) {
 		if moJoined == 0 || moJoined != before || resetOf(gus) != before-1 {
 			t.Fatalf("joining: seq %d, Gus reset at %d, Mo at %d", before, resetOf(gus), moJoined)
 		}
-		if err := f.svc.ShareProject(ctx, owner.User.ID, team.ID, project, gus, true); err != nil {
+		if err := f.svc.ShareSubnotebook(ctx, owner.User.ID, team.ID, subnotebook, gus, true); err != nil {
 			t.Fatal(err)
 		}
 		if seq() != before+1 || resetOf(gus) != before+1 || resetOf(mo) != moJoined {
 			t.Fatalf("sharing: seq %d, Gus reset at %d, Mo at %d", seq(), resetOf(gus), resetOf(mo))
 		}
-		guests, err := f.svc.ProjectGuests(ctx, owner.User.ID, team.ID, project)
+		guests, err := f.svc.SubnotebookGuests(ctx, owner.User.ID, team.ID, subnotebook)
 		if err != nil || len(guests) != 1 || guests[0].ID != gus || !guests[0].SharedAt.Valid {
-			t.Fatalf("ProjectGuests = %+v, %v", guests, err)
+			t.Fatalf("SubnotebookGuests = %+v, %v", guests, err)
 		}
 		// Sharing it again changes nothing, and resets nobody.
-		if err := f.svc.ShareProject(ctx, owner.User.ID, team.ID, project, gus, true); err != nil || seq() != before+1 {
+		if err := f.svc.ShareSubnotebook(ctx, owner.User.ID, team.ID, subnotebook, gus, true); err != nil || seq() != before+1 {
 			t.Fatalf("sharing twice: %v, seq %d", err, seq())
 		}
-		if err := f.svc.ShareProject(ctx, owner.User.ID, team.ID, project, gus, false); err != nil {
+		if err := f.svc.ShareSubnotebook(ctx, owner.User.ID, team.ID, subnotebook, gus, false); err != nil {
 			t.Fatal(err)
 		}
 		if resetOf(gus) != before+2 {
 			t.Fatalf("revoking: Gus reset at %d", resetOf(gus))
 		}
-		if guests, _ := f.svc.ProjectGuests(ctx, owner.User.ID, team.ID, project); guests[0].SharedAt.Valid {
+		if guests, _ := f.svc.SubnotebookGuests(ctx, owner.User.ID, team.ID, subnotebook); guests[0].SharedAt.Valid {
 			t.Fatal("still shared")
 		}
 		if want := []string{team.ID + "/" + gus, team.ID + "/" + gus}; !equal(rec.access, want) {
@@ -425,8 +425,8 @@ func TestShareProject(t *testing.T) {
 			t.Fatalf("role changes: Mo reset at %d, told %v", resetOf(mo), rec.access)
 		}
 
-		// A guest who leaves takes no projects along.
-		if err := f.svc.ShareProject(ctx, owner.User.ID, team.ID, project, gus, true); err != nil {
+		// A guest who leaves takes no subnotebooks along.
+		if err := f.svc.ShareSubnotebook(ctx, owner.User.ID, team.ID, subnotebook, gus, true); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.svc.RemoveMember(ctx, owner.User.ID, team.ID, gus); err != nil {
@@ -434,7 +434,7 @@ func TestShareProject(t *testing.T) {
 		}
 		shared := func() int {
 			var n int
-			if err := d.QueryRowContext(ctx, rebind(d, "SELECT COUNT(*) FROM project_people WHERE user_id = ?"), gus).Scan(&n); err != nil {
+			if err := d.QueryRowContext(ctx, rebind(d, "SELECT COUNT(*) FROM subnotebook_people WHERE user_id = ?"), gus).Scan(&n); err != nil {
 				t.Fatal(err)
 			}
 			return n
@@ -453,21 +453,21 @@ func TestShareProject(t *testing.T) {
 			t.Fatalf("rejoining: Gus reset at %d, seq %d, left at %d", resetOf(gus), seq(), left)
 		}
 
-		// A guest who becomes a member keeps no projects of their own, so
+		// A guest who becomes a member keeps no subnotebooks of their own, so
 		// made a guest again, they are given none they had before.
-		if err := f.svc.ShareProject(ctx, owner.User.ID, team.ID, project, gus, true); err != nil {
+		if err := f.svc.ShareSubnotebook(ctx, owner.User.ID, team.ID, subnotebook, gus, true); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.svc.ChangeRole(ctx, owner.User.ID, team.ID, gus, authz.Member); err != nil {
 			t.Fatal(err)
 		}
 		if n := shared(); n != 0 {
-			t.Fatalf("a member keeps %d projects of their own", n)
+			t.Fatalf("a member keeps %d subnotebooks of their own", n)
 		}
 		if err := f.svc.ChangeRole(ctx, owner.User.ID, team.ID, gus, authz.Guest); err != nil {
 			t.Fatal(err)
 		}
-		if guests, _ := f.svc.ProjectGuests(ctx, owner.User.ID, team.ID, project); len(guests) != 1 || guests[0].SharedAt.Valid {
+		if guests, _ := f.svc.SubnotebookGuests(ctx, owner.User.ID, team.ID, subnotebook); len(guests) != 1 || guests[0].SharedAt.Valid {
 			t.Fatalf("a guest again: %+v", guests)
 		}
 	})

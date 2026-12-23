@@ -19,7 +19,7 @@ func HashID(s string) string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
-// Pair is the ID of a row that stands for a pair (a file a page
+// Pair is the ID of a row that stands for a pair (a file a note
 // links to): a hash of the two IDs in order, so nobody can choose two of
 // their own that make another's.
 func Pair(a, b string) string {

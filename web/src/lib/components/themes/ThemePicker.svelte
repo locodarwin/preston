@@ -3,14 +3,14 @@
 	import { appearance, CHARACTERS, type Character } from '../../theme/appearance.svelte';
 	import { presets } from '../../theme/presets.svelte';
 	import { themes } from '../../theme/themes.svelte';
-	import { libraryThemes, type Offered } from '../../theme/libraryThemes.svelte';
+	import { notebookThemes, type Offered } from '../../theme/notebookThemes.svelte';
 	import { toasts } from '../../toasts.svelte';
 	import { uuid } from '../../uuid';
 	import ThemeCard from './ThemeCard.svelte';
 	import { BASE_NAMES } from './names';
 
 	// The theme: the four built-ins, those made from Omarchy's, the
-	// library's, then the person's own, as a group of radio buttons drawn
+	// notebook's, then the person's own, as a group of radio buttons drawn
 	// as swatches. With preview (the style guide) a choice shows on this
 	// page only.
 	let { preview = false }: { preview?: boolean } = $props();
@@ -58,12 +58,12 @@
 		};
 	});
 
-	// The library in view's themes, and the one in use if another
-	// library offers it (or offered it), alone under that one's name.
+	// The notebook in view's themes, and the one in use if another
+	// notebook offers it (or offered it), alone under that one's name.
 	const offered = $derived.by((): Offered[] => {
 		if (preview) return [];
-		const out = libraryThemes.offered ? [libraryThemes.offered] : [];
-		const k = libraryThemes.kept;
+		const out = notebookThemes.offered ? [notebookThemes.offered] : [];
+		const k = notebookThemes.kept;
 		if (k && k.doc.id === appearance.current.customTheme && !out.some((g) => g.ws === k.ws))
 			out.push({
 				ws: k.ws,
@@ -152,9 +152,9 @@
 		</div>
 	{/if}
 	{#if offered.length}
-		{#await import('./LibraryPicks.svelte') then { default: LibraryPicks }}
+		{#await import('./NotebookPicks.svelte') then { default: NotebookPicks }}
 			{#each offered as g (g.ws)}
-				<LibraryPicks
+				<NotebookPicks
 					{group}
 					ws={g.ws}
 					wsName={g.wsName}

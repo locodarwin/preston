@@ -4,7 +4,7 @@
 import { getSchema, type JSONContent } from '@tiptap/core';
 import type { Schema } from '@tiptap/pm/model';
 import { docExtensions } from '../docs/extensions';
-import type { ImportedPages } from './types';
+import type { ImportedNotes } from './types';
 
 let schema: Schema | null = null;
 
@@ -20,7 +20,7 @@ export function checkBody(body: JSONContent) {
 			const href = m.attrs.href;
 			if (
 				m.type.name === 'link' &&
-				!/^(?:https?:|ftps?:|mailto:|tel:|import-page:|import:)/.test(href)
+				!/^(?:https?:|ftps?:|mailto:|tel:|import-note:|import:)/.test(href)
 			)
 				throw new Error(`An import made a link to ${href}.`);
 		}
@@ -29,21 +29,21 @@ export function checkBody(body: JSONContent) {
 	});
 }
 
-export function checkPages(made: ImportedPages) {
-	const paths = new Set(made.pages.map((p) => p.path));
-	if (paths.size !== made.pages.length) throw new Error('Two notes share a path.');
-	for (const p of made.pages) {
+export function checkNotes(made: ImportedNotes) {
+	const paths = new Set(made.notes.map((p) => p.path));
+	if (paths.size !== made.notes.length) throw new Error('Two notes share a path.');
+	for (const p of made.notes) {
 		checkBody(p.body);
 		if (p.parent !== null && !paths.has(p.parent)) throw new Error(`${p.path} has no parent.`);
 		if (p.title.length > 200) throw new Error('A title is too long.');
 		for (const href of hrefs(p.body)) {
-			if (!href.startsWith('import-page:')) continue;
-			const to = href.slice('import-page:'.length).split('#')[0];
+			if (!href.startsWith('import-note:')) continue;
+			const to = href.slice('import-note:'.length).split('#')[0];
 			if (!paths.has(to) && !made.planned.includes(to)) throw new Error(`Nothing is at ${to}.`);
 		}
 	}
 	checkFiles(
-		made.pages.map((p) => p.body),
+		made.notes.map((p) => p.body),
 		made.files.map((f) => f.name)
 	);
 }

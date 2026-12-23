@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { settingsNav } from './settingsNav';
 
-const library = {
+const notebook = {
 	id: 'w1',
 	name: 'Garden',
 	slug: 'garden',
@@ -10,7 +10,7 @@ const library = {
 };
 
 const labels = (local: boolean, instanceAdmin = true) =>
-	settingsNav({ library, local, instanceAdmin }).flatMap((g) => g.items.map((i) => i.label));
+	settingsNav({ notebook, local, instanceAdmin }).flatMap((g) => g.items.map((i) => i.label));
 
 describe('settingsNav', () => {
 	it('offers tokens on this computer, for a program working there', () => {
@@ -24,10 +24,10 @@ describe('settingsNav', () => {
 		expect(labels(false, false)).not.toContain('Admin');
 	});
 
-	it("shows a library's people to its members, and not to guests or in a personal one", () => {
-		const of = (w: Partial<typeof library>) =>
-			settingsNav({ library: { ...library, ...w }, local: false, instanceAdmin: false })
-				.find((g) => g.id === 'library')
+	it("shows a notebook's people to its members, and not to guests or in a personal one", () => {
+		const of = (w: Partial<typeof notebook>) =>
+			settingsNav({ notebook: { ...notebook, ...w }, local: false, instanceAdmin: false })
+				.find((g) => g.id === 'notebook')
 				?.items.map((i) => i.label);
 		expect(of({})).toEqual(['General', 'People', 'Notebook themes']);
 		expect(of({ role: 'guest' })).toEqual(['General', 'Notebook themes']);

@@ -1,6 +1,6 @@
 // The import dialog in real browsers, on its own page (vite.config.ts here).
 //   npx playwright test --config src/lib/components/exchange/harness/playwright.config.ts
-// WebKit needs the libraries in Playwright's own image; run it there with
+// WebKit needs the notebooks in Playwright's own image; run it there with
 // HARNESS_BUILT=1, after a build here:
 //   podman run --rm --init --network=none --security-opt label=disable -v "$PWD":/web -w /web \
 //     -e HARNESS_BUILT=1 mcr.microsoft.com/playwright:v1.64.1-noble npx playwright test \

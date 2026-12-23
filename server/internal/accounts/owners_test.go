@@ -13,7 +13,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
 )
 
-// Two owners acting on each other at once never leave a library with no
+// Two owners acting on each other at once never leave a notebook with no
 // owner. Here one owner's change is still open (Bea already made an admin,
 // not yet committed) when the other's begins: on Postgres the second must
 // wait for the first and count again, rather than count the owners as they
@@ -34,7 +34,7 @@ func TestOwnersActingAtOnceKeepAnOwner(t *testing.T) {
 				return f.svc.RemoveMember(ctx, owner.User.ID, ws, owner.User.ID)
 			},
 		} {
-			ws, err := f.svc.CreateLibrary(ctx, owner.User.ID, name)
+			ws, err := f.svc.CreateNotebook(ctx, owner.User.ID, name)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -46,7 +46,7 @@ func TestOwnersActingAtOnceKeepAnOwner(t *testing.T) {
 				if err := q.LockOwners(ctx, ws.ID); err != nil {
 					return err
 				}
-				if err := q.UpdateMemberRole(ctx, sqlitedb.UpdateMemberRoleParams{LibraryID: ws.ID, UserID: bea.ID, Role: string(authz.Admin)}); err != nil {
+				if err := q.UpdateMemberRole(ctx, sqlitedb.UpdateMemberRoleParams{NotebookID: ws.ID, UserID: bea.ID, Role: string(authz.Admin)}); err != nil {
 					return err
 				}
 				go func() { done <- act(ws.ID, bea) }()

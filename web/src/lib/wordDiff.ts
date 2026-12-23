@@ -1,4 +1,4 @@
-// What changed between two versions of a text, word by word, for a page's
+// What changed between two versions of a text, word by word, for a note's
 // history: runs of text kept, added and removed, in reading order.
 
 export interface Change {

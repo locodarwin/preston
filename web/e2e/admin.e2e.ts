@@ -5,7 +5,7 @@ import {
 	emailTo,
 	serverSignIn,
 	linkFromEmail,
-	makeProject,
+	makeSubnotebook,
 	newMember,
 	OWNER,
 	SIGNED_OUT,
@@ -13,7 +13,7 @@ import {
 	newPerson
 } from './helpers';
 
-// The admin page, the security log and sharing projects with guests. The
+// The admin page, the security log and sharing subnotebooks with guests. The
 // owner set up the instance, so they are its admin; anyone else is
 // someone new, so changes to them reach no other test.
 test.use({ storageState: OWNER });
@@ -99,7 +99,7 @@ test('an admin makes someone an admin, and signs them out everywhere', async ({
 	await again.getByRole('button', { name: 'Email me a sign-in link' }).click();
 	await expect(again.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 	await again.goto(await linkFromEmail(email));
-	await expect(again.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(again.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await again.goto('/settings/security');
 	const log = again.getByRole('list', { name: 'Recent activity' });
 	await expect(log.getByText(/^Signed out on every device by .+, an admin/)).toBeVisible();
@@ -153,10 +153,10 @@ test('changing who is an admin, or signing someone out everywhere, offers to sig
 
 test('an admin cancels any open invitation', async ({ page }) => {
 	await page.goto('/');
-	const ws = await apiCall(page, 'POST', '/libraries', { name: `Invites ${Date.now()}` });
+	const ws = await apiCall(page, 'POST', '/notebooks', { name: `Invites ${Date.now()}` });
 	const email = uniqueEmail('pending');
 	expect(
-		(await apiCall(page, 'POST', `/libraries/${ws.body.id}/invites`, { email, role: 'guest' }))
+		(await apiCall(page, 'POST', `/notebooks/${ws.body.id}/invites`, { email, role: 'guest' }))
 			.status
 	).toBe(201);
 	await page.goto('/settings/admin');
@@ -175,7 +175,7 @@ test('a sign-in from a new browser is in the log and emailed', async ({ browser 
 	await phone.getByRole('button', { name: 'Email me a sign-in link' }).click();
 	await expect(phone.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 	await phone.goto(await linkFromEmail(email));
-	await expect(phone.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(phone.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	const mail = await emailTo(email, /^Preston: new sign-in on /);
 	expect(mail).toContain('/settings/security');
 
@@ -198,22 +198,22 @@ test('a sign-in from a new browser is in the log and emailed', async ({ browser 
 	await phone.context().close();
 });
 
-test('a guest is given a project and loses it again', async ({ page, browser, isMobile }) => {
+test('a guest is given a subnotebook and loses it again', async ({ page, browser, isMobile }) => {
 	const {
 		page: gus,
 		context,
-		library
+		notebook
 	} = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Gus', 'guest');
 	const name = `Garden ${Date.now()}`;
-	const { id } = await makeProject(page, library.id, { name }, [{ title: 'Plant beans' }]);
+	const { id } = await makeSubnotebook(page, notebook.id, { name }, [{ title: 'Plant beans' }]);
 	const book = (p: Page) => p.locator('#main').getByRole('link', { name: new RegExp(name) });
 
-	await gus.goto(`/?ws=${library.id}`);
-	await expect(gus.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
+	await gus.goto(`/?ws=${notebook.id}`);
+	await expect(gus.getByRole('heading', { name: 'Notebook', level: 1 })).toBeVisible();
 	await expect(book(gus)).toHaveCount(0);
 
-	await page.goto(`/projects/${id}?ws=${library.id}`);
-	await page.getByRole('button', { name: 'More for this project' }).click();
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	await page.getByRole('button', { name: 'More for this subnotebook' }).click();
 	await page.getByRole('menuitem', { name: 'Share with guests' }).click();
 	const dialog = page.getByRole('dialog', { name: `Share ${name}` });
 	const box = dialog.getByRole('checkbox', { name: `Gus can see ${name}` });
@@ -222,7 +222,7 @@ test('a guest is given a project and loses it again', async ({ page, browser, is
 	await expect(box).toBeChecked();
 	if (!isMobile) await axe(page);
 
-	// His open app loads the library afresh, and the project is there.
+	// His open app loads the notebook afresh, and the subnotebook is there.
 	await expect(book(gus).first()).toBeVisible({ timeout: 15_000 });
 	await book(gus).first().click();
 	await expect(gus.getByRole('treeitem', { name: /^Plant beans/ })).toBeVisible();

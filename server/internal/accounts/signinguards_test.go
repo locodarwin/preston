@@ -100,7 +100,7 @@ func TestOrgSignInOnlyAtItsDomains(t *testing.T) {
 	})
 }
 
-// Google Library's provider signs in any Google account: its hd claim
+// Google Notebook's provider signs in any Google account: its hd claim
 // must be one of the domains.
 func TestOrgSignInGoogleHostedDomain(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
@@ -120,7 +120,7 @@ func TestOrgSignInGoogleHostedDomain(t *testing.T) {
 		p.Set(func(p *oidctest.Provider) { p.Extra = map[string]any{"hd": "gmail.example"} })
 		_, err = orgSignIn(t, f, p, "dana@acme.test")
 		wantKind(t, err, accounts.Forbidden)
-		wantMessage(t, err, "isn't one of your organization's Google Library accounts")
+		wantMessage(t, err, "isn't one of your organization's Google Notebook accounts")
 	})
 }
 
@@ -226,7 +226,7 @@ func TestOrgDomainHoldsEverywhere(t *testing.T) {
 		ctx := context.Background()
 		f, p := orgFixture(t, d)
 		owner := f.setup(t) // shawn@example.com
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		dana, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, ws.ID, "dana@acme.test", authz.Member), nil, "Dana", accounts.Client{})
 		if err != nil || dana.SessionToken == "" {
 			t.Fatalf("Dana = %+v, %v", dana, err)
@@ -316,7 +316,7 @@ func TestInviteAtOrgDomainSendsToTheButton(t *testing.T) {
 		f, p := orgFixture(t, d)
 		owner := f.setup(t)
 		turnOn(t, f, p, *owner, orgSettings(p, "acme.test"))
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 
 		in, wsID, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, ws.ID, "wren@acme.test", authz.Member), nil, "Wren", accounts.Client{})
 		if err != nil || in.SessionToken != "" || in.OrgButton != "Sign in with Acme" || in.User.Email != "wren@acme.test" || wsID != ws.ID {

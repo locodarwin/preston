@@ -30,10 +30,10 @@ const doc = text
 
 const on = asked.get('spelling') !== 'off';
 const service = new spelling.Spelling();
-service.setLists([{ id: 'project', words: ['Ysolde', 'Brightwell', 'Mara', 'Elspeth'] }]);
+service.setLists([{ id: 'subnotebook', words: ['Ysolde', 'Brightwell', 'Mara', 'Elspeth'] }]);
 const said: string[] = [];
 
-const view = new EditorView(document.querySelector('#page'), {
+const view = new EditorView(document.querySelector('#note'), {
 	state: EditorState.create({
 		doc,
 		plugins: [

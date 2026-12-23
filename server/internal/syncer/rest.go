@@ -127,7 +127,7 @@ func ETagMatches(header, etag string, weak bool) bool {
 	return false
 }
 
-// label is an entity's name for messages: "page thread".
+// label is an entity's name for messages: "note thread".
 func (e *entity) label() string { return strings.ReplaceAll(e.name, "_", " ") }
 
 func noSuch(e *entity) error {
@@ -156,7 +156,7 @@ type record struct {
 // asRecord is a row as REST shows it, with what is worked out from it.
 func asRecord(e *entity, r record) Record {
 	snap := r.row.snapshot(e)
-	if e.name == "page" {
+	if e.name == "note" {
 		snap.Fields["name"] = nameOf(r.values)
 	}
 	return Record{Row: snap, CreatedAt: r.created.UTC(), UpdatedAt: r.updated.UTC()}
@@ -186,13 +186,13 @@ func queryColumns(ctx context.Context, q querier, dialect db.Dialect, e *entity,
 }
 
 // Get returns one row the user may see, deleted or not. A row deleted for
-// good, in another library, or out of the user's sight is NotFound.
-func (s *Service) Get(ctx context.Context, userID, libraryID, entity, id string) (*Record, error) {
+// good, in another notebook, or out of the user's sight is NotFound.
+func (s *Service) Get(ctx context.Context, userID, notebookID, entity, id string) (*Record, error) {
 	e, err := restEntity(entity)
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +201,7 @@ func (s *Service) Get(ctx context.Context, userID, libraryID, entity, id string)
 	if err != nil {
 		return nil, err
 	}
-	if len(recs) == 0 || recs[0].libraryID != libraryID {
+	if len(recs) == 0 || recs[0].notebookID != notebookID {
 		return nil, noSuch(e)
 	}
 	in, err := scopeOf(ctx, d, d.Dialect, e, recs[0].row)
@@ -231,13 +231,13 @@ func marks(n int) string { return strings.TrimSuffix(strings.Repeat("?, ", n), "
 // listWhere is the WHERE clause, and its arguments, for the rows of a
 // list the viewer sees. Visibility is decided in the SQL, so every page
 // is full and the cursor is exact.
-func listWhere(e *entity, v *viewer, libraryID string, q Query) (where string, args []any, err error) {
-	conds := []string{"library_id = ?", "id > ?"}
-	args = []any{libraryID, q.After}
+func listWhere(e *entity, v *viewer, notebookID string, q Query) (where string, args []any, err error) {
+	conds := []string{"notebook_id = ?", "id > ?"}
+	args = []any{notebookID, q.After}
 	if !q.IncludeDeleted {
 		conds = append(conds, "deleted_at IS NULL")
 	}
-	if cond, more := seenWhere(e, v, libraryID, e.table, !q.IncludeDeleted, 0); cond != "" {
+	if cond, more := seenWhere(e, v, notebookID, e.table, !q.IncludeDeleted, 0); cond != "" {
 		conds = append(conds, cond)
 		args = append(args, more...)
 	}
@@ -271,7 +271,7 @@ func listWhere(e *entity, v *viewer, libraryID string, q Query) (where string, a
 }
 
 // List returns a page of the rows the user may see, in ID order.
-func (s *Service) List(ctx context.Context, userID, libraryID, entity string, q Query) (Page, error) {
+func (s *Service) List(ctx context.Context, userID, notebookID, entity string, q Query) (Page, error) {
 	e, err := restEntity(entity)
 	if err != nil {
 		return Page{}, err
@@ -285,12 +285,12 @@ func (s *Service) List(ctx context.Context, userID, libraryID, entity string, q 
 	if q.After != "" && !idPattern.MatchString(q.After) {
 		return Page{}, fieldError("after", "after must be the ID of the last row of the page before.")
 	}
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return Page{}, err
 	}
 	d := s.st.DB()
-	where, args, err := listWhere(e, v, libraryID, q)
+	where, args, err := listWhere(e, v, notebookID, q)
 	if err != nil {
 		return Page{Rows: []Record{}}, err
 	}
@@ -336,12 +336,12 @@ func (s *Service) seen(ctx context.Context, e *entity, v *viewer, recs []record)
 
 // Write makes, changes or deletes one row, through the merge. It returns
 // the row as it stands afterward, and whether this write made it.
-func (s *Service) Write(ctx context.Context, userID, libraryID string, w Write) (*Record, bool, error) {
+func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write) (*Record, bool, error) {
 	e, err := restEntity(w.Entity)
 	if err != nil {
 		return nil, false, err
 	}
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, false, err
 	}
@@ -376,7 +376,7 @@ func (s *Service) Write(ctx context.Context, userID, libraryID string, w Write) 
 	serverID := false
 	workedOut := ""
 	if creating {
-		if workedOut, err = workedIDFor(e, libraryID, fields); err != nil {
+		if workedOut, err = workedIDFor(e, notebookID, fields); err != nil {
 			return nil, false, err
 		}
 		if workedOut != "" {
@@ -400,7 +400,7 @@ func (s *Service) Write(ctx context.Context, userID, libraryID string, w Write) 
 	case w.Key != "":
 		// A retry of the same create names the same row, so it finds its
 		// op already applied rather than making a second row.
-		id = ids.HashID("rest\n" + userID + "\n" + libraryID + "\n" + e.name + "\n" + w.Key)
+		id = ids.HashID("rest\n" + userID + "\n" + notebookID + "\n" + e.name + "\n" + w.Key)
 		serverID = true
 	default:
 		id = uuid.NewString()
@@ -409,8 +409,8 @@ func (s *Service) Write(ctx context.Context, userID, libraryID string, w Write) 
 	opID := uuid.NewString()
 	if w.Key != "" {
 		// Scoped to its user and target: applied_ops is shared by every
-		// library.
-		sum := sha256.Sum256([]byte(strings.Join([]string{userID, libraryID, w.Mode.String(), e.name, id, w.Key}, "\n")))
+		// notebook.
+		sum := sha256.Sum256([]byte(strings.Join([]string{userID, notebookID, w.Mode.String(), e.name, id, w.Key}, "\n")))
 		opID = "rest-" + hex.EncodeToString(sum[:])[:40]
 	}
 	if w.Mode == Delete {
@@ -419,11 +419,11 @@ func (s *Service) Write(ctx context.Context, userID, libraryID string, w Write) 
 	}
 
 	op := Op{OpID: opID, Entity: e.name, ID: id, Fields: fields, rest: &restCond{mode: w.Mode, ifMatch: w.IfMatch}, serverID: serverID}
-	since, err := s.st.GetChangeSeq(ctx, libraryID)
+	since, err := s.st.GetChangeSeq(ctx, notebookID)
 	if err != nil {
 		return nil, false, err
 	}
-	res, changed, err := s.apply(ctx, v, libraryID, op)
+	res, changed, err := s.apply(ctx, v, notebookID, op)
 	if db.IsUniqueViolation(err) {
 		return nil, false, apperr.New(apperr.Conflict, "A %s with that ID already exists.", e.label())
 	}
@@ -431,7 +431,7 @@ func (s *Service) Write(ctx context.Context, userID, libraryID string, w Write) 
 		return nil, false, err
 	}
 	if changed {
-		if err := s.changed(ctx, libraryID, since); err != nil {
+		if err := s.changed(ctx, notebookID, since); err != nil {
 			return nil, false, err
 		}
 	}
@@ -446,11 +446,11 @@ func (s *Service) Write(ctx context.Context, userID, libraryID string, w Write) 
 	if err != nil {
 		return nil, false, err
 	}
-	if len(recs) == 0 || recs[0].libraryID != libraryID {
+	if len(recs) == 0 || recs[0].notebookID != notebookID {
 		return nil, false, noSuch(e)
 	}
 	// A retry answered from the applied op never reached the checks:
-	// someone who has since lost the project must not read the row now.
+	// someone who has since lost the subnotebook must not read the row now.
 	in, err := scopeOf(ctx, d, d.Dialect, e, recs[0].row)
 	if err != nil {
 		return nil, false, err
@@ -465,7 +465,7 @@ func (s *Service) Write(ctx context.Context, userID, libraryID string, w Write) 
 // workedIDFor is the ID a create's fields make, or "" for an entity, or a
 // row of it, whose ID is drawn. A row whose ID is worked out needs what it
 // is made from.
-func workedIDFor(e *entity, libraryID string, fields map[string]json.RawMessage) (string, error) {
+func workedIDFor(e *entity, notebookID string, fields map[string]json.RawMessage) (string, error) {
 	made, ok := workedIDs[e.name]
 	if !ok {
 		return "", nil
@@ -490,7 +490,7 @@ func workedIDFor(e *entity, libraryID string, fields map[string]json.RawMessage)
 	if errors.As(checkOneList(e, &row{values: values}), &rej) {
 		return "", fieldError(rej.field, "%s", rej.msg)
 	}
-	id := workedIDOf(e, libraryID, values)
+	id := workedIDOf(e, notebookID, values)
 	if id == "" && !made.mayBeDrawn {
 		return "", apperr.New(apperr.Invalid, "A %s's id is made from %s.", e.label(), made.from)
 	}
@@ -500,10 +500,10 @@ func workedIDFor(e *entity, libraryID string, fields map[string]json.RawMessage)
 // prepareREST runs inside a REST op's transaction, after its row is
 // loaded (and locked): it checks the op's condition, gives a new row
 // every field it was not given, and stamps the op.
-func (s *Service) prepareREST(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer, e *entity, r *row, op *Op, libraryID string, now time.Time) error {
+func (s *Service) prepareREST(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer, e *entity, r *row, op *Op, notebookID string, now time.Time) error {
 	c := op.rest
 	visible := false
-	if r.exists && r.libraryID == libraryID {
+	if r.exists && r.notebookID == notebookID {
 		in, err := scopeOf(ctx, tx, dialect, e, r)
 		if err != nil {
 			return err
@@ -512,7 +512,7 @@ func (s *Service) prepareREST(ctx context.Context, tx *sql.Tx, dialect db.Dialec
 	}
 	switch {
 	case c.mode == Create && r.exists:
-		// Whichever library has it.
+		// Whichever notebook has it.
 		return refuse(apperr.Conflict, "id", "A %s with that ID already exists.", e.label())
 	case (c.mode == Update || c.mode == Delete) && !visible, c.mode == Upsert && r.exists && !visible:
 		// Missing, elsewhere and out of sight look the same.
@@ -527,7 +527,7 @@ func (s *Service) prepareREST(ctx context.Context, tx *sql.Tx, dialect db.Dialec
 		// before it.
 		fields["deleted_at"], _ = json.Marshal(jsonValue(r.values["deleted_at"]))
 	}
-	if body, given := fields["body"]; e.name == "page_comment" && r.exists && given {
+	if body, given := fields["body"]; e.name == "note_comment" && r.exists && given {
 		// As the app does: a comment whose words change is marked edited.
 		if _, marked := fields["edited_at"]; !marked {
 			if val, err := decode(e.field("body"), body); err == nil && !sameValue(r.values["body"], val) {
@@ -543,7 +543,7 @@ func (s *Service) prepareREST(ctx context.Context, tx *sql.Tx, dialect db.Dialec
 				continue
 			}
 			if f.name == "sort_key" {
-				key, err := nextSortKey(ctx, tx, dialect, v, e, fields, libraryID)
+				key, err := nextSortKey(ctx, tx, dialect, v, e, fields, notebookID)
 				if err != nil {
 					return err
 				}
@@ -567,9 +567,9 @@ func (s *Service) prepareREST(ctx context.Context, tx *sql.Tx, dialect db.Dialec
 			}
 		}
 	}
-	if e.name == "page" && r.exists && r.values["parent_id"] == nil && fields["parent_id"] == nil &&
-		(fields["project_id"] != nil || fields["unfiled_by"] != nil) {
-		// It goes to the top of there: a move under another page that a device
+	if e.name == "note" && r.exists && r.values["parent_id"] == nil && fields["parent_id"] == nil &&
+		(fields["subnotebook_id"] != nil || fields["unfiled_by"] != nil) {
+		// It goes to the top of there: a move under another note that a device
 		// made before this one is no news any more.
 		fields["parent_id"] = json.RawMessage("null")
 	}
@@ -598,7 +598,7 @@ func defaultOf(f *field) (any, bool) {
 // count: a key made after others would tell that they are there. Keys are checked
 // on every write, but a row from before that may hold one the server cannot
 // follow, which is passed over.
-func nextSortKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer, e *entity, fields map[string]json.RawMessage, libraryID string) (string, error) {
+func nextSortKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer, e *entity, fields map[string]json.RawMessage, notebookID string) (string, error) {
 	ref := func(name string) string {
 		var id string
 		_ = json.Unmarshal(fields[name], &id) // what is no ID is refused later on
@@ -607,12 +607,12 @@ func nextSortKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer,
 	var last string
 	var err error
 	switch {
-	case e.name == "page":
-		last, err = lastSortKeyAt(ctx, tx, dialect, v, libraryID, ref("project_id"), ref("parent_id"))
+	case e.name == "note":
+		last, err = lastSortKeyAt(ctx, tx, dialect, v, notebookID, ref("subnotebook_id"), ref("parent_id"))
 	case e.parent != "":
-		last, err = lastKey(ctx, tx, dialect, v, e, libraryID, e.parent+" = ?", ref(e.parent))
+		last, err = lastKey(ctx, tx, dialect, v, e, notebookID, e.parent+" = ?", ref(e.parent))
 	default:
-		last, err = lastKey(ctx, tx, dialect, v, e, libraryID, "")
+		last, err = lastKey(ctx, tx, dialect, v, e, notebookID, "")
 	}
 	if err != nil {
 		return "", err
@@ -625,19 +625,19 @@ func nextSortKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer,
 }
 
 // lastKey is the largest key the server can follow among an entity's rows in a
-// library that the viewer sees and that the condition holds for, or "" for none.
-func lastKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer, e *entity, libraryID, where string, args ...any) (string, error) {
+// notebook that the viewer sees and that the condition holds for, or "" for none.
+func lastKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer, e *entity, notebookID, where string, args ...any) (string, error) {
 	// Keys compare byte by byte, as in the app; Postgres would otherwise
 	// order them by the database's locale.
 	col := "sort_key"
 	if dialect == db.Postgres {
 		col = `sort_key COLLATE "C"`
 	}
-	conds, all := []string{"library_id = ?"}, []any{libraryID}
+	conds, all := []string{"notebook_id = ?"}, []any{notebookID}
 	if where != "" {
 		conds, all = append(conds, where), append(all, args...)
 	}
-	if cond, more := seenWhere(e, v, libraryID, e.table, false, 0); cond != "" {
+	if cond, more := seenWhere(e, v, notebookID, e.table, false, 0); cond != "" {
 		conds, all = append(conds, cond), append(all, more...)
 	}
 	from := " FROM " + e.table + " WHERE " + strings.Join(conds, " AND ")
@@ -668,7 +668,7 @@ const restNode = "api"
 // the fields it writes, whichever is later. A write then never loses to
 // one the server already holds (from a device up to maxClockSkew ahead),
 // and a skewed clock on one field does not push the rest of the row's
-// stamps ahead. A library's writes take turns, so of two in one
+// stamps ahead. A notebook's writes take turns, so of two in one
 // millisecond the second observes the first.
 func stampAfter(now time.Time, clocks map[string]string, fields []string) string {
 	ms, counter := now.UnixMilli(), int64(0)

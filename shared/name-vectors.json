@@ -158,7 +158,7 @@
 		},
 		{
 			"title": "",
-			"body": "<!-- preston:drawing 1b2c -->\n![Drawing](/api/v1/libraries/a/attachments/b/file)\n\nBelow the drawing",
+			"body": "<!-- preston:drawing 1b2c -->\n![Drawing](/api/v1/notebooks/a/attachments/b/file)\n\nBelow the drawing",
 			"name": "Below the drawing"
 		},
 		{
@@ -173,7 +173,7 @@
 		},
 		{
 			"title": "",
-			"body": "![A cat](/api/v1/libraries/a/attachments/b/file)",
+			"body": "![A cat](/api/v1/notebooks/a/attachments/b/file)",
 			"name": ""
 		},
 		{
@@ -188,7 +188,7 @@
 		},
 		{
 			"title": "",
-			"body": "[**Bold** link](?page=1)",
+			"body": "[**Bold** link](?note=1)",
 			"name": "Bold link"
 		},
 		{

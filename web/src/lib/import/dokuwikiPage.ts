@@ -104,7 +104,7 @@ const THIRDS: Record<string, number> = {
 };
 
 /** A page's own width in pixels, near enough, to turn a picture's width into a share of it. */
-const PAGE_WIDTH = 720;
+const NOTE_WIDTH = 720;
 /** The deepest that lists, quotes and marks go. */
 const MAX_LIST = 12;
 const MAX_QUOTE = 8;
@@ -855,7 +855,7 @@ class Page {
 		if (!image || /\blinkonly\b/.test(asked))
 			return [text(name, [linkMark(`import:${file.name}`)])];
 		const width = Number(/(?:^|&)(\d{1,5})(?:x\d{1,5})?(?:&|$)/.exec(asked)?.[1] ?? 0);
-		const share = Math.round((width / PAGE_WIDTH) * 100);
+		const share = Math.round((width / NOTE_WIDTH) * 100);
 		return [
 			{
 				type: 'image',

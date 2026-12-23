@@ -26,9 +26,9 @@ import (
 func soFar(devices []*device) []*device {
 	var out []*device
 	for _, d := range devices {
-		c := &device{k: d.k, name: d.name, page: d.page, words: map[string][]string{}, files: slices.Clone(d.files)}
-		for page, words := range d.words {
-			c.words[page] = slices.Clone(words)
+		c := &device{k: d.k, name: d.name, note: d.note, words: map[string][]string{}, files: slices.Clone(d.files)}
+		for note, words := range d.words {
+			c.words[note] = slices.Clone(words)
 		}
 		out = append(out, c)
 	}
@@ -37,7 +37,7 @@ func soFar(devices []*device) []*device {
 
 // Backups are made while people write and upload, and one is restored after
 // the files it names were deleted for good. It holds everything that was
-// kept before it was begun; every page says what its document does; every
+// kept before it was begun; every note says what its document does; every
 // file is there; and each device, told that its copy is of another history,
 // loads a fresh one and carries on.
 func TestARestoredBackupIsWhole(t *testing.T) {
@@ -140,7 +140,7 @@ func TestARestoredBackupIsWhole(t *testing.T) {
 		for key, fields := range maps.All(fresh.replica) {
 			if id, ok := cutEntity(key, "file_version"); ok && fields["deleted_at"] == nil {
 				named++
-				if resp, _, err := k.call(k.client, "GET", "/libraries/"+k.library+"/file-versions/"+id+"/file", "", nil, nil); err != nil || resp.StatusCode != 200 {
+				if resp, _, err := k.call(k.client, "GET", "/notebooks/"+k.notebook+"/file-versions/"+id+"/file", "", nil, nil); err != nil || resp.StatusCode != 200 {
 					t.Errorf("a file the backup names is gone: %v", err)
 				}
 			}

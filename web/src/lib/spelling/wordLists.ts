@@ -1,5 +1,5 @@
 // Words that are right because someone says so: a personal list, a
-// project's or the library's own names and invented words, and words ignored
+// subnotebook's or the notebook's own names and invented words, and words ignored
 // everywhere. Several lists count at once.
 
 import { capital, caseOf, upperCase } from './hunspell/letters.js';

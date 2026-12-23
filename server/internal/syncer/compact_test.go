@@ -27,11 +27,11 @@ func TestCompactionSendsLateDevicesBack(t *testing.T) {
 		ctx := context.Background()
 		w := newWorld(t, d)
 		owner := w.users["owner"]
-		project, note := uuid.NewString(), uuid.NewString()
+		subnotebook, note := uuid.NewString(), uuid.NewString()
 		now := time.Now()
 		for _, r := range w.push("owner",
-			op("project", project, hlcAt(now, "own1"), newProject("Garden")),
-			op("page", note, hlcAt(now.Add(time.Millisecond), "own1"), newPage(project, nil, "Water")),
+			op("subnotebook", subnotebook, hlcAt(now, "own1"), newSubnotebook("Garden")),
+			op("note", note, hlcAt(now.Add(time.Millisecond), "own1"), newNote(subnotebook, nil, "Water")),
 		) {
 			wantStatus(t, r, "applied")
 		}
@@ -39,11 +39,11 @@ func TestCompactionSendsLateDevicesBack(t *testing.T) {
 		must(t, err)
 		laptopSeq := snap.Seq
 		// Made offline, sent only when the laptop is back.
-		unsent := op("page", note, hlcAt(now.Add(2*time.Millisecond), "lap1"), map[string]any{"title": "Water the beans"})
+		unsent := op("note", note, hlcAt(now.Add(2*time.Millisecond), "lap1"), map[string]any{"title": "Water the beans"})
 
 		for _, r := range w.push("owner",
-			op("page", uuid.NewString(), hlcAt(now.Add(3*time.Millisecond), "own1"), newPage(project, nil, "Weed")),
-			op("page", note, hlcAt(now.Add(4*time.Millisecond), "own1"), map[string]any{"aliases": []any{"Before noon"}}),
+			op("note", uuid.NewString(), hlcAt(now.Add(3*time.Millisecond), "own1"), newNote(subnotebook, nil, "Weed")),
+			op("note", note, hlcAt(now.Add(4*time.Millisecond), "own1"), map[string]any{"aliases": []any{"Before noon"}}),
 		) {
 			wantStatus(t, r, "applied")
 		}
@@ -81,7 +81,7 @@ func TestCompactionSendsLateDevicesBack(t *testing.T) {
 			}
 		}
 		if title != "Water the beans" || fmt.Sprint(aliases) != `["Before noon"]` {
-			t.Fatalf("after bootstrapping again the page is %q / %v, want the laptop's title and the owner's aliases", title, aliases)
+			t.Fatalf("after bootstrapping again the note is %q / %v, want the laptop's title and the owner's aliases", title, aliases)
 		}
 		if _, err := w.svc.Pull(ctx, owner, w.ws, snap.Seq); err != nil {
 			t.Fatalf("pull after bootstrapping again: %v", err)
@@ -146,7 +146,7 @@ func TestCheckSchema(t *testing.T) {
 // web/src/lib/sync/entities.ts and add the new fingerprint; otherwise
 // update the current one.
 var fingerprints = map[int]string{
-	1: "384afbfbb8b57bb5",
+	1: "90136bca13365765",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

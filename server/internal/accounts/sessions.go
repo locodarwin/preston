@@ -18,15 +18,15 @@ type Authenticated struct {
 	Session store.Session
 	// Token is the API token the request came with; nil with a session.
 	Token *sqlitedb.ApiToken
-	// Reach is the libraries Token reaches, when it does not reach all of
-	// the person's (Token.AllLibraries).
+	// Reach is the notebooks Token reaches, when it does not reach all of
+	// the person's (Token.AllNotebooks).
 	Reach []string
 }
 
-// Reaches says whether the request may reach a library as far as its
-// token goes: a session, or a token for every library, reaches any.
-func (a *Authenticated) Reaches(libraryID string) bool {
-	return a.Token == nil || a.Token.AllLibraries || slices.Contains(a.Reach, libraryID)
+// Reaches says whether the request may reach a notebook as far as its
+// token goes: a session, or a token for every notebook, reaches any.
+func (a *Authenticated) Reaches(notebookID string) bool {
+	return a.Token == nil || a.Token.AllNotebooks || slices.Contains(a.Reach, notebookID)
 }
 
 // Authenticate looks up the session for a cookie token, renewing its

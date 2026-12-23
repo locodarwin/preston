@@ -112,7 +112,7 @@ describe('drawings', () => {
 			font: 'Inter',
 			image: () => null
 		};
-		const svg = drawingSvg([shape({ text: 'A <b> & c' })], paint, 'Flow', 'paint-page');
+		const svg = drawingSvg([shape({ text: 'A <b> & c' })], paint, 'Flow', 'paint-note');
 		expect(svg).toContain('<title>Flow</title>');
 		expect(svg).toContain('A &lt;b&gt; &amp; c');
 		expect(svg).toContain('fill="paint-diagram-node-bg"');

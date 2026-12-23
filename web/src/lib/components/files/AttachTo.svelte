@@ -1,15 +1,15 @@
 <script lang="ts">
-	// Attaching files to a page, by link: chosen from a list, which words in the
-	// title narrow. It starts with the pages of the project the files are in.
-	// The page then shows each file's newest version.
+	// Attaching files to a note, by link: chosen from a list, which words in the
+	// title narrow. It starts with the notes of the subnotebook the files are in.
+	// The note then shows each file's newest version.
 	import FileText from '@lucide/svelte/icons/file-text';
 	import { matches } from '../../files';
 	import { engine } from '../../sync/engine.svelte';
 	import type { StoredFile } from '../../sync/entities';
 	import { linkFile } from '../../sync/files';
 	import { toasts } from '../../toasts.svelte';
-	import { pageTitle, whereIs } from '../../pages';
-	import { mayEdit } from '../../projectRole';
+	import { noteTitle, whereIs } from '../../notes';
+	import { mayEdit } from '../../subnotebookRole';
 	import Button from '../Button.svelte';
 	import Modal from './Modal.svelte';
 
@@ -26,20 +26,20 @@
 		where: string;
 	}
 
-	/** How many pages are listed: past these, words find the one meant. */
+	/** How many notes are listed: past these, words find the one meant. */
 	const LISTED = 30;
 	const fitting = $derived.by(() => {
 		const r = replica;
 		if (!r) return [];
-		const own = new Set(files.map((f) => f.projectId).filter(Boolean));
+		const own = new Set(files.map((f) => f.subnotebookId).filter(Boolean));
 		return r
-			.allPages()
-			.filter((p) => mayEdit(ws, p.projectId) && matches(pageTitle(p), words))
-			.map((p) => ({ p, near: p.projectId !== null && own.has(p.projectId) }))
+			.allNotes()
+			.filter((p) => mayEdit(ws, p.subnotebookId) && matches(noteTitle(p), words))
+			.map((p) => ({ p, near: p.subnotebookId !== null && own.has(p.subnotebookId) }))
 			.sort(
 				(a, b) =>
 					Number(b.near) - Number(a.near) ||
-					pageTitle(a.p).localeCompare(pageTitle(b.p), undefined, { numeric: true })
+					noteTitle(a.p).localeCompare(noteTitle(b.p), undefined, { numeric: true })
 			)
 			.map(({ p }) => p);
 	});
@@ -48,7 +48,7 @@
 		if (!r) return [];
 		return fitting
 			.slice(0, LISTED)
-			.map((p) => ({ id: p.id, title: pageTitle(p), where: whereIs(r, p) }));
+			.map((p) => ({ id: p.id, title: noteTitle(p), where: whereIs(r, p) }));
 	});
 	let chosen = $state('');
 	const target = $derived(found.find((t) => t.id === chosen));
@@ -58,10 +58,10 @@
 		if (!target) return;
 		// Said now: closing takes the files away from this dialog.
 		const said = `Attached ${what} to ${target.title}`;
-		const pageId = target.id;
+		const noteId = target.id;
 		const { done, undo } = engine.track(() =>
 			engine.group(async () => {
-				for (const f of files) await linkFile(ws, pageId, f.id);
+				for (const f of files) await linkFile(ws, noteId, f.id);
 			})
 		);
 		await done;
@@ -78,7 +78,7 @@
 	</label>
 	{#if found.length}
 		<fieldset class="list">
-			<legend class="visually-hidden">{words.trim() ? 'Notes found' : 'Pages'}</legend>
+			<legend class="visually-hidden">{words.trim() ? 'Notes found' : 'Notes'}</legend>
 			{#each found as t (t.id)}
 				<label class="item" class:on={t.id === chosen}>
 					<input type="radio" name="{uid}-target" value={t.id} bind:group={chosen} />

@@ -1,4 +1,4 @@
-// Documents whose edits the server refused and the device took back (a page
+// Documents whose edits the server refused and the device took back (a note
 // locked meanwhile): an editor holding one builds it again from its rows,
 // so the words taken back leave the screen too and nothing typed after them
 // builds on what the server never had.

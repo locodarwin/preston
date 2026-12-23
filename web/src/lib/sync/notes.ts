@@ -1,0 +1,327 @@
+// What the app can do with notes: made, from a template or blank, moved,
+// locked, deleted and brought back; their fields, other names and pictures;
+// and the templates. Apart from data.ts, so what never shows a note never
+// loads it. A note is in a subnotebook or in its owner's Unfiled, and what is
+// under it is always in the same place.
+import { lockedUnder } from '../noteLock';
+import { PALETTE } from '../theme/palette';
+import { session } from '../session.svelte';
+import { comeBack, outermost, under } from '../tree';
+import { uuid } from '../uuid';
+import { keyAfter, keyIn, replicaOf, setDeleted, setSubnotebookDeleted } from './data';
+import { engine } from './engine.svelte';
+import type { FieldKind, Note, NoteTemplate, TemplateField, Values } from './entities';
+import { noteFieldId } from './workedids';
+
+const now = () => new Date().toISOString();
+
+/** Whoever is signed in. */
+const me = () => engine.user ?? session.user?.id ?? '';
+
+/** The columns that say a note is in a subnotebook, or, null, in this person's Unfiled. */
+const placed = (subnotebookId: string | null): Values =>
+	subnotebookId === null
+		? { subnotebook_id: null, unfiled_by: me() }
+		: { subnotebook_id: subnotebookId, unfiled_by: null };
+
+export interface NewNote {
+	/** The subnotebook it is in, or null for Unfiled. The note it is under decides, if there is one. */
+	subnotebookId: string | null;
+	title?: string;
+	/** The note it is under, or null for the top. */
+	parentId?: string | null;
+	/** What it starts from: its fields are made, all empty. */
+	template?: NoteTemplate | null;
+	/** Text of its own, for one that starts with some. */
+	body?: string;
+}
+
+/**
+ * Makes a note, last among its siblings, as one step to undo. A template's
+ * text is not put in: whoever shows the note types it into the live document,
+ * so that it can be edited offline (DocEditor's fill).
+ */
+export async function createNote(ws: string, note: NewNote): Promise<string> {
+	const id = uuid();
+	const template = note.template ?? null;
+	const above = note.parentId ? replicaOf(ws).note(note.parentId) : undefined;
+	const parentId = above?.id ?? null;
+	const subnotebookId = above ? above.subnotebookId : note.subnotebookId;
+	await engine.together(ws, () => {
+		void engine.mutate(ws, 'note', id, (replica) => ({
+			...placed(subnotebookId),
+			parent_id: parentId,
+			created_by: me(),
+			...(template ? { template_id: template.id } : {}),
+			title: note.title?.trim() ?? '',
+			body: note.body ?? '',
+			sort_key: keyAfter(replica.notes(subnotebookId).filter((p) => p.parentId === parentId)),
+			deleted_at: null
+		}));
+		if (template) addFields(ws, id, template.fields);
+	});
+	return id;
+}
+
+/** Gives a note the fields it lacks of those given, after the ones it has. */
+function addFields(ws: string, noteId: string, fields: TemplateField[]) {
+	for (const f of fields) {
+		const id = noteFieldId(noteId, f.id);
+		const old = replicaOf(ws).get('note_field', id);
+		if (old && old.values.deleted_at == null) continue;
+		void engine.mutate(ws, 'note_field', id, (replica) => ({
+			...(old ? {} : { note_id: noteId, field_id: f.id, kind: f.kind, value: '' }),
+			name: f.name,
+			sort_key: keyAfter(replica.noteFields(noteId)),
+			deleted_at: null
+		}));
+	}
+}
+
+export function setNoteTitle(ws: string, noteId: string, title: string) {
+	return engine.mutate(ws, 'note', noteId, { title: title.trim() });
+}
+
+/**
+ * Locks a note against changes in the name of whoever is signed in, or
+ * unlocks it (noteLock.ts). The two fields go together.
+ */
+export function setNoteLock(ws: string, noteId: string, locked: boolean) {
+	const who = locked ? me() || null : null;
+	return engine.mutate(ws, 'note', noteId, {
+		locked_by: who,
+		locked_at: who ? now() : null
+	});
+}
+
+/** Where a note goes: a place, a note of it or the top, and the siblings' keys around it. */
+export interface NotePlace {
+	/** A subnotebook, null for Unfiled, or left out for the place it is in. */
+	subnotebookId?: string | null;
+	parentId: string | null;
+	before: string | null;
+	after: string | null;
+}
+
+/**
+ * Puts a note, with everything under it, at a place. The server refuses one
+ * inside itself. What is under it, in the trash too, is told the place as
+ * well, so that it shows there before the server has heard.
+ */
+export function moveNote(ws: string, noteId: string, to: NotePlace): Promise<void> {
+	const replica = replicaOf(ws);
+	const note = replica.note(noteId);
+	if (!note) return Promise.resolve();
+	const target = to.subnotebookId === undefined ? note.subnotebookId : to.subnotebookId;
+	return engine.together(ws, () =>
+		put(ws, note, target, { parent_id: to.parentId, sort_key: keyIn(to.before, to.after) })
+	);
+}
+
+/** Moves one note to a place, inside together(). */
+function put(ws: string, note: Note, subnotebookId: string | null, own: Values) {
+	const same = note.subnotebookId === subnotebookId;
+	const inside = same ? [] : under(replicaOf(ws).everyNote(note.subnotebookId), note.id);
+	void engine.mutate(ws, 'note', note.id, { ...(same ? {} : placed(subnotebookId)), ...own });
+	for (const p of inside) void engine.mutate(ws, 'note', p.id, placed(subnotebookId));
+}
+
+/** What a move of several notes did. */
+export interface MovedNotes {
+	/** The notes moved, without those under them. */
+	moved: Note[];
+	/** Those that stayed, being locked or having a locked note under them. */
+	stayed: Note[];
+}
+
+/**
+ * Moves notes, with everything under each, to a subnotebook or to Unfiled, at the
+ * end of its list or of a note's in it: one step to undo, however many. One
+ * inside another of those picked goes along with that one.
+ */
+export async function moveNotes(
+	ws: string,
+	noteIds: Iterable<string>,
+	to: { subnotebookId: string | null; parentId?: string | null }
+): Promise<MovedNotes> {
+	const replica = replicaOf(ws);
+	const above = to.parentId ? replica.note(to.parentId) : undefined;
+	const parentId = above?.id ?? null;
+	const subnotebookId = above ? above.subnotebookId : to.subnotebookId;
+	const live = replica.allNotes();
+	const out: MovedNotes = { moved: [], stayed: [] };
+	for (const note of outermost(live, noteIds)) {
+		// A note is never put inside itself.
+		if (above && (above.id === note.id || under(live, note.id).some((p) => p.id === above.id)))
+			continue;
+		out[note.lockedBy || lockedUnder(live, note.id) ? 'stayed' : 'moved'].push(note);
+	}
+	if (out.moved.length)
+		await engine.together(ws, () => {
+			for (const note of out.moved) {
+				const others = replica
+					.notes(subnotebookId)
+					.filter((p) => p.parentId === parentId && p.id !== note.id);
+				put(ws, note, subnotebookId, { parent_id: parentId, sort_key: keyAfter(others) });
+			}
+		});
+	return out;
+}
+
+/** Deletes a note and those under it, as one edit to undo. */
+export function deleteNote(ws: string, noteId: string) {
+	const replica = replicaOf(ws);
+	const note = replica.note(noteId);
+	if (!note) return Promise.resolve();
+	return setDeleted(ws, 'note', [note, ...under(replica.notes(note.subnotebookId), noteId)], now());
+}
+
+/**
+ * Brings a note back from the trash: with those under it that were deleted
+ * with it, the notes above it, and the subnotebook it is in, so it has somewhere
+ * to be.
+ */
+export async function restoreNote(ws: string, noteId: string): Promise<void> {
+	const replica = replicaOf(ws);
+	const note = replica.note(noteId);
+	if (!note?.deletedAt) return;
+	const back = comeBack(replica.everyNote(note.subnotebookId), note);
+	await engine.together(ws, () => {
+		if (note.subnotebookId && replica.anySubnotebook(note.subnotebookId)?.deletedAt)
+			void setSubnotebookDeleted(ws, note.subnotebookId, false);
+		void setDeleted(ws, 'note', back, null);
+	});
+}
+
+// What a note is about: its other names, its picture and its fields
+
+/** The names in a list, each once, as the server takes them. */
+export function cleanNames(names: string[]): string[] {
+	const out: string[] = [];
+	for (const n of names) {
+		const name = n.replace(/\s+/g, ' ').trim().slice(0, 200).trim();
+		if (name && !out.includes(name)) out.push(name);
+	}
+	return out.slice(0, 50);
+}
+
+export function setAliases(ws: string, noteId: string, names: string[]) {
+	return engine.mutate(ws, 'note', noteId, { aliases: cleanNames(names) });
+}
+
+/** Gives a note one of its own files as its picture, or none. */
+export function setPicture(ws: string, noteId: string, attachmentId: string | null) {
+	return engine.mutate(ws, 'note', noteId, { picture_id: attachmentId });
+}
+
+export function setFieldValue(ws: string, fieldId: string, value: string) {
+	return engine.mutate(ws, 'note_field', fieldId, { value });
+}
+
+export function renameField(ws: string, fieldId: string, name: string) {
+	return engine.mutate(ws, 'note_field', fieldId, { name: name.trim() });
+}
+
+/** A field of a note's own, last. */
+export async function addNoteField(
+	ws: string,
+	noteId: string,
+	field: { name: string; kind: FieldKind }
+): Promise<string> {
+	const id = uuid();
+	await engine.mutate(ws, 'note_field', id, (replica) => ({
+		note_id: noteId,
+		field_id: null,
+		name: field.name.trim(),
+		kind: field.kind,
+		value: '',
+		sort_key: keyAfter(replica.noteFields(noteId)),
+		deleted_at: null
+	}));
+	return id;
+}
+
+export function deleteNoteField(ws: string, fieldId: string) {
+	return engine.mutate(ws, 'note_field', fieldId, { deleted_at: now() });
+}
+
+/** The sort key that takes one of a list a step earlier (-1) or later (1), or null at an end. */
+function keyStep(list: { id: string; sortKey: string }[], id: string, by: -1 | 1): string | null {
+	const at = list.findIndex((x) => x.id === id);
+	const to = at + by;
+	if (at < 0 || to < 0 || to >= list.length) return null;
+	const [before, after] = by < 0 ? [list[to - 1], list[to]] : [list[to], list[to + 1]];
+	return keyIn(before?.sortKey ?? null, after?.sortKey ?? null);
+}
+
+export async function moveField(ws: string, noteId: string, fieldId: string, by: -1 | 1) {
+	const key = keyStep(replicaOf(ws).noteFields(noteId), fieldId, by);
+	if (key) await engine.mutate(ws, 'note_field', fieldId, { sort_key: key });
+}
+
+/**
+ * Has a note go by another template, or by none. It gets the fields it lacks.
+ * What it says stays: only fields of the old one that were never filled in go.
+ */
+export function setNoteTemplate(ws: string, noteId: string, template: NoteTemplate | null) {
+	const replica = replicaOf(ws);
+	const keep = new Set((template?.fields ?? []).map((f) => f.id));
+	const empty = replica
+		.noteFields(noteId)
+		.filter((f) => f.fieldId && !f.value && !keep.has(f.fieldId));
+	return engine.together(ws, () => {
+		void engine.mutate(ws, 'note', noteId, { template_id: template?.id ?? null });
+		for (const f of empty) void deleteNoteField(ws, f.id);
+		if (template) addFields(ws, noteId, template.fields);
+	});
+}
+
+// Templates
+
+export type TemplateChange = Partial<Pick<NoteTemplate, 'name' | 'color' | 'fields' | 'body'>>;
+
+export async function createTemplate(ws: string, name: string): Promise<string> {
+	const id = uuid();
+	await engine.mutate(ws, 'note_template', id, (replica) => ({
+		name: name.trim(),
+		color: PALETTE[replica.templates().length % PALETTE.length],
+		fields: [],
+		body: '',
+		sort_key: keyAfter(replica.templates()),
+		deleted_at: null
+	}));
+	return id;
+}
+
+/** Changes a template. No note made from it changes. */
+export function updateTemplate(ws: string, id: string, change: TemplateChange) {
+	return engine.mutate(ws, 'note_template', id, { ...change });
+}
+
+export function deleteTemplate(ws: string, id: string) {
+	return engine.mutate(ws, 'note_template', id, { deleted_at: now() });
+}
+
+export async function moveTemplate(ws: string, id: string, by: -1 | 1) {
+	const key = keyStep(replicaOf(ws).templates(), id, by);
+	if (key) await engine.mutate(ws, 'note_template', id, { sort_key: key });
+}
+
+/** The live notes that go by each template, by its ID. */
+export function notesByTemplate(notes: Note[]): Map<string, Note[]> {
+	const out = new Map<string, Note[]>();
+	for (const p of notes) {
+		if (!p.templateId) continue;
+		const list = out.get(p.templateId);
+		if (list) list.push(p);
+		else out.set(p.templateId, [p]);
+	}
+	return out;
+}
+
+/** Gives a template's new field, empty, to notes that go by it already. */
+export function addFieldToNotes(ws: string, field: TemplateField, noteIds: string[]) {
+	return engine.together(ws, () => {
+		for (const id of noteIds) addFields(ws, id, [field]);
+	});
+}

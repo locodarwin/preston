@@ -15,7 +15,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/dbtest"
 )
 
-// An image put in by its link is fetched by the server into the page's
+// An image put in by its link is fetched by the server into the note's
 // attachments, as an upload of it would be, by whoever may write there; anything else the site serves, or anything inside the network, is
 // refused with words to show.
 func TestLinkedImages(t *testing.T) {
@@ -41,25 +41,25 @@ func TestLinkedImages(t *testing.T) {
 	s := newServerWith(t, dbtest.Open(t), func(d *Deps) { d.ImageLinkAllow = []netip.AddrPort{at} })
 	owner := s.browser(t)
 	s.setup(t, owner)
-	_, made := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+	_, made := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 	ws := made["id"].(string)
-	page := owner.note(ws, owner.project(ws, "Garden"), "Beds")
+	note := owner.note(ws, owner.subnotebook(ws, "Garden"), "Beds")
 	fetch := func(c *client, path, address string) (int, map[string]any) {
 		t.Helper()
-		resp, body := c.do("POST", "/libraries/"+ws+"/"+path+"/linked-images", map[string]any{"url": address})
+		resp, body := c.do("POST", "/notebooks/"+ws+"/"+path+"/linked-images", map[string]any{"url": address})
 		return resp.StatusCode, body
 	}
 
-	status, row := fetch(owner, "pages/"+page, site.URL+"/cat.png")
-	if status != 201 || row["entity"] != "page_attachment" {
-		t.Fatalf("a page's image = %d %v", status, row)
+	status, row := fetch(owner, "notes/"+note, site.URL+"/cat.png")
+	if status != 201 || row["entity"] != "note_attachment" {
+		t.Fatalf("a note's image = %d %v", status, row)
 	}
 	f := row["fields"].(map[string]any)
-	if f["filename"] != "cat.png" || f["mime"] != "image/png" || f["size"] != float64(pic.Len()) || f["page_id"] != page {
+	if f["filename"] != "cat.png" || f["mime"] != "image/png" || f["size"] != float64(pic.Len()) || f["note_id"] != note {
 		t.Fatalf("its row = %v", f)
 	}
 	// It is served from Preston, as any attachment is.
-	resp, got := owner.fetch("/api/v1/libraries/"+ws+"/attachments/"+row["id"].(string)+"/file", nil)
+	resp, got := owner.fetch("/api/v1/notebooks/"+ws+"/attachments/"+row["id"].(string)+"/file", nil)
 	if resp.StatusCode != 200 || !bytes.Equal(got, pic.Bytes()) || resp.Header.Get("Content-Type") != "image/png" {
 		t.Fatalf("served = %d %q, %d bytes", resp.StatusCode, resp.Header.Get("Content-Type"), len(got))
 	}
@@ -77,26 +77,26 @@ func TestLinkedImages(t *testing.T) {
 		{"http://localhost/cat.png", 422, "refused"},
 		{"javascript:alert(1)", 400, "invalid"},
 	} {
-		status, body := fetch(owner, "pages/"+page, c.address)
+		status, body := fetch(owner, "notes/"+note, c.address)
 		if status != c.status || body["error"] != c.code || body["message"] == "" {
 			t.Errorf("%s = %d %v, want %d %s", c.address, status, body, c.status, c.code)
 		}
 	}
 
-	// Someone who may not write to the page can't have it fetched.
+	// Someone who may not write to the note can't have it fetched.
 	guest := s.join(t, owner, ws, "guest@example.com", "Gus", "guest")
-	if status, body := fetch(guest, "pages/"+page, site.URL+"/cat.png"); status != 404 {
-		t.Errorf("a guest without the project = %d %v", status, body)
+	if status, body := fetch(guest, "notes/"+note, site.URL+"/cat.png"); status != 404 {
+		t.Errorf("a guest without the subnotebook = %d %v", status, body)
 	}
 	other := uuid.NewString()
-	if status, _ := fetch(owner, "pages/"+other, site.URL+"/cat.png"); status != 404 {
-		t.Errorf("no such page = %d", status)
+	if status, _ := fetch(owner, "notes/"+other, site.URL+"/cat.png"); status != 404 {
+		t.Errorf("no such note = %d", status)
 	}
 
 	// Each person may have only so many fetched.
 	limited := 0
 	for range 20 {
-		if status, _ := fetch(owner, "pages/"+page, site.URL+"/cat.png"); status == 429 {
+		if status, _ := fetch(owner, "notes/"+note, site.URL+"/cat.png"); status == 429 {
 			limited++
 		}
 	}

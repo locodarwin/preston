@@ -1,6 +1,6 @@
 package httpapi
 
-// Files: uploads to a library's Files and a project's, new versions,
+// Files: uploads to a notebook's Files and a subnotebook's, new versions,
 // their bytes, Save to Files, and the limits whoever runs the Preston sets.
 
 import (
@@ -42,9 +42,9 @@ func sizeWords(n int64) string {
 }
 
 // fileRoom is the most one upload may take: the limit for one file, the
-// room left in the library's Files, and the disk's room, whichever is
+// room left in the notebook's Files, and the disk's room, whichever is
 // least; and what to say when it is passed.
-func (h *handlers) fileRoom(r *http.Request, libraryID string) (int64, func() string, error) {
+func (h *handlers) fileRoom(r *http.Request, notebookID string) (int64, func() string, error) {
 	limits, err := h.sync.FileLimits(r.Context())
 	if err != nil {
 		return 0, nil, err
@@ -55,15 +55,15 @@ func (h *handlers) fileRoom(r *http.Request, libraryID string) (int64, func() st
 		most = limits.File
 		say = func() string { return "Files can be at most " + sizeWords(limits.File) + " here." }
 	}
-	if limits.Library > 0 {
-		used, err := h.sync.AllFilesUsed(r.Context(), libraryID)
+	if limits.Notebook > 0 {
+		used, err := h.sync.AllFilesUsed(r.Context(), notebookID)
 		if err != nil {
 			return 0, nil, err
 		}
-		if left := max(0, limits.Library-used); left < most {
+		if left := max(0, limits.Notebook-used); left < most {
 			most = left
 			say = func() string {
-				return "This library's files would be over their " + sizeWords(limits.Library) + " limit. Delete some files, or old versions, first."
+				return "This notebook's files would be over their " + sizeWords(limits.Notebook) + " limit. Delete some files, or old versions, first."
 			}
 		}
 	}
@@ -83,7 +83,7 @@ func (*sentBefore) Error() string { return "sent before" }
 // readUpload reads a multipart upload's fields up to its file, lets check
 // refuse before any bytes are kept, and saves the file within the room.
 // It answers the request itself when it fails, returning ok false.
-func (h *handlers) readUpload(w http.ResponseWriter, r *http.Request, userID, libraryID string, check func(fields map[string]string) error) (fields map[string]string, key, name, mime string, size int64, ok bool) {
+func (h *handlers) readUpload(w http.ResponseWriter, r *http.Request, userID, notebookID string, check func(fields map[string]string) error) (fields map[string]string, key, name, mime string, size int64, ok bool) {
 	if !h.fileUploadLimit.Allow(userID) {
 		w.Header().Set("Retry-After", "120")
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many files uploaded. Try again later.")
@@ -98,7 +98,7 @@ func (h *handlers) readUpload(w http.ResponseWriter, r *http.Request, userID, li
 		h.fail(w, r, err)
 		return
 	}
-	most, say, err := h.fileRoom(r, libraryID)
+	most, say, err := h.fileRoom(r, notebookID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -201,7 +201,7 @@ func (h *handlers) uploadFailed(w http.ResponseWriter, r *http.Request, key stri
 	h.dropRefused(key, err)
 	switch {
 	case errors.Is(err, syncer.ErrOverLimit):
-		writeError(w, http.StatusRequestEntityTooLarge, "too_large", "This library's files are at their limit. Delete some files, or old versions, first.")
+		writeError(w, http.StatusRequestEntityTooLarge, "too_large", "This notebook's files are at their limit. Delete some files, or old versions, first.")
 	case errors.Is(err, syncer.ErrFileTooLarge):
 		writeError(w, http.StatusRequestEntityTooLarge, "too_large", "That file is larger than this Preston takes for one file.")
 	default:
@@ -259,7 +259,7 @@ func splitPath(p string) ([]string, string, error) {
 	return parts[:len(parts)-1], parts[len(parts)-1], nil
 }
 
-func (h *handlers) UploadFile(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) UploadFile(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
@@ -267,13 +267,13 @@ func (h *handlers) UploadFile(w http.ResponseWriter, r *http.Request, libraryID 
 	var dirs []string
 	var named string
 	var before *sentBefore
-	fields, key, name, mime, size, ok := h.readUpload(w, r, a.User.ID, libraryID, func(f map[string]string) error {
+	fields, key, name, mime, size, ok := h.readUpload(w, r, a.User.ID, notebookID, func(f map[string]string) error {
 		var err error
 		if dirs, named, err = splitPath(f["path"]); err != nil {
 			return err
 		}
-		up, err := h.sync.SentBefore(r.Context(), a.User.ID, libraryID, syncer.NewFile{
-			ProjectID: f["project_id"], FolderID: f["folder_id"], FileID: f["file_id"], VersionID: f["version_id"],
+		up, err := h.sync.SentBefore(r.Context(), a.User.ID, notebookID, syncer.NewFile{
+			SubnotebookID: f["subnotebook_id"], FolderID: f["folder_id"], FileID: f["file_id"], VersionID: f["version_id"],
 		})
 		if err != nil || up == nil {
 			return err
@@ -296,8 +296,8 @@ func (h *handlers) UploadFile(w http.ResponseWriter, r *http.Request, libraryID 
 		h.fail(w, r, err)
 		return
 	}
-	out, err := h.sync.CreateFile(r.Context(), a.User.ID, libraryID, syncer.NewFile{
-		ProjectID: fields["project_id"], FolderID: fields["folder_id"], Dirs: dirs, Name: name,
+	out, err := h.sync.CreateFile(r.Context(), a.User.ID, notebookID, syncer.NewFile{
+		SubnotebookID: fields["subnotebook_id"], FolderID: fields["folder_id"], Dirs: dirs, Name: name,
 		Mime: mime, StorageKey: key, Size: size, FileID: fields["file_id"], VersionID: fields["version_id"],
 	}, limits)
 	if err != nil {
@@ -319,13 +319,13 @@ func (h *handlers) UploadFile(w http.ResponseWriter, r *http.Request, libraryID 
 	writeJSON(w, http.StatusCreated, out)
 }
 
-func (h *handlers) UploadFileVersion(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, fileID api.FileId) {
+func (h *handlers) UploadFileVersion(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, fileID api.FileId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	fields, key, _, mime, size, ok := h.readUpload(w, r, a.User.ID, libraryID, func(map[string]string) error {
-		return h.sync.CanAddVersion(r.Context(), a.User.ID, libraryID, fileID)
+	fields, key, _, mime, size, ok := h.readUpload(w, r, a.User.ID, notebookID, func(map[string]string) error {
+		return h.sync.CanAddVersion(r.Context(), a.User.ID, notebookID, fileID)
 	})
 	if !ok {
 		return
@@ -338,7 +338,7 @@ func (h *handlers) UploadFileVersion(w http.ResponseWriter, r *http.Request, lib
 	}
 	// check_in, sent before the file, ends the uploader's check-out with it.
 	checkIn := fields["check_in"] == "true"
-	out, err := h.sync.AddFileVersion(r.Context(), a.User.ID, libraryID, fileID, mime, key, size, limits, checkIn)
+	out, err := h.sync.AddFileVersion(r.Context(), a.User.ID, notebookID, fileID, mime, key, size, limits, checkIn)
 	if err != nil {
 		h.uploadFailed(w, r, key, err)
 		return
@@ -361,27 +361,27 @@ func typeOf(declared string, head []byte, name string) string {
 	return mediaType("", head)
 }
 
-// where is the library a file asked for by its address is in now
+// where is the notebook a file asked for by its address is in now
 // (syncer.Where), but never one that the token asking does not reach.
-func (h *handlers) where(r *http.Request, a *accounts.Authenticated, libraryID, entity, id string) (string, error) {
-	now, err := h.sync.Where(r.Context(), a.User.ID, libraryID, entity, id)
+func (h *handlers) where(r *http.Request, a *accounts.Authenticated, notebookID, entity, id string) (string, error) {
+	now, err := h.sync.Where(r.Context(), a.User.ID, notebookID, entity, id)
 	if err != nil || !a.Reaches(now) {
-		return libraryID, err
+		return notebookID, err
 	}
 	return now, nil
 }
 
-func (h *handlers) DownloadFileVersion(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, versionID api.FileVersionId, params api.DownloadFileVersionParams) {
+func (h *handlers) DownloadFileVersion(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, versionID api.FileVersionId, params api.DownloadFileVersionParams) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	libraryID, err := h.where(r, a, libraryID, "file_version", versionID)
+	notebookID, err := h.where(r, a, notebookID, "file_version", versionID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	row, name, err := h.sync.FileVersion(r.Context(), a.User.ID, libraryID, versionID)
+	row, name, err := h.sync.FileVersion(r.Context(), a.User.ID, notebookID, versionID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -412,7 +412,7 @@ func (h *handlers) DownloadFileVersion(w http.ResponseWriter, r *http.Request, l
 	http.ServeContent(w, r, "", time.Time{}, f)
 }
 
-func (h *handlers) SaveToFiles(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) SaveToFiles(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
@@ -432,7 +432,7 @@ func (h *handlers) SaveToFiles(w http.ResponseWriter, r *http.Request, libraryID
 		}
 		return *p
 	}
-	out, err := h.sync.SaveToFiles(r.Context(), a.User.ID, libraryID, body.AttachmentId, str(body.ProjectId), str(body.FolderId), limits)
+	out, err := h.sync.SaveToFiles(r.Context(), a.User.ID, notebookID, body.AttachmentId, str(body.SubnotebookId), str(body.FolderId), limits)
 	if err != nil {
 		h.uploadFailed(w, r, "", err)
 		return
@@ -440,7 +440,7 @@ func (h *handlers) SaveToFiles(w http.ResponseWriter, r *http.Request, libraryID
 	writeJSON(w, http.StatusCreated, out)
 }
 
-func (h *handlers) GetFilesUsage(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) GetFilesUsage(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
@@ -450,12 +450,12 @@ func (h *handlers) GetFilesUsage(w http.ResponseWriter, r *http.Request, library
 		h.fail(w, r, err)
 		return
 	}
-	used, err := h.sync.FilesUsed(r.Context(), a.User.ID, libraryID)
+	used, err := h.sync.FilesUsed(r.Context(), a.User.ID, notebookID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, api.FilesUsage{Used: used, LibraryLimit: limits.Library, FileLimit: limits.File})
+	writeJSON(w, http.StatusOK, api.FilesUsage{Used: used, NotebookLimit: limits.Notebook, FileLimit: limits.File})
 }
 
 func (h *handlers) GetFileLimits(w http.ResponseWriter, r *http.Request) {
@@ -472,7 +472,7 @@ func (h *handlers) GetFileLimits(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, api.FileLimits{Library: limits.Library, File: limits.File})
+	writeJSON(w, http.StatusOK, api.FileLimits{Notebook: limits.Notebook, File: limits.File})
 }
 
 func (h *handlers) SetFileLimits(w http.ResponseWriter, r *http.Request) {
@@ -488,11 +488,11 @@ func (h *handlers) SetFileLimits(w http.ResponseWriter, r *http.Request) {
 	if !h.decode(w, r, &body) {
 		return
 	}
-	if body.Library < 0 || body.File < 0 {
+	if body.Notebook < 0 || body.File < 0 {
 		writeError(w, http.StatusBadRequest, "invalid", "A limit is 0 (none) or more bytes.")
 		return
 	}
-	if err := h.sync.SetFileLimits(r.Context(), syncer.Limits{Library: body.Library, File: body.File}); err != nil {
+	if err := h.sync.SetFileLimits(r.Context(), syncer.Limits{Notebook: body.Notebook, File: body.File}); err != nil {
 		h.fail(w, r, err)
 		return
 	}

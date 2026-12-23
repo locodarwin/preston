@@ -29,7 +29,7 @@
 
 	// Settings, Appearance: the person's own themes, each with what can be
 	// done to it; starting a new one; and bringing one in from a file or
-	// text. A library's themes are on its own page, Library themes.
+	// text. A notebook's themes are on its own page, Notebook themes.
 
 	$effect(() => {
 		void themes.ensure();

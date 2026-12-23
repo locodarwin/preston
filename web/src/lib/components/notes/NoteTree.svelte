@@ -1,0 +1,551 @@
+<script module lang="ts">
+	import { SvelteSet } from 'svelte/reactivity';
+
+	// Notes opened to show what is under them, remembered on this device and
+	// the same in every tree on the screen. The rest are folded: there may be
+	// hundreds.
+	const OPEN = 'preston.notes.open';
+	const open = new SvelteSet<string>(read());
+	function read(): string[] {
+		try {
+			const v = JSON.parse(localStorage.getItem(OPEN) ?? '[]');
+			return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+		} catch {
+			return [];
+		}
+	}
+	/** Opens notes in the tree, or folds them. */
+	export function unfold(ids: string[], on = true) {
+		if (ids.every((id) => open.has(id) === on)) return;
+		for (const id of ids)
+			if (on) open.add(id);
+			else open.delete(id);
+		try {
+			localStorage.setItem(OPEN, JSON.stringify([...open].slice(-500)));
+		} catch {
+			// Kept for this visit only.
+		}
+	}
+</script>
+
+<script lang="ts">
+	// A subnotebook's notes as a tree. One Tab stop; the arrows walk it and fold and
+	// unfold notes; Alt and the arrows move a note; a note drags before, after
+	// or into another. A locked note, or one with a locked note under it, stays
+	// where it is. Only the rows in view are drawn, so two
+	// thousand notes open as quickly as twenty.
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import Lock from '@lucide/svelte/icons/lock';
+	import { tick, untrack } from 'svelte';
+	import { announce } from '../../announce.svelte';
+	import { menu, type MenuSource } from '../../contextMenu.svelte';
+	import type { CommandId } from '../../keys/commands';
+	import { keymap } from '../../keys/keymap.svelte';
+	import { lockReason } from '../../noteLock';
+	import { noteTitle } from '../../notes';
+	import type { Note } from '../../sync/entities';
+	import { moveNote } from '../../sync/notes';
+	import { toasts } from '../../toasts.svelte';
+	import { childrenOf, treeItems } from './noteList';
+
+	interface Props {
+		ws: string;
+		/** The subnotebook's live notes, in order. */
+		notes: Note[];
+		/** The note shown, if it is one of these. */
+		current: string | null;
+		onopen: (noteId: string) => void;
+		/** What the tree is called, for screen readers. */
+		label: string;
+		/** The color of each template, by its ID, for its notes' icons. */
+		colors: Map<string, string>;
+		/** A note's right-click menu. */
+		menuOf?: (noteId: string) => MenuSource;
+		/** A command of the list's on a note, that is not walking or moving in the tree. */
+		oncommand?: (command: CommandId, noteId: string) => void;
+		/** For somebody who only reads: notes stay where they are. */
+		fixed?: boolean;
+		/** For a finger: it scrolls the list rather than dragging notes, and rows are larger. */
+		touch?: boolean;
+	}
+
+	let {
+		ws,
+		notes,
+		current,
+		onopen,
+		label,
+		colors,
+		menuOf,
+		oncommand,
+		fixed = false,
+		touch = false
+	}: Props = $props();
+
+	const byId = $derived(new Map(notes.map((p) => [p.id, p])));
+	const children = $derived(childrenOf(notes));
+	const items = $derived(treeItems(notes, (id) => open.has(id)));
+	const indexOf = $derived(new Map(items.map((item, i) => [item.note.id, i])));
+
+	let root = $state<HTMLElement>();
+	let focused = $state<string | null>(null);
+	/** The one row that Tab stops at. */
+	const active = $derived(
+		focused && indexOf.has(focused)
+			? focused
+			: current && indexOf.has(current)
+				? current
+				: (items[0]?.note.id ?? null)
+	);
+
+	// The rows in view, some to each side of them, and the one Tab stops at.
+	let row = $state(28);
+	let view = $state({ from: 0, to: 60 });
+	const SPARE = 10;
+	const drawn = $derived.by(() => {
+		const from = Math.max(0, Math.min(view.from, items.length - 1) - SPARE);
+		const out = items.slice(from, view.to + SPARE).map((item, i) => ({ item, at: from + i }));
+		const stop = active === null ? undefined : indexOf.get(active);
+		if (stop !== undefined && stop < from) out.unshift({ item: items[stop], at: stop });
+		else if (stop !== undefined && stop >= from + out.length)
+			out.push({ item: items[stop], at: stop });
+		return out;
+	});
+
+	/** What scrolls the tree: the nearest thing around it that does. */
+	function scrollerOf(el: HTMLElement): HTMLElement {
+		for (let at = el.parentElement; at; at = at.parentElement)
+			if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
+		return document.documentElement;
+	}
+	$effect(() => {
+		const el = root;
+		if (!el) return;
+		const scroller = scrollerOf(el);
+		const look = () => {
+			const line = el.querySelector<HTMLElement>('.item');
+			if (line?.offsetHeight) row = line.offsetHeight;
+			const top = scroller.getBoundingClientRect().top - el.getBoundingClientRect().top;
+			const from = Math.max(0, Math.floor(top / row));
+			const to = Math.max(0, Math.ceil((top + scroller.clientHeight) / row));
+			if (from !== view.from || to !== view.to) view = { from, to };
+		};
+		untrack(look);
+		const sized = new ResizeObserver(look);
+		sized.observe(scroller);
+		sized.observe(el);
+		scroller.addEventListener('scroll', look, { passive: true });
+		return () => {
+			sized.disconnect();
+			scroller.removeEventListener('scroll', look);
+		};
+	});
+	/** Scrolls a row into view, drawn or not. */
+	function reveal(id: string) {
+		const at = indexOf.get(id);
+		if (at === undefined || !root) return;
+		const scroller = scrollerOf(root);
+		const box = scroller.getBoundingClientRect();
+		const top = root.getBoundingClientRect().top + at * row;
+		// Clear of the heading that stays at the top.
+		if (top < box.top + 40) scroller.scrollTop += top - box.top - 40;
+		else if (top + row > box.bottom) scroller.scrollTop += top + row - box.bottom + 8;
+	}
+	// The note shown is in the tree: what is above it opens, and it scrolls there.
+	let shownId: string | null = null;
+	$effect(() => {
+		const id = current;
+		if (id === shownId || !id || !byId.has(id)) return;
+		shownId = id;
+		untrack(() => {
+			const up: string[] = [];
+			for (
+				let p = byId.get(byId.get(id)?.parentId ?? '');
+				p && !up.includes(p.id);
+				p = byId.get(p.parentId ?? '')
+			)
+				up.push(p.id);
+			unfold(up);
+			void tick().then(() => reveal(id));
+		});
+	});
+
+	async function focusItem(id: string) {
+		focused = id;
+		reveal(id);
+		await tick();
+		root?.querySelector<HTMLElement>(`[data-note-row="${CSS.escape(id)}"]`)?.focus();
+	}
+
+	const siblingsOf = (note: Note) =>
+		children.get(note.parentId !== null && byId.has(note.parentId) ? note.parentId : null) ?? [];
+
+	/** Moves a note among its siblings, under the note above, or out a level. */
+	async function move(id: string, how: 'up' | 'down' | 'in' | 'out') {
+		if (fixed) return;
+		const why = lockReason(notes, id, 'move');
+		if (why) return void toasts.show(why);
+		const note = byId.get(id);
+		if (!note) return;
+		const sibs = siblingsOf(note);
+		const i = sibs.findIndex((p) => p.id === id);
+		const name = noteTitle(note);
+		if (how === 'up' || how === 'down') {
+			const to = how === 'up' ? i - 1 : i + 1;
+			if (to < 0 || to >= sibs.length) return;
+			const others = sibs.filter((p) => p.id !== id);
+			await moveNote(ws, id, {
+				parentId: note.parentId,
+				before: others[to - 1]?.sortKey ?? null,
+				after: others[to]?.sortKey ?? null
+			});
+			announce(`Moved ${name} to ${to + 1} of ${sibs.length}`);
+		} else if (how === 'in') {
+			const over = sibs[i - 1];
+			if (!over) return announce(`${name} has no note above it to go under.`);
+			await into(note, over);
+		} else {
+			const parent = byId.get(note.parentId ?? '');
+			if (!parent) return announce(`${name} is already at the top level.`);
+			const theirs = siblingsOf(parent);
+			const at = theirs.findIndex((p) => p.id === parent.id);
+			await moveNote(ws, id, {
+				parentId: parent.parentId,
+				before: parent.sortKey,
+				after: theirs[at + 1]?.sortKey ?? null
+			});
+			announce(`Moved ${name} out, after ${noteTitle(parent)}`);
+		}
+		await focusItem(id);
+	}
+	/** Puts a note last under another. */
+	async function into(note: Note, over: Note) {
+		const kids = (children.get(over.id) ?? []).filter((p) => p.id !== note.id);
+		unfold([over.id]);
+		await moveNote(ws, note.id, {
+			parentId: over.id,
+			before: kids.at(-1)?.sortKey ?? null,
+			after: null
+		});
+		announce(`Moved ${noteTitle(note)} under ${noteTitle(over)}`);
+	}
+
+	const MOVES: Partial<Record<CommandId, 'up' | 'down' | 'in' | 'out'>> = {
+		'note.move-up': 'up',
+		'note.move-down': 'down',
+		'note.move-in': 'in',
+		'note.move-out': 'out'
+	};
+
+	function onkeydown(e: KeyboardEvent) {
+		const id = (e.target as HTMLElement).closest<HTMLElement>('[data-note-row]')?.dataset.noteRow;
+		const at = id === undefined ? undefined : indexOf.get(id);
+		if (id === undefined || at === undefined) return;
+		const item = items[at];
+		const go = (i: number) => {
+			e.preventDefault();
+			const next = items[Math.max(0, Math.min(items.length - 1, i))];
+			if (next) void focusItem(next.note.id);
+		};
+		if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+			const note = Math.max(1, view.to - view.from - 2);
+			switch (e.key) {
+				case 'PageDown':
+					return go(at + note);
+				case 'PageUp':
+					return go(at - note);
+				case 'Home':
+					return go(0);
+				case 'End':
+					return go(items.length - 1);
+				case ' ':
+					e.preventDefault();
+					return onopen(id);
+			}
+		}
+		const command = keymap.match('note', e);
+		if (!command) return;
+		e.preventDefault();
+		if (MOVES[command]) return void move(id, MOVES[command]);
+		switch (command) {
+			case 'note.next':
+				return go(at + 1);
+			case 'note.prev':
+				return go(at - 1);
+			case 'note.fold':
+				if (e.key === 'ArrowRight') {
+					if (item.kids && !open.has(id)) unfold([id]);
+					else if (item.kids) go(at + 1);
+				} else if (item.kids && open.has(id)) unfold([id], false);
+				else if (item.parent) void focusItem(item.parent);
+				return;
+			default:
+				oncommand?.(command, id);
+		}
+	}
+
+	// Dragging a note: before, after or into another, by where it is dropped.
+	let drag = $state<{ id: string; x: number; y: number; moved: boolean } | null>(null);
+	// A drag that ends over a note does not also open it.
+	let dragged = false;
+	let drop = $state<{ id: string; where: 'before' | 'after' | 'into' } | null>(null);
+
+	/** Whether a note is the one dragged or below it, where it cannot go. */
+	function within(id: string, of: string): boolean {
+		let left = 64;
+		for (let p = byId.get(id); p && left--; p = byId.get(p.parentId ?? ''))
+			if (p.id === of) return true;
+		return false;
+	}
+
+	function down(e: PointerEvent, id: string) {
+		if (fixed || e.button !== 0 || (touch && e.pointerType !== 'mouse')) return;
+		dragged = false;
+		drag = { id, x: e.clientX, y: e.clientY, moved: false };
+	}
+	function moveDrag(e: PointerEvent) {
+		if (!drag) return;
+		if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+		if (!drag.moved) {
+			drag.moved = true;
+			// What is dragged stays drawn, however far the list scrolls.
+			focused = drag.id;
+			(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+		}
+		const target = document
+			.elementsFromPoint(e.clientX, e.clientY)
+			.map((el) => (el as HTMLElement).closest?.<HTMLElement>('[data-note-row]'))
+			.find((el) => el && root?.contains(el));
+		const id = target?.dataset.noteRow;
+		if (!target || !id || within(id, drag.id)) {
+			drop = null;
+			return;
+		}
+		const r = target.getBoundingClientRect();
+		const y = (e.clientY - r.top) / r.height;
+		drop = { id, where: y < 0.3 ? 'before' : y > 0.7 ? 'after' : 'into' };
+	}
+	async function up() {
+		const d = drag;
+		const target = drop;
+		drag = null;
+		drop = null;
+		if (d?.moved) dragged = true;
+		if (!d?.moved || !target) return;
+		const note = byId.get(d.id);
+		const onto = byId.get(target.id);
+		if (!note || !onto) return;
+		const why = lockReason(notes, d.id, 'move');
+		if (why) return void toasts.show(why);
+		if (target.where === 'into') return into(note, onto);
+		const sibs = siblingsOf(onto).filter((p) => p.id !== d.id);
+		const at = sibs.findIndex((p) => p.id === onto.id);
+		const first = target.where === 'before';
+		await moveNote(ws, d.id, {
+			parentId: onto.parentId,
+			before: first ? (sibs[at - 1]?.sortKey ?? null) : onto.sortKey,
+			after: first ? onto.sortKey : (sibs[at + 1]?.sortKey ?? null)
+		});
+		announce(`Moved ${noteTitle(note)} ${target.where} ${noteTitle(onto)}`);
+	}
+</script>
+
+<!-- The tree's keys are on the list; an item's click opens it, as Enter does. -->
+<ul
+	class="tree"
+	role="tree"
+	aria-label={label}
+	bind:this={root}
+	{onkeydown}
+	class:dragging={drag?.moved}
+	class:touch
+	style:height={`${items.length * row}px`}
+>
+	{#each drawn as { item, at } (item.note.id)}
+		{@const { note } = item}
+		{@const title = noteTitle(note)}
+		<!-- svelte-ignore a11y_click_events_have_key_events -->
+		<li
+			role="treeitem"
+			aria-level={item.depth + 1}
+			aria-posinset={item.place}
+			aria-setsize={item.of}
+			aria-expanded={item.kids ? open.has(note.id) : undefined}
+			aria-selected={note.id === current}
+			aria-current={note.id === current ? 'page' : undefined}
+			aria-label={note.lockedBy ? `${title}, locked` : title}
+			data-note-row={note.id}
+			use:menu={menuOf?.(note.id) ?? (() => null)}
+			tabindex={note.id === active ? 0 : -1}
+			class="item"
+			class:on={note.id === current}
+			class:lifted={drag?.moved && drag.id === note.id}
+			class:into={drop?.id === note.id && drop.where === 'into'}
+			class:before={drop?.id === note.id && drop.where === 'before'}
+			class:after={drop?.id === note.id && drop.where === 'after'}
+			style:--depth={Math.min(item.depth, 12)}
+			style:top={`${at * row}px`}
+			onfocus={() => (focused = note.id)}
+			onclick={() => {
+				if (dragged) dragged = false;
+				else onopen(note.id);
+			}}
+			onpointerdown={(e) => down(e, note.id)}
+			onpointermove={moveDrag}
+			onpointerup={up}
+			onpointercancel={() => {
+				drag = null;
+				drop = null;
+			}}
+		>
+			{#if item.kids}
+				<!-- The mouse's way to fold; Left and Right do it from the keyboard. -->
+				<span
+					class="twisty"
+					aria-hidden="true"
+					title={open.has(note.id) ? 'Fold' : 'Unfold'}
+					onclick={(e) => {
+						e.stopPropagation();
+						unfold([note.id], !open.has(note.id));
+					}}
+					onpointerdown={(e) => e.stopPropagation()}
+				>
+					<span class:closed={!open.has(note.id)}><ChevronDown size={14} /></span>
+				</span>
+			{:else}<span class="gap"></span>{/if}
+			<span
+				class="icon"
+				style:color={colors.has(note.templateId ?? '')
+					? `var(--palette-${colors.get(note.templateId!)})`
+					: null}><FileText size={touch ? 18 : 14} /></span
+			>
+			<span class="title">{title}</span>
+			{#if note.lockedBy}<span class="locked" title="Locked"><Lock size={12} /></span>{/if}
+			{#if item.kids && !open.has(note.id)}<span class="count tabular" aria-hidden="true"
+					>{item.under}</span
+				>{/if}
+		</li>
+	{/each}
+</ul>
+
+<style>
+	.tree {
+		position: relative;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.tree.dragging {
+		user-select: none;
+	}
+	.item {
+		position: absolute;
+		right: var(--space-2);
+		left: var(--space-2);
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		height: max(var(--tap-min), calc(28px * var(--control-scale)));
+		padding: 0 var(--space-2) 0 calc(var(--space-1) + var(--depth) * 14px);
+		border-radius: var(--radius-md);
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
+		cursor: pointer;
+		touch-action: none;
+	}
+	.item:hover {
+		background: var(--surface-2);
+		color: var(--text-primary);
+	}
+	.item.on {
+		background: var(--accent-soft);
+		color: var(--text-primary);
+		font-weight: 550;
+	}
+	.item:focus-visible {
+		outline: none;
+		box-shadow: inset 0 0 0 2px var(--accent);
+	}
+	.item.lifted {
+		opacity: 0.45;
+	}
+	.item.into {
+		box-shadow: inset 0 0 0 2px var(--accent);
+	}
+	.item.before::before,
+	.item.after::after {
+		content: '';
+		position: absolute;
+		left: calc(var(--space-1) + var(--depth) * 14px);
+		right: 0;
+		height: 2px;
+		border-radius: 1px;
+		background: var(--accent);
+	}
+	.item.before::before {
+		top: -1px;
+	}
+	.item.after::after {
+		bottom: -1px;
+	}
+	.item :global(svg) {
+		flex: none;
+	}
+	.twisty,
+	.gap {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 18px;
+		height: 18px;
+		border-radius: var(--radius-sm);
+	}
+	.twisty:hover {
+		background: var(--surface-3);
+	}
+	.twisty .closed {
+		display: inline-flex;
+		transform: rotate(-90deg);
+	}
+	.icon,
+	.locked {
+		display: inline-flex;
+		flex: none;
+	}
+	.title {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.count {
+		flex: none;
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+		font-weight: 400;
+	}
+	/* A phone: rows for a finger, deeper steps, and scrolling. */
+	.touch .item {
+		gap: var(--space-2);
+		height: 48px;
+		padding-left: calc(var(--space-1) + var(--depth) * 18px);
+		color: var(--text-primary);
+		font-size: var(--text-lg);
+		touch-action: pan-y;
+	}
+	.touch .item.on {
+		color: var(--accent-text);
+		font-weight: 600;
+	}
+	.touch .icon {
+		color: var(--text-secondary);
+	}
+	.touch .twisty,
+	.touch .gap {
+		width: 28px;
+		height: 28px;
+	}
+</style>

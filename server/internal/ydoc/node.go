@@ -1,4 +1,4 @@
-// Package ydoc reads and writes live documents: a page's body, held as
+// Package ydoc reads and writes live documents: a note's body, held as
 // Yjs updates in the shape y-tiptap gives them (the XML fragment "default" of ProseMirror nodes). It merges and compacts
 // updates, reads them as a document, writes the Yjs update that turns one
 // document into another, and reads and writes Markdown.

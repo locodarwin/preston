@@ -53,9 +53,9 @@ func (h *handlers) GetOpenApi(w http.ResponseWriter, r *http.Request) {
 }
 
 // maxRowBody is the largest entity body, and maxTextBody the largest for a
-// page written whole: a body of a million characters is legal,
+// note written whole: a body of a million characters is legal,
 // and in Japanese takes 3 MB as itself or 6 MB written as JSON escapes, which
-// is how some libraries send every letter outside ASCII.
+// is how some notebooks send every letter outside ASCII.
 const (
 	maxRowBody  = 1 << 20
 	maxTextBody = 8 << 20
@@ -63,7 +63,7 @@ const (
 
 // bodyLimit is the most bytes a write of an entity may send.
 func bodyLimit(entity string) int64 {
-	if entity == "page" {
+	if entity == "note" {
 		return maxTextBody
 	}
 	return maxRowBody
@@ -74,7 +74,7 @@ var readOnly = []string{"created_at", "updated_at"}
 
 // workedOut are fields the server works out from the rest of a row, which no
 // request sets either.
-var workedOut = map[string][]string{"page": {"name"}}
+var workedOut = map[string][]string{"note": {"name"}}
 
 func writeFieldError(w http.ResponseWriter, field, format string, args ...any) {
 	f := field
@@ -157,7 +157,7 @@ func rowBody(w http.ResponseWriter, r *http.Request, entity string, allowID bool
 	return body, true
 }
 
-func (h *handlers) listRows(w http.ResponseWriter, r *http.Request, entity, libraryID string) {
+func (h *handlers) listRows(w http.ResponseWriter, r *http.Request, entity, notebookID string) {
 	a := h.apiUser(w, r, false)
 	if a == nil {
 		return
@@ -190,7 +190,7 @@ func (h *handlers) listRows(w http.ResponseWriter, r *http.Request, entity, libr
 			q.Filters[name] = v
 		}
 	}
-	page, err := h.sync.List(r.Context(), a.User.ID, libraryID, entity, q)
+	page, err := h.sync.List(r.Context(), a.User.ID, notebookID, entity, q)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -206,12 +206,12 @@ func (h *handlers) listRows(w http.ResponseWriter, r *http.Request, entity, libr
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *handlers) getRow(w http.ResponseWriter, r *http.Request, entity, libraryID, id string) {
+func (h *handlers) getRow(w http.ResponseWriter, r *http.Request, entity, notebookID, id string) {
 	a := h.apiUser(w, r, false)
 	if a == nil {
 		return
 	}
-	rec, err := h.sync.Get(r.Context(), a.User.ID, libraryID, entity, id)
+	rec, err := h.sync.Get(r.Context(), a.User.ID, notebookID, entity, id)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -224,7 +224,7 @@ func (h *handlers) getRow(w http.ResponseWriter, r *http.Request, entity, librar
 	writeRow(w, http.StatusOK, rec)
 }
 
-func (h *handlers) createRow(w http.ResponseWriter, r *http.Request, entity, libraryID string) {
+func (h *handlers) createRow(w http.ResponseWriter, r *http.Request, entity, notebookID string) {
 	a := h.apiUser(w, r, true)
 	if a == nil {
 		return
@@ -246,7 +246,7 @@ func (h *handlers) createRow(w http.ResponseWriter, r *http.Request, entity, lib
 		writeError(w, http.StatusBadRequest, "invalid", "The Idempotency-Key is longer than 200 characters.")
 		return
 	}
-	rec, created, err := h.sync.Write(r.Context(), a.User.ID, libraryID, syncer.Write{Entity: entity, ID: id, Fields: body, Mode: syncer.Create, Key: key})
+	rec, created, err := h.sync.Write(r.Context(), a.User.ID, notebookID, syncer.Write{Entity: entity, ID: id, Fields: body, Mode: syncer.Create, Key: key})
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -259,7 +259,7 @@ func (h *handlers) createRow(w http.ResponseWriter, r *http.Request, entity, lib
 	writeRow(w, status, rec)
 }
 
-func (h *handlers) patchRow(w http.ResponseWriter, r *http.Request, entity, libraryID, id string) {
+func (h *handlers) patchRow(w http.ResponseWriter, r *http.Request, entity, notebookID, id string) {
 	a := h.apiUser(w, r, true)
 	if a == nil {
 		return
@@ -272,7 +272,7 @@ func (h *handlers) patchRow(w http.ResponseWriter, r *http.Request, entity, libr
 		writeError(w, http.StatusBadRequest, "invalid", "Give at least one field to change.")
 		return
 	}
-	rec, _, err := h.sync.Write(r.Context(), a.User.ID, libraryID, syncer.Write{
+	rec, _, err := h.sync.Write(r.Context(), a.User.ID, notebookID, syncer.Write{
 		Entity: entity, ID: id, Fields: body, Mode: syncer.Update, IfMatch: r.Header.Get("If-Match"),
 	})
 	if err != nil {
@@ -282,12 +282,12 @@ func (h *handlers) patchRow(w http.ResponseWriter, r *http.Request, entity, libr
 	writeRow(w, http.StatusOK, rec)
 }
 
-func (h *handlers) deleteRow(w http.ResponseWriter, r *http.Request, entity, libraryID, id string) {
+func (h *handlers) deleteRow(w http.ResponseWriter, r *http.Request, entity, notebookID, id string) {
 	a := h.apiUser(w, r, true)
 	if a == nil {
 		return
 	}
-	_, _, err := h.sync.Write(r.Context(), a.User.ID, libraryID, syncer.Write{
+	_, _, err := h.sync.Write(r.Context(), a.User.ID, notebookID, syncer.Write{
 		Entity: entity, ID: id, Mode: syncer.Delete, IfMatch: r.Header.Get("If-Match"),
 	})
 	if err != nil {
@@ -297,26 +297,26 @@ func (h *handlers) deleteRow(w http.ResponseWriter, r *http.Request, entity, lib
 	noContent(w)
 }
 
-func (h *handlers) MovePages(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) MoveNotes(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.apiUser(w, r, true)
-	var body api.PageMove
+	var body api.NoteMove
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
-	// Each page is a write, the first of them counted already.
-	if ok, _ := h.apiWrites.Take(a.User.ID, float64(max(0, min(len(body.PageIds), syncer.MaxPagesMoved)-1))); !ok {
+	// Each note is a write, the first of them counted already.
+	if ok, _ := h.apiWrites.Take(a.User.ID, float64(max(0, min(len(body.NoteIds), syncer.MaxNotesMoved)-1))); !ok {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many requests. Wait a minute and try again.")
 		return
 	}
-	m := syncer.PageMove{PageIDs: body.PageIds}
-	if body.ProjectId != nil {
-		m.ProjectID = *body.ProjectId
+	m := syncer.NoteMove{NoteIDs: body.NoteIds}
+	if body.SubnotebookId != nil {
+		m.SubnotebookID = *body.SubnotebookId
 	}
 	if body.ParentId != nil {
 		m.ParentID = *body.ParentId
 	}
-	moved, err := h.sync.MovePages(r.Context(), a.User.ID, libraryID, m)
+	moved, err := h.sync.MoveNotes(r.Context(), a.User.ID, notebookID, m)
 	if err != nil {
 		h.fail(w, r, err)
 		return

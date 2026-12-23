@@ -3,23 +3,23 @@
 	// what it was given, slowly enough to be stopped. ?dark shows it in the dark
 	// colors.
 	import Toaster from '../../Toaster.svelte';
-	import ImportPagesDialog from '../ImportPagesDialog.svelte';
-	import type { PagesTarget } from '../pagesTarget';
+	import ImportNotesDialog from '../ImportNotesDialog.svelte';
+	import type { NotesTarget } from '../notesTarget';
 
 	let open = $state(false);
 	let done = $state('');
 	if (new URLSearchParams(location.search).has('dark'))
 		document.documentElement.dataset.scheme = 'dark';
 
-	const target: PagesTarget = {
+	const target: NotesTarget = {
 		name: 'Kitchen remodel',
-		async save({ pages }, { signal, onProgress }) {
+		async save({ notes }, { signal, onProgress }) {
 			for (let i = 0; i < 4; i++) {
 				onProgress(i / 4);
 				await new Promise((r) => setTimeout(r, 40));
 				signal.throwIfAborted();
 			}
-			done = `kept: ${pages.map((p) => p.path).join(' ')}`;
+			done = `kept: ${notes.map((p) => p.path).join(' ')}`;
 			return { notices: [], undo: async () => void (done = 'undone') };
 		}
 	};
@@ -34,7 +34,7 @@
 
 	Object.assign(window, {
 		exchange: {
-			/** The longest the page went without an answer since this was last asked, in milliseconds. */
+			/** The longest the note went without an answer since this was last asked, in milliseconds. */
 			stalled: () => {
 				const was = longest;
 				longest = 0;
@@ -49,5 +49,5 @@
 	<p><button onclick={() => (open = true)}>Import</button></p>
 	<output>{done}</output>
 </main>
-{#if open}<ImportPagesDialog {target} onclose={() => (open = false)} />{/if}
+{#if open}<ImportNotesDialog {target} onclose={() => (open = false)} />{/if}
 <Toaster />

@@ -25,7 +25,7 @@
 					responses: { '200': { description: 'OK' } }
 				}
 			},
-			'/libraries/{libraryId}/labels': {
+			'/notebooks/{notebookId}/labels': {
 				get: {
 					tags: ['labels'],
 					operationId: 'demoListLabels',
@@ -34,7 +34,7 @@
 					summary: 'List labels',
 					description: 'The labels you can see, a page at a time in ID order.',
 					parameters: [
-						{ name: 'libraryId', in: 'path', required: true, schema: { type: 'string' } },
+						{ name: 'notebookId', in: 'path', required: true, schema: { type: 'string' } },
 						{
 							name: 'color',
 							in: 'query',
@@ -57,7 +57,7 @@
 					summary: 'Make a label',
 					description: 'Makes a label through the same merge as sync.',
 					parameters: [
-						{ name: 'libraryId', in: 'path', required: true, schema: { type: 'string' } }
+						{ name: 'notebookId', in: 'path', required: true, schema: { type: 'string' } }
 					],
 					requestBody: {
 						required: true,

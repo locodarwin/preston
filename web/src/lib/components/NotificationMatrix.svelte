@@ -17,7 +17,7 @@
 	const rows: { kind: Kind; name: string; about: string }[] = [
 		{ kind: 'mention', name: 'Mentions', about: 'Someone mentions you in a comment' },
 		{
-			kind: 'page_comment',
+			kind: 'note_comment',
 			name: 'Comments on notes',
 			about: 'In threads on notes you wrote in'
 		},

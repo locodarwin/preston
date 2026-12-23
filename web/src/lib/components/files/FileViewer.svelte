@@ -38,7 +38,7 @@
 	import { deleteVersion, FilesError, uploadVersion } from '../../sync/files';
 	import { toasts } from '../../toasts.svelte';
 	import { canReleaseCheckouts } from '../../roles';
-	import { pageHref, pageTitle } from '../../pages';
+	import { noteHref, noteTitle } from '../../notes';
 	import Button from '../Button.svelte';
 	import FileBadge from './FileBadge.svelte';
 
@@ -139,7 +139,7 @@
 		if (held === 'other') untrack(stopChoosing);
 	});
 	const since = $derived(checkedOutSince(file.checkedOutAt));
-	const releases = $derived(canReleaseCheckouts(session.library?.role ?? 'guest'));
+	const releases = $derived(canReleaseCheckouts(session.notebook?.role ?? 'guest'));
 
 	function download() {
 		if (!version) return;
@@ -333,12 +333,12 @@
 		if (phone) moreButton?.focus();
 	}
 
-	/** The page a link is on, for Used in. */
-	function linkOf(pageId: string) {
-		const p = replica?.page(pageId);
+	/** The note a link is on, for Used in. */
+	function linkOf(noteId: string) {
+		const p = replica?.note(noteId);
 		return {
-			label: p ? pageTitle(p) : 'A note',
-			href: p ? pageHref(p) : null
+			label: p ? noteTitle(p) : 'A note',
+			href: p ? noteHref(p) : null
 		};
 	}
 </script>
@@ -586,7 +586,7 @@
 					{#each links as l (l.linkId)}
 						{@const to = linkOf(l.id)}
 						<li>
-							<!-- eslint-disable svelte/no-navigation-without-resolve -- pageHref resolves -->
+							<!-- eslint-disable svelte/no-navigation-without-resolve -- noteHref resolves -->
 							{#if to.href}<a href={to.href}>{to.label}</a>{:else}{to.label}{/if}
 							<!-- eslint-enable svelte/no-navigation-without-resolve -->
 						</li>

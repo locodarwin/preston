@@ -318,7 +318,7 @@ func TestADatabaseOfAnEarlyBuildIsRefused(t *testing.T) {
 			_, err = d.Migrate(ctx)
 			must(t, err)
 			seed(t, store.New(d), "ann@example.com")
-			_, err = d.ExecContext(ctx, "ALTER TABLE pages DROP COLUMN aliases")
+			_, err = d.ExecContext(ctx, "ALTER TABLE notes DROP COLUMN aliases")
 			must(t, err)
 			return d
 		}

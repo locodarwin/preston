@@ -46,19 +46,19 @@ func (s *Service) SetNow(now func() time.Time) { s.now = now }
 // BareDefaults makes one row of every entity holding only its required
 // fields, so the migrations' DEFAULTs fill the rest, and lists every
 // field whose stored value is not the def a REST create would give it.
-func (s *Service) BareDefaults(ctx context.Context, libraryID, userID string) ([]string, error) {
+func (s *Service) BareDefaults(ctx context.Context, notebookID, userID string) ([]string, error) {
 	d := s.st.DB()
 	made := map[string]string{} // entity -> the ID of its bare row
 	var wrong []string
 	for _, name := range syncOrder {
 		e := entities[name]
 		id := uuid.NewString()
-		cols := []string{"id", "library_id", "clocks", "created_at", "updated_at"}
+		cols := []string{"id", "notebook_id", "clocks", "created_at", "updated_at"}
 		now := store.Now()
-		args := []any{id, libraryID, "{}", now, now}
+		args := []any{id, notebookID, "{}", now, now}
 		for _, f := range e.fields {
-			// A page with no project is in someone's Unfiled.
-			if !f.required && (name != "page" || f.name != "unfiled_by") {
+			// A note with no subnotebook is in someone's Unfiled.
+			if !f.required && (name != "note" || f.name != "unfiled_by") {
 				continue
 			}
 			var v any
@@ -94,7 +94,7 @@ func (s *Service) BareDefaults(ctx context.Context, libraryID, userID string) ([
 		for i := range e.fields {
 			f := &e.fields[i]
 			def, ok := defaultOf(f)
-			if !ok || name == "page" && f.name == "unfiled_by" {
+			if !ok || name == "note" && f.name == "unfiled_by" {
 				continue
 			}
 			want, _ := json.Marshal(def)
@@ -119,8 +119,8 @@ func SetMaxHistory(t interface{ Cleanup(func()) }, n int64) {
 const MaxDocParts = maxDocParts
 
 // WorkedID is the ID a row with these fields gets.
-func WorkedID(entity, libraryID string, fields map[string]any) string {
-	return workedIDOf(entities[entity], libraryID, fields)
+func WorkedID(entity, notebookID string, fields map[string]any) string {
+	return workedIDOf(entities[entity], notebookID, fields)
 }
 
 // SetPause has fn called at each point of a read where a move may come in

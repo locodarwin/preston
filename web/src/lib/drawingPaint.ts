@@ -1,6 +1,6 @@
 // How a drawing is painted: live in the page and the editor, in the
 // theme's colors through its tokens, and as the picture saved with the
-// page for other apps and exports, in the Standard light theme's colors
+// note for other apps and exports, in the Standard light theme's colors
 // written out. Loaded only with a drawing.
 import { DRAWING_TOKENS, drawingSvg, type Measure, type Paint, type Shape } from './drawing';
 import { resolveTokens } from './theme/resolve';
@@ -72,7 +72,7 @@ async function asDataUrl(url: string): Promise<string | null> {
 }
 
 /**
- * The picture of a drawing saved with the page: an SVG file of its own, in
+ * The picture of a drawing saved with the note: an SVG file of its own, in
  * the Standard light theme, its pictures written into it, so it shows
  * the same anywhere.
  */
@@ -80,7 +80,7 @@ export async function pictureOf(ws: string, shapes: Shape[], title: string): Pro
 	const probe = standardProbe();
 	try {
 		const colors = resolveTokens(probe, DRAWING_TOKENS);
-		const font = getComputedStyle(probe).getPropertyValue('--font-page').trim() || 'sans-serif';
+		const font = getComputedStyle(probe).getPropertyValue('--font-note').trim() || 'sans-serif';
 		const images = new Map<string, string>();
 		for (const s of shapes)
 			if (s.kind === 'image' && s.imageId && !images.has(s.imageId)) {
@@ -103,21 +103,21 @@ export async function pictureOf(ws: string, shapes: Shape[], title: string): Pro
 	}
 }
 
-/** The page file a picture's address names, if it is one: this Preston's address alone. */
+/** The note file a picture's address names, if it is one: this Preston's address alone. */
 export function attachmentOf(src: string): string | null {
 	return fileOf(src)?.id ?? null;
 }
 
 /**
- * Saves a new picture of a drawing when it differs from the one the page
- * has, and takes the old one out of the page's files when it is one of them
+ * Saves a new picture of a drawing when it differs from the one the note
+ * has, and takes the old one out of the note's files when it is one of them
  * (ownPicture). The new picture's
  * address, or null when nothing changed or it could not be saved (offline:
  * the next time the drawing is edited tries again).
  */
 export async function refreshPicture(
 	ws: string,
-	pageId: string,
+	noteId: string,
 	shapes: Shape[],
 	name: string,
 	src: string
@@ -125,9 +125,9 @@ export async function refreshPicture(
 	const svg = await pictureOf(ws, shapes, name);
 	const old = ownPicture(
 		ws,
-		pageId,
+		noteId,
 		src,
-		(id) => engine.replica(ws)?.get('page_attachment', id)?.values
+		(id) => engine.replica(ws)?.get('note_attachment', id)?.values
 	);
 	if (old) {
 		try {
@@ -146,14 +146,14 @@ export async function refreshPicture(
 	);
 	let id: string;
 	try {
-		id = await uploadFile(ws, pageId, file);
+		id = await uploadFile(ws, noteId, file);
 	} catch {
 		return null;
 	}
 	if (old && old !== id)
 		void engine.mutate(
 			ws,
-			'page_attachment',
+			'note_attachment',
 			old,
 			{ deleted_at: new Date().toISOString() },
 			{ undoable: false }

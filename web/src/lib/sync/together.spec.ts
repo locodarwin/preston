@@ -8,21 +8,21 @@ vi.mock('../api/client', async (actual) => ({
 	api: {
 		GET: async (path: string) =>
 			path.endsWith('/bootstrap')
-				? { seq: 0, epoch: 'e', projects: {}, rows: [] }
+				? { seq: 0, epoch: 'e', subnotebooks: {}, rows: [] }
 				: { seq: 0, more: false, changes: [] }
 	}
 }));
 
 const { engine } = await import('./engine.svelte');
 const { local, wipeLocal } = await import('./db');
-const { createProject } = await import('./data');
-const { createPage, deletePage, setPageTitle } = await import('./pages');
+const { createSubnotebook } = await import('./data');
+const { createNote, deleteNote, setNoteTitle } = await import('./notes');
 
 const ws = 'w1';
 const titles = () =>
 	engine
 		.replica(ws)!
-		.pages('p')
+		.notes('p')
 		.map((s) => s.title);
 const stored = async () =>
 	(await local.rows.where('ws').equals(ws).toArray()).map((r) => r.values.title);
@@ -50,9 +50,9 @@ afterEach(() => {
 });
 
 const two = () => {
-	void engine.mutate(ws, 'page', 'a', { project_id: 'p', title: 'A', sort_key: 'a1' });
-	void engine.mutate(ws, 'page', 'b', { project_id: 'p', title: 'B', sort_key: 'a2' });
-	void engine.mutate(ws, 'page', 'a', { title: 'A2' });
+	void engine.mutate(ws, 'note', 'a', { subnotebook_id: 'p', title: 'A', sort_key: 'a1' });
+	void engine.mutate(ws, 'note', 'b', { subnotebook_id: 'p', title: 'B', sort_key: 'a2' });
+	void engine.mutate(ws, 'note', 'a', { title: 'A2' });
 };
 
 describe('edits made together', () => {
@@ -79,29 +79,29 @@ describe('edits made together', () => {
 	});
 
 	it("stay out of the app's undo when asked", async () => {
-		await engine.mutate(ws, 'page', 'c', { project_id: 'p', title: 'C', sort_key: 'a0' });
+		await engine.mutate(ws, 'note', 'c', { subnotebook_id: 'p', title: 'C', sort_key: 'a0' });
 		await engine.together(ws, two, { undoable: false });
 		await engine.undo();
 		expect(titles()).toEqual(['A2', 'B']);
 	});
 
-	it('take in the functions that change pages', async () => {
-		const project = await createProject(ws, { name: 'P' });
-		const above = await createPage(ws, { projectId: project, title: 'Paint' });
-		const under = await createPage(ws, { projectId: project, parentId: above });
+	it('take in the functions that change notes', async () => {
+		const subnotebook = await createSubnotebook(ws, { name: 'P' });
+		const above = await createNote(ws, { subnotebookId: subnotebook, title: 'Paint' });
+		const under = await createNote(ws, { subnotebookId: subnotebook, parentId: above });
 		await local.outbox.clear();
 		const write = vi.spyOn(local.outbox, 'bulkAdd');
 		await engine.together(ws, () => {
-			void setPageTitle(ws, under, 'Blue');
-			void createPage(ws, { projectId: project, title: 'Floors' });
-			void deletePage(ws, above);
+			void setNoteTitle(ws, under, 'Blue');
+			void createNote(ws, { subnotebookId: subnotebook, title: 'Floors' });
+			void deleteNote(ws, above);
 		});
 		expect(write).toHaveBeenCalledTimes(1);
 		expect(await local.outbox.count()).toBe(4);
 		expect(
 			engine
 				.replica(ws)!
-				.pages(project)
+				.notes(subnotebook)
 				.map((p) => p.title)
 		).toEqual(['Floors']);
 	});

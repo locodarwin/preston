@@ -1,42 +1,42 @@
-// Addresses of images, pure: where Preston serves a page's file, and
+// Addresses of images, pure: where Preston serves a note's file, and
 // telling those from other sites' images. Small, for the comments' reader
 // and the editor alike.
 
-/** Where a page's file is served. */
+/** Where a note's file is served. */
 export const fileUrl = (ws: string, attachmentId: string) =>
-	`/api/v1/libraries/${ws}/attachments/${attachmentId}/file`;
+	`/api/v1/notebooks/${ws}/attachments/${attachmentId}/file`;
 
 /** The attachment an address of this Preston serves, as fileUrl writes it, or null. */
 export function attachmentOf(src: string): { ws: string; id: string } | null {
 	const m =
-		/^\/api\/v1\/libraries\/([A-Za-z0-9-]{1,64})\/attachments\/([A-Za-z0-9-]{1,64})\/file$/.exec(
+		/^\/api\/v1\/notebooks\/([A-Za-z0-9-]{1,64})\/attachments\/([A-Za-z0-9-]{1,64})\/file$/.exec(
 			src
 		);
 	return m ? { ws: m[1], id: m[2] } : null;
 }
 
-/** A page's file, as far as replacing its picture goes: whose page, and whether it is gone. */
+/** A note's file, as far as replacing its picture goes: whose note, and whether it is gone. */
 export interface PictureRow {
-	page_id?: unknown;
+	note_id?: unknown;
 	deleted_at?: unknown;
 }
 
 /**
- * The page file a drawing's picture is, when it is one of this page's own in
- * this library, or null. The block's address is only what the document says,
- * which anyone who edits the page can set; only such a file is fetched to
+ * The note file a drawing's picture is, when it is one of this note's own in
+ * this notebook, or null. The block's address is only what the document says,
+ * which anyone who edits the note can set; only such a file is fetched to
  * compare, and taken out when the picture is made again.
  */
 export function ownPicture(
 	ws: string,
-	pageId: string,
+	noteId: string,
 	src: string,
 	rowOf: (id: string) => PictureRow | undefined
 ): string | null {
 	const file = attachmentOf(src);
 	if (!file || file.ws !== ws) return null;
 	const row = rowOf(file.id);
-	return row && row.page_id === pageId && row.deleted_at == null ? file.id : null;
+	return row && row.note_id === noteId && row.deleted_at == null ? file.id : null;
 }
 
 /** An image's alt text to start with: its file name without the extension. */

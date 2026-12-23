@@ -1,19 +1,19 @@
 <script lang="ts">
-	// What one field of a page holds, to read and to change in place, by its
+	// What one field of a note holds, to read and to change in place, by its
 	// kind: a line, some text, a number, a date in the story, one of its
-	// choices, another page, or a picture.
+	// choices, another note, or a picture.
 	import { untrack } from 'svelte';
 	import { attachmentOf, fileUrl } from '../../attachmentUrl';
-	import { pageHref, pageTitle } from '../../pages';
+	import { noteHref, noteTitle } from '../../notes';
 	import { engine } from '../../sync/engine.svelte';
-	import type { PageField } from '../../sync/entities';
-	import { setFieldValue } from '../../sync/pages';
+	import type { NoteField } from '../../sync/entities';
+	import { setFieldValue } from '../../sync/notes';
 	import Button from '../Button.svelte';
 	import { Draft } from './draft.svelte';
 
 	interface Props {
 		ws: string;
-		field: PageField;
+		field: NoteField;
 		/** What a choice offers, from its template. */
 		choices?: string[];
 		locked: boolean;
@@ -26,7 +26,7 @@
 	let wrong = $state('');
 	const draft = new Draft((text) => {
 		const value = field.kind === 'long_text' ? text : text.trim();
-		// As the server takes them (checkPageField).
+		// As the server takes them (checkNoteField).
 		if (field.kind === 'number' && value && !/^-?\d{1,30}(\.\d{1,30})?$/.test(value)) {
 			wrong = 'Enter a number, such as 12 or 2.5. This is not saved yet.';
 			return;
@@ -43,11 +43,11 @@
 	$effect(() => () => draft.flush());
 
 	const linked = $derived(
-		field.kind === 'link' && field.value ? replica?.page(field.value) : undefined
+		field.kind === 'link' && field.value ? replica?.note(field.value) : undefined
 	);
 	const picture = $derived(
 		field.kind === 'picture' && field.value
-			? replica?.pageAttachments(field.pageId).find((a) => a.id === field.value)
+			? replica?.noteAttachments(field.noteId).find((a) => a.id === field.value)
 			: undefined
 	);
 	let picking = $state(false);
@@ -71,15 +71,15 @@
 	>
 		<option value=""></option>
 		{#each choices as c (c)}<option>{c}</option>{/each}
-		<!-- One its template no longer offers is still what the page says. -->
+		<!-- One its template no longer offers is still what the note says. -->
 		{#if field.value && !choices.includes(field.value)}<option>{field.value}</option>{/if}
 	</select>
 {:else if field.kind === 'link'}
 	<span class="link">
 		{#if field.value}
 			{#if linked && !linked.deletedAt}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- pageHref resolves it -->
-				<a href={pageHref(linked)}>{pageTitle(linked)}</a>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- noteHref resolves it -->
+				<a href={noteHref(linked)}>{noteTitle(linked)}</a>
 			{:else}<span class="gone">{linked ? 'A note in the trash' : 'A note you cannot open'}</span
 				>{/if}
 		{/if}
@@ -93,14 +93,14 @@
 		{/if}
 	</span>
 	{#if picking}
-		{#await import('./PagePicker.svelte') then { default: PagePicker }}
-			<PagePicker
+		{#await import('./NotePicker.svelte') then { default: NotePicker }}
+			<NotePicker
 				{ws}
 				title={field.name}
 				label="Find a note"
-				except={(p) => p.id === field.pageId}
+				except={(p) => p.id === field.noteId}
 				clear={field.value ? 'Remove the link' : undefined}
-				onpick={(picked) => save(picked?.page?.id ?? '')}
+				onpick={(picked) => save(picked?.note?.id ?? '')}
 				onclose={() => (picking = false)}
 			/>
 		{/await}
@@ -129,7 +129,7 @@
 		{#await import('../doc/ImagePicker.svelte') then { default: ImagePicker }}
 			<ImagePicker
 				{ws}
-				pageId={field.pageId}
+				noteId={field.noteId}
 				bind:open={picking}
 				picture
 				onpick={(images) => save(attachmentOf(images[0]?.src ?? '')?.id ?? field.value)}

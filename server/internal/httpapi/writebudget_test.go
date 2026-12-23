@@ -18,11 +18,11 @@ func TestWritesAreBudgetedInBytes(t *testing.T) {
 	s := newAuthServer(t)
 	owner := s.browser(t)
 	s.setup(t, owner)
-	_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+	_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 	team := ws["id"].(string)
 	push := func(title string) *http.Response {
-		resp, _ := owner.do("POST", "/libraries/"+team+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{map[string]any{
-			"opId": uuid.NewString(), "entity": "project", "id": uuid.NewString(), "hlc": hlcNow("o"),
+		resp, _ := owner.do("POST", "/notebooks/"+team+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{map[string]any{
+			"opId": uuid.NewString(), "entity": "subnotebook", "id": uuid.NewString(), "hlc": hlcNow("o"),
 			"fields": map[string]any{"name": title, "sort_key": "a0"},
 		}}})
 		return resp
@@ -46,7 +46,7 @@ func TestWritesAreBudgetedInBytes(t *testing.T) {
 	// About 2 MB is left, which REST writes spend too.
 	codes := []int{}
 	for range 3 {
-		resp, _ := owner.do("POST", "/libraries/"+team+"/projects", map[string]any{"name": strings.Repeat("y", 900<<10)})
+		resp, _ := owner.do("POST", "/notebooks/"+team+"/subnotebooks", map[string]any{"name": strings.Repeat("y", 900<<10)})
 		codes = append(codes, resp.StatusCode)
 	}
 	if codes[0] == http.StatusTooManyRequests || codes[2] != http.StatusTooManyRequests {

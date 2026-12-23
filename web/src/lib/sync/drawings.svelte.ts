@@ -1,4 +1,4 @@
-// Drawings in wiki pages: making one, and changing its shapes. Loaded only
+// Drawings in notes: making one, and changing its shapes. Loaded only
 // with a drawing. Each change in the editor is a step of its own history
 // (undo and redo there), written through engine.mutate a row at a time, so
 // two people editing different shapes keep both.
@@ -11,16 +11,16 @@ import { keyBetween } from './sortkey';
 const now = () => new Date().toISOString();
 
 /** A drawing's shapes as they are on this device. */
-export function shapesOf(ws: string, pageId: string, drawingId: string): Shape[] {
+export function shapesOf(ws: string, noteId: string, drawingId: string): Shape[] {
 	const r = engine.replica(ws);
 	if (!r) return [];
-	return inOrder(r.drawingRows(pageId, drawingId).map((row) => shapeOf(row.id, row.values)));
+	return inOrder(r.drawingRows(noteId, drawingId).map((row) => shapeOf(row.id, row.values)));
 }
 
-/** A new drawing on a page, with a starter's shapes; its ID. */
+/** A new drawing on a note, with a starter's shapes; its ID. */
 export async function makeDrawing(
 	ws: string,
-	pageId: string,
+	noteId: string,
 	me: string,
 	starter: DrawingStarter
 ): Promise<string> {
@@ -28,11 +28,11 @@ export async function makeDrawing(
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- plain: local to making the rows
 	const ids = new Map(starter.shapes.map((s) => [s.key, uuid()]));
 	let key: string | null = null;
-	const rows: { entity: 'page_drawing' | 'drawing_shape'; id: string; values: Values }[] = [
+	const rows: { entity: 'note_drawing' | 'drawing_shape'; id: string; values: Values }[] = [
 		{
-			entity: 'page_drawing',
+			entity: 'note_drawing',
 			id,
-			values: { page_id: pageId, name: starter.name, grid: true, snap: true, made_by: me }
+			values: { note_id: noteId, name: starter.name, grid: true, snap: true, made_by: me }
 		}
 	];
 	// Lines go under the shapes they join, but are written after them, so
@@ -49,7 +49,7 @@ export async function makeDrawing(
 			entity: 'drawing_shape',
 			id: ids.get(s.key)!,
 			values: {
-				page_id: pageId,
+				note_id: noteId,
 				drawing_id: id,
 				kind: s.kind,
 				box: readBox(s.box),
@@ -66,11 +66,11 @@ export async function makeDrawing(
 }
 
 export function renameDrawing(ws: string, id: string, name: string) {
-	return engine.mutate(ws, 'page_drawing', id, { name: name.trim().slice(0, 200) });
+	return engine.mutate(ws, 'note_drawing', id, { name: name.trim().slice(0, 200) });
 }
 
 export function setDrawingOption(ws: string, id: string, option: 'grid' | 'snap', on: boolean) {
-	return engine.mutate(ws, 'page_drawing', id, { [option]: on });
+	return engine.mutate(ws, 'note_drawing', id, { [option]: on });
 }
 
 /** One change to one shape: its fields before (null when it is new) and after. */
@@ -81,9 +81,9 @@ export interface Change {
 }
 
 /** A shape's fields as a row's, for what a change writes. */
-export function rowOf(s: Shape, pageId: string): Values {
+export function rowOf(s: Shape, noteId: string): Values {
 	return {
-		page_id: pageId,
+		note_id: noteId,
 		drawing_id: s.drawingId,
 		kind: s.kind,
 		box: { x: round(s.box.x), y: round(s.box.y), w: round(s.box.w), h: round(s.box.h) },
@@ -100,13 +100,13 @@ export function rowOf(s: Shape, pageId: string): Values {
 const round = (n: number) => Math.round(n * 10) / 10;
 
 /** The fields that differ between two versions of a shape, as a row's. */
-export function diff(before: Shape, after: Shape, pageId: string): Change | null {
-	const a = rowOf(before, pageId);
-	const b = rowOf(after, pageId);
+export function diff(before: Shape, after: Shape, noteId: string): Change | null {
+	const a = rowOf(before, noteId);
+	const b = rowOf(after, noteId);
 	const was: Values = {};
 	const now: Values = {};
 	for (const k of Object.keys(b)) {
-		if (k === 'page_id' || k === 'drawing_id' || k === 'kind') continue;
+		if (k === 'note_id' || k === 'drawing_id' || k === 'kind') continue;
 		if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) {
 			was[k] = a[k];
 			now[k] = b[k];

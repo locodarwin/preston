@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { controlled, makeProject, newPerson, OWNER, SIGNED_OUT } from './helpers';
+import { controlled, makeSubnotebook, newPerson, OWNER, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -17,7 +17,7 @@ test('the shell loads under the strict CSP with no errors', async ({ page }) => 
 	const errors = watchForErrors(page);
 	const response = await page.goto('/');
 	expect(response?.headers()['content-security-policy']).toContain("script-src 'self' 'sha256-");
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	expect(errors).toEqual([]);
 });
 
@@ -27,17 +27,19 @@ test('a first visit asks for each of the app’s files once, and uses what it as
 	const {
 		context: hers,
 		page: at,
-		library
+		notebook
 	} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Wren');
-	const { id } = await makeProject(at, library.id, { name: 'Low Water' }, [{ title: 'The gate' }]);
+	const { id } = await makeSubnotebook(at, notebook.id, { name: 'Low Water' }, [
+		{ title: 'The gate' }
+	]);
 	const signedIn = { storageState: await hers.storageState() };
 	await hers.close();
 	const visits = await Promise.all(
 		(
 			[
 				[SIGNED_OUT, '/login', 'Sign in'],
-				[signedIn, `/?ws=${library.id}`, 'Library'],
-				[signedIn, `/projects/${id}?ws=${library.id}`, 'Low Water']
+				[signedIn, `/?ws=${notebook.id}`, 'Notebook'],
+				[signedIn, `/subnotebooks/${id}?ws=${notebook.id}`, 'Low Water']
 			] as const
 		).map(async ([state, path, name]) => {
 			// With no service worker, which asks for everything again to keep it.
@@ -76,7 +78,7 @@ test('the app opens with no network in its own fonts', async ({ page, context })
 	await controlled(page);
 	await context.setOffline(true);
 	await page.reload();
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	const loaded = () =>
 		page.evaluate(() =>
 			[...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family)
@@ -91,15 +93,15 @@ test('a tab whose part went with an update of the server opens in the new build'
 	browser,
 	isMobile
 }) => {
-	const { context, page, library } = await newPerson(
+	const { context, page, notebook } = await newPerson(
 		// As over plain HTTP on a home network, where no service worker holds the old build.
 		() => browser.newContext({ ...SIGNED_OUT, serviceWorkers: 'block' }),
 		'Yara'
 	);
-	const { id, sections } = await makeProject(page, library.id, { name: 'Low Water' }, [
+	const { id, sections } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' }, [
 		{ title: 'The gate' }
 	]);
-	await page.goto(`/projects/${id}?ws=${library.id}&section=${sections[0]}`);
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}&section=${sections[0]}`);
 	const text = page.getByRole('textbox', { name: 'Low Water' });
 	await text.locator('.ms-text').first().click();
 	await page.keyboard.type('Before the update.');
@@ -117,7 +119,7 @@ test('a tab whose part went with an update of the server opens in the new build'
 	);
 	const tab = (name: string) =>
 		page
-			.getByRole('navigation', { name: 'Parts of this project' })
+			.getByRole('navigation', { name: 'Parts of this subnotebook' })
 			.getByRole('link', { name, exact: true });
 	await tab('Compendium').click();
 	await expect(page.getByText('No pages yet').filter({ visible: true }).first()).toBeVisible();
@@ -130,15 +132,15 @@ test('a tab whose part went with an update of the server opens in the new build'
 	await context.close();
 });
 
-test('navigation moves between the library, the archive and the trash', async ({ page }) => {
+test('navigation moves between the notebook, the archive and the trash', async ({ page }) => {
 	await page.goto('/');
 	const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
-	for (const name of ['Archive', 'Trash', 'Library']) {
+	for (const name of ['Archive', 'Trash', 'Notebook']) {
 		await nav.getByRole('link', { name, exact: true }).click();
 		await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 		await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute(
 			'aria-current',
-			'page'
+			'note'
 		);
 	}
 });
@@ -148,11 +150,11 @@ test('a deep link loads the app directly', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Trash', exact: true })).toBeVisible();
 });
 
-test('an address nothing answers to says so, with a way to the library', async ({ page }) => {
-	await page.goto('/no/such/page');
+test('an address nothing answers to says so, with a way to the notebook', async ({ page }) => {
+	await page.goto('/no/such/note');
 	await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-	await page.getByRole('link', { name: 'Go to the library' }).click();
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await page.getByRole('link', { name: 'Go to the notebook' }).click();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 });
 
 test('signing out is in reach on every screen size', async ({ browser, isMobile }) => {
@@ -171,10 +173,10 @@ test('undo right after Replace gives the words back, and keeps the new book', as
 }) => {
 	test.skip(isMobile, 'a phone has no undo key');
 	const { context, page } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Vera');
-	await page.locator('#main').getByRole('button', { name: 'New writing project' }).click();
-	const dialog = page.getByRole('dialog', { name: 'New writing project' });
+	await page.locator('#main').getByRole('button', { name: 'New writing subnotebook' }).click();
+	const dialog = page.getByRole('dialog', { name: 'New writing subnotebook' });
 	await dialog.getByLabel('Title').fill('Low Water');
-	await dialog.getByRole('button', { name: 'Create project' }).click();
+	await dialog.getByRole('button', { name: 'Create subnotebook' }).click();
 	const text = page.getByRole('textbox', { name: 'Low Water' });
 	await expect(text).toBeVisible();
 	await text.locator('.ms-text').first().click();
@@ -233,7 +235,7 @@ test('undo right after Replace gives the words back, and keeps the new book', as
 	await row.last().focus();
 	await page.keyboard.press('Control+z');
 	await expect(row).toHaveCount(1);
-	await expect(page.getByText('This project is in the trash')).toHaveCount(0);
+	await expect(page.getByText('This subnotebook is in the trash')).toHaveCount(0);
 	await context.close();
 });
 
@@ -296,7 +298,9 @@ test('a book taken back after its import comes out of the trash with its chapter
 		.filter({ hasText: 'Imported High Ground' })
 		.getByRole('button', { name: 'Undo' })
 		.click();
-	await expect(page.getByRole('heading', { name: 'This project is in the trash' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'This subnotebook is in the trash' })
+	).toBeVisible();
 
 	// The trash shows the book alone: its chapters come and go with it.
 	await page.goto('/trash');
@@ -305,7 +309,7 @@ test('a book taken back after its import comes out of the trash with its chapter
 	await restore.click();
 	await expect(restore).toHaveCount(0);
 	await page.goto(book);
-	// A phone opens a project on its contents.
+	// A phone opens a subnotebook on its contents.
 	if (isMobile) await chapter.click();
 	await expect(text).toContainText('It rained.');
 	await expect(text).toContainText('It stopped.');

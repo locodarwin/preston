@@ -12,16 +12,16 @@ import {
 	imageExtras,
 	imageMarkers,
 	imageSize,
-	PAGE_FONTS,
-	PAGE_SIZES,
+	NOTE_FONTS,
+	NOTE_SIZES,
 	WORD_SIZES
 } from './formatting';
 import { parseMarkdown, writeMarkdown } from './vectors';
 
 describe('the formatting beyond Markdown', () => {
 	it("offers the fonts themes pick from, as they're written there", () => {
-		expect(Object.fromEntries(PAGE_FONTS.map((f) => [f, FONT_STACKS[f]]))).toEqual(FONTS);
-		for (const f of PAGE_FONTS) expect(FONT_NAMES[f]).toBeTruthy();
+		expect(Object.fromEntries(NOTE_FONTS.map((f) => [f, FONT_STACKS[f]]))).toEqual(FONTS);
+		for (const f of NOTE_FONTS) expect(FONT_NAMES[f]).toBeTruthy();
 	});
 
 	it("names what the server's Markdown names (ydoc/formatting.go)", () => {
@@ -34,9 +34,9 @@ describe('the formatting beyond Markdown', () => {
 			return m ? [...m[1].matchAll(/"([^"]+)"|(\d+)/g)].map((x) => x[1] ?? Number(x[2])) : null;
 		};
 		expect(list('HighlightColors')).toEqual([...HIGHLIGHT_COLORS]);
-		expect(list('PageFonts')).toEqual([...PAGE_FONTS]);
+		expect(list('NoteFonts')).toEqual([...NOTE_FONTS]);
 		expect(list('WordSizes')).toEqual([...WORD_SIZES]);
-		expect(list('PageSizes')).toEqual([...PAGE_SIZES]);
+		expect(list('NoteSizes')).toEqual([...NOTE_SIZES]);
 		expect(list('ImageSizes')).toEqual([...IMAGE_SIZES]);
 		expect(list('ImageSides')).toEqual([...IMAGE_SIDES]);
 		expect(go).toContain(`const ImageMin = ${IMAGE_MIN}`);

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, newPerson, openPage, OWNER, pngBuffer, SIGNED_OUT, startThread } from './helpers';
+import { apiCall, newPerson, openNote, OWNER, pngBuffer, SIGNED_OUT, startThread } from './helpers';
 import { IMAGE_SITE } from '../playwright.config';
 
 // Images put in other than by uploading in Insert an image: pasted or dropped
@@ -20,23 +20,23 @@ async function person(browser: Browser, name: string) {
 
 async function seed(page: Page) {
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Images ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Images ${Date.now()}` }))
 		.body.id;
 	const make = async (entity: string, body: unknown) =>
-		(await apiCall(page, 'POST', `/libraries/${ws}/${entity}`, body)).body.id as string;
-	const project = await make('projects', { type: 'novel', name: 'Marsh' });
-	return { ws, project };
+		(await apiCall(page, 'POST', `/notebooks/${ws}/${entity}`, body)).body.id as string;
+	const subnotebook = await make('subnotebooks', { type: 'novel', name: 'Marsh' });
+	return { ws, subnotebook };
 }
 
-const body = (page: Page) => page.getByLabel('Page', { exact: true });
-/** The page's own files, by name. */
+const body = (page: Page) => page.getByLabel('Note', { exact: true });
+/** The note's own files, by name. */
 const ownFiles = async (page: Page, ws: string) =>
-	(await apiCall(page, 'GET', `/libraries/${ws}/page-attachments`)).body.items as {
+	(await apiCall(page, 'GET', `/notebooks/${ws}/note-attachments`)).body.items as {
 		filename: string;
 		id: string;
 	}[];
 // An attachment's address, whole (as pictures in the text draw it) or from the path.
-const ATTACHMENT = /^(https?:\/\/[^/]+)?\/api\/v1\/libraries\/[^/]+\/attachments\/[^/]+\/file$/;
+const ATTACHMENT = /^(https?:\/\/[^/]+)?\/api\/v1\/notebooks\/[^/]+\/attachments\/[^/]+\/file$/;
 
 /** Pastes an image file into what has focus, as a screenshot pasted does. */
 async function pasteImage(target: Locator, name = 'shot.png') {
@@ -70,8 +70,8 @@ const pictures = (where: Locator) => where.locator('img:not(.ProseMirror-separat
 
 test('a pasted or dropped image goes into a page as its own file', async ({ browser }) => {
 	const { page } = await person(browser, 'Pip');
-	const { ws, project } = await seed(page);
-	await openPage(page, ws, { project_id: project });
+	const { ws, subnotebook } = await seed(page);
+	await openNote(page, ws, { subnotebook_id: subnotebook });
 	await body(page).click();
 	await page.keyboard.type('Before ');
 	await pasteImage(body(page));
@@ -80,8 +80,8 @@ test('a pasted or dropped image goes into a page as its own file', async ({ brow
 	const files = await ownFiles(page, ws);
 	expect(files.map((f) => f.filename)).toEqual(['shot.png']);
 	await expect
-		.poll(async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages`)).body.items[0]?.body)
-		.toContain(`Before ![shot](/api/v1/libraries/${ws}/attachments/${files[0].id}/file)`);
+		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0]?.body)
+		.toContain(`Before ![shot](/api/v1/notebooks/${ws}/attachments/${files[0].id}/file)`);
 
 	// Dropped files: the images go in, and anything else is said to be left out.
 	const dropped = await page.evaluateHandle((data) => {
@@ -104,8 +104,8 @@ test('a pasted or dropped image goes into a page as its own file', async ({ brow
 
 test('offline, a pasted image says so and leaves the text', async ({ browser }) => {
 	const { page, context } = await person(browser, 'Tern');
-	const { ws, project } = await seed(page);
-	await openPage(page, ws, { project_id: project });
+	const { ws, subnotebook } = await seed(page);
+	await openNote(page, ws, { subnotebook_id: subnotebook });
 	await body(page).click();
 	await page.keyboard.type('Kept as typed');
 	await context.setOffline(true);
@@ -118,27 +118,27 @@ test('offline, a pasted image says so and leaves the text', async ({ browser }) 
 
 test('a page’s comment shows an image pasted in', async ({ browser }) => {
 	const { page } = await person(browser, 'Wren');
-	const { ws, project } = await seed(page);
-	const about = await openPage(page, ws, { project_id: project });
+	const { ws, subnotebook } = await seed(page);
+	const about = await openNote(page, ws, { subnotebook_id: subnotebook });
 	await page.getByRole('button', { name: /^Comments on this page/ }).click();
-	await page.getByRole('button', { name: 'Comment on the page' }).first().click();
-	const pageBox = page.getByLabel('Your comment on the page');
+	await page.getByRole('button', { name: 'Comment on the note' }).first().click();
+	const pageBox = page.getByLabel('Your comment on the note');
 	await expect(pageBox).toBeFocused();
 	await pasteImage(pageBox, 'reeds.png');
 	await expect(pageBox.getByRole('img', { name: 'reeds' })).toBeVisible();
 	await page.keyboard.press('ControlOrMeta+Enter');
-	const thread = page.getByRole('article', { name: 'Comments on the page' });
+	const thread = page.getByRole('article', { name: 'Comments on the note' });
 	await expect(thread.getByRole('img', { name: 'reeds' })).toBeVisible();
-	const pageFiles = (await apiCall(page, 'GET', `/libraries/${ws}/page-attachments`)).body.items;
-	expect(pageFiles.map((f: { filename: string }) => f.filename)).toEqual(['reeds.png']);
+	const noteFiles = (await apiCall(page, 'GET', `/notebooks/${ws}/note-attachments`)).body.items;
+	expect(noteFiles.map((f: { filename: string }) => f.filename)).toEqual(['reeds.png']);
 	expect((await sources(thread))[0]).toMatch(ATTACHMENT);
 
-	// An image that is not the page's own shows as the words written.
+	// An image that is not the note's own shows as the words written.
 	await startThread(
 		page,
 		ws,
 		about,
-		`Elsewhere ![a bird](${IMAGE_SITE}/heron.png) and ![ours](/api/v1/libraries/${ws}/attachments/0192f0a0-0000-7000-8000-000000000001/file)`
+		`Elsewhere ![a bird](${IMAGE_SITE}/heron.png) and ![ours](/api/v1/notebooks/${ws}/attachments/0192f0a0-0000-7000-8000-000000000001/file)`
 	);
 	const other = page.getByRole('article').filter({ hasText: 'Elsewhere' });
 	await expect(other).toContainText(`![a bird](${IMAGE_SITE}/heron.png)`);
@@ -147,8 +147,8 @@ test('a page’s comment shows an image pasted in', async ({ browser }) => {
 
 test('Insert an image picks from Files, copying the file as it is now', async ({ browser }) => {
 	const { page } = await person(browser, 'Egret');
-	const { ws, project } = await seed(page);
-	// One image in the project's Files, in a folder; one in Library Files; and a text file.
+	const { ws, subnotebook } = await seed(page);
+	// One image in the subnotebook's Files, in a folder; one in Notebook Files; and a text file.
 	const upload = (name: string, data: string, type: string, fields: Record<string, string>) =>
 		page.evaluate(
 			async ({ ws, name, data, type, fields }) => {
@@ -156,7 +156,7 @@ test('Insert an image picks from Files, copying the file as it is now', async ({
 				for (const [k, v] of Object.entries(fields)) form.append(k, v);
 				const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 				form.append('file', new Blob([bytes], { type }), name);
-				const res = await fetch(`/api/v1/libraries/${ws}/file-uploads`, {
+				const res = await fetch(`/api/v1/notebooks/${ws}/file-uploads`, {
 					method: 'POST',
 					body: form
 				});
@@ -166,22 +166,22 @@ test('Insert an image picks from Files, copying the file as it is now', async ({
 		);
 	const png = pngBuffer(50, 30).toString('base64');
 	const file = await upload('egret.png', png, 'image/png', {
-		project_id: project,
+		subnotebook_id: subnotebook,
 		path: 'Birds/egret.png'
 	});
 	await upload('logo.png', png, 'image/png', {});
-	await upload('notes.txt', btoa('words'), 'text/plain', { project_id: project });
+	await upload('notes.txt', btoa('words'), 'text/plain', { subnotebook_id: subnotebook });
 
-	await openPage(page, ws, { project_id: project });
+	await openNote(page, ws, { subnotebook_id: subnotebook });
 	await body(page).click();
 	await page.keyboard.type('/ima');
 	await page.keyboard.press('Enter');
 	const picker = page.getByRole('dialog', { name: 'Insert an image' });
 	await picker.getByRole('button', { name: 'Files', exact: true }).click();
 	const grid = picker.getByRole('list', { name: 'Folders and images' });
-	// The project's Files first, with only folders and images.
+	// The subnotebook's Files first, with only folders and images.
 	await expect(grid.getByRole('button')).toHaveText(['Birds']);
-	await picker.getByRole('button', { name: 'Library Files' }).click();
+	await picker.getByRole('button', { name: 'Notebook Files' }).click();
 	await expect(grid.getByRole('button')).toHaveText(['logo.png']);
 	await picker.getByRole('button', { name: 'Marsh' }).click();
 	await grid.getByRole('button', { name: 'Birds' }).click();
@@ -197,11 +197,11 @@ test('Insert an image picks from Files, copying the file as it is now', async ({
 	await grid.getByRole('button', { name: 'egret.png' }).click();
 	await expect(picker).toBeHidden();
 	await expect(body(page).getByRole('img', { name: 'egret' })).toBeVisible();
-	// A copy, the page's own: a later version of the file leaves it as it was.
+	// A copy, the note's own: a later version of the file leaves it as it was.
 	const files = await ownFiles(page, ws);
 	expect(files.map((f) => f.filename)).toEqual(['egret.png']);
 	expect((await sources(body(page)))[0]).toMatch(
-		new RegExp(`/api/v1/libraries/${ws}/attachments/${files[0].id}/file$`)
+		new RegExp(`/api/v1/notebooks/${ws}/attachments/${files[0].id}/file$`)
 	);
 	expect(file).toBeTruthy();
 });
@@ -210,8 +210,8 @@ test('an image from another site is fetched once by Preston, or stays a link', a
 	browser
 }) => {
 	const { page } = await person(browser, 'Lark');
-	const { ws, project } = await seed(page);
-	await openPage(page, ws, { project_id: project });
+	const { ws, subnotebook } = await seed(page);
+	await openNote(page, ws, { subnotebook_id: subnotebook });
 	await body(page).click();
 	await page.keyboard.type('/ima');
 	await page.keyboard.press('Enter');
@@ -254,7 +254,7 @@ test('an image from another site is fetched once by Preston, or stays a link', a
 	// Written as Markdown, in the Markdown view, it is fetched too; one that
 	// can't be stays a link with its words.
 	await page.getByRole('button', { name: 'Markdown', exact: true }).click();
-	const source = page.getByLabel('Page as Markdown');
+	const source = page.getByLabel('Note as Markdown');
 	await source.fill(
 		`Birds.\n\n![marsh](${IMAGE_SITE}/photos/marsh) and ![gone](http://10.9.9.9/a.png)`
 	);
@@ -272,13 +272,13 @@ test('an image from another site is fetched once by Preston, or stays a link', a
 test('an image from another site already in a page shows as a link, never loaded', async ({
 	page
 }) => {
-	const { ws, project } = await seed(page);
+	const { ws, subnotebook } = await seed(page);
 	const loads: string[] = [];
 	page.on('request', (r) => {
 		if (r.url().startsWith(IMAGE_SITE)) loads.push(r.url());
 	});
-	const id = await openPage(page, ws, { project_id: project });
-	await apiCall(page, 'PATCH', `/libraries/${ws}/pages/${id}`, {
+	const id = await openNote(page, ws, { subnotebook_id: subnotebook });
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${id}`, {
 		body: `Imported.\n\n![the old logo](${IMAGE_SITE}/heron.png)`
 	});
 	const link = body(page).getByRole('link', { name: 'the old logo' });
@@ -287,5 +287,5 @@ test('an image from another site already in a page shows as a link, never loaded
 	await expect(pictures(body(page))).toHaveCount(0);
 	expect(loads).toEqual([]);
 	// Nothing was fetched for it either.
-	expect((await apiCall(page, 'GET', `/libraries/${ws}/page-attachments`)).body.items).toEqual([]);
+	expect((await apiCall(page, 'GET', `/notebooks/${ws}/note-attachments`)).body.items).toEqual([]);
 });

@@ -2,7 +2,7 @@
 //
 //   npx playwright test -c src/lib/spelling/trial/playwright.config.ts
 //
-// The "budgets" project measures typing in a text of 200,000 words on a processor
+// The "budgets" subnotebook measures typing in a text of 200,000 words on a processor
 // slowed ten times; it runs by itself so nothing else is on the machine's mind.
 import { defineConfig, devices } from '@playwright/test';
 

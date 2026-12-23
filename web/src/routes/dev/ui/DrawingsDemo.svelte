@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The style guide's drawings: one made from the Architecture starter in
-	// the sample library, as a page shows it, with its editor a click away
+	// the sample notebook, as a note shows it, with its editor a click away
 	// (Edit or Full screen); the same at half the width; and the dialog
 	// that asks how a new one starts.
 	import Button from '#lib/components/Button.svelte';
@@ -28,7 +28,7 @@
 	{#if id}
 		<DrawingView
 			ws={SAMPLE_WS}
-			pageId={PLANTING}
+			noteId={PLANTING}
 			{id}
 			name="Architecture"
 			src=""
@@ -39,7 +39,7 @@
 		<h3>At half the width</h3>
 		<DrawingView
 			ws={SAMPLE_WS}
-			pageId={PLANTING}
+			noteId={PLANTING}
 			{id}
 			name=""
 			src=""

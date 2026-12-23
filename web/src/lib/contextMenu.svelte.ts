@@ -1,5 +1,5 @@
-// Right-click menus: what can be done to a project, a
-// page or another thing, at the pointer, beside what has focus (Shift+F10 or the
+// Right-click menus: what can be done to a subnotebook, a
+// note or another thing, at the pointer, beside what has focus (Shift+F10 or the
 // Menu key), or from a held finger as a sheet. Everything in one is somewhere else
 // too. This is the small part every page loads: what's open, and the `menu` action
 // that opens it. The menu (components/ContextMenu.svelte) and what goes in it
@@ -13,7 +13,7 @@ export interface MenuAction {
 	/** The command whose keys show beside it. */
 	command?: CommandId;
 	/**
-	 * A choice that's on (the template a page has), with a check beside it;
+	 * A choice that's on (the template a note has), with a check beside it;
 	 * 'mixed' when only some of what it acts on have it, with a dash.
 	 */
 	checked?: boolean | 'mixed';
@@ -22,7 +22,7 @@ export interface MenuAction {
 	/** Stays open after a choice, for choosing several. */
 	keep?: boolean;
 	/**
-	 * Why it can't be done just now (a locked page's Rename): shown, but
+	 * Why it can't be done just now (a locked note's Rename): shown, but
 	 * choosing it only says why.
 	 */
 	unavailable?: string;
@@ -199,8 +199,8 @@ export function menu(node: HTMLElement, source: MenuSource) {
 	};
 }
 
-/** The menu of a project, made from menus.ts when one opens. */
-export const projectActions =
+/** The menu of a subnotebook, made from menus.ts when one opens. */
+export const subnotebookActions =
 	(ws: string, id: string): MenuSource =>
 	() =>
-		import('./menus').then((m) => m.projectMenu(ws, id));
+		import('./menus').then((m) => m.subnotebookMenu(ws, id));

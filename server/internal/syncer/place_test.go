@@ -59,60 +59,60 @@ func (w *world) snapshotOf(role, entity, id string) (syncer.Row, bool) {
 	return syncer.Row{}, false
 }
 
-// A page added offline under one that has moved deeper, or is gone, is
+// A note added offline under one that has moved deeper, or is gone, is
 // made with its text, as deep as there is room above it, or at the top. The
 // device takes the place it was given.
-func TestAPageMadeOfflineUnderOneThatMovedFindsRoom(t *testing.T) {
+func TestANoteMadeOfflineUnderOneThatMovedFindsRoom(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		p := w.project("House")
+		p := w.subnotebook("House")
 		chain := w.chain(p, 64)
-		wantStatus(t, w.push("owner", op("page", chain[0], later(6), map[string]any{"parent_id": w.page(p, "Volume").ID}))[0], "applied")
+		wantStatus(t, w.push("owner", op("note", chain[0], later(6), map[string]any{"parent_id": w.note(p, "Volume").ID}))[0], "applied")
 		under := func(what, parent string, want any) {
 			t.Helper()
 			s := uuid.NewString()
-			if got := w.takes("member", op("page", s, later(7), newPage(p, parent, "Late"))); got["parent_id"] != want {
+			if got := w.takes("member", op("note", s, later(7), newNote(p, parent, "Late"))); got["parent_id"] != want {
 				t.Errorf("%s: the device has it in %v, want %v", what, got["parent_id"], want)
 			}
-			wantStatus(t, w.push("member", op("page_update", uuid.NewString(), later(8), pageRow(s, edit(t, 11, "A week of writing."))))[0], "applied")
-			if got := w.rowFields("page", s); got["parent_id"] != want || got["body"] != "A week of writing." {
+			wantStatus(t, w.push("member", op("note_update", uuid.NewString(), later(8), noteRow(s, edit(t, 11, "A week of writing."))))[0], "applied")
+			if got := w.rowFields("note", s); got["parent_id"] != want || got["body"] != "A week of writing." {
 				t.Errorf("%s: %v, want it in %v", what, got, want)
 			}
 		}
 		// The volume and 63 of the chain are above the deepest it can be.
-		under("under a page now too deep", chain[63], chain[62])
-		under("under a page that is gone", uuid.NewString(), nil)
+		under("under a note now too deep", chain[63], chain[62])
+		under("under a note that is gone", uuid.NewString(), nil)
 		checkTree(t, w)
 
-		_, _, err := w.write("member", syncer.Write{Entity: "page", Mode: syncer.Create, Fields: fields(newPage(p, chain[63], "By script"))})
+		_, _, err := w.write("member", syncer.Write{Entity: "note", Mode: syncer.Create, Fields: fields(newNote(p, chain[63], "By script"))})
 		wantKind(t, err, apperr.Invalid)
 	})
 }
 
-// The same for a page and a folder: a page goes to the top of its project, and
-// a folder to the top of its project's files.
-func TestAPageAndAFolderMadeOfflineFindRoom(t *testing.T) {
+// The same for a note and a folder: a note goes to the top of its subnotebook, and
+// a folder to the top of its subnotebook's files.
+func TestANoteAndAFolderMadeOfflineFindRoom(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		p, other := w.project("House"), w.project("Other")
-		main := w.mainPage(p)
-		page := uuid.NewString()
-		if got := w.takes("member", op("page", page, later(1), newPage(p, uuid.NewString(), "Notes"))); got["parent_id"] != nil {
-			t.Errorf("a page under one that is gone: the device has it in %v, want the top", got["parent_id"])
+		p, other := w.subnotebook("House"), w.subnotebook("Other")
+		main := w.mainNote(p)
+		note := uuid.NewString()
+		if got := w.takes("member", op("note", note, later(1), newNote(p, uuid.NewString(), "Notes"))); got["parent_id"] != nil {
+			t.Errorf("a note under one that is gone: the device has it in %v, want the top", got["parent_id"])
 		}
-		wantStatus(t, w.push("member", op("page_update", uuid.NewString(), later(2), pageRow(page, edit(t, 11, "A week of notes."))))[0], "applied")
-		if got := w.rowFields("page", page); got["parent_id"] != nil || got["project_id"] != p || got["body"] != "A week of notes." {
-			t.Errorf("a page under one that is gone: %v", got)
+		wantStatus(t, w.push("member", op("note_update", uuid.NewString(), later(2), noteRow(note, edit(t, 11, "A week of notes."))))[0], "applied")
+		if got := w.rowFields("note", note); got["parent_id"] != nil || got["subnotebook_id"] != p || got["body"] != "A week of notes." {
+			t.Errorf("a note under one that is gone: %v", got)
 		}
-		// As deep as pages go, and one more.
+		// As deep as notes go, and one more.
 		deep := []string{main}
 		for range 64 {
 			id := uuid.NewString()
-			wantStatus(t, w.push("owner", op("page", id, later(1), newPage(p, deep[len(deep)-1], "Deep")))[0], "applied")
+			wantStatus(t, w.push("owner", op("note", id, later(1), newNote(p, deep[len(deep)-1], "Deep")))[0], "applied")
 			deep = append(deep, id)
 		}
-		if got := w.takes("member", op("page", uuid.NewString(), later(3), newPage(p, deep[64], "Deeper"))); got["parent_id"] != deep[63] {
-			t.Errorf("a page past the depth is in %v, want %v", got["parent_id"], deep[63])
+		if got := w.takes("member", op("note", uuid.NewString(), later(3), newNote(p, deep[64], "Deeper"))); got["parent_id"] != deep[63] {
+			t.Errorf("a note past the depth is in %v, want %v", got["parent_id"], deep[63])
 		}
 
 		folder := func(what, parent string, want any) {
@@ -123,9 +123,9 @@ func TestAPageAndAFolderMadeOfflineFindRoom(t *testing.T) {
 		}
 		moved := uuid.NewString()
 		wantStatus(t, w.push("owner", op("folder", moved, later(0), w.newFolder("owner", p, "Research")))[0], "applied")
-		wantStatus(t, w.push("owner", op("folder", moved, later(1), map[string]any{"project_id": other}))[0], "applied")
+		wantStatus(t, w.push("owner", op("folder", moved, later(1), map[string]any{"subnotebook_id": other}))[0], "applied")
 		folder("in a folder that is gone", uuid.NewString(), nil)
-		folder("in a folder now in another project's files", moved, nil)
+		folder("in a folder now in another subnotebook's files", moved, nil)
 		at := ""
 		var folders []string
 		for range 33 {
@@ -147,11 +147,11 @@ func TestAPageAndAFolderMadeOfflineFindRoom(t *testing.T) {
 func TestAMoveThatCannotBeMadeLeavesTheRestOfTheEdit(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		p := w.project("House")
-		w.mainPage(p)
+		p := w.subnotebook("House")
+		w.mainNote(p)
 		for entity, row := range map[string]func(parent any) map[string]any{
-			"page": func(parent any) map[string]any {
-				return newPage(p, parent, "Old")
+			"note": func(parent any) map[string]any {
+				return newNote(p, parent, "Old")
 			},
 			"folder": func(parent any) map[string]any {
 				return merge(w.newFolder("owner", p, "Old"), map[string]any{"parent_id": parent})
@@ -180,14 +180,14 @@ func TestAMoveThatCannotBeMadeLeavesTheRestOfTheEdit(t *testing.T) {
 	})
 }
 
-// Typing for a page that is gone cannot be placed; its refusal
+// Typing for a note that is gone cannot be placed; its refusal
 // is one the app offers the text back for.
 func TestTypingForWhatIsGoneIsOfferedBack(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
 		for entity, row := range map[string]map[string]any{
-			"page_update": pageRow(uuid.NewString(), edit(t, 11, "Words.")),
-			"page_field":  fieldOn(uuid.NewString(), nil, "Home", "short_text", "Words."),
+			"note_update": noteRow(uuid.NewString(), edit(t, 11, "Words.")),
+			"note_field":  fieldOn(uuid.NewString(), nil, "Home", "short_text", "Words."),
 		} {
 			res := w.push("member", op(entity, uuid.NewString(), later(1), row))[0]
 			wantRefused(t, "a "+entity, res, "What this belongs to is gone")

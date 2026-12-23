@@ -7,17 +7,17 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { axe, axeViolations } from './axe';
 import {
-	addProject,
+	addSubnotebook,
 	apiCall,
-	LIBRARY_SETTINGS,
+	NOTEBOOK_SETTINGS,
 	make,
-	makePage,
-	makeProject,
+	makeNote,
+	makeSubnotebook,
 	newPerson,
-	openPage,
+	openNote,
 	OWNER,
 	pngBuffer,
-	settingsLibrary,
+	settingsNotebook,
 	SIGNED_OUT
 } from './helpers';
 
@@ -61,10 +61,10 @@ const MARKDOWN = [
 	'Done.'
 ].join('\n');
 
-/** A library with something of each kind: a series, books, scripts, sections, pages and files. */
+/** A notebook with something of each kind: a series, books, scripts, sections, pages and files. */
 async function fill(page: Page, ws: string) {
 	const series = await make(page, ws, 'series', { name: 'Tideland', description: 'Two novels.' });
-	const { id: project, sections } = await makeProject(
+	const { id: subnotebook, sections } = await makeSubnotebook(
 		page,
 		ws,
 		{ name: 'Low Water', series_id: series, series_number: '1', author_name: 'N. Okafor' },
@@ -79,18 +79,22 @@ async function fill(page: Page, ws: string) {
 		]
 	);
 	for (const [i, status] of ['planning', 'revising', 'published', 'finished'].entries())
-		await makeProject(page, ws, {
+		await makeSubnotebook(page, ws, {
 			name: `Book ${i}`,
 			status,
 			color: ['blue', 'amber', 'pink', 'teal'][i],
 			sort_key: `a${i + 1}`
 		});
-	await makeProject(page, ws, { name: 'On Fences', type: 'essay', sort_key: 'a6' });
+	await makeSubnotebook(page, ws, { name: 'On Fences', type: 'essay', sort_key: 'a6' });
 	const archived_at = new Date().toISOString();
-	const { id: away } = await makeProject(page, ws, { name: 'Away', sort_key: 'a7', archived_at });
-	const gone = await makeProject(page, ws, { name: 'Gone', sort_key: 'a8' });
-	await apiCall(page, 'DELETE', `/libraries/${ws}/projects/${gone.id}`);
-	return { series, project, scene: sections[1]!, away };
+	const { id: away } = await makeSubnotebook(page, ws, {
+		name: 'Away',
+		sort_key: 'a7',
+		archived_at
+	});
+	const gone = await makeSubnotebook(page, ws, { name: 'Gone', sort_key: 'a8' });
+	await apiCall(page, 'DELETE', `/notebooks/${ws}/subnotebooks/${gone.id}`);
+	return { series, subnotebook, scene: sections[1]!, away };
 }
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -141,7 +145,7 @@ for (const scheme of ['light', 'dark'] as const) {
 				'/files',
 				'/help',
 				'/help/shortcuts',
-				'/help/projects',
+				'/help/subnotebooks',
 				'/api/docs'
 			]) {
 				test(`${path} passes axe`, async ({ page }) => {
@@ -152,20 +156,20 @@ for (const scheme of ['light', 'dark'] as const) {
 				});
 			}
 
-			test('a filled library passes axe: covers, list, series, project and section', async ({
+			test('a filled notebook passes axe: covers, list, series, subnotebook and section', async ({
 				browser
 			}) => {
-				const { page, context, library } = await newPerson(
+				const { page, context, notebook } = await newPerson(
 					() => browser.newContext(SIGNED_OUT),
 					`Shelf-${scheme}`
 				);
-				const { series, project, scene, away } = await fill(page, library.id);
+				const { series, subnotebook, scene, away } = await fill(page, notebook.id);
 				for (const path of [
 					'/',
 					`/series/${series}`,
-					`/projects/${project}`,
-					`/projects/${project}?section=${scene}`,
-					`/projects/${away}`,
+					`/subnotebooks/${subnotebook}`,
+					`/subnotebooks/${subnotebook}?section=${scene}`,
+					`/subnotebooks/${away}`,
 					'/archive',
 					'/trash'
 				]) {
@@ -176,7 +180,7 @@ for (const scheme of ['light', 'dark'] as const) {
 				}
 				await page.goto('/');
 				await page.getByRole('button', { name: 'List', exact: true }).click();
-				await expect(page.getByRole('table', { name: 'Writing projects' })).toBeVisible();
+				await expect(page.getByRole('table', { name: 'Writing subnotebooks' })).toBeVisible();
 				await axe(page);
 				await context.close();
 			});
@@ -203,9 +207,9 @@ for (const scheme of ['light', 'dark'] as const) {
 
 			// A test each, as the pages about you have: one could outlast the test's time
 			// on a busy phone run.
-			for (const p of LIBRARY_SETTINGS) {
-				test(`a library's ${p} settings pass axe`, async ({ page }) => {
-					const ws = await settingsLibrary(page);
+			for (const p of NOTEBOOK_SETTINGS) {
+				test(`a notebook's ${p} settings pass axe`, async ({ page }) => {
+					const ws = await settingsNotebook(page);
 					await page.goto(`/settings/w/${ws}/${p}`);
 					await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 					await page.waitForLoadState('networkidle');
@@ -217,14 +221,14 @@ for (const scheme of ['light', 'dark'] as const) {
 				const {
 					page: own,
 					context,
-					library
-				} = await newPerson(() => browser.newContext(SIGNED_OUT), `Pages-${scheme}`);
-				const id = await openPage(own, library.id);
-				const put = await apiCall(own, 'PATCH', `/libraries/${library.id}/pages/${id}`, {
+					notebook
+				} = await newPerson(() => browser.newContext(SIGNED_OUT), `Notes-${scheme}`);
+				const id = await openNote(own, notebook.id);
+				const put = await apiCall(own, 'PATCH', `/notebooks/${notebook.id}/pages/${id}`, {
 					body: MARKDOWN
 				});
 				expect(put.status).toBe(200);
-				const page = own.getByLabel('Page', { exact: true });
+				const page = own.getByLabel('Note', { exact: true });
 				await expect(page.locator('h6')).toHaveText('Notes');
 				await expect(page.locator('table')).toBeVisible();
 				await axe(own);
@@ -252,8 +256,8 @@ for (const scheme of ['light', 'dark'] as const) {
 			}) => {
 				// Nothing here is saved: a recording and a refused key change nothing.
 				await page.goto('/settings/keyboard');
-				await page.getByRole('button', { name: 'Add a key for New writing project' }).click();
-				await expect(page.getByLabel('Press the keys for New writing project')).toBeFocused();
+				await page.getByRole('button', { name: 'Add a key for New writing subnotebook' }).click();
+				await expect(page.getByLabel('Press the keys for New writing subnotebook')).toBeFocused();
 				await axe(page);
 				await page.keyboard.press('Control+l');
 				// In the list, not the announcer, which may be saying the same.
@@ -269,11 +273,11 @@ for (const scheme of ['light', 'dark'] as const) {
 
 			test('the dialogs and menus pass axe while open', async ({ page, isMobile }) => {
 				await page.goto('/');
-				await addProject(page, `Axe menus ${scheme} ${Date.now()}`);
+				await addSubnotebook(page, `Axe menus ${scheme} ${Date.now()}`);
 				await page.locator('#main').focus();
 				for (const [open, name] of [
 					['Control+k', 'Command palette'],
-					['n', 'New writing project'],
+					['n', 'New writing subnotebook'],
 					['?', 'Keyboard shortcuts']
 				] as const) {
 					if (isMobile && open === '?') continue;
@@ -284,13 +288,13 @@ for (const scheme of ['light', 'dark'] as const) {
 					await expect(page.getByRole('dialog', { name })).toBeHidden();
 				}
 				await page
-					.getByRole('button', { name: /^Switch library/ })
+					.getByRole('button', { name: /^Switch notebook/ })
 					.filter({ visible: true })
 					.click();
-				await expect(page.locator('#library-menu')).toBeVisible();
+				await expect(page.locator('#notebook-menu')).toBeVisible();
 				await axe(page);
 				await page.keyboard.press('Escape');
-				for (const opener of ['More for this project', 'Add to the contents']) {
+				for (const opener of ['More for this subnotebook', 'Add to the contents']) {
 					await page.getByRole('button', { name: opener }).click();
 					await expect(page.getByRole('menu')).toBeVisible();
 					await axe(page);
@@ -301,12 +305,12 @@ for (const scheme of ['light', 'dark'] as const) {
 
 			test('toasts pass axe, an error and one with undo', async ({ page }) => {
 				await page.goto('/');
-				await addProject(page, `Axe toasts ${scheme} ${Date.now()}`);
-				await page.getByRole('button', { name: 'More for this project' }).click();
+				await addSubnotebook(page, `Axe toasts ${scheme} ${Date.now()}`);
+				await page.getByRole('button', { name: 'More for this subnotebook' }).click();
 				await page.getByRole('menuitem', { name: 'Move to the trash' }).click();
 				await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
 				await axe(page);
-				// A link to a library nobody here belongs to explains itself.
+				// A link to a notebook nobody here belongs to explains itself.
 				await page.goto('/?ws=00000000-0000-0000-0000-000000000000');
 				const error = page.getByRole('alert').filter({ hasText: 'not a member' });
 				await expect(error).toBeVisible();
@@ -315,19 +319,19 @@ for (const scheme of ['light', 'dark'] as const) {
 
 			test('the collapsed sidebar passes axe and keeps its names', async ({ page, isMobile }) => {
 				test.skip(isMobile, 'phones have no sidebar');
-				const project = `Narrow ${Date.now().toString(36)}`;
+				const subnotebook = `Narrow ${Date.now().toString(36)}`;
 				await page.goto('/');
-				await addProject(page, project);
+				await addSubnotebook(page, subnotebook);
 				const sidebar = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true });
 				await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
-				for (const name of ['Library', 'Archive', 'Trash'])
+				for (const name of ['Notebook', 'Archive', 'Trash'])
 					await expect(sidebar.getByRole('link', { name, exact: true })).toBeVisible();
-				for (const name of ['New writing project', 'Sign out'])
+				for (const name of ['New writing subnotebook', 'Sign out'])
 					await expect(sidebar.getByRole('button', { name, exact: true }).first()).toBeVisible();
-				// A project keeps its name for screen readers, shows it on hover,
+				// A subnotebook keeps its name for screen readers, shows it on hover,
 				// and leaves no squeezed scrap of it beside the icon.
-				const link = sidebar.getByRole('link', { name: project, exact: true });
-				await expect(link).toHaveAttribute('title', project);
+				const link = sidebar.getByRole('link', { name: subnotebook, exact: true });
+				await expect(link).toHaveAttribute('title', subnotebook);
 				expect((await link.locator('.name').boundingBox())?.width).toBeLessThanOrEqual(1);
 				await expect(sidebar.getByRole('button', { name: /^Notifications/ })).toHaveAttribute(
 					'title',
@@ -345,7 +349,7 @@ async function everyScreen(browser: Browser, character: string) {
 	const {
 		page: own,
 		context,
-		library
+		notebook
 	} = await newPerson(() => browser.newContext(SIGNED_OUT), `Theme-${character}`);
 	await own.goto('/settings/appearance');
 	const names: Record<string, string> = {
@@ -355,17 +359,20 @@ async function everyScreen(browser: Browser, character: string) {
 	};
 	await own.getByText(names[character], { exact: true }).click();
 	await expect(own.locator('html')).toHaveAttribute('data-theme', character);
-	const { series, project, scene } = await fill(own, library.id);
-	const url = `/projects/${project}`;
-	const about = await makePage(own, library.id, { title: 'The beds', project_id: project });
+	const { series, subnotebook, scene } = await fill(own, notebook.id);
+	const url = `/subnotebooks/${subnotebook}`;
+	const about = await makeNote(own, notebook.id, {
+		title: 'The beds',
+		subnotebook_id: subnotebook
+	});
 	const screens: [string, string][] = [
-		['library', '/'],
+		['notebook', '/'],
 		['series', `/series/${series}`],
-		['project', url],
+		['subnotebook', url],
 		['section', `${url}?section=${scene}`],
-		['story bible', url + `?tab=bible&page=${about}`],
+		['story bible', url + `?tab=bible&note=${about}`],
 		['notes', url + '?tab=notes'],
-		['project files', url + '?tab=files'],
+		['subnotebook files', url + '?tab=files'],
 		['files', '/files'],
 		['archive', '/archive'],
 		['trash', '/trash'],
@@ -374,7 +381,7 @@ async function everyScreen(browser: Browser, character: string) {
 		['notifications', '/settings/notifications'],
 		['help', '/help'],
 		['shortcuts', '/help/shortcuts'],
-		['a help topic', '/help/projects']
+		['a help topic', '/help/subnotebooks']
 	];
 	const found: string[] = [];
 	for (const scheme of ['light', 'dark'] as Scheme[]) {
@@ -390,7 +397,7 @@ async function everyScreen(browser: Browser, character: string) {
 		await expect(own.getByRole('heading', { level: 1 })).toBeVisible();
 		for (const [key, name] of [
 			['Control+k', 'Command palette'],
-			['n', 'New writing project']
+			['n', 'New writing subnotebook']
 		]) {
 			await own.locator('body').press(key);
 			await expect(own.getByRole('dialog', { name })).toBeVisible();

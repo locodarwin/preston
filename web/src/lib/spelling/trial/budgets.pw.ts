@@ -106,7 +106,7 @@ test.setTimeout(150_000);
 
 // Everything else on the machine weighs on both halves alike, so the
 // difference is the plugin's.
-test('typing with checking on and off by turns, in one page', async ({ page }) => {
+test('typing with checking on and off by turns, in one note', async ({ page }) => {
 	await page.addInitScript(() => {
 		const idle = window.requestIdleCallback.bind(window);
 		window.slices = [];

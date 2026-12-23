@@ -4,8 +4,8 @@
 	import TextInput from '../TextInput.svelte';
 
 	interface Props {
-		/** What of the person's in shared libraries goes too, once it is known. */
-		losing?: { unfiled: number; projects: string[] } | null;
+		/** What of the person's in shared notebooks goes too, once it is known. */
+		losing?: { unfiled: number; subnotebooks: string[] } | null;
 		/** Called when they start, to find that out. */
 		onopen?: () => void;
 		/** The address to type; deleting is offered once it matches. */
@@ -50,11 +50,12 @@
 					: `${losing.unfiled.toLocaleString('en-US')} notes in your Unfiled in shared notebooks are deleted too.`}
 				To keep them, move them to a subnotebook first.
 			{/if}
-			{#if losing?.projects.length}
-				So {losing.projects.length === 1 ? 'is' : 'are'} your private {losing.projects.length === 1
+			{#if losing?.subnotebooks.length}
+				So {losing.subnotebooks.length === 1 ? 'is' : 'are'} your private {losing.subnotebooks
+					.length === 1
 					? 'subnotebook'
 					: 'subnotebooks'}
-				{losing.projects.map((name) => `"${name}"`).join(', ')}, which no editor can take over.
+				{losing.subnotebooks.map((name) => `"${name}"`).join(', ')}, which no editor can take over.
 			{/if}
 		</p>
 		<form class="confirm" bind:this={form} onsubmit={submit}>

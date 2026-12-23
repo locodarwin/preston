@@ -12,7 +12,7 @@ interface Ordered {
  * The sort key that puts a row at place `to` (counted as if it were
  * already out of the list), or null when it is there already or not in
  * the list. Two neighbors with the same key put it after the first, as
- * moving a project does.
+ * moving a subnotebook does.
  */
 export function keyToPlace(list: Ordered[], id: string, to: number): string | null {
 	const from = list.findIndex((x) => x.id === id);

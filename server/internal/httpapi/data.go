@@ -6,7 +6,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
 )
 
-// Deleting an account, and who and what a library holds beyond its rows.
+// Deleting an account, and who and what a notebook holds beyond its rows.
 
 func (h *handlers) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
@@ -28,24 +28,24 @@ func (h *handlers) GetDeletionPreview(w http.ResponseWriter, r *http.Request) {
 	if a == nil {
 		return
 	}
-	list, err := h.acc.DeletedProjects(r.Context(), a.User.ID)
+	list, err := h.acc.DeletedSubnotebooks(r.Context(), a.User.ID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	type project struct {
-		ProjectID string `json:"projectId"`
-		LibraryID string `json:"libraryId"`
-		Name      string `json:"name"`
-		PassesOn  bool   `json:"passesOn"`
+	type subnotebook struct {
+		SubnotebookID string `json:"subnotebookId"`
+		NotebookID    string `json:"notebookId"`
+		Name          string `json:"name"`
+		PassesOn      bool   `json:"passesOn"`
 	}
 	out := struct {
-		PrivateProjects []project `json:"privateProjects"`
-		Unfiled         int       `json:"unfiled"`
-	}{PrivateProjects: []project{}}
+		PrivateSubnotebooks []subnotebook `json:"privateSubnotebooks"`
+		Unfiled             int           `json:"unfiled"`
+	}{PrivateSubnotebooks: []subnotebook{}}
 	for _, p := range list {
-		if a.Reaches(p.LibraryID) {
-			out.PrivateProjects = append(out.PrivateProjects, project(p))
+		if a.Reaches(p.NotebookID) {
+			out.PrivateSubnotebooks = append(out.PrivateSubnotebooks, subnotebook(p))
 		}
 	}
 	if out.Unfiled, err = h.acc.DeletedUnfiled(r.Context(), a.User.ID, a.Reaches); err != nil {
@@ -55,32 +55,32 @@ func (h *handlers) GetDeletionPreview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *handlers) ListLibraryPeople(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) ListNotebookPeople(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	list, err := h.acc.People(r.Context(), a.User.ID, libraryID)
+	list, err := h.acc.People(r.Context(), a.User.ID, notebookID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out := make([]api.LibraryPerson, len(list))
+	out := make([]api.NotebookPerson, len(list))
 	for i, p := range list {
-		out[i] = api.LibraryPerson{
+		out[i] = api.NotebookPerson{
 			UserId: p.ID, Name: p.Name, Avatar: avatarPath(p.Avatar), Guest: p.Guest,
-			Projects: append([]string{}, p.Projects...),
+			Subnotebooks: append([]string{}, p.Subnotebooks...),
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *handlers) ListFormerMembers(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) ListFormerMembers(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	list, err := h.acc.FormerMembers(r.Context(), a.User.ID, libraryID)
+	list, err := h.acc.FormerMembers(r.Context(), a.User.ID, notebookID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -92,12 +92,12 @@ func (h *handlers) ListFormerMembers(w http.ResponseWriter, r *http.Request, lib
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *handlers) GetThemeUse(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) GetThemeUse(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	counts, err := h.acc.ThemeUse(r.Context(), a.User.ID, libraryID)
+	counts, err := h.acc.ThemeUse(r.Context(), a.User.ID, notebookID)
 	if err != nil {
 		h.fail(w, r, err)
 		return

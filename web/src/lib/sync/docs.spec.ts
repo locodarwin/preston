@@ -4,9 +4,9 @@ import { editable, fromBase64, LiveDoc, toBase64 } from './docs';
 import type { Row } from './replica.svelte';
 
 const row = (id: string, update: Uint8Array): Row => ({
-	entity: 'page_update',
+	entity: 'note_update',
 	id,
-	values: { page_id: 'p1', data: toBase64(update), deleted_at: null },
+	values: { note_id: 'p1', data: toBase64(update), deleted_at: null },
 	clocks: {}
 });
 

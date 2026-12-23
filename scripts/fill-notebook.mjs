@@ -29,7 +29,7 @@ const post = (path, body) => call('POST', path, body);
 
 await post('/auth/setup', { token, name: 'Perf', email: 'perf@example.com' });
 const me = (await call('GET', '/auth/state')).user.id;
-const notebook = (await post('/notebooks', { name: 'Shelf' })).id;
+const notebook = (await post('/notebooks', { name: 'Workshop' })).id;
 
 const node = randomBytes(4).toString('hex');
 let clock = Date.now();

@@ -31,7 +31,7 @@ const OPENINGS = [
 const manager = new MarkdownManager({ extensions: docExtensions() });
 const readers: Record<string, (md: string) => Promise<JSONContent> | JSONContent> = {
 	'the editor, its Markdown view, templates and Markdown files': (md) => manager.parse(md),
-	'a page with no live document here': readBody,
+	'a note with no live document here': readBody,
 	comments: parseComment,
 	'an import': async (md) => ({
 		type: 'doc',

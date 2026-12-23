@@ -1,4 +1,4 @@
-// The text of an imported page as the rows of a new live document, which is
+// The text of an imported note as the rows of a new live document, which is
 // what the app keeps it as (sync/docs.ts). Loaded when an import is saved: it
 // brings the editor's schema along.
 import { getSchema, type JSONContent } from '@tiptap/core';
@@ -19,17 +19,17 @@ const hasText = (n: JSONContent): boolean =>
 
 /**
  * Points pictures and files that came with the import at where they are kept
- * now, and links between its pages at the pages (`pageAt`).
+ * now, and links between its notes at the notes (`noteAt`).
  */
 export function pointed(
 	node: JSONContent,
 	places: ReadonlyMap<string, string>,
-	pageAt: (path: string) => string | null = () => null
+	noteAt: (path: string) => string | null = () => null
 ): JSONContent {
 	const at = (v: unknown) => {
 		if (typeof v !== 'string') return v;
 		if (v.startsWith('import:')) return places.get(v.slice(7)) ?? null;
-		return v.startsWith('import-page:') ? pageAt(v.slice(12)) : v;
+		return v.startsWith('import-note:') ? noteAt(v.slice(12)) : v;
 	};
 	const out = { ...node };
 	if (node.type === 'image') {
@@ -44,11 +44,11 @@ export function pointed(
 			const href = at(m.attrs?.href);
 			return href ? [{ ...m, attrs: { ...m.attrs, href } }] : [];
 		});
-	if (node.content) out.content = node.content.map((c) => pointed(c, places, pageAt));
+	if (node.content) out.content = node.content.map((c) => pointed(c, places, noteAt));
 	return out;
 }
 
-/** The data of each row a page's text takes: none for one with no text. */
+/** The data of each row a note's text takes: none for one with no text. */
 export function rowsOfText(body: JSONContent, rowText = ROW_TEXT): string[] {
 	if (!hasText(body)) return [];
 	schema ??= getSchema(docExtensions());

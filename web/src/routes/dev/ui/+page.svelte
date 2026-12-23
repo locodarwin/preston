@@ -6,7 +6,7 @@
 	import DatePreferences from '#lib/components/DatePreferences.svelte';
 	import Kbd from '#lib/components/Kbd.svelte';
 	import LockChip from '#lib/components/LockChip.svelte';
-	import ProjectTable from '#lib/components/library/ProjectTable.svelte';
+	import SubnotebookTable from '#lib/components/notebook/SubnotebookTable.svelte';
 	import SheetButton from '#lib/components/SheetButton.svelte';
 	import SyncDot from '#lib/components/SyncDot.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
@@ -29,10 +29,10 @@
 		clock: 'auto'
 	});
 
-	// The sample library the parts below work on.
+	// The sample notebook the parts below work on.
 	const sample = engine.sample(SAMPLE_WS, sampleRows());
 	$effect(() => () => engine.dropSample(SAMPLE_WS));
-	const projects = $derived(sample.projects());
+	const subnotebooks = $derived(sample.subnotebooks());
 
 	const sheetMenu = (): MenuSpec => ({
 		name: 'Garden',
@@ -102,11 +102,11 @@
 			Its subnotebooks, with how many notes each holds, and the mark of a private one.
 		</p>
 		<div class="wrap"><LockChip label="Only you" /></div>
-		<ProjectTable
+		<SubnotebookTable
 			ws={SAMPLE_WS}
-			{projects}
+			{subnotebooks}
 			label="Sample subnotebooks"
-			countIn={(id) => sample.pageCount(id)}
+			countIn={(id) => sample.noteCount(id)}
 		/>
 	</section>
 
@@ -159,8 +159,8 @@
 		{/await}
 	</section>
 
-	{#await import('./WikiDemo.svelte') then { default: WikiDemo }}
-		<WikiDemo />
+	{#await import('./NotesDemo.svelte') then { default: NotesDemo }}
+		<NotesDemo />
 	{/await}
 	{#await import('./FilesDemo.svelte') then { default: FilesDemo }}
 		<FilesDemo />
@@ -237,7 +237,7 @@
 			<Kbd binding="Alt+Shift+ArrowUp" apple={false} />
 			<Kbd binding="Alt+Shift+ArrowUp" apple />
 			<Kbd binding="g u" />
-			<Kbd command="project.new" />
+			<Kbd command="subnotebook.new" />
 		</div>
 		<div class="wrap">
 			<!-- Loaded apart, for the script budget, as Settings, Keyboard loads it. -->
@@ -252,7 +252,7 @@
 			{/await}
 		</div>
 		{#await import('#lib/components/keys/ShortcutTable.svelte') then { default: ShortcutTable }}
-			<ShortcutTable scopes={['anywhere', 'page']} />
+			<ShortcutTable scopes={['anywhere', 'note']} />
 		{/await}
 	</section>
 
@@ -265,7 +265,7 @@
 		<div class="wrap"><HelpLink topic="notes">How notes work</HelpLink></div>
 		<HelpTip>Something worth remembering, set apart from the text.</HelpTip>
 		<div class="wrap">
-			<span class="pair">New subnotebook: <HelpKeys id="project.new" /></span>
+			<span class="pair">New subnotebook: <HelpKeys id="subnotebook.new" /></span>
 			<span class="pair">Open the trash: <HelpKeys id="go.trash" /></span>
 		</div>
 	</section>
@@ -301,7 +301,7 @@
 		<p class="note">
 			A theme of one's own: the picker, each state of a token in the editor (from its base with its
 			contrast, changed and failing with Fix, worked out from the accent, the same as another, a
-			font and a shadow), the swatch card, the notices of a library theme, and the preview of a
+			font and a shadow), the swatch card, the notices of a notebook theme, and the preview of a
 			theme kept on this page only.
 		</p>
 		{#await import('./ThemesDemo.svelte') then { default: ThemesDemo }}

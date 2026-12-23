@@ -1,5 +1,5 @@
 // Markdown and text files read together: each one's text, and the pictures and
-// files it names, found by their paths beside it. markdown.ts makes pages of them.
+// files it names, found by their paths beside it. markdown.ts makes notes of them.
 import type { JSONContent } from '@tiptap/core';
 import { resolvePath, type SourceFile } from './archive';
 import {
@@ -15,7 +15,7 @@ import {
 } from './common';
 import { decodeText, isBinary } from './encoding';
 import { readFrontMatter, type FrontMatter } from './frontMatter';
-import { readMarkdown, WIKI_LINK, type MarkdownRead } from './markdownText';
+import { readMarkdown, NAME_LINK, type MarkdownRead } from './markdownText';
 import { linkMark, text, tidy } from './nodes';
 import { readText } from './plainText';
 
@@ -38,7 +38,7 @@ export interface Doc {
 	lines: JSONContent[];
 }
 
-/** Where a link to a page or file of the import leads; null when nothing here can hold it. */
+/** Where a link to a note or file of the import leads; null when nothing here can hold it. */
 export type LinkTo = (href: string) => string | null;
 
 /** Finds files by the names a text calls them. */
@@ -56,8 +56,8 @@ class Folder {
 
 	/** The file at this address from another, or, for a [[link]], of this name anywhere. */
 	find(from: string, address: string, extensions = ['']): SourceFile | null {
-		const wiki = address.startsWith(WIKI_LINK);
-		let to = (wiki ? address.slice(WIKI_LINK.length) : address).replace(/#.*$/s, '');
+		const wiki = address.startsWith(NAME_LINK);
+		let to = (wiki ? address.slice(NAME_LINK.length) : address).replace(/#.*$/s, '');
 		if (!wiki) to = to.replace(/\?.*$/s, '');
 		if (!to.trim()) return null;
 		const tries = [to];
@@ -169,12 +169,12 @@ export class Texts {
 	}
 
 	/** A body with its pictures and links pointed at what the import brings. */
-	settle(n: JSONContent, from: string, page: LinkTo | null): JSONContent {
+	settle(n: JSONContent, from: string, note: LinkTo | null): JSONContent {
 		if (n.type === 'image') return this.picture(n, from);
 		if (n.type === 'text') {
 			const link = n.marks?.find((m) => m.type === 'link');
 			if (!link) return n;
-			const to = this.address(String(link.attrs?.href ?? ''), from, page);
+			const to = this.address(String(link.attrs?.href ?? ''), from, note);
 			const marks = n.marks!.filter((m) => m !== link);
 			if (link.attrs?.title)
 				this.notices.add('left-out', from, 'Words shown when pointing at a link were left out.');
@@ -183,22 +183,22 @@ export class Texts {
 			return text(n.text!, marks);
 		}
 		if (!n.content) return n;
-		const content = n.content.map((c) => this.settle(c, from, page));
+		const content = n.content.map((c) => this.settle(c, from, note));
 		return {
 			...n,
 			content: n.type === 'paragraph' || n.type === 'heading' ? tidy(content) : content
 		};
 	}
 
-	private address(href: string, from: string, page: LinkTo | null): string | null {
+	private address(href: string, from: string, note: LinkTo | null): string | null {
 		const safe = safeHref(href);
 		if (safe) return safe;
-		if (!href.startsWith(WIKI_LINK) && /^[a-z][a-z0-9+.-]*:/i.test(href)) return null;
+		if (!href.startsWith(NAME_LINK) && /^[a-z][a-z0-9+.-]*:/i.test(href)) return null;
 		if (isRemote(href)) return safeHref(`https:${href}`);
-		if (!page) return null;
+		if (!note) return null;
 		const file = this.folder.find(from, href);
 		const found = file && this.pictures.get(file.path);
-		return found && !('problem' in found) ? `import:${this.bring(found)}` : page(href);
+		return found && !('problem' in found) ? `import:${this.bring(found)}` : note(href);
 	}
 
 	private bring(p: Kept): string {
@@ -239,7 +239,7 @@ export class Texts {
 		const file = this.folder.find(from, src);
 		const found = file ? this.pictures.get(file.path) : undefined;
 		if (found && !('problem' in found) && found.image) return made(this.bring(found));
-		const name = cleanText(src.replace(WIKI_LINK, '')).slice(0, 200) || 'picture';
+		const name = cleanText(src.replace(NAME_LINK, '')).slice(0, 200) || 'picture';
 		if (found && 'problem' in found)
 			this.notices.add('left-out', from, `The picture ${name} ${found.problem}.`);
 		else if (found)

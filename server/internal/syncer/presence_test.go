@@ -14,15 +14,15 @@ import (
 
 type allow map[string]bool
 
-func (a allow) SeesDoc(_ context.Context, userID, _, _ string) (authz.ProjectRole, bool, error) {
+func (a allow) SeesDoc(_ context.Context, userID, _, _ string) (authz.SubnotebookRole, bool, error) {
 	return authz.Editor, a[userID], nil
 }
 
-const doc = "page:0193a000-0000-7000-8000-000000000001"
+const doc = "note:0193a000-0000-7000-8000-000000000001"
 
 func say(t *testing.T, h *Hub, c *client, entries ...awarenessEntry) {
 	t.Helper()
-	raw, _ := json.Marshal(presenceMessage{Type: "presence", Library: "w", Doc: doc, Update: base64.StdEncoding.EncodeToString(encodeAwareness(entries))})
+	raw, _ := json.Marshal(presenceMessage{Type: "presence", Notebook: "w", Doc: doc, Update: base64.StdEncoding.EncodeToString(encodeAwareness(entries))})
 	h.receive(context.Background(), c, raw)
 }
 
@@ -58,7 +58,7 @@ func TestPresenceIsPassedOnStampedToThoseWhoMaySee(t *testing.T) {
 	h.SetDocs(allow{"ann": true, "bo": true})
 	ann, bo, cy := device("ann"), device("bo"), device("cy")
 
-	// Ann opens the page, claiming to be someone else: the server says who.
+	// Ann opens the note, claiming to be someone else: the server says who.
 	say(t, h, ann, awarenessEntry{client: 1, clock: 1, state: `{"cursor":{"anchor":3},"user":{"name":"The Boss"}}`})
 	if got := heard(t, ann); len(got) != 0 {
 		t.Fatalf("ann heard %v alone", got)
@@ -73,7 +73,7 @@ func TestPresenceIsPassedOnStampedToThoseWhoMaySee(t *testing.T) {
 		t.Fatalf("ann heard %+v", got)
 	}
 
-	// Cy may not see the page: Cy is not let in, and nobody hears Cy.
+	// Cy may not see the note: Cy is not let in, and nobody hears Cy.
 	say(t, h, cy, awarenessEntry{client: 3, clock: 1, state: `{}`})
 	if len(heard(t, cy)) != 0 || len(heard(t, ann)) != 0 || len(heard(t, bo)) != 0 {
 		t.Fatal("cy got through")
@@ -93,8 +93,8 @@ func TestPresenceIsPassedOnStampedToThoseWhoMaySee(t *testing.T) {
 		t.Fatalf("bo heard %+v", got)
 	}
 
-	// Ann closes the page: Bo hears she is gone.
-	raw, _ := json.Marshal(presenceMessage{Type: "leave", Library: "w", Doc: doc})
+	// Ann closes the note: Bo hears she is gone.
+	raw, _ := json.Marshal(presenceMessage{Type: "leave", Notebook: "w", Doc: doc})
 	h.receive(context.Background(), ann, raw)
 	if got := heard(t, bo); len(got) != 1 || got[0].client != 1 || got[0].state != "null" || got[0].clock != 3 {
 		t.Fatalf("bo heard %+v", got)

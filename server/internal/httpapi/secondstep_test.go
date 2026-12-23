@@ -167,8 +167,8 @@ func TestSignInWithAppCodeOverHTTP(t *testing.T) {
 	// what changes how the account signs in, its address or its tokens,
 	// with a passkey on the account or not. A fresh email link, with its
 	// second step, does.
-	_, list = owner.doList("GET", "/libraries")
-	ws := "/libraries/" + list[0]["id"].(string)
+	_, list = owner.doList("GET", "/notebooks")
+	ws := "/notebooks/" + list[0]["id"].(string)
 	guarded := []struct {
 		method, path string
 		body         any

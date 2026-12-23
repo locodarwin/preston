@@ -34,14 +34,14 @@ type Querier interface {
 	CountApiTokens(ctx context.Context, userID string) (int64, error)
 	CountInstanceAdmins(ctx context.Context) (int64, error)
 	CountKnownDevices(ctx context.Context, userID string) (int64, error)
-	CountOwners(ctx context.Context, libraryID string) (int64, error)
+	CountOwners(ctx context.Context, notebookID string) (int64, error)
 	CountRecentEmailChanges(ctx context.Context, arg CountRecentEmailChangesParams) (int64, error)
 	// Links for an address since a time from one browser the account knows
 	// (its device cookie's hash), or from anywhere else (''): each has its own
 	// allowance.
 	CountRecentMagicLinks(ctx context.Context, arg CountRecentMagicLinksParams) (int64, error)
-	// How many live libraries two people are both members of.
-	CountSharedLibraries(ctx context.Context, arg CountSharedLibrariesParams) (int64, error)
+	// How many live notebooks two people are both members of.
+	CountSharedNotebooks(ctx context.Context, arg CountSharedNotebooksParams) (int64, error)
 	// How many a user has not read about each thing. Who may see the thing is not
 	// for SQL to say (syncer.SeesThread, SeesFile), so the caller adds up those
 	// that they do.
@@ -55,12 +55,12 @@ type Querier interface {
 	CreateEmailChange(ctx context.Context, arg CreateEmailChangeParams) error
 	// Invites
 	CreateInvite(ctx context.Context, arg CreateInviteParams) error
-	// Libraries
-	CreateLibrary(ctx context.Context, arg CreateLibraryParams) error
 	// Magic links
 	CreateMagicLink(ctx context.Context, arg CreateMagicLinkParams) error
 	// Memberships
 	CreateMembership(ctx context.Context, arg CreateMembershipParams) error
+	// Notebooks
+	CreateNotebook(ctx context.Context, arg CreateNotebookParams) error
 	// Passkeys
 	CreatePasskey(ctx context.Context, arg CreatePasskeyParams) error
 	// Second step
@@ -73,27 +73,27 @@ type Querier interface {
 	// Users
 	CreateUser(ctx context.Context, arg CreateUserParams) error
 	DeleteAllSecondStepDue(ctx context.Context) error
-	DeleteApiTokenLibraries(ctx context.Context, tokenID string) error
+	DeleteApiTokenNotebooks(ctx context.Context, tokenID string) error
 	DeleteAppCodeTries(ctx context.Context, email string) error
 	DeleteChangesThrough(ctx context.Context, arg DeleteChangesThroughParams) (int64, error)
 	DeleteClosedInvites(ctx context.Context, before time.Time) (int64, error)
 	// Upkeep: sign-in tokens and records past their use, removed hourly.
 	DeleteEndedSessions(ctx context.Context, before time.Time) (int64, error)
 	DeleteExpiredChallenges(ctx context.Context, before time.Time) (int64, error)
-	// What a guest was told about a project no longer shared with them.
-	DeleteGuestProjectNotifications(ctx context.Context, arg DeleteGuestProjectNotificationsParams) error
+	// What a guest was told about a subnotebook no longer shared with them.
+	DeleteGuestSubnotebookNotifications(ctx context.Context, arg DeleteGuestSubnotebookNotificationsParams) error
 	DeleteInstanceSetting(ctx context.Context, key string) error
-	DeleteLibrary(ctx context.Context, arg DeleteLibraryParams) error
 	DeleteMagicLinks(ctx context.Context, email string) error
-	// Takes a library someone leaves out of what their tokens reach, so a
+	// Takes a notebook someone leaves out of what their tokens reach, so a
 	// token does not come back to life there if they join it again.
-	DeleteMemberApiTokenLibraries(ctx context.Context, arg DeleteMemberApiTokenLibrariesParams) error
-	// What someone was told about a library they have left.
+	DeleteMemberApiTokenNotebooks(ctx context.Context, arg DeleteMemberApiTokenNotebooksParams) error
+	// What someone was told about a notebook they have left.
 	DeleteMemberNotifications(ctx context.Context, arg DeleteMemberNotificationsParams) error
-	// A guest who leaves a library, or becomes a member of it, takes no
-	// projects of it along, should they be a guest there again.
-	DeleteMemberProjectAccess(ctx context.Context, arg DeleteMemberProjectAccessParams) error
+	// A guest who leaves a notebook, or becomes a member of it, takes no
+	// subnotebooks of it along, should they be a guest there again.
+	DeleteMemberSubnotebookAccess(ctx context.Context, arg DeleteMemberSubnotebookAccessParams) error
 	DeleteMembership(ctx context.Context, arg DeleteMembershipParams) error
+	DeleteNotebook(ctx context.Context, arg DeleteNotebookParams) error
 	// DeleteOldAppCodeTries forgets the tries whose day is over.
 	DeleteOldAppCodeTries(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldAppliedOps(ctx context.Context, before time.Time) (int64, error)
@@ -103,19 +103,19 @@ type Querier interface {
 	DeleteOldMagicLinks(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldSecurityEvents(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldSignInSteps(ctx context.Context, before time.Time) (int64, error)
-	// What a guest who becomes a member was given in projects they now see
+	// What a guest who becomes a member was given in subnotebooks they now see
 	// anyway. A role in a private one is still theirs.
-	DeleteOpenProjectAccess(ctx context.Context, arg DeleteOpenProjectAccessParams) error
+	DeleteOpenSubnotebookAccess(ctx context.Context, arg DeleteOpenSubnotebookAccessParams) error
 	DeletePasskey(ctx context.Context, arg DeletePasskeyParams) (int64, error)
 	// What the log says of rows one person alone could see (store.PrivateScope).
 	DeletePrivateChanges(ctx context.Context, scope sql.NullString) error
-	// Takes the library's members out of a project's own list, leaving its guests.
-	DeleteProjectMembers(ctx context.Context, projectID string) error
-	DeleteProjectPerson(ctx context.Context, arg DeleteProjectPersonParams) (int64, error)
-	// What a library's log says of a project that left it, or of the Unfiled of
+	// What a notebook's log says of a subnotebook that left it, or of the Unfiled of
 	// someone who did.
 	DeleteScopeChanges(ctx context.Context, arg DeleteScopeChangesParams) error
 	DeleteSecondStep(ctx context.Context, arg DeleteSecondStepParams) (int64, error)
+	// Takes the notebook's members out of a subnotebook's own list, leaving its guests.
+	DeleteSubnotebookMembers(ctx context.Context, subnotebookID string) error
+	DeleteSubnotebookPerson(ctx context.Context, arg DeleteSubnotebookPersonParams) (int64, error)
 	DeleteUserApiTokens(ctx context.Context, userID string) error
 	// DeleteUserAppCodeState forgets the person's wrong codes in a row and any
 	// pause: a code that worked, signing in another way, a new address.
@@ -129,7 +129,6 @@ type Querier interface {
 	DeleteUserOIDCLinks(ctx context.Context, userID string) (int64, error)
 	DeleteUserOIDCSignIns(ctx context.Context, userID sql.NullString) error
 	DeleteUserPasskeys(ctx context.Context, userID string) error
-	DeleteUserProjectAccess(ctx context.Context, userID string) error
 	DeleteUserRecoveryCodes(ctx context.Context, userID string) error
 	DeleteUserSecondStepDue(ctx context.Context, userID string) error
 	DeleteUserSecondStepFailures(ctx context.Context, userID string) error
@@ -138,9 +137,10 @@ type Querier interface {
 	DeleteUserSecurityEvents(ctx context.Context, userID string) error
 	DeleteUserSessions(ctx context.Context, userID string) error
 	DeleteUserSignInSteps(ctx context.Context, userID string) error
+	DeleteUserSubnotebookAccess(ctx context.Context, userID string) error
 	DeleteUserTheme(ctx context.Context, arg DeleteUserThemeParams) (int64, error)
 	DeleteUserThemes(ctx context.Context, userID string) error
-	// What is in someone's Unfiled, in every library, as their account goes.
+	// What is in someone's Unfiled, in every notebook, as their account goes.
 	DeleteUserUnfiled(ctx context.Context, userID sql.NullString) error
 	DeleteUserWords(ctx context.Context, userID sql.NullString) error
 	// Ends a user's open changes, when a newer one replaces them.
@@ -152,11 +152,11 @@ type Querier interface {
 	// window begins when the last began before window_start.
 	FailSecondStep(ctx context.Context, arg FailSecondStepParams) (SecondStepFailure, error)
 	FinishJob(ctx context.Context, arg FinishJobParams) error
-	// Whoever has owned a library the longest.
-	FirstOwner(ctx context.Context, libraryID string) (string, error)
+	// Whoever has owned a notebook the longest.
+	FirstOwner(ctx context.Context, notebookID string) (string, error)
 	GetActiveSession(ctx context.Context, arg GetActiveSessionParams) (Session, error)
-	// A library whether or not it is deleted or still being imported.
-	GetAnyLibrary(ctx context.Context, id string) (Library, error)
+	// A notebook whether or not it is deleted or still being imported.
+	GetAnyNotebook(ctx context.Context, id string) (Notebook, error)
 	// One of someone's tokens that is not revoked.
 	GetApiToken(ctx context.Context, arg GetApiTokenParams) (ApiToken, error)
 	GetApiTokenByHash(ctx context.Context, tokenHash string) (ApiToken, error)
@@ -168,33 +168,33 @@ type Querier interface {
 	// timestamps comparable.
 	GetInstanceSetting(ctx context.Context, key string) (string, error)
 	GetJob(ctx context.Context, id string) (Job, error)
-	GetLibrary(ctx context.Context, id string) (Library, error)
-	GetLiveProjectLibrary(ctx context.Context, id string) (string, error)
+	GetLiveSubnotebookNotebook(ctx context.Context, id string) (string, error)
 	GetLogFloor(ctx context.Context, id string) (int64, error)
 	GetMembership(ctx context.Context, arg GetMembershipParams) (Membership, error)
+	GetNotebook(ctx context.Context, id string) (Notebook, error)
 	GetNotification(ctx context.Context, id string) (Notification, error)
 	GetOIDCLink(ctx context.Context, arg GetOIDCLinkParams) (string, error)
 	// The account a subject is linked to.
 	GetOIDCLinkOwner(ctx context.Context, arg GetOIDCLinkOwnerParams) (string, error)
 	GetPasskeyByCredentialID(ctx context.Context, credentialID []byte) (Passkey, error)
-	// One to a project that is in the trash or gone is none.
+	// One to a subnotebook that is in the trash or gone is none.
 	GetPendingInvite(ctx context.Context, arg GetPendingInviteParams) (GetPendingInviteRow, error)
-	GetProject(ctx context.Context, id string) (GetProjectRow, error)
 	GetSecondStepByCredentialID(ctx context.Context, credentialID []byte) (SecondStep, error)
 	GetSecondStepDue(ctx context.Context, userID string) (SecondStepDue, error)
 	GetSecondStepFailures(ctx context.Context, userID string) (SecondStepFailure, error)
 	GetSecondStepReset(ctx context.Context, userID string) (GetSecondStepResetRow, error)
 	GetSignInStep(ctx context.Context, arg GetSignInStepParams) (SignInStep, error)
+	GetSubnotebook(ctx context.Context, id string) (GetSubnotebookRow, error)
 	GetUser(ctx context.Context, id string) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserSession(ctx context.Context, arg GetUserSessionParams) (Session, error)
 	GetUserTheme(ctx context.Context, arg GetUserThemeParams) (UserTheme, error)
-	GivenInProject(ctx context.Context, arg GivenInProjectParams) (string, error)
-	// Activity: what happened to a project itself, kept as long as it is.
+	GivenInSubnotebook(ctx context.Context, arg GivenInSubnotebookParams) (string, error)
+	// Activity: what happened to a subnotebook itself, kept as long as it is.
 	InsertActivity(ctx context.Context, arg InsertActivityParams) error
 	// API tokens
 	InsertApiToken(ctx context.Context, arg InsertApiTokenParams) error
-	InsertApiTokenLibrary(ctx context.Context, arg InsertApiTokenLibraryParams) error
+	InsertApiTokenNotebook(ctx context.Context, arg InsertApiTokenNotebookParams) error
 	InsertChange(ctx context.Context, arg InsertChangeParams) error
 	// Signing in to the desktop app
 	InsertDesktopCode(ctx context.Context, arg InsertDesktopCodeParams) error
@@ -202,19 +202,19 @@ type Querier interface {
 	// Jobs: work done outside a request, claimed by the runner.
 	InsertJob(ctx context.Context, arg InsertJobParams) error
 	InsertKnownDevice(ctx context.Context, arg InsertKnownDeviceParams) error
+	// A built-in note template, made with its notebook.
+	InsertNoteTemplate(ctx context.Context, arg InsertNoteTemplateParams) error
 	// Notifications
 	//
 	// What a user reads back counts only where they can still see it: they are
 	// still a member, and see what it is about (the rule in syncer's viewer.sees,
-	// which the notifier asks). Access lost later, or a page moved out of their
+	// which the notifier asks). Access lost later, or a note moved out of their
 	// sight, hides the rest. Nor does one about something removed: a deleted
-	// library, page, thread or file, or one in a deleted project. These are hidden
+	// notebook, note, thread or file, or one in a deleted subnotebook. These are hidden
 	// and not deleted, so restoring it brings them back.
 	InsertNotification(ctx context.Context, arg InsertNotificationParams) error
 	// Signing in with an organization (OpenID Connect)
 	InsertOIDCSignIn(ctx context.Context, arg InsertOIDCSignInParams) error
-	// A built-in page template, made with its library.
-	InsertPageTemplate(ctx context.Context, arg InsertPageTemplateParams) error
 	InsertRecoveryCode(ctx context.Context, arg InsertRecoveryCodeParams) error
 	// Security log and known devices
 	InsertSecurityEvent(ctx context.Context, arg InsertSecurityEventParams) error
@@ -229,19 +229,19 @@ type Querier interface {
 	// The notifications someone's actions sent to others, whose text names
 	// them.
 	ListActorNotifications(ctx context.Context, actorID sql.NullString) ([]ListActorNotificationsRow, error)
-	// Every library, deleted ones too: compaction covers them all.
-	ListAllLibraryIDs(ctx context.Context) ([]string, error)
+	// Every notebook, deleted ones too: compaction covers them all.
+	ListAllNotebookIDs(ctx context.Context) ([]string, error)
 	// Every open invitation on the instance, for its admins.
 	ListAllPendingInvites(ctx context.Context, now time.Time) ([]ListAllPendingInvitesRow, error)
 	ListAllSecondSteps(ctx context.Context) ([]ListAllSecondStepsRow, error)
-	// The libraries a token reaches, when it does not reach them all.
-	ListApiTokenLibraries(ctx context.Context, tokenID string) ([]string, error)
+	// The notebooks a token reaches, when it does not reach them all.
+	ListApiTokenNotebooks(ctx context.Context, tokenID string) ([]string, error)
 	// Someone's tokens not revoked, newest first; those expired stay until revoked.
 	ListApiTokens(ctx context.Context, userID string) ([]ApiToken, error)
 	// Whom a stretch of changes is for: each scope in it, once (syncer's scope).
 	ListChangedScopes(ctx context.Context, arg ListChangedScopesParams) ([]sql.NullString, error)
 	ListChanges(ctx context.Context, arg ListChangesParams) ([]ChangeLog, error)
-	// Everyone who shares a library with a user, the user included.
+	// Everyone who shares a notebook with a user, the user included.
 	ListCoMemberIDs(ctx context.Context, userID string) ([]string, error)
 	// A page of due jobs after the one at (after_run_at, after_id), so a pass
 	// can walk past jobs it leaves to others.
@@ -249,22 +249,22 @@ type Querier interface {
 	ListDueJobsOfKind(ctx context.Context, arg ListDueJobsOfKindParams) ([]string, error)
 	// Jobs in the slow lane (backups), whose kinds share a prefix.
 	ListDueJobsOfLane(ctx context.Context, arg ListDueJobsOfLaneParams) ([]string, error)
-	// People whose work is in a library (pages, comments and files) but who are no
+	// People whose work is in a notebook (notes, comments and files) but who are no
 	// longer members: those who left, and deleted accounts. What is in someone
 	// else's Unfiled says nothing here.
 	ListFormerMembers(ctx context.Context, arg ListFormerMembersParams) ([]ListFormerMembersRow, error)
 	ListInstanceAdmins(ctx context.Context) ([]User, error)
-	// The libraries that have such projects.
-	ListLibrariesAdrift(ctx context.Context) ([]string, error)
-	ListLibrariesForUser(ctx context.Context, userID string) ([]ListLibrariesForUserRow, error)
-	ListLibraryThemeIDs(ctx context.Context, libraryID string) ([]string, error)
 	// Everyone with an account, deleted accounts left out, by name.
 	ListLiveUsers(ctx context.Context) ([]User, error)
-	ListMemberIDs(ctx context.Context, libraryID string) ([]string, error)
-	ListMemberRoles(ctx context.Context, libraryID string) ([]ListMemberRolesRow, error)
-	// Each member's settings, to count who uses each theme the library offers.
-	ListMemberSettings(ctx context.Context, libraryID string) ([]ListMemberSettingsRow, error)
-	ListMembers(ctx context.Context, libraryID string) ([]ListMembersRow, error)
+	ListMemberIDs(ctx context.Context, notebookID string) ([]string, error)
+	ListMemberRoles(ctx context.Context, notebookID string) ([]ListMemberRolesRow, error)
+	// Each member's settings, to count who uses each theme the notebook offers.
+	ListMemberSettings(ctx context.Context, notebookID string) ([]ListMemberSettingsRow, error)
+	ListMembers(ctx context.Context, notebookID string) ([]ListMembersRow, error)
+	ListNotebookThemeIDs(ctx context.Context, notebookID string) ([]string, error)
+	// The notebooks that have such subnotebooks.
+	ListNotebooksAdrift(ctx context.Context) ([]string, error)
+	ListNotebooksForUser(ctx context.Context, userID string) ([]ListNotebooksForUserRow, error)
 	ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]ListNotificationsRow, error)
 	// The accounts linked under a connection.
 	ListOIDCLinked(ctx context.Context, arg ListOIDCLinkedParams) ([]string, error)
@@ -272,24 +272,10 @@ type Querier interface {
 	ListOIDCTries(ctx context.Context, arg ListOIDCTriesParams) ([]string, error)
 	ListPasskeys(ctx context.Context, userID string) ([]Passkey, error)
 	ListPendingInvites(ctx context.Context, arg ListPendingInvitesParams) ([]Invite, error)
-	ListPrivateProjects(ctx context.Context, libraryID string) ([]ListPrivateProjectsRow, error)
-	// Someone's private projects in the libraries they share, and whether an
+	ListPrivateSubnotebooks(ctx context.Context, notebookID string) ([]ListPrivateSubnotebooksRow, error)
+	// Someone's private subnotebooks in the notebooks they share, and whether an
 	// editor there would take each over from them.
-	ListPrivateProjectsOf(ctx context.Context, userID sql.NullString) ([]ListPrivateProjectsOfRow, error)
-	// A library's guests, and what each was given in the project.
-	ListProjectGuests(ctx context.Context, arg ListProjectGuestsParams) ([]ListProjectGuestsRow, error)
-	// Everyone given a role in a project of a library.
-	ListProjectPeople(ctx context.Context, libraryID string) ([]ListProjectPeopleRow, error)
-	ListProjects(ctx context.Context, libraryID string) ([]ListProjectsRow, error)
-	// The projects of a library whose owner is not in it any more, or is a guest
-	// there now, who can own a private one only.
-	ListProjectsAdrift(ctx context.Context, libraryID string) ([]string, error)
-	// Someone's projects as whoever runs the server is told of them: no names.
-	ListProjectsForServer(ctx context.Context, userID sql.NullString) ([]ListProjectsForServerRow, error)
-	// The projects of a library in which someone's role is not only what the
-	// library makes them: private ones, their own, and those they were given a
-	// role in (internal/access).
-	ListProjectsOf(ctx context.Context, arg ListProjectsOfParams) ([]ListProjectsOfRow, error)
+	ListPrivateSubnotebooksOf(ctx context.Context, userID sql.NullString) ([]ListPrivateSubnotebooksOfRow, error)
 	ListSecondStepDue(ctx context.Context) ([]SecondStepDue, error)
 	ListSecondSteps(ctx context.Context, userID string) ([]SecondStep, error)
 	// A user's security log, newest first, a page at a time: IDs grow with
@@ -299,48 +285,62 @@ type Querier interface {
 	// counts of signed-in devices.
 	ListSessionActivity(ctx context.Context) ([]ListSessionActivityRow, error)
 	ListStorageKeys(ctx context.Context) ([]string, error)
-	// Whoever has something in their Unfiled in a library they are not in any
+	// A notebook's guests, and what each was given in the subnotebook.
+	ListSubnotebookGuests(ctx context.Context, arg ListSubnotebookGuestsParams) ([]ListSubnotebookGuestsRow, error)
+	// Everyone given a role in a subnotebook of a notebook.
+	ListSubnotebookPeople(ctx context.Context, notebookID string) ([]ListSubnotebookPeopleRow, error)
+	ListSubnotebooks(ctx context.Context, notebookID string) ([]ListSubnotebooksRow, error)
+	// The subnotebooks of a notebook whose owner is not in it any more, or is a guest
+	// there now, who can own a private one only.
+	ListSubnotebooksAdrift(ctx context.Context, notebookID string) ([]string, error)
+	// Someone's subnotebooks as whoever runs the server is told of them: no names.
+	ListSubnotebooksForServer(ctx context.Context, userID sql.NullString) ([]ListSubnotebooksForServerRow, error)
+	// The subnotebooks of a notebook in which someone's role is not only what the
+	// notebook makes them: private ones, their own, and those they were given a
+	// role in (internal/access).
+	ListSubnotebooksOf(ctx context.Context, arg ListSubnotebooksOfParams) ([]ListSubnotebooksOfRow, error)
+	// Whoever has something in their Unfiled in a notebook they are not in any
 	// more: it is on its way to their own.
 	ListUnfiledAdrift(ctx context.Context) ([]ListUnfiledAdriftRow, error)
-	// Unfiled: a person's pages in no project, which nobody else sees.
-	// Every page in someone's Unfiled in a library, those in the trash too.
+	// Unfiled: a person's notes in no subnotebook, which nobody else sees.
+	// Every note in someone's Unfiled in a notebook, those in the trash too.
 	ListUnfiledOf(ctx context.Context, arg ListUnfiledOfParams) ([]string, error)
-	// Whoever has something in their Unfiled in a library.
-	ListUnfilers(ctx context.Context, libraryID string) ([]string, error)
+	// Whoever has something in their Unfiled in a notebook.
+	ListUnfilers(ctx context.Context, notebookID string) ([]string, error)
 	ListUnusedRecoveryCodes(ctx context.Context, userID string) ([]string, error)
-	// The libraries each of someone's tokens reaches, for the list of them.
-	ListUserApiTokenLibraries(ctx context.Context, userID string) ([]ApiTokenLibrary, error)
+	// The notebooks each of someone's tokens reaches, for the list of them.
+	ListUserApiTokenNotebooks(ctx context.Context, userID string) ([]ApiTokenNotebook, error)
 	// Account deletion
-	// Every library a user belongs to, deleted ones too, with how many
+	// Every notebook a user belongs to, deleted ones too, with how many
 	// members and owners each has.
 	ListUserMemberships(ctx context.Context, userID string) ([]ListUserMembershipsRow, error)
 	ListUserThemes(ctx context.Context, userID string) ([]UserTheme, error)
 	ListUsers(ctx context.Context) ([]User, error)
-	// Who holds a notification about a page's thread, or about one in a project.
+	// Who holds a notification about a note's thread, or about one in a subnotebook.
 	ListUsersNotifiedAbout(ctx context.Context, id string) ([]string, error)
-	// Everyone who has done something in a library that people are shown their
-	// name on, and where they would see it: the project it is in, or for what is
+	// Everyone who has done something in a notebook that people are shown their
+	// name on, and where they would see it: the subnotebook it is in, or for what is
 	// in an Unfiled whose that is, who alone may be told; neither for what is the
-	// library's.
-	ListWorkers(ctx context.Context, libraryID string) ([]ListWorkersRow, error)
+	// notebook's.
+	ListWorkers(ctx context.Context, notebookID string) ([]ListWorkersRow, error)
 	// Holds every admin's row until the transaction ends, so two admins
 	// taking each other's rights at once on Postgres cannot leave none: the
 	// second waits, then counts again. SQLite transactions are serialized
 	// already.
 	LockInstanceAdmins(ctx context.Context) error
-	// Sync bookkeeping. Synced rows themselves (projects, pages, files) are
+	// Sync bookkeeping. Synced rows themselves (subnotebooks, notes, files) are
 	// read and written by the sync package from its entity table, because
 	// merging works field by field across every entity.
-	// Holds a library's row until the transaction ends, so that on Postgres
+	// Holds a notebook's row until the transaction ends, so that on Postgres
 	// everything that changes what syncs in it takes turns, as SQLite's write
 	// transactions do. Take it before any other row: each change numbers itself
-	// on this row in the end, and one that held a page until then could wait for
-	// good on another that held the library and wanted the page.
-	LockLibrary(ctx context.Context, id string) error
-	// Holds a library's owners' rows until the transaction ends, so two
+	// on this row in the end, and one that held a note until then could wait for
+	// good on another that held the notebook and wanted the note.
+	LockNotebook(ctx context.Context, id string) error
+	// Holds a notebook's owners' rows until the transaction ends, so two
 	// owners leaving at once on Postgres cannot leave none: the second waits,
 	// then counts again. SQLite transactions are serialized already.
-	LockOwners(ctx context.Context, libraryID string) error
+	LockOwners(ctx context.Context, notebookID string) error
 	// Holds the user's row until the transaction ends, so a read-modify-write
 	// of their settings cannot interleave with another on Postgres. SQLite
 	// transactions are serialized already.
@@ -353,9 +353,9 @@ type Querier interface {
 	MarkCheckoutReminded(ctx context.Context, arg MarkCheckoutRemindedParams) error
 	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (int64, error)
 	MarkOIDCTried(ctx context.Context, arg MarkOIDCTriedParams) error
-	// Who a private project goes to when its owner leaves: the editor who is a
-	// member of the library and has been in the project the longest.
-	NextOwner(ctx context.Context, projectID string) (string, error)
+	// Who a private subnotebook goes to when its owner leaves: the editor who is a
+	// member of the notebook and has been in the subnotebook the longest.
+	NextOwner(ctx context.Context, subnotebookID string) (string, error)
 	PauseAppCode(ctx context.Context, arg PauseAppCodeParams) error
 	// A ceremony's server half without spending it: setting up an
 	// authenticator app may take a few tries at the code.
@@ -364,19 +364,19 @@ type Querier interface {
 	PeekEmailChange(ctx context.Context, arg PeekEmailChangeParams) (PeekEmailChangeRow, error)
 	// The address a link signs in to, without spending it.
 	PeekMagicLink(ctx context.Context, arg PeekMagicLinkParams) (string, error)
-	// The library that is someone's own.
-	PersonalLibraryOf(ctx context.Context, userID string) (string, error)
-	// How many private projects a library holds, and the bytes in them.
-	PrivateUse(ctx context.Context, libraryID string) (PrivateUseRow, error)
+	// The notebook that is someone's own.
+	PersonalNotebookOf(ctx context.Context, userID string) (string, error)
+	// How many private subnotebooks a notebook holds, and the bytes in them.
+	PrivateUse(ctx context.Context, notebookID string) (PrivateUseRow, error)
 	PurgeDesktopCodes(ctx context.Context, now time.Time) error
-	// Removes a library and, by the foreign keys, everything in it.
-	PurgeLibrary(ctx context.Context, id string) error
+	// Removes a notebook and, by the foreign keys, everything in it.
+	PurgeNotebook(ctx context.Context, id string) error
 	PurgeOIDCSignIns(ctx context.Context, before time.Time) error
-	PutProjectPerson(ctx context.Context, arg PutProjectPersonParams) error
+	PutSubnotebookPerson(ctx context.Context, arg PutSubnotebookPersonParams) error
 	RaiseLogFloor(ctx context.Context, arg RaiseLogFloorParams) error
 	RecordAppliedOp(ctx context.Context, arg RecordAppliedOpParams) (int64, error)
 	RemindSecondStepDue(ctx context.Context, arg RemindSecondStepDueParams) error
-	RenameLibrary(ctx context.Context, arg RenameLibraryParams) error
+	RenameNotebook(ctx context.Context, arg RenameNotebookParams) error
 	RenamePasskey(ctx context.Context, arg RenamePasskeyParams) (int64, error)
 	RenameSecondStep(ctx context.Context, arg RenameSecondStepParams) (int64, error)
 	// ReopenAppCode starts the count in a row again for an address whose
@@ -386,7 +386,7 @@ type Querier interface {
 	RetryJob(ctx context.Context, arg RetryJobParams) error
 	RevokeAnyInvite(ctx context.Context, arg RevokeAnyInviteParams) (int64, error)
 	RevokeApiToken(ctx context.Context, arg RevokeApiTokenParams) (string, error)
-	// Ends someone's tokens that reach chosen libraries and now none of them.
+	// Ends someone's tokens that reach chosen notebooks and now none of them.
 	RevokeEmptyApiTokens(ctx context.Context, arg RevokeEmptyApiTokensParams) error
 	RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error)
 	// Ends the open invitations someone sent, as they are signed out everywhere:
@@ -402,7 +402,7 @@ type Querier interface {
 	// Ends a user's sessions made any way but method, except the one keep
 	// names, returning the sessions that ended.
 	RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUserSessionsByOthersParams) ([]string, error)
-	SetApiTokenAllLibraries(ctx context.Context, arg SetApiTokenAllLibrariesParams) error
+	SetApiTokenAllNotebooks(ctx context.Context, arg SetApiTokenAllNotebooksParams) error
 	SetInstanceAdmin(ctx context.Context, arg SetInstanceAdminParams) error
 	SetMemberResetSeq(ctx context.Context, arg SetMemberResetSeqParams) error
 	SetNotificationEmailed(ctx context.Context, arg SetNotificationEmailedParams) error

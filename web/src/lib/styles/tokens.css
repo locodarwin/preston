@@ -67,12 +67,12 @@
 	--font-ui: 'Inter Variable', system-ui, sans-serif;
 	--font-heading: var(--font-ui);
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
-	/* Pages: their own font, heading font, size and line
+	/* Notes: their own font, heading font, size and line
 	   height, each the interface's until a theme says otherwise. */
-	--font-page: var(--font-ui);
-	--font-page-heading: var(--font-heading);
-	--type-page: var(--type-base);
-	--leading-page: 1.65;
+	--font-note: var(--font-ui);
+	--font-note-heading: var(--font-heading);
+	--type-note: var(--type-base);
+	--leading-note: 1.65;
 	/* Highlighted words: fixed colors, the same in every theme and scheme, like
 	   a highlighter pen, with the same dark text on each (at least 9:1). Not
 	   tokens: no theme sets them. */
@@ -85,23 +85,23 @@
 	--highlight-purple: #d4bbf7;
 	--highlight-gray: #d9d9d9;
 	--highlight-text: #1c1917;
-	/* Markdown in pages: each the color it has always
+	/* Markdown in notes: each the color it has always
 	   been until a theme sets it. */
-	--page-heading-1: var(--text-primary);
-	--page-heading-2: var(--text-primary);
-	--page-heading-3: var(--text-primary);
-	--page-link: var(--accent-text);
-	--page-list-marker: var(--text-primary);
-	--page-code-bg: var(--surface-2);
-	--page-code-text: var(--text-primary);
-	--page-quote-edge: var(--border-strong);
-	--page-quote-text: var(--text-secondary);
-	--page-table-border: var(--border-strong);
-	--page-table-head-bg: var(--surface-2);
-	--page-table-head-text: var(--text-primary);
-	--page-table-stripe: var(--surface-0);
-	--page-rule: var(--border);
-	/* Diagrams and drawings in pages and notes. */
+	--note-heading-1: var(--text-primary);
+	--note-heading-2: var(--text-primary);
+	--note-heading-3: var(--text-primary);
+	--note-link: var(--accent-text);
+	--note-list-marker: var(--text-primary);
+	--note-code-bg: var(--surface-2);
+	--note-code-text: var(--text-primary);
+	--note-quote-edge: var(--border-strong);
+	--note-quote-text: var(--text-secondary);
+	--note-table-border: var(--border-strong);
+	--note-table-head-bg: var(--surface-2);
+	--note-table-head-text: var(--text-primary);
+	--note-table-stripe: var(--surface-0);
+	--note-rule: var(--border);
+	/* Diagrams and drawings in notes. */
 	--diagram-node-bg: var(--surface-1);
 	--diagram-node-border: var(--border-strong);
 	--diagram-text: var(--text-primary);
@@ -141,7 +141,7 @@
 	   a min-height or min-width of their own: max(var(--tap-min), ...). */
 	--tap-min: 0px;
 
-	/* Palette hues for labels and projects, stored by name, never as hex. */
+	/* Palette hues for labels and subnotebooks, stored by name, never as hex. */
 	--hue-red: 25;
 	--hue-orange: 55;
 	--hue-amber: 80;
@@ -254,7 +254,7 @@
 	--accent-contrast: oklch(0.995 0 0);
 	--accent-text-shift: -0.12;
 	--danger: oklch(0.55 0.19 var(--hue-red));
-	/* Reports' chart series (blue, orange, aqua, yellow, magenta, green), in
+	/* A chart's series (blue, orange, aqua, yellow, magenta, green), in
 	   this order: neighbors apart for every kind of color blindness and to
 	   normal sight (checked with the palette checker), and 3:1 on surface-0
 	   and surface-1 in every character (surfaces.spec.ts checks). */

@@ -1,6 +1,6 @@
 // The formatting beyond Markdown: highlights, fonts
 // and sizes, columns, foldable sections, an image's size, side and caption, and
-// a page's own font and size. What Markdown can't
+// a note's own font and size. What Markdown can't
 // say is written as an HTML comment marker or a little HTML that other
 // Markdown apps show as plain words. server/internal/ydoc/formatting.go reads
 // and writes the same, and shared/doc-vectors.json holds the two together.
@@ -17,8 +17,8 @@ import { HIGHLIGHTS } from '../theme/palette';
 
 export const HIGHLIGHT_COLORS = HIGHLIGHTS;
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
-/** The fonts a page or words may take: the ones themes pick from (theme/document.ts FONTS). */
-export const PAGE_FONTS = [
+/** The fonts a note or words may take: the ones themes pick from (theme/document.ts FONTS). */
+export const NOTE_FONTS = [
 	'inter',
 	'nunito',
 	'source-serif',
@@ -27,9 +27,9 @@ export const PAGE_FONTS = [
 	'system-serif',
 	'system-mono'
 ] as const;
-export type PageFont = (typeof PAGE_FONTS)[number];
+export type NoteFont = (typeof NOTE_FONTS)[number];
 /** What each font is, as theme/document.ts FONTS has it (formatting.spec.ts holds the two together). */
-export const FONT_STACKS: Record<PageFont, string> = {
+export const FONT_STACKS: Record<NoteFont, string> = {
 	inter: "'Inter Variable', system-ui, sans-serif",
 	nunito: "'Nunito Variable', system-ui, sans-serif",
 	'source-serif': "'Source Serif 4 Variable', Georgia, serif",
@@ -39,7 +39,7 @@ export const FONT_STACKS: Record<PageFont, string> = {
 	'system-mono': 'ui-monospace, monospace'
 };
 /** What each font is called where it's picked. */
-export const FONT_NAMES: Record<PageFont, string> = {
+export const FONT_NAMES: Record<NoteFont, string> = {
 	inter: 'Inter',
 	nunito: 'Nunito',
 	'source-serif': 'Source Serif',
@@ -48,22 +48,22 @@ export const FONT_NAMES: Record<PageFont, string> = {
 	'system-serif': "This device's serif",
 	'system-mono': "This device's mono"
 };
-/** How much bigger or smaller each size is than the text around it, or than the page's. */
+/** How much bigger or smaller each size is than the text around it, or than the note's. */
 export const SIZE_SCALE: Record<WordSize | 'normal', number> = {
 	small: 0.85,
 	normal: 1,
 	large: 1.3,
 	huge: 1.7
 };
-export const PAGE_SCALE: Record<PageSize | 'normal', number> = {
+export const NOTE_SCALE: Record<NoteSize | 'normal', number> = {
 	small: 0.9,
 	normal: 1,
 	large: 1.15
 };
 export const WORD_SIZES = ['small', 'large', 'huge'] as const;
 export type WordSize = (typeof WORD_SIZES)[number];
-export const PAGE_SIZES = ['small', 'large'] as const;
-export type PageSize = (typeof PAGE_SIZES)[number];
+export const NOTE_SIZES = ['small', 'large'] as const;
+export type NoteSize = (typeof NOTE_SIZES)[number];
 export const COLUMN_LAYOUTS: Record<2 | 3, string[]> = { 2: ['1:1', '2:1', '1:2'], 3: ['1:1:1'] };
 /** The quick sizes an image is given from its tools, and a drawing's only sizes. */
 export const IMAGE_SIZES = [25, 50, 75, 100] as const;
@@ -76,7 +76,7 @@ export function imageSize(v: unknown): number | null {
 export const IMAGE_SIDES = ['left', 'center', 'right'] as const;
 export type ImageSide = (typeof IMAGE_SIDES)[number];
 
-const FONT = PAGE_FONTS.join('|');
+const FONT = NOTE_FONTS.join('|');
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const COLUMNS = /^<!-- preston:columns(?: (1:1|2:1|1:2|1:1:1))? -->$/;
 const COLUMN = '<!-- preston:column -->';
@@ -84,8 +84,8 @@ const END = '<!-- preston:end -->';
 const FOLD = /^<details( open)?>$/;
 const SUMMARY = /^<summary>(.*)<\/summary>[ \t]*$/;
 const FOLD_END = '</details>';
-const PAGE = new RegExp(
-	`^<!-- preston:page(?: font=(${FONT}))?(?: size=(small|large))? -->[ \\t]*(?:\\n|$)`
+const NOTE = new RegExp(
+	`^<!-- preston:note(?: font=(${FONT}))?(?: size=(small|large))? -->[ \\t]*(?:\\n|$)`
 );
 /**
  * The marker after an image: its size (`auto` for "As it is") and its side,
@@ -215,7 +215,7 @@ export const TextStyle = Mark.create({
 					attrs.font && Object.hasOwn(FONT_STACKS, attrs.font)
 						? {
 								'data-font': attrs.font,
-								style: `font-family: ${FONT_STACKS[attrs.font as PageFont]}`
+								style: `font-family: ${FONT_STACKS[attrs.font as NoteFont]}`
 							}
 						: {}
 			},
@@ -247,7 +247,7 @@ export const TextStyle = Mark.create({
 		});
 	},
 	renderMarkdown(node, h) {
-		const font = PAGE_FONTS.includes(node.attrs?.font) ? ` data-font="${node.attrs?.font}"` : '';
+		const font = NOTE_FONTS.includes(node.attrs?.font) ? ` data-font="${node.attrs?.font}"` : '';
 		const size = WORD_SIZES.includes(node.attrs?.size) ? ` data-size="${node.attrs?.size}"` : '';
 		if (!font && !size) return h.renderChildren(node);
 		return `<span${font}${size}>${h.renderChildren(node)}</span>`;
@@ -489,8 +489,8 @@ const DRAWING = new RegExp(`^<!-- preston:drawing (${UUID})(?: (25|50|75|100))? 
 const DRAWING_PICTURE = /^!\[((?:\\.|[^\]\\\n])*)\]\(([^()\s]+)\)[ \t]*(?:\n(?=[ \t]*(?:\n|$))|$)/;
 
 /**
- * A drawing (drawing.ts), drawn where it sits from the page's rows: a
- * marker naming it, at a share of the page's width, then a picture of it
+ * A drawing (drawing.ts), drawn where it sits from the note's rows: a
+ * marker naming it, at a share of the note's width, then a picture of it
  * for every other app.
  */
 export const DrawingEmbed = Node.create({
@@ -577,9 +577,9 @@ export const DrawingEmbed = Node.create({
 	}
 });
 
-/** A page's own font and size, for everyone: a block that shows nothing, kept first. */
-export const PageStyle = Node.create({
-	name: 'pageStyle',
+/** A note's own font and size, for everyone: a block that shows nothing, kept first. */
+export const NoteStyle = Node.create({
+	name: 'noteStyle',
 	group: 'block',
 	atom: true,
 	selectable: false,
@@ -598,29 +598,29 @@ export const PageStyle = Node.create({
 		};
 	},
 	parseHTML() {
-		return [{ tag: 'div[data-page-style]' }];
+		return [{ tag: 'div[data-note-style]' }];
 	},
 	renderHTML({ HTMLAttributes }) {
-		return ['div', mergeAttributes({ 'data-page-style': '', hidden: '' }, HTMLAttributes)];
+		return ['div', mergeAttributes({ 'data-note-style': '', hidden: '' }, HTMLAttributes)];
 	},
-	markdownTokenName: 'pageStyle',
+	markdownTokenName: 'noteStyle',
 	markdownTokenizer: {
-		name: 'pageStyle',
+		name: 'noteStyle',
 		level: 'block',
-		start: (src) => src.search(/^<!-- preston:page/m),
+		start: (src) => src.search(/^<!-- preston:note/m),
 		tokenize(src) {
-			const m = PAGE.exec(src);
+			const m = NOTE.exec(src);
 			if (!m) return undefined;
-			return { type: 'pageStyle', raw: m[0], font: m[1] ?? null, size: m[2] ?? null };
+			return { type: 'noteStyle', raw: m[0], font: m[1] ?? null, size: m[2] ?? null };
 		}
 	},
 	parseMarkdown(token, h) {
-		return h.createNode('pageStyle', { font: token.font, size: token.size });
+		return h.createNode('noteStyle', { font: token.font, size: token.size });
 	},
 	renderMarkdown(node: JSONContent) {
-		const font = PAGE_FONTS.includes(node.attrs?.font) ? ` font=${node.attrs?.font}` : '';
-		const size = PAGE_SIZES.includes(node.attrs?.size) ? ` size=${node.attrs?.size}` : '';
-		return font || size ? `<!-- preston:page${font}${size} -->` : '';
+		const font = NOTE_FONTS.includes(node.attrs?.font) ? ` font=${node.attrs?.font}` : '';
+		const size = NOTE_SIZES.includes(node.attrs?.size) ? ` size=${node.attrs?.size}` : '';
+		return font || size ? `<!-- preston:note${font}${size} -->` : '';
 	}
 });
 
@@ -716,6 +716,6 @@ export const formattingExtensions = [
 	FoldTitle,
 	Fold,
 	DrawingEmbed,
-	PageStyle,
+	NoteStyle,
 	ImageMarker
 ];

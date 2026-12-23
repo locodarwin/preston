@@ -66,11 +66,11 @@ describe('Spelling', () => {
 		expect(spelling.known('Ysolde')).toBe(1);
 		const heard = vi.fn();
 		spelling.subscribe(heard);
-		spelling.setLists([{ id: 'library', words: ['Ysolde'] }]);
+		spelling.setLists([{ id: 'notebook', words: ['Ysolde'] }]);
 		expect(spelling.known('Ysolde')).toBeUndefined();
 		await spelling.check(['Ysolde']);
 		expect(spelling.known('Ysolde')).toBe(0);
-		spelling.setLists([{ id: 'library', words: ['Ysolde'] }]);
+		spelling.setLists([{ id: 'notebook', words: ['Ysolde'] }]);
 		expect(spelling.known('Ysolde')).toBe(0);
 		expect(heard).toHaveBeenCalledTimes(1);
 	});
@@ -79,14 +79,14 @@ describe('Spelling', () => {
 		const { spelling } = service();
 		await spelling.setLanguage('en-US');
 		const asked = spelling.check(['Ysolde']);
-		spelling.setLists([{ id: 'library', words: ['Ysolde'] }]);
+		spelling.setLists([{ id: 'notebook', words: ['Ysolde'] }]);
 		expect(await asked).toBe(false);
 		expect(spelling.known('Ysolde')).toBeUndefined();
 	});
 
 	it('keeps lists given before the language', async () => {
 		const { spelling } = service();
-		spelling.setLists([{ id: 'library', words: ['Ysolde'] }]);
+		spelling.setLists([{ id: 'notebook', words: ['Ysolde'] }]);
 		await spelling.setLanguage('en-GB');
 		await spelling.check(['Ysolde', 'colour']);
 		expect([spelling.known('Ysolde'), spelling.known('colour')]).toEqual([0, 0]);

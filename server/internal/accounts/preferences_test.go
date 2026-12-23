@@ -76,12 +76,12 @@ func TestPreferences(t *testing.T) {
 			}
 		}
 
-		// The wiki's toolbar shows until it is turned off.
-		if !accounts.DefaultPreferences().WikiToolbar {
-			t.Fatal("the wiki toolbar is off by default")
+		// The formatting toolbar shows until it is turned off.
+		if !accounts.DefaultPreferences().NoteToolbar {
+			t.Fatal("the formatting toolbar is off by default")
 		}
-		if p, _, err = f.svc.SavePreferences(ctx, id, patch(t, `{"wikiToolbar":false}`)); err != nil || p.WikiToolbar {
-			t.Fatalf("wiki toolbar off = %+v, %v", p, err)
+		if p, _, err = f.svc.SavePreferences(ctx, id, patch(t, `{"noteToolbar":false}`)); err != nil || p.NoteToolbar {
+			t.Fatalf("formatting toolbar off = %+v, %v", p, err)
 		}
 
 		// Read notifications show until the person hides them, and come back
@@ -109,7 +109,7 @@ func TestPreferences(t *testing.T) {
 			`{"theme":"neon"}`,
 			`{"accentHue":360}`,
 			`{"accentHue":"red"}`,
-			`{"wikiToolbar":"no"}`,
+			`{"noteToolbar":"no"}`,
 			`{"hideRead":"yes"}`,
 			`{"fontSize":"xxxl"}`,
 			`{"density":"dense","colour":"blue"}`,

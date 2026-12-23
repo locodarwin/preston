@@ -1,8 +1,8 @@
 // What the app can do in Files: folders made, renamed, moved and deleted
 // (to the trash, with what they hold) and brought back; files renamed,
-// moved, deleted and linked to pages; versions deleted; and, over the
+// moved, deleted and linked to notes; versions deleted; and, over the
 // network, uploads and new versions. Apart from
-// data.ts, so pages that never show Files never load it.
+// data.ts, so notes that never show Files never load it.
 
 import { session } from '../session.svelte';
 import { uuid } from '../uuid';
@@ -20,9 +20,9 @@ function replicaOf(ws: string): Replica {
 	return r;
 }
 
-/** Where something goes in Files: a project's files (or null, Library Files) and a folder there. */
+/** Where something goes in Files: a subnotebook's files (or null, Notebook Files) and a folder there. */
 export interface FilesPlace {
-	projectId: string | null;
+	subnotebookId: string | null;
 	folderId: string | null;
 }
 
@@ -30,7 +30,7 @@ export function newFolder(ws: string, at: FilesPlace, name: string): Promise<str
 	const id = uuid();
 	return engine
 		.mutate(ws, 'folder', id, {
-			project_id: at.projectId,
+			subnotebook_id: at.subnotebookId,
 			parent_id: at.folderId,
 			name: name.trim(),
 			made_by: me(),
@@ -81,20 +81,20 @@ export function isThere(ws: string, item: Item, to: FilesPlace): boolean {
 	const f = item.kind === 'file' ? replica.file(item.id) : replica.folder(item.id);
 	if (!f) return true;
 	const folder = 'folderId' in f ? f.folderId : f.parentId;
-	return f.projectId === to.projectId && folder === to.folderId;
+	return f.subnotebookId === to.subnotebookId && folder === to.folderId;
 }
 
 /**
- * Moves folders and files to a place. A move to another project's files
+ * Moves folders and files to a place. A move to another subnotebook's files
  * takes everything inside along, in an order where each write finds its
- * folder in the project it names (the server's rule), and an undo too. A folder never goes
+ * folder in the subnotebook it names (the server's rule), and an undo too. A folder never goes
  * inside itself. A name taken there gets a number, as "Plan (2).docx" (an
  * upload's Keep both). One undo puts it all back. Says how many it renamed.
  */
 export async function moveItems(ws: string, items: Item[], to: FilesPlace): Promise<number> {
 	const replica = replicaOf(ws);
-	const folderNames = replica.folders(to.projectId, to.folderId).map((f) => f.name);
-	const fileNames = replica.files(to.projectId, to.folderId).map((f) => f.name);
+	const folderNames = replica.folders(to.subnotebookId, to.folderId).map((f) => f.name);
+	const fileNames = replica.files(to.subnotebookId, to.folderId).map((f) => f.name);
 	let renamed = 0;
 	const named = (name: string, taken: string[]) => {
 		const free = freeName(name, taken);
@@ -110,7 +110,7 @@ export async function moveItems(ws: string, items: Item[], to: FilesPlace): Prom
 				const f = replica.file(item.id);
 				if (!f) continue;
 				await engine.mutate(ws, 'file', f.id, {
-					project_id: to.projectId,
+					subnotebook_id: to.subnotebookId,
 					folder_id: to.folderId,
 					...named(f.name, fileNames)
 				});
@@ -122,26 +122,32 @@ export async function moveItems(ws: string, items: Item[], to: FilesPlace): Prom
 			if (to.folderId && under.some((u) => u.id === to.folderId)) continue;
 			const moveFolder = () =>
 				engine.mutate(ws, 'folder', f.id, {
-					project_id: to.projectId,
+					subnotebook_id: to.subnotebookId,
 					parent_id: to.folderId,
 					...named(f.name, folderNames)
 				});
-			if (f.projectId === to.projectId) {
+			if (f.subnotebookId === to.subnotebookId) {
 				await moveFolder();
 				continue;
 			}
-			// To another project's files, with everything in it. Each write must
-			// find its folder in the project it names, going and coming back (an
+			// To another subnotebook's files, with everything in it. Each write must
+			// find its folder in the subnotebook it names, going and coming back (an
 			// undo makes the writes again backward): so what is inside waits at
-			// the top of the new project, deepest first, while the folder moves,
+			// the top of the new subnotebook, deepest first, while the folder moves,
 			// and then goes back into its folder.
 			const files = filesIn(replica, new Set([f.id, ...under.map((u) => u.id)]));
 			const parents = new Map(under.map((u) => [u.id, u.parentId]));
 			const folders = new Map(files.map((file) => [file.id, file.folderId]));
 			for (const file of files)
-				await engine.mutate(ws, 'file', file.id, { project_id: to.projectId, folder_id: null });
+				await engine.mutate(ws, 'file', file.id, {
+					subnotebook_id: to.subnotebookId,
+					folder_id: null
+				});
 			for (const u of [...under].reverse())
-				await engine.mutate(ws, 'folder', u.id, { project_id: to.projectId, parent_id: null });
+				await engine.mutate(ws, 'folder', u.id, {
+					subnotebook_id: to.subnotebookId,
+					parent_id: null
+				});
 			await moveFolder();
 			for (const u of under)
 				await engine.mutate(ws, 'folder', u.id, { parent_id: parents.get(u.id) ?? null });
@@ -204,18 +210,18 @@ export function restoreItem(ws: string, item: Item) {
 	});
 }
 
-/** Links a file to a page, which then shows its newest version. */
-export function linkFile(ws: string, pageId: string, fileId: string) {
-	return engine.mutate(ws, 'page_file', pairId(pageId, fileId), {
-		page_id: pageId,
+/** Links a file to a note, which then shows its newest version. */
+export function linkFile(ws: string, noteId: string, fileId: string) {
+	return engine.mutate(ws, 'note_file', pairId(noteId, fileId), {
+		note_id: noteId,
 		file_id: fileId,
 		added_by: me(),
 		deleted_at: null
 	});
 }
 
-export function unlinkFile(ws: string, pageId: string, fileId: string) {
-	return engine.mutate(ws, 'page_file', pairId(pageId, fileId), { deleted_at: now() });
+export function unlinkFile(ws: string, noteId: string, fileId: string) {
+	return engine.mutate(ws, 'note_file', pairId(noteId, fileId), { deleted_at: now() });
 }
 
 /** Deletes an old version, which frees its room; the file keeps its others. */
@@ -298,13 +304,13 @@ export async function uploadToFiles(
 	signal?: AbortSignal
 ): Promise<Uploaded> {
 	const form = new FormData();
-	if (at.projectId) form.append('project_id', at.projectId);
+	if (at.subnotebookId) form.append('subnotebook_id', at.subnotebookId);
 	if (at.folderId) form.append('folder_id', at.folderId);
 	form.append('path', path);
 	form.append('file', file, path.split('/').pop() ?? 'file');
 	// A folder made on this device must be on the server first.
 	await engine.flush();
-	return send(`/api/v1/libraries/${ws}/file-uploads`, form, progress, signal);
+	return send(`/api/v1/notebooks/${ws}/file-uploads`, form, progress, signal);
 }
 
 /**
@@ -326,7 +332,7 @@ export async function uploadVersion(
 	form.append('file', file, name);
 	await engine.flush();
 	const out = await send(
-		`/api/v1/libraries/${ws}/files/${fileId}/versions`,
+		`/api/v1/notebooks/${ws}/files/${fileId}/versions`,
 		form,
 		progress,
 		signal
@@ -334,16 +340,16 @@ export async function uploadVersion(
 	return out;
 }
 
-/** How much a library's Files hold, and this Preston's limits (0 is none). */
+/** How much a notebook's Files hold, and this Preston's limits (0 is none). */
 export interface Usage {
 	used: number;
-	library_limit: number;
+	notebook_limit: number;
 	file_limit: number;
 }
 
 export async function filesUsage(ws: string): Promise<Usage | null> {
 	try {
-		const res = await fetch(`/api/v1/libraries/${ws}/files-usage`);
+		const res = await fetch(`/api/v1/notebooks/${ws}/files-usage`);
 		return res.ok ? ((await res.json()) as Usage) : null;
 	} catch {
 		return null;

@@ -30,17 +30,17 @@ const (
 // the rest.
 const checkoutBatch = 200
 
-// FilePath is where a file opens in the app: in its project's Files tab,
-// or Library Files.
+// FilePath is where a file opens in the app: in its subnotebook's Files tab,
+// or Notebook Files.
 func FilePath(f syncer.FileBrief) string {
 	q := url.Values{}
 	q.Set("file", f.ID)
-	q.Set("ws", f.LibraryID)
-	if f.ProjectID == "" {
+	q.Set("ws", f.NotebookID)
+	if f.SubnotebookID == "" {
 		return "/files?" + q.Encode()
 	}
 	q.Set("tab", "files")
-	return "/projects/" + url.PathEscape(f.ProjectID) + "?" + q.Encode()
+	return "/subnotebooks/" + url.PathEscape(f.SubnotebookID) + "?" + q.Encode()
 }
 
 // released tells the holder of a check-out that an owner or admin released it.
@@ -88,7 +88,7 @@ func (s *Service) RemindCheckouts(ctx context.Context) error {
 
 // informFile puts a notice about a file in someone's list, in the app only,
 // inside the caller's transaction (who then tells their open apps),
-// but not from a library they set to tell them nothing, nor about a file
+// but not from a notebook they set to tell them nothing, nor about a file
 // they can no longer see.
 func (s *Service) informFile(ctx context.Context, q store.Queries, userID, actorID string, f syncer.FileBrief, title, body string) error {
 	prefs, _, err := s.Prefs(ctx, userID)
@@ -98,14 +98,14 @@ func (s *Service) informFile(ctx context.Context, q store.Queries, userID, actor
 	if err != nil {
 		return err
 	}
-	if prefs.Level(f.LibraryID) == LibraryOff {
+	if prefs.Level(f.NotebookID) == NotebookOff {
 		return nil
 	}
-	if sees, err := s.content.Sees(ctx, userID, f.LibraryID, "file", f.ID); err != nil || !sees {
+	if sees, err := s.content.Sees(ctx, userID, f.NotebookID, "file", f.ID); err != nil || !sees {
 		return err
 	}
 	params := sqlitedb.InsertNotificationParams{
-		ID: uuid.Must(uuid.NewV7()).String(), UserID: userID, LibraryID: f.LibraryID, Kind: string(FileCheckout),
+		ID: uuid.Must(uuid.NewV7()).String(), UserID: userID, NotebookID: f.NotebookID, Kind: string(FileCheckout),
 		FileID: sql.NullString{String: f.ID, Valid: true}, Title: title, Body: body, InApp: true, Now: s.now(),
 	}
 	if actorID != "" {

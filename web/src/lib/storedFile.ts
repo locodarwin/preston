@@ -14,13 +14,13 @@ export interface StoredAddress {
 	/** The address, as a path on this Preston. */
 	path: string;
 	ws: string;
-	/** A page's attachment, or a version in Files. */
+	/** A note's attachment, or a version in Files. */
 	kind: 'attachment' | 'version';
 	id: string;
 }
 
 /**
- * The stored file an address names (a page's attachment, or a
+ * The stored file an address names (a note's attachment, or a
  * version in Files), which is never a page of the app, or null.
  */
 export function storedFile(href: string): StoredAddress | null {
@@ -31,7 +31,7 @@ export function storedFile(href: string): StoredAddress | null {
 		return null;
 	}
 	if (url.origin !== location.origin) return null;
-	const m = /^\/api\/v1\/libraries\/([^/]+)\/(attachments|file-versions)\/([^/]+)\/file$/.exec(
+	const m = /^\/api\/v1\/notebooks\/([^/]+)\/(attachments|file-versions)\/([^/]+)\/file$/.exec(
 		url.pathname
 	);
 	if (!m) return null;

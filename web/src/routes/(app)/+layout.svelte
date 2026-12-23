@@ -20,8 +20,8 @@
 	import { notifications, placeOf } from '#lib/notifications.svelte.js';
 	import SidebarLink from '#lib/components/SidebarLink.svelte';
 	import SyncDot from '#lib/components/SyncDot.svelte';
-	import LibrarySwitcher from '#lib/components/LibrarySwitcher.svelte';
-	import ProjectNav from '#lib/components/ProjectNav.svelte';
+	import NotebookSwitcher from '#lib/components/NotebookSwitcher.svelte';
+	import SubnotebookNav from '#lib/components/SubnotebookNav.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
 	import Splitter from '#lib/components/Splitter.svelte';
 	import { layout, SIDEBAR } from '#lib/layout.svelte.js';
@@ -30,8 +30,8 @@
 	import { phoneChrome, typing, ui } from '#lib/ui.svelte.js';
 	import { ACTIONS } from '#lib/keys/actions.js';
 	import { keymap } from '#lib/keys/keymap.svelte.js';
-	import { UNFILED } from '#lib/pages.js';
-	import { pagesGone } from '#lib/pagesGone.js';
+	import { UNFILED } from '#lib/notes.js';
+	import { notesGone } from '#lib/notesGone.js';
 	import { followElsewhere, notePlace } from '#lib/places.svelte.js';
 	import { preferences } from '#lib/preferences.svelte.js';
 	import { quickNote } from '#lib/quickNote.js';
@@ -40,7 +40,7 @@
 	import { leave } from '#lib/leave.js';
 	import { recovered } from '#lib/recovered/recovered.svelte.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
-	import { followOffered, followLibraryTheme, themeNotice } from '#lib/theme/follow.svelte.js';
+	import { followOffered, followNotebookTheme, themeNotice } from '#lib/theme/follow.svelte.js';
 	import { presets } from '#lib/theme/presets.svelte.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 	import { announce } from '#lib/announce.svelte.js';
@@ -59,23 +59,23 @@
 	$effect(() => {
 		if (ui.overlay === 'palette') untrack(loadPalette);
 	});
-	// The shortcut sheet and the dialogs for a project the same way.
+	// The shortcut sheet and the dialogs for a subnotebook the same way.
 	let ShortcutHelp = $state.raw<Component | null>(null);
-	let ProjectDialog = $state.raw<Component | null>(null);
+	let SubnotebookDialog = $state.raw<Component | null>(null);
 	let ShareDialog = $state.raw<Component | null>(null);
 	const loadHelp = () =>
 		void import('#lib/components/ShortcutHelp.svelte').then((m) => (ShortcutHelp = m.default));
 	const loadDialog = () =>
-		void import('#lib/components/library/ProjectDialog.svelte').then(
-			(m) => (ProjectDialog = m.default)
+		void import('#lib/components/notebook/SubnotebookDialog.svelte').then(
+			(m) => (SubnotebookDialog = m.default)
 		);
 	const loadShare = () =>
-		void import('#lib/components/library/ShareDialog.svelte').then(
+		void import('#lib/components/notebook/ShareDialog.svelte').then(
 			(m) => (ShareDialog = m.default)
 		);
 	$effect(() => {
 		if (ui.overlay === 'help') untrack(loadHelp);
-		else if (ui.overlay === 'project') untrack(loadDialog);
+		else if (ui.overlay === 'subnotebook') untrack(loadDialog);
 		else if (ui.overlay === 'share') untrack(loadShare);
 	});
 	// The notification panel the same way: when the browser has a moment, or
@@ -85,9 +85,9 @@
 	const loadPanel = () =>
 		import('#lib/components/NotificationPanel.svelte').then((m) => (NotificationPanel = m.default));
 	let resizing = $state(false);
-	// A library theme in use follows its library's copy; the theme
-	// notice is the library's suggestion, or that the theme went away.
-	$effect(followLibraryTheme);
+	// A notebook theme in use follows its notebook's copy; the theme
+	// notice is the notebook's suggestion, or that the theme went away.
+	$effect(followNotebookTheme);
 	$effect(followOffered);
 	// A theme made from Omarchy's keeps this version's copy, and comes when chosen on another device.
 	$effect(() => presets.follow(preferences.current.customTheme));
@@ -129,7 +129,7 @@
 
 	// Moving between views: the new page rises a little and fades in (only
 	// fades with reduced motion; arrive in motion.ts). The sidebar and
-	// tab bar stay put. Opening a page or tidying the query is not a new view.
+	// tab bar stay put. Opening a note or tidying the query is not a new view.
 	onNavigate((nav) => {
 		if (!nav.to || nav.from?.url.pathname === nav.to.url.pathname) return;
 		nav.complete.then(
@@ -142,7 +142,7 @@
 	});
 
 	$effect(() => {
-		if (session.library) session.loadMembers(session.library.id);
+		if (session.notebook) session.loadMembers(session.notebook.id);
 	});
 
 	// Hiding read notifications: the one opened goes once the person leaves where it led.
@@ -152,37 +152,37 @@
 		untrack(() => notifications.at(here));
 	});
 
-	// Links from notifications and emails carry the library (&ws=<id>):
+	// Links from notifications and emails carry the notebook (&ws=<id>):
 	// switch to it if the user belongs to it, then drop it from the URL. One
 	// from an email also names its notification (&n=<id>), which opening it
 	// marks read.
-	const linkedLibrary = $derived(page.url.searchParams.get('ws'));
+	const linkedNotebook = $derived(page.url.searchParams.get('ws'));
 	const linkedNotice = $derived(page.url.searchParams.get('n'));
 	$effect(() => {
 		const n = linkedNotice;
 		if (n) untrack(() => void notifications.readOpened(n));
 	});
 	$effect(() => {
-		const ws = linkedLibrary;
-		if (ws) untrack(() => void followLibraryLink(ws));
+		const ws = linkedNotebook;
+		if (ws) untrack(() => void followNotebookLink(ws));
 	});
 
-	// Where the person is in each library, for switching back to it; and a
-	// link to another library's project or page switches to it.
+	// Where the person is in each notebook, for switching back to it; and a
+	// link to another notebook's subnotebook or note switches to it.
 	$effect(() => notePlace(page.url));
 	$effect(() => followElsewhere(page.url));
-	// A page moved where this person can't see it, or deleted for good, closes.
+	// A note moved where this person can't see it, or deleted for good, closes.
 	$effect(() => {
-		engine.onPagesGone = pagesGone;
-		return () => (engine.onPagesGone = () => {});
+		engine.onNotesGone = notesGone;
+		return () => (engine.onNotesGone = () => {});
 	});
 
-	async function followLibraryLink(ws: string) {
-		if (!session.libraries.some((w) => w.id === ws)) {
+	async function followNotebookLink(ws: string) {
+		if (!session.notebooks.some((w) => w.id === ws)) {
 			// Maybe joined since the list was loaded.
-			await session.loadLibraries().catch(() => {});
+			await session.loadNotebooks().catch(() => {});
 		}
-		if (session.libraries.some((w) => w.id === ws)) session.select(ws);
+		if (session.notebooks.some((w) => w.id === ws)) session.select(ws);
 		else toasts.error('That link is for a notebook you are not in.');
 		const u = new URL(page.url.href);
 		if (u.searchParams.get('ws') !== ws) return;
@@ -207,7 +207,7 @@
 		}
 	}
 
-	// One library switcher at a time: in the sidebar, or on phones (where
+	// One notebook switcher at a time: in the sidebar, or on phones (where
 	// the sidebar is hidden) in a bar above the page.
 	const phoneQuery = matchMedia('(max-width: 720px)');
 	let phone = $state(phoneQuery.matches);
@@ -219,13 +219,13 @@
 		return () => phoneQuery.removeEventListener('change', update);
 	});
 
-	const replica = $derived(engine.replica(session.library?.id ?? ''));
+	const replica = $derived(engine.replica(session.notebook?.id ?? ''));
 	const nav = $derived([
 		{
 			href: resolve('/(app)/unfiled'),
 			label: UNFILED,
 			icon: Inbox,
-			count: replica?.pageCount(null) ?? 0
+			count: replica?.noteCount(null) ?? 0
 		},
 		// The daily note's row goes here.
 		{ href: resolve('/(app)/files'), label: 'Files', icon: Folder },
@@ -260,7 +260,7 @@
 <!-- After the skip link, which must come before the page's first link
      (the sheet's All shortcuts) for screen readers and axe to treat it as one. -->
 {#if ShortcutHelp}<ShortcutHelp />{/if}
-{#if ProjectDialog && ui.overlay === 'project'}<ProjectDialog />{/if}
+{#if SubnotebookDialog && ui.overlay === 'subnotebook'}<SubnotebookDialog />{/if}
 {#if ShareDialog && ui.overlay === 'share'}<ShareDialog />{/if}
 
 <div
@@ -273,7 +273,7 @@
 		<!-- The part that scrolls; the resize edge stays put beside it. -->
 		<div class="sidebar-body">
 			<div class="top">
-				{#if !phone}<LibrarySwitcher />{/if}
+				{#if !phone}<NotebookSwitcher />{/if}
 				<button
 					class="icon"
 					type="button"
@@ -289,12 +289,12 @@
 				class="quick"
 				type="button"
 				title={collapsed ? 'Quick note' : undefined}
-				aria-keyshortcuts={keymap.aria('page.quick')}
+				aria-keyshortcuts={keymap.aria('note.quick')}
 				onclick={() => void quickNote()}
 			>
 				<Plus size={16} /><span class="name">Quick note</span>
-				{#if keymap.label('page.quick') && !collapsed}<kbd aria-hidden="true"
-						>{keymap.label('page.quick')}</kbd
+				{#if keymap.label('note.quick') && !collapsed}<kbd aria-hidden="true"
+						>{keymap.label('note.quick')}</kbd
 					>{/if}
 			</button>
 
@@ -333,7 +333,7 @@
 				{/if}
 			</ul>
 
-			<ProjectNav />
+			<SubnotebookNav />
 
 			<footer>
 				{#if !phone}<SyncDot state={engine.state} pending={engine.pending} />{/if}
@@ -401,7 +401,7 @@
 			<div class="above" bind:offsetHeight={above}>
 				{#if phone && !phoneChrome.immersive}
 					<div class="phone-bar">
-						<LibrarySwitcher />
+						<NotebookSwitcher />
 						<SyncDot state={engine.state} pending={engine.pending} compact />
 						{#if recovered.count}
 							<a
@@ -523,7 +523,7 @@
 	}
 	.sidebar-body {
 		/* Holds the sync dot's hidden text, which otherwise hangs off the
-		   page once enough projects push the footer below the fold. */
+		   page once enough subnotebooks push the footer below the fold. */
 		position: relative;
 		display: flex;
 		flex: 1;
@@ -608,8 +608,8 @@
 	.collapsed :global(.trigger svg) {
 		display: none;
 	}
-	/* Collapsed, the sidebar is too narrow for the library button beside
-	   the one that expands it: that one goes on top, the library's below
+	/* Collapsed, the sidebar is too narrow for the notebook button beside
+	   the one that expands it: that one goes on top, the notebook's below
 	   (GitHub issue #3). The order in the page stays, so the button keeps
 	   focus as it is pressed. */
 	.collapsed .top {

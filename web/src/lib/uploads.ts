@@ -1,4 +1,4 @@
-// Uploading a file to a page. Uploads need the network;
+// Uploading a file to a note. Uploads need the network;
 // the new row also arrives by sync, and is pulled at once so it shows.
 import { engine } from './sync/engine.svelte';
 import { toasts } from './toasts.svelte';
@@ -16,18 +16,18 @@ export const offline = () => typeof navigator !== 'undefined' && navigator.onLin
 /** An upload that failed, with a message for people. */
 export class UploadError extends Error {}
 
-/** Uploads a file to a page and returns its attachment's ID. */
-export async function uploadFile(ws: string, pageId: string, file: File): Promise<string> {
+/** Uploads a file to a note and returns its attachment's ID. */
+export async function uploadFile(ws: string, noteId: string, file: File): Promise<string> {
 	if (file.size > MAX_UPLOAD) throw new UploadError('Files can be at most 25 MB.');
 	const body = new FormData();
 	body.append('file', file);
-	// The page may be new and not on the server yet (a wiki's main
-	// page is made on its first visit): send it first, or the server answers
+	// The note may be new and not on the server yet (a quick note
+	// is made as it is opened): send it first, or the server answers
 	// that there is no such thing.
 	await engine.flush();
 	let res: Response;
 	try {
-		res = await fetch(`/api/v1/libraries/${ws}/pages/${pageId}/attachments`, {
+		res = await fetch(`/api/v1/notebooks/${ws}/notes/${noteId}/attachments`, {
 			method: 'POST',
 			body
 		});
@@ -47,10 +47,10 @@ export interface PutImage {
 }
 
 /**
- * Uploads the images among `files` to a page, in order, saying in a
+ * Uploads the images among `files` to a note, in order, saying in a
  * toast what was left out or went wrong, and returns those uploaded.
  */
-export async function uploadImages(ws: string, pageId: string, files: File[]): Promise<PutImage[]> {
+export async function uploadImages(ws: string, noteId: string, files: File[]): Promise<PutImage[]> {
 	if (!files.length) return [];
 	const wanted = files.filter((f) => IMAGE_TYPES.includes(f.type));
 	if (wanted.length < files.length)
@@ -67,7 +67,7 @@ export async function uploadImages(ws: string, pageId: string, files: File[]): P
 	const done: PutImage[] = [];
 	try {
 		for (const file of wanted)
-			done.push({ id: await uploadFile(ws, pageId, file), name: file.name });
+			done.push({ id: await uploadFile(ws, noteId, file), name: file.name });
 	} catch (err) {
 		toasts.error(err instanceof Error ? err.message : 'The upload failed.');
 	}
@@ -76,14 +76,14 @@ export async function uploadImages(ws: string, pageId: string, files: File[]): P
 
 /**
  * Has the server fetch an image from another site's address into a
- * page's files, once, and returns it: pages show only images Preston serves.
+ * note's files, once, and returns it: notes show only images Preston serves.
  */
-export async function fetchImage(ws: string, pageId: string, url: string): Promise<PutImage> {
+export async function fetchImage(ws: string, noteId: string, url: string): Promise<PutImage> {
 	if (offline()) throw new UploadError('Adding an image needs a connection.');
 	await engine.flush();
 	let res: Response;
 	try {
-		res = await fetch(`/api/v1/libraries/${ws}/pages/${pageId}/linked-images`, {
+		res = await fetch(`/api/v1/notebooks/${ws}/notes/${noteId}/linked-images`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ url })

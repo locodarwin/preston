@@ -50,25 +50,25 @@ func readSocket(t *testing.T, ctx context.Context, sock *websocket.Conn) map[str
 func sayPresence(t *testing.T, ctx context.Context, sock *websocket.Conn, ws, doc string, clientID, clock byte, state string) {
 	t.Helper()
 	update := append([]byte{1, clientID, clock, byte(len(state))}, state...)
-	raw, _ := json.Marshal(map[string]string{"type": "presence", "library": ws, "doc": doc, "update": base64.StdEncoding.EncodeToString(update)})
+	raw, _ := json.Marshal(map[string]string{"type": "presence", "notebook": ws, "doc": doc, "update": base64.StdEncoding.EncodeToString(update)})
 	if err := sock.Write(ctx, websocket.MessageText, raw); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// A guest's device that keeps a page open and says nothing more hears
-// nobody in it once its project is no longer shared with them: that puts the
+// A guest's device that keeps a note open and says nothing more hears
+// nobody in it once its subnotebook is no longer shared with them: that puts the
 // device out of its documents, as any other change of access does.
-func TestAGuestHearsNobodyInAPageNoLongerShared(t *testing.T) {
+func TestAGuestHearsNobodyInANoteNoLongerShared(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newTokenWorld(t, d)
 		guest := w.s.join(t, w.owner, w.ws, "gus@example.com", "Gus", "guest")
-		project := w.owner.project(w.ws, "Shared")
-		share := "/libraries/" + w.ws + "/projects/" + project + "/guests/" + guest.userID()
+		subnotebook := w.owner.subnotebook(w.ws, "Shared")
+		share := "/notebooks/" + w.ws + "/subnotebooks/" + subnotebook + "/guests/" + guest.userID()
 		if resp, _ := w.owner.do("PUT", share, nil); resp.StatusCode != 204 {
 			t.Fatalf("share = %d", resp.StatusCode)
 		}
-		doc := "page:" + w.owner.note(w.ws, project, "Plan")
+		doc := "note:" + w.owner.note(w.ws, subnotebook, "Plan")
 
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -86,13 +86,13 @@ func TestAGuestHearsNobodyInAPageNoLongerShared(t *testing.T) {
 		if resp, _ := w.owner.do("DELETE", share, nil); resp.StatusCode != 204 {
 			t.Fatalf("unshare = %d", resp.StatusCode)
 		}
-		// The owner hears the guest's device leave the page.
+		// The owner hears the guest's device leave the note.
 		gone, done := context.WithTimeout(ctx, 3*time.Second)
 		defer done()
 		for {
 			_, raw, err := mine.Read(gone)
 			if err != nil {
-				t.Fatalf("the owner never heard the guest leave the page: %v", err)
+				t.Fatalf("the owner never heard the guest leave the note: %v", err)
 			}
 			if strings.Contains(string(raw), `"presence"`) {
 				break
@@ -116,7 +116,7 @@ func TestAGuestHearsNobodyInAPageNoLongerShared(t *testing.T) {
 			_ = json.Unmarshal(raw, &m)
 			switch m["type"] {
 			case "presence":
-				t.Fatalf("the guest still hears who is in the page: %s", raw)
+				t.Fatalf("the guest still hears who is in the note: %s", raw)
 			case "reset":
 				reset = true
 			}
@@ -127,7 +127,7 @@ func TestAGuestHearsNobodyInAPageNoLongerShared(t *testing.T) {
 	})
 }
 
-// presenceIn waits for the next presence message of a page's room that has a
+// presenceIn waits for the next presence message of a note's room that has a
 // word in it, failing at the end of a few seconds.
 func presenceIn(t *testing.T, ctx context.Context, sock *websocket.Conn, word string) {
 	t.Helper()
@@ -166,19 +166,19 @@ func never(t *testing.T, ctx context.Context, sock *websocket.Conn, word string)
 	}
 }
 
-// A page that is moved puts out of its room, at once, everyone who does not see
+// A note that is moved puts out of its room, at once, everyone who does not see
 // it where it went, and nobody else.
 func TestAMoveEmptiesTheRoomOfWhoCannotFollow(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newTokenWorld(t, d)
 		dana := w.s.join(t, w.owner, w.ws, "dana@example.com", "Dana", "member")
 		guest := w.s.join(t, w.owner, w.ws, "gus@example.com", "Gus", "guest")
-		shared, hidden := w.owner.project(w.ws, "Shared"), w.owner.project(w.ws, "Hidden")
-		if resp, _ := w.owner.do("PUT", "/libraries/"+w.ws+"/projects/"+shared+"/guests/"+guest.userID(), nil); resp.StatusCode != 204 {
+		shared, hidden := w.owner.subnotebook(w.ws, "Shared"), w.owner.subnotebook(w.ws, "Hidden")
+		if resp, _ := w.owner.do("PUT", "/notebooks/"+w.ws+"/subnotebooks/"+shared+"/guests/"+guest.userID(), nil); resp.StatusCode != 204 {
 			t.Fatalf("share = %d", resp.StatusCode)
 		}
-		page := w.owner.note(w.ws, shared, "Plan")
-		doc := "page:" + page
+		note := w.owner.note(w.ws, shared, "Plan")
+		doc := "note:" + note
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		mine, danas, theirs := socket(t, ctx, w.s, w.owner), socket(t, ctx, w.s, dana), socket(t, ctx, w.s, guest)
@@ -188,9 +188,9 @@ func TestAMoveEmptiesTheRoomOfWhoCannotFollow(t *testing.T) {
 		presenceIn(t, ctx, theirs, dana.userID())
 		presenceIn(t, ctx, mine, guest.userID())
 
-		move := func(project any) {
+		move := func(subnotebook any) {
 			t.Helper()
-			if resp, out := w.owner.do("POST", "/libraries/"+w.ws+"/page-moves", map[string]any{"page_ids": []string{page}, "project_id": project}); resp.StatusCode != 200 {
+			if resp, out := w.owner.do("POST", "/notebooks/"+w.ws+"/note-moves", map[string]any{"note_ids": []string{note}, "subnotebook_id": subnotebook}); resp.StatusCode != 200 {
 				t.Fatalf("move = %d %v", resp.StatusCode, out)
 			}
 		}

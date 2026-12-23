@@ -1,9 +1,9 @@
 // Files' right-click menus (a file's, a folder's in the list and the tree,
 // the empty space's, several selected, from the keyboard and as a phone's
-// sheet) and moving by dragging, with the project tab's and guests' limits.
+// sheet) and moving by dragging, with the subnotebook tab's and guests' limits.
 import { expect, request, test, type Locator, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, INVITER, makePage, newPerson, pageAt, SIGNED_OUT } from './helpers';
+import { apiCall, INVITER, makeNote, newPerson, pageAt, SIGNED_OUT } from './helpers';
 
 const text = (name: string, body: string) => ({
 	name,
@@ -30,7 +30,7 @@ async function put(page: Page, ws: string, name: string, body: string, fields = 
 			const form = new FormData();
 			for (const [k, v] of Object.entries(fields)) form.append(k, v as string);
 			form.append('file', new Blob([body]), name);
-			const res = await fetch(`/api/v1/libraries/${ws}/file-uploads`, {
+			const res = await fetch(`/api/v1/notebooks/${ws}/file-uploads`, {
 				method: 'POST',
 				body: form
 			});
@@ -52,10 +52,10 @@ async function dragOnto(page: Page, from: Locator, onto: Locator, check?: () => 
 	await page.mouse.up();
 }
 
-/** Where a file is on the server: its project and folder. */
+/** Where a file is on the server: its subnotebook and folder. */
 async function whereIs(page: Page, ws: string, id: string) {
-	const f = (await apiCall(page, 'GET', `/libraries/${ws}/files/${id}`)).body;
-	return { project: f.project_id as string | null, folder: f.folder_id as string | null };
+	const f = (await apiCall(page, 'GET', `/notebooks/${ws}/files/${id}`)).body;
+	return { subnotebook: f.subnotebook_id as string | null, folder: f.folder_id as string | null };
 }
 
 test.describe('Files menus and moving', () => {
@@ -63,8 +63,8 @@ test.describe('Files menus and moving', () => {
 
 	test("a file's, a folder's and the empty space's menus", async ({ browser }) => {
 		test.slow();
-		const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Mena');
-		const ws = library.id;
+		const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Mena');
+		const ws = notebook.id;
 		await page.goto(`/files?ws=${ws}`);
 		const notes = await put(page, ws, 'notes.txt', 'first');
 		await put(page, ws, 'a.txt', 'in docs', { path: 'Docs/a.txt' });
@@ -94,7 +94,7 @@ test.describe('Files menus and moving', () => {
 		await expect
 			.poll(
 				async () =>
-					(await apiCall(page, 'GET', `/libraries/${ws}/file-versions?file_id=${notes}`)).body.items
+					(await apiCall(page, 'GET', `/notebooks/${ws}/file-versions?file_id=${notes}`)).body.items
 						.length
 			)
 			.toBe(2);
@@ -143,16 +143,16 @@ test.describe('Files menus and moving', () => {
 		await rename.getByLabel('Folder name').fill('Papers');
 		await rename.getByRole('button', { name: 'Rename' }).click();
 		await expect(node(page, 'Papers')).toBeVisible();
-		await node(page, 'Writing projects').click({ button: 'right' });
-		await expect(menu(page, /^Writing projects, folder actions/).getByRole('menuitem')).toHaveText([
-			'Open'
-		]);
+		await node(page, 'Writing subnotebooks').click({ button: 'right' });
+		await expect(
+			menu(page, /^Writing subnotebooks, folder actions/).getByRole('menuitem')
+		).toHaveText(['Open']);
 		await page.close();
 	});
 
 	test('several selected share a menu, and the keyboard opens menus', async ({ browser }) => {
-		const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Sela');
-		const ws = library.id;
+		const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Sela');
+		const ws = notebook.id;
 		await page.goto(`/files?ws=${ws}`);
 		const one = await put(page, ws, 'one.txt', '1');
 		const two = await put(page, ws, 'two.txt', '2');
@@ -206,11 +206,14 @@ test.describe('Files menus and moving', () => {
 		browser
 	}) => {
 		test.slow();
-		const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dara');
-		const ws = library.id;
+		const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dara');
+		const ws = notebook.id;
 		await page.goto(`/files?ws=${ws}`);
-		const project = (
-			await apiCall(page, 'POST', `/libraries/${ws}/projects`, { type: 'novel', name: 'Garden' })
+		const subnotebook = (
+			await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, {
+				type: 'novel',
+				name: 'Garden'
+			})
 		).body.id as string;
 		const plan = await put(page, ws, 'plan.md', '# Plan');
 		const list = await put(page, ws, 'list.txt', 'seeds');
@@ -237,18 +240,18 @@ test.describe('Files menus and moving', () => {
 		await expect.poll(async () => (await whereIs(page, ws, plan)).folder).not.toBeNull();
 		const drafts = (await whereIs(page, ws, plan)).folder;
 		expect(drafts).not.toBeNull();
-		await expect(page.getByRole('heading', { level: 1, name: 'Library Files' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Notebook Files' })).toBeVisible();
 
-		// Onto a project's folder in the tree: anything can go anywhere from Library Files.
+		// Onto a subnotebook's folder in the tree: anything can go anywhere from Notebook Files.
 		await dragOnto(
 			page,
 			row(page, 'list.txt').getByRole('button', { name: 'list.txt' }),
 			node(page, 'Garden')
 		);
 		await expect(page.getByText('Moved list.txt to Garden')).toBeVisible();
-		await expect.poll(() => whereIs(page, ws, list)).toEqual({ project, folder: null });
+		await expect.poll(() => whereIs(page, ws, list)).toEqual({ subnotebook, folder: null });
 
-		// A folder with what is in it, into the project; then back, undone.
+		// A folder with what is in it, into the subnotebook; then back, undone.
 		await dragOnto(
 			page,
 			row(page, 'Archive').getByRole('button', { name: 'Archive' }),
@@ -258,11 +261,11 @@ test.describe('Files menus and moving', () => {
 		await expect
 			.poll(
 				async () =>
-					(await apiCall(page, 'GET', `/libraries/${ws}/files`)).body.items.find(
+					(await apiCall(page, 'GET', `/notebooks/${ws}/files`)).body.items.find(
 						(f: { name: string }) => f.name === 'x.txt'
-					).project_id
+					).subnotebook_id
 			)
-			.toBe(project);
+			.toBe(subnotebook);
 		await page
 			.locator('.toaster .item')
 			.filter({ hasText: 'Moved Archive to Garden' })
@@ -273,9 +276,9 @@ test.describe('Files menus and moving', () => {
 		await expect
 			.poll(
 				async () =>
-					(await apiCall(page, 'GET', `/libraries/${ws}/files`)).body.items.find(
+					(await apiCall(page, 'GET', `/notebooks/${ws}/files`)).body.items.find(
 						(f: { name: string }) => f.name === 'x.txt'
-					).project_id
+					).subnotebook_id
 			)
 			.toBeNull();
 		await expect(page.getByText(/could not be saved/)).toHaveCount(0);
@@ -286,7 +289,7 @@ test.describe('Files menus and moving', () => {
 		await expect(row(page, 'x.txt')).toBeVisible();
 		await page
 			.getByRole('navigation', { name: 'Where in Files' })
-			.getByRole('button', { name: 'Library Files' })
+			.getByRole('button', { name: 'Notebook Files' })
 			.click();
 
 		// A selection goes together.
@@ -304,11 +307,11 @@ test.describe('Files menus and moving', () => {
 		await expect
 			.poll(
 				async () =>
-					(await apiCall(page, 'GET', `/libraries/${ws}/folders/${drafts}`)).body.parent_id
+					(await apiCall(page, 'GET', `/notebooks/${ws}/folders/${drafts}`)).body.parent_id
 			)
 			.toBe(archive);
 
-		// Refused: a folder into one inside it, and onto Writing projects. Nothing moves.
+		// Refused: a folder into one inside it, and onto Writing subnotebooks. Nothing moves.
 		await expect(node(page, 'Old')).toBeVisible();
 		await dragOnto(
 			page,
@@ -323,9 +326,11 @@ test.describe('Files menus and moving', () => {
 		await dragOnto(
 			page,
 			row(page, 'Archive').getByRole('button', { name: 'Archive' }),
-			node(page, 'Writing projects')
+			node(page, 'Writing subnotebooks')
 		);
-		await expect(page.getByText(/Writing projects holds a folder for each project/)).toBeVisible();
+		await expect(
+			page.getByText(/Writing subnotebooks holds a folder for each subnotebook/)
+		).toBeVisible();
 		await expect(row(page, 'Archive')).toBeVisible();
 
 		// Up a level by the path above the list.
@@ -335,27 +340,30 @@ test.describe('Files menus and moving', () => {
 			row(page, 'beds.txt').getByRole('button', { name: 'beds.txt' }),
 			page
 				.getByRole('navigation', { name: 'Where in Files' })
-				.getByRole('button', { name: 'Library Files' })
+				.getByRole('button', { name: 'Notebook Files' })
 		);
-		await expect(page.getByText('Moved beds.txt to Library Files')).toBeVisible();
-		await expect.poll(() => whereIs(page, ws, beds)).toEqual({ project: null, folder: null });
+		await expect(page.getByText('Moved beds.txt to Notebook Files')).toBeVisible();
+		await expect.poll(() => whereIs(page, ws, beds)).toEqual({ subnotebook: null, folder: null });
 		await page.close();
 	});
 
-	test("on a project's Files tab, moves stay in the project", async ({ browser }) => {
-		const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pola');
-		const ws = library.id;
+	test("on a subnotebook's Files tab, moves stay in the subnotebook", async ({ browser }) => {
+		const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pola');
+		const ws = notebook.id;
 		await page.goto(`/files?ws=${ws}`);
-		const project = (
-			await apiCall(page, 'POST', `/libraries/${ws}/projects`, { type: 'novel', name: 'Garden' })
+		const subnotebook = (
+			await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, {
+				type: 'novel',
+				name: 'Garden'
+			})
 		).body.id as string;
-		await apiCall(page, 'POST', `/libraries/${ws}/projects`, { type: 'novel', name: 'House' });
-		const seeds = await put(page, ws, 'seeds.txt', 'tomatoes', { project_id: project });
-		await put(page, ws, 'w.txt', 'w', { project_id: project, path: 'Beds/w.txt' });
+		await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, { type: 'novel', name: 'House' });
+		const seeds = await put(page, ws, 'seeds.txt', 'tomatoes', { subnotebook_id: subnotebook });
+		await put(page, ws, 'w.txt', 'w', { subnotebook_id: subnotebook, path: 'Beds/w.txt' });
 		await put(page, ws, 'own.txt', 'own', { path: 'Mine/own.txt' });
-		await page.goto(`/projects/${project}?ws=${ws}&tab=files`);
+		await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}&tab=files`);
 
-		// Move to lists the project's folders alone.
+		// Move to lists the subnotebook's folders alone.
 		await row(page, 'seeds.txt').click({ button: 'right' });
 		await menu(page, /^seeds\.txt/)
 			.getByRole('menuitem', { name: 'Move to…' })
@@ -364,12 +372,12 @@ test.describe('Files menus and moving', () => {
 		await expect(move.getByRole('radio')).toHaveCount(2);
 		await expect(move.getByText('Garden', { exact: true })).toBeVisible();
 		await expect(move.getByText('Beds', { exact: true })).toBeVisible();
-		await expect(move.getByText('Library Files')).toHaveCount(0);
+		await expect(move.getByText('Notebook Files')).toHaveCount(0);
 		await expect(move.getByText('House')).toHaveCount(0);
 		await expect(move.getByText('Mine')).toHaveCount(0);
 		await move.getByRole('button', { name: 'Cancel' }).click();
 
-		// A drag onto a folder of the project moves it; the tab's top is Files.
+		// A drag onto a folder of the subnotebook moves it; the tab's top is Files.
 		await dragOnto(
 			page,
 			row(page, 'seeds.txt').getByRole('button', { name: 'seeds.txt' }),
@@ -377,7 +385,7 @@ test.describe('Files menus and moving', () => {
 		);
 		await expect(page.getByText('Moved seeds.txt to Beds')).toBeVisible();
 		await expect.poll(async () => (await whereIs(page, ws, seeds)).folder).not.toBeNull();
-		expect((await whereIs(page, ws, seeds)).project).toBe(project);
+		expect((await whereIs(page, ws, seeds)).subnotebook).toBe(subnotebook);
 		await row(page, 'Beds').getByRole('button', { name: 'Beds' }).click();
 		await dragOnto(
 			page,
@@ -387,24 +395,27 @@ test.describe('Files menus and moving', () => {
 				.getByRole('button', { name: 'Files' })
 		);
 		await expect(page.getByText('Moved seeds.txt to Files')).toBeVisible();
-		await expect.poll(() => whereIs(page, ws, seeds)).toEqual({ project, folder: null });
+		await expect.poll(() => whereIs(page, ws, seeds)).toEqual({ subnotebook, folder: null });
 		await page.close();
 	});
 
 	test('a moved file stays attached to its pages, and its links still open it', async ({
 		browser
 	}) => {
-		const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Atla');
-		const ws = library.id;
+		const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Atla');
+		const ws = notebook.id;
 		await page.goto(`/files?ws=${ws}`);
-		const project = (
-			await apiCall(page, 'POST', `/libraries/${ws}/projects`, { type: 'novel', name: 'Garden' })
+		const subnotebook = (
+			await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, {
+				type: 'novel',
+				name: 'Garden'
+			})
 		).body.id as string;
 		const brief = await put(page, ws, 'brief.md', '# Brief\n\nSow in spring.\n');
-		const pageId = await makePage(page, ws, { title: 'The beds', project_id: project });
+		const noteId = await makeNote(page, ws, { title: 'The beds', subnotebook_id: subnotebook });
 		await page.goto(`/files?ws=${ws}`);
-		const attached = await apiCall(page, 'POST', `/libraries/${ws}/page-files`, {
-			page_id: pageId,
+		const attached = await apiCall(page, 'POST', `/notebooks/${ws}/note-files`, {
+			note_id: noteId,
 			file_id: brief
 		});
 		expect(attached.status, JSON.stringify(attached.body)).toBe(201);
@@ -419,13 +430,13 @@ test.describe('Files menus and moving', () => {
 		);
 		await expect(page.getByText('Moved brief.md to Garden')).toBeVisible();
 
-		await page.goto(pageAt(ws, pageId));
+		await page.goto(pageAt(ws, noteId));
 		const onPage = page
 			.getByRole('region', { name: 'Files' })
 			.getByRole('link', { name: 'brief.md' });
 		await expect(onPage).toHaveAttribute(
 			'href',
-			new RegExp(`/projects/${project}\\?tab=files&file=${brief}`)
+			new RegExp(`/subnotebooks/${subnotebook}\\?tab=files&file=${brief}`)
 		);
 		await onPage.click();
 		await expect(page.getByText('Sow in spring.')).toBeVisible();
@@ -435,11 +446,11 @@ test.describe('Files menus and moving', () => {
 	});
 
 	test('a move made offline goes up when back online', async ({ browser }) => {
-		const { page, context, library } = await newPerson(
+		const { page, context, notebook } = await newPerson(
 			() => browser.newContext(SIGNED_OUT),
 			'Offa'
 		);
-		const ws = library.id;
+		const ws = notebook.id;
 		await page.goto(`/files?ws=${ws}`);
 		const note = await put(page, ws, 'note.txt', 'n');
 		await put(page, ws, 'z.txt', 'z', { path: 'Later/z.txt' });
@@ -459,31 +470,31 @@ test.describe('Files menus and moving', () => {
 	});
 
 	test('files dropped in from the computer still upload', async ({ browser }) => {
-		const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Upta');
-		await page.goto(`/files?ws=${library.id}`);
-		await expect(page.getByRole('heading', { level: 1, name: 'Library Files' })).toBeVisible();
-		const files = page.getByRole('region', { name: 'Library Files' });
+		const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Upta');
+		await page.goto(`/files?ws=${notebook.id}`);
+		await expect(page.getByRole('heading', { level: 1, name: 'Notebook Files' })).toBeVisible();
+		const files = page.getByRole('region', { name: 'Notebook Files' });
 		const transfer = await page.evaluateHandle(() => {
 			const dt = new DataTransfer();
 			dt.items.add(new File(['dropped'], 'dropped.txt', { type: 'text/plain' }));
 			return dt;
 		});
 		await files.dispatchEvent('dragenter', { dataTransfer: transfer });
-		await expect(page.getByText('Drop to upload to Library Files')).toBeVisible();
+		await expect(page.getByText('Drop to upload to Notebook Files')).toBeVisible();
 		await files.dispatchEvent('drop', { dataTransfer: transfer });
 		await expect(row(page, 'dropped.txt')).toBeVisible();
 		await page.close();
 	});
 });
 
-test('guests move only within the projects shared with them', async ({ browser, isMobile }) => {
+test('guests move only within the subnotebooks shared with them', async ({ browser, isMobile }) => {
 	test.skip(isMobile, 'guests are the same on a phone');
-	const { page: guest, library } = await newPerson(
+	const { page: guest, notebook } = await newPerson(
 		() => browser.newContext(SIGNED_OUT),
 		'Gita',
 		'guest'
 	);
-	const ws = library.id;
+	const ws = notebook.id;
 	const baseURL = test.info().project.use.baseURL!;
 	const api = await request.newContext({
 		baseURL,
@@ -493,7 +504,7 @@ test('guests move only within the projects shared with them', async ({ browser, 
 	const made = async (name: string) =>
 		(
 			await (
-				await api.post(`/api/v1/libraries/${ws}/projects`, { data: { type: 'novel', name } })
+				await api.post(`/api/v1/notebooks/${ws}/subnotebooks`, { data: { type: 'novel', name } })
 			).json()
 		).id as string;
 	const garden = await made('Garden');
@@ -502,11 +513,11 @@ test('guests move only within the projects shared with them', async ({ browser, 
 	const me = (await apiCall(guest, 'GET', '/me')).body.id as string;
 	for (const p of [garden, house])
 		expect(
-			(await api.put(`/api/v1/libraries/${ws}/projects/${p}/guests/${me}`)).status()
+			(await api.put(`/api/v1/notebooks/${ws}/subnotebooks/${p}/guests/${me}`)).status()
 		).toBeLessThan(300);
-	const up = await api.post(`/api/v1/libraries/${ws}/file-uploads`, {
+	const up = await api.post(`/api/v1/notebooks/${ws}/file-uploads`, {
 		multipart: {
-			project_id: garden,
+			subnotebook_id: garden,
 			file: { name: 'seeds.txt', mimeType: 'text/plain', buffer: Buffer.from('tomatoes') }
 		}
 	});
@@ -514,8 +525,10 @@ test('guests move only within the projects shared with them', async ({ browser, 
 	await api.dispose();
 
 	await guest.goto(`/files?ws=${ws}`);
-	await expect(guest.getByRole('heading', { level: 1, name: 'Writing projects' })).toBeVisible();
-	// A project's folder: open, a folder inside, an upload; never renamed or deleted here.
+	await expect(
+		guest.getByRole('heading', { level: 1, name: 'Writing subnotebooks' })
+	).toBeVisible();
+	// A subnotebook's folder: open, a folder inside, an upload; never renamed or deleted here.
 	await row(guest, 'Garden').click({ button: 'right' });
 	await expect(menu(guest, /^Garden, folder actions/).getByRole('menuitem')).toHaveText([
 		'Open',
@@ -526,7 +539,7 @@ test('guests move only within the projects shared with them', async ({ browser, 
 	await row(guest, 'Garden').getByRole('button', { name: 'Garden' }).click();
 	await expect(row(guest, 'seeds.txt')).toBeVisible();
 
-	// Move to has their projects, no Library Files.
+	// Move to has their subnotebooks, no Notebook Files.
 	await row(guest, 'seeds.txt').click({ button: 'right' });
 	await menu(guest, /^seeds\.txt/)
 		.getByRole('menuitem', { name: 'Move to…' })
@@ -534,31 +547,33 @@ test('guests move only within the projects shared with them', async ({ browser, 
 	const move = guest.getByRole('dialog', { name: 'Move seeds.txt' });
 	await expect(move.getByText('Garden', { exact: true })).toBeVisible();
 	await expect(move.getByText('House', { exact: true })).toBeVisible();
-	await expect(move.getByText('Library Files')).toHaveCount(0);
+	await expect(move.getByText('Notebook Files')).toHaveCount(0);
 	await expect(move.getByText('Private')).toHaveCount(0);
 	await move.getByRole('button', { name: 'Cancel' }).click();
 
-	// Onto Writing projects is refused; onto their other project, it goes.
+	// Onto Writing subnotebooks is refused; onto their other subnotebook, it goes.
 	await dragOnto(
 		guest,
 		row(guest, 'seeds.txt').getByRole('button', { name: 'seeds.txt' }),
-		node(guest, 'Writing projects')
+		node(guest, 'Writing subnotebooks')
 	);
-	await expect(guest.getByText(/Writing projects holds a folder for each project/)).toBeVisible();
+	await expect(
+		guest.getByText(/Writing subnotebooks holds a folder for each subnotebook/)
+	).toBeVisible();
 	await dragOnto(
 		guest,
 		row(guest, 'seeds.txt').getByRole('button', { name: 'seeds.txt' }),
 		node(guest, 'House')
 	);
 	await expect(guest.getByText('Moved seeds.txt to House')).toBeVisible();
-	await expect.poll(async () => (await whereIs(guest, ws, seeds)).project).toBe(house);
+	await expect.poll(async () => (await whereIs(guest, ws, seeds)).subnotebook).toBe(house);
 	await guest.close();
 });
 
 test('on a phone, holding a file brings its menu up as a sheet', async ({ browser, isMobile }) => {
 	test.skip(!isMobile, 'phones only');
-	const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Hola');
-	const ws = library.id;
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Hola');
+	const ws = notebook.id;
 	await page.goto(`/files?ws=${ws}`);
 	await put(page, ws, 'held.txt', 'held');
 	await put(page, ws, 'k.txt', 'k', { path: 'Keep/k.txt' });

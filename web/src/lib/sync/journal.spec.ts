@@ -5,8 +5,8 @@ import type { Row } from './replica.svelte';
 const entry = (key: string): Entry => ({
 	key,
 	ws: 'w1',
-	ops: [{ opId: key, entity: 'page', id: 'p1', hlc: 'h2', fields: { title: 'B' } }],
-	rows: [{ entity: 'page', id: 'p1', values: { title: 'B' }, clocks: { title: 'h2' } }],
+	ops: [{ opId: key, entity: 'note', id: 'p1', hlc: 'h2', fields: { title: 'B' } }],
+	rows: [{ entity: 'note', id: 'p1', values: { title: 'B' }, clocks: { title: 'h2' } }],
 	schema: 1
 });
 
@@ -55,13 +55,13 @@ describe('the journal', () => {
 
 	it('merges a kept row so a later write to a field stays', () => {
 		const later: Row = {
-			entity: 'page',
+			entity: 'note',
 			id: 'p1',
 			values: { title: 'C', body: 'n' },
 			clocks: { title: 'h3', body: 'h1' }
 		};
 		const kept: Row = {
-			entity: 'page',
+			entity: 'note',
 			id: 'p1',
 			values: { title: 'B', body: 'm' },
 			clocks: { title: 'h2', body: 'h2' }

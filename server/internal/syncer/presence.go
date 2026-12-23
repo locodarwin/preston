@@ -1,13 +1,13 @@
 package syncer
 
-// Presence: who has a page open, and where their cursor is. Devices send Yjs awareness updates over the
+// Presence: who has a note open, and where their cursor is. Devices send Yjs awareness updates over the
 // WebSocket; the server passes them to the other devices that have the
 // same document open and may see it, and stores nothing.
 //
-//	{"type":"presence","library":"…","doc":"page:…","update":"<base64>"}  either way
-//	{"type":"leave","library":"…","doc":"page:…"}                         device to server
+//	{"type":"presence","notebook":"…","doc":"note:…","update":"<base64>"}  either way
+//	{"type":"leave","notebook":"…","doc":"note:…"}                         device to server
 //
-// A document is a page ("page:<id>"). What someone does in it is passed on only
+// A document is a note ("note:<id>"). What someone does in it is passed on only
 // to those who may know of them there (authz's Meets): a reader is not told to
 // the others who only read or comment.
 //
@@ -48,13 +48,13 @@ const (
 )
 
 // DocAccess says whether someone may see a live document, and what they are in
-// the project it is in: an owner, for what is in their own Unfiled.
+// the subnotebook it is in: an owner, for what is in their own Unfiled.
 type DocAccess interface {
-	SeesDoc(ctx context.Context, userID, libraryID, doc string) (role authz.ProjectRole, sees bool, err error)
+	SeesDoc(ctx context.Context, userID, notebookID, doc string) (role authz.SubnotebookRole, sees bool, err error)
 }
 
-// pageDoc begins the name of a page's document; its ID follows.
-const pageDoc = "page:"
+// noteDoc begins the name of a note's document; its ID follows.
+const noteDoc = "note:"
 
 // SetDocs gives the hub what it asks before letting someone into a document.
 func (h *Hub) SetDocs(d DocAccess) {
@@ -66,7 +66,7 @@ func (h *Hub) SetDocs(d DocAccess) {
 // room is a document's open devices, each with its person's role there, and
 // their states.
 type room struct {
-	members map[*client]authz.ProjectRole
+	members map[*client]authz.SubnotebookRole
 	states  map[uint64]presenceEntry
 }
 
@@ -82,10 +82,10 @@ type presenceEntry struct {
 }
 
 type presenceMessage struct {
-	Type    string `json:"type"`
-	Library string `json:"library"`
-	Doc     string `json:"doc"`
-	Update  string `json:"update,omitempty"`
+	Type     string `json:"type"`
+	Notebook string `json:"notebook"`
+	Doc      string `json:"doc"`
+	Update   string `json:"update,omitempty"`
 }
 
 // presenceRecheck is how often a device in a room is asked again whether
@@ -102,10 +102,10 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 		return
 	}
 	var m presenceMessage
-	if json.Unmarshal(raw, &m) != nil || m.Library == "" || !validDoc(m.Doc) {
+	if json.Unmarshal(raw, &m) != nil || m.Notebook == "" || !validDoc(m.Doc) {
 		return
 	}
-	key := m.Library + "/" + m.Doc
+	key := m.Notebook + "/" + m.Doc
 	switch m.Type {
 	case "leave":
 		h.mu.Lock()
@@ -122,7 +122,7 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 		}
 		h.mu.Lock()
 		checked, joined := c.rooms[key]
-		var role authz.ProjectRole
+		var role authz.SubnotebookRole
 		if joined {
 			role = h.rooms[key].members[c]
 		}
@@ -131,14 +131,14 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 		docs := h.docs
 		h.mu.Unlock()
 		// Whether they may see it is asked again now and then: access can
-		// end while a document stays open (a project taken away), and devices renew their presence often.
+		// end while a document stays open (a subnotebook taken away), and devices renew their presence often.
 		if !joined || now.Sub(checked) >= presenceRecheck {
 			if docs == nil || (!joined && full) {
 				return
 			}
 			var ok bool
 			var err error
-			role, ok, err = docs.SeesDoc(ctx, c.userID, m.Library, m.Doc)
+			role, ok, err = docs.SeesDoc(ctx, c.userID, m.Notebook, m.Doc)
 			if err != nil || !ok {
 				if joined && err == nil {
 					h.mu.Lock()
@@ -149,17 +149,17 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 			}
 			checked = now
 		}
-		h.recheckListeners(ctx, docs, c, key, m.Library, m.Doc, now)
+		h.recheckListeners(ctx, docs, c, key, m.Notebook, m.Doc, now)
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		if _, still := c.rooms[key]; !still && h.closed != closed {
-			// Rooms were left meanwhile, perhaps this one for a page that they no
+			// Rooms were left meanwhile, perhaps this one for a note that they no
 			// longer see. The device's next message asks again.
 			return
 		}
 		r := h.rooms[key]
 		if r == nil {
-			r = &room{members: map[*client]authz.ProjectRole{}, states: map[uint64]presenceEntry{}}
+			r = &room{members: map[*client]authz.SubnotebookRole{}, states: map[uint64]presenceEntry{}}
 			h.rooms[key] = r
 		}
 		_, there := r.members[c]
@@ -203,7 +203,7 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 			passed = append(passed, e)
 		}
 		if len(passed) > 0 {
-			h.toRoom(r, c, m.Library, m.Doc, encodeAwareness(passed))
+			h.toRoom(r, c, m.Notebook, m.Doc, encodeAwareness(passed))
 		}
 		if first {
 			// A device that just opened the document hears who else has it.
@@ -214,7 +214,7 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 				}
 			}
 			if len(others) > 0 {
-				h.sendPresence(c, m.Library, m.Doc, encodeAwareness(others))
+				h.sendPresence(c, m.Notebook, m.Doc, encodeAwareness(others))
 			}
 		}
 	}
@@ -222,8 +222,8 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 
 // DocClosed takes whoever no longer sees a document out of its room, those not
 // in sees: it moved to where they are not.
-func (h *Hub) DocClosed(libraryID, doc string, sees map[string]bool) {
-	key := libraryID + "/" + doc
+func (h *Hub) DocClosed(notebookID, doc string, sees map[string]bool) {
+	key := notebookID + "/" + doc
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.closed++
@@ -256,7 +256,7 @@ func (h *Hub) recheckListeners(ctx context.Context, docs DocAccess, from *client
 	if len(due) == 0 || docs == nil {
 		return
 	}
-	roles := make([]authz.ProjectRole, len(due))
+	roles := make([]authz.SubnotebookRole, len(due))
 	sees := make([]bool, len(due))
 	failed := make([]bool, len(due))
 	for i, m := range due {
@@ -311,10 +311,10 @@ func (h *Hub) leave(c *client, key string) {
 }
 
 // leaveAll takes a device out of every room, as its socket closes, or of
-// one library's rooms, as its access changes. h.mu is held.
-func (h *Hub) leaveAll(c *client, libraryID string) {
+// one notebook's rooms, as its access changes. h.mu is held.
+func (h *Hub) leaveAll(c *client, notebookID string) {
 	for key := range c.rooms {
-		if libraryID == "" || strings.HasPrefix(key, libraryID+"/") {
+		if notebookID == "" || strings.HasPrefix(key, notebookID+"/") {
 			h.leave(c, key)
 		}
 	}
@@ -333,7 +333,7 @@ func (h *Hub) toRoom(r *room, from *client, ws, doc string, update []byte) {
 // sendPresence queues a presence message, or drops it when the device is
 // behind: unlike a poke it is no loss, the next one says where things are.
 func (h *Hub) sendPresence(c *client, ws, doc string, update []byte) {
-	raw, _ := json.Marshal(presenceMessage{Type: "presence", Library: ws, Doc: doc, Update: base64.StdEncoding.EncodeToString(update)})
+	raw, _ := json.Marshal(presenceMessage{Type: "presence", Notebook: ws, Doc: doc, Update: base64.StdEncoding.EncodeToString(update)})
 	select {
 	case c.send <- raw:
 	default:
@@ -342,7 +342,7 @@ func (h *Hub) sendPresence(c *client, ws, doc string, update []byte) {
 
 // validDoc says whether a document's name is one presence knows.
 func validDoc(doc string) bool {
-	id, ok := strings.CutPrefix(doc, pageDoc)
+	id, ok := strings.CutPrefix(doc, noteDoc)
 	return ok && idPattern.MatchString(id)
 }
 
@@ -433,28 +433,28 @@ func encodeAwareness(entries []awarenessEntry) []byte {
 	return b
 }
 
-// SeesDoc says whether someone may be in a page's live document, and what they
+// SeesDoc says whether someone may be in a note's live document, and what they
 // are where it is.
-func (s *Service) SeesDoc(ctx context.Context, userID, libraryID, doc string) (authz.ProjectRole, bool, error) {
+func (s *Service) SeesDoc(ctx context.Context, userID, notebookID, doc string) (authz.SubnotebookRole, bool, error) {
 	if !validDoc(doc) {
 		return "", false, nil
 	}
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return "", false, nil //nolint:nilerr // not a member: no
 	}
-	at, err := s.places(ctx, s.st.DB(), []string{strings.TrimPrefix(doc, pageDoc)})
+	at, err := s.places(ctx, s.st.DB(), []string{strings.TrimPrefix(doc, noteDoc)})
 	if err != nil {
 		return "", false, err
 	}
 	for _, p := range at {
-		if p.libraryID != libraryID || !v.sees(p.in) {
+		if p.notebookID != notebookID || !v.sees(p.in) {
 			break
 		}
-		if project, ok := p.in.project(); ok {
-			return v.in(project), true, nil
+		if subnotebook, ok := p.in.subnotebook(); ok {
+			return v.in(subnotebook), true, nil
 		}
-		return authz.ProjectOwner, true, nil
+		return authz.SubnotebookOwner, true, nil
 	}
 	return "", false, nil
 }

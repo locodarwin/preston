@@ -59,7 +59,7 @@
 	/** Clear all asks once, in place: there is no taking it back. */
 	let confirming = $state(false);
 
-	// The server's links are app paths ("/pages?page=…").
+	// The server's links are app paths ("/notes?note=…").
 	const href = (n: Notification) => resolve('/(app)') + n.url.replace(/^\//, '');
 
 	/** Closing because one was opened, which keeps it listed while its place is open. */

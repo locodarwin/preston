@@ -1,7 +1,7 @@
-// Where a page's comment threads sit in its text: what
-// the panel beside the page and the editor's highlights share. Small, since the
-// page loads it; the highlights themselves are commentMarks.ts, which loads with
-// the editor, and the panel is PageComments.svelte.
+// Where a note's comment threads sit in its text: what
+// the panel beside the note and the editor's highlights share. Small, since the
+// note loads it; the highlights themselves are commentMarks.ts, which loads with
+// the editor, and the panel is NoteComments.svelte.
 
 /** A thread to draw in the text, from its row. */
 export interface Pin {
@@ -28,7 +28,7 @@ export class CommentPins {
 	/** The thread picked, in the panel and the text alike. */
 	active = $state<string | null>(null);
 	draft = $state.raw<Draft | null>(null);
-	/** A thread being begun on the page as a whole, with no words picked. */
+	/** A thread being begun on the note as a whole, with no words picked. */
 	whole = $state(false);
 	/** The threads found in the text, in the order they come. */
 	order = $state.raw<string[]>([]);
@@ -50,7 +50,7 @@ export class CommentPins {
 		this.onshow = onshow;
 	}
 
-	/** Begins a thread on the page as a whole. */
+	/** Begins a thread on the note as a whole. */
 	beginWhole() {
 		this.draft = null;
 		this.whole = true;
@@ -59,14 +59,14 @@ export class CommentPins {
 	}
 
 	/**
-	 * Begins a thread: on the words selected in the page, or with none selected,
-	 * on the page as a whole.
+	 * Begins a thread: on the words selected in the note, or with none selected,
+	 * on the note as a whole.
 	 */
 	comment() {
 		if (!this.begin?.()) this.beginWhole();
 	}
 
-	/** Forgets what belongs to the page shown, for another. */
+	/** Forgets what belongs to the note shown, for another. */
 	reset() {
 		this.active = null;
 		this.draft = null;

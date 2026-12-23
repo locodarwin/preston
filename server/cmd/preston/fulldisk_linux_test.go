@@ -47,7 +47,7 @@ func TestAFullDiskLosesNothing(t *testing.T) {
 			}
 			// From another address, which the session would note.
 			away := &http.Client{Jar: k.client.Jar, Transport: &http.Transport{DialContext: (&net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IPv4(127, 0, 0, byte(2+round))}}).DialContext}}
-			if resp, raw, err := k.call(away, "GET", "/libraries", "", nil, nil); err != nil || resp.StatusCode != http.StatusOK {
+			if resp, raw, err := k.call(away, "GET", "/notebooks", "", nil, nil); err != nil || resp.StatusCode != http.StatusOK {
 				t.Errorf("reading with a full disk: %v %s", err, raw)
 			}
 			away.CloseIdleConnections()

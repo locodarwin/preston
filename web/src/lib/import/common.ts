@@ -12,7 +12,7 @@ export interface ImportOptions {
 	onProgress?: (fraction: number) => void;
 }
 
-/** The longest title a page takes (syncer/entities.go). */
+/** The longest title a note takes (syncer/entities.go). */
 export const MAX_TITLE = 200;
 /** The largest file the server takes (httpapi.MaxUpload). */
 export const MAX_FILE = 25 * 1024 * 1024;

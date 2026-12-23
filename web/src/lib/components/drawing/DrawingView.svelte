@@ -1,8 +1,8 @@
 <script lang="ts">
-	// A drawing in a wiki page, drawn from the page's rows in the theme's
-	// colors, at a share of the page's width, with its name under it. Its
+	// A drawing in a note, drawn from the note's rows in the theme's
+	// colors, at a share of the note's width, with its name under it. Its
 	// buttons open the editor full screen: to change it, or only to look.
-	// Where the rows are not on this device, the picture saved with the page
+	// Where the rows are not on this device, the picture saved with the note
 	// shows instead. Loaded with the editor (nodeviews.svelte.ts).
 	import Maximize2 from '@lucide/svelte/icons/maximize-2';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -15,12 +15,12 @@
 
 	interface Props {
 		ws: string;
-		pageId: string;
+		noteId: string;
 		id: string;
 		name: string;
 		src: string;
 		size: number | null;
-		/** Whether the page can be changed here. */
+		/** Whether the note can be changed here. */
 		editable: boolean;
 		/** Called when the editor closes, with whether anything changed. */
 		onclosed: (changed: boolean) => void;
@@ -30,7 +30,7 @@
 
 	let {
 		ws,
-		pageId,
+		noteId,
 		id,
 		name,
 		src,
@@ -46,9 +46,9 @@
 		if (host) font = getComputedStyle(host).fontFamily || 'sans-serif';
 	});
 	const replica = $derived(engine.replica(ws));
-	const known = $derived(!!replica?.get('page_drawing', id));
+	const known = $derived(!!replica?.get('note_drawing', id));
 	const shapes = $derived.by((): Shape[] => {
-		return replica ? shapesOf(ws, pageId, id) : [];
+		return replica ? shapesOf(ws, noteId, id) : [];
 	});
 	const paint = $derived(livePaint(ws, font));
 	const byId = $derived(new Map(shapes.map((s) => [s.id, s])));
@@ -127,7 +127,7 @@
 {#if open && Editor}
 	<Editor
 		{ws}
-		{pageId}
+		{noteId}
 		{id}
 		{readonly}
 		onclose={(changed: boolean) => {

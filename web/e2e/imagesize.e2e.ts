@@ -3,7 +3,7 @@ import { axe } from './axe';
 import {
 	apiCall,
 	newPerson,
-	openPage,
+	openNote,
 	pageAt,
 	pngBuffer,
 	SIGNED_OUT,
@@ -18,7 +18,7 @@ async function person(browser: Browser, name: string) {
 	return newPerson(() => browser.newContext(SIGNED_OUT), name);
 }
 
-/** Uploads a picture to a page's files, and gives its address in the text. */
+/** Uploads a picture to a note's files, and gives its address in the text. */
 async function upload(page: Page, ws: string, to: string, name: string) {
 	const id = await page.evaluate(
 		async ({ to, name, data }) => {
@@ -28,22 +28,22 @@ async function upload(page: Page, ws: string, to: string, name: string) {
 			const res = await fetch(`/api/v1${to}/attachments`, { method: 'POST', body: form });
 			return (await res.json()).id as string;
 		},
-		{ to: `/libraries/${ws}/${to}`, name, data: pngBuffer(80, 50).toString('base64') }
+		{ to: `/notebooks/${ws}/${to}`, name, data: pngBuffer(80, 50).toString('base64') }
 	);
-	return `/api/v1/libraries/${ws}/attachments/${id}/file`;
+	return `/api/v1/notebooks/${ws}/attachments/${id}/file`;
 }
 
 async function seed(page: Page) {
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Sizes ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Sizes ${Date.now()}` }))
 		.body.id;
 	const make = async (entity: string, body: unknown) =>
-		(await apiCall(page, 'POST', `/libraries/${ws}/${entity}`, body)).body.id as string;
-	const project = await make('projects', { type: 'novel', name: 'Garden' });
-	return { ws, project };
+		(await apiCall(page, 'POST', `/notebooks/${ws}/${entity}`, body)).body.id as string;
+	const subnotebook = await make('subnotebooks', { type: 'novel', name: 'Garden' });
+	return { ws, subnotebook };
 }
 
-const pageBody = (page: Page) => page.getByLabel('Page', { exact: true });
+const noteBody = (page: Page) => page.getByLabel('Note', { exact: true });
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Formatting' });
 const handle = (where: Locator, at: string) => where.locator(`.doc-image-handle[data-at="${at}"]`);
 
@@ -92,11 +92,11 @@ test('an image is dragged to any size, snaps, undoes in one step, and reaches an
 	isMobile
 }) => {
 	const { page, context } = await person(browser, 'Hazel');
-	const { ws, project } = await seed(page);
-	const main = await openPage(page, ws, { project_id: project });
+	const { ws, subnotebook } = await seed(page);
+	const main = await openNote(page, ws, { subnotebook_id: subnotebook });
 	const at = pageAt(ws, main);
 	const src = await upload(page, ws, `pages/${main}`, 'beds.png');
-	await apiCall(page, 'PATCH', `/libraries/${ws}/pages/${main}`, {
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${main}`, {
 		body: `The beds:\n\n![beds](${src})`
 	});
 	// Each write of the page, counted from here.
@@ -105,9 +105,9 @@ test('an image is dragged to any size, snaps, undoes in one step, and reaches an
 		if (r.url().includes('/sync/push')) pushes++;
 	});
 	await page.goto(at);
-	const img = pageBody(page).getByRole('img', { name: 'beds' });
+	const img = noteBody(page).getByRole('img', { name: 'beds' });
 	await expect(img).toBeVisible();
-	const figure = pageBody(page).locator('.doc-image');
+	const figure = noteBody(page).locator('.doc-image');
 	await img.click();
 	await expect(handle(figure, 'edge')).toBeVisible();
 	if (isMobile) {
@@ -133,13 +133,13 @@ test('an image is dragged to any size, snaps, undoes in one step, and reaches an
 	await drag(page, figure, 'edge', toHalf);
 	await expect(figure).toHaveAttribute('data-size', '50');
 	await expect
-		.poll(async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages/${main}`)).body.body)
+		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${main}`)).body.body)
 		.toContain(`![beds](${src})<!-- preston:image 50 -->`);
 
 	// Another tab of the same person sees it.
 	const other = await context.newPage();
 	await other.goto(at);
-	await expect(pageBody(other).locator('.doc-image')).toHaveAttribute('data-size', '50');
+	await expect(noteBody(other).locator('.doc-image')).toHaveAttribute('data-size', '50');
 
 	// One drag is one step to undo, and one write.
 	await page.waitForTimeout(700);
@@ -148,11 +148,11 @@ test('an image is dragged to any size, snaps, undoes in one step, and reaches an
 	await drag(page, figure, 'se', column * 0.14);
 	const dragged = await sizeOf(figure);
 	expect(Math.abs(dragged - 64)).toBeLessThanOrEqual(1);
-	await expect(pageBody(other).locator('.doc-image')).toHaveAttribute('data-size', String(dragged));
+	await expect(noteBody(other).locator('.doc-image')).toHaveAttribute('data-size', String(dragged));
 	expect(pushes - sent).toBe(1);
 	await page.keyboard.press('ControlOrMeta+z');
 	await expect(figure).toHaveAttribute('data-size', '50');
-	await expect(pageBody(other).locator('.doc-image')).toHaveAttribute('data-size', '50');
+	await expect(noteBody(other).locator('.doc-image')).toHaveAttribute('data-size', '50');
 	await other.close();
 });
 
@@ -160,16 +160,16 @@ test('a page: a corner drags, the Size field takes any size, and the keys step i
 	browser
 }) => {
 	const { page } = await person(browser, 'Rowan');
-	const { ws, project } = await seed(page);
-	const main = await openPage(page, ws, { project_id: project });
+	const { ws, subnotebook } = await seed(page);
+	const main = await openNote(page, ws, { subnotebook_id: subnotebook });
 	const src = await upload(page, ws, `pages/${main}`, 'plot.png');
-	await apiCall(page, 'PATCH', `/libraries/${ws}/pages/${main}`, {
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${main}`, {
 		body: `The plot:\n\n![plot](${src})<!-- preston:image 40 right -->`
 	});
-	const figure = pageBody(page).locator('.doc-image');
+	const figure = noteBody(page).locator('.doc-image');
 	await expect(figure).toHaveAttribute('data-size', '40');
 	await expect(figure).toHaveAttribute('data-side', 'right');
-	const img = pageBody(page).getByRole('img', { name: 'plot' });
+	const img = noteBody(page).getByRole('img', { name: 'plot' });
 	await img.click();
 	// On the right, the edge's handle is on its left, and grows it leftward.
 	const edge = (await handle(figure, 'edge').boundingBox())!;
@@ -192,7 +192,7 @@ test('a page: a corner drags, the Size field takes any size, and the keys step i
 	await expect(figure).toHaveAttribute('data-size', '37');
 	await expect
 		.poll(
-			async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages/${main}`)).body.body as string
+			async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${main}`)).body.body as string
 		)
 		.toContain(`![plot](${src})<!-- preston:image 37 right -->`);
 
@@ -206,21 +206,21 @@ test('a page: a corner drags, the Size field takes any size, and the keys step i
 	await expect(figure).toHaveAttribute('data-size', '42');
 	await expect
 		.poll(
-			async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages/${main}`)).body.body as string
+			async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${main}`)).body.body as string
 		)
 		.toContain(`<!-- preston:image 42 right -->`);
 });
 
-test("a page's comments: images are resized in the box and shown at that size", async ({
+test("a note's comments: images are resized in the box and shown at that size", async ({
 	browser
 }) => {
 	const { page } = await person(browser, 'Alder');
-	const { ws, project } = await seed(page);
-	const main = await openPage(page, ws, { project_id: project });
-	const pageSrc = await upload(page, ws, `pages/${main}`, 'reeds.png');
-	await startThread(page, ws, main, `![reeds](${pageSrc})`);
+	const { ws, subnotebook } = await seed(page);
+	const main = await openNote(page, ws, { subnotebook_id: subnotebook });
+	const noteSrc = await upload(page, ws, `pages/${main}`, 'reeds.png');
+	await startThread(page, ws, main, `![reeds](${noteSrc})`);
 	await page.getByRole('button', { name: /^Comments on this page/ }).click();
-	const article = page.getByRole('article', { name: 'Comments on the page' });
+	const article = page.getByRole('article', { name: 'Comments on the note' });
 	await expect(article.getByRole('img', { name: 'reeds' })).toBeVisible();
 	await article.getByRole('button', { name: 'Edit' }).click();
 	const edit = article.getByLabel('Edit comment');
@@ -237,7 +237,7 @@ test("a page's comments: images are resized in the box and shown at that size", 
 	);
 	await expect
 		.poll(
-			async () => (await apiCall(page, 'GET', `/libraries/${ws}/page-comments`)).body.items[0]?.body
+			async () => (await apiCall(page, 'GET', `/notebooks/${ws}/note-comments`)).body.items[0]?.body
 		)
-		.toBe(`![reeds](${pageSrc})<!-- preston:image 50 -->`);
+		.toBe(`![reeds](${noteSrc})<!-- preston:image 50 -->`);
 });

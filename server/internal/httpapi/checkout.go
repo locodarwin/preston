@@ -17,12 +17,12 @@ import (
 
 // CheckOutFile checks a file out in the caller's name. A file they have
 // checked out already stays as it is.
-func (h *handlers) CheckOutFile(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, fileID api.FileId) {
+func (h *handlers) CheckOutFile(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, fileID api.FileId) {
 	a := h.apiUser(w, r, true)
 	if a == nil {
 		return
 	}
-	rec, err := h.liveFile(r.Context(), a.User.ID, libraryID, fileID)
+	rec, err := h.liveFile(r.Context(), a.User.ID, notebookID, fileID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -30,17 +30,17 @@ func (h *handlers) CheckOutFile(w http.ResponseWriter, r *http.Request, libraryI
 	if holder, _ := rec.Fields["checked_out_by"].(string); holder != a.User.ID {
 		// The server sets checked_out_at, and refuses a check-out someone
 		// else holds, naming them.
-		if rec, err = h.setHolder(r.Context(), a.User.ID, libraryID, fileID, &a.User.ID); err != nil {
+		if rec, err = h.setHolder(r.Context(), a.User.ID, notebookID, fileID, &a.User.ID); err != nil {
 			h.fail(w, r, err)
 			return
 		}
 	}
-	h.writeHeld(w, r, a.User.ID, libraryID, rec)
+	h.writeHeld(w, r, a.User.ID, notebookID, rec)
 }
 
 // CheckInFile ends the caller's check-out of a file, or with release
 // someone else's. A file nobody has checked out stays as it is.
-func (h *handlers) CheckInFile(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, fileID api.FileId) {
+func (h *handlers) CheckInFile(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, fileID api.FileId) {
 	a := h.apiUser(w, r, true)
 	if a == nil {
 		return
@@ -52,7 +52,7 @@ func (h *handlers) CheckInFile(w http.ResponseWriter, r *http.Request, libraryID
 		writeError(w, http.StatusBadRequest, "invalid", "The request body is not valid JSON for this endpoint.")
 		return
 	}
-	rec, err := h.liveFile(r.Context(), a.User.ID, libraryID, fileID)
+	rec, err := h.liveFile(r.Context(), a.User.ID, notebookID, fileID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -62,7 +62,7 @@ func (h *handlers) CheckInFile(w http.ResponseWriter, r *http.Request, libraryID
 		// An owner or admin could end it with the same write, so they say
 		// they mean to.
 		who := "Someone else"
-		if people, err := h.acc.People(r.Context(), a.User.ID, libraryID); err == nil {
+		if people, err := h.acc.People(r.Context(), a.User.ID, notebookID); err == nil {
 			for _, p := range people {
 				if p.ID == holder {
 					who = p.Name
@@ -74,17 +74,17 @@ func (h *handlers) CheckInFile(w http.ResponseWriter, r *http.Request, libraryID
 		return
 	}
 	if holder != "" {
-		if rec, err = h.setHolder(r.Context(), a.User.ID, libraryID, fileID, nil); err != nil {
+		if rec, err = h.setHolder(r.Context(), a.User.ID, notebookID, fileID, nil); err != nil {
 			h.fail(w, r, err)
 			return
 		}
 	}
-	h.writeHeld(w, r, a.User.ID, libraryID, rec)
+	h.writeHeld(w, r, a.User.ID, notebookID, rec)
 }
 
 // liveFile is a file the caller can see, which must not be in the trash.
-func (h *handlers) liveFile(ctx context.Context, userID, libraryID, fileID string) (*syncer.Record, error) {
-	rec, err := h.sync.Get(ctx, userID, libraryID, "file", fileID)
+func (h *handlers) liveFile(ctx context.Context, userID, notebookID, fileID string) (*syncer.Record, error) {
+	rec, err := h.sync.Get(ctx, userID, notebookID, "file", fileID)
 	if err != nil {
 		return nil, err
 	}
@@ -95,12 +95,12 @@ func (h *handlers) liveFile(ctx context.Context, userID, libraryID, fileID strin
 }
 
 // setHolder writes who has a file checked out, nil for nobody.
-func (h *handlers) setHolder(ctx context.Context, userID, libraryID, fileID string, holder *string) (*syncer.Record, error) {
+func (h *handlers) setHolder(ctx context.Context, userID, notebookID, fileID string, holder *string) (*syncer.Record, error) {
 	raw, err := json.Marshal(holder)
 	if err != nil {
 		return nil, err
 	}
-	rec, _, err := h.sync.Write(ctx, userID, libraryID, syncer.Write{
+	rec, _, err := h.sync.Write(ctx, userID, notebookID, syncer.Write{
 		Entity: "file", ID: fileID, Mode: syncer.Update, Fields: map[string]json.RawMessage{"checked_out_by": raw},
 	})
 	return rec, err
@@ -108,12 +108,12 @@ func (h *handlers) setHolder(ctx context.Context, userID, libraryID, fileID stri
 
 // writeHeld answers with a file and the version it shows, its newest one
 // not deleted.
-func (h *handlers) writeHeld(w http.ResponseWriter, r *http.Request, userID, libraryID string, file *syncer.Record) {
+func (h *handlers) writeHeld(w http.ResponseWriter, r *http.Request, userID, notebookID string, file *syncer.Record) {
 	out := map[string]any{"file": rowJSON(file)}
 	newest := int64(0)
 	q := syncer.Query{Filters: map[string]string{"file_id": file.ID}, Limit: syncer.MaxLimit}
 	for {
-		page, err := h.sync.List(r.Context(), userID, libraryID, "file_version", q)
+		page, err := h.sync.List(r.Context(), userID, notebookID, "file_version", q)
 		if err != nil {
 			h.fail(w, r, err)
 			return

@@ -67,9 +67,9 @@ func (h countingHandler) Handle(ctx context.Context, r slog.Record) error {
 
 func (h countingHandler) Enabled(context.Context, slog.Level) bool { return true }
 
-// bigPage is a page whose document is grown by rows of about 88,000 parts
+// bigNote is a note whose document is grown by rows of about 88,000 parts
 // each, from a client of their own, each building on the ones before.
-type bigPage struct {
+type bigNote struct {
 	w       *world
 	now     func() time.Time
 	id      string
@@ -78,19 +78,19 @@ type bigPage struct {
 	next    int
 }
 
-func newBigPage(t *testing.T, w *world) *bigPage {
-	project := w.project("House")
-	p := &bigPage{w: w, id: topPage(project), now: time.Now}
-	wantStatus(t, w.push("owner", op("page", p.id, hlcAt(p.now(), "a"), newPage(project, nil, "")))[0], "applied")
+func newBigNote(t *testing.T, w *world) *bigNote {
+	subnotebook := w.subnotebook("House")
+	p := &bigNote{w: w, id: topNote(subnotebook), now: time.Now}
+	wantStatus(t, w.push("owner", op("note", p.id, hlcAt(p.now(), "a"), newNote(subnotebook, nil, "")))[0], "applied")
 	return p
 }
 
 // grow makes the next row, adding paragraphs, and pushes it.
-func (p *bigPage) grow(t *testing.T) (syncer.Result, int) {
+func (p *bigNote) grow(t *testing.T) (syncer.Result, int) {
 	t.Helper()
 	md := p.md + paragraphs(p.next, 22)
 	u := edit(t, uint64(100+p.next), md, p.updates...)
-	res := p.w.push("member", op("page_update", uuid.NewString(), hlcAt(p.now(), "b"), pageRow(p.id, u)))[0]
+	res := p.w.push("member", op("note_update", uuid.NewString(), hlcAt(p.now(), "b"), noteRow(p.id, u)))[0]
 	if res.Status == "applied" {
 		p.md, p.updates = md, append(p.updates, u)
 	}
@@ -98,11 +98,11 @@ func (p *bigPage) grow(t *testing.T) (syncer.Result, int) {
 	return res, ydoc.Parts(u, 1<<30)
 }
 
-// write pushes an edit making the page md.
-func (p *bigPage) write(t *testing.T, md string) syncer.Result {
+// write pushes an edit making the note md.
+func (p *bigNote) write(t *testing.T, md string) syncer.Result {
 	t.Helper()
 	u := edit(t, uint64(900_000+len(p.updates)), md, p.updates...)
-	res := p.w.push("member", op("page_update", uuid.NewString(), hlcAt(p.now(), "b"), pageRow(p.id, u)))[0]
+	res := p.w.push("member", op("note_update", uuid.NewString(), hlcAt(p.now(), "b"), noteRow(p.id, u)))[0]
 	if res.Status == "applied" {
 		p.md, p.updates = md, append(p.updates, u)
 	}
@@ -121,7 +121,7 @@ func TestADocumentIsBoundedAsAWhole(t *testing.T) {
 		var later time.Duration
 		now := func() time.Time { return time.Now().Add(later) }
 		w.svc.SetNow(now)
-		p := newBigPage(t, w)
+		p := newBigNote(t, w)
 		p.now = now
 		held := 0
 		for {
@@ -144,29 +144,29 @@ func TestADocumentIsBoundedAsAWhole(t *testing.T) {
 		}
 		// What it holds is more than one row may, so it cannot be merged:
 		// the refusal says no more than that.
-		if n := w.count("page_updates", "page_id = ? AND deleted_at IS NULL", p.id); n != len(p.updates) {
+		if n := w.count("note_updates", "note_id = ? AND deleted_at IS NULL", p.id); n != len(p.updates) {
 			t.Fatalf("%d rows, want %d", n, len(p.updates))
 		}
 		// A write of the body through REST that adds as much is refused
 		// the same way, on the field it named.
 		more := p.md + paragraphs(p.next, 22)
-		_, _, err := w.write("member", syncer.Write{Entity: "page", ID: p.id, Mode: syncer.Update, Fields: fields(map[string]any{"body": more})})
+		_, _, err := w.write("member", syncer.Write{Entity: "note", ID: p.id, Mode: syncer.Update, Fields: fields(map[string]any{"body": more})})
 		var full *apperr.Error
 		if !errors.As(err, &full) || full.Code != syncer.FullCode || full.Field != "body" {
 			t.Fatalf("a write of the body: %v", err)
 		}
 		// Cutting it short is a small row, and fits.
 		wantStatus(t, p.write(t, "Short now."), "applied")
-		if body := w.rowFields("page", p.id)["body"]; body != "Short now." {
+		if body := w.rowFields("note", p.id)["body"]; body != "Short now." {
 			t.Fatalf("body = %.40q", body)
 		}
 		// The server tries merging again once compactRetry has passed.
 		later = 16 * time.Minute
 		wantStatus(t, p.write(t, "Short now, and merged."), "applied")
-		if n := w.count("page_updates", "page_id = ? AND deleted_at IS NULL", p.id); n != 1 {
+		if n := w.count("note_updates", "note_id = ? AND deleted_at IS NULL", p.id); n != 1 {
 			t.Fatalf("%d rows after merging", n)
 		}
-		if body := w.rowFields("page", p.id)["body"]; body != "Short now, and merged." {
+		if body := w.rowFields("note", p.id)["body"]; body != "Short now, and merged." {
 			t.Fatalf("body = %.40q", body)
 		}
 	})
@@ -177,7 +177,7 @@ func TestADocumentIsBoundedAsAWhole(t *testing.T) {
 func TestADocumentPastItsBoundIsMergedToTakeEditsAgain(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		p := newBigPage(t, w)
+		p := newBigNote(t, w)
 		// Rows written straight to the database: four of about 88,000
 		// parts, and one taking almost all of it out again.
 		md := ""
@@ -189,7 +189,7 @@ func TestADocumentPastItsBoundIsMergedToTakeEditsAgain(t *testing.T) {
 		updates = append(updates, edit(t, 300, "Kept.", updates...))
 		ctx := context.Background()
 		for _, u := range updates {
-			_, err := d.ExecContext(ctx, rebind(d, `INSERT INTO page_updates (id, library_id, page_id, data, deleted_at, clocks, created_at, updated_at)
+			_, err := d.ExecContext(ctx, rebind(d, `INSERT INTO note_updates (id, notebook_id, note_id, data, deleted_at, clocks, created_at, updated_at)
 				VALUES (?, ?, ?, ?, NULL, '{}', ?, ?)`), uuid.NewString(), w.ws, p.id, encode(u), time.Now(), time.Now())
 			must(t, err)
 		}
@@ -199,11 +199,11 @@ func TestADocumentPastItsBoundIsMergedToTakeEditsAgain(t *testing.T) {
 		if res.Code != syncer.FullCode || !strings.Contains(res.Message, "compacted") {
 			t.Fatalf("refused with %q: %s", res.Code, res.Message)
 		}
-		if n := w.count("page_updates", "page_id = ? AND deleted_at IS NULL", p.id); n != 1 {
+		if n := w.count("note_updates", "note_id = ? AND deleted_at IS NULL", p.id); n != 1 {
 			t.Fatalf("%d rows after the refusal", n)
 		}
 		wantStatus(t, p.write(t, "Kept, and more."), "applied")
-		if body := w.rowFields("page", p.id)["body"]; body != "Kept, and more." {
+		if body := w.rowFields("note", p.id)["body"]; body != "Kept, and more." {
 			t.Fatalf("body = %.40q", body)
 		}
 	})
@@ -217,26 +217,26 @@ func TestRowsPushedAtOnceTakeTurnsAtTheBound(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
 		note := uuid.NewString()
-		project := w.project("Garden")
-		wantStatus(t, w.push("owner", op("page", note, hlcAt(time.Now(), "a"), newPage(project, nil, "Beds")))[0], "applied")
+		subnotebook := w.subnotebook("Garden")
+		wantStatus(t, w.push("owner", op("note", note, hlcAt(time.Now(), "a"), newNote(subnotebook, nil, "Beds")))[0], "applied")
 		// A page of three rows of about 88,000 parts.
-		t.Run("page", func(t *testing.T) {
+		t.Run("note", func(t *testing.T) {
 			md := ""
 			var updates [][]byte
 			for i := range 3 {
 				md += paragraphs(i*22, 22)
 				updates = append(updates, edit(t, uint64(200+i), md, updates...))
 			}
-			takeTurns(t, w, d, "page_update", "page_updates", "page_id", newBigPage(t, w).id, pageRow, updates)
+			takeTurns(t, w, d, "note_update", "note_updates", "note_id", newBigNote(t, w).id, noteRow, updates)
 		})
-		// A page, of rows of deletions of what never came, which show
+		// A note, of rows of deletions of what never came, which show
 		// nothing and merge into no row.
-		t.Run("page", func(t *testing.T) {
+		t.Run("note", func(t *testing.T) {
 			var updates [][]byte
 			for i := range 3 {
 				updates = append(updates, deletions(999, 2*88_000*i, 88_000))
 			}
-			takeTurns(t, w, d, "page_update", "page_updates", "page_id", note, pageRow, updates)
+			takeTurns(t, w, d, "note_update", "note_updates", "note_id", note, noteRow, updates)
 		})
 	})
 }
@@ -248,7 +248,7 @@ func takeTurns(t *testing.T, w *world, d *db.DB, entity, table, parentField, par
 	ctx := context.Background()
 	for _, u := range updates {
 		held += ydoc.Parts(u, 1<<30)
-		_, err := d.ExecContext(ctx, rebind(d, `INSERT INTO `+table+` (id, library_id, `+parentField+`, data, deleted_at, clocks, created_at, updated_at)
+		_, err := d.ExecContext(ctx, rebind(d, `INSERT INTO `+table+` (id, notebook_id, `+parentField+`, data, deleted_at, clocks, created_at, updated_at)
 			VALUES (?, ?, ?, ?, NULL, '{}', ?, ?)`), uuid.NewString(), w.ws, parent, encode(u), time.Now(), time.Now())
 		must(t, err)
 	}
@@ -307,7 +307,7 @@ func TestAMergeThatCannotBeMadeLeavesTheEditAlone(t *testing.T) {
 		w := newWorld(t, d)
 		var warnings atomic.Int32
 		w.svc = syncer.New(w.st, slog.New(countingHandler{warnings: &warnings}), nil)
-		p := newBigPage(t, w)
+		p := newBigNote(t, w)
 		for range 2 {
 			if res, _ := p.grow(t); res.Status != "applied" {
 				t.Fatalf("a large row: %s (%s)", res.Status, res.Message)
@@ -318,7 +318,7 @@ func TestAMergeThatCannotBeMadeLeavesTheEditAlone(t *testing.T) {
 		for i := range 64 {
 			// One letter of the first row's taken out.
 			u := deletions(100, 1000+2*i, 1)
-			wantStatus(t, w.push("member", op("page_update", uuid.NewString(), hlcAt(time.Now(), "b"), pageRow(p.id, u)))[0], "applied")
+			wantStatus(t, w.push("member", op("note_update", uuid.NewString(), hlcAt(time.Now(), "b"), noteRow(p.id, u)))[0], "applied")
 		}
 		if n := warnings.Load(); n != 1 {
 			t.Fatalf("%d merges failed, want one and then none tried", n)
@@ -334,22 +334,22 @@ func TestARowNamingWhatTheDocumentLacksIsRefused(t *testing.T) {
 		w := newWorld(t, d)
 		now := time.Now()
 		note := uuid.NewString()
-		project := w.project("Garden")
-		wantStatus(t, w.push("owner", op("page", note, hlcAt(now, "a"), newPage(project, nil, "Beds")))[0], "applied")
+		subnotebook := w.subnotebook("Garden")
+		wantStatus(t, w.push("owner", op("note", note, hlcAt(now, "a"), newNote(subnotebook, nil, "Beds")))[0], "applied")
 		first := edit(t, 11, "Buy cedar boards.")
-		wantStatus(t, w.push("owner", op("page_update", uuid.NewString(), hlcAt(now, "a"), pageRow(note, first)))[0], "applied")
-		res := w.push("member", op("page_update", uuid.NewString(), hlcAt(now, "b"), pageRow(note, deletions(999, 1, 1000))))[0]
+		wantStatus(t, w.push("owner", op("note_update", uuid.NewString(), hlcAt(now, "a"), noteRow(note, first)))[0], "applied")
+		res := w.push("member", op("note_update", uuid.NewString(), hlcAt(now, "b"), noteRow(note, deletions(999, 1, 1000))))[0]
 		wantStatus(t, res, "rejected")
 		// Named, so the device builds its copy again from the rows.
 		if res.Code != syncer.RefusedCode {
 			t.Fatalf("code %q", res.Code)
 		}
-		if n := w.count("page_updates", "page_id = ?", note); n != 1 {
+		if n := w.count("note_updates", "note_id = ?", note); n != 1 {
 			t.Fatalf("%d rows", n)
 		}
 		// Deleting what it holds is an edit like any other.
-		wantStatus(t, w.push("member", op("page_update", uuid.NewString(), hlcAt(now, "b"), pageRow(note, edit(t, 12, "Buy boards.", first))))[0], "applied")
-		if got := w.rowFields("page", note)["body"]; got != "Buy boards." {
+		wantStatus(t, w.push("member", op("note_update", uuid.NewString(), hlcAt(now, "b"), noteRow(note, edit(t, 12, "Buy boards.", first))))[0], "applied")
+		if got := w.rowFields("note", note)["body"]; got != "Buy boards." {
 			t.Fatalf("body = %q", got)
 		}
 	})
@@ -362,25 +362,25 @@ func TestARowWithALinkToANumberIsRefused(t *testing.T) {
 		w := newWorld(t, d)
 		now := time.Now()
 		note := uuid.NewString()
-		project := w.project("Garden")
-		wantStatus(t, w.push("owner", op("page", note, hlcAt(now, "a"), newPage(project, nil, "Beds")))[0], "applied")
+		subnotebook := w.subnotebook("Garden")
+		wantStatus(t, w.push("owner", op("note", note, hlcAt(now, "a"), newNote(subnotebook, nil, "Beds")))[0], "applied")
 		doc := &ydoc.Node{Type: "doc", Content: []*ydoc.Node{{Type: "paragraph", Content: []*ydoc.Node{
 			{Type: "text", Text: "here", Marks: []ydoc.Mark{{Type: "link", Attrs: map[string]any{"href": 123}}}},
 		}}}}
 		u, err := ydoc.Replace(nil, doc, 11)
 		must(t, err)
-		res := w.push("member", op("page_update", uuid.NewString(), hlcAt(now, "b"), pageRow(note, u)))[0]
+		res := w.push("member", op("note_update", uuid.NewString(), hlcAt(now, "b"), noteRow(note, u)))[0]
 		wantStatus(t, res, "rejected")
 		if !strings.Contains(res.Message, "link") || res.Code != syncer.RefusedCode {
 			t.Fatalf("message %q, code %q", res.Message, res.Code)
 		}
 		// So is a row the server can't read at all, but not a refusal
 		// of another field.
-		res = w.push("member", op("page_update", uuid.NewString(), hlcAt(now, "b"), map[string]any{"page_id": note, "data": "////", "deleted_at": nil}))[0]
+		res = w.push("member", op("note_update", uuid.NewString(), hlcAt(now, "b"), map[string]any{"note_id": note, "data": "////", "deleted_at": nil}))[0]
 		if res.Status != "rejected" || res.Code != syncer.RefusedCode {
 			t.Fatalf("unreadable: %s, code %q", res.Status, res.Code)
 		}
-		res = w.push("member", op("page", note, hlcAt(now, "c"), map[string]any{"title": "a\nb"}))[0]
+		res = w.push("member", op("note", note, hlcAt(now, "c"), map[string]any{"title": "a\nb"}))[0]
 		if res.Status != "rejected" || res.Code != "" {
 			t.Fatalf("a title of two lines: %s, code %q", res.Status, res.Code)
 		}
@@ -394,24 +394,24 @@ func TestARowWithALinkToANumberIsRefused(t *testing.T) {
 func TestTypingPastABodysLengthIsOfferedBack(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		p := w.project("House")
-		linked, s := w.page(p, "Home").ID, w.page(p, "One").ID
-		link := fmt.Sprintf("[Home](/projects/%s?page=%s)\n\n", p, linked)
+		p := w.subnotebook("House")
+		linked, s := w.note(p, "Home").ID, w.note(p, "One").ID
+		link := fmt.Sprintf("[Home](/subnotebooks/%s?note=%s)\n\n", p, linked)
 		full := link + strings.Repeat("a", 999_990-len(link))
 		base := edit(t, 11, full)
-		wantStatus(t, w.push("owner", op("page_update", uuid.NewString(), later(1), pageRow(s, base)))[0], "applied")
-		res := w.push("owner", op("page_update", uuid.NewString(), later(2), pageRow(s, edit(t, 11, full+"\n\nThe next paragraph.", base))))[0]
+		wantStatus(t, w.push("owner", op("note_update", uuid.NewString(), later(1), noteRow(s, base)))[0], "applied")
+		res := w.push("owner", op("note_update", uuid.NewString(), later(2), noteRow(s, edit(t, 11, full+"\n\nThe next paragraph.", base))))[0]
 		wantRefused(t, "typing past the length", res, "too large")
 		if res.Code != syncer.FullCode {
 			t.Errorf("typing past the length has the code %q, want %q", res.Code, syncer.FullCode)
 		}
-		wantStatus(t, w.push("owner", op("page", linked, later(3), map[string]any{"title": "Home, sweet home"}))[0], "applied")
-		if got := w.rowFields("page", s)["body"]; got != full {
+		wantStatus(t, w.push("owner", op("note", linked, later(3), map[string]any{"title": "Home, sweet home"}))[0], "applied")
+		if got := w.rowFields("note", s)["body"]; got != full {
 			t.Errorf("the body is now %d characters", len(got.(string)))
 		}
 		short := edit(t, 12, link+"Cut down.", base)
-		wantStatus(t, w.push("owner", op("page_update", uuid.NewString(), later(4), pageRow(s, short)))[0], "applied")
-		if got := w.rowFields("page", s)["body"]; got != link+"Cut down." {
+		wantStatus(t, w.push("owner", op("note_update", uuid.NewString(), later(4), noteRow(s, short)))[0], "applied")
+		if got := w.rowFields("note", s)["body"]; got != link+"Cut down." {
 			t.Errorf("after a cut the body is %.80q", got)
 		}
 	})

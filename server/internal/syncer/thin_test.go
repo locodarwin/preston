@@ -107,7 +107,7 @@ func TestAHistoryPastItsBoundsKeepsEveryDay(t *testing.T) {
 func TestWhatIsASharpCut(t *testing.T) {
 	var text, other, japanese strings.Builder
 	for i := range 300 {
-		fmt.Fprintf(&text, "Sentence %d of the page says something new. ", i)
+		fmt.Fprintf(&text, "Sentence %d of the note says something new. ", i)
 		fmt.Fprintf(&other, "%d other words altogether. ", 1000+i)
 		japanese.WriteRune(rune('一' + i))
 	}

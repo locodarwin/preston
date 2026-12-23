@@ -1,6 +1,6 @@
-// Spell check in a page's editor: the marks, the menu of a misspelled word and
+// Spell check in a note's editor: the marks, the menu of a misspelled word and
 // the keys that go to the next one. Loaded with the editor. One checker serves
-// every page, kept a while after the last one closes, since the next is often
+// every note, kept a while after the last one closes, since the next is often
 // opened at once and the dictionary takes a moment to load.
 import '../../spelling/spelling.css';
 import { Extension, type Editor } from '@tiptap/core';
@@ -8,7 +8,7 @@ import type { UndoManager } from 'yjs';
 import { announce } from '../../announce.svelte';
 import { contextMenu, type MenuItem, type MenuSpec } from '../../contextMenu.svelte';
 import { keymap } from '../../keys/keymap.svelte';
-import { mayEdit } from '../../projectRole';
+import { mayEdit } from '../../subnotebookRole';
 import { canOrganize } from '../../roles';
 import { session } from '../../session.svelte';
 import {
@@ -26,7 +26,7 @@ import { engine } from '../../sync/engine.svelte';
 import { setWord } from '../../sync/words';
 import { toasts } from '../../toasts.svelte';
 
-/** The language of a page whose project names none, and of one in Unfiled. */
+/** The language of a note whose subnotebook names none, and of one in Unfiled. */
 export const LANGUAGE = 'en-US';
 
 const IDLE = 60_000;
@@ -51,28 +51,28 @@ function borrow(): { spelling: Spelling; release: () => void } {
 	};
 }
 
-export class PageSpelling {
+export class NoteSpelling {
 	#ws: string;
-	#pageId: string;
+	#noteId: string;
 	#undo: UndoManager;
 	#held = borrow();
 
-	constructor(ws: string, pageId: string, undo: UndoManager) {
+	constructor(ws: string, noteId: string, undo: UndoManager) {
 		this.#ws = ws;
-		this.#pageId = pageId;
+		this.#noteId = noteId;
 		this.#undo = undo;
 	}
 
-	/** Checks in the language of the page's project, by the lists that count there. Called again as they change. */
+	/** Checks in the language of the note's subnotebook, by the lists that count there. Called again as they change. */
 	follow() {
 		const replica = engine.replica(this.#ws);
-		const page = replica?.page(this.#pageId);
-		if (!replica || !page) return;
-		const project = page.projectId ? replica.anyProject(page.projectId) : undefined;
+		const note = replica?.note(this.#noteId);
+		if (!replica || !note) return;
+		const subnotebook = note.subnotebookId ? replica.anySubnotebook(note.subnotebookId) : undefined;
 		this.#held.spelling.setLists(
-			listsFor(replica.words(), engine.user ?? session.user?.id ?? '', page.projectId)
+			listsFor(replica.words(), engine.user ?? session.user?.id ?? '', note.subnotebookId)
 		);
-		void this.#held.spelling.setLanguage(project?.language || LANGUAGE);
+		void this.#held.spelling.setLanguage(subnotebook?.language || LANGUAGE);
 	}
 
 	/** What the editor is made with. */
@@ -127,12 +127,12 @@ export class PageSpelling {
 	async #menu(editor: Editor, wrong: Misspelling): Promise<MenuSpec> {
 		const words = await suggestionsFor(editor.view, wrong);
 		const { word } = wrong;
-		const projectId = engine.replica(this.#ws)?.page(this.#pageId)?.projectId ?? null;
-		const library = session.libraries.find((l) => l.id === this.#ws);
+		const subnotebookId = engine.replica(this.#ws)?.note(this.#noteId)?.subnotebookId ?? null;
+		const notebook = session.notebooks.find((l) => l.id === this.#ws);
 		const add = (list: ListOf) => async () => {
-			await setWord(this.#ws, list, projectId, word, true);
+			await setWord(this.#ws, list, subnotebookId, word, true);
 			toasts.show(`"${word}" added`, {
-				onundo: () => void setWord(this.#ws, list, projectId, word, false)
+				onundo: () => void setWord(this.#ws, list, subnotebookId, word, false)
 			});
 		};
 		const items: MenuItem[] = words.slice(0, 6).map((w) => ({
@@ -155,14 +155,18 @@ export class PageSpelling {
 			},
 			{ id: 'add-mine', label: 'Add to my words', run: add('mine') }
 		);
-		if (projectId && mayEdit(this.#ws, projectId))
+		if (subnotebookId && mayEdit(this.#ws, subnotebookId))
 			items.push({
-				id: 'add-project',
+				id: 'add-subnotebook',
 				label: "Add to this subnotebook's words",
-				run: add('project')
+				run: add('subnotebook')
 			});
-		if (library && !library.isPersonal && canOrganize(library.role))
-			items.push({ id: 'add-library', label: "Add to the notebook's words", run: add('library') });
+		if (notebook && !notebook.isPersonal && canOrganize(notebook.role))
+			items.push({
+				id: 'add-notebook',
+				label: "Add to the notebook's words",
+				run: add('notebook')
+			});
 		return { name: word, kind: 'spelling', items };
 	}
 }

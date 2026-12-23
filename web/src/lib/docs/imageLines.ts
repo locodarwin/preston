@@ -2,7 +2,7 @@
 // dropped, fetched from an address or chosen in Insert an image. An image
 // goes in at its own size, at the left, and stays in its paragraph; what was
 // after it moves to a new paragraph under it, where the next words go. Pure
-// ProseMirror, so it can be tested without a page. Loaded with the editor.
+// ProseMirror, so it can be tested without a note. Loaded with the editor.
 import type { Node as PMNode, NodeType, Schema } from '@tiptap/pm/model';
 import { canSplit } from '@tiptap/pm/transform';
 import type { Transaction } from '@tiptap/pm/state';

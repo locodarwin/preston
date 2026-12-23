@@ -1,27 +1,27 @@
-// A page's Markdown view writes the whole page, so it must not write out what
+// A note's Markdown view writes the whole page, so it must not write out what
 // came in while it was open: a picture still uploading, which it waits for, and
 // what someone else, or this person elsewhere, wrote meanwhile.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, make, makeProject, OWNER, pageAt, pngBuffer } from './helpers';
+import { apiCall, make, makeSubnotebook, OWNER, pageAt, pngBuffer } from './helpers';
 
 test.use({ storageState: OWNER });
 
-const body = (page: Page) => page.getByLabel('Page', { exact: true });
-const markdown = (page: Page) => page.getByLabel('Page as Markdown');
+const body = (page: Page) => page.getByLabel('Note', { exact: true });
+const markdown = (page: Page) => page.getByLabel('Note as Markdown');
 const waiting = (page: Page) => page.getByText('Waiting for a picture to finish uploading.');
 
 async function seed(page: Page, kind: 'bible' | 'notes' = 'bible') {
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Uploads ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Uploads ${Date.now()}` }))
 		.body.id;
-	const project = (await makeProject(page, ws, { name: 'The book' })).id;
-	const space_id = await make(page, ws, 'spaces', { kind, project_id: project });
-	const id = await make(page, ws, 'pages', { title: 'The harbor', space_id, sort_key: 'a0' });
+	const subnotebook = (await makeSubnotebook(page, ws, { name: 'The book' })).id;
+	const space_id = await make(page, ws, 'spaces', { kind, subnotebook_id: subnotebook });
+	const id = await make(page, ws, 'notes', { title: 'The harbor', space_id, sort_key: 'a0' });
 	await page.goto(pageAt(ws, id));
 	await expect(body(page)).toBeVisible();
 	const saved = async () =>
-		(await apiCall(page, 'GET', `/libraries/${ws}/pages/${id}`)).body.body as string;
+		(await apiCall(page, 'GET', `/notebooks/${ws}/pages/${id}`)).body.body as string;
 	return { ws, id, saved };
 }
 
@@ -49,12 +49,12 @@ async function paste(page: Page) {
 	}, pngBuffer(40, 30).toString('base64'));
 }
 
-/** Turns the Markdown view on or off, from the bar or, on a phone, the page's menu. */
+/** Turns the Markdown view on or off, from the bar or, on a phone, the note's menu. */
 async function toggle(page: Page, isMobile: boolean) {
 	if (!isMobile) return page.getByRole('button', { name: 'Markdown', exact: true }).click();
 	const done = page.getByRole('button', { name: 'Done', exact: true });
 	if (await done.isVisible()) await done.click();
-	await page.getByRole('button', { name: 'More for this page' }).click();
+	await page.getByRole('button', { name: 'More for this note' }).click();
 	await page.getByRole('menuitem', { name: /^(Edit as Markdown|Show formatted)$/ }).click();
 }
 
@@ -351,8 +351,8 @@ test('what was typed as Markdown survives a reload straight after it', async ({
 });
 
 async function savedBy(page: Page, ws: string, id: string) {
-	return (await apiCall(page, 'GET', `/libraries/${ws}/pages/${id}`)).body.body as string;
+	return (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${id}`)).body.body as string;
 }
 async function attachments(page: Page, ws: string) {
-	return (await apiCall(page, 'GET', `/libraries/${ws}/page-attachments`)).body.items as unknown[];
+	return (await apiCall(page, 'GET', `/notebooks/${ws}/note-attachments`)).body.items as unknown[];
 }

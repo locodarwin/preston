@@ -3,21 +3,21 @@
 // which keeps a marker and a picture of it in its Markdown.
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, openPage, OWNER } from './helpers';
+import { apiCall, openNote, OWNER } from './helpers';
 
 test.use({ storageState: OWNER });
 
 async function seed(page: Page) {
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Drawings ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Drawings ${Date.now()}` }))
 		.body.id;
 	return { ws };
 }
 
-const body = (page: Page) => page.getByLabel('Page', { exact: true });
+const body = (page: Page) => page.getByLabel('Note', { exact: true });
 
 async function shapes(page: Page, ws: string) {
-	const res = await apiCall(page, 'GET', `/libraries/${ws}/drawing-shapes?limit=200`);
+	const res = await apiCall(page, 'GET', `/notebooks/${ws}/drawing-shapes?limit=200`);
 	return (
 		res.body.items as {
 			id: string;
@@ -30,13 +30,13 @@ async function shapes(page: Page, ws: string) {
 }
 
 test.describe('drawings', () => {
-	test('a drawing from the / menu: shapes, words, keys, and its picture in the page', async ({
+	test('a drawing from the / menu: shapes, words, keys, and its picture in the note', async ({
 		page,
 		isMobile
 	}) => {
 		test.skip(isMobile, 'drawn with a mouse at the desktop width; the phone has its own test');
 		const { ws } = await seed(page);
-		const about = await openPage(page, ws);
+		const about = await openNote(page, ws);
 		await body(page).click();
 		await page.keyboard.type('/draw');
 		await page.getByRole('option', { name: 'Drawing' }).click();
@@ -119,19 +119,19 @@ test.describe('drawings', () => {
 		// The page keeps a marker and a picture of it. The picture is sent after the
 		// editor closes, and the Markdown view shows the text as it was when it opened.
 		await expect
-			.poll(async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages/${about}`)).body.body)
+			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${about}`)).body.body)
 			.toContain('![Flowchart]');
 		await page.getByRole('button', { name: 'Markdown' }).click();
-		const md = page.getByLabel('Page as Markdown');
+		const md = page.getByLabel('Note as Markdown');
 		await expect(md).toHaveValue(
-			/<!-- preston:drawing [0-9a-f-]{36} -->\n!\[Flowchart\]\(\/api\/v1\/libraries\/[0-9a-f-]{36}\/attachments\/[0-9a-f-]{36}\/file\)/,
+			/<!-- preston:drawing [0-9a-f-]{36} -->\n!\[Flowchart\]\(\/api\/v1\/notebooks\/[0-9a-f-]{36}\/attachments\/[0-9a-f-]{36}\/file\)/,
 			{ timeout: 15_000 }
 		);
 	});
 
 	test('anyone who can read the page sees it full screen', async ({ page }) => {
 		const { ws } = await seed(page);
-		await openPage(page, ws);
+		await openNote(page, ws);
 		await body(page).click();
 		await page.keyboard.type('/draw');
 		await page.getByRole('option', { name: 'Drawing' }).click();
@@ -166,7 +166,7 @@ test('dragging a shape drags only the shape, never the block the drawing sits in
 }) => {
 	test.skip(isMobile, 'dragged with a mouse at the desktop width');
 	const { ws } = await seed(page);
-	await openPage(page, ws);
+	await openNote(page, ws);
 	await body(page).click();
 	await page.keyboard.type('/draw');
 	await page.getByRole('option', { name: 'Drawing' }).click();
@@ -181,7 +181,7 @@ test('dragging a shape drags only the shape, never the block the drawing sits in
 	await expect(diamond).toBeVisible();
 	await expect.poll(async () => (await shapes(page, ws)).length).toBe(7);
 
-	// The browser's own drag (a picture of the page's block following the
+	// The browser's own drag (a picture of the note's block following the
 	// pointer) never goes ahead from inside the editor: any that starts there
 	// is canceled before it reaches the window.
 	await page.evaluate(() => {

@@ -1,4 +1,4 @@
-// Words of this person's that lost their place on a page while
+// Words of this person's that lost their place on a note while
 // two devices' edits met: they go to Recovered text, and a message says so
 // once, however many there were.
 import { engine } from '../sync/engine.svelte';
@@ -7,17 +7,17 @@ import { keepWords } from './keep';
 
 export interface LostWords {
 	ws: string;
-	/** The page they were written on. */
-	page: string;
+	/** The note they were written on. */
+	note: string;
 	/** Names the words, the same on every device (sync/lost.ts). */
 	key: string;
 	text: string;
-	why: 'text-removed' | 'page-removed';
+	why: 'text-removed' | 'note-removed';
 }
 
 const WHY = {
 	'text-removed': 'The paragraph it was in was deleted on another device.',
-	'page-removed': 'The note it was in is in the trash.'
+	'note-removed': 'The note it was in is in the trash.'
 };
 
 let lost: LostWords[] = [];
@@ -33,8 +33,8 @@ export function loseWords(...words: LostWords[]) {
 		const all = lost;
 		lost = [];
 		try {
-			for (const { ws, page, key, text, why } of all)
-				await keepWords(user, ws, page, { id: key, text, why: WHY[why] }, engine.replica(ws));
+			for (const { ws, note, key, text, why } of all)
+				await keepWords(user, ws, note, { id: key, text, why: WHY[why] }, engine.replica(ws));
 			const { sayRecovered } = await import('./notice');
 			await sayRecovered(user, 'Some of your words lost their place.');
 		} catch (err) {

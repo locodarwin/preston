@@ -1,5 +1,5 @@
 // Package accounts is everything about people: first-run setup, signing in
-// by passkey or magic link, sessions, libraries, members and invites.
+// by passkey or magic link, sessions, notebooks, members and invites.
 // Handlers call it; it calls the store and asks authz before acting.
 package accounts
 
@@ -48,7 +48,7 @@ const (
 	emailChangeLifetime = 24 * time.Hour
 	emailChangesPerHour = 5
 	inviteLifetime      = 7 * 24 * time.Hour
-	// maxPendingInvites is how many invitations a library may have waiting.
+	// maxPendingInvites is how many invitations a notebook may have waiting.
 	maxPendingInvites = 50
 	challengeLifetime = 5 * time.Minute
 )
@@ -102,25 +102,25 @@ type Config struct {
 
 // Events hears about account changes that other parts of the server act
 // on: the sync hub closes a signed-out session's socket, tells people
-// whose memberships changed to reload their libraries, tells a user's
+// whose memberships changed to reload their notebooks, tells a user's
 // other devices their preferences changed, tells a member whose access
-// to a library's projects changed to load it afresh, and tells the
-// people someone shares a library with that their name or picture
+// to a notebook's subnotebooks changed to load it afresh, and tells the
+// people someone shares a notebook with that their name or picture
 // changed, and tells a user's devices one of their themes changed.
 type Events interface {
 	SessionEnded(sessionID string)
 	MembershipChanged(userIDs ...string)
 	SettingsChanged(userID string)
-	AccessChanged(libraryID, userID string)
+	AccessChanged(notebookID, userID string)
 	PeopleChanged(userIDs ...string)
 	ThemesChanged(userID, themeID string)
 }
 
 // Notices hears about account changes people are told about.
 type Notices interface {
-	// InviteAccepted is called once someone joined a library through an
-	// invitation, with who sent it, and the project it was to, if to one.
-	InviteAccepted(ctx context.Context, libraryID, projectID, inviterID, userID string)
+	// InviteAccepted is called once someone joined a notebook through an
+	// invitation, with who sent it, and the subnotebook it was to, if to one.
+	InviteAccepted(ctx context.Context, notebookID, subnotebookID, inviterID, userID string)
 	// NewDeviceSignIn is called after someone signed in from a browser
 	// their account had not used before, with the sign-in's event.
 	NewDeviceSignIn(ctx context.Context, user store.User, ev SecurityEvent)
@@ -306,7 +306,7 @@ func cleanName(raw, what string) (string, error) {
 }
 
 // slugFor makes a URL slug from a name, with a random suffix so two
-// libraries with the same name never collide. It holds ASCII letters,
+// notebooks with the same name never collide. It holds ASCII letters,
 // digits and dashes only, so cutting it by bytes never splits a character.
 func slugFor(name string) string {
 	var b strings.Builder
@@ -333,7 +333,7 @@ func slugFor(name string) string {
 	return base + "-" + tail
 }
 
-// SlugFor makes a new library's URL slug from its name.
+// SlugFor makes a new notebook's URL slug from its name.
 func SlugFor(name string) string { return slugFor(name) }
 
 // plural is one or many by n.

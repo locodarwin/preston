@@ -206,11 +206,11 @@
 </script>
 
 <div class="pdf">
-	<div class="bar" role="toolbar" aria-label="Pages and zoom">
+	<div class="bar" role="toolbar" aria-label="Notes and zoom">
 		<Button
 			size="sm"
 			variant="ghost"
-			aria-label="Previous page"
+			aria-label="Previous note"
 			disabled={current <= 1}
 			onclick={() => go(current - 1)}><ChevronLeft size={16} /></Button
 		>
@@ -279,7 +279,7 @@
 					class="page"
 					data-page={i + 1}
 					role="group"
-					aria-label={`Page ${i + 1}`}
+					aria-label={`Note ${i + 1}`}
 					style:width="{Math.floor(s.w * scale)}px"
 					style:height="{Math.floor(s.h * scale)}px"
 					use:watch={i + 1}

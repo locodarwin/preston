@@ -95,18 +95,20 @@ test('one-key shortcuts can be turned off, and nothing offers them then', async 
 	await own.getByRole('checkbox', { name: 'Single-key shortcuts' }).uncheck({ force: true });
 	await saved(own, 'singleKeyShortcuts', false);
 	await own.goto('/');
-	await expect(own.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+	await expect(own.getByRole('heading', { level: 1, name: 'Notebook' })).toBeVisible();
 	await own.locator('body').press('n');
 	await own.keyboard.press('Control+k');
-	await expect(own.getByLabel('Search for a project, section or command')).toBeFocused();
-	await expect(own.getByRole('dialog', { name: 'New writing project' })).toBeHidden();
-	await expect(own.getByRole('option', { name: /^New writing project/ })).not.toContainText(/N$/);
+	await expect(own.getByLabel('Search for a subnotebook, section or command')).toBeFocused();
+	await expect(own.getByRole('dialog', { name: 'New writing subnotebook' })).toBeHidden();
+	await expect(own.getByRole('option', { name: /^New writing subnotebook/ })).not.toContainText(
+		/N$/
+	);
 	await own.keyboard.press('Escape');
 
 	// Help shows those keys as off, and offers none of them.
 	await own.goto('/help/shortcuts');
 	await expect(own.getByText('Single-key shortcuts are off, so the keys marked Off')).toBeVisible();
-	const make = own.getByRole('row', { name: /^New writing project/ });
+	const make = own.getByRole('row', { name: /^New writing subnotebook/ });
 	await expect(make).toContainText('Off');
 	await expect(make.locator('kbd')).toHaveCount(0);
 	// Where the defaults come from offers none that is off either.
@@ -114,8 +116,10 @@ test('one-key shortcuts can be turned off, and nothing offers them then', async 
 	await expect(origin).toContainText('Off');
 	await expect(origin.locator('kbd')).toHaveCount(0);
 	// A sentence about a key that is off reads without it.
-	await own.goto('/help/projects');
-	await expect(own.locator('article')).toContainText('Choose New writing project. Give it a title');
+	await own.goto('/help/subnotebooks');
+	await expect(own.locator('article')).toContainText(
+		'Choose New writing subnotebook. Give it a title'
+	);
 	await own.goto('/help/shortcuts');
 	// Ctrl+/ still opens the list, and says so.
 	await own.locator('#main').focus();
@@ -128,9 +132,9 @@ test('one-key shortcuts can be turned off, and nothing offers them then', async 
 
 test('the palette changes the theme', async ({ browser }) => {
 	const { page: own } = await person(browser, 'Wren');
-	await expect(own.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+	await expect(own.getByRole('heading', { level: 1, name: 'Notebook' })).toBeVisible();
 	await own.keyboard.press('Control+k');
-	await own.getByLabel('Search for a project, section or command').fill('high contrast');
+	await own.getByLabel('Search for a subnotebook, section or command').fill('high contrast');
 	await own.keyboard.press('Enter');
 	await expect(own.locator('html')).toHaveAttribute('data-theme', 'contrast');
 	await saved(own, 'theme', 'contrast');

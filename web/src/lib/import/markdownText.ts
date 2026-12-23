@@ -39,7 +39,7 @@ const CLOSE = '\ufdd1';
 const MARKED = /\ufdd0(\d+)\ufdd1/g;
 
 /** A [[link]] as the reader gives it, for the import to point somewhere. */
-export const WIKI_LINK = 'import-wiki:';
+export const NAME_LINK = 'import-name:';
 
 const HTML =
 	'a abbr address article aside b bdi bdo big blockquote body br caption center cite code col colgroup dd del details dfn div dl dt em figcaption figure font footer h1 h2 h3 h4 h5 h6 head header hr html i img ins kbd li link main mark meta nav ol p picture pre q rp rt ruby s samp section small source span strike strong sub summary sup table tbody td tfoot th thead time title tr tt u ul var video audio wbr';
@@ -157,7 +157,7 @@ function reader(): typeof marked {
 		extensions: [
 			{
 				// Obsidian's and other wikis' links and pictures.
-				name: 'wikiLink',
+				name: 'nameLink',
 				level: 'inline',
 				start: (src: string) => src.search(/!?\[\[/),
 				tokenizer(src: string) {
@@ -165,10 +165,10 @@ function reader(): typeof marked {
 					if (!w) return undefined;
 					const [raw, picture, to, words] = w;
 					if (picture)
-						return { type: 'image', raw, href: WIKI_LINK + to, title: null, text: words ?? '' };
+						return { type: 'image', raw, href: NAME_LINK + to, title: null, text: words ?? '' };
 					const shown = words ?? to.replace(/^.*\//, '').replace('#', ': ').replace(/^: /, '');
 					const tokens = [{ type: 'text', raw: shown, text: shown }];
-					return { type: 'link', raw, href: WIKI_LINK + to, title: null, text: shown, tokens };
+					return { type: 'link', raw, href: NAME_LINK + to, title: null, text: shown, tokens };
 				}
 			}
 		]
@@ -509,7 +509,7 @@ function held(n: JSONContent): JSONContent[] {
 	if (n.type === 'text') return n.text ? [n] : [];
 	if (n.type === 'viewEmbed' || n.type === 'reportEmbed' || n.type === 'drawingEmbed')
 		return n.attrs?.name ? [paragraph([text(String(n.attrs.name))])] : [];
-	if (n.type === 'pageStyle') return [];
+	if (n.type === 'noteStyle') return [];
 	if (!n.content) return HOLDERS.has(n.type ?? '') ? [{ ...n, content: [paragraph()] }] : [n];
 	const content = n.content.flatMap(held);
 	if (n.type === 'paragraph' || n.type === 'heading') {

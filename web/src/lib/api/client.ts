@@ -5,7 +5,7 @@ import type { components, paths } from './schema';
 
 export type Schemas = components['schemas'];
 export type User = Schemas['User'];
-export type Library = Schemas['Library'];
+export type Notebook = Schemas['Notebook'];
 export type Role = Schemas['Role'];
 
 export const api = createClient<paths>({ baseUrl: '/api/v1' });

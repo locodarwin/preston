@@ -53,7 +53,7 @@ describe('check', () => {
 		expect(check(resolved, 'AA', [red]).length).toBe(1);
 	});
 
-	it('lays a see-through background over the page', () => {
+	it('lays a see-through background over the note', () => {
 		const half = ratio(c(0), c(0, 0, 0, 0.5), c(1));
 		expect(half).toBeGreaterThan(1);
 		expect(half).toBeLessThan(ratio(c(0), c(1)));
@@ -61,7 +61,7 @@ describe('check', () => {
 });
 
 describe('the floors', () => {
-	it('hold at 3:1 for text and the focus ring on the page', () => {
+	it('hold at 3:1 for text and the focus ring on the note', () => {
 		const good = map({
 			'text-primary': c(0.2),
 			'focus-ring-color': c(0.5, 0.15, 262),

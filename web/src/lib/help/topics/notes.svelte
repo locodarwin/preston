@@ -18,19 +18,19 @@
 <h2 id="arranging" tabindex="-1">Arranging and moving notes</h2>
 <p>
 	Drag a note in the list to move it before, after or into another note. From the keyboard, focus a
-	note in the list<Keys id="page.move-up" lead=": " trail=" moves it up" /><Keys
-		id="page.move-down"
+	note in the list<Keys id="note.move-up" lead=": " trail=" moves it up" /><Keys
+		id="note.move-down"
 		lead=", "
 		trail=" moves it down"
-	/><Keys id="page.move-in" lead=", " trail=" puts it under the note above it" /><Keys
-		id="page.move-out"
+	/><Keys id="note.move-in" lead=", " trail=" puts it under the note above it" /><Keys
+		id="note.move-out"
 		lead=", and "
 		trail=" takes it out a level"
 	/>. What is under a note moves with it.
 </p>
 <p>
 	To put a note in another subnotebook, or in your Unfiled, choose Move to in its menu<Keys
-		id="page.move"
+		id="note.move"
 		lead=", or press "
 		trail=" with it focused in the list"
 	/>. Its history, comments, files and links go with it. Everyone who can see the new place can then
@@ -42,7 +42,7 @@
 </p>
 <p>
 	The list folds away when you want the room<Keys
-		id="wiki.tree"
+		id="note.tree"
 		lead=", with its button or "
 		otherwise=", with its button"
 	/>, and comes back the same way. On a phone a subnotebook opens on the list, and Show the list of

@@ -86,7 +86,7 @@ func (q *Queries) AppCodeWrong(ctx context.Context, userID string) (int64, error
 }
 
 const bumpChangeSeq = `-- name: BumpChangeSeq :one
-UPDATE libraries SET change_seq = change_seq + 1 WHERE id = ?1 RETURNING change_seq
+UPDATE notebooks SET change_seq = change_seq + 1 WHERE id = ?1 RETURNING change_seq
 `
 
 func (q *Queries) BumpChangeSeq(ctx context.Context, id string) (int64, error) {
@@ -176,17 +176,17 @@ func (q *Queries) ClearSecondStepFailuresInARow(ctx context.Context, userID stri
 
 const compactionFloor = `-- name: CompactionFloor :one
 SELECT CAST(COALESCE(MAX(seq), 0) AS BIGINT) FROM change_log
-WHERE library_id = ?1 AND created_at < ?2
+WHERE notebook_id = ?1 AND created_at < ?2
 `
 
 type CompactionFloorParams struct {
-	LibraryID string
-	Before    time.Time
+	NotebookID string
+	Before     time.Time
 }
 
 // The last change number logged before the cutoff.
 func (q *Queries) CompactionFloor(ctx context.Context, arg CompactionFloorParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, compactionFloor, arg.LibraryID, arg.Before)
+	row := q.db.QueryRowContext(ctx, compactionFloor, arg.NotebookID, arg.Before)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -226,11 +226,11 @@ func (q *Queries) CountKnownDevices(ctx context.Context, userID string) (int64, 
 }
 
 const countOwners = `-- name: CountOwners :one
-SELECT COUNT(*) FROM memberships WHERE library_id = ?1 AND role = 'owner'
+SELECT COUNT(*) FROM memberships WHERE notebook_id = ?1 AND role = 'owner'
 `
 
-func (q *Queries) CountOwners(ctx context.Context, libraryID string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countOwners, libraryID)
+func (q *Queries) CountOwners(ctx context.Context, notebookID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOwners, notebookID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -273,44 +273,44 @@ func (q *Queries) CountRecentMagicLinks(ctx context.Context, arg CountRecentMagi
 	return count, err
 }
 
-const countSharedLibraries = `-- name: CountSharedLibraries :one
+const countSharedNotebooks = `-- name: CountSharedNotebooks :one
 SELECT COUNT(*) FROM memberships a
-JOIN memberships b ON b.library_id = a.library_id
-JOIN libraries w ON w.id = a.library_id AND w.deleted_at IS NULL
+JOIN memberships b ON b.notebook_id = a.notebook_id
+JOIN notebooks w ON w.id = a.notebook_id AND w.deleted_at IS NULL
 WHERE a.user_id = ?1 AND b.user_id = ?2
 `
 
-type CountSharedLibrariesParams struct {
+type CountSharedNotebooksParams struct {
 	OwnerID  string
 	ViewerID string
 }
 
-// How many live libraries two people are both members of.
-func (q *Queries) CountSharedLibraries(ctx context.Context, arg CountSharedLibrariesParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countSharedLibraries, arg.OwnerID, arg.ViewerID)
+// How many live notebooks two people are both members of.
+func (q *Queries) CountSharedNotebooks(ctx context.Context, arg CountSharedNotebooksParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSharedNotebooks, arg.OwnerID, arg.ViewerID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
 }
 
 const countUnreadNotifications = `-- name: CountUnreadNotifications :many
-SELECT n.library_id, n.page_thread_id, n.file_id, COUNT(*) AS unread FROM notifications n
-LEFT JOIN page_threads th ON th.id = n.page_thread_id
-LEFT JOIN pages g ON g.id = th.page_id
-LEFT JOIN projects p ON p.id = g.project_id
+SELECT n.notebook_id, n.note_thread_id, n.file_id, COUNT(*) AS unread FROM notifications n
+LEFT JOIN note_threads th ON th.id = n.note_thread_id
+LEFT JOIN notes g ON g.id = th.note_id
+LEFT JOIN subnotebooks p ON p.id = g.subnotebook_id
 LEFT JOIN files f ON f.id = n.file_id
-LEFT JOIN projects fp ON fp.id = f.project_id
+LEFT JOIN subnotebooks fp ON fp.id = f.subnotebook_id
 WHERE n.user_id = ?1 AND n.in_app = TRUE AND n.read_at IS NULL
-  AND EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = n.library_id AND m.user_id = n.user_id)
-  AND EXISTS (SELECT 1 FROM libraries w WHERE w.id = n.library_id AND w.deleted_at IS NULL)
-  AND (n.page_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND p.deleted_at IS NULL)
+  AND EXISTS (SELECT 1 FROM memberships m WHERE m.notebook_id = n.notebook_id AND m.user_id = n.user_id)
+  AND EXISTS (SELECT 1 FROM notebooks w WHERE w.id = n.notebook_id AND w.deleted_at IS NULL)
+  AND (n.note_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND p.deleted_at IS NULL)
   AND (n.file_id IS NULL OR f.id IS NOT NULL AND f.deleted_at IS NULL AND fp.deleted_at IS NULL)
-GROUP BY n.library_id, n.page_thread_id, n.file_id
+GROUP BY n.notebook_id, n.note_thread_id, n.file_id
 `
 
 type CountUnreadNotificationsRow struct {
-	LibraryID    string
-	PageThreadID sql.NullString
+	NotebookID   string
+	NoteThreadID sql.NullString
 	FileID       sql.NullString
 	Unread       int64
 }
@@ -328,8 +328,8 @@ func (q *Queries) CountUnreadNotifications(ctx context.Context, userID string) (
 	for rows.Next() {
 		var i CountUnreadNotificationsRow
 		if err := rows.Scan(
-			&i.LibraryID,
-			&i.PageThreadID,
+			&i.NotebookID,
+			&i.NoteThreadID,
 			&i.FileID,
 			&i.Unread,
 		); err != nil {
@@ -456,63 +456,37 @@ func (q *Queries) CreateEmailChange(ctx context.Context, arg CreateEmailChangePa
 
 const createInvite = `-- name: CreateInvite :exec
 
-INSERT INTO invites (id, library_id, email, role, token_hash, invited_by, created_at, expires_at, project_id, project_role)
+INSERT INTO invites (id, notebook_id, email, role, token_hash, invited_by, created_at, expires_at, subnotebook_id, subnotebook_role)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
         ?9, ?10)
 `
 
 type CreateInviteParams struct {
-	ID          string
-	LibraryID   string
-	Email       string
-	Role        string
-	TokenHash   string
-	InvitedBy   string
-	Now         time.Time
-	ExpiresAt   time.Time
-	ProjectID   sql.NullString
-	ProjectRole sql.NullString
+	ID              string
+	NotebookID      string
+	Email           string
+	Role            string
+	TokenHash       string
+	InvitedBy       string
+	Now             time.Time
+	ExpiresAt       time.Time
+	SubnotebookID   sql.NullString
+	SubnotebookRole sql.NullString
 }
 
 // Invites
 func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) error {
 	_, err := q.db.ExecContext(ctx, createInvite,
 		arg.ID,
-		arg.LibraryID,
+		arg.NotebookID,
 		arg.Email,
 		arg.Role,
 		arg.TokenHash,
 		arg.InvitedBy,
 		arg.Now,
 		arg.ExpiresAt,
-		arg.ProjectID,
-		arg.ProjectRole,
-	)
-	return err
-}
-
-const createLibrary = `-- name: CreateLibrary :exec
-
-INSERT INTO libraries (id, name, slug, is_personal, created_at, updated_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?5)
-`
-
-type CreateLibraryParams struct {
-	ID         string
-	Name       string
-	Slug       string
-	IsPersonal bool
-	Now        time.Time
-}
-
-// Libraries
-func (q *Queries) CreateLibrary(ctx context.Context, arg CreateLibraryParams) error {
-	_, err := q.db.ExecContext(ctx, createLibrary,
-		arg.ID,
-		arg.Name,
-		arg.Slug,
-		arg.IsPersonal,
-		arg.Now,
+		arg.SubnotebookID,
+		arg.SubnotebookRole,
 	)
 	return err
 }
@@ -545,23 +519,49 @@ func (q *Queries) CreateMagicLink(ctx context.Context, arg CreateMagicLinkParams
 
 const createMembership = `-- name: CreateMembership :exec
 
-INSERT INTO memberships (library_id, user_id, role, created_at)
+INSERT INTO memberships (notebook_id, user_id, role, created_at)
 VALUES (?1, ?2, ?3, ?4)
 `
 
 type CreateMembershipParams struct {
-	LibraryID string
-	UserID    string
-	Role      string
-	Now       time.Time
+	NotebookID string
+	UserID     string
+	Role       string
+	Now        time.Time
 }
 
 // Memberships
 func (q *Queries) CreateMembership(ctx context.Context, arg CreateMembershipParams) error {
 	_, err := q.db.ExecContext(ctx, createMembership,
-		arg.LibraryID,
+		arg.NotebookID,
 		arg.UserID,
 		arg.Role,
+		arg.Now,
+	)
+	return err
+}
+
+const createNotebook = `-- name: CreateNotebook :exec
+
+INSERT INTO notebooks (id, name, slug, is_personal, created_at, updated_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+`
+
+type CreateNotebookParams struct {
+	ID         string
+	Name       string
+	Slug       string
+	IsPersonal bool
+	Now        time.Time
+}
+
+// Notebooks
+func (q *Queries) CreateNotebook(ctx context.Context, arg CreateNotebookParams) error {
+	_, err := q.db.ExecContext(ctx, createNotebook,
+		arg.ID,
+		arg.Name,
+		arg.Slug,
+		arg.IsPersonal,
 		arg.Now,
 	)
 	return err
@@ -720,12 +720,12 @@ func (q *Queries) DeleteAllSecondStepDue(ctx context.Context) error {
 	return err
 }
 
-const deleteApiTokenLibraries = `-- name: DeleteApiTokenLibraries :exec
-DELETE FROM api_token_libraries WHERE token_id = ?1
+const deleteApiTokenNotebooks = `-- name: DeleteApiTokenNotebooks :exec
+DELETE FROM api_token_notebooks WHERE token_id = ?1
 `
 
-func (q *Queries) DeleteApiTokenLibraries(ctx context.Context, tokenID string) error {
-	_, err := q.db.ExecContext(ctx, deleteApiTokenLibraries, tokenID)
+func (q *Queries) DeleteApiTokenNotebooks(ctx context.Context, tokenID string) error {
+	_, err := q.db.ExecContext(ctx, deleteApiTokenNotebooks, tokenID)
 	return err
 }
 
@@ -739,16 +739,16 @@ func (q *Queries) DeleteAppCodeTries(ctx context.Context, email string) error {
 }
 
 const deleteChangesThrough = `-- name: DeleteChangesThrough :execrows
-DELETE FROM change_log WHERE library_id = ?1 AND seq <= ?2
+DELETE FROM change_log WHERE notebook_id = ?1 AND seq <= ?2
 `
 
 type DeleteChangesThroughParams struct {
-	LibraryID string
-	Seq       int64
+	NotebookID string
+	Seq        int64
 }
 
 func (q *Queries) DeleteChangesThrough(ctx context.Context, arg DeleteChangesThroughParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteChangesThrough, arg.LibraryID, arg.Seq)
+	result, err := q.db.ExecContext(ctx, deleteChangesThrough, arg.NotebookID, arg.Seq)
 	if err != nil {
 		return 0, err
 	}
@@ -794,21 +794,21 @@ func (q *Queries) DeleteExpiredChallenges(ctx context.Context, before time.Time)
 	return result.RowsAffected()
 }
 
-const deleteGuestProjectNotifications = `-- name: DeleteGuestProjectNotifications :exec
+const deleteGuestSubnotebookNotifications = `-- name: DeleteGuestSubnotebookNotifications :exec
 DELETE FROM notifications WHERE user_id = ?1
-    AND (page_thread_id IN (SELECT page_threads.id FROM page_threads WHERE page_threads.page_id IN (
-            SELECT pages.id FROM pages WHERE pages.project_id = ?2))
-         OR file_id IN (SELECT files.id FROM files WHERE files.project_id = ?2))
+    AND (note_thread_id IN (SELECT note_threads.id FROM note_threads WHERE note_threads.note_id IN (
+            SELECT notes.id FROM notes WHERE notes.subnotebook_id = ?2))
+         OR file_id IN (SELECT files.id FROM files WHERE files.subnotebook_id = ?2))
 `
 
-type DeleteGuestProjectNotificationsParams struct {
-	UserID    string
-	ProjectID sql.NullString
+type DeleteGuestSubnotebookNotificationsParams struct {
+	UserID        string
+	SubnotebookID sql.NullString
 }
 
-// What a guest was told about a project no longer shared with them.
-func (q *Queries) DeleteGuestProjectNotifications(ctx context.Context, arg DeleteGuestProjectNotificationsParams) error {
-	_, err := q.db.ExecContext(ctx, deleteGuestProjectNotifications, arg.UserID, arg.ProjectID)
+// What a guest was told about a subnotebook no longer shared with them.
+func (q *Queries) DeleteGuestSubnotebookNotifications(ctx context.Context, arg DeleteGuestSubnotebookNotificationsParams) error {
+	_, err := q.db.ExecContext(ctx, deleteGuestSubnotebookNotifications, arg.UserID, arg.SubnotebookID)
 	return err
 }
 
@@ -821,20 +821,6 @@ func (q *Queries) DeleteInstanceSetting(ctx context.Context, key string) error {
 	return err
 }
 
-const deleteLibrary = `-- name: DeleteLibrary :exec
-UPDATE libraries SET deleted_at = ?1, updated_at = ?1 WHERE id = ?2
-`
-
-type DeleteLibraryParams struct {
-	Now sql.NullTime
-	ID  string
-}
-
-func (q *Queries) DeleteLibrary(ctx context.Context, arg DeleteLibraryParams) error {
-	_, err := q.db.ExecContext(ctx, deleteLibrary, arg.Now, arg.ID)
-	return err
-}
-
 const deleteMagicLinks = `-- name: DeleteMagicLinks :exec
 DELETE FROM magic_links WHERE email = ?1
 `
@@ -844,68 +830,82 @@ func (q *Queries) DeleteMagicLinks(ctx context.Context, email string) error {
 	return err
 }
 
-const deleteMemberApiTokenLibraries = `-- name: DeleteMemberApiTokenLibraries :exec
-DELETE FROM api_token_libraries
-WHERE library_id = ?1
+const deleteMemberApiTokenNotebooks = `-- name: DeleteMemberApiTokenNotebooks :exec
+DELETE FROM api_token_notebooks
+WHERE notebook_id = ?1
     AND token_id IN (SELECT id FROM api_tokens WHERE user_id = ?2)
 `
 
-type DeleteMemberApiTokenLibrariesParams struct {
-	LibraryID string
-	UserID    string
+type DeleteMemberApiTokenNotebooksParams struct {
+	NotebookID string
+	UserID     string
 }
 
-// Takes a library someone leaves out of what their tokens reach, so a
+// Takes a notebook someone leaves out of what their tokens reach, so a
 // token does not come back to life there if they join it again.
-func (q *Queries) DeleteMemberApiTokenLibraries(ctx context.Context, arg DeleteMemberApiTokenLibrariesParams) error {
-	_, err := q.db.ExecContext(ctx, deleteMemberApiTokenLibraries, arg.LibraryID, arg.UserID)
+func (q *Queries) DeleteMemberApiTokenNotebooks(ctx context.Context, arg DeleteMemberApiTokenNotebooksParams) error {
+	_, err := q.db.ExecContext(ctx, deleteMemberApiTokenNotebooks, arg.NotebookID, arg.UserID)
 	return err
 }
 
 const deleteMemberNotifications = `-- name: DeleteMemberNotifications :exec
-DELETE FROM notifications WHERE user_id = ?1 AND library_id = ?2
+DELETE FROM notifications WHERE user_id = ?1 AND notebook_id = ?2
 `
 
 type DeleteMemberNotificationsParams struct {
-	UserID    string
-	LibraryID string
+	UserID     string
+	NotebookID string
 }
 
-// What someone was told about a library they have left.
+// What someone was told about a notebook they have left.
 func (q *Queries) DeleteMemberNotifications(ctx context.Context, arg DeleteMemberNotificationsParams) error {
-	_, err := q.db.ExecContext(ctx, deleteMemberNotifications, arg.UserID, arg.LibraryID)
+	_, err := q.db.ExecContext(ctx, deleteMemberNotifications, arg.UserID, arg.NotebookID)
 	return err
 }
 
-const deleteMemberProjectAccess = `-- name: DeleteMemberProjectAccess :exec
-DELETE FROM project_people
+const deleteMemberSubnotebookAccess = `-- name: DeleteMemberSubnotebookAccess :exec
+DELETE FROM subnotebook_people
 WHERE user_id = ?1
-  AND project_id IN (SELECT p.id FROM projects p WHERE p.library_id = ?2)
+  AND subnotebook_id IN (SELECT p.id FROM subnotebooks p WHERE p.notebook_id = ?2)
 `
 
-type DeleteMemberProjectAccessParams struct {
-	UserID    string
-	LibraryID string
+type DeleteMemberSubnotebookAccessParams struct {
+	UserID     string
+	NotebookID string
 }
 
-// A guest who leaves a library, or becomes a member of it, takes no
-// projects of it along, should they be a guest there again.
-func (q *Queries) DeleteMemberProjectAccess(ctx context.Context, arg DeleteMemberProjectAccessParams) error {
-	_, err := q.db.ExecContext(ctx, deleteMemberProjectAccess, arg.UserID, arg.LibraryID)
+// A guest who leaves a notebook, or becomes a member of it, takes no
+// subnotebooks of it along, should they be a guest there again.
+func (q *Queries) DeleteMemberSubnotebookAccess(ctx context.Context, arg DeleteMemberSubnotebookAccessParams) error {
+	_, err := q.db.ExecContext(ctx, deleteMemberSubnotebookAccess, arg.UserID, arg.NotebookID)
 	return err
 }
 
 const deleteMembership = `-- name: DeleteMembership :exec
-DELETE FROM memberships WHERE library_id = ?1 AND user_id = ?2
+DELETE FROM memberships WHERE notebook_id = ?1 AND user_id = ?2
 `
 
 type DeleteMembershipParams struct {
-	LibraryID string
-	UserID    string
+	NotebookID string
+	UserID     string
 }
 
 func (q *Queries) DeleteMembership(ctx context.Context, arg DeleteMembershipParams) error {
-	_, err := q.db.ExecContext(ctx, deleteMembership, arg.LibraryID, arg.UserID)
+	_, err := q.db.ExecContext(ctx, deleteMembership, arg.NotebookID, arg.UserID)
+	return err
+}
+
+const deleteNotebook = `-- name: DeleteNotebook :exec
+UPDATE notebooks SET deleted_at = ?1, updated_at = ?1 WHERE id = ?2
+`
+
+type DeleteNotebookParams struct {
+	Now sql.NullTime
+	ID  string
+}
+
+func (q *Queries) DeleteNotebook(ctx context.Context, arg DeleteNotebookParams) error {
+	_, err := q.db.ExecContext(ctx, deleteNotebook, arg.Now, arg.ID)
 	return err
 }
 
@@ -1014,21 +1014,21 @@ func (q *Queries) DeleteOldSignInSteps(ctx context.Context, before time.Time) (i
 	return result.RowsAffected()
 }
 
-const deleteOpenProjectAccess = `-- name: DeleteOpenProjectAccess :exec
-DELETE FROM project_people
+const deleteOpenSubnotebookAccess = `-- name: DeleteOpenSubnotebookAccess :exec
+DELETE FROM subnotebook_people
 WHERE user_id = ?1
-  AND project_id IN (SELECT p.id FROM projects p WHERE p.library_id = ?2 AND p.private = FALSE)
+  AND subnotebook_id IN (SELECT p.id FROM subnotebooks p WHERE p.notebook_id = ?2 AND p.private = FALSE)
 `
 
-type DeleteOpenProjectAccessParams struct {
-	UserID    string
-	LibraryID string
+type DeleteOpenSubnotebookAccessParams struct {
+	UserID     string
+	NotebookID string
 }
 
-// What a guest who becomes a member was given in projects they now see
+// What a guest who becomes a member was given in subnotebooks they now see
 // anyway. A role in a private one is still theirs.
-func (q *Queries) DeleteOpenProjectAccess(ctx context.Context, arg DeleteOpenProjectAccessParams) error {
-	_, err := q.db.ExecContext(ctx, deleteOpenProjectAccess, arg.UserID, arg.LibraryID)
+func (q *Queries) DeleteOpenSubnotebookAccess(ctx context.Context, arg DeleteOpenSubnotebookAccessParams) error {
+	_, err := q.db.ExecContext(ctx, deleteOpenSubnotebookAccess, arg.UserID, arg.NotebookID)
 	return err
 }
 
@@ -1059,48 +1059,19 @@ func (q *Queries) DeletePrivateChanges(ctx context.Context, scope sql.NullString
 	return err
 }
 
-const deleteProjectMembers = `-- name: DeleteProjectMembers :exec
-DELETE FROM project_people WHERE project_id = ?1 AND user_id IN (
-    SELECT m.user_id FROM memberships m JOIN projects p ON p.library_id = m.library_id
-    WHERE p.id = ?1 AND m.role <> 'guest')
-`
-
-// Takes the library's members out of a project's own list, leaving its guests.
-func (q *Queries) DeleteProjectMembers(ctx context.Context, projectID string) error {
-	_, err := q.db.ExecContext(ctx, deleteProjectMembers, projectID)
-	return err
-}
-
-const deleteProjectPerson = `-- name: DeleteProjectPerson :execrows
-DELETE FROM project_people WHERE project_id = ?1 AND user_id = ?2
-`
-
-type DeleteProjectPersonParams struct {
-	ProjectID string
-	UserID    string
-}
-
-func (q *Queries) DeleteProjectPerson(ctx context.Context, arg DeleteProjectPersonParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteProjectPerson, arg.ProjectID, arg.UserID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const deleteScopeChanges = `-- name: DeleteScopeChanges :exec
-DELETE FROM change_log WHERE library_id = ?1 AND scope = ?2
+DELETE FROM change_log WHERE notebook_id = ?1 AND scope = ?2
 `
 
 type DeleteScopeChangesParams struct {
-	LibraryID string
-	Scope     sql.NullString
+	NotebookID string
+	Scope      sql.NullString
 }
 
-// What a library's log says of a project that left it, or of the Unfiled of
+// What a notebook's log says of a subnotebook that left it, or of the Unfiled of
 // someone who did.
 func (q *Queries) DeleteScopeChanges(ctx context.Context, arg DeleteScopeChangesParams) error {
-	_, err := q.db.ExecContext(ctx, deleteScopeChanges, arg.LibraryID, arg.Scope)
+	_, err := q.db.ExecContext(ctx, deleteScopeChanges, arg.NotebookID, arg.Scope)
 	return err
 }
 
@@ -1115,6 +1086,35 @@ type DeleteSecondStepParams struct {
 
 func (q *Queries) DeleteSecondStep(ctx context.Context, arg DeleteSecondStepParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, deleteSecondStep, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteSubnotebookMembers = `-- name: DeleteSubnotebookMembers :exec
+DELETE FROM subnotebook_people WHERE subnotebook_id = ?1 AND user_id IN (
+    SELECT m.user_id FROM memberships m JOIN subnotebooks p ON p.notebook_id = m.notebook_id
+    WHERE p.id = ?1 AND m.role <> 'guest')
+`
+
+// Takes the notebook's members out of a subnotebook's own list, leaving its guests.
+func (q *Queries) DeleteSubnotebookMembers(ctx context.Context, subnotebookID string) error {
+	_, err := q.db.ExecContext(ctx, deleteSubnotebookMembers, subnotebookID)
+	return err
+}
+
+const deleteSubnotebookPerson = `-- name: DeleteSubnotebookPerson :execrows
+DELETE FROM subnotebook_people WHERE subnotebook_id = ?1 AND user_id = ?2
+`
+
+type DeleteSubnotebookPersonParams struct {
+	SubnotebookID string
+	UserID        string
+}
+
+func (q *Queries) DeleteSubnotebookPerson(ctx context.Context, arg DeleteSubnotebookPersonParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteSubnotebookPerson, arg.SubnotebookID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}
@@ -1225,15 +1225,6 @@ func (q *Queries) DeleteUserPasskeys(ctx context.Context, userID string) error {
 	return err
 }
 
-const deleteUserProjectAccess = `-- name: DeleteUserProjectAccess :exec
-DELETE FROM project_people WHERE user_id = ?1
-`
-
-func (q *Queries) DeleteUserProjectAccess(ctx context.Context, userID string) error {
-	_, err := q.db.ExecContext(ctx, deleteUserProjectAccess, userID)
-	return err
-}
-
 const deleteUserRecoveryCodes = `-- name: DeleteUserRecoveryCodes :exec
 DELETE FROM recovery_codes WHERE user_id = ?1
 `
@@ -1306,6 +1297,15 @@ func (q *Queries) DeleteUserSignInSteps(ctx context.Context, userID string) erro
 	return err
 }
 
+const deleteUserSubnotebookAccess = `-- name: DeleteUserSubnotebookAccess :exec
+DELETE FROM subnotebook_people WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteUserSubnotebookAccess(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserSubnotebookAccess, userID)
+	return err
+}
+
 const deleteUserTheme = `-- name: DeleteUserTheme :execrows
 DELETE FROM user_themes WHERE id = ?1 AND user_id = ?2
 `
@@ -1333,10 +1333,10 @@ func (q *Queries) DeleteUserThemes(ctx context.Context, userID string) error {
 }
 
 const deleteUserUnfiled = `-- name: DeleteUserUnfiled :exec
-DELETE FROM pages WHERE unfiled_by = ?1
+DELETE FROM notes WHERE unfiled_by = ?1
 `
 
-// What is in someone's Unfiled, in every library, as their account goes.
+// What is in someone's Unfiled, in every notebook, as their account goes.
 func (q *Queries) DeleteUserUnfiled(ctx context.Context, userID sql.NullString) error {
 	_, err := q.db.ExecContext(ctx, deleteUserUnfiled, userID)
 	return err
@@ -1428,13 +1428,13 @@ func (q *Queries) FinishJob(ctx context.Context, arg FinishJobParams) error {
 }
 
 const firstOwner = `-- name: FirstOwner :one
-SELECT user_id FROM memberships WHERE library_id = ?1 AND role = 'owner'
+SELECT user_id FROM memberships WHERE notebook_id = ?1 AND role = 'owner'
 ORDER BY created_at, user_id LIMIT 1
 `
 
-// Whoever has owned a library the longest.
-func (q *Queries) FirstOwner(ctx context.Context, libraryID string) (string, error) {
-	row := q.db.QueryRowContext(ctx, firstOwner, libraryID)
+// Whoever has owned a notebook the longest.
+func (q *Queries) FirstOwner(ctx context.Context, notebookID string) (string, error) {
+	row := q.db.QueryRowContext(ctx, firstOwner, notebookID)
 	var user_id string
 	err := row.Scan(&user_id)
 	return user_id, err
@@ -1469,14 +1469,14 @@ func (q *Queries) GetActiveSession(ctx context.Context, arg GetActiveSessionPara
 	return i, err
 }
 
-const getAnyLibrary = `-- name: GetAnyLibrary :one
-SELECT id, name, slug, is_personal, created_at, updated_at, deleted_at, change_seq, log_floor FROM libraries WHERE id = ?1
+const getAnyNotebook = `-- name: GetAnyNotebook :one
+SELECT id, name, slug, is_personal, created_at, updated_at, deleted_at, change_seq, log_floor FROM notebooks WHERE id = ?1
 `
 
-// A library whether or not it is deleted or still being imported.
-func (q *Queries) GetAnyLibrary(ctx context.Context, id string) (Library, error) {
-	row := q.db.QueryRowContext(ctx, getAnyLibrary, id)
-	var i Library
+// A notebook whether or not it is deleted or still being imported.
+func (q *Queries) GetAnyNotebook(ctx context.Context, id string) (Notebook, error) {
+	row := q.db.QueryRowContext(ctx, getAnyNotebook, id)
+	var i Notebook
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -1492,7 +1492,7 @@ func (q *Queries) GetAnyLibrary(ctx context.Context, id string) (Library, error)
 }
 
 const getApiToken = `-- name: GetApiToken :one
-SELECT id, user_id, name, token_hash, can_write, created_at, expires_at, last_used_at, revoked_at, all_libraries FROM api_tokens WHERE id = ?1 AND user_id = ?2 AND revoked_at IS NULL
+SELECT id, user_id, name, token_hash, can_write, created_at, expires_at, last_used_at, revoked_at, all_notebooks FROM api_tokens WHERE id = ?1 AND user_id = ?2 AND revoked_at IS NULL
 `
 
 type GetApiTokenParams struct {
@@ -1514,13 +1514,13 @@ func (q *Queries) GetApiToken(ctx context.Context, arg GetApiTokenParams) (ApiTo
 		&i.ExpiresAt,
 		&i.LastUsedAt,
 		&i.RevokedAt,
-		&i.AllLibraries,
+		&i.AllNotebooks,
 	)
 	return i, err
 }
 
 const getApiTokenByHash = `-- name: GetApiTokenByHash :one
-SELECT id, user_id, name, token_hash, can_write, created_at, expires_at, last_used_at, revoked_at, all_libraries FROM api_tokens WHERE token_hash = ?1 AND revoked_at IS NULL
+SELECT id, user_id, name, token_hash, can_write, created_at, expires_at, last_used_at, revoked_at, all_notebooks FROM api_tokens WHERE token_hash = ?1 AND revoked_at IS NULL
 `
 
 func (q *Queries) GetApiTokenByHash(ctx context.Context, tokenHash string) (ApiToken, error) {
@@ -1536,7 +1536,7 @@ func (q *Queries) GetApiTokenByHash(ctx context.Context, tokenHash string) (ApiT
 		&i.ExpiresAt,
 		&i.LastUsedAt,
 		&i.RevokedAt,
-		&i.AllLibraries,
+		&i.AllNotebooks,
 	)
 	return i, err
 }
@@ -1553,7 +1553,7 @@ func (q *Queries) GetAvatarOwner(ctx context.Context, avatar sql.NullString) (st
 }
 
 const getChangeSeq = `-- name: GetChangeSeq :one
-SELECT change_seq FROM libraries WHERE id = ?1
+SELECT change_seq FROM notebooks WHERE id = ?1
 `
 
 func (q *Queries) GetChangeSeq(ctx context.Context, id string) (int64, error) {
@@ -1600,13 +1600,57 @@ func (q *Queries) GetJob(ctx context.Context, id string) (Job, error) {
 	return i, err
 }
 
-const getLibrary = `-- name: GetLibrary :one
-SELECT id, name, slug, is_personal, created_at, updated_at, deleted_at, change_seq, log_floor FROM libraries WHERE id = ?1 AND deleted_at IS NULL
+const getLiveSubnotebookNotebook = `-- name: GetLiveSubnotebookNotebook :one
+SELECT notebook_id FROM subnotebooks WHERE id = ?1 AND deleted_at IS NULL
 `
 
-func (q *Queries) GetLibrary(ctx context.Context, id string) (Library, error) {
-	row := q.db.QueryRowContext(ctx, getLibrary, id)
-	var i Library
+func (q *Queries) GetLiveSubnotebookNotebook(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRowContext(ctx, getLiveSubnotebookNotebook, id)
+	var notebook_id string
+	err := row.Scan(&notebook_id)
+	return notebook_id, err
+}
+
+const getLogFloor = `-- name: GetLogFloor :one
+SELECT log_floor FROM notebooks WHERE id = ?1
+`
+
+func (q *Queries) GetLogFloor(ctx context.Context, id string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getLogFloor, id)
+	var log_floor int64
+	err := row.Scan(&log_floor)
+	return log_floor, err
+}
+
+const getMembership = `-- name: GetMembership :one
+SELECT notebook_id, user_id, role, created_at, reset_seq FROM memberships WHERE notebook_id = ?1 AND user_id = ?2
+`
+
+type GetMembershipParams struct {
+	NotebookID string
+	UserID     string
+}
+
+func (q *Queries) GetMembership(ctx context.Context, arg GetMembershipParams) (Membership, error) {
+	row := q.db.QueryRowContext(ctx, getMembership, arg.NotebookID, arg.UserID)
+	var i Membership
+	err := row.Scan(
+		&i.NotebookID,
+		&i.UserID,
+		&i.Role,
+		&i.CreatedAt,
+		&i.ResetSeq,
+	)
+	return i, err
+}
+
+const getNotebook = `-- name: GetNotebook :one
+SELECT id, name, slug, is_personal, created_at, updated_at, deleted_at, change_seq, log_floor FROM notebooks WHERE id = ?1 AND deleted_at IS NULL
+`
+
+func (q *Queries) GetNotebook(ctx context.Context, id string) (Notebook, error) {
+	row := q.db.QueryRowContext(ctx, getNotebook, id)
+	var i Notebook
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -1621,52 +1665,8 @@ func (q *Queries) GetLibrary(ctx context.Context, id string) (Library, error) {
 	return i, err
 }
 
-const getLiveProjectLibrary = `-- name: GetLiveProjectLibrary :one
-SELECT library_id FROM projects WHERE id = ?1 AND deleted_at IS NULL
-`
-
-func (q *Queries) GetLiveProjectLibrary(ctx context.Context, id string) (string, error) {
-	row := q.db.QueryRowContext(ctx, getLiveProjectLibrary, id)
-	var library_id string
-	err := row.Scan(&library_id)
-	return library_id, err
-}
-
-const getLogFloor = `-- name: GetLogFloor :one
-SELECT log_floor FROM libraries WHERE id = ?1
-`
-
-func (q *Queries) GetLogFloor(ctx context.Context, id string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, getLogFloor, id)
-	var log_floor int64
-	err := row.Scan(&log_floor)
-	return log_floor, err
-}
-
-const getMembership = `-- name: GetMembership :one
-SELECT library_id, user_id, role, created_at, reset_seq FROM memberships WHERE library_id = ?1 AND user_id = ?2
-`
-
-type GetMembershipParams struct {
-	LibraryID string
-	UserID    string
-}
-
-func (q *Queries) GetMembership(ctx context.Context, arg GetMembershipParams) (Membership, error) {
-	row := q.db.QueryRowContext(ctx, getMembership, arg.LibraryID, arg.UserID)
-	var i Membership
-	err := row.Scan(
-		&i.LibraryID,
-		&i.UserID,
-		&i.Role,
-		&i.CreatedAt,
-		&i.ResetSeq,
-	)
-	return i, err
-}
-
 const getNotification = `-- name: GetNotification :one
-SELECT id, user_id, library_id, kind, actor_id, title, body, in_app, created_at, read_at, emailed_at, page_thread_id, file_id FROM notifications WHERE id = ?1
+SELECT id, user_id, notebook_id, kind, actor_id, title, body, in_app, created_at, read_at, emailed_at, note_thread_id, file_id FROM notifications WHERE id = ?1
 `
 
 func (q *Queries) GetNotification(ctx context.Context, id string) (Notification, error) {
@@ -1675,7 +1675,7 @@ func (q *Queries) GetNotification(ctx context.Context, id string) (Notification,
 	err := row.Scan(
 		&i.ID,
 		&i.UserID,
-		&i.LibraryID,
+		&i.NotebookID,
 		&i.Kind,
 		&i.ActorID,
 		&i.Title,
@@ -1684,7 +1684,7 @@ func (q *Queries) GetNotification(ctx context.Context, id string) (Notification,
 		&i.CreatedAt,
 		&i.ReadAt,
 		&i.EmailedAt,
-		&i.PageThreadID,
+		&i.NoteThreadID,
 		&i.FileID,
 	)
 	return i, err
@@ -1747,13 +1747,13 @@ func (q *Queries) GetPasskeyByCredentialID(ctx context.Context, credentialID []b
 }
 
 const getPendingInvite = `-- name: GetPendingInvite :one
-SELECT i.id, i.library_id, i.email, i.role, i.expires_at, i.invited_by, w.name AS library_name, u.name AS invited_by_name,
-       i.project_id, i.project_role, p.name AS project_name
+SELECT i.id, i.notebook_id, i.email, i.role, i.expires_at, i.invited_by, w.name AS notebook_name, u.name AS invited_by_name,
+       i.subnotebook_id, i.subnotebook_role, p.name AS subnotebook_name
 FROM invites i
-JOIN libraries w ON w.id = i.library_id
+JOIN notebooks w ON w.id = i.notebook_id
 JOIN users u ON u.id = i.invited_by
-LEFT JOIN projects p ON p.id = i.project_id AND p.library_id = i.library_id AND p.deleted_at IS NULL
-WHERE (i.project_id IS NULL OR p.id IS NOT NULL) AND i.token_hash = ?1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL
+LEFT JOIN subnotebooks p ON p.id = i.subnotebook_id AND p.notebook_id = i.notebook_id AND p.deleted_at IS NULL
+WHERE (i.subnotebook_id IS NULL OR p.id IS NOT NULL) AND i.token_hash = ?1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL
   AND i.expires_at > ?2 AND w.deleted_at IS NULL
 `
 
@@ -1763,62 +1763,35 @@ type GetPendingInviteParams struct {
 }
 
 type GetPendingInviteRow struct {
-	ID            string
-	LibraryID     string
-	Email         string
-	Role          string
-	ExpiresAt     time.Time
-	InvitedBy     string
-	LibraryName   string
-	InvitedByName string
-	ProjectID     sql.NullString
-	ProjectRole   sql.NullString
-	ProjectName   sql.NullString
+	ID              string
+	NotebookID      string
+	Email           string
+	Role            string
+	ExpiresAt       time.Time
+	InvitedBy       string
+	NotebookName    string
+	InvitedByName   string
+	SubnotebookID   sql.NullString
+	SubnotebookRole sql.NullString
+	SubnotebookName sql.NullString
 }
 
-// One to a project that is in the trash or gone is none.
+// One to a subnotebook that is in the trash or gone is none.
 func (q *Queries) GetPendingInvite(ctx context.Context, arg GetPendingInviteParams) (GetPendingInviteRow, error) {
 	row := q.db.QueryRowContext(ctx, getPendingInvite, arg.TokenHash, arg.Now)
 	var i GetPendingInviteRow
 	err := row.Scan(
 		&i.ID,
-		&i.LibraryID,
+		&i.NotebookID,
 		&i.Email,
 		&i.Role,
 		&i.ExpiresAt,
 		&i.InvitedBy,
-		&i.LibraryName,
+		&i.NotebookName,
 		&i.InvitedByName,
-		&i.ProjectID,
-		&i.ProjectRole,
-		&i.ProjectName,
-	)
-	return i, err
-}
-
-const getProject = `-- name: GetProject :one
-SELECT id, library_id, name, owner_id, private, deleted_at FROM projects WHERE id = ?1
-`
-
-type GetProjectRow struct {
-	ID        string
-	LibraryID string
-	Name      string
-	OwnerID   sql.NullString
-	Private   bool
-	DeletedAt sql.NullTime
-}
-
-func (q *Queries) GetProject(ctx context.Context, id string) (GetProjectRow, error) {
-	row := q.db.QueryRowContext(ctx, getProject, id)
-	var i GetProjectRow
-	err := row.Scan(
-		&i.ID,
-		&i.LibraryID,
-		&i.Name,
-		&i.OwnerID,
-		&i.Private,
-		&i.DeletedAt,
+		&i.SubnotebookID,
+		&i.SubnotebookRole,
+		&i.SubnotebookName,
 	)
 	return i, err
 }
@@ -1906,6 +1879,33 @@ func (q *Queries) GetSignInStep(ctx context.Context, arg GetSignInStepParams) (S
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Tries,
+	)
+	return i, err
+}
+
+const getSubnotebook = `-- name: GetSubnotebook :one
+SELECT id, notebook_id, name, owner_id, private, deleted_at FROM subnotebooks WHERE id = ?1
+`
+
+type GetSubnotebookRow struct {
+	ID         string
+	NotebookID string
+	Name       string
+	OwnerID    sql.NullString
+	Private    bool
+	DeletedAt  sql.NullTime
+}
+
+func (q *Queries) GetSubnotebook(ctx context.Context, id string) (GetSubnotebookRow, error) {
+	row := q.db.QueryRowContext(ctx, getSubnotebook, id)
+	var i GetSubnotebookRow
+	err := row.Scan(
+		&i.ID,
+		&i.NotebookID,
+		&i.Name,
+		&i.OwnerID,
+		&i.Private,
+		&i.DeletedAt,
 	)
 	return i, err
 }
@@ -2003,17 +2003,17 @@ func (q *Queries) GetUserTheme(ctx context.Context, arg GetUserThemeParams) (Use
 	return i, err
 }
 
-const givenInProject = `-- name: GivenInProject :one
-SELECT role FROM project_people WHERE project_id = ?1 AND user_id = ?2
+const givenInSubnotebook = `-- name: GivenInSubnotebook :one
+SELECT role FROM subnotebook_people WHERE subnotebook_id = ?1 AND user_id = ?2
 `
 
-type GivenInProjectParams struct {
-	ProjectID string
-	UserID    string
+type GivenInSubnotebookParams struct {
+	SubnotebookID string
+	UserID        string
 }
 
-func (q *Queries) GivenInProject(ctx context.Context, arg GivenInProjectParams) (string, error) {
-	row := q.db.QueryRowContext(ctx, givenInProject, arg.ProjectID, arg.UserID)
+func (q *Queries) GivenInSubnotebook(ctx context.Context, arg GivenInSubnotebookParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, givenInSubnotebook, arg.SubnotebookID, arg.UserID)
 	var role string
 	err := row.Scan(&role)
 	return role, err
@@ -2021,26 +2021,26 @@ func (q *Queries) GivenInProject(ctx context.Context, arg GivenInProjectParams) 
 
 const insertActivity = `-- name: InsertActivity :exec
 
-INSERT INTO activity (id, library_id, project_id, actor_id, kind, data, created_at)
+INSERT INTO activity (id, notebook_id, subnotebook_id, actor_id, kind, data, created_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
 `
 
 type InsertActivityParams struct {
-	ID        string
-	LibraryID string
-	ProjectID string
-	ActorID   string
-	Kind      string
-	Data      string
-	Now       time.Time
+	ID            string
+	NotebookID    string
+	SubnotebookID string
+	ActorID       string
+	Kind          string
+	Data          string
+	Now           time.Time
 }
 
-// Activity: what happened to a project itself, kept as long as it is.
+// Activity: what happened to a subnotebook itself, kept as long as it is.
 func (q *Queries) InsertActivity(ctx context.Context, arg InsertActivityParams) error {
 	_, err := q.db.ExecContext(ctx, insertActivity,
 		arg.ID,
-		arg.LibraryID,
-		arg.ProjectID,
+		arg.NotebookID,
+		arg.SubnotebookID,
 		arg.ActorID,
 		arg.Kind,
 		arg.Data,
@@ -2051,7 +2051,7 @@ func (q *Queries) InsertActivity(ctx context.Context, arg InsertActivityParams) 
 
 const insertApiToken = `-- name: InsertApiToken :exec
 
-INSERT INTO api_tokens (id, user_id, name, token_hash, can_write, all_libraries, created_at, expires_at)
+INSERT INTO api_tokens (id, user_id, name, token_hash, can_write, all_notebooks, created_at, expires_at)
 VALUES (?1, ?2, ?3, ?4, ?5,
         ?6, ?7, ?8)
 `
@@ -2062,7 +2062,7 @@ type InsertApiTokenParams struct {
 	Name         string
 	TokenHash    string
 	CanWrite     bool
-	AllLibraries bool
+	AllNotebooks bool
 	Now          time.Time
 	ExpiresAt    sql.NullTime
 }
@@ -2075,54 +2075,54 @@ func (q *Queries) InsertApiToken(ctx context.Context, arg InsertApiTokenParams) 
 		arg.Name,
 		arg.TokenHash,
 		arg.CanWrite,
-		arg.AllLibraries,
+		arg.AllNotebooks,
 		arg.Now,
 		arg.ExpiresAt,
 	)
 	return err
 }
 
-const insertApiTokenLibrary = `-- name: InsertApiTokenLibrary :exec
-INSERT INTO api_token_libraries (token_id, library_id) VALUES (?1, ?2)
+const insertApiTokenNotebook = `-- name: InsertApiTokenNotebook :exec
+INSERT INTO api_token_notebooks (token_id, notebook_id) VALUES (?1, ?2)
 `
 
-type InsertApiTokenLibraryParams struct {
-	TokenID   string
-	LibraryID string
+type InsertApiTokenNotebookParams struct {
+	TokenID    string
+	NotebookID string
 }
 
-func (q *Queries) InsertApiTokenLibrary(ctx context.Context, arg InsertApiTokenLibraryParams) error {
-	_, err := q.db.ExecContext(ctx, insertApiTokenLibrary, arg.TokenID, arg.LibraryID)
+func (q *Queries) InsertApiTokenNotebook(ctx context.Context, arg InsertApiTokenNotebookParams) error {
+	_, err := q.db.ExecContext(ctx, insertApiTokenNotebook, arg.TokenID, arg.NotebookID)
 	return err
 }
 
 const insertChange = `-- name: InsertChange :exec
-INSERT INTO change_log (library_id, seq, entity, entity_id, scope, page_id, moved, data, actor_id, created_at)
+INSERT INTO change_log (notebook_id, seq, entity, entity_id, scope, note_id, moved, data, actor_id, created_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
         ?8, ?9, ?10)
 `
 
 type InsertChangeParams struct {
-	LibraryID string
-	Seq       int64
-	Entity    string
-	EntityID  string
-	Scope     sql.NullString
-	PageID    sql.NullString
-	Moved     bool
-	Data      string
-	ActorID   string
-	Now       time.Time
+	NotebookID string
+	Seq        int64
+	Entity     string
+	EntityID   string
+	Scope      sql.NullString
+	NoteID     sql.NullString
+	Moved      bool
+	Data       string
+	ActorID    string
+	Now        time.Time
 }
 
 func (q *Queries) InsertChange(ctx context.Context, arg InsertChangeParams) error {
 	_, err := q.db.ExecContext(ctx, insertChange,
-		arg.LibraryID,
+		arg.NotebookID,
 		arg.Seq,
 		arg.Entity,
 		arg.EntityID,
 		arg.Scope,
-		arg.PageID,
+		arg.NoteID,
 		arg.Moved,
 		arg.Data,
 		arg.ActorID,
@@ -2219,9 +2219,43 @@ func (q *Queries) InsertKnownDevice(ctx context.Context, arg InsertKnownDevicePa
 	return err
 }
 
+const insertNoteTemplate = `-- name: InsertNoteTemplate :exec
+INSERT INTO note_templates (id, notebook_id, name, color, fields, body, sort_key, clocks, created_at, updated_at)
+VALUES (?1, ?2, ?3, ?4, ?5,
+        ?6, ?7, ?8, ?9, ?9)
+`
+
+type InsertNoteTemplateParams struct {
+	ID         string
+	NotebookID string
+	Name       string
+	Color      string
+	Fields     string
+	Body       string
+	SortKey    string
+	Clocks     string
+	Now        time.Time
+}
+
+// A built-in note template, made with its notebook.
+func (q *Queries) InsertNoteTemplate(ctx context.Context, arg InsertNoteTemplateParams) error {
+	_, err := q.db.ExecContext(ctx, insertNoteTemplate,
+		arg.ID,
+		arg.NotebookID,
+		arg.Name,
+		arg.Color,
+		arg.Fields,
+		arg.Body,
+		arg.SortKey,
+		arg.Clocks,
+		arg.Now,
+	)
+	return err
+}
+
 const insertNotification = `-- name: InsertNotification :exec
 
-INSERT INTO notifications (id, user_id, library_id, kind, page_thread_id, actor_id, title, body, in_app, created_at, file_id)
+INSERT INTO notifications (id, user_id, notebook_id, kind, note_thread_id, actor_id, title, body, in_app, created_at, file_id)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6,
         ?7, ?8, ?9, ?10, ?11)
 `
@@ -2229,9 +2263,9 @@ VALUES (?1, ?2, ?3, ?4, ?5, ?6,
 type InsertNotificationParams struct {
 	ID           string
 	UserID       string
-	LibraryID    string
+	NotebookID   string
 	Kind         string
-	PageThreadID sql.NullString
+	NoteThreadID sql.NullString
 	ActorID      sql.NullString
 	Title        string
 	Body         string
@@ -2244,17 +2278,17 @@ type InsertNotificationParams struct {
 //
 // What a user reads back counts only where they can still see it: they are
 // still a member, and see what it is about (the rule in syncer's viewer.sees,
-// which the notifier asks). Access lost later, or a page moved out of their
+// which the notifier asks). Access lost later, or a note moved out of their
 // sight, hides the rest. Nor does one about something removed: a deleted
-// library, page, thread or file, or one in a deleted project. These are hidden
+// notebook, note, thread or file, or one in a deleted subnotebook. These are hidden
 // and not deleted, so restoring it brings them back.
 func (q *Queries) InsertNotification(ctx context.Context, arg InsertNotificationParams) error {
 	_, err := q.db.ExecContext(ctx, insertNotification,
 		arg.ID,
 		arg.UserID,
-		arg.LibraryID,
+		arg.NotebookID,
 		arg.Kind,
-		arg.PageThreadID,
+		arg.NoteThreadID,
 		arg.ActorID,
 		arg.Title,
 		arg.Body,
@@ -2298,40 +2332,6 @@ func (q *Queries) InsertOIDCSignIn(ctx context.Context, arg InsertOIDCSignInPara
 		arg.UserID,
 		arg.Now,
 		arg.ExpiresAt,
-	)
-	return err
-}
-
-const insertPageTemplate = `-- name: InsertPageTemplate :exec
-INSERT INTO page_templates (id, library_id, name, color, fields, body, sort_key, clocks, created_at, updated_at)
-VALUES (?1, ?2, ?3, ?4, ?5,
-        ?6, ?7, ?8, ?9, ?9)
-`
-
-type InsertPageTemplateParams struct {
-	ID        string
-	LibraryID string
-	Name      string
-	Color     string
-	Fields    string
-	Body      string
-	SortKey   string
-	Clocks    string
-	Now       time.Time
-}
-
-// A built-in page template, made with its library.
-func (q *Queries) InsertPageTemplate(ctx context.Context, arg InsertPageTemplateParams) error {
-	_, err := q.db.ExecContext(ctx, insertPageTemplate,
-		arg.ID,
-		arg.LibraryID,
-		arg.Name,
-		arg.Color,
-		arg.Fields,
-		arg.Body,
-		arg.SortKey,
-		arg.Clocks,
-		arg.Now,
 	)
 	return err
 }
@@ -2483,15 +2483,15 @@ func (q *Queries) ListActiveSessions(ctx context.Context, arg ListActiveSessions
 const listActivity = `-- name: ListActivity :many
 SELECT a.id, a.actor_id, COALESCE(u.name, '') AS actor_name, a.kind, a.data, a.created_at
 FROM activity a LEFT JOIN users u ON u.id = a.actor_id
-WHERE a.library_id = ?1 AND a.project_id = ?2
+WHERE a.notebook_id = ?1 AND a.subnotebook_id = ?2
 ORDER BY a.created_at DESC, a.id DESC
 LIMIT CAST(?3 AS BIGINT)
 `
 
 type ListActivityParams struct {
-	LibraryID string
-	ProjectID string
-	MaxRows   int64
+	NotebookID    string
+	SubnotebookID string
+	MaxRows       int64
 }
 
 type ListActivityRow struct {
@@ -2504,7 +2504,7 @@ type ListActivityRow struct {
 }
 
 func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]ListActivityRow, error) {
-	rows, err := q.db.QueryContext(ctx, listActivity, arg.LibraryID, arg.ProjectID, arg.MaxRows)
+	rows, err := q.db.QueryContext(ctx, listActivity, arg.NotebookID, arg.SubnotebookID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -2574,13 +2574,13 @@ func (q *Queries) ListActorNotifications(ctx context.Context, actorID sql.NullSt
 	return items, nil
 }
 
-const listAllLibraryIDs = `-- name: ListAllLibraryIDs :many
-SELECT id FROM libraries ORDER BY id
+const listAllNotebookIDs = `-- name: ListAllNotebookIDs :many
+SELECT id FROM notebooks ORDER BY id
 `
 
-// Every library, deleted ones too: compaction covers them all.
-func (q *Queries) ListAllLibraryIDs(ctx context.Context) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listAllLibraryIDs)
+// Every notebook, deleted ones too: compaction covers them all.
+func (q *Queries) ListAllNotebookIDs(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAllNotebookIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -2603,10 +2603,10 @@ func (q *Queries) ListAllLibraryIDs(ctx context.Context) ([]string, error) {
 }
 
 const listAllPendingInvites = `-- name: ListAllPendingInvites :many
-SELECT i.id, i.library_id, i.email, i.role, i.created_at, i.expires_at,
-       w.name AS library_name, u.name AS invited_by_name
+SELECT i.id, i.notebook_id, i.email, i.role, i.created_at, i.expires_at,
+       w.name AS notebook_name, u.name AS invited_by_name
 FROM invites i
-JOIN libraries w ON w.id = i.library_id
+JOIN notebooks w ON w.id = i.notebook_id
 JOIN users u ON u.id = i.invited_by
 WHERE i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > ?1 AND w.deleted_at IS NULL
 ORDER BY i.created_at, i.id
@@ -2614,12 +2614,12 @@ ORDER BY i.created_at, i.id
 
 type ListAllPendingInvitesRow struct {
 	ID            string
-	LibraryID     string
+	NotebookID    string
 	Email         string
 	Role          string
 	CreatedAt     time.Time
 	ExpiresAt     time.Time
-	LibraryName   string
+	NotebookName  string
 	InvitedByName string
 }
 
@@ -2635,12 +2635,12 @@ func (q *Queries) ListAllPendingInvites(ctx context.Context, now time.Time) ([]L
 		var i ListAllPendingInvitesRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.LibraryID,
+			&i.NotebookID,
 			&i.Email,
 			&i.Role,
 			&i.CreatedAt,
 			&i.ExpiresAt,
-			&i.LibraryName,
+			&i.NotebookName,
 			&i.InvitedByName,
 		); err != nil {
 			return nil, err
@@ -2688,24 +2688,24 @@ func (q *Queries) ListAllSecondSteps(ctx context.Context) ([]ListAllSecondStepsR
 	return items, nil
 }
 
-const listApiTokenLibraries = `-- name: ListApiTokenLibraries :many
-SELECT library_id FROM api_token_libraries WHERE token_id = ?1 ORDER BY library_id
+const listApiTokenNotebooks = `-- name: ListApiTokenNotebooks :many
+SELECT notebook_id FROM api_token_notebooks WHERE token_id = ?1 ORDER BY notebook_id
 `
 
-// The libraries a token reaches, when it does not reach them all.
-func (q *Queries) ListApiTokenLibraries(ctx context.Context, tokenID string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listApiTokenLibraries, tokenID)
+// The notebooks a token reaches, when it does not reach them all.
+func (q *Queries) ListApiTokenNotebooks(ctx context.Context, tokenID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listApiTokenNotebooks, tokenID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var items []string
 	for rows.Next() {
-		var library_id string
-		if err := rows.Scan(&library_id); err != nil {
+		var notebook_id string
+		if err := rows.Scan(&notebook_id); err != nil {
 			return nil, err
 		}
-		items = append(items, library_id)
+		items = append(items, notebook_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -2717,7 +2717,7 @@ func (q *Queries) ListApiTokenLibraries(ctx context.Context, tokenID string) ([]
 }
 
 const listApiTokens = `-- name: ListApiTokens :many
-SELECT id, user_id, name, token_hash, can_write, created_at, expires_at, last_used_at, revoked_at, all_libraries FROM api_tokens WHERE user_id = ?1 AND revoked_at IS NULL
+SELECT id, user_id, name, token_hash, can_write, created_at, expires_at, last_used_at, revoked_at, all_notebooks FROM api_tokens WHERE user_id = ?1 AND revoked_at IS NULL
 ORDER BY created_at DESC, id DESC
 `
 
@@ -2741,7 +2741,7 @@ func (q *Queries) ListApiTokens(ctx context.Context, userID string) ([]ApiToken,
 			&i.ExpiresAt,
 			&i.LastUsedAt,
 			&i.RevokedAt,
-			&i.AllLibraries,
+			&i.AllNotebooks,
 		); err != nil {
 			return nil, err
 		}
@@ -2757,18 +2757,18 @@ func (q *Queries) ListApiTokens(ctx context.Context, userID string) ([]ApiToken,
 }
 
 const listChangedScopes = `-- name: ListChangedScopes :many
-SELECT DISTINCT scope FROM change_log WHERE library_id = ?1 AND seq > ?2 AND seq <= ?3
+SELECT DISTINCT scope FROM change_log WHERE notebook_id = ?1 AND seq > ?2 AND seq <= ?3
 `
 
 type ListChangedScopesParams struct {
-	LibraryID string
-	After     int64
-	UpTo      int64
+	NotebookID string
+	After      int64
+	UpTo       int64
 }
 
 // Whom a stretch of changes is for: each scope in it, once (syncer's scope).
 func (q *Queries) ListChangedScopes(ctx context.Context, arg ListChangedScopesParams) ([]sql.NullString, error) {
-	rows, err := q.db.QueryContext(ctx, listChangedScopes, arg.LibraryID, arg.After, arg.UpTo)
+	rows, err := q.db.QueryContext(ctx, listChangedScopes, arg.NotebookID, arg.After, arg.UpTo)
 	if err != nil {
 		return nil, err
 	}
@@ -2791,20 +2791,20 @@ func (q *Queries) ListChangedScopes(ctx context.Context, arg ListChangedScopesPa
 }
 
 const listChanges = `-- name: ListChanges :many
-SELECT library_id, seq, entity, entity_id, scope, page_id, moved, data, actor_id, created_at FROM change_log
-WHERE library_id = ?1 AND seq > ?2
+SELECT notebook_id, seq, entity, entity_id, scope, note_id, moved, data, actor_id, created_at FROM change_log
+WHERE notebook_id = ?1 AND seq > ?2
 ORDER BY seq
 LIMIT CAST(?3 AS BIGINT)
 `
 
 type ListChangesParams struct {
-	LibraryID string
-	After     int64
-	MaxRows   int64
+	NotebookID string
+	After      int64
+	MaxRows    int64
 }
 
 func (q *Queries) ListChanges(ctx context.Context, arg ListChangesParams) ([]ChangeLog, error) {
-	rows, err := q.db.QueryContext(ctx, listChanges, arg.LibraryID, arg.After, arg.MaxRows)
+	rows, err := q.db.QueryContext(ctx, listChanges, arg.NotebookID, arg.After, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -2813,12 +2813,12 @@ func (q *Queries) ListChanges(ctx context.Context, arg ListChangesParams) ([]Cha
 	for rows.Next() {
 		var i ChangeLog
 		if err := rows.Scan(
-			&i.LibraryID,
+			&i.NotebookID,
 			&i.Seq,
 			&i.Entity,
 			&i.EntityID,
 			&i.Scope,
-			&i.PageID,
+			&i.NoteID,
 			&i.Moved,
 			&i.Data,
 			&i.ActorID,
@@ -2839,11 +2839,11 @@ func (q *Queries) ListChanges(ctx context.Context, arg ListChangesParams) ([]Cha
 
 const listCoMemberIDs = `-- name: ListCoMemberIDs :many
 SELECT DISTINCT b.user_id FROM memberships a
-JOIN memberships b ON b.library_id = a.library_id
+JOIN memberships b ON b.notebook_id = a.notebook_id
 WHERE a.user_id = ?1
 `
 
-// Everyone who shares a library with a user, the user included.
+// Everyone who shares a notebook with a user, the user included.
 func (q *Queries) ListCoMemberIDs(ctx context.Context, userID string) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listCoMemberIDs, userID)
 	if err != nil {
@@ -3012,22 +3012,22 @@ func (q *Queries) ListDueJobsOfLane(ctx context.Context, arg ListDueJobsOfLanePa
 const listFormerMembers = `-- name: ListFormerMembers :many
 SELECT u.id, u.name, u.deleted_at FROM users u
 WHERE u.id IN (
-    SELECT g.created_by FROM pages g WHERE g.library_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
-    UNION SELECT pc.author_id FROM page_comments pc JOIN pages g ON g.id = pc.page_id
-        WHERE pc.library_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
-    UNION SELECT pt.created_by FROM page_threads pt JOIN pages g ON g.id = pt.page_id
-        WHERE pt.library_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
-    UNION SELECT a.uploaded_by FROM page_attachments a JOIN pages g ON g.id = a.page_id
-        WHERE a.library_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
-    UNION SELECT fv.uploaded_by FROM file_versions fv WHERE fv.library_id = ?1
+    SELECT g.created_by FROM notes g WHERE g.notebook_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
+    UNION SELECT pc.author_id FROM note_comments pc JOIN notes g ON g.id = pc.note_id
+        WHERE pc.notebook_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
+    UNION SELECT pt.created_by FROM note_threads pt JOIN notes g ON g.id = pt.note_id
+        WHERE pt.notebook_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
+    UNION SELECT a.uploaded_by FROM note_attachments a JOIN notes g ON g.id = a.note_id
+        WHERE a.notebook_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
+    UNION SELECT fv.uploaded_by FROM file_versions fv WHERE fv.notebook_id = ?1
 )
-AND u.id NOT IN (SELECT m.user_id FROM memberships m WHERE m.library_id = ?1)
+AND u.id NOT IN (SELECT m.user_id FROM memberships m WHERE m.notebook_id = ?1)
 ORDER BY u.name, u.id
 `
 
 type ListFormerMembersParams struct {
-	LibraryID string
-	ViewerID  sql.NullString
+	NotebookID string
+	ViewerID   sql.NullString
 }
 
 type ListFormerMembersRow struct {
@@ -3036,11 +3036,11 @@ type ListFormerMembersRow struct {
 	DeletedAt sql.NullTime
 }
 
-// People whose work is in a library (pages, comments and files) but who are no
+// People whose work is in a notebook (notes, comments and files) but who are no
 // longer members: those who left, and deleted accounts. What is in someone
 // else's Unfiled says nothing here.
 func (q *Queries) ListFormerMembers(ctx context.Context, arg ListFormerMembersParams) ([]ListFormerMembersRow, error) {
-	rows, err := q.db.QueryContext(ctx, listFormerMembers, arg.LibraryID, arg.ViewerID)
+	rows, err := q.db.QueryContext(ctx, listFormerMembers, arg.NotebookID, arg.ViewerID)
 	if err != nil {
 		return nil, err
 	}
@@ -3099,108 +3099,6 @@ func (q *Queries) ListInstanceAdmins(ctx context.Context) ([]User, error) {
 	return items, nil
 }
 
-const listLibrariesAdrift = `-- name: ListLibrariesAdrift :many
-SELECT DISTINCT p.library_id FROM projects p JOIN libraries l ON l.id = p.library_id
-WHERE l.deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = p.library_id AND m.user_id = p.owner_id AND (p.private = TRUE OR m.role <> 'guest'))
-ORDER BY p.library_id
-`
-
-// The libraries that have such projects.
-func (q *Queries) ListLibrariesAdrift(ctx context.Context) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listLibrariesAdrift)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var library_id string
-		if err := rows.Scan(&library_id); err != nil {
-			return nil, err
-		}
-		items = append(items, library_id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listLibrariesForUser = `-- name: ListLibrariesForUser :many
-SELECT w.id, w.name, w.slug, w.is_personal, m.role
-FROM libraries w JOIN memberships m ON m.library_id = w.id
-WHERE m.user_id = ?1 AND w.deleted_at IS NULL
-ORDER BY w.is_personal DESC, w.name
-`
-
-type ListLibrariesForUserRow struct {
-	ID         string
-	Name       string
-	Slug       string
-	IsPersonal bool
-	Role       string
-}
-
-func (q *Queries) ListLibrariesForUser(ctx context.Context, userID string) ([]ListLibrariesForUserRow, error) {
-	rows, err := q.db.QueryContext(ctx, listLibrariesForUser, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListLibrariesForUserRow
-	for rows.Next() {
-		var i ListLibrariesForUserRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Slug,
-			&i.IsPersonal,
-			&i.Role,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listLibraryThemeIDs = `-- name: ListLibraryThemeIDs :many
-SELECT id FROM library_themes WHERE library_id = ?1 AND deleted_at IS NULL
-`
-
-func (q *Queries) ListLibraryThemeIDs(ctx context.Context, libraryID string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listLibraryThemeIDs, libraryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listLiveUsers = `-- name: ListLiveUsers :many
 SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar FROM users WHERE deleted_at IS NULL ORDER BY name, id
 `
@@ -3240,11 +3138,11 @@ func (q *Queries) ListLiveUsers(ctx context.Context) ([]User, error) {
 }
 
 const listMemberIDs = `-- name: ListMemberIDs :many
-SELECT user_id FROM memberships WHERE library_id = ?1
+SELECT user_id FROM memberships WHERE notebook_id = ?1
 `
 
-func (q *Queries) ListMemberIDs(ctx context.Context, libraryID string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listMemberIDs, libraryID)
+func (q *Queries) ListMemberIDs(ctx context.Context, notebookID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listMemberIDs, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -3267,7 +3165,7 @@ func (q *Queries) ListMemberIDs(ctx context.Context, libraryID string) ([]string
 }
 
 const listMemberRoles = `-- name: ListMemberRoles :many
-SELECT user_id, role FROM memberships WHERE library_id = ?1 ORDER BY user_id
+SELECT user_id, role FROM memberships WHERE notebook_id = ?1 ORDER BY user_id
 `
 
 type ListMemberRolesRow struct {
@@ -3275,8 +3173,8 @@ type ListMemberRolesRow struct {
 	Role   string
 }
 
-func (q *Queries) ListMemberRoles(ctx context.Context, libraryID string) ([]ListMemberRolesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listMemberRoles, libraryID)
+func (q *Queries) ListMemberRoles(ctx context.Context, notebookID string) ([]ListMemberRolesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMemberRoles, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -3300,7 +3198,7 @@ func (q *Queries) ListMemberRoles(ctx context.Context, libraryID string) ([]List
 
 const listMemberSettings = `-- name: ListMemberSettings :many
 SELECT u.id, u.settings FROM memberships m JOIN users u ON u.id = m.user_id
-WHERE m.library_id = ?1
+WHERE m.notebook_id = ?1
 `
 
 type ListMemberSettingsRow struct {
@@ -3308,9 +3206,9 @@ type ListMemberSettingsRow struct {
 	Settings string
 }
 
-// Each member's settings, to count who uses each theme the library offers.
-func (q *Queries) ListMemberSettings(ctx context.Context, libraryID string) ([]ListMemberSettingsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listMemberSettings, libraryID)
+// Each member's settings, to count who uses each theme the notebook offers.
+func (q *Queries) ListMemberSettings(ctx context.Context, notebookID string) ([]ListMemberSettingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMemberSettings, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -3335,7 +3233,7 @@ func (q *Queries) ListMemberSettings(ctx context.Context, libraryID string) ([]L
 const listMembers = `-- name: ListMembers :many
 SELECT u.id, u.email, u.name, m.role, m.created_at, u.avatar
 FROM memberships m JOIN users u ON u.id = m.user_id
-WHERE m.library_id = ?1
+WHERE m.notebook_id = ?1
 ORDER BY m.created_at
 `
 
@@ -3348,8 +3246,8 @@ type ListMembersRow struct {
 	Avatar    sql.NullString
 }
 
-func (q *Queries) ListMembers(ctx context.Context, libraryID string) ([]ListMembersRow, error) {
-	rows, err := q.db.QueryContext(ctx, listMembers, libraryID)
+func (q *Queries) ListMembers(ctx context.Context, notebookID string) ([]ListMembersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMembers, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -3378,20 +3276,122 @@ func (q *Queries) ListMembers(ctx context.Context, libraryID string) ([]ListMemb
 	return items, nil
 }
 
+const listNotebookThemeIDs = `-- name: ListNotebookThemeIDs :many
+SELECT id FROM notebook_themes WHERE notebook_id = ?1 AND deleted_at IS NULL
+`
+
+func (q *Queries) ListNotebookThemeIDs(ctx context.Context, notebookID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listNotebookThemeIDs, notebookID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNotebooksAdrift = `-- name: ListNotebooksAdrift :many
+SELECT DISTINCT p.notebook_id FROM subnotebooks p JOIN notebooks l ON l.id = p.notebook_id
+WHERE l.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.notebook_id = p.notebook_id AND m.user_id = p.owner_id AND (p.private = TRUE OR m.role <> 'guest'))
+ORDER BY p.notebook_id
+`
+
+// The notebooks that have such subnotebooks.
+func (q *Queries) ListNotebooksAdrift(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listNotebooksAdrift)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var notebook_id string
+		if err := rows.Scan(&notebook_id); err != nil {
+			return nil, err
+		}
+		items = append(items, notebook_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNotebooksForUser = `-- name: ListNotebooksForUser :many
+SELECT w.id, w.name, w.slug, w.is_personal, m.role
+FROM notebooks w JOIN memberships m ON m.notebook_id = w.id
+WHERE m.user_id = ?1 AND w.deleted_at IS NULL
+ORDER BY w.is_personal DESC, w.name
+`
+
+type ListNotebooksForUserRow struct {
+	ID         string
+	Name       string
+	Slug       string
+	IsPersonal bool
+	Role       string
+}
+
+func (q *Queries) ListNotebooksForUser(ctx context.Context, userID string) ([]ListNotebooksForUserRow, error) {
+	rows, err := q.db.QueryContext(ctx, listNotebooksForUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNotebooksForUserRow
+	for rows.Next() {
+		var i ListNotebooksForUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Slug,
+			&i.IsPersonal,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNotifications = `-- name: ListNotifications :many
-SELECT n.id, n.library_id, n.kind, n.page_thread_id, n.file_id, n.actor_id, COALESCE(u.name, '') AS actor_name,
+SELECT n.id, n.notebook_id, n.kind, n.note_thread_id, n.file_id, n.actor_id, COALESCE(u.name, '') AS actor_name,
        n.title, n.body, n.created_at, n.read_at, u.avatar AS actor_avatar
 FROM notifications n LEFT JOIN users u ON u.id = n.actor_id
-LEFT JOIN page_threads th ON th.id = n.page_thread_id
-LEFT JOIN pages g ON g.id = th.page_id
-LEFT JOIN projects p ON p.id = g.project_id
+LEFT JOIN note_threads th ON th.id = n.note_thread_id
+LEFT JOIN notes g ON g.id = th.note_id
+LEFT JOIN subnotebooks p ON p.id = g.subnotebook_id
 LEFT JOIN files f ON f.id = n.file_id
-LEFT JOIN projects fp ON fp.id = f.project_id
+LEFT JOIN subnotebooks fp ON fp.id = f.subnotebook_id
 WHERE n.user_id = ?1 AND n.in_app = TRUE
   AND (n.created_at < ?2 OR (n.created_at = ?2 AND n.id < ?3))
-  AND EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = n.library_id AND m.user_id = n.user_id)
-  AND EXISTS (SELECT 1 FROM libraries w WHERE w.id = n.library_id AND w.deleted_at IS NULL)
-  AND (n.page_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND p.deleted_at IS NULL)
+  AND EXISTS (SELECT 1 FROM memberships m WHERE m.notebook_id = n.notebook_id AND m.user_id = n.user_id)
+  AND EXISTS (SELECT 1 FROM notebooks w WHERE w.id = n.notebook_id AND w.deleted_at IS NULL)
+  AND (n.note_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND p.deleted_at IS NULL)
   AND (n.file_id IS NULL OR f.id IS NOT NULL AND f.deleted_at IS NULL AND fp.deleted_at IS NULL)
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT CAST(?4 AS BIGINT)
@@ -3406,9 +3406,9 @@ type ListNotificationsParams struct {
 
 type ListNotificationsRow struct {
 	ID           string
-	LibraryID    string
+	NotebookID   string
 	Kind         string
-	PageThreadID sql.NullString
+	NoteThreadID sql.NullString
 	FileID       sql.NullString
 	ActorID      sql.NullString
 	ActorName    string
@@ -3435,9 +3435,9 @@ func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsPa
 		var i ListNotificationsRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.LibraryID,
+			&i.NotebookID,
 			&i.Kind,
-			&i.PageThreadID,
+			&i.NoteThreadID,
 			&i.FileID,
 			&i.ActorID,
 			&i.ActorName,
@@ -3564,18 +3564,18 @@ func (q *Queries) ListPasskeys(ctx context.Context, userID string) ([]Passkey, e
 }
 
 const listPendingInvites = `-- name: ListPendingInvites :many
-SELECT id, library_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, revoked_at, project_id, project_role FROM invites
-WHERE library_id = ?1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?2
+SELECT id, notebook_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, revoked_at, subnotebook_id, subnotebook_role FROM invites
+WHERE notebook_id = ?1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?2
 ORDER BY created_at
 `
 
 type ListPendingInvitesParams struct {
-	LibraryID string
-	Now       time.Time
+	NotebookID string
+	Now        time.Time
 }
 
 func (q *Queries) ListPendingInvites(ctx context.Context, arg ListPendingInvitesParams) ([]Invite, error) {
-	rows, err := q.db.QueryContext(ctx, listPendingInvites, arg.LibraryID, arg.Now)
+	rows, err := q.db.QueryContext(ctx, listPendingInvites, arg.NotebookID, arg.Now)
 	if err != nil {
 		return nil, err
 	}
@@ -3585,7 +3585,7 @@ func (q *Queries) ListPendingInvites(ctx context.Context, arg ListPendingInvites
 		var i Invite
 		if err := rows.Scan(
 			&i.ID,
-			&i.LibraryID,
+			&i.NotebookID,
 			&i.Email,
 			&i.Role,
 			&i.TokenHash,
@@ -3594,8 +3594,8 @@ func (q *Queries) ListPendingInvites(ctx context.Context, arg ListPendingInvites
 			&i.ExpiresAt,
 			&i.AcceptedAt,
 			&i.RevokedAt,
-			&i.ProjectID,
-			&i.ProjectRole,
+			&i.SubnotebookID,
+			&i.SubnotebookRole,
 		); err != nil {
 			return nil, err
 		}
@@ -3610,24 +3610,24 @@ func (q *Queries) ListPendingInvites(ctx context.Context, arg ListPendingInvites
 	return items, nil
 }
 
-const listPrivateProjects = `-- name: ListPrivateProjects :many
-SELECT id, owner_id FROM projects WHERE library_id = ?1 AND private = TRUE ORDER BY id
+const listPrivateSubnotebooks = `-- name: ListPrivateSubnotebooks :many
+SELECT id, owner_id FROM subnotebooks WHERE notebook_id = ?1 AND private = TRUE ORDER BY id
 `
 
-type ListPrivateProjectsRow struct {
+type ListPrivateSubnotebooksRow struct {
 	ID      string
 	OwnerID sql.NullString
 }
 
-func (q *Queries) ListPrivateProjects(ctx context.Context, libraryID string) ([]ListPrivateProjectsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listPrivateProjects, libraryID)
+func (q *Queries) ListPrivateSubnotebooks(ctx context.Context, notebookID string) ([]ListPrivateSubnotebooksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPrivateSubnotebooks, notebookID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListPrivateProjectsRow
+	var items []ListPrivateSubnotebooksRow
 	for rows.Next() {
-		var i ListPrivateProjectsRow
+		var i ListPrivateSubnotebooksRow
 		if err := rows.Scan(&i.ID, &i.OwnerID); err != nil {
 			return nil, err
 		}
@@ -3642,292 +3642,40 @@ func (q *Queries) ListPrivateProjects(ctx context.Context, libraryID string) ([]
 	return items, nil
 }
 
-const listPrivateProjectsOf = `-- name: ListPrivateProjectsOf :many
-SELECT p.id, p.library_id, p.name, p.deleted_at, EXISTS (
-    SELECT 1 FROM project_people pp JOIN memberships m ON m.library_id = p.library_id AND m.user_id = pp.user_id
-    WHERE pp.project_id = p.id AND pp.role = 'editor' AND m.role <> 'guest' AND pp.user_id <> p.owner_id) AS taken_over
-FROM projects p JOIN libraries l ON l.id = p.library_id
+const listPrivateSubnotebooksOf = `-- name: ListPrivateSubnotebooksOf :many
+SELECT p.id, p.notebook_id, p.name, p.deleted_at, EXISTS (
+    SELECT 1 FROM subnotebook_people pp JOIN memberships m ON m.notebook_id = p.notebook_id AND m.user_id = pp.user_id
+    WHERE pp.subnotebook_id = p.id AND pp.role = 'editor' AND m.role <> 'guest' AND pp.user_id <> p.owner_id) AS taken_over
+FROM subnotebooks p JOIN notebooks l ON l.id = p.notebook_id
 WHERE p.owner_id = ?1 AND p.private = TRUE AND l.deleted_at IS NULL
 ORDER BY p.name, p.id
 `
 
-type ListPrivateProjectsOfRow struct {
-	ID        string
-	LibraryID string
-	Name      string
-	DeletedAt sql.NullTime
-	TakenOver bool
+type ListPrivateSubnotebooksOfRow struct {
+	ID         string
+	NotebookID string
+	Name       string
+	DeletedAt  sql.NullTime
+	TakenOver  bool
 }
 
-// Someone's private projects in the libraries they share, and whether an
+// Someone's private subnotebooks in the notebooks they share, and whether an
 // editor there would take each over from them.
-func (q *Queries) ListPrivateProjectsOf(ctx context.Context, userID sql.NullString) ([]ListPrivateProjectsOfRow, error) {
-	rows, err := q.db.QueryContext(ctx, listPrivateProjectsOf, userID)
+func (q *Queries) ListPrivateSubnotebooksOf(ctx context.Context, userID sql.NullString) ([]ListPrivateSubnotebooksOfRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPrivateSubnotebooksOf, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListPrivateProjectsOfRow
+	var items []ListPrivateSubnotebooksOfRow
 	for rows.Next() {
-		var i ListPrivateProjectsOfRow
+		var i ListPrivateSubnotebooksOfRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.LibraryID,
+			&i.NotebookID,
 			&i.Name,
 			&i.DeletedAt,
 			&i.TakenOver,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listProjectGuests = `-- name: ListProjectGuests :many
-SELECT u.id, u.name, u.email, pp.created_at AS shared_at, u.avatar
-FROM memberships m
-JOIN users u ON u.id = m.user_id
-LEFT JOIN project_people pp ON pp.user_id = m.user_id AND pp.project_id = ?1
-WHERE m.library_id = ?2 AND m.role = 'guest'
-ORDER BY u.name, u.id
-`
-
-type ListProjectGuestsParams struct {
-	ProjectID string
-	LibraryID string
-}
-
-type ListProjectGuestsRow struct {
-	ID       string
-	Name     string
-	Email    string
-	SharedAt sql.NullTime
-	Avatar   sql.NullString
-}
-
-// A library's guests, and what each was given in the project.
-func (q *Queries) ListProjectGuests(ctx context.Context, arg ListProjectGuestsParams) ([]ListProjectGuestsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listProjectGuests, arg.ProjectID, arg.LibraryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListProjectGuestsRow
-	for rows.Next() {
-		var i ListProjectGuestsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Email,
-			&i.SharedAt,
-			&i.Avatar,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listProjectPeople = `-- name: ListProjectPeople :many
-SELECT pp.project_id, pp.user_id, pp.role FROM project_people pp
-WHERE pp.project_id IN (SELECT p.id FROM projects p WHERE p.library_id = ?1)
-ORDER BY pp.project_id, pp.user_id
-`
-
-type ListProjectPeopleRow struct {
-	ProjectID string
-	UserID    string
-	Role      string
-}
-
-// Everyone given a role in a project of a library.
-func (q *Queries) ListProjectPeople(ctx context.Context, libraryID string) ([]ListProjectPeopleRow, error) {
-	rows, err := q.db.QueryContext(ctx, listProjectPeople, libraryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListProjectPeopleRow
-	for rows.Next() {
-		var i ListProjectPeopleRow
-		if err := rows.Scan(&i.ProjectID, &i.UserID, &i.Role); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listProjects = `-- name: ListProjects :many
-SELECT id, private, owner_id FROM projects WHERE library_id = ?1
-`
-
-type ListProjectsRow struct {
-	ID      string
-	Private bool
-	OwnerID sql.NullString
-}
-
-func (q *Queries) ListProjects(ctx context.Context, libraryID string) ([]ListProjectsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listProjects, libraryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListProjectsRow
-	for rows.Next() {
-		var i ListProjectsRow
-		if err := rows.Scan(&i.ID, &i.Private, &i.OwnerID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listProjectsAdrift = `-- name: ListProjectsAdrift :many
-SELECT p.id FROM projects p JOIN libraries l ON l.id = p.library_id
-WHERE p.library_id = ?1 AND l.deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = p.library_id AND m.user_id = p.owner_id AND (p.private = TRUE OR m.role <> 'guest'))
-ORDER BY p.id
-`
-
-// The projects of a library whose owner is not in it any more, or is a guest
-// there now, who can own a private one only.
-func (q *Queries) ListProjectsAdrift(ctx context.Context, libraryID string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listProjectsAdrift, libraryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listProjectsForServer = `-- name: ListProjectsForServer :many
-SELECT p.id, l.name AS library_name, p.private, p.created_at, CAST(
-    COALESCE((SELECT SUM(fv.size) FROM file_versions fv JOIN files f ON f.id = fv.file_id WHERE f.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(a.size) FROM page_attachments a JOIN pages g ON g.id = a.page_id WHERE g.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(u.data)) FROM page_updates u JOIN pages g ON g.id = u.page_id WHERE g.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(v.body)) FROM page_versions v JOIN pages g ON g.id = v.page_id WHERE g.project_id = p.id), 0)
- AS BIGINT) AS bytes
-FROM projects p JOIN libraries l ON l.id = p.library_id
-WHERE p.owner_id = ?1 AND p.deleted_at IS NULL AND l.deleted_at IS NULL
-ORDER BY l.name, p.created_at, p.id
-`
-
-type ListProjectsForServerRow struct {
-	ID          string
-	LibraryName string
-	Private     bool
-	CreatedAt   time.Time
-	Bytes       int64
-}
-
-// Someone's projects as whoever runs the server is told of them: no names.
-func (q *Queries) ListProjectsForServer(ctx context.Context, userID sql.NullString) ([]ListProjectsForServerRow, error) {
-	rows, err := q.db.QueryContext(ctx, listProjectsForServer, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListProjectsForServerRow
-	for rows.Next() {
-		var i ListProjectsForServerRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.LibraryName,
-			&i.Private,
-			&i.CreatedAt,
-			&i.Bytes,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listProjectsOf = `-- name: ListProjectsOf :many
-SELECT p.id, p.private, p.owner_id, pp.role AS given
-FROM projects p LEFT JOIN project_people pp ON pp.project_id = p.id AND pp.user_id = ?1
-WHERE p.library_id = ?2 AND (p.private = TRUE OR p.owner_id = ?1 OR pp.user_id IS NOT NULL)
-`
-
-type ListProjectsOfParams struct {
-	UserID    string
-	LibraryID string
-}
-
-type ListProjectsOfRow struct {
-	ID      string
-	Private bool
-	OwnerID sql.NullString
-	Given   sql.NullString
-}
-
-// The projects of a library in which someone's role is not only what the
-// library makes them: private ones, their own, and those they were given a
-// role in (internal/access).
-func (q *Queries) ListProjectsOf(ctx context.Context, arg ListProjectsOfParams) ([]ListProjectsOfRow, error) {
-	rows, err := q.db.QueryContext(ctx, listProjectsOf, arg.UserID, arg.LibraryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListProjectsOfRow
-	for rows.Next() {
-		var i ListProjectsOfRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Private,
-			&i.OwnerID,
-			&i.Given,
 		); err != nil {
 			return nil, err
 		}
@@ -4097,7 +3845,7 @@ func (q *Queries) ListSessionActivity(ctx context.Context) ([]ListSessionActivit
 }
 
 const listStorageKeys = `-- name: ListStorageKeys :many
-SELECT storage_key FROM page_attachments
+SELECT storage_key FROM note_attachments
 UNION SELECT storage_key FROM file_versions
 UNION SELECT avatar FROM users WHERE avatar IS NOT NULL
 `
@@ -4125,19 +3873,271 @@ func (q *Queries) ListStorageKeys(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const listSubnotebookGuests = `-- name: ListSubnotebookGuests :many
+SELECT u.id, u.name, u.email, pp.created_at AS shared_at, u.avatar
+FROM memberships m
+JOIN users u ON u.id = m.user_id
+LEFT JOIN subnotebook_people pp ON pp.user_id = m.user_id AND pp.subnotebook_id = ?1
+WHERE m.notebook_id = ?2 AND m.role = 'guest'
+ORDER BY u.name, u.id
+`
+
+type ListSubnotebookGuestsParams struct {
+	SubnotebookID string
+	NotebookID    string
+}
+
+type ListSubnotebookGuestsRow struct {
+	ID       string
+	Name     string
+	Email    string
+	SharedAt sql.NullTime
+	Avatar   sql.NullString
+}
+
+// A notebook's guests, and what each was given in the subnotebook.
+func (q *Queries) ListSubnotebookGuests(ctx context.Context, arg ListSubnotebookGuestsParams) ([]ListSubnotebookGuestsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSubnotebookGuests, arg.SubnotebookID, arg.NotebookID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSubnotebookGuestsRow
+	for rows.Next() {
+		var i ListSubnotebookGuestsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.SharedAt,
+			&i.Avatar,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSubnotebookPeople = `-- name: ListSubnotebookPeople :many
+SELECT pp.subnotebook_id, pp.user_id, pp.role FROM subnotebook_people pp
+WHERE pp.subnotebook_id IN (SELECT p.id FROM subnotebooks p WHERE p.notebook_id = ?1)
+ORDER BY pp.subnotebook_id, pp.user_id
+`
+
+type ListSubnotebookPeopleRow struct {
+	SubnotebookID string
+	UserID        string
+	Role          string
+}
+
+// Everyone given a role in a subnotebook of a notebook.
+func (q *Queries) ListSubnotebookPeople(ctx context.Context, notebookID string) ([]ListSubnotebookPeopleRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSubnotebookPeople, notebookID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSubnotebookPeopleRow
+	for rows.Next() {
+		var i ListSubnotebookPeopleRow
+		if err := rows.Scan(&i.SubnotebookID, &i.UserID, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSubnotebooks = `-- name: ListSubnotebooks :many
+SELECT id, private, owner_id FROM subnotebooks WHERE notebook_id = ?1
+`
+
+type ListSubnotebooksRow struct {
+	ID      string
+	Private bool
+	OwnerID sql.NullString
+}
+
+func (q *Queries) ListSubnotebooks(ctx context.Context, notebookID string) ([]ListSubnotebooksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSubnotebooks, notebookID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSubnotebooksRow
+	for rows.Next() {
+		var i ListSubnotebooksRow
+		if err := rows.Scan(&i.ID, &i.Private, &i.OwnerID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSubnotebooksAdrift = `-- name: ListSubnotebooksAdrift :many
+SELECT p.id FROM subnotebooks p JOIN notebooks l ON l.id = p.notebook_id
+WHERE p.notebook_id = ?1 AND l.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.notebook_id = p.notebook_id AND m.user_id = p.owner_id AND (p.private = TRUE OR m.role <> 'guest'))
+ORDER BY p.id
+`
+
+// The subnotebooks of a notebook whose owner is not in it any more, or is a guest
+// there now, who can own a private one only.
+func (q *Queries) ListSubnotebooksAdrift(ctx context.Context, notebookID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listSubnotebooksAdrift, notebookID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSubnotebooksForServer = `-- name: ListSubnotebooksForServer :many
+SELECT p.id, l.name AS notebook_name, p.private, p.created_at, CAST(
+    COALESCE((SELECT SUM(fv.size) FROM file_versions fv JOIN files f ON f.id = fv.file_id WHERE f.subnotebook_id = p.id), 0)
+  + COALESCE((SELECT SUM(a.size) FROM note_attachments a JOIN notes g ON g.id = a.note_id WHERE g.subnotebook_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(u.data)) FROM note_updates u JOIN notes g ON g.id = u.note_id WHERE g.subnotebook_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(v.body)) FROM note_versions v JOIN notes g ON g.id = v.note_id WHERE g.subnotebook_id = p.id), 0)
+ AS BIGINT) AS bytes
+FROM subnotebooks p JOIN notebooks l ON l.id = p.notebook_id
+WHERE p.owner_id = ?1 AND p.deleted_at IS NULL AND l.deleted_at IS NULL
+ORDER BY l.name, p.created_at, p.id
+`
+
+type ListSubnotebooksForServerRow struct {
+	ID           string
+	NotebookName string
+	Private      bool
+	CreatedAt    time.Time
+	Bytes        int64
+}
+
+// Someone's subnotebooks as whoever runs the server is told of them: no names.
+func (q *Queries) ListSubnotebooksForServer(ctx context.Context, userID sql.NullString) ([]ListSubnotebooksForServerRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSubnotebooksForServer, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSubnotebooksForServerRow
+	for rows.Next() {
+		var i ListSubnotebooksForServerRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NotebookName,
+			&i.Private,
+			&i.CreatedAt,
+			&i.Bytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSubnotebooksOf = `-- name: ListSubnotebooksOf :many
+SELECT p.id, p.private, p.owner_id, pp.role AS given
+FROM subnotebooks p LEFT JOIN subnotebook_people pp ON pp.subnotebook_id = p.id AND pp.user_id = ?1
+WHERE p.notebook_id = ?2 AND (p.private = TRUE OR p.owner_id = ?1 OR pp.user_id IS NOT NULL)
+`
+
+type ListSubnotebooksOfParams struct {
+	UserID     string
+	NotebookID string
+}
+
+type ListSubnotebooksOfRow struct {
+	ID      string
+	Private bool
+	OwnerID sql.NullString
+	Given   sql.NullString
+}
+
+// The subnotebooks of a notebook in which someone's role is not only what the
+// notebook makes them: private ones, their own, and those they were given a
+// role in (internal/access).
+func (q *Queries) ListSubnotebooksOf(ctx context.Context, arg ListSubnotebooksOfParams) ([]ListSubnotebooksOfRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSubnotebooksOf, arg.UserID, arg.NotebookID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSubnotebooksOfRow
+	for rows.Next() {
+		var i ListSubnotebooksOfRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Private,
+			&i.OwnerID,
+			&i.Given,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUnfiledAdrift = `-- name: ListUnfiledAdrift :many
-SELECT DISTINCT p.library_id, CAST(p.unfiled_by AS TEXT) AS user_id FROM pages p
+SELECT DISTINCT p.notebook_id, CAST(p.unfiled_by AS TEXT) AS user_id FROM notes p
 WHERE p.unfiled_by IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = p.library_id AND m.user_id = p.unfiled_by)
-ORDER BY p.library_id, user_id
+  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.notebook_id = p.notebook_id AND m.user_id = p.unfiled_by)
+ORDER BY p.notebook_id, user_id
 `
 
 type ListUnfiledAdriftRow struct {
-	LibraryID string
-	UserID    string
+	NotebookID string
+	UserID     string
 }
 
-// Whoever has something in their Unfiled in a library they are not in any
+// Whoever has something in their Unfiled in a notebook they are not in any
 // more: it is on its way to their own.
 func (q *Queries) ListUnfiledAdrift(ctx context.Context) ([]ListUnfiledAdriftRow, error) {
 	rows, err := q.db.QueryContext(ctx, listUnfiledAdrift)
@@ -4148,7 +4148,7 @@ func (q *Queries) ListUnfiledAdrift(ctx context.Context) ([]ListUnfiledAdriftRow
 	var items []ListUnfiledAdriftRow
 	for rows.Next() {
 		var i ListUnfiledAdriftRow
-		if err := rows.Scan(&i.LibraryID, &i.UserID); err != nil {
+		if err := rows.Scan(&i.NotebookID, &i.UserID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -4164,18 +4164,18 @@ func (q *Queries) ListUnfiledAdrift(ctx context.Context) ([]ListUnfiledAdriftRow
 
 const listUnfiledOf = `-- name: ListUnfiledOf :many
 
-SELECT id FROM pages WHERE library_id = ?1 AND unfiled_by = ?2 ORDER BY id
+SELECT id FROM notes WHERE notebook_id = ?1 AND unfiled_by = ?2 ORDER BY id
 `
 
 type ListUnfiledOfParams struct {
-	LibraryID string
-	UserID    sql.NullString
+	NotebookID string
+	UserID     sql.NullString
 }
 
-// Unfiled: a person's pages in no project, which nobody else sees.
-// Every page in someone's Unfiled in a library, those in the trash too.
+// Unfiled: a person's notes in no subnotebook, which nobody else sees.
+// Every note in someone's Unfiled in a notebook, those in the trash too.
 func (q *Queries) ListUnfiledOf(ctx context.Context, arg ListUnfiledOfParams) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listUnfiledOf, arg.LibraryID, arg.UserID)
+	rows, err := q.db.QueryContext(ctx, listUnfiledOf, arg.NotebookID, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -4198,12 +4198,12 @@ func (q *Queries) ListUnfiledOf(ctx context.Context, arg ListUnfiledOfParams) ([
 }
 
 const listUnfilers = `-- name: ListUnfilers :many
-SELECT DISTINCT CAST(unfiled_by AS TEXT) AS user_id FROM pages WHERE library_id = ?1 AND unfiled_by IS NOT NULL ORDER BY user_id
+SELECT DISTINCT CAST(unfiled_by AS TEXT) AS user_id FROM notes WHERE notebook_id = ?1 AND unfiled_by IS NOT NULL ORDER BY user_id
 `
 
-// Whoever has something in their Unfiled in a library.
-func (q *Queries) ListUnfilers(ctx context.Context, libraryID string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listUnfilers, libraryID)
+// Whoever has something in their Unfiled in a notebook.
+func (q *Queries) ListUnfilers(ctx context.Context, notebookID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listUnfilers, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -4252,24 +4252,24 @@ func (q *Queries) ListUnusedRecoveryCodes(ctx context.Context, userID string) ([
 	return items, nil
 }
 
-const listUserApiTokenLibraries = `-- name: ListUserApiTokenLibraries :many
-SELECT w.token_id, w.library_id FROM api_token_libraries w
+const listUserApiTokenNotebooks = `-- name: ListUserApiTokenNotebooks :many
+SELECT w.token_id, w.notebook_id FROM api_token_notebooks w
 JOIN api_tokens t ON t.id = w.token_id
 WHERE t.user_id = ?1 AND t.revoked_at IS NULL
-ORDER BY w.token_id, w.library_id
+ORDER BY w.token_id, w.notebook_id
 `
 
-// The libraries each of someone's tokens reaches, for the list of them.
-func (q *Queries) ListUserApiTokenLibraries(ctx context.Context, userID string) ([]ApiTokenLibrary, error) {
-	rows, err := q.db.QueryContext(ctx, listUserApiTokenLibraries, userID)
+// The notebooks each of someone's tokens reaches, for the list of them.
+func (q *Queries) ListUserApiTokenNotebooks(ctx context.Context, userID string) ([]ApiTokenNotebook, error) {
+	rows, err := q.db.QueryContext(ctx, listUserApiTokenNotebooks, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ApiTokenLibrary
+	var items []ApiTokenNotebook
 	for rows.Next() {
-		var i ApiTokenLibrary
-		if err := rows.Scan(&i.TokenID, &i.LibraryID); err != nil {
+		var i ApiTokenNotebook
+		if err := rows.Scan(&i.TokenID, &i.NotebookID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -4286,9 +4286,9 @@ func (q *Queries) ListUserApiTokenLibraries(ctx context.Context, userID string) 
 const listUserMemberships = `-- name: ListUserMemberships :many
 
 SELECT w.id, w.name, w.is_personal, w.deleted_at, m.role,
-       (SELECT COUNT(*) FROM memberships x WHERE x.library_id = w.id) AS members,
-       (SELECT COUNT(*) FROM memberships x WHERE x.library_id = w.id AND x.role = 'owner') AS owners
-FROM memberships m JOIN libraries w ON w.id = m.library_id
+       (SELECT COUNT(*) FROM memberships x WHERE x.notebook_id = w.id) AS members,
+       (SELECT COUNT(*) FROM memberships x WHERE x.notebook_id = w.id AND x.role = 'owner') AS owners
+FROM memberships m JOIN notebooks w ON w.id = m.notebook_id
 WHERE m.user_id = ?1
 ORDER BY w.name, w.id
 `
@@ -4304,7 +4304,7 @@ type ListUserMembershipsRow struct {
 }
 
 // Account deletion
-// Every library a user belongs to, deleted ones too, with how many
+// Every notebook a user belongs to, deleted ones too, with how many
 // members and owners each has.
 func (q *Queries) ListUserMemberships(ctx context.Context, userID string) ([]ListUserMembershipsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listUserMemberships, userID)
@@ -4409,12 +4409,12 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 }
 
 const listUsersNotifiedAbout = `-- name: ListUsersNotifiedAbout :many
-SELECT DISTINCT n.user_id FROM notifications n JOIN page_threads th ON th.id = n.page_thread_id
-JOIN pages g ON g.id = th.page_id
-WHERE g.id = ?1 OR g.project_id = ?1
+SELECT DISTINCT n.user_id FROM notifications n JOIN note_threads th ON th.id = n.note_thread_id
+JOIN notes g ON g.id = th.note_id
+WHERE g.id = ?1 OR g.subnotebook_id = ?1
 `
 
-// Who holds a notification about a page's thread, or about one in a project.
+// Who holds a notification about a note's thread, or about one in a subnotebook.
 func (q *Queries) ListUsersNotifiedAbout(ctx context.Context, id string) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listUsersNotifiedAbout, id)
 	if err != nil {
@@ -4439,32 +4439,32 @@ func (q *Queries) ListUsersNotifiedAbout(ctx context.Context, id string) ([]stri
 }
 
 const listWorkers = `-- name: ListWorkers :many
-SELECT DISTINCT CAST(COALESCE(w.project_id, '') AS TEXT) AS project_id, CAST(COALESCE(w.unfiled_by, '') AS TEXT) AS unfiled_by, CAST(w.user_id AS TEXT) AS user_id FROM (
-    SELECT g.project_id, g.unfiled_by, g.created_by AS user_id FROM pages g WHERE g.library_id = ?1
-    UNION SELECT g.project_id, g.unfiled_by, g.locked_by FROM pages g WHERE g.library_id = ?1
-    UNION SELECT g.project_id, g.unfiled_by, v.actor_id FROM page_versions v JOIN pages g ON g.id = v.page_id WHERE v.library_id = ?1
-    UNION SELECT g.project_id, g.unfiled_by, c.author_id FROM page_comments c JOIN pages g ON g.id = c.page_id WHERE c.library_id = ?1
-    UNION SELECT g.project_id, g.unfiled_by, t.created_by FROM page_threads t JOIN pages g ON g.id = t.page_id WHERE t.library_id = ?1
-    UNION SELECT g.project_id, g.unfiled_by, a.uploaded_by FROM page_attachments a JOIN pages g ON g.id = a.page_id WHERE a.library_id = ?1
-    UNION SELECT a.project_id, NULL, a.actor_id FROM activity a WHERE a.library_id = ?1
-    UNION SELECT f.project_id, NULL, f.uploaded_by FROM files f WHERE f.library_id = ?1
-    UNION SELECT f.project_id, NULL, f.checked_out_by FROM files f WHERE f.library_id = ?1
-    UNION SELECT f.project_id, NULL, v.uploaded_by FROM file_versions v JOIN files f ON f.id = v.file_id WHERE v.library_id = ?1
+SELECT DISTINCT CAST(COALESCE(w.subnotebook_id, '') AS TEXT) AS subnotebook_id, CAST(COALESCE(w.unfiled_by, '') AS TEXT) AS unfiled_by, CAST(w.user_id AS TEXT) AS user_id FROM (
+    SELECT g.subnotebook_id, g.unfiled_by, g.created_by AS user_id FROM notes g WHERE g.notebook_id = ?1
+    UNION SELECT g.subnotebook_id, g.unfiled_by, g.locked_by FROM notes g WHERE g.notebook_id = ?1
+    UNION SELECT g.subnotebook_id, g.unfiled_by, v.actor_id FROM note_versions v JOIN notes g ON g.id = v.note_id WHERE v.notebook_id = ?1
+    UNION SELECT g.subnotebook_id, g.unfiled_by, c.author_id FROM note_comments c JOIN notes g ON g.id = c.note_id WHERE c.notebook_id = ?1
+    UNION SELECT g.subnotebook_id, g.unfiled_by, t.created_by FROM note_threads t JOIN notes g ON g.id = t.note_id WHERE t.notebook_id = ?1
+    UNION SELECT g.subnotebook_id, g.unfiled_by, a.uploaded_by FROM note_attachments a JOIN notes g ON g.id = a.note_id WHERE a.notebook_id = ?1
+    UNION SELECT a.subnotebook_id, NULL, a.actor_id FROM activity a WHERE a.notebook_id = ?1
+    UNION SELECT f.subnotebook_id, NULL, f.uploaded_by FROM files f WHERE f.notebook_id = ?1
+    UNION SELECT f.subnotebook_id, NULL, f.checked_out_by FROM files f WHERE f.notebook_id = ?1
+    UNION SELECT f.subnotebook_id, NULL, v.uploaded_by FROM file_versions v JOIN files f ON f.id = v.file_id WHERE v.notebook_id = ?1
 ) w WHERE w.user_id IS NOT NULL
 `
 
 type ListWorkersRow struct {
-	ProjectID string
-	UnfiledBy string
-	UserID    string
+	SubnotebookID string
+	UnfiledBy     string
+	UserID        string
 }
 
-// Everyone who has done something in a library that people are shown their
-// name on, and where they would see it: the project it is in, or for what is
+// Everyone who has done something in a notebook that people are shown their
+// name on, and where they would see it: the subnotebook it is in, or for what is
 // in an Unfiled whose that is, who alone may be told; neither for what is the
-// library's.
-func (q *Queries) ListWorkers(ctx context.Context, libraryID string) ([]ListWorkersRow, error) {
-	rows, err := q.db.QueryContext(ctx, listWorkers, libraryID)
+// notebook's.
+func (q *Queries) ListWorkers(ctx context.Context, notebookID string) ([]ListWorkersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkers, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -4472,7 +4472,7 @@ func (q *Queries) ListWorkers(ctx context.Context, libraryID string) ([]ListWork
 	var items []ListWorkersRow
 	for rows.Next() {
 		var i ListWorkersRow
-		if err := rows.Scan(&i.ProjectID, &i.UnfiledBy, &i.UserID); err != nil {
+		if err := rows.Scan(&i.SubnotebookID, &i.UnfiledBy, &i.UserID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -4499,33 +4499,33 @@ func (q *Queries) LockInstanceAdmins(ctx context.Context) error {
 	return err
 }
 
-const lockLibrary = `-- name: LockLibrary :exec
+const lockNotebook = `-- name: LockNotebook :exec
 
-UPDATE libraries SET change_seq = change_seq WHERE id = ?1
+UPDATE notebooks SET change_seq = change_seq WHERE id = ?1
 `
 
-// Sync bookkeeping. Synced rows themselves (projects, pages, files) are
+// Sync bookkeeping. Synced rows themselves (subnotebooks, notes, files) are
 // read and written by the sync package from its entity table, because
 // merging works field by field across every entity.
-// Holds a library's row until the transaction ends, so that on Postgres
+// Holds a notebook's row until the transaction ends, so that on Postgres
 // everything that changes what syncs in it takes turns, as SQLite's write
 // transactions do. Take it before any other row: each change numbers itself
-// on this row in the end, and one that held a page until then could wait for
-// good on another that held the library and wanted the page.
-func (q *Queries) LockLibrary(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, lockLibrary, id)
+// on this row in the end, and one that held a note until then could wait for
+// good on another that held the notebook and wanted the note.
+func (q *Queries) LockNotebook(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, lockNotebook, id)
 	return err
 }
 
 const lockOwners = `-- name: LockOwners :exec
-UPDATE memberships SET role = role WHERE library_id = ?1 AND role = 'owner'
+UPDATE memberships SET role = role WHERE notebook_id = ?1 AND role = 'owner'
 `
 
-// Holds a library's owners' rows until the transaction ends, so two
+// Holds a notebook's owners' rows until the transaction ends, so two
 // owners leaving at once on Postgres cannot leave none: the second waits,
 // then counts again. SQLite transactions are serialized already.
-func (q *Queries) LockOwners(ctx context.Context, libraryID string) error {
-	_, err := q.db.ExecContext(ctx, lockOwners, libraryID)
+func (q *Queries) LockOwners(ctx context.Context, notebookID string) error {
+	_, err := q.db.ExecContext(ctx, lockOwners, notebookID)
 	return err
 }
 
@@ -4618,16 +4618,16 @@ func (q *Queries) MarkOIDCTried(ctx context.Context, arg MarkOIDCTriedParams) er
 }
 
 const nextOwner = `-- name: NextOwner :one
-SELECT pp.user_id FROM project_people pp JOIN projects p ON p.id = pp.project_id
-JOIN memberships m ON m.library_id = p.library_id AND m.user_id = pp.user_id
-WHERE pp.project_id = ?1 AND pp.role = 'editor' AND m.role <> 'guest'
+SELECT pp.user_id FROM subnotebook_people pp JOIN subnotebooks p ON p.id = pp.subnotebook_id
+JOIN memberships m ON m.notebook_id = p.notebook_id AND m.user_id = pp.user_id
+WHERE pp.subnotebook_id = ?1 AND pp.role = 'editor' AND m.role <> 'guest'
 ORDER BY pp.created_at, pp.user_id LIMIT 1
 `
 
-// Who a private project goes to when its owner leaves: the editor who is a
-// member of the library and has been in the project the longest.
-func (q *Queries) NextOwner(ctx context.Context, projectID string) (string, error) {
-	row := q.db.QueryRowContext(ctx, nextOwner, projectID)
+// Who a private subnotebook goes to when its owner leaves: the editor who is a
+// member of the notebook and has been in the subnotebook the longest.
+func (q *Queries) NextOwner(ctx context.Context, subnotebookID string) (string, error) {
+	row := q.db.QueryRowContext(ctx, nextOwner, subnotebookID)
 	var user_id string
 	err := row.Scan(&user_id)
 	return user_id, err
@@ -4715,39 +4715,39 @@ func (q *Queries) PeekMagicLink(ctx context.Context, arg PeekMagicLinkParams) (s
 	return email, err
 }
 
-const personalLibraryOf = `-- name: PersonalLibraryOf :one
-SELECT l.id FROM libraries l JOIN memberships m ON m.library_id = l.id
+const personalNotebookOf = `-- name: PersonalNotebookOf :one
+SELECT l.id FROM notebooks l JOIN memberships m ON m.notebook_id = l.id
 WHERE m.user_id = ?1 AND m.role = 'owner' AND l.is_personal = TRUE AND l.deleted_at IS NULL
 `
 
-// The library that is someone's own.
-func (q *Queries) PersonalLibraryOf(ctx context.Context, userID string) (string, error) {
-	row := q.db.QueryRowContext(ctx, personalLibraryOf, userID)
+// The notebook that is someone's own.
+func (q *Queries) PersonalNotebookOf(ctx context.Context, userID string) (string, error) {
+	row := q.db.QueryRowContext(ctx, personalNotebookOf, userID)
 	var id string
 	err := row.Scan(&id)
 	return id, err
 }
 
 const privateUse = `-- name: PrivateUse :one
-SELECT COUNT(*) AS projects, CAST(COALESCE(SUM(
-    COALESCE((SELECT SUM(fv.size) FROM file_versions fv JOIN files f ON f.id = fv.file_id WHERE f.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(a.size) FROM page_attachments a JOIN pages g ON g.id = a.page_id WHERE g.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(u.data)) FROM page_updates u JOIN pages g ON g.id = u.page_id WHERE g.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(v.body)) FROM page_versions v JOIN pages g ON g.id = v.page_id WHERE g.project_id = p.id), 0)
+SELECT COUNT(*) AS subnotebooks, CAST(COALESCE(SUM(
+    COALESCE((SELECT SUM(fv.size) FROM file_versions fv JOIN files f ON f.id = fv.file_id WHERE f.subnotebook_id = p.id), 0)
+  + COALESCE((SELECT SUM(a.size) FROM note_attachments a JOIN notes g ON g.id = a.note_id WHERE g.subnotebook_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(u.data)) FROM note_updates u JOIN notes g ON g.id = u.note_id WHERE g.subnotebook_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(v.body)) FROM note_versions v JOIN notes g ON g.id = v.note_id WHERE g.subnotebook_id = p.id), 0)
 ), 0) AS BIGINT) AS bytes
-FROM projects p WHERE p.library_id = ?1 AND p.private = TRUE
+FROM subnotebooks p WHERE p.notebook_id = ?1 AND p.private = TRUE
 `
 
 type PrivateUseRow struct {
-	Projects int64
-	Bytes    int64
+	Subnotebooks int64
+	Bytes        int64
 }
 
-// How many private projects a library holds, and the bytes in them.
-func (q *Queries) PrivateUse(ctx context.Context, libraryID string) (PrivateUseRow, error) {
-	row := q.db.QueryRowContext(ctx, privateUse, libraryID)
+// How many private subnotebooks a notebook holds, and the bytes in them.
+func (q *Queries) PrivateUse(ctx context.Context, notebookID string) (PrivateUseRow, error) {
+	row := q.db.QueryRowContext(ctx, privateUse, notebookID)
 	var i PrivateUseRow
-	err := row.Scan(&i.Projects, &i.Bytes)
+	err := row.Scan(&i.Subnotebooks, &i.Bytes)
 	return i, err
 }
 
@@ -4760,13 +4760,13 @@ func (q *Queries) PurgeDesktopCodes(ctx context.Context, now time.Time) error {
 	return err
 }
 
-const purgeLibrary = `-- name: PurgeLibrary :exec
-DELETE FROM libraries WHERE id = ?1
+const purgeNotebook = `-- name: PurgeNotebook :exec
+DELETE FROM notebooks WHERE id = ?1
 `
 
-// Removes a library and, by the foreign keys, everything in it.
-func (q *Queries) PurgeLibrary(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, purgeLibrary, id)
+// Removes a notebook and, by the foreign keys, everything in it.
+func (q *Queries) PurgeNotebook(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, purgeNotebook, id)
 	return err
 }
 
@@ -4779,23 +4779,23 @@ func (q *Queries) PurgeOIDCSignIns(ctx context.Context, before time.Time) error 
 	return err
 }
 
-const putProjectPerson = `-- name: PutProjectPerson :exec
-INSERT INTO project_people (project_id, user_id, role, added_by, created_at)
+const putSubnotebookPerson = `-- name: PutSubnotebookPerson :exec
+INSERT INTO subnotebook_people (subnotebook_id, user_id, role, added_by, created_at)
 VALUES (?1, ?2, ?3, ?4, ?5)
-ON CONFLICT (project_id, user_id) DO UPDATE SET role = excluded.role, added_by = excluded.added_by
+ON CONFLICT (subnotebook_id, user_id) DO UPDATE SET role = excluded.role, added_by = excluded.added_by
 `
 
-type PutProjectPersonParams struct {
-	ProjectID string
-	UserID    string
-	Role      string
-	AddedBy   sql.NullString
-	Now       time.Time
+type PutSubnotebookPersonParams struct {
+	SubnotebookID string
+	UserID        string
+	Role          string
+	AddedBy       sql.NullString
+	Now           time.Time
 }
 
-func (q *Queries) PutProjectPerson(ctx context.Context, arg PutProjectPersonParams) error {
-	_, err := q.db.ExecContext(ctx, putProjectPerson,
-		arg.ProjectID,
+func (q *Queries) PutSubnotebookPerson(ctx context.Context, arg PutSubnotebookPersonParams) error {
+	_, err := q.db.ExecContext(ctx, putSubnotebookPerson,
+		arg.SubnotebookID,
 		arg.UserID,
 		arg.Role,
 		arg.AddedBy,
@@ -4805,7 +4805,7 @@ func (q *Queries) PutProjectPerson(ctx context.Context, arg PutProjectPersonPara
 }
 
 const raiseLogFloor = `-- name: RaiseLogFloor :exec
-UPDATE libraries SET log_floor = ?1
+UPDATE notebooks SET log_floor = ?1
 WHERE id = ?2 AND log_floor < ?1
 `
 
@@ -4820,19 +4820,19 @@ func (q *Queries) RaiseLogFloor(ctx context.Context, arg RaiseLogFloorParams) er
 }
 
 const recordAppliedOp = `-- name: RecordAppliedOp :execrows
-INSERT INTO applied_ops (op_id, library_id, created_at)
+INSERT INTO applied_ops (op_id, notebook_id, created_at)
 VALUES (?1, ?2, ?3)
 ON CONFLICT (op_id) DO NOTHING
 `
 
 type RecordAppliedOpParams struct {
-	OpID      string
-	LibraryID string
-	Now       time.Time
+	OpID       string
+	NotebookID string
+	Now        time.Time
 }
 
 func (q *Queries) RecordAppliedOp(ctx context.Context, arg RecordAppliedOpParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, recordAppliedOp, arg.OpID, arg.LibraryID, arg.Now)
+	result, err := q.db.ExecContext(ctx, recordAppliedOp, arg.OpID, arg.NotebookID, arg.Now)
 	if err != nil {
 		return 0, err
 	}
@@ -4853,18 +4853,18 @@ func (q *Queries) RemindSecondStepDue(ctx context.Context, arg RemindSecondStepD
 	return err
 }
 
-const renameLibrary = `-- name: RenameLibrary :exec
-UPDATE libraries SET name = ?1, updated_at = ?2 WHERE id = ?3
+const renameNotebook = `-- name: RenameNotebook :exec
+UPDATE notebooks SET name = ?1, updated_at = ?2 WHERE id = ?3
 `
 
-type RenameLibraryParams struct {
+type RenameNotebookParams struct {
 	Name string
 	Now  time.Time
 	ID   string
 }
 
-func (q *Queries) RenameLibrary(ctx context.Context, arg RenameLibraryParams) error {
-	_, err := q.db.ExecContext(ctx, renameLibrary, arg.Name, arg.Now, arg.ID)
+func (q *Queries) RenameNotebook(ctx context.Context, arg RenameNotebookParams) error {
+	_, err := q.db.ExecContext(ctx, renameNotebook, arg.Name, arg.Now, arg.ID)
 	return err
 }
 
@@ -4984,8 +4984,8 @@ func (q *Queries) RevokeApiToken(ctx context.Context, arg RevokeApiTokenParams) 
 
 const revokeEmptyApiTokens = `-- name: RevokeEmptyApiTokens :exec
 UPDATE api_tokens SET revoked_at = ?1
-WHERE user_id = ?2 AND NOT all_libraries AND revoked_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM api_token_libraries w WHERE w.token_id = api_tokens.id)
+WHERE user_id = ?2 AND NOT all_notebooks AND revoked_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM api_token_notebooks w WHERE w.token_id = api_tokens.id)
 `
 
 type RevokeEmptyApiTokensParams struct {
@@ -4993,7 +4993,7 @@ type RevokeEmptyApiTokensParams struct {
 	UserID string
 }
 
-// Ends someone's tokens that reach chosen libraries and now none of them.
+// Ends someone's tokens that reach chosen notebooks and now none of them.
 func (q *Queries) RevokeEmptyApiTokens(ctx context.Context, arg RevokeEmptyApiTokensParams) error {
 	_, err := q.db.ExecContext(ctx, revokeEmptyApiTokens, arg.Now, arg.UserID)
 	return err
@@ -5001,17 +5001,17 @@ func (q *Queries) RevokeEmptyApiTokens(ctx context.Context, arg RevokeEmptyApiTo
 
 const revokeInvite = `-- name: RevokeInvite :execrows
 UPDATE invites SET revoked_at = ?1
-WHERE id = ?2 AND library_id = ?3 AND accepted_at IS NULL AND revoked_at IS NULL
+WHERE id = ?2 AND notebook_id = ?3 AND accepted_at IS NULL AND revoked_at IS NULL
 `
 
 type RevokeInviteParams struct {
-	Now       sql.NullTime
-	ID        string
-	LibraryID string
+	Now        sql.NullTime
+	ID         string
+	NotebookID string
 }
 
 func (q *Queries) RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, revokeInvite, arg.Now, arg.ID, arg.LibraryID)
+	result, err := q.db.ExecContext(ctx, revokeInvite, arg.Now, arg.ID, arg.NotebookID)
 	if err != nil {
 		return 0, err
 	}
@@ -5166,17 +5166,17 @@ func (q *Queries) RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUser
 	return items, nil
 }
 
-const setApiTokenAllLibraries = `-- name: SetApiTokenAllLibraries :exec
-UPDATE api_tokens SET all_libraries = ?1 WHERE id = ?2
+const setApiTokenAllNotebooks = `-- name: SetApiTokenAllNotebooks :exec
+UPDATE api_tokens SET all_notebooks = ?1 WHERE id = ?2
 `
 
-type SetApiTokenAllLibrariesParams struct {
-	AllLibraries bool
+type SetApiTokenAllNotebooksParams struct {
+	AllNotebooks bool
 	ID           string
 }
 
-func (q *Queries) SetApiTokenAllLibraries(ctx context.Context, arg SetApiTokenAllLibrariesParams) error {
-	_, err := q.db.ExecContext(ctx, setApiTokenAllLibraries, arg.AllLibraries, arg.ID)
+func (q *Queries) SetApiTokenAllNotebooks(ctx context.Context, arg SetApiTokenAllNotebooksParams) error {
+	_, err := q.db.ExecContext(ctx, setApiTokenAllNotebooks, arg.AllNotebooks, arg.ID)
 	return err
 }
 
@@ -5197,17 +5197,17 @@ func (q *Queries) SetInstanceAdmin(ctx context.Context, arg SetInstanceAdminPara
 
 const setMemberResetSeq = `-- name: SetMemberResetSeq :exec
 UPDATE memberships SET reset_seq = ?1
-WHERE library_id = ?2 AND user_id = ?3
+WHERE notebook_id = ?2 AND user_id = ?3
 `
 
 type SetMemberResetSeqParams struct {
-	ResetSeq  int64
-	LibraryID string
-	UserID    string
+	ResetSeq   int64
+	NotebookID string
+	UserID     string
 }
 
 func (q *Queries) SetMemberResetSeq(ctx context.Context, arg SetMemberResetSeqParams) error {
-	_, err := q.db.ExecContext(ctx, setMemberResetSeq, arg.ResetSeq, arg.LibraryID, arg.UserID)
+	_, err := q.db.ExecContext(ctx, setMemberResetSeq, arg.ResetSeq, arg.NotebookID, arg.UserID)
 	return err
 }
 
@@ -5547,17 +5547,17 @@ func (q *Queries) UpdateKeyAfterUse(ctx context.Context, arg UpdateKeyAfterUsePa
 }
 
 const updateMemberRole = `-- name: UpdateMemberRole :exec
-UPDATE memberships SET role = ?1 WHERE library_id = ?2 AND user_id = ?3
+UPDATE memberships SET role = ?1 WHERE notebook_id = ?2 AND user_id = ?3
 `
 
 type UpdateMemberRoleParams struct {
-	Role      string
-	LibraryID string
-	UserID    string
+	Role       string
+	NotebookID string
+	UserID     string
 }
 
 func (q *Queries) UpdateMemberRole(ctx context.Context, arg UpdateMemberRoleParams) error {
-	_, err := q.db.ExecContext(ctx, updateMemberRole, arg.Role, arg.LibraryID, arg.UserID)
+	_, err := q.db.ExecContext(ctx, updateMemberRole, arg.Role, arg.NotebookID, arg.UserID)
 	return err
 }
 

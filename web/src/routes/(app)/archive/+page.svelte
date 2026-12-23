@@ -1,33 +1,33 @@
 <script lang="ts">
-	// Projects put away: out of the library's lists, with everything in them.
+	// Subnotebooks put away: out of the notebook's lists, with everything in them.
 	import Notebook from '@lucide/svelte/icons/notebook';
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import { menu, projectActions } from '#lib/contextMenu.svelte.js';
-	import { archiveProject } from '#lib/menus.js';
-	import { mayEdit } from '#lib/projectRole.js';
+	import { menu, subnotebookActions } from '#lib/contextMenu.svelte.js';
+	import { archiveSubnotebook } from '#lib/menus.js';
+	import { mayEdit } from '#lib/subnotebookRole.js';
 	import { session } from '#lib/session.svelte.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
 	import { relative } from '#lib/time.js';
 
-	const ws = $derived(session.library?.id ?? '');
-	const projects = $derived(engine.replica(ws)?.archivedProjects() ?? []);
+	const ws = $derived(session.notebook?.id ?? '');
+	const subnotebooks = $derived(engine.replica(ws)?.archivedSubnotebooks() ?? []);
 </script>
 
 <svelte:head><title>Archive · Preston</title></svelte:head>
 
 <header class="page"><h1>Archive</h1></header>
-{#if projects.length}
+{#if subnotebooks.length}
 	<ul aria-label="Archived subnotebooks">
-		{#each projects as p (p.id)}
-			<li use:menu={projectActions(ws, p.id)}>
-				<a href={resolve('/(app)/projects/[id]', { id: p.id })}
+		{#each subnotebooks as p (p.id)}
+			<li use:menu={subnotebookActions(ws, p.id)}>
+				<a href={resolve('/(app)/subnotebooks/[id]', { id: p.id })}
 					><Notebook size={16} /><span class="name">{p.name}</span></a
 				>
 				<span class="when">Archived {relative(p.archivedAt ?? '')}</span>
 				{#if mayEdit(ws, p.id)}
-					<Button size="sm" onclick={() => void archiveProject(ws, p, false)}
+					<Button size="sm" onclick={() => void archiveSubnotebook(ws, p, false)}
 						>Take it out<span class="visually-hidden">: {p.name}</span></Button
 					>
 				{/if}

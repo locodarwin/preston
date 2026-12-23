@@ -1,6 +1,6 @@
 // Where the editor's menus at the caret go (the `/` menu, `[[` links, `@`
 // mentions): under the caret, or over it when there is more room there,
-// inside what can be seen of the page, scrolling inside themselves when
+// inside what can be seen of the note, scrolling inside themselves when
 // even that is too little. Loaded with the editor's tools.
 
 export interface Box {
@@ -12,7 +12,7 @@ export interface Box {
 
 /**
  * A menu's place beside the caret, in the window's coordinates. `area` is
- * what can be seen of the page around it; `menu` the menu's whole size,
+ * what can be seen of the note around it; `menu` the menu's whole size,
  * all its items showing. The menu is never taller than `tallest`, nor than
  * the room on its side, and scrolls inside itself for the rest.
  */
@@ -36,7 +36,7 @@ export function placeMenu(
 }
 
 /**
- * What can be seen of the page around an element: the window (the part not
+ * What can be seen of the note around an element: the window (the part not
  * under a phone's keyboard), less whatever its scrolling or clipping
  * ancestors cut off.
  */

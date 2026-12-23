@@ -1,13 +1,13 @@
 <script lang="ts">
-	// Library Files: the library's own folders and files, and Subnotebooks,
-	// a folder per project, which is that project's Files tab too. Where it
+	// Notebook Files: the notebook's own folders and files, and Subnotebooks,
+	// a folder per subnotebook, which is that subnotebook's Files tab too. Where it
 	// is and the file open are in the address: ?folder=<id> and ?file=<id>.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Files from '#lib/components/files/Files.svelte';
 	import { session } from '#lib/session.svelte.js';
 
-	const ws = $derived(session.library?.id ?? '');
+	const ws = $derived(session.notebook?.id ?? '');
 
 	function go(to: { folder?: string | null; file?: string | null }) {
 		const u = new URL(page.url.href);
@@ -26,7 +26,7 @@
 	<div class="frame" data-screen>
 		<Files
 			{ws}
-			projectId={null}
+			subnotebookId={null}
 			folder={page.url.searchParams.get('folder')}
 			file={page.url.searchParams.get('file')}
 			{go}

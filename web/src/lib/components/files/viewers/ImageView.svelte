@@ -53,7 +53,7 @@
 
 	// The pictures in the same folder, for next and previous.
 	const siblings = $derived(
-		(engine.replica(ws)?.files(file.projectId, file.folderId) ?? []).filter(
+		(engine.replica(ws)?.files(file.subnotebookId, file.folderId) ?? []).filter(
 			(f) => kindOf(f.name, f.current?.mime) === 'image'
 		)
 	);

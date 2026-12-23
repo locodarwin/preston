@@ -8,7 +8,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import {
 	apiCall,
 	controlled,
-	makeProject,
+	makeSubnotebook,
 	newPerson,
 	OWNER,
 	pngBuffer,
@@ -50,8 +50,8 @@ async function importBook(
 	await expect(imports(page).locator('.summary')).toHaveText('2 chapters, 2 scenes, 248 words');
 	await imports(page).getByLabel('Title', { exact: true }).fill(title);
 	await imports(page).getByRole('button', { name: 'Import', exact: true }).click();
-	await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}/);
-	return /projects\/([0-9a-f-]{36})/.exec(page.url())![1];
+	await expect(page).toHaveURL(/\/subnotebooks\/[0-9a-f-]{36}/);
+	return /subnotebooks\/([0-9a-f-]{36})/.exec(page.url())![1];
 }
 
 test('a book is imported, previewed as an EPUB, and comes back from its Word file the same', async ({
@@ -59,12 +59,16 @@ test('a book is imported, previewed as an EPUB, and comes back from its Word fil
 }) => {
 	const wrong = await blocked(page);
 	await page.goto('/');
-	const ws = (await apiCall(page, 'POST', '/libraries', { name: `Files ${Date.now()}` })).body
+	const ws = (await apiCall(page, 'POST', '/notebooks', { name: `Files ${Date.now()}` })).body
 		.id as string;
 	const id = await importBook(page, ws, BOOK, 'High Ground');
-	/** The words of a project's sections as the server has them. */
-	const words = async (project: string) => {
-		const { body } = await apiCall(page, 'GET', `/libraries/${ws}/sections?project_id=${project}`);
+	/** The words of a subnotebook's sections as the server has them. */
+	const words = async (subnotebook: string) => {
+		const { body } = await apiCall(
+			page,
+			'GET',
+			`/notebooks/${ws}/sections?subnotebook_id=${subnotebook}`
+		);
 		return (body.items as { title: string; body?: string }[])
 			.map((s) => `${s.title}: ${(s.body ?? '').replace(/\s+/g, ' ').trim()}`)
 			.sort();
@@ -76,7 +80,7 @@ test('a book is imported, previewed as an EPUB, and comes back from its Word fil
 	expect(before.join()).toContain('The tide went out 39 times.');
 	expect(before).toHaveLength(4);
 
-	await page.getByRole('button', { name: 'More for this project' }).click();
+	await page.getByRole('button', { name: 'More for this subnotebook' }).click();
 	await page.getByRole('menuitem', { name: 'Export…' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Export High Ground' });
 	const frame = page.frameLocator('dialog iframe');
@@ -131,7 +135,7 @@ async function offline(page: Page, off: boolean) {
 	await page.evaluate((e) => window.dispatchEvent(new Event(e)), off ? 'offline' : 'online');
 }
 
-/** Imports a file as Low Water with no connection, and gives the project. */
+/** Imports a file as Low Water with no connection, and gives the subnotebook. */
 async function importOffline(
 	page: Page,
 	ws: string,
@@ -147,8 +151,8 @@ async function importOffline(
 	await imports(page).locator('input[type="file"]').first().setInputFiles(file);
 	await expect(imports(page).locator('.summary')).toContainText('2 chapters');
 	await imports(page).getByRole('button', { name: 'Import', exact: true }).click();
-	await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}/);
-	return /projects\/([0-9a-f-]{36})/.exec(page.url())![1];
+	await expect(page).toHaveURL(/\/subnotebooks\/[0-9a-f-]{36}/);
+	return /subnotebooks\/([0-9a-f-]{36})/.exec(page.url())![1];
 }
 
 /** How wide each picture in the book's text is, once drawn. */
@@ -158,9 +162,13 @@ const widths = (page: Page) =>
 		.locator('img[alt^="The "]')
 		.evaluateAll((all) => (all as HTMLImageElement[]).map((i) => i.naturalWidth));
 
-/** Where the pictures in a project's text are, as the server has it. */
-async function sources(page: Page, ws: string, project: string): Promise<string[]> {
-	const { body } = await apiCall(page, 'GET', `/libraries/${ws}/sections?project_id=${project}`);
+/** Where the pictures in a subnotebook's text are, as the server has it. */
+async function sources(page: Page, ws: string, subnotebook: string): Promise<string[]> {
+	const { body } = await apiCall(
+		page,
+		'GET',
+		`/notebooks/${ws}/sections?subnotebook_id=${subnotebook}`
+	);
 	const text = (body.items as { body?: string }[]).map((s) => s.body ?? '').join('\n');
 	return [...text.matchAll(/!\[[^\]]*\]\((\/api\/v1\/[^)\s]+)/g)].map((m) => m[1]);
 }
@@ -178,7 +186,7 @@ test('pictures imported offline reach a second device, and its EPUB', async ({ b
 	const {
 		page,
 		context,
-		library: { id: ws }
+		notebook: { id: ws }
 	} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pia');
 	const pictures = { 'boat.png': picture(61), 'map.png': picture(83, 300_000) };
 	const id = await importOffline(page, ws, await pictureBook(pictures));
@@ -199,9 +207,9 @@ test('pictures imported offline reach a second device, and its EPUB', async ({ b
 	}
 
 	const other = await another(context);
-	await other.goto(`/projects/${id}?ws=${ws}`);
+	await other.goto(`/subnotebooks/${id}?ws=${ws}`);
 	await expect.poll(() => widths(other)).toEqual([61, 83]);
-	await other.getByRole('button', { name: 'More for this project' }).click();
+	await other.getByRole('button', { name: 'More for this subnotebook' }).click();
 	await other.getByRole('menuitem', { name: 'Export…' }).click();
 	const dialog = other.getByRole('dialog', { name: 'Export Low Water' });
 	await expect(other.frameLocator('dialog iframe').getByText('Low Water')).toBeVisible();
@@ -222,12 +230,12 @@ test('a picture the server refuses stays on its device, and holds nothing else u
 	const {
 		page,
 		context,
-		library: { id: ws }
+		notebook: { id: ws }
 	} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Rolf');
-	// What the server answers for a library at its limit, which is the same for every
-	// library here, so it is said for this one alone.
+	// What the server answers for a notebook at its limit, which is the same for every
+	// notebook here, so it is said for this one alone.
 	const FULL =
-		"This library's files are at their limit. Delete some files, or old versions, first.";
+		"This notebook's files are at their limit. Delete some files, or old versions, first.";
 	await page.route('**/file-uploads', async (route) => {
 		if (route.request().postDataBuffer()?.includes('filename="boat.png"'))
 			await route.fulfill({ status: 413, json: { code: 'too_large', message: FULL } });
@@ -245,7 +253,7 @@ test('a picture the server refuses stays on its device, and holds nothing else u
 	await expect.poll(() => widths(page)).toEqual([61, 83]);
 
 	const other = await another(context);
-	await other.goto(`/projects/${id}?ws=${ws}`);
+	await other.goto(`/subnotebooks/${id}?ws=${ws}`);
 	const text = other.getByRole('textbox', { name: 'Low Water' });
 	await expect(text).toContainText('The tide was out.');
 	await expect(text).toContainText('It was lit.');
@@ -262,18 +270,18 @@ test('a picture the server refuses stays on its device, and holds nothing else u
 });
 
 for (const way of ['its Undo', 'Ctrl+Z'])
-	test(`an import into a project undone by ${way} takes its pictures to the trash, and back`, async ({
+	test(`an import into a subnotebook undone by ${way} takes its pictures to the trash, and back`, async ({
 		browser
 	}) => {
 		const {
 			page,
 			context,
-			library: { id: ws }
+			notebook: { id: ws }
 		} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Una');
-		const { id } = await makeProject(page, ws, { name: 'Low Water' }, [{ title: 'Before' }]);
-		await page.goto(`/projects/${id}?ws=${ws}`);
-		await page.getByRole('button', { name: 'More for this project' }).click();
-		await page.getByRole('menuitem', { name: 'Import into this project…' }).click();
+		const { id } = await makeSubnotebook(page, ws, { name: 'Low Water' }, [{ title: 'Before' }]);
+		await page.goto(`/subnotebooks/${id}?ws=${ws}`);
+		await page.getByRole('button', { name: 'More for this subnotebook' }).click();
+		await page.getByRole('menuitem', { name: 'Import into this subnotebook…' }).click();
 		await imports(page)
 			.locator('input[type="file"]')
 			.first()
@@ -281,7 +289,7 @@ for (const way of ['its Undo', 'Ctrl+Z'])
 		await imports(page).getByRole('button', { name: 'Import', exact: true }).click();
 		await expect.poll(() => widths(page)).toEqual([61]);
 		const files = async () => {
-			const { body } = await apiCall(page, 'GET', `/libraries/${ws}/trash`);
+			const { body } = await apiCall(page, 'GET', `/notebooks/${ws}/trash`);
 			return (body as { entity: string; fields: { name: string; deleted_at: string } }[]).filter(
 				(r) => r.entity === 'file' || r.entity === 'section'
 			);
@@ -289,7 +297,7 @@ for (const way of ['its Undo', 'Ctrl+Z'])
 		const toast = page.locator('.toast').filter({ hasText: 'Imported into Low Water' });
 		if (way === 'Ctrl+Z') {
 			// Outside the text, whose own undo is of what was typed in it.
-			await page.getByRole('button', { name: 'More for this project' }).focus();
+			await page.getByRole('button', { name: 'More for this subnotebook' }).focus();
 			await page.keyboard.press('Control+z');
 		} else await toast.getByRole('button', { name: 'Undo' }).click();
 		await expect.poll(async () => (await files()).map((r) => r.fields.name)).toContain('boat.png');
@@ -307,7 +315,7 @@ for (const way of ['its Undo', 'Ctrl+Z'])
 		await expect(deleted).not.toContainText('boat.png');
 		await synced(other);
 		expect((await files()).map((r) => r.entity)).toEqual(['section']);
-		await other.goto(`/projects/${id}?ws=${ws}`);
+		await other.goto(`/subnotebooks/${id}?ws=${ws}`);
 		await expect.poll(() => widths(other)).toEqual([61]);
 		await other.context().close();
 		await context.close();

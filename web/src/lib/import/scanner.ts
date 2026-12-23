@@ -57,7 +57,7 @@ export class Scanner {
 			const shut = two === '[[' ? ']]' : '}}';
 			let close = this.seek(shut, i + 2);
 			if (close < 0 || close - i > MAX_LINK) return null;
-			// "[[page|a [b]]]" ends with its last bracket.
+			// "[[note|a [b]]]" ends with its last bracket.
 			while (src[close + 2] === shut[0]) close++;
 			const body = src.slice(i + 2, close);
 			// Another one begins before this one ends, or a paragraph does: not a link.

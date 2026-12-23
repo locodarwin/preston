@@ -22,7 +22,7 @@ const (
 	ceremonyLogin    = "login"
 )
 
-// waUser adapts a user and their passkeys to the webauthn library.
+// waUser adapts a user and their passkeys to the webauthn notebook.
 type waUser struct {
 	user  store.User
 	creds []webauthn.Credential

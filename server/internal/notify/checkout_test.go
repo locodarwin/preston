@@ -15,7 +15,7 @@ import (
 func TestCheckoutNotices(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		up, err := w.sync.CreateFile(w.ctx, w.users["member"], w.ws, syncer.NewFile{ProjectID: w.project, Name: "Proposal.docx", Mime: "application/octet-stream", StorageKey: "k1", Size: 3}, syncer.Limits{})
+		up, err := w.sync.CreateFile(w.ctx, w.users["member"], w.ws, syncer.NewFile{SubnotebookID: w.subnotebook, Name: "Proposal.docx", Mime: "application/octet-stream", StorageKey: "k1", Size: 3}, syncer.Limits{})
 		must(t, err)
 		file := up.File.ID
 
@@ -33,7 +33,7 @@ func TestCheckoutNotices(t *testing.T) {
 		want(t, w.inbox("owner"))
 		page, err := w.svc.List(w.ctx, w.users["member"], "", 10)
 		must(t, err)
-		if url := page.Items[0].URL; url != "/projects/"+w.project+"?file="+file+"&tab=files&ws="+w.ws {
+		if url := page.Items[0].URL; url != "/subnotebooks/"+w.subnotebook+"?file="+file+"&tab=files&ws="+w.ws {
 			t.Errorf("leads to %s", url)
 		}
 
@@ -50,12 +50,12 @@ func TestCheckoutNotices(t *testing.T) {
 		must(t, w.svc.RemindCheckouts(w.ctx))
 		want(t, w.inbox("owner"))
 
-		// A guest no longer shown the project no longer sees what it said.
-		q := "DELETE FROM project_people WHERE project_id = ? AND user_id = ?"
+		// A guest no longer shown the subnotebook no longer sees what it said.
+		q := "DELETE FROM subnotebook_people WHERE subnotebook_id = ? AND user_id = ?"
 		if d.Dialect == db.Postgres {
-			q = "DELETE FROM project_people WHERE project_id = $1 AND user_id = $2"
+			q = "DELETE FROM subnotebook_people WHERE subnotebook_id = $1 AND user_id = $2"
 		}
-		_, err = d.ExecContext(w.ctx, q, w.project, w.users["guest"])
+		_, err = d.ExecContext(w.ctx, q, w.subnotebook, w.users["guest"])
 		must(t, err)
 		want(t, w.inbox("guest"))
 		if got := strings.Join(w.inbox("member"), "|"); !strings.Contains(got, "released") {
@@ -65,16 +65,16 @@ func TestCheckoutNotices(t *testing.T) {
 }
 
 // Nobody is sent a notice of a file they can no longer see: a guest whose
-// project was taken from them while they had its file checked out, or someone
-// who has left the library. Nothing is kept for them either.
+// subnotebook was taken from them while they had its file checked out, or someone
+// who has left the notebook. Nothing is kept for them either.
 func TestCheckoutNoticesGoOnlyToThoseWhoSeeTheFile(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
 		for _, role := range []string{"guest", "member"} {
-			up, err := w.sync.CreateFile(w.ctx, w.users["owner"], w.ws, syncer.NewFile{ProjectID: w.project, Name: role + ".docx", Mime: "application/octet-stream", StorageKey: "k-" + role, Size: 3}, syncer.Limits{})
+			up, err := w.sync.CreateFile(w.ctx, w.users["owner"], w.ws, syncer.NewFile{SubnotebookID: w.subnotebook, Name: role + ".docx", Mime: "application/octet-stream", StorageKey: "k-" + role, Size: 3}, syncer.Limits{})
 			must(t, err)
 			w.push(role, "file", up.File.ID, map[string]any{"checked_out_by": w.users[role]})
-			q := "DELETE FROM project_people WHERE user_id = ?"
+			q := "DELETE FROM subnotebook_people WHERE user_id = ?"
 			if role == "member" {
 				q = "DELETE FROM memberships WHERE user_id = ?"
 			}

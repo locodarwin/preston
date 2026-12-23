@@ -10,13 +10,13 @@ import (
 )
 
 type Activity struct {
-	ID        string
-	LibraryID string
-	ProjectID string
-	ActorID   string
-	Kind      string
-	Data      string
-	CreatedAt time.Time
+	ID            string
+	NotebookID    string
+	SubnotebookID string
+	ActorID       string
+	Kind          string
+	Data          string
+	CreatedAt     time.Time
 }
 
 type ApiToken struct {
@@ -29,12 +29,12 @@ type ApiToken struct {
 	ExpiresAt    sql.NullTime
 	LastUsedAt   sql.NullTime
 	RevokedAt    sql.NullTime
-	AllLibraries bool
+	AllNotebooks bool
 }
 
-type ApiTokenLibrary struct {
-	TokenID   string
-	LibraryID string
+type ApiTokenNotebook struct {
+	TokenID    string
+	NotebookID string
 }
 
 type AppCodePerson struct {
@@ -51,22 +51,22 @@ type AppCodeTry struct {
 }
 
 type AppliedOp struct {
-	OpID      string
-	LibraryID string
-	CreatedAt time.Time
+	OpID       string
+	NotebookID string
+	CreatedAt  time.Time
 }
 
 type ChangeLog struct {
-	LibraryID string
-	Seq       int64
-	Entity    string
-	EntityID  string
-	Scope     sql.NullString
-	PageID    sql.NullString
-	Moved     bool
-	Data      string
-	ActorID   string
-	CreatedAt time.Time
+	NotebookID string
+	Seq        int64
+	Entity     string
+	EntityID   string
+	Scope      sql.NullString
+	NoteID     sql.NullString
+	Moved      bool
+	Data       string
+	ActorID    string
+	CreatedAt  time.Time
 }
 
 type DesktopCode struct {
@@ -79,36 +79,36 @@ type DesktopCode struct {
 }
 
 type DictionaryWord struct {
-	ID        string
-	LibraryID string
-	UserID    sql.NullString
-	ProjectID sql.NullString
-	Word      string
-	Ignored   bool
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID            string
+	NotebookID    string
+	UserID        sql.NullString
+	SubnotebookID sql.NullString
+	Word          string
+	Ignored       bool
+	DeletedAt     sql.NullTime
+	Clocks        string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type DrawingShape struct {
-	ID        string
-	LibraryID string
-	PageID    string
-	DrawingID string
-	Kind      string
-	Box       string
-	Points    sql.NullString
-	Text      string
-	Style     string
-	FromID    sql.NullString
-	ToID      sql.NullString
-	ImageID   sql.NullString
-	SortKey   string
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID         string
+	NotebookID string
+	NoteID     string
+	DrawingID  string
+	Kind       string
+	Box        string
+	Points     sql.NullString
+	Text       string
+	Style      string
+	FromID     sql.NullString
+	ToID       sql.NullString
+	ImageID    sql.NullString
+	SortKey    string
+	DeletedAt  sql.NullTime
+	Clocks     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type EmailChange struct {
@@ -122,18 +122,18 @@ type EmailChange struct {
 }
 
 type File struct {
-	ID           string
-	LibraryID    string
-	ProjectID    sql.NullString
-	FolderID     sql.NullString
-	Name         string
-	UploadedBy   string
-	DeletedAt    sql.NullTime
-	Clocks       string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	CheckedOutBy sql.NullString
-	CheckedOutAt sql.NullTime
+	ID            string
+	NotebookID    string
+	SubnotebookID sql.NullString
+	FolderID      sql.NullString
+	Name          string
+	UploadedBy    string
+	DeletedAt     sql.NullTime
+	Clocks        string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	CheckedOutBy  sql.NullString
+	CheckedOutAt  sql.NullTime
 }
 
 type FileCheckoutReminder struct {
@@ -143,7 +143,7 @@ type FileCheckoutReminder struct {
 
 type FileVersion struct {
 	ID         string
-	LibraryID  string
+	NotebookID string
 	FileID     string
 	Number     int64
 	Mime       string
@@ -157,16 +157,16 @@ type FileVersion struct {
 }
 
 type Folder struct {
-	ID        string
-	LibraryID string
-	ProjectID sql.NullString
-	ParentID  sql.NullString
-	Name      string
-	MadeBy    string
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID            string
+	NotebookID    string
+	SubnotebookID sql.NullString
+	ParentID      sql.NullString
+	Name          string
+	MadeBy        string
+	DeletedAt     sql.NullTime
+	Clocks        string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type InstanceSetting struct {
@@ -176,18 +176,18 @@ type InstanceSetting struct {
 }
 
 type Invite struct {
-	ID          string
-	LibraryID   string
-	Email       string
-	Role        string
-	TokenHash   string
-	InvitedBy   string
-	CreatedAt   time.Time
-	ExpiresAt   time.Time
-	AcceptedAt  sql.NullTime
-	RevokedAt   sql.NullTime
-	ProjectID   sql.NullString
-	ProjectRole sql.NullString
+	ID              string
+	NotebookID      string
+	Email           string
+	Role            string
+	TokenHash       string
+	InvitedBy       string
+	CreatedAt       time.Time
+	ExpiresAt       time.Time
+	AcceptedAt      sql.NullTime
+	RevokedAt       sql.NullTime
+	SubnotebookID   sql.NullString
+	SubnotebookRole sql.NullString
 }
 
 type Job struct {
@@ -209,7 +209,171 @@ type KnownDevice struct {
 	LastSeenAt time.Time
 }
 
-type Library struct {
+type MagicLink struct {
+	TokenHash  string
+	Email      string
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	UsedAt     sql.NullTime
+	DeviceHash string
+}
+
+type Membership struct {
+	NotebookID string
+	UserID     string
+	Role       string
+	CreatedAt  time.Time
+	ResetSeq   int64
+}
+
+type Note struct {
+	ID            string
+	NotebookID    string
+	SubnotebookID sql.NullString
+	UnfiledBy     sql.NullString
+	ParentID      sql.NullString
+	CreatedBy     string
+	TemplateID    sql.NullString
+	Title         string
+	Body          string
+	Aliases       string
+	PictureID     sql.NullString
+	SortKey       string
+	DeletedAt     sql.NullTime
+	LockedBy      sql.NullString
+	LockedAt      sql.NullTime
+	Clocks        string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type NoteAttachment struct {
+	ID         string
+	NotebookID string
+	NoteID     string
+	Filename   string
+	Mime       string
+	Size       int64
+	StorageKey string
+	UploadedBy string
+	DeletedAt  sql.NullTime
+	Clocks     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type NoteComment struct {
+	ID         string
+	NotebookID string
+	NoteID     string
+	ThreadID   string
+	AuthorID   string
+	Body       string
+	EditedAt   sql.NullTime
+	DeletedAt  sql.NullTime
+	Clocks     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type NoteDrawing struct {
+	ID         string
+	NotebookID string
+	NoteID     string
+	Name       string
+	Grid       bool
+	Snap       bool
+	MadeBy     string
+	DeletedAt  sql.NullTime
+	Clocks     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type NoteField struct {
+	ID         string
+	NotebookID string
+	NoteID     string
+	FieldID    sql.NullString
+	Name       string
+	Kind       string
+	Value      string
+	SortKey    string
+	DeletedAt  sql.NullTime
+	Clocks     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type NoteFile struct {
+	ID         string
+	NotebookID string
+	NoteID     string
+	FileID     string
+	AddedBy    string
+	DeletedAt  sql.NullTime
+	Clocks     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type NoteLink struct {
+	NotebookID string
+	NoteID     string
+	TargetID   string
+}
+
+type NoteTemplate struct {
+	ID         string
+	NotebookID string
+	Name       string
+	Color      string
+	Fields     string
+	Body       string
+	SortKey    string
+	DeletedAt  sql.NullTime
+	Clocks     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type NoteThread struct {
+	ID         string
+	NotebookID string
+	NoteID     string
+	CreatedBy  string
+	Quote      string
+	Anchor     string
+	ResolvedAt sql.NullTime
+	DeletedAt  sql.NullTime
+	Clocks     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type NoteUpdate struct {
+	ID         string
+	NotebookID string
+	NoteID     string
+	Data       string
+	DeletedAt  sql.NullTime
+	Clocks     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type NoteVersion struct {
+	ID         string
+	NotebookID string
+	NoteID     string
+	ActorID    sql.NullString
+	Body       string
+	Event      string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type Notebook struct {
 	ID         string
 	Name       string
 	Slug       string
@@ -221,9 +385,9 @@ type Library struct {
 	LogFloor   int64
 }
 
-type LibraryTheme struct {
+type NotebookTheme struct {
 	ID          string
-	LibraryID   string
+	NotebookID  string
 	Name        string
 	Body        string
 	SourceID    sql.NullString
@@ -237,27 +401,10 @@ type LibraryTheme struct {
 	UpdatedAt   time.Time
 }
 
-type MagicLink struct {
-	TokenHash  string
-	Email      string
-	CreatedAt  time.Time
-	ExpiresAt  time.Time
-	UsedAt     sql.NullTime
-	DeviceHash string
-}
-
-type Membership struct {
-	LibraryID string
-	UserID    string
-	Role      string
-	CreatedAt time.Time
-	ResetSeq  int64
-}
-
 type Notification struct {
 	ID           string
 	UserID       string
-	LibraryID    string
+	NotebookID   string
 	Kind         string
 	ActorID      sql.NullString
 	Title        string
@@ -266,7 +413,7 @@ type Notification struct {
 	CreatedAt    time.Time
 	ReadAt       sql.NullTime
 	EmailedAt    sql.NullTime
-	PageThreadID sql.NullString
+	NoteThreadID sql.NullString
 	FileID       sql.NullString
 }
 
@@ -294,153 +441,6 @@ type OidcSignin struct {
 	TriedEmail  string
 }
 
-type Page struct {
-	ID         string
-	LibraryID  string
-	ProjectID  sql.NullString
-	UnfiledBy  sql.NullString
-	ParentID   sql.NullString
-	CreatedBy  string
-	TemplateID sql.NullString
-	Title      string
-	Body       string
-	Aliases    string
-	PictureID  sql.NullString
-	SortKey    string
-	DeletedAt  sql.NullTime
-	LockedBy   sql.NullString
-	LockedAt   sql.NullTime
-	Clocks     string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-}
-
-type PageAttachment struct {
-	ID         string
-	LibraryID  string
-	PageID     string
-	Filename   string
-	Mime       string
-	Size       int64
-	StorageKey string
-	UploadedBy string
-	DeletedAt  sql.NullTime
-	Clocks     string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-}
-
-type PageComment struct {
-	ID        string
-	LibraryID string
-	PageID    string
-	ThreadID  string
-	AuthorID  string
-	Body      string
-	EditedAt  sql.NullTime
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type PageDrawing struct {
-	ID        string
-	LibraryID string
-	PageID    string
-	Name      string
-	Grid      bool
-	Snap      bool
-	MadeBy    string
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type PageField struct {
-	ID        string
-	LibraryID string
-	PageID    string
-	FieldID   sql.NullString
-	Name      string
-	Kind      string
-	Value     string
-	SortKey   string
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type PageFile struct {
-	ID        string
-	LibraryID string
-	PageID    string
-	FileID    string
-	AddedBy   string
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type PageLink struct {
-	LibraryID string
-	PageID    string
-	TargetID  string
-}
-
-type PageTemplate struct {
-	ID        string
-	LibraryID string
-	Name      string
-	Color     string
-	Fields    string
-	Body      string
-	SortKey   string
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type PageThread struct {
-	ID         string
-	LibraryID  string
-	PageID     string
-	CreatedBy  string
-	Quote      string
-	Anchor     string
-	ResolvedAt sql.NullTime
-	DeletedAt  sql.NullTime
-	Clocks     string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-}
-
-type PageUpdate struct {
-	ID        string
-	LibraryID string
-	PageID    string
-	Data      string
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type PageVersion struct {
-	ID        string
-	LibraryID string
-	PageID    string
-	ActorID   sql.NullString
-	Body      string
-	Event     string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
 type Passkey struct {
 	ID           string
 	UserID       string
@@ -449,31 +449,6 @@ type Passkey struct {
 	Name         string
 	CreatedAt    time.Time
 	LastUsedAt   sql.NullTime
-}
-
-type Project struct {
-	ID          string
-	LibraryID   string
-	Name        string
-	Description string
-	Color       string
-	Language    string
-	SortKey     string
-	ArchivedAt  sql.NullTime
-	OwnerID     sql.NullString
-	Private     bool
-	DeletedAt   sql.NullTime
-	Clocks      string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
-type ProjectPerson struct {
-	ProjectID string
-	UserID    string
-	Role      string
-	AddedBy   sql.NullString
-	CreatedAt time.Time
 }
 
 type RecoveryCode struct {
@@ -547,6 +522,31 @@ type SignInStep struct {
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	Tries     int64
+}
+
+type Subnotebook struct {
+	ID          string
+	NotebookID  string
+	Name        string
+	Description string
+	Color       string
+	Language    string
+	SortKey     string
+	ArchivedAt  sql.NullTime
+	OwnerID     sql.NullString
+	Private     bool
+	DeletedAt   sql.NullTime
+	Clocks      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type SubnotebookPerson struct {
+	SubnotebookID string
+	UserID        string
+	Role          string
+	AddedBy       sql.NullString
+	CreatedAt     time.Time
 }
 
 type User struct {

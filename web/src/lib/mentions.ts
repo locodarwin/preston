@@ -100,11 +100,11 @@ export function insert(
 	return { text: text.slice(0, q.start) + shown + rest, caret: q.start + shown.length };
 }
 
-// References in comments: `/note` in the comment box picks a page, stored as an
+// References in comments: `/note` in the comment box picks a note, stored as an
 // ordinary Markdown link to its address (links.ts) and shown as [[Title]] while
 // typing.
 
-/** What separates a page's title from a heading of it, in a reference's label. */
+/** What separates a note's title from a heading of it, in a reference's label. */
 export const SECTION_MARK = ' › ';
 
 export interface Reference {
@@ -148,7 +148,7 @@ export function activeSlash(text: string, caret: number): SlashQuery | null {
 	return { start: caret - line.length + at, word, query: m[3] ?? null };
 }
 
-/** The headings of a page's Markdown, in order, leaving out code blocks. */
+/** The headings of a note's Markdown, in order, leaving out code blocks. */
 export function headingsIn(markdown: string | null | undefined): string[] {
 	const out: string[] = [];
 	let fenced = false;

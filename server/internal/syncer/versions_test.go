@@ -16,7 +16,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// writing is a page people type in as a test's clock goes on.
+// writing is a note people type in as a test's clock goes on.
 type writing struct {
 	*world
 	now     time.Time
@@ -28,7 +28,7 @@ func newWriting(t *testing.T, d *db.DB, start time.Time) *writing {
 	w := &writing{world: newWorld(t, d), now: start, id: uuid.NewString()}
 	w.svc.SetNow(func() time.Time { return w.now })
 	p := uuid.NewString()
-	for _, res := range w.push("owner", op("project", p, hlcAt(w.now, "a"), newProject("House")), op("page", w.id, hlcAt(w.now, "a"), newPage(p, nil, "One"))) {
+	for _, res := range w.push("owner", op("subnotebook", p, hlcAt(w.now, "a"), newSubnotebook("House")), op("note", w.id, hlcAt(w.now, "a"), newNote(p, nil, "One"))) {
 		wantStatus(t, res, "applied")
 	}
 	return w
@@ -40,14 +40,14 @@ func (w *writing) types(after time.Duration, role, md string) {
 	w.now = w.now.Add(after)
 	u := edit(w.t, map[string]uint64{"owner": 11, "member": 12}[role], md, w.updates...)
 	w.updates = append(w.updates, u)
-	wantStatus(w.t, w.push(role, op("page_update", uuid.NewString(), hlcAt(w.now, role), pageRow(w.id, u)))[0], "applied")
+	wantStatus(w.t, w.push(role, op("note_update", uuid.NewString(), hlcAt(w.now, role), noteRow(w.id, u)))[0], "applied")
 }
 
 // restores writes the text whole.
 func (w *writing) restores(after time.Duration, role, md string) {
 	w.t.Helper()
 	w.now = w.now.Add(after)
-	wantStatus(w.t, w.push(role, op("page", w.id, hlcAt(w.now, role), map[string]any{"body": md}))[0], "applied")
+	wantStatus(w.t, w.push(role, op("note", w.id, hlcAt(w.now, role), map[string]any{"body": md}))[0], "applied")
 }
 
 // pulls gives the devices the document as the server has it.
@@ -57,7 +57,7 @@ func (w *writing) pulls() {
 	must(w.t, err)
 	w.updates = nil
 	for _, r := range snap.Rows {
-		if r.Entity == "page_update" && r.Fields["page_id"] == w.id {
+		if r.Entity == "note_update" && r.Fields["note_id"] == w.id {
 			u, err := base64.StdEncoding.DecodeString(r.Fields["data"].(string))
 			must(w.t, err)
 			w.updates = append(w.updates, u)
@@ -65,26 +65,26 @@ func (w *writing) pulls() {
 	}
 }
 
-func (w *writing) history() []syncer.PageVersion {
+func (w *writing) history() []syncer.NoteVersion {
 	w.t.Helper()
-	v, err := w.svc.PageVersions(context.Background(), w.users["owner"], w.ws, w.id)
+	v, err := w.svc.NoteVersions(context.Background(), w.users["owner"], w.ws, w.id)
 	must(w.t, err)
 	return v
 }
 
 // Two people typing by turns each have one version, not one for every push,
 // so what was written the day before is still there after them.
-func TestCoAuthorsKeepTheirHistory(t *testing.T) {
+func TestTwoWhoWriteTogetherKeepTheirHistory(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWriting(t, d, time.Now().UTC().Truncate(time.Millisecond).Add(-48*time.Hour))
-		w.types(0, "owner", "The finished page, as of yesterday.")
+		w.types(0, "owner", "The finished note, as of yesterday.")
 		w.now = w.now.Add(24 * time.Hour)
 		a, b := "", ""
 		for i := range 60 {
 			a += fmt.Sprintf(" a%d", i)
-			w.types(time.Second, "owner", "The finished page, as of today."+a+"\n\nB"+b)
+			w.types(time.Second, "owner", "The finished note, as of today."+a+"\n\nB"+b)
 			b += fmt.Sprintf(" b%d", i)
-			w.types(time.Second, "member", "The finished page, as of today."+a+"\n\nB"+b)
+			w.types(time.Second, "member", "The finished note, as of today."+a+"\n\nB"+b)
 		}
 		v := w.history()
 		var who []string
@@ -94,7 +94,7 @@ func TestCoAuthorsKeepTheirHistory(t *testing.T) {
 		if !slices.Equal(who, []string{"member", "owner", "owner"}) {
 			t.Fatalf("two minutes of two people typing left versions of %v", who)
 		}
-		if v[0].Body != w.rowFields("page", w.id)["body"] || v[2].Body != "The finished page, as of yesterday." {
+		if v[0].Body != w.rowFields("note", w.id)["body"] || v[2].Body != "The finished note, as of yesterday." {
 			t.Errorf("the newest is %q and the oldest %q", v[0].Body, v[2].Body)
 		}
 	})
@@ -126,7 +126,7 @@ func TestALongSessionIsKeptAsItGoes(t *testing.T) {
 // not write over what they had before it.
 func TestTypingOnKeepsWhatWasBefore(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
-		const long = "A paragraph of the page that has taken someone all morning to get right."
+		const long = "A paragraph of the note that has taken someone all morning to get right."
 		for what, change := range map[string]func(w *writing){
 			"a cut":     func(w *writing) { w.types(time.Second, "owner", "x") },
 			"a restore": func(w *writing) { w.restores(time.Second, "owner", long[:len(long)-7]) },
@@ -136,7 +136,7 @@ func TestTypingOnKeepsWhatWasBefore(t *testing.T) {
 			w.types(time.Second, "member", long)
 			change(w)
 			w.pulls()
-			now, _ := w.rowFields("page", w.id)["body"].(string)
+			now, _ := w.rowFields("note", w.id)["body"].(string)
 			w.types(time.Second, "member", now+" And then.")
 			kept := false
 			for _, v := range w.history() {

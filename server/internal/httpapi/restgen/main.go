@@ -165,7 +165,7 @@ func (g *gen) tags(entities []syncer.EntityInfo) string {
 }
 
 // pathParam is the component parameter naming a row: the hand-written one
-// when the spec has it already (ProjectId), else a generated one.
+// when the spec has it already (SubnotebookId), else a generated one.
 func (g *gen) pathParam(e syncer.EntityInfo) string { return e.Type + "Id" }
 
 func (g *gen) hasHandParam(name string) bool {
@@ -184,7 +184,7 @@ func patchable(e syncer.EntityInfo) []syncer.FieldInfo {
 }
 
 // hasPatch says whether an entity gets PATCH: not when deleted_at is all
-// that could change, and making the row again brings it back (a page's file
+// that could change, and making the row again brings it back (a note's file
 // is added and removed).
 // Any other row needs it to come back from the trash (a file's version).
 func hasPatch(e syncer.EntityInfo) bool {
@@ -215,7 +215,7 @@ func (g *gen) paths(entities []syncer.EntityInfo) string {
 	}
 	for _, e := range entities {
 		one, many := label(e.Name), strings.ReplaceAll(e.Collection, "-", " ")
-		list := "/libraries/{libraryId}/" + e.Collection
+		list := "/notebooks/{notebookId}/" + e.Collection
 		item := list + "/{" + lowerFirst(e.Type) + "Id}"
 		g.claim("path", list, `(?m)^  `+regexp.QuoteMeta(list)+`:`)
 		g.claim("path", item, `(?m)^  `+regexp.QuoteMeta(item)+`:`)
@@ -236,7 +236,7 @@ func (g *gen) paths(entities []syncer.EntityInfo) string {
 		}
 		operation("get", "list"+e.Plural, "List "+many, desc)
 		w("    parameters:")
-		for _, p := range []string{"LibraryId", "ListAfter", "ListLimit", "IncludeDeleted"} {
+		for _, p := range []string{"NotebookId", "ListAfter", "ListLimit", "IncludeDeleted"} {
 			w("      - %s", ref("parameters", p))
 		}
 		for _, name := range e.Filters {
@@ -262,7 +262,7 @@ func (g *gen) paths(entities []syncer.EntityInfo) string {
 			}
 			operation("post", "create"+e.Type, "Make "+article(one)+" "+one, desc)
 			w("    parameters:")
-			w("      - %s", ref("parameters", "LibraryId"))
+			w("      - %s", ref("parameters", "NotebookId"))
 			w("      - %s", ref("parameters", "IdempotencyKey"))
 			w("    requestBody:")
 			w("      required: true")
@@ -278,7 +278,7 @@ func (g *gen) paths(entities []syncer.EntityInfo) string {
 		w("%s:", item)
 		itemParams := func(header string) {
 			w("    parameters:")
-			w("      - %s", ref("parameters", "LibraryId"))
+			w("      - %s", ref("parameters", "NotebookId"))
 			w("      - %s", ref("parameters", g.pathParam(e)))
 			w("      - %s", ref("parameters", header))
 		}
@@ -345,7 +345,7 @@ func (g *gen) parameters(entities []syncer.EntityInfo) string {
 	for _, e := range entities {
 		name := g.pathParam(e)
 		if g.hasHandParam(name) {
-			continue // ProjectId and the like are shared with hand-written paths
+			continue // SubnotebookId and the like are shared with hand-written paths
 		}
 		g.claim("parameter", name, "")
 		fmt.Fprintf(&b, "%s: { name: %sId, in: path, required: true, schema: { type: string } }\n", name, lowerFirst(e.Type))
@@ -382,7 +382,7 @@ func property(b *bytes.Buffer, e syncer.EntityInfo, f syncer.FieldInfo, indent s
 	case "ref":
 		p("type: string")
 		if desc == "" {
-			desc = fmt.Sprintf("The ID of %s %s in this library.", article(label(f.Ref)), label(f.Ref))
+			desc = fmt.Sprintf("The ID of %s %s in this notebook.", article(label(f.Ref)), label(f.Ref))
 		}
 	case "bool":
 		p("type: boolean")
@@ -529,15 +529,15 @@ import (
 	for _, e := range entities {
 		idType := "api." + g.pathParam(e)
 		fmt.Fprintf(&b, "\n// %s\n\n", e.Plural)
-		fmt.Fprintf(&b, "func (h *handlers) List%s(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.List%sParams) {\n\th.listRows(w, r, %q, ws)\n}\n\n", e.Plural, e.Plural, e.Name)
+		fmt.Fprintf(&b, "func (h *handlers) List%s(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.List%sParams) {\n\th.listRows(w, r, %q, ws)\n}\n\n", e.Plural, e.Plural, e.Name)
 		if !e.ServerCreated {
-			fmt.Fprintf(&b, "func (h *handlers) Create%s(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.Create%sParams) {\n\th.createRow(w, r, %q, ws)\n}\n\n", e.Type, e.Type, e.Name)
+			fmt.Fprintf(&b, "func (h *handlers) Create%s(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.Create%sParams) {\n\th.createRow(w, r, %q, ws)\n}\n\n", e.Type, e.Type, e.Name)
 		}
-		fmt.Fprintf(&b, "func (h *handlers) Get%s(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id %s, _ api.Get%sParams) {\n\th.getRow(w, r, %q, ws, id)\n}\n\n", e.Type, idType, e.Type, e.Name)
+		fmt.Fprintf(&b, "func (h *handlers) Get%s(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id %s, _ api.Get%sParams) {\n\th.getRow(w, r, %q, ws, id)\n}\n\n", e.Type, idType, e.Type, e.Name)
 		if hasPatch(e) {
-			fmt.Fprintf(&b, "func (h *handlers) Update%s(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id %s, _ api.Update%sParams) {\n\th.patchRow(w, r, %q, ws, id)\n}\n\n", e.Type, idType, e.Type, e.Name)
+			fmt.Fprintf(&b, "func (h *handlers) Update%s(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id %s, _ api.Update%sParams) {\n\th.patchRow(w, r, %q, ws, id)\n}\n\n", e.Type, idType, e.Type, e.Name)
 		}
-		fmt.Fprintf(&b, "func (h *handlers) Delete%s(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id %s, _ api.Delete%sParams) {\n\th.deleteRow(w, r, %q, ws, id)\n}\n", e.Type, idType, e.Type, e.Name)
+		fmt.Fprintf(&b, "func (h *handlers) Delete%s(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id %s, _ api.Delete%sParams) {\n\th.deleteRow(w, r, %q, ws, id)\n}\n", e.Type, idType, e.Type, e.Name)
 	}
 	return b.Bytes()
 }

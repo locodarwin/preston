@@ -16,7 +16,7 @@ func TestNotificationsOverHTTP(t *testing.T) {
 	s := newAuthServer(t)
 	owner := s.browser(t)
 	s.setup(t, owner)
-	_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+	_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 	wsID := ws["id"].(string)
 
 	// The owner's app listens on the socket.
@@ -46,11 +46,11 @@ func TestNotificationsOverHTTP(t *testing.T) {
 	}
 
 	// Dana accepts an invitation; the owner hears of it.
-	owner.do("POST", "/libraries/"+wsID+"/invites", map[string]string{"email": "dana@example.com", "role": "member"})
+	owner.do("POST", "/notebooks/"+wsID+"/invites", map[string]string{"email": "dana@example.com", "role": "member"})
 	dana := s.browser(t)
 	dana.do("POST", "/invites/accept", map[string]string{"token": s.mail.token(t), "name": "Dana"})
 	for m := read(); m != "notify"; m = read() {
-		if m != "libraries" {
+		if m != "notebooks" {
 			t.Fatalf("message = %v", m)
 		}
 	}
@@ -66,11 +66,11 @@ func TestNotificationsOverHTTP(t *testing.T) {
 
 	// Dana mentions the owner in a comment.
 	_, me := owner.do("GET", "/me", nil)
-	page := dana.note(wsID, "", "Repaint the porch")
+	note := dana.note(wsID, "", "Repaint the porch")
 	thread, comment := uuid.NewString(), uuid.NewString()
 	dana.push(wsID,
-		op("dana", "page_thread", thread, map[string]any{"page_id": page, "created_by": dana.userID(), "quote": ""}),
-		op("dana", "page_comment", comment, map[string]any{"page_id": page, "thread_id": thread, "author_id": dana.userID(),
+		op("dana", "note_thread", thread, map[string]any{"note_id": note, "created_by": dana.userID(), "quote": ""}),
+		op("dana", "note_comment", comment, map[string]any{"note_id": note, "thread_id": thread, "author_id": dana.userID(),
 			"body": "Ready, @[Shawn](user:" + me["id"].(string) + ")?"}))
 	if _, err := s.runner.RunDue(ctx); err != nil {
 		t.Fatal(err)
@@ -78,7 +78,7 @@ func TestNotificationsOverHTTP(t *testing.T) {
 	_, inbox = owner.do("GET", "/me/notifications?limit=1", nil)
 	items = inbox["items"].([]any)
 	n = items[0].(map[string]any)
-	if inbox["unread"] != float64(2) || n["kind"] != "mention" || n["body"] != "Ready, @Shawn?" || !strings.Contains(n["url"].(string), "page="+page) || !strings.Contains(n["url"].(string), "thread="+thread) || inbox["next"] == nil {
+	if inbox["unread"] != float64(2) || n["kind"] != "mention" || n["body"] != "Ready, @Shawn?" || !strings.Contains(n["url"].(string), "note="+note) || !strings.Contains(n["url"].(string), "thread="+thread) || inbox["next"] == nil {
 		t.Fatalf("after a mention = %v", inbox)
 	}
 	if !strings.Contains(s.mail.lastText(), "> Ready, @Shawn?") {
@@ -155,41 +155,41 @@ func TestNotificationSettingsOverHTTP(t *testing.T) {
 		t.Fatalf("/me = %v", me)
 	}
 
-	kinds["page_comment"] = map[string]any{"app": false, "email": true}
+	kinds["note_comment"] = map[string]any{"app": false, "email": true}
 	kinds["mention"] = map[string]any{"app": false, "email": false}
 	resp, saved := c.do("PUT", "/me/settings/notifications", map[string]any{"kinds": kinds})
 	sk := saved["kinds"].(map[string]any)
-	if resp.StatusCode != 200 || sk["page_comment"].(map[string]any)["email"] != true || sk["mention"].(map[string]any)["app"] != true || saved["timezone"] != "America/Chicago" {
+	if resp.StatusCode != 200 || sk["note_comment"].(map[string]any)["email"] != true || sk["mention"].(map[string]any)["app"] != true || saved["timezone"] != "America/Chicago" {
 		t.Fatalf("saved = %d %v", resp.StatusCode, saved)
 	}
 
-	// A choice for each library: only those the caller is in are kept, an
+	// A choice for each notebook: only those the caller is in are kept, an
 	// unknown choice is refused, and a body without them leaves them be.
-	if ws, ok := saved["libraries"].(map[string]any); !ok || len(ws) != 0 {
-		t.Fatalf("libraries by default = %v", saved["libraries"])
+	if ws, ok := saved["notebooks"].(map[string]any); !ok || len(ws) != 0 {
+		t.Fatalf("notebooks by default = %v", saved["notebooks"])
 	}
-	_, list := c.doList("GET", "/libraries")
+	_, list := c.doList("GET", "/notebooks")
 	ws := list[0]["id"].(string)
 	if _, has := list[0]["notifications"]; has {
-		t.Fatalf("a library at Everything = %v", list[0])
+		t.Fatalf("a notebook at Everything = %v", list[0])
 	}
 	resp, saved = c.do("PUT", "/me/settings/notifications", map[string]any{"kinds": kinds,
-		"libraries": map[string]any{ws: "off", "not-mine": "app"}})
-	if got := saved["libraries"].(map[string]any); resp.StatusCode != 200 || len(got) != 1 || got[ws] != "off" {
-		t.Fatalf("saved libraries = %d %v", resp.StatusCode, saved)
+		"notebooks": map[string]any{ws: "off", "not-mine": "app"}})
+	if got := saved["notebooks"].(map[string]any); resp.StatusCode != 200 || len(got) != 1 || got[ws] != "off" {
+		t.Fatalf("saved notebooks = %d %v", resp.StatusCode, saved)
 	}
-	if _, list := c.doList("GET", "/libraries"); list[0]["notifications"] != "off" {
-		t.Fatalf("a library set to nothing = %v", list[0])
+	if _, list := c.doList("GET", "/notebooks"); list[0]["notifications"] != "off" {
+		t.Fatalf("a notebook set to nothing = %v", list[0])
 	}
 	if resp, _ := c.do("PUT", "/me/settings/notifications", map[string]any{"kinds": kinds,
-		"libraries": map[string]any{ws: "loud"}}); resp.StatusCode != 400 {
+		"notebooks": map[string]any{ws: "loud"}}); resp.StatusCode != 400 {
 		t.Fatalf("an unknown choice = %d", resp.StatusCode)
 	}
-	if _, saved := c.do("PUT", "/me/settings/notifications", map[string]any{"kinds": kinds}); saved["libraries"].(map[string]any)[ws] != "off" {
-		t.Fatalf("a body without libraries changed them: %v", saved["libraries"])
+	if _, saved := c.do("PUT", "/me/settings/notifications", map[string]any{"kinds": kinds}); saved["notebooks"].(map[string]any)[ws] != "off" {
+		t.Fatalf("a body without notebooks changed them: %v", saved["notebooks"])
 	}
-	if _, set := c.do("GET", "/me/settings/notifications", nil); set["libraries"].(map[string]any)[ws] != "off" {
-		t.Fatalf("read back = %v", set["libraries"])
+	if _, set := c.do("GET", "/me/settings/notifications", nil); set["notebooks"].(map[string]any)[ws] != "off" {
+		t.Fatalf("read back = %v", set["notebooks"])
 	}
 
 	// Test emails, a few at most.

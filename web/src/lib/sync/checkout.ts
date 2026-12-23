@@ -41,8 +41,8 @@ async function act(
 /** Checks a file out in this person's name. */
 export function checkOut(ws: string, fileId: string) {
 	return act(ws, 'Checking out', () =>
-		api.POST('/libraries/{libraryId}/files/{fileId}/check-out', {
-			params: { path: { libraryId: ws, fileId } }
+		api.POST('/notebooks/{notebookId}/files/{fileId}/check-out', {
+			params: { path: { notebookId: ws, fileId } }
 		})
 	);
 }
@@ -61,8 +61,8 @@ export async function checkOutAndDownload(ws: string, file: StoredFile) {
 /** Checks in a file this person has, leaving its versions as they are. */
 export function checkIn(ws: string, fileId: string) {
 	return act(ws, 'Checking in', () =>
-		api.POST('/libraries/{libraryId}/files/{fileId}/check-in', {
-			params: { path: { libraryId: ws, fileId } }
+		api.POST('/notebooks/{notebookId}/files/{fileId}/check-in', {
+			params: { path: { notebookId: ws, fileId } }
 		})
 	);
 }
@@ -70,8 +70,8 @@ export function checkIn(ws: string, fileId: string) {
 /** Ends someone else's check-out: owners and admins only, and the holder is told. */
 export function release(ws: string, fileId: string) {
 	return act(ws, 'Releasing', () =>
-		api.POST('/libraries/{libraryId}/files/{fileId}/check-in', {
-			params: { path: { libraryId: ws, fileId } },
+		api.POST('/notebooks/{notebookId}/files/{fileId}/check-in', {
+			params: { path: { notebookId: ws, fileId } },
 			body: { release: true }
 		})
 	);

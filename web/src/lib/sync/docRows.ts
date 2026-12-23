@@ -1,4 +1,4 @@
-// The rows of a live document, a page's: Yjs updates as text.
+// The rows of a live document, a note's: Yjs updates as text.
 import * as Y from 'yjs';
 import type { Row } from './replica.svelte';
 

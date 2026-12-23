@@ -79,7 +79,7 @@
 					document.documentElement.style.setProperty('--frame-sidebar', w + 'px');
 				}
 			} catch (e) {}
-			// Who is signed in, and their libraries, asked for now so the
+			// Who is signed in, and their notebooks, asked for now so the
 			// answers cross the network while the scripts do (src/lib/api/early.ts).
 			(function () {
 				// Only on the app's own pages: a sign-in page would sign someone
@@ -93,7 +93,7 @@
 				};
 				window.prestonEarly = {
 					'/auth/state': get('/auth/state'),
-					'/libraries': get('/libraries')
+					'/notebooks': get('/notebooks')
 				};
 			})();
 			(function () {
@@ -106,8 +106,11 @@
 				var files =
 					document.documentElement.dataset.frame === 'app'
 						? (first.app || []).concat(
-								(at === '/' ? first.library : /^\/projects\/[^/]+$/.test(at) ? first.project : 0) ||
-									[]
+								(at === '/'
+									? first.notebook
+									: /^\/subnotebooks\/[^/]+$/.test(at)
+										? first.subnotebook
+										: 0) || []
 							)
 						: (at === '/login' && first.signIn) || [];
 				files.forEach(function (f) {
@@ -170,9 +173,12 @@
 			#preston-frame path {
 				fill: var(--accent-contrast);
 			}
-			#preston-frame .stem {
+			#preston-frame .ribbon {
+				fill: var(--accent);
+			}
+			#preston-frame .lines {
 				fill: none;
-				stroke: var(--accent-contrast);
+				stroke: var(--accent);
 				stroke-width: 1.5;
 				stroke-linecap: round;
 			}
@@ -197,9 +203,10 @@
 				<svg viewBox="0 0 32 32">
 					<rect width="32" height="32" rx="8" />
 					<path
-						d="M10.8 22.7Q12.9 17.6 7.5 14.7Q5.7 20.6 10.8 22.7ZM10.8 22.7Q15.5 25.5 19.1 20.6Q13.6 17.9 10.8 22.7ZM13.7 17.9Q16.4 13.4 11.7 9.9Q9.2 15.2 13.7 17.9ZM13.7 17.9Q17.7 21.2 21.8 17.1Q17.0 13.9 13.7 17.9ZM17.1 13.6Q20.0 10.0 16.2 6.5Q13.4 10.8 17.1 13.6ZM17.1 13.6Q20.2 17.0 24.3 13.8Q20.4 10.4 17.1 13.6ZM20.7 10.1Q25.4 10.3 26.2 5.2Q21.0 5.4 20.7 10.1Z"
+						d="M10 5.5h12A2.5 2.5 0 0 1 24.5 8v16a2.5 2.5 0 0 1-2.5 2.5H10A2.5 2.5 0 0 1 7.5 24V8A2.5 2.5 0 0 1 10 5.5Z"
 					/>
-					<path class="stem" d="M9.2 26.2Q12.6 17.2 21.2 9.6" />
+					<path class="ribbon" d="M17 4h4.5v12l-2.25-2L17 16Z" />
+					<path class="lines" d="M12 5.5v21M15 19.8h6.5M15 23h4" />
 				</svg>
 			</div>
 		</div>

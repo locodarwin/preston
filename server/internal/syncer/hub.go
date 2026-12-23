@@ -17,14 +17,14 @@ import (
 // carry no data, only a nudge, so a missed one costs a moment's delay and
 // nothing else: clients also pull when they reconnect.
 //
-//	{"type":"poke","library":"…","seq":42}  changes up to 42 exist
-//	{"type":"libraries"}                     your memberships changed
+//	{"type":"poke","notebook":"…","seq":42}  changes up to 42 exist
+//	{"type":"notebooks"}                     your memberships changed
 //	{"type":"notify"}                         you have a new notification
 //	{"type":"settings"}                       your preferences changed
-//	{"type":"people"}                         someone you share a library
+//	{"type":"people"}                         someone you share a notebook
 //	                                          with changed their name or picture
-//	{"type":"reset","library":"…"}          your access changed: pull, and
-//	                                          load the library afresh on 410
+//	{"type":"reset","notebook":"…"}          your access changed: pull, and
+//	                                          load the notebook afresh on 410
 //
 // Devices speak too, about presence only (presence.go): who has a live
 // document open, and where their cursor is.
@@ -46,7 +46,7 @@ type client struct {
 	sessionID string
 	send      chan []byte
 	cancel    context.CancelFunc
-	// rooms are the documents the device has open, by library/doc;
+	// rooms are the documents the device has open, by notebook/doc;
 	// guarded by Hub.mu.
 	rooms map[string]time.Time
 	// window and sent count its messages this second (presenceRate).
@@ -63,32 +63,32 @@ func NewHub(st *store.Store, log *slog.Logger) *Hub {
 }
 
 type message struct {
-	Type    string `json:"type"`
-	Library string `json:"library,omitempty"`
-	Seq     int64  `json:"seq,omitempty"`
+	Type     string `json:"type"`
+	Notebook string `json:"notebook,omitempty"`
+	Seq      int64  `json:"seq,omitempty"`
 	// ID names the one thing that changed, for messages about one (a theme).
 	ID string `json:"id,omitempty"`
 }
 
 // Changed pokes the people it is told of.
-func (h *Hub) Changed(libraryID string, seq int64, userIDs []string) {
+func (h *Hub) Changed(notebookID string, seq int64, userIDs []string) {
 	want := make(map[string]bool, len(userIDs))
 	for _, id := range userIDs {
 		want[id] = true
 	}
-	h.broadcast(func(c *client) bool { return want[c.userID] }, message{Type: "poke", Library: libraryID, Seq: seq})
+	h.broadcast(func(c *client) bool { return want[c.userID] }, message{Type: "poke", Notebook: notebookID, Seq: seq})
 }
 
-// MembershipChanged tells users to reload their library list.
+// MembershipChanged tells users to reload their notebook list.
 func (h *Hub) MembershipChanged(userIDs ...string) {
 	want := make(map[string]bool, len(userIDs))
 	for _, id := range userIDs {
 		want[id] = true
 	}
-	h.broadcast(func(c *client) bool { return want[c.userID] }, message{Type: "libraries"})
+	h.broadcast(func(c *client) bool { return want[c.userID] }, message{Type: "notebooks"})
 }
 
-// PeopleChanged tells users that someone they share a library with
+// PeopleChanged tells users that someone they share a notebook with
 // changed their name or picture, so they load people afresh.
 func (h *Hub) PeopleChanged(userIDs ...string) {
 	want := make(map[string]bool, len(userIDs))
@@ -118,21 +118,21 @@ func (h *Hub) ThemesChanged(userID, themeID string) {
 	h.broadcast(func(c *client) bool { return c.userID == userID }, message{Type: "themes", ID: themeID})
 }
 
-// AccessChanged tells a member their access to a library's projects
+// AccessChanged tells a member their access to a notebook's subnotebooks
 // changed. Their next pull answers 410 whether or not this arrives (the
 // membership's reset_seq), so the message only makes it happen now.
-func (h *Hub) AccessChanged(libraryID, userID string) {
-	// Their open documents in the library are left; the device opens
+func (h *Hub) AccessChanged(notebookID, userID string) {
+	// Their open documents in the notebook are left; the device opens
 	// them again, and is let in again where it still may be.
 	h.mu.Lock()
 	h.closed++
 	for c := range h.conns {
 		if c.userID == userID {
-			h.leaveAll(c, libraryID)
+			h.leaveAll(c, notebookID)
 		}
 	}
 	h.mu.Unlock()
-	h.broadcast(func(c *client) bool { return c.userID == userID }, message{Type: "reset", Library: libraryID})
+	h.broadcast(func(c *client) bool { return c.userID == userID }, message{Type: "reset", Notebook: notebookID})
 }
 
 // SessionEnded closes the sockets of a signed-out or revoked session.

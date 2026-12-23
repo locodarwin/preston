@@ -49,7 +49,7 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 			return ""
 		}
 		return closed
-	case "libraries":
+	case "notebooks":
 		if len(parts) == 1 {
 			if read {
 				return ""
@@ -60,7 +60,7 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 		return closed
 	}
 	if !a.Reaches(parts[1]) {
-		return "This API token does not reach that library."
+		return "This API token does not reach that notebook."
 	}
 	if len(parts) == 2 {
 		if read {
@@ -84,7 +84,7 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 			return readOnly
 		}
 		return ""
-	case collection == "page-moves":
+	case collection == "note-moves":
 		if read || len(parts) != 3 {
 			return closed
 		}
@@ -96,7 +96,7 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 		return closed
 	}
 	// A row, or one of the few things named under a row: what else hangs off
-	// one, such as a project's guests, is not the work itself.
+	// one, such as a subnotebook's guests, is not the work itself.
 	if len(parts) == 5 && !tokenSubpaths[parts[2]+"/"+parts[4]] || len(parts) > 5 {
 		return closed
 	}
@@ -107,18 +107,18 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 }
 
 var tokenSubpaths = map[string]bool{
-	"pages/versions": true, "pages/attachments": true,
+	"notes/versions": true, "notes/attachments": true,
 	"attachments/file": true, "files/versions": true, "file-versions/file": true,
 	"files/check-out": true, "files/check-in": true,
 }
 
 func tokenJSON(t accounts.Token) api.ApiToken {
 	out := api.ApiToken{Id: t.ID, Name: t.Name, CanWrite: t.CanWrite, CreatedAt: t.CreatedAt}
-	if !t.AllLibraries {
-		ids := append([]string{}, t.Libraries...)
-		out.LibraryIds = &ids
+	if !t.AllNotebooks {
+		ids := append([]string{}, t.Notebooks...)
+		out.NotebookIds = &ids
 		if len(ids) == 1 {
-			out.LibraryId = &ids[0]
+			out.NotebookId = &ids[0]
 		}
 	}
 	if t.ExpiresAt.Valid {
@@ -151,7 +151,7 @@ func (h *handlers) ListApiTokens(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, tokensJSON(list))
 }
 
-// reachOf is the libraries a new token is to reach, from the old field
+// reachOf is the notebooks a new token is to reach, from the old field
 // and the new; nil for all.
 func reachOf(one *string, many *[]string) []string {
 	var out []string
@@ -170,7 +170,7 @@ func (h *handlers) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
-	in := accounts.TokenInput{Name: body.Name, CanWrite: body.CanWrite, Libraries: reachOf(body.LibraryId, body.LibraryIds)}
+	in := accounts.TokenInput{Name: body.Name, CanWrite: body.CanWrite, Notebooks: reachOf(body.NotebookId, body.NotebookIds)}
 	if body.ExpiresInDays != nil {
 		in.ExpiresInDays = *body.ExpiresInDays
 		if in.ExpiresInDays < 1 {
@@ -193,13 +193,13 @@ func (h *handlers) SetApiTokenReach(w http.ResponseWriter, r *http.Request, toke
 		return
 	}
 	// Reaching more asks for a recent sign-in, as making a token does.
-	if grows, err := h.acc.ReachGrows(r.Context(), a.User.ID, tokenID, body.LibraryIds); err != nil {
+	if grows, err := h.acc.ReachGrows(r.Context(), a.User.ID, tokenID, body.NotebookIds); err != nil {
 		h.fail(w, r, err)
 		return
 	} else if grows && !h.requireRecentSignIn(w, r, a) {
 		return
 	}
-	t, err := h.acc.SetTokenReach(r.Context(), a.User.ID, tokenID, body.LibraryIds, clientOf(r))
+	t, err := h.acc.SetTokenReach(r.Context(), a.User.ID, tokenID, body.NotebookIds, clientOf(r))
 	if err != nil {
 		h.fail(w, r, err)
 		return

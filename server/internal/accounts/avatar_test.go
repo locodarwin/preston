@@ -45,11 +45,11 @@ func TestAvatars(t *testing.T) {
 			}
 			return in.User
 		}
-		team, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		team, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		dana := join(owner.User, team.ID, "dana@example.com", "Dana", authz.Member)
 		gil := join(owner.User, team.ID, "gil@example.com", "Gil", authz.Guest)
 		eli := join(owner.User, team.ID, "eli@example.com", "Eli", authz.Member)
-		co, _ := f.svc.CreateLibrary(ctx, dana.ID, "Dana Co")
+		co, _ := f.svc.CreateNotebook(ctx, dana.ID, "Dana Co")
 		sam := join(dana, co.ID, "sam@example.com", "Sam", authz.Member)
 		if err := f.svc.RemoveMember(ctx, owner.User.ID, team.ID, eli.ID); err != nil {
 			t.Fatal(err)
@@ -57,7 +57,7 @@ func TestAvatars(t *testing.T) {
 		rec.takePeople()
 
 		// Setting a picture tells everyone who may know of Dana, and Dana;
-		// not Eli, who left, nor Gil, a guest with no project in common.
+		// not Eli, who left, nor Gil, a guest with no subnotebook in common.
 		u, err := f.svc.SetAvatar(ctx, dana.ID, "0123456789abcdef0123456789abcdef")
 		if err != nil || u.Avatar.String != "0123456789abcdef0123456789abcdef" {
 			t.Fatalf("SetAvatar = %+v, %v", u.Avatar, err)
@@ -130,7 +130,7 @@ func TestAvatars(t *testing.T) {
 		}
 
 		// An admin sees everyone's; once demoted, only those they share
-		// a library with.
+		// a notebook with.
 		if _, err := f.svc.SetInstanceAdmin(ctx, owner.User.ID, gil.ID, true, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
@@ -144,15 +144,15 @@ func TestAvatars(t *testing.T) {
 			t.Error("a demoted admin still sees a stranger's picture")
 		}
 
-		// A deleted shared library shares nothing.
+		// A deleted shared notebook shares nothing.
 		if !see(sam.ID, dana.ID) {
 			t.Fatal("Sam cannot see Dana's picture to begin with")
 		}
-		if err := f.svc.DeleteLibrary(ctx, dana.ID, co.ID); err != nil {
+		if err := f.svc.DeleteNotebook(ctx, dana.ID, co.ID); err != nil {
 			t.Fatal(err)
 		}
 		if see(sam.ID, dana.ID) {
-			t.Error("a deleted library still shares pictures")
+			t.Error("a deleted notebook still shares pictures")
 		}
 
 		// A deleted account's picture is gone.

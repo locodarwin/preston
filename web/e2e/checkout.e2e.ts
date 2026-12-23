@@ -21,9 +21,9 @@ test('a Word file is checked out, held, and checked in with the copy edited', as
 }) => {
 	test.skip(isMobile, 'the same on a phone, where the viewer’s buttons are under About');
 	test.slow();
-	const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Wren');
-	const ws = library.id;
-	// The library's owner, who works only through the API here.
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Wren');
+	const ws = notebook.id;
+	// The notebook's owner, who works only through the API here.
 	const baseURL = test.info().project.use.baseURL!;
 	const owner = await request.newContext({
 		baseURL,
@@ -53,11 +53,11 @@ test('a Word file is checked out, held, and checked in with the copy edited', as
 	).toBeVisible();
 
 	// Nobody else can add a version or take it.
-	const file = (await (await owner.get(`/api/v1/libraries/${ws}/files`)).json()) as {
+	const file = (await (await owner.get(`/api/v1/notebooks/${ws}/files`)).json()) as {
 		items: { id: string; name: string }[];
 	};
 	const id = file.items.find((f) => f.name === 'Proposal.docx')!.id;
-	const theirs = await owner.post(`/api/v1/libraries/${ws}/files/${id}/versions`, {
+	const theirs = await owner.post(`/api/v1/notebooks/${ws}/files/${id}/versions`, {
 		multipart: {
 			file: {
 				name: 'Proposal.docx',
@@ -68,7 +68,7 @@ test('a Word file is checked out, held, and checked in with the copy edited', as
 	});
 	expect(theirs.status()).toBe(409);
 	expect(((await theirs.json()) as { error: string }).error).toBe('file_checked_out');
-	const taken = await owner.post(`/api/v1/libraries/${ws}/files/${id}/check-out`);
+	const taken = await owner.post(`/api/v1/notebooks/${ws}/files/${id}/check-out`);
 	expect(taken.status()).toBe(409);
 	expect(((await taken.json()) as { message: string }).message).toMatch(
 		/^Wren has this file checked out since /
@@ -102,7 +102,7 @@ test('a Word file is checked out, held, and checked in with the copy edited', as
 	await expect(page.getByText(/ · version 2/)).toBeVisible();
 
 	// Checked out by someone else: it says who, and new versions wait.
-	const held = await owner.post(`/api/v1/libraries/${ws}/files/${id}/check-out`);
+	const held = await owner.post(`/api/v1/notebooks/${ws}/files/${id}/check-out`);
 	expect(held.status()).toBe(200);
 	const theirStatus = page
 		.getByRole('status')
@@ -117,7 +117,7 @@ test('a Word file is checked out, held, and checked in with the copy edited', as
 	await axe(page);
 
 	// Checked in again, it's free, and Check in without changes leaves the version.
-	await owner.post(`/api/v1/libraries/${ws}/files/${id}/check-in`);
+	await owner.post(`/api/v1/notebooks/${ws}/files/${id}/check-in`);
 	await expect(theirStatus).toBeHidden();
 	await page.getByRole('button', { name: 'Check out and download' }).first().click();
 	await expect(page.getByText('You have this checked out')).toBeVisible();

@@ -69,7 +69,7 @@ describe('parseTheme', () => {
 		const old = stored({
 			light: {
 				'highlight-yellow': { oklch: [0.9, 0.1, 95] },
-				'page-code-bg': { ref: 'highlight-blue' }
+				'note-code-bg': { ref: 'highlight-blue' }
 			},
 			dark: { 'highlight-gray': { ref: 'surface-2' } }
 		});
@@ -78,7 +78,7 @@ describe('parseTheme', () => {
 			expect(notes).toEqual([]);
 			expect(theme.light['highlight-yellow']).toBeUndefined();
 			expect(theme.dark).toEqual({});
-			expect(valueOf(theme, 'page-code-bg', 'light')).toEqual({ ref: 'palette-blue-soft' });
+			expect(valueOf(theme, 'note-code-bg', 'light')).toEqual({ ref: 'palette-blue-soft' });
 			expect([...values(theme, 'light').keys()].some((k) => k.startsWith('highlight-'))).toBe(
 				false
 			);

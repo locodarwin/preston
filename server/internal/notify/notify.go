@@ -1,7 +1,7 @@
 // Package notify tells people what happened: it turns changes (a mention,
 // a comment, an accepted invite) into notifications for the people
 // concerned, keeps the in-app list, and queues email as each person's
-// preferences say. Nobody is told about their own actions, or about a page
+// preferences say. Nobody is told about their own actions, or about a note
 // they cannot see.
 package notify
 
@@ -31,18 +31,18 @@ import (
 
 // Job kinds this package handles.
 const (
-	jobChange  = "notify.change"  // a synced change that may notify people
-	jobEmail   = "notify.email"   // email one notification
-	jobProject = "notify.project" // a project that went to someone else
-	jobMail    = "notify.mail"    // send a prepared message (security email, a failed backup)
+	jobChange      = "notify.change"      // a synced change that may notify people
+	jobEmail       = "notify.email"       // email one notification
+	jobSubnotebook = "notify.subnotebook" // a subnotebook that went to someone else
+	jobMail        = "notify.mail"        // send a prepared message (security email, a failed backup)
 )
 
 // Content is what notifications need from sync.
 type Content interface {
 	Thread(ctx context.Context, threadID string) (syncer.ThreadBrief, bool, error)
-	Page(ctx context.Context, pageID string) (syncer.PageBrief, bool, error)
+	Note(ctx context.Context, noteID string) (syncer.NoteBrief, bool, error)
 	ThreadPeople(ctx context.Context, threadID string) ([]string, error)
-	Sees(ctx context.Context, userID, libraryID, entity, id string) (bool, error)
+	Sees(ctx context.Context, userID, notebookID, entity, id string) (bool, error)
 	File(ctx context.Context, fileID string) (syncer.FileBrief, bool, error)
 	CheckoutsDue(ctx context.Context, before time.Time, limit int) ([]syncer.FileBrief, error)
 }
@@ -80,7 +80,7 @@ func New(st *store.Store, log *slog.Logger, runner *jobs.Runner, sender mail.Sen
 	s := &Service{st: st, log: log, jobs: runner, mail: sender, content: content, poker: poker,
 		baseURL: strings.TrimSuffix(cfg.BaseURL, "/"), email: cfg.Email}
 	runner.Handle(jobChange, s.handleChange)
-	runner.Handle(jobProject, s.handleProject)
+	runner.Handle(jobSubnotebook, s.handleSubnotebook)
 	// Mail waits on the mail server, which may not answer for a while;
 	// in a lane of its own it holds up nothing else.
 	runner.HandleConcurrent(jobEmail, mailWorkers, s.handleEmail)
@@ -109,36 +109,36 @@ func (s *Service) poke(userIDs ...string) {
 	}
 }
 
-// Path is the address of a library in the app, without the host: it opens
-// the library.
-func Path(libraryID string) string {
-	return "/?" + url.Values{"ws": {libraryID}}.Encode()
+// Path is the address of a notebook in the app, without the host: it opens
+// the notebook.
+func Path(notebookID string) string {
+	return "/?" + url.Values{"ws": {notebookID}}.Encode()
 }
 
-// ThreadPath is where a thread on a page opens in the app: in the page's
-// project, or in Unfiled.
-func ThreadPath(t syncer.ThreadBrief, libraryID string) string {
+// ThreadPath is where a thread on a note opens in the app: in the note's
+// subnotebook, or in Unfiled.
+func ThreadPath(t syncer.ThreadBrief, notebookID string) string {
 	q := url.Values{}
-	q.Set("page", t.PageID)
+	q.Set("note", t.NoteID)
 	q.Set("thread", t.ID)
-	q.Set("ws", libraryID)
-	if t.ProjectID == "" {
+	q.Set("ws", notebookID)
+	if t.SubnotebookID == "" {
 		return "/unfiled?" + q.Encode()
 	}
-	return "/projects/" + url.PathEscape(t.ProjectID) + "?" + q.Encode()
+	return "/subnotebooks/" + url.PathEscape(t.SubnotebookID) + "?" + q.Encode()
 }
 
 // noticePath is where a notification leads when opened from outside the app
-// (an email): the thread or the file it is about, or else its library. The
+// (an email): the thread or the file it is about, or else its notebook. The
 // app marks the notification read as it opens.
 func (s *Service) noticePath(ctx context.Context, n sqlitedb.Notification) (string, error) {
-	path, err := s.about(ctx, n.LibraryID, n.FileID, n.PageThreadID)
+	path, err := s.about(ctx, n.NotebookID, n.FileID, n.NoteThreadID)
 	return path + "&n=" + url.QueryEscape(n.ID), err
 }
 
 // about is where a notification about a file or a thread leads, or else its
-// library's address.
-func (s *Service) about(ctx context.Context, libraryID string, fileID, threadID sql.NullString) (string, error) {
+// notebook's address.
+func (s *Service) about(ctx context.Context, notebookID string, fileID, threadID sql.NullString) (string, error) {
 	if fileID.Valid {
 		f, ok, err := s.content.File(ctx, fileID.String)
 		if err != nil {
@@ -154,10 +154,10 @@ func (s *Service) about(ctx context.Context, libraryID string, fileID, threadID 
 			return "", err
 		}
 		if ok {
-			return ThreadPath(t, libraryID), nil
+			return ThreadPath(t, notebookID), nil
 		}
 	}
-	return Path(libraryID), nil
+	return Path(notebookID), nil
 }
 
 // noticeLink is noticePath with the host.
@@ -168,13 +168,13 @@ func (s *Service) noticeLink(ctx context.Context, n sqlitedb.Notification) (stri
 
 // Notice is a notification to create.
 type Notice struct {
-	UserID    string
-	LibraryID string
-	Kind      Kind
-	Thread    *syncer.ThreadBrief // nil when not about a thread on a page
-	ActorID   string
-	Title     string
-	Body      string
+	UserID     string
+	NotebookID string
+	Kind       Kind
+	Thread     *syncer.ThreadBrief // nil when not about a thread on a note
+	ActorID    string
+	Title      string
+	Body       string
 }
 
 // planned is a notification checked and ready to insert.
@@ -184,17 +184,17 @@ type planned struct {
 }
 
 // plan decides whether and where a notification goes: never to the actor,
-// never to someone who cannot see its page, and only on the channels the
-// person chose, for its kind and its library.
+// never to someone who cannot see its note, and only on the channels the
+// person chose, for its kind and its notebook.
 func (s *Service) plan(ctx context.Context, n Notice) (*planned, error) {
 	if n.UserID == "" || n.UserID == n.ActorID {
 		return nil, nil
 	}
 	if n.Thread != nil {
-		if sees, err := s.seesThread(ctx, n.UserID, n.LibraryID, *n.Thread); err != nil || !sees {
+		if sees, err := s.seesThread(ctx, n.UserID, n.NotebookID, *n.Thread); err != nil || !sees {
 			return nil, err
 		}
-	} else if sees, err := s.sees(ctx, n.UserID, n.LibraryID); err != nil || !sees {
+	} else if sees, err := s.sees(ctx, n.UserID, n.NotebookID); err != nil || !sees {
 		return nil, err
 	}
 	prefs, _, err := s.Prefs(ctx, n.UserID)
@@ -204,43 +204,43 @@ func (s *Service) plan(ctx context.Context, n Notice) (*planned, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := prefs.Channels(n.LibraryID, n.Kind)
+	c := prefs.Channels(n.NotebookID, n.Kind)
 	if !c.App && !c.Email {
 		return nil, nil
 	}
 	return &planned{Notice: n, channels: c}, nil
 }
 
-// sees reports whether a user may hear from a library right now: they are
+// sees reports whether a user may hear from a notebook right now: they are
 // still in it.
-func (s *Service) sees(ctx context.Context, userID, libraryID string) (bool, error) {
-	_, err := s.st.GetMembership(ctx, sqlitedb.GetMembershipParams{LibraryID: libraryID, UserID: userID})
+func (s *Service) sees(ctx context.Context, userID, notebookID string) (bool, error) {
+	_, err := s.st.GetMembership(ctx, sqlitedb.GetMembershipParams{NotebookID: notebookID, UserID: userID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-// seesThread is sees for a thread on a page: it is not in the trash, nor its
-// page, and the person can see the page.
-func (s *Service) seesThread(ctx context.Context, userID, libraryID string, t syncer.ThreadBrief) (bool, error) {
+// seesThread is sees for a thread on a note: it is not in the trash, nor its
+// note, and the person can see the note.
+func (s *Service) seesThread(ctx context.Context, userID, notebookID string, t syncer.ThreadBrief) (bool, error) {
 	if t.Deleted {
 		return false, nil
 	}
-	return s.content.Sees(ctx, userID, libraryID, "page_thread", t.ID)
+	return s.content.Sees(ctx, userID, notebookID, "note_thread", t.ID)
 }
 
 // stillSees is sees for a notification about to be delivered, with what it is
 // about as it is now: access lost since it was made stops the delivery.
 func (s *Service) stillSees(ctx context.Context, n sqlitedb.Notification) (bool, error) {
-	if n.PageThreadID.Valid {
-		t, ok, err := s.content.Thread(ctx, n.PageThreadID.String)
+	if n.NoteThreadID.Valid {
+		t, ok, err := s.content.Thread(ctx, n.NoteThreadID.String)
 		if err != nil || !ok {
 			return false, err
 		}
-		return s.seesThread(ctx, n.UserID, n.LibraryID, t)
+		return s.seesThread(ctx, n.UserID, n.NotebookID, t)
 	}
-	return s.sees(ctx, n.UserID, n.LibraryID)
+	return s.sees(ctx, n.UserID, n.NotebookID)
 }
 
 // insert writes a planned notification and queues its deliveries, inside
@@ -249,11 +249,11 @@ func (s *Service) insert(ctx context.Context, q store.Queries, p *planned) error
 	now := s.now()
 	id := uuid.Must(uuid.NewV7()).String()
 	params := sqlitedb.InsertNotificationParams{
-		ID: id, UserID: p.UserID, LibraryID: p.LibraryID, Kind: string(p.Kind),
+		ID: id, UserID: p.UserID, NotebookID: p.NotebookID, Kind: string(p.Kind),
 		Title: p.Title, Body: p.Body, InApp: p.channels.App, Now: now,
 	}
 	if p.Thread != nil {
-		params.PageThreadID = sql.NullString{String: p.Thread.ID, Valid: true}
+		params.NoteThreadID = sql.NullString{String: p.Thread.ID, Valid: true}
 	}
 	if p.ActorID != "" {
 		params.ActorID = sql.NullString{String: p.ActorID, Valid: true}
@@ -308,21 +308,21 @@ func (s *Service) Send(ctx context.Context, list ...Notice) error {
 // change is the payload of a notify.change job: one synced change that
 // may concern people.
 type change struct {
-	Kind      string `json:"kind"` // comment, comment_edited, released or removed
-	LibraryID string `json:"libraryId"`
-	ActorID   string `json:"actorId"`
-	ThreadID  string `json:"threadId,omitempty"`  // comments: the thread they are in
-	FileID    string `json:"fileId,omitempty"`    // released: the file
-	UserID    string `json:"userId,omitempty"`    // released: who held it
-	Body      string `json:"body,omitempty"`      // comments: the text
-	Previous  string `json:"previous,omitempty"`  // edits: the text before
-	RemovedID string `json:"removedId,omitempty"` // removed: the page, or what it was in
-	// Along are the pages that moved with it.
+	Kind       string `json:"kind"` // comment, comment_edited, released or removed
+	NotebookID string `json:"notebookId"`
+	ActorID    string `json:"actorId"`
+	ThreadID   string `json:"threadId,omitempty"`  // comments: the thread they are in
+	FileID     string `json:"fileId,omitempty"`    // released: the file
+	UserID     string `json:"userId,omitempty"`    // released: who held it
+	Body       string `json:"body,omitempty"`      // comments: the text
+	Previous   string `json:"previous,omitempty"`  // edits: the text before
+	RemovedID  string `json:"removedId,omitempty"` // removed: the note, or what it was in
+	// Along are the notes that moved with it.
 	Along []string `json:"along,omitempty"`
 }
 
-// The kinds of change. kindRemoved says a page, or the project it is in, was
-// removed or restored, or that a page moved to where others see it: it reaches
+// The kinds of change. kindRemoved says a note, or the subnotebook it is in, was
+// removed or restored, or that a note moved to where others see it: it reaches
 // no one's list, only their open apps.
 const (
 	kindComment  = "comment"
@@ -336,13 +336,13 @@ const (
 // slows or fails a push.
 func (s *Service) Applied(ctx context.Context, q store.Queries, a syncer.Applied) error {
 	str := func(m map[string]any, k string) string { v, _ := m[k].(string); return v }
-	c := change{LibraryID: a.LibraryID, ActorID: a.ActorID}
+	c := change{NotebookID: a.NotebookID, ActorID: a.ActorID}
 	switch a.Entity {
-	case "project", "page":
+	case "subnotebook", "note":
 		// Removed, restored or moved: what people's lists show about it has
 		// changed.
 		removed := slices.Contains(a.Accepted, "deleted_at") && (a.Before["deleted_at"] == nil) != (a.Values["deleted_at"] == nil)
-		moved := slices.Contains(a.Accepted, "project_id") || slices.Contains(a.Accepted, "unfiled_by")
+		moved := slices.Contains(a.Accepted, "subnotebook_id") || slices.Contains(a.Accepted, "unfiled_by")
 		if a.Created || !removed && !moved {
 			return nil
 		}
@@ -354,9 +354,9 @@ func (s *Service) Applied(ctx context.Context, q store.Queries, a syncer.Applied
 			return nil
 		}
 		c.Kind, c.FileID, c.UserID = kindReleased, a.ID, holder
-	case "page_comment":
+	case "note_comment":
 		// What is written in someone's Unfiled is for nobody else, though the
-		// page is filed a moment later.
+		// note is filed a moment later.
 		if a.Values["deleted_at"] != nil || a.Unfiled {
 			return nil
 		}
@@ -408,22 +408,22 @@ func (s *Service) handleChange(ctx context.Context, payload []byte) error {
 	return nil
 }
 
-// threadChanged tells those mentioned in a comment on a page and, for a
+// threadChanged tells those mentioned in a comment on a note and, for a
 // new comment, those already in its thread. plan keeps out anyone who cannot
-// see the page.
+// see the note.
 func (s *Service) threadChanged(ctx context.Context, c change) error {
 	thread, ok, err := s.content.Thread(ctx, c.ThreadID)
 	if err != nil || !ok || thread.Deleted {
 		return err
 	}
 	actor := s.nameOf(ctx, c.ActorID)
-	base := Notice{LibraryID: c.LibraryID, Thread: &thread, ActorID: c.ActorID}
+	base := Notice{NotebookID: c.NotebookID, Thread: &thread, ActorID: c.ActorID}
 	mentioned := newMentions(c.Body, c.Previous)
-	excerpt := s.excerpts(ctx, c.LibraryID, c.Body)
+	excerpt := s.excerpts(ctx, c.NotebookID, c.Body)
 	var out []Notice
 	for _, id := range mentioned {
 		n := base
-		n.UserID, n.Kind, n.Title, n.Body = id, Mention, actor+" mentioned you in "+thread.PageTitle, excerpt(id)
+		n.UserID, n.Kind, n.Title, n.Body = id, Mention, actor+" mentioned you in "+thread.NoteTitle, excerpt(id)
 		out = append(out, n)
 	}
 	if c.Kind == kindComment {
@@ -436,7 +436,7 @@ func (s *Service) threadChanged(ctx context.Context, c change) error {
 				continue
 			}
 			n := base
-			n.UserID, n.Kind, n.Title, n.Body = id, PageComment, actor+" commented on "+thread.PageTitle, excerpt(id)
+			n.UserID, n.Kind, n.Title, n.Body = id, NoteComment, actor+" commented on "+thread.NoteTitle, excerpt(id)
 			out = append(out, n)
 		}
 	}
@@ -452,22 +452,22 @@ func (s *Service) nameOf(ctx context.Context, userID string) string {
 
 // InviteAccepted tells whoever sent an invitation that it was accepted.
 // It runs after the accept has committed; a failure is only logged.
-// To one of a project, it names the project: whoever sent it may not know what the
-// library is called.
-func (s *Service) InviteAccepted(ctx context.Context, libraryID, projectID, inviterID, userID string) {
+// To one of a subnotebook, it names the subnotebook: whoever sent it may not know what the
+// notebook is called.
+func (s *Service) InviteAccepted(ctx context.Context, notebookID, subnotebookID, inviterID, userID string) {
 	u, err := s.st.GetUser(ctx, userID)
 	if err != nil {
 		s.log.Warn("notify: invite accepted", "err", err)
 		return
 	}
-	ws, err := s.st.GetLibrary(ctx, libraryID)
+	ws, err := s.st.GetNotebook(ctx, notebookID)
 	if err != nil {
 		s.log.Warn("notify: invite accepted", "err", err)
 		return
 	}
 	joined := ws.Name
-	if projectID != "" {
-		p, err := s.st.GetProject(ctx, projectID)
+	if subnotebookID != "" {
+		p, err := s.st.GetSubnotebook(ctx, subnotebookID)
 		if err != nil {
 			s.log.Warn("notify: invite accepted", "err", err)
 			return
@@ -475,7 +475,7 @@ func (s *Service) InviteAccepted(ctx context.Context, libraryID, projectID, invi
 		joined = p.Name
 	}
 	err = s.Send(ctx, Notice{
-		UserID: inviterID, LibraryID: libraryID, Kind: InviteAccepted, ActorID: userID,
+		UserID: inviterID, NotebookID: notebookID, Kind: InviteAccepted, ActorID: userID,
 		Title: u.Name + " joined " + joined,
 		Body:  u.Name + " (" + u.Email + ") accepted your invitation.",
 	})
@@ -487,9 +487,9 @@ func (s *Service) InviteAccepted(ctx context.Context, libraryID, projectID, invi
 // mentionPattern is how a comment stores a mention: @[Name](user:<id>).
 var mentionPattern = regexp.MustCompile(`@\[([^\]\n]{1,100})\]\(user:([A-Za-z0-9-]{1,64})\)`)
 
-// referencePattern is how a comment stores a page it refers to: a Markdown
+// referencePattern is how a comment stores a note it refers to: a Markdown
 // link to an address in the app (web/src/lib/docs/comments.ts), its words in
-// group 1 and the address in group 2. A comment stores only "page" for words.
+// group 1 and the address in group 2. A comment stores only "note" for words.
 var referencePattern = regexp.MustCompile(`\[([^\]\n]{1,200})\]\((/[^)\s]*)\)`)
 
 // Mentions lists the users a text mentions, each once, in order. A comment
@@ -600,7 +600,7 @@ func closingRun(text string, i, n int) int {
 }
 
 // Excerpt is a comment as one short line of plain words, for a notification
-// or its email: mentions as @Name, a reference to a page as "a page" (the title only goes to those who may see it, Service.excerpts)
+// or its email: mentions as @Name, a reference to a note as "a note" (the title only goes to those who may see it, Service.excerpts)
 // and a link as its words and address, the Markdown's marks left out (see
 // plainComment), white space collapsed, cut at max characters.
 func Excerpt(body string, max int) string {
@@ -608,7 +608,7 @@ func Excerpt(body string, max int) string {
 }
 
 // excerpt is Excerpt with the words for each reference from title, given its
-// address; nil gives "a page".
+// address; nil gives "a note".
 func excerpt(body string, max int, title func(href string) string) string {
 	text := strings.Join(strings.Fields(plainComment(body, title)), " ")
 	if utf8.RuneCountInString(text) <= max {
@@ -690,7 +690,7 @@ func plainComment(body string, title func(href string) string) string {
 			m := referencePattern.FindStringSubmatch(s)
 			switch {
 			case syncer.LinkTarget(m[2]) == "":
-				return m[1] // a path of the app that is no page: its words
+				return m[1] // a path of the app that is no note: its words
 			case title != nil:
 				return title(m[2])
 			default:
@@ -714,10 +714,10 @@ func plainComment(body string, title func(href string) string) string {
 	return strings.Join(out, "\n")
 }
 
-// excerpts gives a comment's excerpt for each person told: a page it refers to
+// excerpts gives a comment's excerpt for each person told: a note it refers to
 // shows what it is called now to those who may see it, and as "a note" to
 // anyone else, as the app shows it. Each is looked up once.
-func (s *Service) excerpts(ctx context.Context, libraryID, body string) func(userID string) string {
+func (s *Service) excerpts(ctx context.Context, notebookID, body string) func(userID string) string {
 	type target struct {
 		title, id string
 		ok        bool
@@ -729,7 +729,7 @@ func (s *Service) excerpts(ctx context.Context, libraryID, body string) func(use
 		}
 		var t target
 		id := syncer.LinkTarget(href)
-		if p, ok, err := s.content.Page(ctx, id); err == nil && ok && !p.Deleted && p.LibraryID == libraryID {
+		if p, ok, err := s.content.Note(ctx, id); err == nil && ok && !p.Deleted && p.NotebookID == notebookID {
 			t = target{p.Title, id, true}
 		}
 		found[href] = t
@@ -738,7 +738,7 @@ func (s *Service) excerpts(ctx context.Context, libraryID, body string) func(use
 	return func(userID string) string {
 		return excerpt(body, 200, func(href string) string {
 			if t := look(href); t.ok {
-				if sees, err := s.content.Sees(ctx, userID, libraryID, "page", t.id); err == nil && sees {
+				if sees, err := s.content.Sees(ctx, userID, notebookID, "note", t.id); err == nil && sees {
 					return t.title
 				}
 			}
@@ -762,7 +762,7 @@ type Item struct {
 type Page struct {
 	Items  []Item
 	Unread int64
-	// Next is the cursor for the following page, "" at the end.
+	// Next is the cursor for the following note, "" at the end.
 	Next string
 }
 
@@ -802,7 +802,7 @@ func (s *Service) List(ctx context.Context, userID, before string, limit int) (P
 		return Page{}, err
 	}
 	for _, u := range unread {
-		ok, err := readable(about{u.LibraryID, u.PageThreadID.String, u.FileID.String})
+		ok, err := readable(about{u.NotebookID, u.NoteThreadID.String, u.FileID.String})
 		if err != nil {
 			return Page{}, err
 		}
@@ -810,14 +810,14 @@ func (s *Service) List(ctx context.Context, userID, before string, limit int) (P
 			p.Unread += u.Unread
 		}
 	}
-	// Those they may not read are passed over without a gap in the page.
+	// Those they may not read are passed over without a gap in the note.
 	for {
 		rows, err := s.st.ListNotifications(ctx, params)
 		if err != nil {
 			return Page{}, err
 		}
 		for _, r := range rows {
-			ok, err := readable(about{r.LibraryID, r.PageThreadID.String, r.FileID.String})
+			ok, err := readable(about{r.NotebookID, r.NoteThreadID.String, r.FileID.String})
 			if err != nil {
 				return Page{}, err
 			}
@@ -828,7 +828,7 @@ func (s *Service) List(ctx context.Context, userID, before string, limit int) (P
 				p.Next = p.Items[limit-1].ID
 				return p, nil
 			}
-			path, err := s.about(ctx, r.LibraryID, r.FileID, r.PageThreadID)
+			path, err := s.about(ctx, r.NotebookID, r.FileID, r.NoteThreadID)
 			if err != nil {
 				return Page{}, err
 			}
@@ -843,19 +843,19 @@ func (s *Service) List(ctx context.Context, userID, before string, limit int) (P
 }
 
 // about is what a notification is about: a thread, a file, or neither.
-type about struct{ library, thread, file string }
+type about struct{ notebook, thread, file string }
 
 // listable reports whether a notification is still its user's to read:
-// they are in its library and, for one about a page or a file, see that. Leaving a library or losing a project deletes them (see
-// accounts); this catches the rest, such as a page moved out of a guest's
-// projects.
+// they are in its notebook and, for one about a note or a file, see that. Leaving a notebook or losing a subnotebook deletes them (see
+// accounts); this catches the rest, such as a note moved out of a guest's
+// subnotebooks.
 func (s *Service) listable(ctx context.Context, userID string, a about) (bool, error) {
 	if a.file != "" {
 		f, ok, err := s.content.File(ctx, a.file)
 		if err != nil || !ok || f.Deleted {
 			return false, err
 		}
-		return s.content.Sees(ctx, userID, a.library, "file", a.file)
+		return s.content.Sees(ctx, userID, a.notebook, "file", a.file)
 	}
 	if a.thread != "" {
 		t, ok, err := s.content.Thread(ctx, a.thread)
@@ -867,9 +867,9 @@ func (s *Service) listable(ctx context.Context, userID string, a about) (bool, e
 			// read it, so nobody does (a guest it was hidden from, above all).
 			return false, nil
 		}
-		return s.content.Sees(ctx, userID, a.library, "page_thread", a.thread)
+		return s.content.Sees(ctx, userID, a.notebook, "note_thread", a.thread)
 	}
-	return s.sees(ctx, userID, a.library)
+	return s.sees(ctx, userID, a.notebook)
 }
 
 // MarkRead marks one of the user's notifications read.

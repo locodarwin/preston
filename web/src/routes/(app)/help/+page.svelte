@@ -63,7 +63,7 @@
 	}
 
 	// A few of the keys people use most, as they have them.
-	const common: CommandId[] = ['page.quick', 'palette', 'undo'];
+	const common: CommandId[] = ['note.quick', 'palette', 'undo'];
 
 	const ICONS: Record<string, Component> = {
 		notes: NotebookText,

@@ -13,15 +13,15 @@ func TestDeletingAnAccountOverHTTP(t *testing.T) {
 	s := newAuthServer(t)
 	owner := s.browser(t)
 	s.setup(t, owner)
-	_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+	_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 	team := ws["id"].(string)
 	dana := s.join(t, owner, team, "dana@example.com", "Dana", "member")
 	danaID := dana.userID()
-	page := owner.note(team, "", "Plan the trip")
+	note := owner.note(team, "", "Plan the trip")
 	thread, comment := uuid.NewString(), uuid.NewString()
 	dana.push(team,
-		op("d", "page_thread", thread, map[string]any{"page_id": page, "created_by": danaID, "quote": ""}),
-		op("d", "page_comment", comment, map[string]any{"page_id": page, "thread_id": thread, "author_id": danaID, "body": "Booked"}))
+		op("d", "note_thread", thread, map[string]any{"note_id": note, "created_by": danaID, "quote": ""}),
+		op("d", "note_comment", comment, map[string]any{"note_id": note, "thread_id": thread, "author_id": danaID, "body": "Booked"}))
 
 	if resp, body := dana.do("POST", "/me/delete", map[string]string{"email": "nope@example.com"}); resp.StatusCode != 400 || body["message"] == "" {
 		t.Fatalf("a wrong address = %d %v", resp.StatusCode, body)
@@ -33,11 +33,11 @@ func TestDeletingAnAccountOverHTTP(t *testing.T) {
 	if resp, _ := dana.do("GET", "/me", nil); resp.StatusCode != 401 {
 		t.Fatalf("after deletion /me = %d", resp.StatusCode)
 	}
-	_, former := owner.doList("GET", "/libraries/"+team+"/former-members")
+	_, former := owner.doList("GET", "/notebooks/"+team+"/former-members")
 	if len(former) != 1 || former[0]["userId"] != danaID || former[0]["name"] != "Deleted user" || former[0]["deleted"] != true {
 		t.Fatalf("former members = %v", former)
 	}
-	_, snap := owner.do("GET", "/libraries/"+team+"/sync/bootstrap?"+syncQ, nil)
+	_, snap := owner.do("GET", "/notebooks/"+team+"/sync/bootstrap?"+syncQ, nil)
 	kept := false
 	for _, row := range snap["rows"].([]any) {
 		if m := row.(map[string]any); m["id"] == comment {

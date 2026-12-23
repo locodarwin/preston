@@ -1,6 +1,6 @@
 <script lang="ts">
-	// Files: Notebook Files (projectId null), with its folder tree, Projects
-	// and a folder per project in it; or one project's files, its Files tab,
+	// Files: Notebook Files (subnotebookId null), with its folder tree, Subnotebooks
+	// and a folder per subnotebook in it; or one subnotebook's files, its Files tab,
 	// the same folder. Where it is and the file open are in the address,
 	// which the page keeps (folder and file); go() changes them. Uploads by
 	// dropping files or folders anywhere on it, or by browsing; folders made,
@@ -58,7 +58,7 @@
 	import { session } from '../../session.svelte';
 	import { checkOutAndDownload, CheckoutError, release } from '../../sync/checkout';
 	import { engine } from '../../sync/engine.svelte';
-	import type { Folder, Project, StoredFile } from '../../sync/entities';
+	import type { Folder, Subnotebook, StoredFile } from '../../sync/entities';
 	import {
 		deleteItems,
 		filesUsage,
@@ -83,9 +83,9 @@
 
 	interface Props {
 		ws: string;
-		/** A project's files (its Files tab), or null for Notebook Files. */
-		projectId: string | null;
-		/** Where, from the address: a folder's ID, 'projects', 'p.<project>', or null for the top. */
+		/** A subnotebook's files (its Files tab), or null for Notebook Files. */
+		subnotebookId: string | null;
+		/** Where, from the address: a folder's ID, 'subnotebooks', 'p.<subnotebook>', or null for the top. */
 		folder: string | null;
 		/** The file open, from the address. */
 		file: string | null;
@@ -93,11 +93,18 @@
 		go: (to: { folder?: string | null; file?: string | null }) => void;
 	}
 
-	let { ws, projectId, folder: folderParam, file: fileParam, heading = 'h1', go }: Props = $props();
+	let {
+		ws,
+		subnotebookId,
+		folder: folderParam,
+		file: fileParam,
+		heading = 'h1',
+		go
+	}: Props = $props();
 	const uid = $props.id();
 
 	const replica = $derived(engine.replica(ws));
-	const guest = $derived(session.library?.role === 'guest');
+	const guest = $derived(session.notebook?.role === 'guest');
 
 	// A phone draws its own header, rows and selection bar.
 	const phoneQuery = matchMedia('(max-width: 720px)');
@@ -107,46 +114,49 @@
 		phoneQuery.addEventListener('change', update);
 		return () => phoneQuery.removeEventListener('change', update);
 	});
-	/** Where the list is: the top of a scope, Projects, or a folder. */
+	/** Where the list is: the top of a scope, Subnotebooks, or a folder. */
 	type Where =
-		| { kind: 'top'; projectId: string | null }
-		| { kind: 'projects' }
+		| { kind: 'top'; subnotebookId: string | null }
+		| { kind: 'subnotebooks' }
 		| { kind: 'folder'; folder: Folder };
 
 	const where = $derived.by((): Where => {
 		const p = folderParam;
-		if (projectId) {
+		if (subnotebookId) {
 			const f = p ? replica?.folder(p) : undefined;
-			if (f && !f.deletedAt && f.projectId === projectId) return { kind: 'folder', folder: f };
-			return { kind: 'top', projectId };
+			if (f && !f.deletedAt && f.subnotebookId === subnotebookId)
+				return { kind: 'folder', folder: f };
+			return { kind: 'top', subnotebookId };
 		}
-		if (p === 'projects' || (!p && guest)) return { kind: 'projects' };
+		if (p === 'subnotebooks' || (!p && guest)) return { kind: 'subnotebooks' };
 		if (p?.startsWith('p.')) {
 			const id = p.slice(2);
-			if (replica?.project(id)) return { kind: 'top', projectId: id };
+			if (replica?.subnotebook(id)) return { kind: 'top', subnotebookId: id };
 		}
 		const f = p ? replica?.folder(p) : undefined;
 		if (f && !f.deletedAt) return { kind: 'folder', folder: f };
-		return guest ? { kind: 'projects' } : { kind: 'top', projectId: null };
+		return guest ? { kind: 'subnotebooks' } : { kind: 'top', subnotebookId: null };
 	});
 
-	/** The place uploads and new folders go: none in Projects itself. */
+	/** The place uploads and new folders go: none in Subnotebooks itself. */
 	const place = $derived.by((): FilesPlace | null => {
-		if (where.kind === 'projects') return null;
+		if (where.kind === 'subnotebooks') return null;
 		if (where.kind === 'top')
-			return guest && !where.projectId ? null : { projectId: where.projectId, folderId: null };
-		return { projectId: where.folder.projectId, folderId: where.folder.id };
+			return guest && !where.subnotebookId
+				? null
+				: { subnotebookId: where.subnotebookId, folderId: null };
+		return { subnotebookId: where.folder.subnotebookId, folderId: where.folder.id };
 	});
 
-	const projectName = (id: string | null) =>
-		id ? (replica?.project(id)?.name ?? 'Subnotebook') : '';
+	const subnotebookName = (id: string | null) =>
+		id ? (replica?.subnotebook(id)?.name ?? 'Subnotebook') : '';
 
 	/** What a place is called on the screen. */
 	const title = $derived.by(() => {
-		if (where.kind === 'projects') return 'Subnotebooks';
+		if (where.kind === 'subnotebooks') return 'Subnotebooks';
 		if (where.kind === 'folder') return where.folder.name;
-		if (projectId) return 'Files';
-		return where.projectId ? projectName(where.projectId) : 'Notebook Files';
+		if (subnotebookId) return 'Files';
+		return where.subnotebookId ? subnotebookName(where.subnotebookId) : 'Notebook Files';
 	});
 
 	/** The places above this one, the top first. */
@@ -154,16 +164,16 @@
 		const out: { label: string; param: string | null }[] = [];
 		const scope =
 			where.kind === 'folder'
-				? where.folder.projectId
+				? where.folder.subnotebookId
 				: where.kind === 'top'
-					? where.projectId
+					? where.subnotebookId
 					: null;
-		if (projectId) out.push({ label: 'Files', param: null });
+		if (subnotebookId) out.push({ label: 'Files', param: null });
 		else {
 			if (!guest) out.push({ label: 'Notebook Files', param: null });
-			if (where.kind === 'projects' || scope)
-				out.push({ label: 'Subnotebooks', param: 'projects' });
-			if (scope) out.push({ label: projectName(scope), param: `p.${scope}` });
+			if (where.kind === 'subnotebooks' || scope)
+				out.push({ label: 'Subnotebooks', param: 'subnotebooks' });
+			if (scope) out.push({ label: subnotebookName(scope), param: `p.${scope}` });
 		}
 		if (where.kind === 'folder' && replica) {
 			for (const f of pathTo(where.folder.id, (id) => replica.folder(id)))
@@ -172,7 +182,7 @@
 		return out;
 	});
 
-	/** A row of the list: a folder (a project's, in Subnotebooks), or a file. */
+	/** A row of the list: a folder (a subnotebook's, in Subnotebooks), or a file. */
 	type Entry =
 		| {
 				kind: 'folder';
@@ -180,16 +190,16 @@
 				name: string;
 				param: string;
 				folder: Folder | null;
-				project: Project | null;
+				subnotebook: Subnotebook | null;
 				holds: string;
 				path?: string;
 		  }
 		| { kind: 'file'; id: string; name: string; file: StoredFile; path?: string };
 
-	function holds(projectOf: string | null, folderId: string | null): string {
+	function holds(subnotebookOf: string | null, folderId: string | null): string {
 		const n =
-			(replica?.folders(projectOf, folderId).length ?? 0) +
-			(replica?.files(projectOf, folderId).length ?? 0);
+			(replica?.folders(subnotebookOf, folderId).length ?? 0) +
+			(replica?.files(subnotebookOf, folderId).length ?? 0);
 		return n === 0 ? 'empty' : n === 1 ? '1 item' : `${n} items`;
 	}
 
@@ -199,8 +209,8 @@
 		name: f.name,
 		param: f.id,
 		folder: f,
-		project: null,
-		holds: holds(f.projectId, f.id),
+		subnotebook: null,
+		holds: holds(f.subnotebookId, f.id),
 		path
 	});
 
@@ -208,55 +218,55 @@
 	const searching = $derived(query.trim().length > 0);
 
 	/** Where a folder or file is, in words, for search results. */
-	function pathOf(projectOf: string | null, folderId: string | null): string {
-		const top = projectOf ? projectName(projectOf) : 'Notebook Files';
+	function pathOf(subnotebookOf: string | null, folderId: string | null): string {
+		const top = subnotebookOf ? subnotebookName(subnotebookOf) : 'Notebook Files';
 		const up = replica ? pathTo(folderId, (id) => replica.folder(id)).map((f) => f.name) : [];
-		return [projectId ? 'Files' : top, ...up].join(' › ');
+		return [subnotebookId ? 'Files' : top, ...up].join(' › ');
 	}
 
 	const entries = $derived.by((): Entry[] => {
 		if (!replica) return [];
 		if (searching) {
-			const inScope = (p: string | null) => (projectId ? p === projectId : true);
+			const inScope = (p: string | null) => (subnotebookId ? p === subnotebookId : true);
 			const folders = replica
 				.allFolders()
-				.filter((f) => inScope(f.projectId) && matches(f.name, query))
-				.map((f) => folderEntry(f, pathOf(f.projectId, f.parentId)));
+				.filter((f) => inScope(f.subnotebookId) && matches(f.name, query))
+				.map((f) => folderEntry(f, pathOf(f.subnotebookId, f.parentId)));
 			const files = replica
 				.allFiles()
-				.filter((f) => inScope(f.projectId) && matches(f.name, query))
+				.filter((f) => inScope(f.subnotebookId) && matches(f.name, query))
 				.map((f): Entry => ({
 					kind: 'file',
 					id: f.id,
 					name: f.name,
 					file: f,
-					path: pathOf(f.projectId, f.folderId)
+					path: pathOf(f.subnotebookId, f.folderId)
 				}));
 			return [...folders, ...files];
 		}
-		if (where.kind === 'projects') {
-			return [...replica.projects(), ...replica.archivedProjects()].map((p): Entry => ({
+		if (where.kind === 'subnotebooks') {
+			return [...replica.subnotebooks(), ...replica.archivedSubnotebooks()].map((p): Entry => ({
 				kind: 'folder',
 				id: `p.${p.id}`,
 				name: p.name,
 				param: `p.${p.id}`,
 				folder: null,
-				project: p,
+				subnotebook: p,
 				holds: p.archivedAt ? `archived, ${holds(p.id, null)}` : holds(p.id, null)
 			}));
 		}
-		const scope = where.kind === 'folder' ? where.folder.projectId : where.projectId;
+		const scope = where.kind === 'folder' ? where.folder.subnotebookId : where.subnotebookId;
 		const folderId = where.kind === 'folder' ? where.folder.id : null;
 		const out: Entry[] = [];
-		if (where.kind === 'top' && !where.projectId && !projectId)
+		if (where.kind === 'top' && !where.subnotebookId && !subnotebookId)
 			out.push({
 				kind: 'folder',
-				id: 'projects',
+				id: 'subnotebooks',
 				name: 'Subnotebooks',
-				param: 'projects',
+				param: 'subnotebooks',
 				folder: null,
-				project: null,
-				holds: `${replica.projects().length} ${replica.projects().length === 1 ? 'folder' : 'folders'}`
+				subnotebook: null,
+				holds: `${replica.subnotebooks().length} ${replica.subnotebooks().length === 1 ? 'folder' : 'folders'}`
 			});
 		for (const f of replica.folders(scope, folderId)) out.push(folderEntry(f));
 		for (const f of replica.files(scope, folderId))
@@ -277,7 +287,7 @@
 	$effect(() => {
 		// A new place starts with nothing picked.
 		void folderParam;
-		void projectId;
+		void subnotebookId;
 		picked = new Set();
 		selecting = false;
 	});
@@ -415,14 +425,14 @@
 					run: () => void checkOut(f)
 				}
 			];
-		if (canReleaseCheckouts(session.library?.role ?? 'guest'))
+		if (canReleaseCheckouts(session.notebook?.role ?? 'guest'))
 			return [{ id: 'release', label: 'Release check-out…', run: () => (releasing = f) }];
 		return [];
 	}
 
 	function askNewFolder(at: FilesPlace | null = place) {
 		if (!at) return;
-		const taken = replica?.folders(at.projectId, at.folderId).map((f) => f.name) ?? [];
+		const taken = replica?.folders(at.subnotebookId, at.folderId).map((f) => f.name) ?? [];
 		let name = 'New folder';
 		for (let n = 2; taken.some((t) => t.toLowerCase() === name.toLowerCase()); n++)
 			name = `New folder ${n}`;
@@ -464,7 +474,7 @@
 		toasts.show(said, { onundo: () => void undo() });
 	}
 
-	/** Files in use are named before they go: the pages show them as gone. */
+	/** Files in use are named before they go: the notes show them as gone. */
 	function askDelete(list: Entry[]) {
 		const items = itemsOf(list);
 		if (!items.length) return;
@@ -511,8 +521,8 @@
 
 	/** A link to open the file in Preston: only for people who can already see it. */
 	function linkTo(f: StoredFile): string {
-		if (projectId)
-			return `${resolve('/(app)/projects/[id]', { id: projectId })}?tab=files&file=${f.id}`;
+		if (subnotebookId)
+			return `${resolve('/(app)/subnotebooks/[id]', { id: subnotebookId })}?tab=files&file=${f.id}`;
 		return `${resolve('/(app)/files')}?file=${f.id}`;
 	}
 	async function copyLinks(files: StoredFile[]) {
@@ -520,18 +530,19 @@
 		if (await copyText(text)) toasts.show(files.length === 1 ? 'Link copied' : 'Links copied');
 	}
 
-	/** The place a folder's key names: 'top', 'p.<project>', a folder's ID; none for Projects. */
+	/** The place a folder's key names: 'top', 'p.<subnotebook>', a folder's ID; none for Subnotebooks. */
 	function placeOf(key: string): FilesPlace | null {
-		if (key === 'projects') return null;
-		if (key === 'top') return guest ? null : { projectId: null, folderId: null };
-		if (key.startsWith('p.')) return { projectId: key.slice(2), folderId: null };
+		if (key === 'subnotebooks') return null;
+		if (key === 'top') return guest ? null : { subnotebookId: null, folderId: null };
+		if (key.startsWith('p.')) return { subnotebookId: key.slice(2), folderId: null };
 		const f = replica?.folder(key);
-		return f && !f.deletedAt ? { projectId: f.projectId, folderId: f.id } : null;
+		return f && !f.deletedAt ? { subnotebookId: f.subnotebookId, folderId: f.id } : null;
 	}
-	/** What a place is called: its folder's name, Files in its own tab, its project's, or Notebook Files. */
+	/** What a place is called: its folder's name, Files in its own tab, its subnotebook's, or Notebook Files. */
 	function placeName(at: FilesPlace): string {
 		if (at.folderId) return replica?.folder(at.folderId)?.name ?? 'the folder';
-		if (at.projectId) return at.projectId === projectId ? 'Files' : projectName(at.projectId);
+		if (at.subnotebookId)
+			return at.subnotebookId === subnotebookId ? 'Files' : subnotebookName(at.subnotebookId);
 		return 'Notebook Files';
 	}
 
@@ -638,10 +649,10 @@
 		const name =
 			key === 'top'
 				? 'Notebook Files'
-				: key === 'projects'
+				: key === 'subnotebooks'
 					? 'Subnotebooks'
 					: key.startsWith('p.')
-						? projectName(key.slice(2))
+						? subnotebookName(key.slice(2))
 						: (replica?.folder(key)?.name ?? 'Folder');
 		return folderMenu(key, name, () => go({ folder: param, file: null }));
 	}
@@ -657,8 +668,8 @@
 	let searchOpen = $state(false);
 	/** The place one up, for the back arrow: none at the top. */
 	const up = $derived(!searching && crumbs.length > 1 ? crumbs[crumbs.length - 2] : null);
-	/** Whether the place has a title of its own on the screen: a project's Files tab has its tab. */
-	const titled = $derived(!(projectId && where.kind === 'top'));
+	/** Whether the place has a title of its own on the screen: a subnotebook's Files tab has its tab. */
+	const titled = $derived(!(subnotebookId && where.kind === 'top'));
 	function closeSearch() {
 		searchOpen = false;
 		query = '';
@@ -694,20 +705,20 @@
 				{ id: 'rename', label: 'Rename this folder…', run: () => askRename(here) },
 				{ id: 'move', label: 'Move this folder to…', run: () => (moving = itemsOf([here])) }
 			);
-		if (projectId)
+		if (subnotebookId)
 			items.push('separator', {
 				id: 'also',
 				label: 'Open in Notebook Files',
 				// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, with a query
-				run: () => void goto(`${resolve('/(app)/files')}?folder=p.${projectId}`)
+				run: () => void goto(`${resolve('/(app)/files')}?folder=p.${subnotebookId}`)
 			});
-		else if (where.kind === 'top' && where.projectId) {
-			const id = where.projectId;
+		else if (where.kind === 'top' && where.subnotebookId) {
+			const id = where.subnotebookId;
 			items.push('separator', {
 				id: 'also',
 				label: "Open the subnotebook's Files tab",
 				// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, with a query
-				run: () => void goto(`${resolve('/(app)/projects/[id]', { id })}?tab=files`)
+				run: () => void goto(`${resolve('/(app)/subnotebooks/[id]', { id })}?tab=files`)
 			});
 		}
 		if (here)
@@ -799,10 +810,10 @@
 		if (!key) return null;
 		const to = placeOf(key);
 		const problem = !to
-			? key === 'projects'
+			? key === 'subnotebooks'
 				? 'Subnotebooks holds a folder for each subnotebook: drop on one of those.'
 				: 'Things can’t go there.'
-			: moveProblem(items, to, { scope: projectId, guest }, (id) => replica?.folder(id));
+			: moveProblem(items, to, { scope: subnotebookId, guest }, (id) => replica?.folder(id));
 		return { key, to, problem };
 	}
 
@@ -968,7 +979,7 @@
 				onrename={(f) => askRename({ kind: 'file', id: f.id, name: f.name, file: f })}
 				onmove={(f) => (moving = [{ kind: 'file', id: f.id }])}
 				onversion={(f) => askVersion(f)}
-				where={pathOf(fileOpen.projectId, fileOpen.folderId)}
+				where={pathOf(fileOpen.subnotebookId, fileOpen.folderId)}
 				back={() => go({ file: null })}
 				backLabel={`Back to ${title}`}
 				onattach={(f) => (attaching = [f])}
@@ -991,7 +1002,7 @@
 	<div
 		bind:this={root}
 		class="files"
-		class:with-tree={!projectId}
+		class:with-tree={!subnotebookId}
 		class:moving={!!drag}
 		class:phone
 		class:selecting
@@ -1003,15 +1014,15 @@
 		ondragleave={dragleave}
 		ondrop={drop}
 	>
-		{#if !projectId}
+		{#if !subnotebookId}
 			<FolderTree
 				{ws}
 				current={where.kind === 'folder'
 					? where.folder.id
-					: where.kind === 'projects'
-						? 'projects'
-						: where.projectId
-							? `p.${where.projectId}`
+					: where.kind === 'subnotebooks'
+						? 'subnotebooks'
+						: where.subnotebookId
+							? `p.${where.subnotebookId}`
 							: null}
 				{guest}
 				{usage}
@@ -1107,7 +1118,7 @@
 						this={Heading}
 						id={headingId}
 						class="title"
-						class:visually-hidden={!!projectId}>{title}</svelte:element
+						class:visually-hidden={!!subnotebookId}>{title}</svelte:element
 					>
 					<label class="search">
 						<Search size={15} aria-hidden="true" />
@@ -1151,7 +1162,7 @@
 				</div>
 				<nav class="crumbs" aria-label="Where in Files">
 					{#each crumbs as c, i (i)}
-						{@const key = c.param ?? (projectId ? `p.${projectId}` : 'top')}
+						{@const key = c.param ?? (subnotebookId ? `p.${subnotebookId}` : 'top')}
 						{#if i > 0}<span aria-hidden="true">›</span>{/if}
 						{#if i === crumbs.length - 1 && !searching}
 							<span aria-current="page" data-drop={key} class={dropState(key)}>{c.label}</span>
@@ -1164,19 +1175,19 @@
 							>
 						{/if}
 					{/each}
-					{#if projectId}
+					{#if subnotebookId}
 						<span class="also">
 							· also at
-							<a href="{resolve('/(app)/files')}?folder=p.{projectId}"
-								>Notebook Files › Subnotebooks › {projectName(projectId)}</a
+							<a href="{resolve('/(app)/files')}?folder=p.{subnotebookId}"
+								>Notebook Files › Subnotebooks › {subnotebookName(subnotebookId)}</a
 							>
 						</span>
-					{:else if where.kind === 'projects'}
+					{:else if where.kind === 'subnotebooks'}
 						<span class="also">· One folder per subnotebook, made with it</span>
-					{:else if where.kind === 'top' && where.projectId}
+					{:else if where.kind === 'top' && where.subnotebookId}
 						<span class="also">
 							· The same folder is
-							<a href="{resolve('/(app)/projects/[id]', { id: where.projectId })}?tab=files"
+							<a href="{resolve('/(app)/subnotebooks/[id]', { id: where.subnotebookId })}?tab=files"
 								>this subnotebook's Files tab</a
 							>
 						</span>
@@ -1206,7 +1217,7 @@
 						title="Nothing by that name"
 						hint="Search looks at the names of files and folders here."
 					/>
-				{:else if where.kind === 'projects'}
+				{:else if where.kind === 'subnotebooks'}
 					<EmptyState
 						title="No subnotebooks yet"
 						hint="Each subnotebook has a folder here, made with it."
@@ -1278,7 +1289,10 @@
 											{#if e.kind === 'file'}
 												<FileBadge name={e.name} mime={e.file.current?.mime} tile={phone} />
 											{:else}
-												<FolderIcon project={!!e.project || e.id === 'projects'} tile={phone} />
+												<FolderIcon
+													subnotebook={!!e.subnotebook || e.id === 'subnotebooks'}
+													tile={phone}
+												/>
 											{/if}
 											<span class="label">
 												{#if phone}
@@ -1473,7 +1487,7 @@
 		<MoveTo
 			{ws}
 			items={moving}
-			{projectId}
+			{subnotebookId}
 			onclose={() => (moving = null)}
 			onmove={(to) => {
 				const items = moving ?? [];

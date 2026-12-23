@@ -16,7 +16,7 @@ import (
 // random key; the user row names the key, and a new picture is a new key.
 
 // SetAvatar gives someone a picture by its file key, or removes theirs
-// when key is empty, and tells the people they share a library with.
+// when key is empty, and tells the people they share a notebook with.
 // Removing a picture that is not there changes nothing and tells nobody.
 func (s *Service) SetAvatar(ctx context.Context, userID, key string) (store.User, error) {
 	u, err := s.st.GetUser(ctx, userID)
@@ -43,12 +43,12 @@ func (s *Service) setAvatar(ctx context.Context, userID, key string) error {
 	return nil
 }
 
-// peopleChanged tells everyone who may know of a user in a library, the
+// peopleChanged tells everyone who may know of a user in a notebook, the
 // user included, that their name or picture changed, or who they are there. It
 // is best effort: a failure is logged, and the next reconnect catches up.
 func (s *Service) peopleChanged(ctx context.Context, userID string) {
 	ids := []string{userID}
-	in, err := s.st.ListLibrariesForUser(ctx, userID)
+	in, err := s.st.ListNotebooksForUser(ctx, userID)
 	for _, ws := range in {
 		var here []string
 		if here, err = access.WhoMeets(ctx, s.st, ws.ID, userID); err != nil {
@@ -65,7 +65,7 @@ func (s *Service) peopleChanged(ctx context.Context, userID string) {
 }
 
 // AvatarVisible is the one rule for who may see a picture: its owner,
-// anyone who shares a live library with them (guests included), and
+// anyone who shares a live notebook with them (guests included), and
 // the instance's admins. A key no live account names is seen by nobody.
 func (s *Service) AvatarVisible(ctx context.Context, viewer store.User, key string) (bool, error) {
 	owner, err := s.st.GetAvatarOwner(ctx, sql.NullString{String: key, Valid: true})
@@ -81,7 +81,7 @@ func (s *Service) AvatarVisible(ctx context.Context, viewer store.User, key stri
 	if authz.CanInstance(viewer.IsInstanceAdmin && !viewer.DeletedAt.Valid, authz.ViewInstance) {
 		return true, nil
 	}
-	n, err := s.st.CountSharedLibraries(ctx, sqlitedb.CountSharedLibrariesParams{OwnerID: owner, ViewerID: viewer.ID})
+	n, err := s.st.CountSharedNotebooks(ctx, sqlitedb.CountSharedNotebooksParams{OwnerID: owner, ViewerID: viewer.ID})
 	if err != nil {
 		return false, err
 	}

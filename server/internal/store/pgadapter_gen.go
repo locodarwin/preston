@@ -74,8 +74,8 @@ func (p pgQueries) CountKnownDevices(ctx context.Context, userID string) (int64,
 	return p.q.CountKnownDevices(ctx, userID)
 }
 
-func (p pgQueries) CountOwners(ctx context.Context, libraryID string) (int64, error) {
-	return p.q.CountOwners(ctx, libraryID)
+func (p pgQueries) CountOwners(ctx context.Context, notebookID string) (int64, error) {
+	return p.q.CountOwners(ctx, notebookID)
 }
 
 func (p pgQueries) CountRecentEmailChanges(ctx context.Context, arg sqlitedb.CountRecentEmailChangesParams) (int64, error) {
@@ -86,8 +86,8 @@ func (p pgQueries) CountRecentMagicLinks(ctx context.Context, arg sqlitedb.Count
 	return p.q.CountRecentMagicLinks(ctx, pgdb.CountRecentMagicLinksParams(arg))
 }
 
-func (p pgQueries) CountSharedLibraries(ctx context.Context, arg sqlitedb.CountSharedLibrariesParams) (int64, error) {
-	return p.q.CountSharedLibraries(ctx, pgdb.CountSharedLibrariesParams(arg))
+func (p pgQueries) CountSharedNotebooks(ctx context.Context, arg sqlitedb.CountSharedNotebooksParams) (int64, error) {
+	return p.q.CountSharedNotebooks(ctx, pgdb.CountSharedNotebooksParams(arg))
 }
 
 func (p pgQueries) CountUnreadNotifications(ctx context.Context, userID string) ([]sqlitedb.CountUnreadNotificationsRow, error) {
@@ -128,16 +128,16 @@ func (p pgQueries) CreateInvite(ctx context.Context, arg sqlitedb.CreateInvitePa
 	return p.q.CreateInvite(ctx, pgdb.CreateInviteParams(arg))
 }
 
-func (p pgQueries) CreateLibrary(ctx context.Context, arg sqlitedb.CreateLibraryParams) error {
-	return p.q.CreateLibrary(ctx, pgdb.CreateLibraryParams(arg))
-}
-
 func (p pgQueries) CreateMagicLink(ctx context.Context, arg sqlitedb.CreateMagicLinkParams) error {
 	return p.q.CreateMagicLink(ctx, pgdb.CreateMagicLinkParams(arg))
 }
 
 func (p pgQueries) CreateMembership(ctx context.Context, arg sqlitedb.CreateMembershipParams) error {
 	return p.q.CreateMembership(ctx, pgdb.CreateMembershipParams(arg))
+}
+
+func (p pgQueries) CreateNotebook(ctx context.Context, arg sqlitedb.CreateNotebookParams) error {
+	return p.q.CreateNotebook(ctx, pgdb.CreateNotebookParams(arg))
 }
 
 func (p pgQueries) CreatePasskey(ctx context.Context, arg sqlitedb.CreatePasskeyParams) error {
@@ -164,8 +164,8 @@ func (p pgQueries) DeleteAllSecondStepDue(ctx context.Context) error {
 	return p.q.DeleteAllSecondStepDue(ctx)
 }
 
-func (p pgQueries) DeleteApiTokenLibraries(ctx context.Context, tokenID string) error {
-	return p.q.DeleteApiTokenLibraries(ctx, tokenID)
+func (p pgQueries) DeleteApiTokenNotebooks(ctx context.Context, tokenID string) error {
+	return p.q.DeleteApiTokenNotebooks(ctx, tokenID)
 }
 
 func (p pgQueries) DeleteAppCodeTries(ctx context.Context, email string) error {
@@ -188,36 +188,36 @@ func (p pgQueries) DeleteExpiredChallenges(ctx context.Context, before time.Time
 	return p.q.DeleteExpiredChallenges(ctx, before)
 }
 
-func (p pgQueries) DeleteGuestProjectNotifications(ctx context.Context, arg sqlitedb.DeleteGuestProjectNotificationsParams) error {
-	return p.q.DeleteGuestProjectNotifications(ctx, pgdb.DeleteGuestProjectNotificationsParams(arg))
+func (p pgQueries) DeleteGuestSubnotebookNotifications(ctx context.Context, arg sqlitedb.DeleteGuestSubnotebookNotificationsParams) error {
+	return p.q.DeleteGuestSubnotebookNotifications(ctx, pgdb.DeleteGuestSubnotebookNotificationsParams(arg))
 }
 
 func (p pgQueries) DeleteInstanceSetting(ctx context.Context, key string) error {
 	return p.q.DeleteInstanceSetting(ctx, key)
 }
 
-func (p pgQueries) DeleteLibrary(ctx context.Context, arg sqlitedb.DeleteLibraryParams) error {
-	return p.q.DeleteLibrary(ctx, pgdb.DeleteLibraryParams(arg))
-}
-
 func (p pgQueries) DeleteMagicLinks(ctx context.Context, email string) error {
 	return p.q.DeleteMagicLinks(ctx, email)
 }
 
-func (p pgQueries) DeleteMemberApiTokenLibraries(ctx context.Context, arg sqlitedb.DeleteMemberApiTokenLibrariesParams) error {
-	return p.q.DeleteMemberApiTokenLibraries(ctx, pgdb.DeleteMemberApiTokenLibrariesParams(arg))
+func (p pgQueries) DeleteMemberApiTokenNotebooks(ctx context.Context, arg sqlitedb.DeleteMemberApiTokenNotebooksParams) error {
+	return p.q.DeleteMemberApiTokenNotebooks(ctx, pgdb.DeleteMemberApiTokenNotebooksParams(arg))
 }
 
 func (p pgQueries) DeleteMemberNotifications(ctx context.Context, arg sqlitedb.DeleteMemberNotificationsParams) error {
 	return p.q.DeleteMemberNotifications(ctx, pgdb.DeleteMemberNotificationsParams(arg))
 }
 
-func (p pgQueries) DeleteMemberProjectAccess(ctx context.Context, arg sqlitedb.DeleteMemberProjectAccessParams) error {
-	return p.q.DeleteMemberProjectAccess(ctx, pgdb.DeleteMemberProjectAccessParams(arg))
+func (p pgQueries) DeleteMemberSubnotebookAccess(ctx context.Context, arg sqlitedb.DeleteMemberSubnotebookAccessParams) error {
+	return p.q.DeleteMemberSubnotebookAccess(ctx, pgdb.DeleteMemberSubnotebookAccessParams(arg))
 }
 
 func (p pgQueries) DeleteMembership(ctx context.Context, arg sqlitedb.DeleteMembershipParams) error {
 	return p.q.DeleteMembership(ctx, pgdb.DeleteMembershipParams(arg))
+}
+
+func (p pgQueries) DeleteNotebook(ctx context.Context, arg sqlitedb.DeleteNotebookParams) error {
+	return p.q.DeleteNotebook(ctx, pgdb.DeleteNotebookParams(arg))
 }
 
 func (p pgQueries) DeleteOldAppCodeTries(ctx context.Context, before time.Time) (int64, error) {
@@ -252,8 +252,8 @@ func (p pgQueries) DeleteOldSignInSteps(ctx context.Context, before time.Time) (
 	return p.q.DeleteOldSignInSteps(ctx, before)
 }
 
-func (p pgQueries) DeleteOpenProjectAccess(ctx context.Context, arg sqlitedb.DeleteOpenProjectAccessParams) error {
-	return p.q.DeleteOpenProjectAccess(ctx, pgdb.DeleteOpenProjectAccessParams(arg))
+func (p pgQueries) DeleteOpenSubnotebookAccess(ctx context.Context, arg sqlitedb.DeleteOpenSubnotebookAccessParams) error {
+	return p.q.DeleteOpenSubnotebookAccess(ctx, pgdb.DeleteOpenSubnotebookAccessParams(arg))
 }
 
 func (p pgQueries) DeletePasskey(ctx context.Context, arg sqlitedb.DeletePasskeyParams) (int64, error) {
@@ -264,20 +264,20 @@ func (p pgQueries) DeletePrivateChanges(ctx context.Context, scope sql.NullStrin
 	return p.q.DeletePrivateChanges(ctx, scope)
 }
 
-func (p pgQueries) DeleteProjectMembers(ctx context.Context, projectID string) error {
-	return p.q.DeleteProjectMembers(ctx, projectID)
-}
-
-func (p pgQueries) DeleteProjectPerson(ctx context.Context, arg sqlitedb.DeleteProjectPersonParams) (int64, error) {
-	return p.q.DeleteProjectPerson(ctx, pgdb.DeleteProjectPersonParams(arg))
-}
-
 func (p pgQueries) DeleteScopeChanges(ctx context.Context, arg sqlitedb.DeleteScopeChangesParams) error {
 	return p.q.DeleteScopeChanges(ctx, pgdb.DeleteScopeChangesParams(arg))
 }
 
 func (p pgQueries) DeleteSecondStep(ctx context.Context, arg sqlitedb.DeleteSecondStepParams) (int64, error) {
 	return p.q.DeleteSecondStep(ctx, pgdb.DeleteSecondStepParams(arg))
+}
+
+func (p pgQueries) DeleteSubnotebookMembers(ctx context.Context, subnotebookID string) error {
+	return p.q.DeleteSubnotebookMembers(ctx, subnotebookID)
+}
+
+func (p pgQueries) DeleteSubnotebookPerson(ctx context.Context, arg sqlitedb.DeleteSubnotebookPersonParams) (int64, error) {
+	return p.q.DeleteSubnotebookPerson(ctx, pgdb.DeleteSubnotebookPersonParams(arg))
 }
 
 func (p pgQueries) DeleteUserApiTokens(ctx context.Context, userID string) error {
@@ -324,10 +324,6 @@ func (p pgQueries) DeleteUserPasskeys(ctx context.Context, userID string) error 
 	return p.q.DeleteUserPasskeys(ctx, userID)
 }
 
-func (p pgQueries) DeleteUserProjectAccess(ctx context.Context, userID string) error {
-	return p.q.DeleteUserProjectAccess(ctx, userID)
-}
-
 func (p pgQueries) DeleteUserRecoveryCodes(ctx context.Context, userID string) error {
 	return p.q.DeleteUserRecoveryCodes(ctx, userID)
 }
@@ -358,6 +354,10 @@ func (p pgQueries) DeleteUserSessions(ctx context.Context, userID string) error 
 
 func (p pgQueries) DeleteUserSignInSteps(ctx context.Context, userID string) error {
 	return p.q.DeleteUserSignInSteps(ctx, userID)
+}
+
+func (p pgQueries) DeleteUserSubnotebookAccess(ctx context.Context, userID string) error {
+	return p.q.DeleteUserSubnotebookAccess(ctx, userID)
 }
 
 func (p pgQueries) DeleteUserTheme(ctx context.Context, arg sqlitedb.DeleteUserThemeParams) (int64, error) {
@@ -393,8 +393,8 @@ func (p pgQueries) FinishJob(ctx context.Context, arg sqlitedb.FinishJobParams) 
 	return p.q.FinishJob(ctx, pgdb.FinishJobParams(arg))
 }
 
-func (p pgQueries) FirstOwner(ctx context.Context, libraryID string) (string, error) {
-	return p.q.FirstOwner(ctx, libraryID)
+func (p pgQueries) FirstOwner(ctx context.Context, notebookID string) (string, error) {
+	return p.q.FirstOwner(ctx, notebookID)
 }
 
 func (p pgQueries) GetActiveSession(ctx context.Context, arg sqlitedb.GetActiveSessionParams) (sqlitedb.Session, error) {
@@ -402,9 +402,9 @@ func (p pgQueries) GetActiveSession(ctx context.Context, arg sqlitedb.GetActiveS
 	return sqlitedb.Session(v), err
 }
 
-func (p pgQueries) GetAnyLibrary(ctx context.Context, id string) (sqlitedb.Library, error) {
-	v, err := p.q.GetAnyLibrary(ctx, id)
-	return sqlitedb.Library(v), err
+func (p pgQueries) GetAnyNotebook(ctx context.Context, id string) (sqlitedb.Notebook, error) {
+	v, err := p.q.GetAnyNotebook(ctx, id)
+	return sqlitedb.Notebook(v), err
 }
 
 func (p pgQueries) GetApiToken(ctx context.Context, arg sqlitedb.GetApiTokenParams) (sqlitedb.ApiToken, error) {
@@ -434,13 +434,8 @@ func (p pgQueries) GetJob(ctx context.Context, id string) (sqlitedb.Job, error) 
 	return sqlitedb.Job(v), err
 }
 
-func (p pgQueries) GetLibrary(ctx context.Context, id string) (sqlitedb.Library, error) {
-	v, err := p.q.GetLibrary(ctx, id)
-	return sqlitedb.Library(v), err
-}
-
-func (p pgQueries) GetLiveProjectLibrary(ctx context.Context, id string) (string, error) {
-	return p.q.GetLiveProjectLibrary(ctx, id)
+func (p pgQueries) GetLiveSubnotebookNotebook(ctx context.Context, id string) (string, error) {
+	return p.q.GetLiveSubnotebookNotebook(ctx, id)
 }
 
 func (p pgQueries) GetLogFloor(ctx context.Context, id string) (int64, error) {
@@ -450,6 +445,11 @@ func (p pgQueries) GetLogFloor(ctx context.Context, id string) (int64, error) {
 func (p pgQueries) GetMembership(ctx context.Context, arg sqlitedb.GetMembershipParams) (sqlitedb.Membership, error) {
 	v, err := p.q.GetMembership(ctx, pgdb.GetMembershipParams(arg))
 	return sqlitedb.Membership(v), err
+}
+
+func (p pgQueries) GetNotebook(ctx context.Context, id string) (sqlitedb.Notebook, error) {
+	v, err := p.q.GetNotebook(ctx, id)
+	return sqlitedb.Notebook(v), err
 }
 
 func (p pgQueries) GetNotification(ctx context.Context, id string) (sqlitedb.Notification, error) {
@@ -473,11 +473,6 @@ func (p pgQueries) GetPasskeyByCredentialID(ctx context.Context, credentialID []
 func (p pgQueries) GetPendingInvite(ctx context.Context, arg sqlitedb.GetPendingInviteParams) (sqlitedb.GetPendingInviteRow, error) {
 	v, err := p.q.GetPendingInvite(ctx, pgdb.GetPendingInviteParams(arg))
 	return sqlitedb.GetPendingInviteRow(v), err
-}
-
-func (p pgQueries) GetProject(ctx context.Context, id string) (sqlitedb.GetProjectRow, error) {
-	v, err := p.q.GetProject(ctx, id)
-	return sqlitedb.GetProjectRow(v), err
 }
 
 func (p pgQueries) GetSecondStepByCredentialID(ctx context.Context, credentialID []byte) (sqlitedb.SecondStep, error) {
@@ -505,6 +500,11 @@ func (p pgQueries) GetSignInStep(ctx context.Context, arg sqlitedb.GetSignInStep
 	return sqlitedb.SignInStep(v), err
 }
 
+func (p pgQueries) GetSubnotebook(ctx context.Context, id string) (sqlitedb.GetSubnotebookRow, error) {
+	v, err := p.q.GetSubnotebook(ctx, id)
+	return sqlitedb.GetSubnotebookRow(v), err
+}
+
 func (p pgQueries) GetUser(ctx context.Context, id string) (sqlitedb.User, error) {
 	v, err := p.q.GetUser(ctx, id)
 	return sqlitedb.User(v), err
@@ -525,8 +525,8 @@ func (p pgQueries) GetUserTheme(ctx context.Context, arg sqlitedb.GetUserThemePa
 	return sqlitedb.UserTheme(v), err
 }
 
-func (p pgQueries) GivenInProject(ctx context.Context, arg sqlitedb.GivenInProjectParams) (string, error) {
-	return p.q.GivenInProject(ctx, pgdb.GivenInProjectParams(arg))
+func (p pgQueries) GivenInSubnotebook(ctx context.Context, arg sqlitedb.GivenInSubnotebookParams) (string, error) {
+	return p.q.GivenInSubnotebook(ctx, pgdb.GivenInSubnotebookParams(arg))
 }
 
 func (p pgQueries) InsertActivity(ctx context.Context, arg sqlitedb.InsertActivityParams) error {
@@ -537,8 +537,8 @@ func (p pgQueries) InsertApiToken(ctx context.Context, arg sqlitedb.InsertApiTok
 	return p.q.InsertApiToken(ctx, pgdb.InsertApiTokenParams(arg))
 }
 
-func (p pgQueries) InsertApiTokenLibrary(ctx context.Context, arg sqlitedb.InsertApiTokenLibraryParams) error {
-	return p.q.InsertApiTokenLibrary(ctx, pgdb.InsertApiTokenLibraryParams(arg))
+func (p pgQueries) InsertApiTokenNotebook(ctx context.Context, arg sqlitedb.InsertApiTokenNotebookParams) error {
+	return p.q.InsertApiTokenNotebook(ctx, pgdb.InsertApiTokenNotebookParams(arg))
 }
 
 func (p pgQueries) InsertChange(ctx context.Context, arg sqlitedb.InsertChangeParams) error {
@@ -561,16 +561,16 @@ func (p pgQueries) InsertKnownDevice(ctx context.Context, arg sqlitedb.InsertKno
 	return p.q.InsertKnownDevice(ctx, pgdb.InsertKnownDeviceParams(arg))
 }
 
+func (p pgQueries) InsertNoteTemplate(ctx context.Context, arg sqlitedb.InsertNoteTemplateParams) error {
+	return p.q.InsertNoteTemplate(ctx, pgdb.InsertNoteTemplateParams(arg))
+}
+
 func (p pgQueries) InsertNotification(ctx context.Context, arg sqlitedb.InsertNotificationParams) error {
 	return p.q.InsertNotification(ctx, pgdb.InsertNotificationParams(arg))
 }
 
 func (p pgQueries) InsertOIDCSignIn(ctx context.Context, arg sqlitedb.InsertOIDCSignInParams) error {
 	return p.q.InsertOIDCSignIn(ctx, pgdb.InsertOIDCSignInParams(arg))
-}
-
-func (p pgQueries) InsertPageTemplate(ctx context.Context, arg sqlitedb.InsertPageTemplateParams) error {
-	return p.q.InsertPageTemplate(ctx, pgdb.InsertPageTemplateParams(arg))
 }
 
 func (p pgQueries) InsertRecoveryCode(ctx context.Context, arg sqlitedb.InsertRecoveryCodeParams) error {
@@ -616,8 +616,8 @@ func (p pgQueries) ListActorNotifications(ctx context.Context, actorID sql.NullS
 	return out, err
 }
 
-func (p pgQueries) ListAllLibraryIDs(ctx context.Context) ([]string, error) {
-	return p.q.ListAllLibraryIDs(ctx)
+func (p pgQueries) ListAllNotebookIDs(ctx context.Context) ([]string, error) {
+	return p.q.ListAllNotebookIDs(ctx)
 }
 
 func (p pgQueries) ListAllPendingInvites(ctx context.Context, now time.Time) ([]sqlitedb.ListAllPendingInvitesRow, error) {
@@ -638,8 +638,8 @@ func (p pgQueries) ListAllSecondSteps(ctx context.Context) ([]sqlitedb.ListAllSe
 	return out, err
 }
 
-func (p pgQueries) ListApiTokenLibraries(ctx context.Context, tokenID string) ([]string, error) {
-	return p.q.ListApiTokenLibraries(ctx, tokenID)
+func (p pgQueries) ListApiTokenNotebooks(ctx context.Context, tokenID string) ([]string, error) {
+	return p.q.ListApiTokenNotebooks(ctx, tokenID)
 }
 
 func (p pgQueries) ListApiTokens(ctx context.Context, userID string) ([]sqlitedb.ApiToken, error) {
@@ -703,23 +703,6 @@ func (p pgQueries) ListInstanceAdmins(ctx context.Context) ([]sqlitedb.User, err
 	return out, err
 }
 
-func (p pgQueries) ListLibrariesAdrift(ctx context.Context) ([]string, error) {
-	return p.q.ListLibrariesAdrift(ctx)
-}
-
-func (p pgQueries) ListLibrariesForUser(ctx context.Context, userID string) ([]sqlitedb.ListLibrariesForUserRow, error) {
-	v, err := p.q.ListLibrariesForUser(ctx, userID)
-	out := make([]sqlitedb.ListLibrariesForUserRow, len(v))
-	for i := range v {
-		out[i] = sqlitedb.ListLibrariesForUserRow(v[i])
-	}
-	return out, err
-}
-
-func (p pgQueries) ListLibraryThemeIDs(ctx context.Context, libraryID string) ([]string, error) {
-	return p.q.ListLibraryThemeIDs(ctx, libraryID)
-}
-
 func (p pgQueries) ListLiveUsers(ctx context.Context) ([]sqlitedb.User, error) {
 	v, err := p.q.ListLiveUsers(ctx)
 	out := make([]sqlitedb.User, len(v))
@@ -729,12 +712,12 @@ func (p pgQueries) ListLiveUsers(ctx context.Context) ([]sqlitedb.User, error) {
 	return out, err
 }
 
-func (p pgQueries) ListMemberIDs(ctx context.Context, libraryID string) ([]string, error) {
-	return p.q.ListMemberIDs(ctx, libraryID)
+func (p pgQueries) ListMemberIDs(ctx context.Context, notebookID string) ([]string, error) {
+	return p.q.ListMemberIDs(ctx, notebookID)
 }
 
-func (p pgQueries) ListMemberRoles(ctx context.Context, libraryID string) ([]sqlitedb.ListMemberRolesRow, error) {
-	v, err := p.q.ListMemberRoles(ctx, libraryID)
+func (p pgQueries) ListMemberRoles(ctx context.Context, notebookID string) ([]sqlitedb.ListMemberRolesRow, error) {
+	v, err := p.q.ListMemberRoles(ctx, notebookID)
 	out := make([]sqlitedb.ListMemberRolesRow, len(v))
 	for i := range v {
 		out[i] = sqlitedb.ListMemberRolesRow(v[i])
@@ -742,8 +725,8 @@ func (p pgQueries) ListMemberRoles(ctx context.Context, libraryID string) ([]sql
 	return out, err
 }
 
-func (p pgQueries) ListMemberSettings(ctx context.Context, libraryID string) ([]sqlitedb.ListMemberSettingsRow, error) {
-	v, err := p.q.ListMemberSettings(ctx, libraryID)
+func (p pgQueries) ListMemberSettings(ctx context.Context, notebookID string) ([]sqlitedb.ListMemberSettingsRow, error) {
+	v, err := p.q.ListMemberSettings(ctx, notebookID)
 	out := make([]sqlitedb.ListMemberSettingsRow, len(v))
 	for i := range v {
 		out[i] = sqlitedb.ListMemberSettingsRow(v[i])
@@ -751,11 +734,28 @@ func (p pgQueries) ListMemberSettings(ctx context.Context, libraryID string) ([]
 	return out, err
 }
 
-func (p pgQueries) ListMembers(ctx context.Context, libraryID string) ([]sqlitedb.ListMembersRow, error) {
-	v, err := p.q.ListMembers(ctx, libraryID)
+func (p pgQueries) ListMembers(ctx context.Context, notebookID string) ([]sqlitedb.ListMembersRow, error) {
+	v, err := p.q.ListMembers(ctx, notebookID)
 	out := make([]sqlitedb.ListMembersRow, len(v))
 	for i := range v {
 		out[i] = sqlitedb.ListMembersRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListNotebookThemeIDs(ctx context.Context, notebookID string) ([]string, error) {
+	return p.q.ListNotebookThemeIDs(ctx, notebookID)
+}
+
+func (p pgQueries) ListNotebooksAdrift(ctx context.Context) ([]string, error) {
+	return p.q.ListNotebooksAdrift(ctx)
+}
+
+func (p pgQueries) ListNotebooksForUser(ctx context.Context, userID string) ([]sqlitedb.ListNotebooksForUserRow, error) {
+	v, err := p.q.ListNotebooksForUser(ctx, userID)
+	out := make([]sqlitedb.ListNotebooksForUserRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListNotebooksForUserRow(v[i])
 	}
 	return out, err
 }
@@ -795,69 +795,20 @@ func (p pgQueries) ListPendingInvites(ctx context.Context, arg sqlitedb.ListPend
 	return out, err
 }
 
-func (p pgQueries) ListPrivateProjects(ctx context.Context, libraryID string) ([]sqlitedb.ListPrivateProjectsRow, error) {
-	v, err := p.q.ListPrivateProjects(ctx, libraryID)
-	out := make([]sqlitedb.ListPrivateProjectsRow, len(v))
+func (p pgQueries) ListPrivateSubnotebooks(ctx context.Context, notebookID string) ([]sqlitedb.ListPrivateSubnotebooksRow, error) {
+	v, err := p.q.ListPrivateSubnotebooks(ctx, notebookID)
+	out := make([]sqlitedb.ListPrivateSubnotebooksRow, len(v))
 	for i := range v {
-		out[i] = sqlitedb.ListPrivateProjectsRow(v[i])
+		out[i] = sqlitedb.ListPrivateSubnotebooksRow(v[i])
 	}
 	return out, err
 }
 
-func (p pgQueries) ListPrivateProjectsOf(ctx context.Context, userID sql.NullString) ([]sqlitedb.ListPrivateProjectsOfRow, error) {
-	v, err := p.q.ListPrivateProjectsOf(ctx, userID)
-	out := make([]sqlitedb.ListPrivateProjectsOfRow, len(v))
+func (p pgQueries) ListPrivateSubnotebooksOf(ctx context.Context, userID sql.NullString) ([]sqlitedb.ListPrivateSubnotebooksOfRow, error) {
+	v, err := p.q.ListPrivateSubnotebooksOf(ctx, userID)
+	out := make([]sqlitedb.ListPrivateSubnotebooksOfRow, len(v))
 	for i := range v {
-		out[i] = sqlitedb.ListPrivateProjectsOfRow(v[i])
-	}
-	return out, err
-}
-
-func (p pgQueries) ListProjectGuests(ctx context.Context, arg sqlitedb.ListProjectGuestsParams) ([]sqlitedb.ListProjectGuestsRow, error) {
-	v, err := p.q.ListProjectGuests(ctx, pgdb.ListProjectGuestsParams(arg))
-	out := make([]sqlitedb.ListProjectGuestsRow, len(v))
-	for i := range v {
-		out[i] = sqlitedb.ListProjectGuestsRow(v[i])
-	}
-	return out, err
-}
-
-func (p pgQueries) ListProjectPeople(ctx context.Context, libraryID string) ([]sqlitedb.ListProjectPeopleRow, error) {
-	v, err := p.q.ListProjectPeople(ctx, libraryID)
-	out := make([]sqlitedb.ListProjectPeopleRow, len(v))
-	for i := range v {
-		out[i] = sqlitedb.ListProjectPeopleRow(v[i])
-	}
-	return out, err
-}
-
-func (p pgQueries) ListProjects(ctx context.Context, libraryID string) ([]sqlitedb.ListProjectsRow, error) {
-	v, err := p.q.ListProjects(ctx, libraryID)
-	out := make([]sqlitedb.ListProjectsRow, len(v))
-	for i := range v {
-		out[i] = sqlitedb.ListProjectsRow(v[i])
-	}
-	return out, err
-}
-
-func (p pgQueries) ListProjectsAdrift(ctx context.Context, libraryID string) ([]string, error) {
-	return p.q.ListProjectsAdrift(ctx, libraryID)
-}
-
-func (p pgQueries) ListProjectsForServer(ctx context.Context, userID sql.NullString) ([]sqlitedb.ListProjectsForServerRow, error) {
-	v, err := p.q.ListProjectsForServer(ctx, userID)
-	out := make([]sqlitedb.ListProjectsForServerRow, len(v))
-	for i := range v {
-		out[i] = sqlitedb.ListProjectsForServerRow(v[i])
-	}
-	return out, err
-}
-
-func (p pgQueries) ListProjectsOf(ctx context.Context, arg sqlitedb.ListProjectsOfParams) ([]sqlitedb.ListProjectsOfRow, error) {
-	v, err := p.q.ListProjectsOf(ctx, pgdb.ListProjectsOfParams(arg))
-	out := make([]sqlitedb.ListProjectsOfRow, len(v))
-	for i := range v {
-		out[i] = sqlitedb.ListProjectsOfRow(v[i])
+		out[i] = sqlitedb.ListPrivateSubnotebooksOfRow(v[i])
 	}
 	return out, err
 }
@@ -902,6 +853,55 @@ func (p pgQueries) ListStorageKeys(ctx context.Context) ([]string, error) {
 	return p.q.ListStorageKeys(ctx)
 }
 
+func (p pgQueries) ListSubnotebookGuests(ctx context.Context, arg sqlitedb.ListSubnotebookGuestsParams) ([]sqlitedb.ListSubnotebookGuestsRow, error) {
+	v, err := p.q.ListSubnotebookGuests(ctx, pgdb.ListSubnotebookGuestsParams(arg))
+	out := make([]sqlitedb.ListSubnotebookGuestsRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListSubnotebookGuestsRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListSubnotebookPeople(ctx context.Context, notebookID string) ([]sqlitedb.ListSubnotebookPeopleRow, error) {
+	v, err := p.q.ListSubnotebookPeople(ctx, notebookID)
+	out := make([]sqlitedb.ListSubnotebookPeopleRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListSubnotebookPeopleRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListSubnotebooks(ctx context.Context, notebookID string) ([]sqlitedb.ListSubnotebooksRow, error) {
+	v, err := p.q.ListSubnotebooks(ctx, notebookID)
+	out := make([]sqlitedb.ListSubnotebooksRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListSubnotebooksRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListSubnotebooksAdrift(ctx context.Context, notebookID string) ([]string, error) {
+	return p.q.ListSubnotebooksAdrift(ctx, notebookID)
+}
+
+func (p pgQueries) ListSubnotebooksForServer(ctx context.Context, userID sql.NullString) ([]sqlitedb.ListSubnotebooksForServerRow, error) {
+	v, err := p.q.ListSubnotebooksForServer(ctx, userID)
+	out := make([]sqlitedb.ListSubnotebooksForServerRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListSubnotebooksForServerRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListSubnotebooksOf(ctx context.Context, arg sqlitedb.ListSubnotebooksOfParams) ([]sqlitedb.ListSubnotebooksOfRow, error) {
+	v, err := p.q.ListSubnotebooksOf(ctx, pgdb.ListSubnotebooksOfParams(arg))
+	out := make([]sqlitedb.ListSubnotebooksOfRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListSubnotebooksOfRow(v[i])
+	}
+	return out, err
+}
+
 func (p pgQueries) ListUnfiledAdrift(ctx context.Context) ([]sqlitedb.ListUnfiledAdriftRow, error) {
 	v, err := p.q.ListUnfiledAdrift(ctx)
 	out := make([]sqlitedb.ListUnfiledAdriftRow, len(v))
@@ -915,19 +915,19 @@ func (p pgQueries) ListUnfiledOf(ctx context.Context, arg sqlitedb.ListUnfiledOf
 	return p.q.ListUnfiledOf(ctx, pgdb.ListUnfiledOfParams(arg))
 }
 
-func (p pgQueries) ListUnfilers(ctx context.Context, libraryID string) ([]string, error) {
-	return p.q.ListUnfilers(ctx, libraryID)
+func (p pgQueries) ListUnfilers(ctx context.Context, notebookID string) ([]string, error) {
+	return p.q.ListUnfilers(ctx, notebookID)
 }
 
 func (p pgQueries) ListUnusedRecoveryCodes(ctx context.Context, userID string) ([]string, error) {
 	return p.q.ListUnusedRecoveryCodes(ctx, userID)
 }
 
-func (p pgQueries) ListUserApiTokenLibraries(ctx context.Context, userID string) ([]sqlitedb.ApiTokenLibrary, error) {
-	v, err := p.q.ListUserApiTokenLibraries(ctx, userID)
-	out := make([]sqlitedb.ApiTokenLibrary, len(v))
+func (p pgQueries) ListUserApiTokenNotebooks(ctx context.Context, userID string) ([]sqlitedb.ApiTokenNotebook, error) {
+	v, err := p.q.ListUserApiTokenNotebooks(ctx, userID)
+	out := make([]sqlitedb.ApiTokenNotebook, len(v))
 	for i := range v {
-		out[i] = sqlitedb.ApiTokenLibrary(v[i])
+		out[i] = sqlitedb.ApiTokenNotebook(v[i])
 	}
 	return out, err
 }
@@ -963,8 +963,8 @@ func (p pgQueries) ListUsersNotifiedAbout(ctx context.Context, id string) ([]str
 	return p.q.ListUsersNotifiedAbout(ctx, id)
 }
 
-func (p pgQueries) ListWorkers(ctx context.Context, libraryID string) ([]sqlitedb.ListWorkersRow, error) {
-	v, err := p.q.ListWorkers(ctx, libraryID)
+func (p pgQueries) ListWorkers(ctx context.Context, notebookID string) ([]sqlitedb.ListWorkersRow, error) {
+	v, err := p.q.ListWorkers(ctx, notebookID)
 	out := make([]sqlitedb.ListWorkersRow, len(v))
 	for i := range v {
 		out[i] = sqlitedb.ListWorkersRow(v[i])
@@ -976,12 +976,12 @@ func (p pgQueries) LockInstanceAdmins(ctx context.Context) error {
 	return p.q.LockInstanceAdmins(ctx)
 }
 
-func (p pgQueries) LockLibrary(ctx context.Context, id string) error {
-	return p.q.LockLibrary(ctx, id)
+func (p pgQueries) LockNotebook(ctx context.Context, id string) error {
+	return p.q.LockNotebook(ctx, id)
 }
 
-func (p pgQueries) LockOwners(ctx context.Context, libraryID string) error {
-	return p.q.LockOwners(ctx, libraryID)
+func (p pgQueries) LockOwners(ctx context.Context, notebookID string) error {
+	return p.q.LockOwners(ctx, notebookID)
 }
 
 func (p pgQueries) LockUser(ctx context.Context, id string) error {
@@ -1004,8 +1004,8 @@ func (p pgQueries) MarkOIDCTried(ctx context.Context, arg sqlitedb.MarkOIDCTried
 	return p.q.MarkOIDCTried(ctx, pgdb.MarkOIDCTriedParams(arg))
 }
 
-func (p pgQueries) NextOwner(ctx context.Context, projectID string) (string, error) {
-	return p.q.NextOwner(ctx, projectID)
+func (p pgQueries) NextOwner(ctx context.Context, subnotebookID string) (string, error) {
+	return p.q.NextOwner(ctx, subnotebookID)
 }
 
 func (p pgQueries) PauseAppCode(ctx context.Context, arg sqlitedb.PauseAppCodeParams) error {
@@ -1026,12 +1026,12 @@ func (p pgQueries) PeekMagicLink(ctx context.Context, arg sqlitedb.PeekMagicLink
 	return p.q.PeekMagicLink(ctx, pgdb.PeekMagicLinkParams(arg))
 }
 
-func (p pgQueries) PersonalLibraryOf(ctx context.Context, userID string) (string, error) {
-	return p.q.PersonalLibraryOf(ctx, userID)
+func (p pgQueries) PersonalNotebookOf(ctx context.Context, userID string) (string, error) {
+	return p.q.PersonalNotebookOf(ctx, userID)
 }
 
-func (p pgQueries) PrivateUse(ctx context.Context, libraryID string) (sqlitedb.PrivateUseRow, error) {
-	v, err := p.q.PrivateUse(ctx, libraryID)
+func (p pgQueries) PrivateUse(ctx context.Context, notebookID string) (sqlitedb.PrivateUseRow, error) {
+	v, err := p.q.PrivateUse(ctx, notebookID)
 	return sqlitedb.PrivateUseRow(v), err
 }
 
@@ -1039,16 +1039,16 @@ func (p pgQueries) PurgeDesktopCodes(ctx context.Context, now time.Time) error {
 	return p.q.PurgeDesktopCodes(ctx, now)
 }
 
-func (p pgQueries) PurgeLibrary(ctx context.Context, id string) error {
-	return p.q.PurgeLibrary(ctx, id)
+func (p pgQueries) PurgeNotebook(ctx context.Context, id string) error {
+	return p.q.PurgeNotebook(ctx, id)
 }
 
 func (p pgQueries) PurgeOIDCSignIns(ctx context.Context, before time.Time) error {
 	return p.q.PurgeOIDCSignIns(ctx, before)
 }
 
-func (p pgQueries) PutProjectPerson(ctx context.Context, arg sqlitedb.PutProjectPersonParams) error {
-	return p.q.PutProjectPerson(ctx, pgdb.PutProjectPersonParams(arg))
+func (p pgQueries) PutSubnotebookPerson(ctx context.Context, arg sqlitedb.PutSubnotebookPersonParams) error {
+	return p.q.PutSubnotebookPerson(ctx, pgdb.PutSubnotebookPersonParams(arg))
 }
 
 func (p pgQueries) RaiseLogFloor(ctx context.Context, arg sqlitedb.RaiseLogFloorParams) error {
@@ -1063,8 +1063,8 @@ func (p pgQueries) RemindSecondStepDue(ctx context.Context, arg sqlitedb.RemindS
 	return p.q.RemindSecondStepDue(ctx, pgdb.RemindSecondStepDueParams(arg))
 }
 
-func (p pgQueries) RenameLibrary(ctx context.Context, arg sqlitedb.RenameLibraryParams) error {
-	return p.q.RenameLibrary(ctx, pgdb.RenameLibraryParams(arg))
+func (p pgQueries) RenameNotebook(ctx context.Context, arg sqlitedb.RenameNotebookParams) error {
+	return p.q.RenameNotebook(ctx, pgdb.RenameNotebookParams(arg))
 }
 
 func (p pgQueries) RenamePasskey(ctx context.Context, arg sqlitedb.RenamePasskeyParams) (int64, error) {
@@ -1127,8 +1127,8 @@ func (p pgQueries) RevokeUserSessionsByOthers(ctx context.Context, arg sqlitedb.
 	return p.q.RevokeUserSessionsByOthers(ctx, pgdb.RevokeUserSessionsByOthersParams(arg))
 }
 
-func (p pgQueries) SetApiTokenAllLibraries(ctx context.Context, arg sqlitedb.SetApiTokenAllLibrariesParams) error {
-	return p.q.SetApiTokenAllLibraries(ctx, pgdb.SetApiTokenAllLibrariesParams(arg))
+func (p pgQueries) SetApiTokenAllNotebooks(ctx context.Context, arg sqlitedb.SetApiTokenAllNotebooksParams) error {
+	return p.q.SetApiTokenAllNotebooks(ctx, pgdb.SetApiTokenAllNotebooksParams(arg))
 }
 
 func (p pgQueries) SetInstanceAdmin(ctx context.Context, arg sqlitedb.SetInstanceAdminParams) error {

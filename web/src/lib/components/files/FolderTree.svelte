@@ -1,8 +1,8 @@
 <script lang="ts">
-	// Notebook Files' folders: the library's own, then Projects with a
-	// folder per project and theirs. A folder opens its list; its arrow shows
+	// Notebook Files' folders: the notebook's own, then Subnotebooks with a
+	// folder per subnotebook and theirs. A folder opens its list; its arrow shows
 	// or hides the folders inside. Under it, the room used, where a limit is
-	// set. Guests see Projects alone, with the projects shared with them.
+	// set. Guests see Subnotebooks alone, with the subnotebooks shared with them.
 	// Each folder has its menu (menuOf), and takes folders and files dragged
 	// onto it (Files works out the drag; drop says where it is now, and a
 	// closed folder held under the pointer opens).
@@ -17,14 +17,14 @@
 
 	interface Props {
 		ws: string;
-		/** The place open: a folder's ID, 'projects', 'p.<project>', or null for the top. */
+		/** The place open: a folder's ID, 'subnotebooks', 'p.<subnotebook>', or null for the top. */
 		current: string | null;
 		guest: boolean;
 		usage: Usage | null;
 		onpick: (param: string | null) => void;
 		/** A folder's menu, by its place (as current names it). */
 		menuOf?: (param: string | null) => MenuSource;
-		/** What is dragged over: a folder's key ('top', 'projects', 'p.<project>' or its ID), and whether it can go there. */
+		/** What is dragged over: a folder's key ('top', 'subnotebooks', 'p.<subnotebook>' or its ID), and whether it can go there. */
 		drop?: { key: string; ok: boolean } | null;
 	}
 
@@ -35,34 +35,38 @@
 		key: string;
 		param: string | null;
 		name: string;
-		project: boolean;
+		subnotebook: boolean;
 		depth: number;
 		/** The folders inside, worked out only when shown. */
 		children: () => Node[];
 	}
 
-	const folderNodes = (projectId: string | null, folderId: string | null, depth: number): Node[] =>
-		(replica?.folders(projectId, folderId) ?? []).map((f) => ({
+	const folderNodes = (
+		subnotebookId: string | null,
+		folderId: string | null,
+		depth: number
+	): Node[] =>
+		(replica?.folders(subnotebookId, folderId) ?? []).map((f) => ({
 			key: f.id,
 			param: f.id,
 			name: f.name,
-			project: false,
+			subnotebook: false,
 			depth,
-			children: () => folderNodes(f.projectId, f.id, depth + 1)
+			children: () => folderNodes(f.subnotebookId, f.id, depth + 1)
 		}));
 
-	const projectsNode = (depth: number): Node => ({
-		key: 'projects',
-		param: 'projects',
+	const subnotebooksNode = (depth: number): Node => ({
+		key: 'subnotebooks',
+		param: 'subnotebooks',
 		name: 'Subnotebooks',
-		project: true,
+		subnotebook: true,
 		depth,
 		children: () =>
-			(replica?.projects() ?? []).map((p) => ({
+			(replica?.subnotebooks() ?? []).map((p) => ({
 				key: `p.${p.id}`,
 				param: `p.${p.id}`,
 				name: p.name,
-				project: true,
+				subnotebook: true,
 				depth: depth + 1,
 				children: () => folderNodes(p.id, null, depth + 2)
 			}))
@@ -70,31 +74,31 @@
 
 	const roots = $derived.by((): Node[] => {
 		void replica;
-		if (guest) return [projectsNode(0)];
+		if (guest) return [subnotebooksNode(0)];
 		return [
 			{
 				key: 'top',
 				param: null,
 				name: 'Notebook Files',
-				project: false,
+				subnotebook: false,
 				depth: 0,
-				children: () => [...folderNodes(null, null, 1), projectsNode(1)]
+				children: () => [...folderNodes(null, null, 1), subnotebooksNode(1)]
 			}
 		];
 	});
 
-	const open = new SvelteSet<string>(['top', 'projects']);
+	const open = new SvelteSet<string>(['top', 'subnotebooks']);
 	// The way to the place open stays open.
 	$effect(() => {
 		const r = replica;
 		if (!r || !current) return;
-		if (current === 'projects') return;
+		if (current === 'subnotebooks') return;
 		const keys: string[] = [];
-		if (current.startsWith('p.')) keys.push('projects');
+		if (current.startsWith('p.')) keys.push('subnotebooks');
 		else {
 			const f = r.folder(current);
 			if (!f) return;
-			if (f.projectId) keys.push('projects', `p.${f.projectId}`);
+			if (f.subnotebookId) keys.push('subnotebooks', `p.${f.subnotebookId}`);
 			for (const up of pathTo(f.parentId, (id) => r.folder(id))) keys.push(up.id);
 		}
 		untrack(() => {
@@ -117,8 +121,8 @@
 
 	const isCurrent = (n: Node) => (n.param ?? null) === (current ?? null);
 	const percent = $derived(
-		usage && usage.library_limit > 0
-			? Math.min(100, Math.round((usage.used / usage.library_limit) * 100))
+		usage && usage.notebook_limit > 0
+			? Math.min(100, Math.round((usage.used / usage.notebook_limit) * 100))
 			: null
 	);
 </script>
@@ -154,7 +158,7 @@
 						aria-current={isCurrent(n) ? 'true' : undefined}
 						onclick={() => onpick(n.param)}
 					>
-						<FolderIcon project={n.project && n.depth > 0} />
+						<FolderIcon subnotebook={n.subnotebook && n.depth > 0} />
 						<span class="name">{n.name}</span>
 					</button>
 				</div>
@@ -182,7 +186,7 @@
 				>
 					<div class="fill" style:width="{percent}%"></div>
 				</div>
-				{sizeWords(usage.used)} used of {sizeWords(usage.library_limit)} for this notebook
+				{sizeWords(usage.used)} used of {sizeWords(usage.notebook_limit)} for this notebook
 			{:else}
 				{sizeWords(usage.used)} in this notebook's files
 			{/if}

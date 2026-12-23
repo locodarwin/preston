@@ -1,8 +1,8 @@
 // Lighthouse CI for the first-load budgets: the
-// sign-in page, the signed-in library and a project, audited as a mid-range
+// sign-in page, the signed-in notebook and a subnotebook, audited as a mid-range
 // phone on 4G (Lighthouse's mobile preset: a Moto G class screen, its CPU
 // slowed four times, the network simulated). It starts bin/preston on a
-// made-up library of its own, signs in, runs Lighthouse CI (fetched
+// made-up notebook of its own, signs in, runs Lighthouse CI (fetched
 // with npx, pinned, so its many dependencies stay out of the lockfile),
 // checks the assertions in lighthouserc.json and keeps the reports in
 // tmp/lighthouse/reports.
@@ -156,10 +156,10 @@ try {
 		.map((c) => c.split(';')[0])
 		.find((c) => c.startsWith('preston_session='));
 	if (!res.ok || !session) throw new Error(`sign-in failed: ${res.status}`);
-	const projects = await fetch(`${DIRECT}/api/v1/libraries/${ws}/projects`, {
+	const subnotebooks = await fetch(`${DIRECT}/api/v1/notebooks/${ws}/subnotebooks`, {
 		headers: { Cookie: session }
 	});
-	const project = (await projects.json()).items[0].id;
+	const subnotebook = (await subnotebooks.json()).items[0].id;
 
 	const chromePath = process.env.CHROME_PATH || chromium.executablePath();
 	const base = JSON.parse(readFileSync(join(web, 'lighthouserc.json'), 'utf8'));
@@ -185,9 +185,9 @@ try {
 		spawnSync('npx', ['--yes', '-p', LHCI, 'lhci', ...args], { cwd: tmp, stdio: 'inherit' }).status;
 
 	// The sign-in page signed out; the app's pages signed in, in the
-	// filled library (?ws= switches to it, as links from emails do).
+	// filled notebook (?ws= switches to it, as links from emails do).
 	if (collect('signed-out', [`${BASE}/login`]) !== 0) throw new Error('lighthouse failed');
-	const signedIn = [`${BASE}/?ws=${ws}`, `${BASE}/projects/${project}?ws=${ws}`];
+	const signedIn = [`${BASE}/?ws=${ws}`, `${BASE}/subnotebooks/${subnotebook}?ws=${ws}`];
 	if (collect('signed-in', signedIn, { Cookie: session }, true) !== 0)
 		throw new Error('lighthouse failed');
 

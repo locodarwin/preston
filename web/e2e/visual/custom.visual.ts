@@ -14,7 +14,7 @@ const SECTIONS = [
 	'Color',
 	'Type',
 	'Controls',
-	'Library',
+	'Notebook',
 	'Contents',
 	'Navigation',
 	'Comments',

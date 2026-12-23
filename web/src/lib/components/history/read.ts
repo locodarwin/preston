@@ -1,4 +1,4 @@
-// A version keeps a page's text as Markdown. Here it is read as the editor's own
+// A version keeps a note's text as Markdown. Here it is read as the editor's own
 // blocks, so that it can be set beside the text as it is now and put back into
 // it.
 import { getSchema, type JSONContent } from '@tiptap/core';
@@ -8,8 +8,8 @@ import { docExtensions } from '../../docs/extensions';
 import { readMarkdown } from '../../docs/markdownBody';
 
 let own: Schema | undefined;
-/** What a page's text may hold, for reading a version with no editor open. */
-export const pageSchema = (): Schema => (own ??= getSchema(docExtensions()));
+/** What a note's text may hold, for reading a version with no editor open. */
+export const noteSchema = (): Schema => (own ??= getSchema(docExtensions()));
 
 /** The words of something the editor has no block for, each line as a paragraph. */
 function asWords(json: JSONContent, schema: Schema): PNode[] {
@@ -29,7 +29,7 @@ function asWords(json: JSONContent, schema: Schema): PNode[] {
 }
 
 /** A text's blocks. What the editor cannot hold comes as its words. */
-export function blocksOfText(markdown: string, schema: Schema = pageSchema()): PNode[] {
+export function blocksOfText(markdown: string, schema: Schema = noteSchema()): PNode[] {
 	if (!markdown.trim()) return [];
 	return (readMarkdown(markdown).content ?? []).flatMap((json) => {
 		try {
@@ -96,8 +96,8 @@ function nodesIn(block: PNode): PNode[] {
 export const LOSES_WORDS =
 	'Nothing was changed, because some words of this text would be lost. Copy what you need from it instead.';
 
-/** A text's blocks to put in a page. It throws where they would lack any of its words. */
-export function blocksToPut(markdown: string, schema: Schema = pageSchema()): PNode[] {
+/** A text's blocks to put in a note. It throws where they would lack any of its words. */
+export function blocksToPut(markdown: string, schema: Schema = noteSchema()): PNode[] {
 	const blocks = blocksOfText(markdown, schema);
 	if (readsWhole(markdown, blocks)) return blocks;
 	throw new ApiError('unreadable', LOSES_WORDS, 0);

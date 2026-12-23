@@ -53,7 +53,7 @@ describe('parseEasing', () => {
 });
 
 describe('duration', () => {
-	it('falls back to the default tokens without a page', () => {
+	it('falls back to the default tokens without a note', () => {
 		expect(duration('micro')).toBe(120);
 		expect(duration('panel')).toBe(200);
 		expect(duration('view')).toBe(320);

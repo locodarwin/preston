@@ -1,6 +1,6 @@
-// Pages that come into sight, go out of it and move while this device looks on:
+// Notes that come into sight, go out of it and move while this device looks on:
 // the engine as it runs, with stand-ins for the server and IndexedDB. What was
-// written on a page that went, and never sent, is in Recovered text, once.
+// written on a note that went, and never sent, is in Recovered text, once.
 import 'fake-indexeddb/auto';
 import * as Y from 'yjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,7 +43,7 @@ vi.mock('../api/client', async (actual) => {
 			GET: async (path: string, o: { params: { query?: { after: number; epoch?: string } } }) => {
 				reach();
 				const top = Math.max(0, ...log.map((e) => e.seq));
-				if (path.endsWith('/bootstrap')) return { seq: top, epoch, projects: {}, rows: copy };
+				if (path.endsWith('/bootstrap')) return { seq: top, epoch, subnotebooks: {}, rows: copy };
 				const { after, epoch: theirs } = o.params.query!;
 				if (theirs !== epoch) throw new real.ApiError('gone', 'Start again.', 410);
 				pulls.push(after);
@@ -73,8 +73,8 @@ const { engine } = await import('./engine.svelte');
 const { local, wipeLocal } = await import('./db');
 const { LiveDoc, toBase64 } = await import('./docs');
 const { openText } = await import('./openTexts');
-const { createProject } = await import('./data');
-const { createPage, movePage, setFieldValue, setPageTitle } = await import('./pages');
+const { createSubnotebook } = await import('./data');
+const { createNote, moveNote, setFieldValue, setNoteTitle } = await import('./notes');
 const { recoveredDB, recoveredFor, textOf } = await import('../recovered/store');
 const { toasts } = await import('../toasts.svelte');
 // Loaded before window and document are stood in for: the editor's code looks at them as it loads.
@@ -95,7 +95,7 @@ function tell(...entries: { entity: Entity; id: string; fields?: Values; gone?: 
 		log.push({ seq, fields, clocks, ...e });
 	}
 }
-const leave = (id: string) => tell({ entity: 'page', id, gone: true });
+const leave = (id: string) => tell({ entity: 'note', id, gone: true });
 function typed(words: string): string {
 	const doc = new Y.Doc();
 	const p = new Y.XmlElement('paragraph');
@@ -103,28 +103,28 @@ function typed(words: string): string {
 	doc.getXmlFragment('default').push([p]);
 	return toBase64(Y.encodeStateAsUpdate(doc));
 }
-/** A page, with every kind of thing on it, as someone else made it. */
+/** A note, with every kind of thing on it, as someone else made it. */
 const whole = (id: string, more: Values = {}) =>
 	[
 		{
-			entity: 'page' as const,
+			entity: 'note' as const,
 			id,
-			fields: { title: 'Hose', project_id: 'house', sort_key: 'a0', deleted_at: null, ...more }
+			fields: { title: 'Hose', subnotebook_id: 'house', sort_key: 'a0', deleted_at: null, ...more }
 		},
 		{
-			entity: 'page_update' as const,
+			entity: 'note_update' as const,
 			id: `${id}-text`,
-			fields: { page_id: id, data: typed('It leaks.'), deleted_at: null }
+			fields: { note_id: id, data: typed('It leaks.'), deleted_at: null }
 		},
 		{
-			entity: 'page_field' as const,
+			entity: 'note_field' as const,
 			id: `${id}-field`,
-			fields: { page_id: id, name: 'Length', kind: 'short_text', value: '', deleted_at: null }
+			fields: { note_id: id, name: 'Length', kind: 'short_text', value: '', deleted_at: null }
 		},
 		{
-			entity: 'page_attachment' as const,
+			entity: 'note_attachment' as const,
 			id: `${id}-file`,
-			fields: { page_id: id, filename: 'hose.png', deleted_at: null }
+			fields: { note_id: id, filename: 'hose.png', deleted_at: null }
 		}
 	] as const;
 /** What is in Recovered text, once all that was put there has been read. */
@@ -134,9 +134,9 @@ async function kept() {
 	);
 	return recoveredFor('ada');
 }
-/** Every row of a page this device holds, here and in IndexedDB. */
+/** Every row of a note this device holds, here and in IndexedDB. */
 async function heldOf(id: string) {
-	const is = (r: { id: string; values: Values }) => r.id === id || r.values.page_id === id;
+	const is = (r: { id: string; values: Values }) => r.id === id || r.values.note_id === id;
 	return [[...lib().rows.values()].filter(is), (await local.rows.toArray()).filter(is)];
 }
 
@@ -165,15 +165,15 @@ beforeEach(async () => {
 	answer = () => null;
 	toasts.items = [];
 	engine.user = 'ada';
-	engine.onPagesGone = (_, pages, said) =>
+	engine.onNotesGone = (_, notes, said) =>
 		void told.push({
-			ids: pages.map((p) => p.id),
-			from: pages.map((p) => p.projectId),
+			ids: notes.map((p) => p.id),
+			from: notes.map((p) => p.subnotebookId),
 			said
 		});
 	await engine.start([ws]);
 	tell(
-		{ entity: 'project', id: 'house', fields: { name: 'House', sort_key: 'a0' } },
+		{ entity: 'subnotebook', id: 'house', fields: { name: 'House', sort_key: 'a0' } },
 		...whole('hose')
 	);
 	await engine.pull(ws);
@@ -184,29 +184,29 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-describe('a page that goes out of sight', () => {
+describe('a note that goes out of sight', () => {
 	it('leaves with all that was on it, and whoever shows it hears where it was', async () => {
 		expect((await heldOf('hose')).map((l) => l.length)).toEqual([4, 4]);
 		leave('hose');
 		await engine.pull(ws);
 		expect(await heldOf('hose')).toEqual([[], []]);
-		expect(lib().pages('house')).toEqual([]);
+		expect(lib().notes('house')).toEqual([]);
 		expect(told).toEqual([{ ids: ['hose'], from: ['house'], said: false }]);
 		expect(await kept()).toEqual([]);
 		// Not after the app is opened again, either.
 		engine.stop();
 		await engine.start([ws]);
-		expect(lib().page('hose')).toBeUndefined();
+		expect(lib().note('hose')).toBeUndefined();
 		expect((await local.meta.get(ws))?.seq).toBe(2);
 	});
 
-	it('leaves the pages under it, each of which is told of by itself', async () => {
+	it('leaves the notes under it, each of which is told of by itself', async () => {
 		tell({
-			entity: 'page',
+			entity: 'note',
 			id: 'tap',
 			fields: {
 				title: 'Tap',
-				project_id: 'house',
+				subnotebook_id: 'house',
 				parent_id: 'hose',
 				sort_key: 'a0',
 				deleted_at: null
@@ -214,11 +214,11 @@ describe('a page that goes out of sight', () => {
 		});
 		leave('hose');
 		await engine.pull(ws);
-		expect(lib().page('tap')?.parentId).toBe('hose');
-		expect(lib().pages('house')).toHaveLength(1);
+		expect(lib().note('tap')?.parentId).toBe('hose');
+		expect(lib().notes('house')).toHaveLength(1);
 		leave('tap');
 		await engine.pull(ws);
-		expect(lib().pages('house')).toEqual([]);
+		expect(lib().notes('house')).toEqual([]);
 	});
 
 	it('is nothing to a device that never had it', async () => {
@@ -230,17 +230,17 @@ describe('a page that goes out of sight', () => {
 
 	it('leaves edits not sent yet in Recovered text, and none in the outbox', async () => {
 		offline = true;
-		await setPageTitle(ws, 'hose', 'Green hose');
-		// A row there already: the edit itself does not say which page it is on.
+		await setNoteTitle(ws, 'hose', 'Green hose');
+		// A row there already: the edit itself does not say which note it is on.
 		await setFieldValue(ws, 'hose-field', 'Twenty feet');
-		await setPageTitle(ws, await createPage(ws, { projectId: 'house' }), 'Paint');
+		await setNoteTitle(ws, await createNote(ws, { subnotebookId: 'house' }), 'Paint');
 		expect(await local.outbox.count()).toBeGreaterThan(2);
 		offline = false;
 		leave('hose');
 		await engine.pull(ws);
 		const all = await kept();
 		expect(all).toHaveLength(1);
-		expect(all[0]).toMatchObject({ key: 'page:hose', where: 'House', why: WHY });
+		expect(all[0]).toMatchObject({ key: 'note:hose', where: 'House', why: WHY });
 		expect(textOf(all[0])).toBe('Title:\nGreen hose\n\nLength:\nTwenty feet');
 		expect((await local.outbox.toArray()).some(({ op }) => op.id.startsWith('hose'))).toBe(false);
 		expect(told).toEqual([{ ids: ['hose'], from: ['house'], said: true }]);
@@ -251,14 +251,14 @@ describe('a page that goes out of sight', () => {
 
 	it('leaves what was typed a moment ago in an open editor and in a field', async () => {
 		const doc = new LiveDoc(ws, 'hose');
-		doc.sync(lib().pageUpdates('hose'));
+		doc.sync(lib().noteUpdates('hose'));
 		const shut = [
 			openText({ save: () => void doc.flush() }),
 			openText({
 				leaving: true,
 				save: () => {
-					if (lib().page('hose') && lib().page('hose')!.title !== 'Blue hose')
-						void setPageTitle(ws, 'hose', 'Blue hose');
+					if (lib().note('hose') && lib().note('hose')!.title !== 'Blue hose')
+						void setNoteTitle(ws, 'hose', 'Blue hose');
 				}
 			})
 		];
@@ -282,15 +282,15 @@ describe('a page that goes out of sight', () => {
 	it('leaves an edit made just after it went in Recovered text too', async () => {
 		leave('hose');
 		await engine.pull(ws);
-		await setPageTitle(ws, 'hose', 'Too late');
+		await setNoteTitle(ws, 'hose', 'Too late');
 		expect((await kept()).map(textOf)).toEqual(['Too late']);
-		expect(lib().page('hose')).toBeUndefined();
+		expect(lib().note('hose')).toBeUndefined();
 		expect(await local.outbox.count()).toBe(0);
 	});
 
 	it('has what was refused kept once, when the refusal comes first', async () => {
 		answer = (op) => (op.id === 'hose' ? { code: 'not_allowed', message: 'No.' } : null);
-		await setPageTitle(ws, 'hose', 'Green hose');
+		await setNoteTitle(ws, 'hose', 'Green hose');
 		await engine.flush();
 		expect((await kept()).map(textOf)).toEqual(['Green hose']);
 		leave('hose');
@@ -306,7 +306,7 @@ describe('a page that goes out of sight', () => {
 			pulling = engine.pull(ws);
 			return { code: 'not_allowed', message: 'No.' };
 		};
-		await setPageTitle(ws, 'hose', 'Green hose');
+		await setNoteTitle(ws, 'hose', 'Green hose');
 		await engine.flush();
 		await pulling;
 		expect((await kept()).map(textOf)).toEqual(['Green hose']);
@@ -317,11 +317,11 @@ describe('a page that goes out of sight', () => {
 		expect(toasts.items).toHaveLength(1);
 	});
 
-	it('is told of once when the push was on its way as the page went', async () => {
+	it('is told of once when the push was on its way as the note went', async () => {
 		let answered = () => {};
 		hold = new Promise((r) => (answered = r));
 		answer = (op) => (op.id === 'hose' ? { code: 'not_allowed', message: 'No.' } : null);
-		await setPageTitle(ws, 'hose', 'Green hose');
+		await setNoteTitle(ws, 'hose', 'Green hose');
 		const pushing = engine.flush();
 		await vi.waitFor(() => expect(pushed).toHaveLength(1));
 		leave('hose');
@@ -336,7 +336,7 @@ describe('a page that goes out of sight', () => {
 
 	it('goes whole when an edit of it is refused and it is not there', async () => {
 		answer = (op) => (op.id === 'hose' ? { code: 'not_allowed', message: 'It is gone.' } : null);
-		await setPageTitle(ws, 'hose', 'Green hose');
+		await setNoteTitle(ws, 'hose', 'Green hose');
 		await engine.flush();
 		expect(await heldOf('hose')).toEqual([[], []]);
 		expect((await kept()).map(textOf)).toEqual(['Green hose']);
@@ -344,60 +344,60 @@ describe('a page that goes out of sight', () => {
 		expect(await local.outbox.count()).toBe(0);
 	});
 
-	it('leaves an edit refused for want of leave where it was, when the page is there', async () => {
+	it('leaves an edit refused for want of leave where it was, when the note is there', async () => {
 		answer = (op) =>
 			op.id === 'hose'
 				? {
 						code: 'not_allowed',
 						message: 'No.',
-						row: { entity: 'page', id: 'hose', fields: { title: 'Hose' }, clocks: { title: 'z' } }
+						row: { entity: 'note', id: 'hose', fields: { title: 'Hose' }, clocks: { title: 'z' } }
 					}
 				: null;
-		await setPageTitle(ws, 'hose', 'Green hose');
+		await setNoteTitle(ws, 'hose', 'Green hose');
 		await engine.flush();
-		expect(lib().page('hose')).toMatchObject({ title: 'Hose', projectId: 'house' });
+		expect(lib().note('hose')).toMatchObject({ title: 'Hose', subnotebookId: 'house' });
 		expect(told).toEqual([]);
 	});
 
-	it('takes a row on a page with it, and not its page, when only that is not there', async () => {
+	it('takes a row on a note with it, and not its note, when only that is not there', async () => {
 		answer = (op) => (op.id === 'hose-field' ? { code: 'not_allowed', message: 'No.' } : null);
 		await setFieldValue(ws, 'hose-field', 'Twenty feet');
 		await engine.flush();
-		expect(lib().pageFields('hose')).toEqual([]);
-		expect(await local.rows.get([ws, 'page_field', 'hose-field'])).toBeUndefined();
-		expect(lib().page('hose')?.title).toBe('Hose');
+		expect(lib().noteFields('hose')).toEqual([]);
+		expect(await local.rows.get([ws, 'note_field', 'hose-field'])).toBeUndefined();
+		expect(lib().note('hose')?.title).toBe('Hose');
 		expect((await kept()).map(textOf)).toEqual(['Twenty feet']);
 	});
 
 	it('is no longer in what can be undone, and the rest is', async () => {
-		await setPageTitle(ws, 'hose', 'Green hose');
-		const paint = await createPage(ws, { projectId: 'house', title: 'Paint' });
-		await setPageTitle(ws, paint, 'White paint');
+		await setNoteTitle(ws, 'hose', 'Green hose');
+		const paint = await createNote(ws, { subnotebookId: 'house', title: 'Paint' });
+		await setNoteTitle(ws, paint, 'White paint');
 		await setFieldValue(ws, 'hose-field', 'Long');
 		await engine.flush();
 		leave('hose');
 		await engine.pull(ws);
 		expect(await engine.undo()).toBe(true);
-		expect(lib().page(paint)?.title).toBe('Paint');
+		expect(lib().note(paint)?.title).toBe('Paint');
 		expect(await engine.undo()).toBe(true);
-		expect(lib().page(paint)?.deletedAt).toBeTruthy();
+		expect(lib().note(paint)?.deletedAt).toBeTruthy();
 		expect(await engine.undo()).toBe(false);
 	});
 
 	it('goes the same way when the whole copy is read again', async () => {
 		offline = true;
-		await setPageTitle(ws, 'hose', 'Green hose');
-		const mine = await createPage(ws, { projectId: null, title: 'Mine' });
+		await setNoteTitle(ws, 'hose', 'Green hose');
+		const mine = await createNote(ws, { subnotebookId: null, title: 'Mine' });
 		offline = false;
 		copy = [
-			{ entity: 'project', id: 'house', fields: { name: 'House', sort_key: 'a0' }, clocks: {} }
+			{ entity: 'subnotebook', id: 'house', fields: { name: 'House', sort_key: 'a0' }, clocks: {} }
 		];
 		epoch = 'f';
 		// The same epoch as before would be an access that changed; either way it reads the copy.
 		await engine.pull(ws);
-		expect(lib().page('hose')).toBeUndefined();
+		expect(lib().note('hose')).toBeUndefined();
 		// What was made here and never sent is not gone: the server has not had it.
-		expect(lib().page(mine)?.title).toBe('Mine');
+		expect(lib().note(mine)?.title).toBe('Mine');
 		expect(told[0]?.ids).toEqual(['hose']);
 		expect((await kept()).filter((r) => r.why === WHY).map(textOf)).toEqual(['Green hose']);
 	});
@@ -405,7 +405,7 @@ describe('a page that goes out of sight', () => {
 	it('takes the files kept of it from the device', async () => {
 		const held = new Map(
 			['hose-file', 'other-file'].map((id) => {
-				const url = `http://localhost/api/v1/libraries/${ws}/attachments/${id}/file`;
+				const url = `http://localhost/api/v1/notebooks/${ws}/attachments/${id}/file`;
 				return [url, { url }];
 			})
 		);
@@ -423,18 +423,18 @@ describe('a page that goes out of sight', () => {
 	});
 });
 
-describe('a page that comes into sight', () => {
+describe('a note that comes into sight', () => {
 	it('arrives whole over what was left of it here', async () => {
 		leave('hose');
 		await engine.pull(ws);
 		tell(...whole('hose', { title: 'Hose again' }));
 		await engine.pull(ws);
-		expect(lib().page('hose')?.title).toBe('Hose again');
-		expect(lib().pageUpdates('hose')).toHaveLength(1);
-		expect(lib().pageFields('hose')).toHaveLength(1);
+		expect(lib().note('hose')?.title).toBe('Hose again');
+		expect(lib().noteUpdates('hose')).toHaveLength(1);
+		expect(lib().noteFields('hose')).toHaveLength(1);
 		// It can be written on again.
-		await setPageTitle(ws, 'hose', 'Mine now');
-		expect(lib().page('hose')?.title).toBe('Mine now');
+		await setNoteTitle(ws, 'hose', 'Mine now');
+		expect(lib().note('hose')?.title).toBe('Mine now');
 		expect(await kept()).toEqual([]);
 	});
 
@@ -444,19 +444,19 @@ describe('a page that comes into sight', () => {
 		leave('hose');
 		tell(...whole('hose', { title: 'Back again' }));
 		await engine.pull(ws);
-		expect(lib().page('hose')?.title).toBe('Back again');
+		expect(lib().note('hose')?.title).toBe('Back again');
 		expect((await heldOf('hose')).map((l) => l.length)).toEqual([4, 4]);
 	});
 
 	it('is in the place it was moved to', async () => {
-		tell({ entity: 'page', id: 'hose', fields: { project_id: null, unfiled_by: 'ada' } });
+		tell({ entity: 'note', id: 'hose', fields: { subnotebook_id: null, unfiled_by: 'ada' } });
 		await engine.pull(ws);
 		expect(
 			lib()
 				.unfiled()
 				.map((p) => p.id)
 		).toEqual(['hose']);
-		expect(lib().pages('house')).toEqual([]);
+		expect(lib().notes('house')).toEqual([]);
 	});
 });
 
@@ -467,7 +467,7 @@ describe('an answer that is not all of it', () => {
 		pulls = [];
 		await engine.pull(ws);
 		expect(pulls).toEqual([1, 3, 5, 7]);
-		expect(lib().pages('house')).toHaveLength(8);
+		expect(lib().notes('house')).toHaveLength(8);
 		expect((await local.meta.get(ws))?.seq).toBe(8);
 	});
 
@@ -480,27 +480,27 @@ describe('an answer that is not all of it', () => {
 			return real(row);
 		}) as never);
 		await engine.pull(ws);
-		expect(lib().pages('house')).toHaveLength(3);
+		expect(lib().notes('house')).toHaveLength(3);
 		expect((await local.meta.get(ws))?.seq).toBe(3);
 		offline = false;
 		vi.mocked(local.meta.put).mockRestore();
 		pulls = [];
 		await engine.pull(ws);
 		expect(pulls[0]).toBe(3);
-		expect(lib().pages('house')).toHaveLength(5);
+		expect(lib().notes('house')).toHaveLength(5);
 	});
 });
 
 describe('a quick note', () => {
 	it('is made, written and filed with no connection, and goes in that order', async () => {
 		offline = true;
-		const garden = await createProject(ws, { name: 'Garden' });
-		const note = await createPage(ws, { projectId: null });
+		const garden = await createSubnotebook(ws, { name: 'Garden' });
+		const note = await createNote(ws, { subnotebookId: null });
 		await engine.mutate(
 			ws,
-			'page_update',
+			'note_update',
 			'u1',
-			{ page_id: note, data: typed('Buy beans.'), deleted_at: null },
+			{ note_id: note, data: typed('Buy beans.'), deleted_at: null },
 			{ undoable: false }
 		);
 		expect(
@@ -508,38 +508,38 @@ describe('a quick note', () => {
 				.unfiled()
 				.map((p) => p.id)
 		).toEqual([note]);
-		await movePage(ws, note, { projectId: garden, parentId: null, before: null, after: null });
+		await moveNote(ws, note, { subnotebookId: garden, parentId: null, before: null, after: null });
 		expect(lib().unfiled()).toEqual([]);
 		// The app is closed and opened again, still with no connection.
 		engine.stop();
 		await engine.start([ws]);
-		expect(lib().page(note)?.projectId).toBe(garden);
+		expect(lib().note(note)?.subnotebookId).toBe(garden);
 		offline = false;
 		await engine.flush();
 		const about = pushed.filter((op) => op.id === note || op.id === garden || op.id === 'u1');
-		expect(about.map((op) => op.entity)).toEqual(['project', 'page', 'page_update', 'page']);
-		expect(about[1].fields).toMatchObject({ project_id: null, unfiled_by: 'ada' });
-		expect(about[3].fields).toMatchObject({ project_id: garden, unfiled_by: null });
+		expect(about.map((op) => op.entity)).toEqual(['subnotebook', 'note', 'note_update', 'note']);
+		expect(about[1].fields).toMatchObject({ subnotebook_id: null, unfiled_by: 'ada' });
+		expect(about[3].fields).toMatchObject({ subnotebook_id: garden, unfiled_by: null });
 		expect(await kept()).toEqual([]);
 	});
 });
 
 describe('a server put back from a backup', () => {
 	it('leaves what was newer here in Recovered text, once', async () => {
-		await setPageTitle(ws, 'hose', 'Green hose');
-		await engine.mutate(ws, 'page', 'hose', { body: 'It leaks at the tap.' });
+		await setNoteTitle(ws, 'hose', 'Green hose');
+		await engine.mutate(ws, 'note', 'hose', { body: 'It leaks at the tap.' });
 		await engine.flush();
 		const old = '0000000000001-0000-elsewhere';
 		const fields = {
 			title: 'Hose',
 			body: '',
-			project_id: 'house',
+			subnotebook_id: 'house',
 			sort_key: 'a0',
 			deleted_at: null
 		};
 		copy = [
 			{
-				entity: 'page',
+				entity: 'note',
 				id: 'hose',
 				fields,
 				clocks: Object.fromEntries(Object.keys(fields).map((k) => [k, old]))
@@ -547,7 +547,7 @@ describe('a server put back from a backup', () => {
 		];
 		epoch = 'older';
 		await engine.pull(ws);
-		expect(lib().page('hose')?.title).toBe('Hose');
+		expect(lib().note('hose')?.title).toBe('Hose');
 		const all = await kept();
 		expect(all.map(textOf)).toEqual(['Title:\nGreen hose\n\nText:\nIt leaks at the tap.']);
 		expect(all[0].why).toBe('The server was put back to a copy older than this.');
@@ -556,15 +556,15 @@ describe('a server put back from a backup', () => {
 	});
 });
 
-it('undo knows nothing of a library this device no longer holds, nor of who was signed in before', async () => {
-	await engine.setLibraries([ws, 'w2']);
-	const house = await createProject('w2', { name: 'Shed' });
-	expect(engine.replica('w2')?.project(house)).toBeTruthy();
+it('undo knows nothing of a notebook this device no longer holds, nor of who was signed in before', async () => {
+	await engine.setNotebooks([ws, 'w2']);
+	const house = await createSubnotebook('w2', { name: 'Shed' });
+	expect(engine.replica('w2')?.subnotebook(house)).toBeTruthy();
 	await engine.flush();
-	await engine.setLibraries([ws]);
+	await engine.setNotebooks([ws]);
 	expect(engine.canUndo).toBe(false);
 	expect(await engine.undo()).toBe(false);
-	await setPageTitle(ws, 'hose', 'Green hose');
+	await setNoteTitle(ws, 'hose', 'Green hose');
 	expect(engine.canUndo).toBe(true);
 	engine.stop();
 	expect(engine.canUndo).toBe(false);

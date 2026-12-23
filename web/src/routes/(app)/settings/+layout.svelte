@@ -9,24 +9,24 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { leave } from '#lib/leave.js';
 	import { session } from '#lib/session.svelte.js';
-	import { settingsPick } from '#lib/settingsLibrary.svelte.js';
+	import { settingsPick } from '#lib/settingsNotebook.svelte.js';
 	import {
 		settingsNav,
-		librarySettings,
+		notebookSettings,
 		type NavGroup,
-		type LibraryPage
+		type NotebookPage
 	} from '#lib/settingsNav.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
 	const phone = new MediaQuery('max-width: 720px');
-	// Settings' own library: the one a library page's address names, or
+	// Settings' own notebook: the one a notebook page's address names, or
 	// the last one picked here, or else the sidebar's. Picking one changes
 	// Settings alone; the rest of the app stays where it was. A pick lasts
 	// only while moving between Settings' pages: this layout is made again
 	// each time Settings is entered from elsewhere, and starts from the
-	// sidebar's library, so a library picked before is never changed by
+	// sidebar's notebook, so a notebook picked before is never changed by
 	// mistake.
 	settingsPick.id = page.params.ws ?? null;
 	const routeWs = $derived(page.params.ws);
@@ -34,46 +34,46 @@
 		if (routeWs) settingsPick.id = routeWs;
 	});
 	const picked = $derived(
-		session.libraries.find((w) => w.id === (routeWs ?? settingsPick.id)) ?? session.library
+		session.notebooks.find((w) => w.id === (routeWs ?? settingsPick.id)) ?? session.notebook
 	);
 	const groups = $derived(
 		settingsNav({
-			library: picked,
+			notebook: picked,
 			local: session.local,
 			instanceAdmin: Boolean(session.user?.isInstanceAdmin)
 		})
 	);
 	const home = $derived(page.route.id === '/(app)/settings');
 
-	/** The library page in view, so picking another library keeps to it where it can. */
+	/** The notebook page in view, so picking another notebook keeps to it where it can. */
 	const shownPage = $derived(
-		(page.route.id?.match(/\/settings\/w\/\[ws\]\/([a-z]+)/)?.[1] ?? null) as LibraryPage | null
+		(page.route.id?.match(/\/settings\/w\/\[ws\]\/([a-z]+)/)?.[1] ?? null) as NotebookPage | null
 	);
 
 	async function pick(id: string) {
 		settingsPick.id = id;
 		if (!routeWs) return;
-		const w = session.libraries.find((x) => x.id === id) ?? null;
-		const offered = settingsNav({ library: w, local: session.local, instanceAdmin: false })
+		const w = session.notebooks.find((x) => x.id === id) ?? null;
+		const offered = settingsNav({ notebook: w, local: session.local, instanceAdmin: false })
 			.flatMap((g) => g.items)
 			.some((i) => i.page === shownPage);
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- librarySettings resolves
-		await goto(librarySettings(id, shownPage && offered ? shownPage : 'general'));
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- notebookSettings resolves
+		await goto(notebookSettings(id, shownPage && offered ? shownPage : 'general'));
 	}
 
-	// A library page names what it is and which library it is about.
+	// A notebook page names what it is and which notebook it is about.
 	const shownLabel = $derived(
 		groups.flatMap((g) => g.items).find((i) => i.page && i.page === shownPage)?.label
 	);
-	// The library open in the app, when a library page is about another.
+	// The notebook open in the app, when a notebook page is about another.
 	const elsewhere = $derived(
-		routeWs && picked && session.library && session.library.id !== picked.id
-			? session.library
+		routeWs && picked && session.notebook && session.notebook.id !== picked.id
+			? session.notebook
 			: null
 	);
 
 	const section = (id: NavGroup['id']) => groups.filter((g) => g.id === id);
-	const libraryGroups = $derived(groups.filter((g) => g.id === 'library'));
+	const notebookGroups = $derived(groups.filter((g) => g.id === 'notebook'));
 
 	// A page stays marked on the pages under it (Admin's Sign-in, say).
 	const here = (href: string) =>
@@ -118,20 +118,20 @@
 					{@render list(g)}
 				</div>
 			{/each}
-			{#if session.libraries.length}
+			{#if session.notebooks.length}
 				<div class="section">
 					<div class="section-head">
-						<label class="section-name" for="settings-library">Notebook</label>
+						<label class="section-name" for="settings-notebook">Notebook</label>
 						<select
-							id="settings-library"
+							id="settings-notebook"
 							value={picked?.id ?? ''}
 							title="The notebook whose settings show under it"
 							onchange={(e) => void pick(e.currentTarget.value)}
 						>
-							{#each session.libraries as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
+							{#each session.notebooks as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
 						</select>
 					</div>
-					{#each libraryGroups as g (g.id)}
+					{#each notebookGroups as g (g.id)}
 						{@render list(g)}
 					{/each}
 				</div>

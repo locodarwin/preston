@@ -425,7 +425,7 @@
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
-		font-family: var(--font-page, var(--font-ui));
+		font-family: var(--font-note, var(--font-ui));
 	}
 	.bar {
 		position: absolute;
@@ -497,8 +497,8 @@
 		margin: 0;
 		padding: var(--space-3);
 		border-radius: var(--radius-sm);
-		background: var(--page-code-bg);
-		color: var(--page-code-text);
+		background: var(--note-code-bg);
+		color: var(--note-code-text);
 		font-family: var(--font-mono);
 		font-size: var(--text-sm);
 		white-space: pre-wrap;

@@ -251,7 +251,7 @@ func TestReplace(t *testing.T) {
 		t.Fatalf("after replacing: %s (%v)\nwant %s", ydoc.Canonical(got), err, ydoc.Canonical(next))
 	}
 
-	// From Markdown into an empty document, as the server makes a page's
+	// From Markdown into an empty document, as the server makes a note's
 	// first document.
 	first, err := ydoc.Replace(nil, ydoc.Parse("Buy *cedar*.\n\n- one\n- two"), 902)
 	if err != nil || first == nil {
@@ -285,13 +285,13 @@ func TestReplace(t *testing.T) {
 }
 
 func TestRenameLinks(t *testing.T) {
-	doc := ydoc.Parse("See [Old name](/?page=a) and [**Old** name](/?page=a), not [the plan](/?page=a) or [Old name](/?page=b).\n\n- [Old name](/?page=a) in a list")
-	isA := func(href string) bool { return href == "/?page=a" }
+	doc := ydoc.Parse("See [Old name](/?note=a) and [**Old** name](/?note=a), not [the plan](/?note=a) or [Old name](/?note=b).\n\n- [Old name](/?note=a) in a list")
+	isA := func(href string) bool { return href == "/?note=a" }
 	got, changed := ydoc.RenameLinks(doc, isA, "Old name", "New name")
 	if !changed {
 		t.Fatal("nothing renamed")
 	}
-	want := "See [New name](/?page=a) and [New name](/?page=a), not [the plan](/?page=a) or [Old name](/?page=b).\n\n- [New name](/?page=a) in a list"
+	want := "See [New name](/?note=a) and [New name](/?note=a), not [the plan](/?note=a) or [Old name](/?note=b).\n\n- [New name](/?note=a) in a list"
 	if md := ydoc.Markdown(got); md != want {
 		t.Errorf("renamed:\n%s\nwant\n%s", md, want)
 	}
@@ -434,7 +434,7 @@ func TestReplaceRandomDocuments(t *testing.T) {
 // gone quadratic takes sixteen: that holds on any machine, under the race
 // detector too. The limit in seconds holds only without it.
 func TestMarkdownTakesLinearTime(t *testing.T) {
-	const size = 1_000_000 // a page body's limit
+	const size = 1_000_000 // a note body's limit
 	units := []string{
 		">", "> ", "- > ", "> - ", "1. > ", // quotes and lists opened on one line
 		"[a](", "![a](", "[", "[[", "*a ", "a\n", "[!NOTE]\n", // inline text and links
@@ -522,7 +522,7 @@ func TestMarkdownBoundsKeepOrdinaryText(t *testing.T) {
 	}
 
 	// Reference links, the definitions after the text or before it.
-	if got := link("See [the plan] and [b].\n\n[the plan]: /?page=a\n[b]: /x"); got != "/x" {
+	if got := link("See [the plan] and [b].\n\n[the plan]: /?note=a\n[b]: /x"); got != "/x" {
 		t.Errorf("reference links read as %q", got)
 	}
 	if got := link("[a]: /first\n" + strings.Repeat("x\n", 1500) + "\nSee [a]."); got != "/first" {
@@ -530,7 +530,7 @@ func TestMarkdownBoundsKeepOrdinaryText(t *testing.T) {
 	}
 	// A link after a great many tries that are not links, and a long
 	// address while no try has failed.
-	if got := link(strings.Repeat("[a](", 500) + " [ok](/?page=b)"); got != "/?page=b" {
+	if got := link(strings.Repeat("[a](", 500) + " [ok](/?note=b)"); got != "/?note=b" {
 		t.Errorf("a link after failed tries reads as %q", got)
 	}
 	long := "/files/" + strings.Repeat("a", 5000)

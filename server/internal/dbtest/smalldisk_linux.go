@@ -14,7 +14,7 @@ import (
 const (
 	smallDiskKey = "PRESTON_TEST_SMALL_DISK"
 	// readyDiskKey names a small disk that is there already, where the tests
-	// may not mount one: the CI runner's (deploy/runner/slot.sh).
+	// may not mount one: the CI runner's.
 	readyDiskKey = "PRESTON_TEST_SMALL_DISK_AT"
 	// requireDiskKey, set to 1, makes a test that finds no small disk fail
 	// instead of being skipped.

@@ -1,12 +1,12 @@
-// Links between pages: ordinary Markdown links to an address in the app that
-// names one (pageHref in pages.ts: /pages?page=<id>). The server reads them the
+// Links between notes: ordinary Markdown links to an address in the app that
+// names one (noteHref in notes.ts: /notes?note=<id>). The server reads them the
 // same way (LinkTarget in server/internal/syncer/links.go).
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** What a link in the app can point at. */
 export interface LinkTarget {
-	kind: 'page';
+	kind: 'note';
 	id: string;
 }
 
@@ -18,7 +18,7 @@ const appOrigin = () =>
  * app's: a path in it, or a full address of the app's own origin (here).
  * The address is resolved as the browser would follow it, so `//host`,
  * `/\host` and a tab inside, which lead to another site, are not the app's,
- * though shown with a page's name they would look it.
+ * though shown with a note's name they would look it.
  */
 export function linkTarget(href: string, here: string = appOrigin()): LinkTarget | null {
 	if (!href.startsWith('/') && !/^https?:/i.test(href)) return null;
@@ -29,11 +29,11 @@ export function linkTarget(href: string, here: string = appOrigin()): LinkTarget
 		return null;
 	}
 	if (u.origin !== here) return null;
-	const page = u.searchParams.get('page');
-	return page && ID.test(page) ? { kind: 'page', id: page } : null;
+	const note = u.searchParams.get('note');
+	return note && ID.test(note) ? { kind: 'note', id: note } : null;
 }
 
-/** The IDs of the pages a document's Markdown links to. */
+/** The IDs of the notes a document's Markdown links to. */
 export function linksIn(markdown: string): string[] {
 	const out = new Set<string>();
 	for (const m of markdown.matchAll(/\]\(\s*<?([^)\s>]+)/g)) {

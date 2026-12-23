@@ -9,7 +9,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import { UndoManager, type Doc, type Transaction as Change } from 'yjs';
 
-/** What reads the page for ProseMirror (prosemirror-view 1.42), which its types leave out. */
+/** What reads the note for ProseMirror (prosemirror-view 1.42), which its types leave out. */
 interface Observer {
 	currentSelection: { eq(sel: unknown): boolean };
 	pendingRecords(): unknown[];
@@ -118,7 +118,7 @@ export const FreshCursor = Extension.create<{ document: Doc | null }, { stop?: (
 						return false;
 					},
 					focus(view) {
-						// As the focus comes by a key or from the page around it, the browser's
+						// As the focus comes by a key or from the note around it, the browser's
 						// cursor is wherever it likes, which in Firefox is where it was before
 						// someone else's words came in. The editor puts its own there.
 						arriving.add(view);

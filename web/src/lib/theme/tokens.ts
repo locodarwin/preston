@@ -72,8 +72,8 @@ export const INTERNAL: ReadonlySet<string> = new Set([
 	// What the app layout puts over a page (the phone's bar, a theme notice),
 	// which a page one screen tall leaves room for (routes/(app)/+layout.svelte).
 	'above',
-	// The room under the library switcher, which its list grows into
-	// (LibrarySwitcher.svelte).
+	// The room under the notebook switcher, which its list grows into
+	// (NotebookSwitcher.svelte).
 	'room',
 	'chip',
 	'chip-soft',
@@ -84,11 +84,11 @@ export const INTERNAL: ReadonlySet<string> = new Set([
 	'hist-removed-bg',
 	// Someone else's cursor and selection in a live document (DocEditor).
 	'peer',
-	// A page's own font and size, which its pageStyle block sets (DocEditor).
+	// A note's own font and size, which its noteStyle block sets (DocEditor).
 	'doc-font',
 	'doc-heading-font',
 	'doc-size',
-	// How deep a page sits in its tree (PageTree, PageList).
+	// How deep a note sits in its tree (NoteTree, NoteList).
 	'depth',
 	// A note, tip or warning box's color and its tint, from the palette (DocEditor).
 	'box',
@@ -146,7 +146,7 @@ export const FAMILIES: Readonly<Record<string, readonly string[]>> = {
 	// motion.ts reads the durations by name.
 	'dur-*': ['micro', 'panel', 'view', 'fade'],
 	'text-*': ['xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl'],
-	// Highlighted words in a page (docs/formatting.ts).
+	// Highlighted words in a note (docs/formatting.ts).
 	'highlight-*': HIGHLIGHTS,
 	// A pie chart's slices in a diagram (docs/mermaid.ts).
 	'chart-series-*': ['1', '2', '3', '4', '5', '6']

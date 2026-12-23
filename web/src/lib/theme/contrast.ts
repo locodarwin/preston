@@ -117,18 +117,18 @@ export const PAIRS: readonly Pair[] = [
 		label: 'Text on rows and columns'
 	},
 	{ fg: 'group-header-text', bg: ['surface-0'], min: 'text', label: 'Group headings' },
-	// Markdown in comments (on the panel) and pages (on the page).
+	// Markdown in comments (on the panel) and notes (on the page).
 	...(
 		[
-			['page-heading-1', 'Headings 1'],
-			['page-heading-2', 'Headings 2'],
-			['page-heading-3', 'Smaller headings'],
-			['page-link', 'Links in notes'],
-			['page-list-marker', 'List bullets and numbers'],
-			['page-quote-text', 'Quoted words']
+			['note-heading-1', 'Headings 1'],
+			['note-heading-2', 'Headings 2'],
+			['note-heading-3', 'Smaller headings'],
+			['note-link', 'Links in notes'],
+			['note-list-marker', 'List bullets and numbers'],
+			['note-quote-text', 'Quoted words']
 		] as const
 	).map(([fg, label]): Pair => ({ fg, bg: ['surface-0', 'panel-bg'], min: 'text', label })),
-	{ fg: 'page-code-text', bg: ['page-code-bg'], min: 'text', label: 'Code in notes' },
+	{ fg: 'note-code-text', bg: ['note-code-bg'], min: 'text', label: 'Code in notes' },
 	{
 		fg: 'diagram-text',
 		bg: ['diagram-node-bg', 'diagram-group-bg', 'diagram-note-bg', 'surface-0'],
@@ -137,12 +137,12 @@ export const PAIRS: readonly Pair[] = [
 	},
 	{ fg: 'diagram-line', bg: ['surface-0', 'panel-bg'], min: 'ui', label: 'Lines in diagrams' },
 	{
-		fg: 'page-table-head-text',
-		bg: ['page-table-head-bg'],
+		fg: 'note-table-head-text',
+		bg: ['note-table-head-bg'],
 		min: 'text',
 		label: 'Table header text'
 	},
-	{ fg: 'text-primary', bg: ['page-table-stripe'], min: 'text', label: 'Text on table stripes' },
+	{ fg: 'text-primary', bg: ['note-table-stripe'], min: 'text', label: 'Text on table stripes' },
 	{ fg: 'input-text', bg: ['input-bg'], min: 'text', label: 'Text in fields' },
 	{ fg: 'input-placeholder', bg: ['input-bg'], min: 'text', label: 'Placeholders' },
 	{ fg: 'checkbox-mark', bg: ['checkbox-on-bg'], min: 'ui', label: 'Check marks' },

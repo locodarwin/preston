@@ -2,7 +2,7 @@
 	// Custom themes' parts, loaded apart: the picker, a token row in each
 	// state the editor shows, a color field with its panel, the swatch
 	// card, the preview of a theme held here only, never saved, the
-	// import's dry run, loaded only when asked for, and the library
+	// import's dry run, loaded only when asked for, and the notebook
 	// theme notices, whose buttons do nothing here.
 	import Button from '#lib/components/Button.svelte';
 	import ColorField from '#lib/components/themes/ColorField.svelte';
@@ -226,7 +226,7 @@
 	<ThemePreview theme={doc} scheme="light" caption="Light" />
 	<ThemePreview theme={doc} scheme="dark" caption="Dark" />
 </div>
-<ThemePreview theme={doc} {scheme} part="pages" caption="One part, as the editor shows it: Notes" />
+<ThemePreview theme={doc} {scheme} part="notes" caption="One part, as the editor shows it: Notes" />
 
 <style>
 	h3 {

@@ -1,8 +1,8 @@
 package syncer
 
 // Where writing lands when what it names has gone, for what has no tree to find
-// room in (place.go does the trees). A device that was offline may hold a page
-// made from a template that was deleted meanwhile, or a word for a project. What
+// room in (place.go does the trees). A device that was offline may hold a note
+// made from a template that was deleted meanwhile, or a word for a subnotebook. What
 // someone wrote is never refused for what others did since: it is kept without
 // what it named, or goes to the nearest place that is still there, and the
 // device that sent it is put right by its next pull. This is for what devices
@@ -17,7 +17,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/locodarwin/preston/server/internal/pagetemplates"
+	"github.com/locodarwin/preston/server/internal/notetemplates"
 	"github.com/locodarwin/preston/server/internal/store"
 )
 
@@ -44,20 +44,20 @@ func correct(r *row, previous map[string]any, op Op, name string, to any, accept
 // longer: the field goes back to what it was, or to nothing on a new row,
 // and the rest of what was written is kept. A change of that field alone is
 // left to be refused, which loses nothing and tells whoever made it.
-func (s *Service) landRefs(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, r *row, previous map[string]any, op Op, libraryID string, accepted, news *[]string) error {
-	name := map[string]string{"page": "template_id", "page_field": "value"}[e.name]
+func (s *Service) landRefs(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, r *row, previous map[string]any, op Op, notebookID string, accepted, news *[]string) error {
+	name := map[string]string{"note": "template_id", "note_field": "value"}[e.name]
 	if !op.synced() || name == "" || r.exists && len(*accepted) == 1 {
 		return nil
 	}
 	back := func(name string) {
 		to := previous[name]
-		if to == nil && e.name == "page_field" {
+		if to == nil && e.name == "note_field" {
 			to = ""
 		}
 		correct(r, previous, op, name, to, accepted, news)
 	}
 	if picture, _ := r.values["picture_id"].(string); picture != "" && slices.Contains(*accepted, "picture_id") {
-		ok, err := isPagesOwn(ctx, tx, s.st.DB().Dialect, r.id, picture)
+		ok, err := isNotesOwn(ctx, tx, s.st.DB().Dialect, r.id, picture)
 		if err != nil {
 			return err
 		}
@@ -71,16 +71,16 @@ func (s *Service) landRefs(ctx context.Context, tx *sql.Tx, v *viewer, e *entity
 	}
 	ok, err := true, error(nil)
 	switch e.name {
-	case "page_field":
+	case "note_field":
 		kind := r.values["kind"]
 		// Words that are no ID name nothing that could have gone: they are
 		// refused, not dropped.
-		if (kind == pagetemplates.Link || kind == pagetemplates.Picture) && uuid.Validate(value) == nil {
-			ok, err = s.fieldNames(ctx, tx, v, r, libraryID)
+		if (kind == notetemplates.Link || kind == notetemplates.Picture) && uuid.Validate(value) == nil {
+			ok, err = s.fieldNames(ctx, tx, v, r, notebookID)
 		}
 	default:
 		var target *row
-		target, err = s.visibleRow(ctx, tx, v, entities[e.field(name).ref], value, libraryID)
+		target, err = s.visibleRow(ctx, tx, v, entities[e.field(name).ref], value, notebookID)
 		ok = target != nil
 	}
 	if err == nil && !ok {
@@ -89,11 +89,11 @@ func (s *Service) landRefs(ctx context.Context, tx *sql.Tx, v *viewer, e *entity
 	return err
 }
 
-// landWord saves a word for the list of a project that is gone, or that they no
+// landWord saves a word for the list of a subnotebook that is gone, or that they no
 // longer see, in the person's own list. Its ID there is
 // another, so the op is answered as refused, with a code that says it was
 // kept. Asked again (the answer was lost), it does and says the same.
-func (s *Service) landWord(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, libraryID string, op Op, now time.Time, res *Result) (bool, error) {
+func (s *Service) landWord(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, notebookID string, op Op, now time.Time, res *Result) (bool, error) {
 	if op.Entity != "dictionary_word" || !op.synced() {
 		return false, nil
 	}
@@ -108,11 +108,11 @@ func (s *Service) landWord(ctx context.Context, q store.Queries, tx *sql.Tx, v *
 			given[name], _ = val.(string)
 		}
 	}
-	list := given["project_id"]
-	if list == "" || op.ID != workedIDs[e.name].of(libraryID, func(name string) string { return given[name] }) {
+	list := given["subnotebook_id"]
+	if list == "" || op.ID != workedIDs[e.name].of(notebookID, func(name string) string { return given[name] }) {
 		return false, nil
 	}
-	if there, err := s.visibleRow(ctx, tx, v, entities["project"], list, libraryID); err != nil || there != nil {
+	if there, err := s.visibleRow(ctx, tx, v, entities["subnotebook"], list, notebookID); err != nil || there != nil {
 		return false, err
 	}
 	var deleted any
@@ -128,7 +128,7 @@ func (s *Service) landWord(ctx context.Context, q store.Queries, tx *sql.Tx, v *
 		if raw, ok := op.Fields["ignored"]; ok {
 			fields["ignored"] = raw
 		}
-		if err := s.derivedOp(ctx, q, tx, v, libraryID, e.name, WordID(libraryID, v.userID, given["word"]), op.HLC, fields, now); err != nil {
+		if err := s.derivedOp(ctx, q, tx, v, notebookID, e.name, WordID(notebookID, v.userID, given["word"]), op.HLC, fields, now); err != nil {
 			return false, err
 		}
 	}

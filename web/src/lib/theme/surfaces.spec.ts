@@ -57,7 +57,7 @@ describe('SURFACES', () => {
 
 // WCAG 1.4.11: what shows where a control is, or what state it is in,
 // reaches 3:1 against what it sits on. Controls sit on surface-0 (pages,
-// a project's text) and surface-1 (the sidebar).
+// a subnotebook's text) and surface-1 (the sidebar).
 describe('control contrast', () => {
 	const characters: Character[] = ['standard', 'calm', 'playful', 'contrast'];
 	const surfaces = (character: Character, scheme: 'light' | 'dark') =>
@@ -102,7 +102,7 @@ describe('control contrast', () => {
 		}
 	}
 
-	// Reports' chart series are marks too (components/reports/).
+	// The chart colors are marks too, in diagrams and drawings.
 	for (const character of characters) {
 		for (const scheme of ['light', 'dark'] as const) {
 			it(`the chart series reach 3:1 in ${character} ${scheme}`, () => {

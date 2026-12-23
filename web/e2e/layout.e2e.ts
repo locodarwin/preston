@@ -4,10 +4,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settle } from './axe';
 import {
-	addProject,
+	addSubnotebook,
 	apiCall,
 	make,
-	makeProject,
+	makeSubnotebook,
 	newPerson,
 	OWNER,
 	showDetails,
@@ -20,10 +20,10 @@ test.beforeEach(({ context }) => showDetails(context));
 const width = (page: Page, selector: string) =>
 	page.locator(selector).evaluate((el) => Math.round(el.getBoundingClientRect().width));
 
-/** A library of the test's own. */
-async function ownLibrary(page: Page, name: string): Promise<string> {
+/** A notebook of the test's own. */
+async function ownNotebook(page: Page, name: string): Promise<string> {
 	await page.goto('/');
-	return (await apiCall(page, 'POST', '/libraries', { name: `${name} ${Date.now()}` })).body.id;
+	return (await apiCall(page, 'POST', '/notebooks', { name: `${name} ${Date.now()}` })).body.id;
 }
 
 test.describe('on a wide screen', () => {
@@ -76,9 +76,12 @@ test.describe('on a wide screen', () => {
 				return animate.apply(this, args);
 			};
 		});
-		const ws = await ownLibrary(page, 'Arrive');
-		const { id } = await makeProject(page, ws, { name: 'P' }, [{ title: 'One' }, { title: 'Two' }]);
-		await page.goto(`/projects/${id}?ws=${ws}`);
+		const ws = await ownNotebook(page, 'Arrive');
+		const { id } = await makeSubnotebook(page, ws, { name: 'P' }, [
+			{ title: 'One' },
+			{ title: 'Two' }
+		]);
+		await page.goto(`/subnotebooks/${id}?ws=${ws}`);
 		await expect(page.getByLabel('Title', { exact: true })).toHaveValue('One');
 		const count = () => page.evaluate(() => (window as unknown as { arrivals: number }).arrivals);
 		const before = await count();
@@ -94,11 +97,11 @@ test.describe('on a wide screen', () => {
 	});
 
 	test('a header menu opens under its button and stays on the screen', async ({ page }) => {
-		const ws = await ownLibrary(page, 'Menus');
-		const { id } = await makeProject(page, ws, { name: 'P' }, [{ title: 'One' }]);
-		await page.goto(`/projects/${id}?ws=${ws}`);
+		const ws = await ownNotebook(page, 'Menus');
+		const { id } = await makeSubnotebook(page, ws, { name: 'P' }, [{ title: 'One' }]);
+		await page.goto(`/subnotebooks/${id}?ws=${ws}`);
 		const view = page.viewportSize()!;
-		for (const name of ['More for this project', 'Add to the contents']) {
+		for (const name of ['More for this subnotebook', 'Add to the contents']) {
 			const trigger = page.getByRole('button', { name });
 			await trigger.click();
 			const open = page.getByRole('menu');
@@ -136,9 +139,9 @@ test.describe('with reduced motion', () => {
 				return animate.call(this, keyframes, options);
 			};
 		});
-		const ws = await ownLibrary(page, 'Calm');
+		const ws = await ownNotebook(page, 'Calm');
 		await page.goto(`/?ws=${ws}`);
-		await addProject(page, 'Hold still');
+		await addSubnotebook(page, 'Hold still');
 		await page.getByRole('button', { name: 'Add to the contents' }).click();
 		await page.getByRole('menuitem', { name: 'Scene', exact: true }).click();
 		await expect(page.getByLabel('Title of the scene')).toBeFocused();
@@ -174,7 +177,7 @@ test('Preston can be installed: a manifest with icons, and the page color for th
 	}
 	const apple = await page.locator('link[rel=apple-touch-icon]').getAttribute('href');
 	expect((await request.get(apple!)).status()).toBe(200);
-	// The browser's bars take the page's color, whichever theme is shown.
+	// The browser's bars take the note's color, whichever theme is shown.
 	const colors = () =>
 		page
 			.locator('meta[name=theme-color]')
@@ -217,7 +220,7 @@ test('signing out empties Cache Storage but for the app, and an empty panel offe
 	await context.close();
 });
 
-test('finishing a project in Playful throws confetti, unless motion is reduced', async ({
+test('finishing a subnotebook in Playful throws confetti, unless motion is reduced', async ({
 	browser
 }) => {
 	const { context, page: pat } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pat');
@@ -225,12 +228,12 @@ test('finishing a project in Playful throws confetti, unless motion is reduced',
 	expect(saved.status).toBe(200);
 	await pat.reload();
 	await expect(pat.locator('html')).toHaveAttribute('data-theme', 'playful');
-	await addProject(pat, 'Party');
+	await addSubnotebook(pat, 'Party');
 	const status = async (name: string) => {
-		await pat.getByRole('button', { name: 'More for this project' }).click();
+		await pat.getByRole('button', { name: 'More for this subnotebook' }).click();
 		await pat.getByRole('menuitem', { name: 'Status', exact: true }).click();
 		await pat.getByRole('menuitemcheckbox', { name, exact: true }).click();
-		await expect(pat.locator('#main header.page')).toContainText(name);
+		await expect(pat.locator('#main header.note')).toContainText(name);
 	};
 	await status('Revising');
 	await expect(pat.locator('.confetti')).toHaveCount(0);
@@ -251,9 +254,9 @@ test('names at their longest shorten in place and leave the controls beside them
 	page,
 	isMobile
 }) => {
-	const ws = await ownLibrary(page, 'Long names');
+	const ws = await ownNotebook(page, 'Long names');
 	const series = await make(page, ws, 'series', { name: 'S'.repeat(200) });
-	const { id } = await makeProject(
+	const { id } = await makeSubnotebook(
 		page,
 		ws,
 		{ name: 'P'.repeat(200), series_id: series, author_name: 'A'.repeat(200) },
@@ -266,15 +269,15 @@ test('names at their longest shorten in place and leave the controls beside them
 			const root = document.documentElement;
 			return Math.max(main.scrollWidth - main.clientWidth, root.scrollWidth - root.clientWidth);
 		});
-	for (const path of [`/?ws=${ws}`, `/series/${series}`, `/projects/${id}`]) {
+	for (const path of [`/?ws=${ws}`, `/series/${series}`, `/subnotebooks/${id}`]) {
 		await page.goto(path);
 		await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 		await settle(page);
 		expect(await sideways(), path).toBeLessThanOrEqual(0);
 	}
-	// The project's name stops short of the header's menu.
+	// The subnotebook's name stops short of the header's menu.
 	const name = await box(page.getByRole('heading', { level: 1 }));
-	const more = await box(page.getByRole('button', { name: 'More for this project' }));
+	const more = await box(page.getByRole('button', { name: 'More for this subnotebook' }));
 	expect(name.x + name.width).toBeLessThanOrEqual(more.x);
 	expect(more.x + more.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 
@@ -298,8 +301,8 @@ test('the collapsed sidebar keeps its buttons on one line and at one size', asyn
 	isMobile
 }) => {
 	test.skip(isMobile, 'phones have no sidebar');
-	const ws = await ownLibrary(page, 'Collapsed');
-	await makeProject(page, ws, { name: 'On the line' });
+	const ws = await ownNotebook(page, 'Collapsed');
+	await makeSubnotebook(page, ws, { name: 'On the line' });
 	await page.goto(`/?ws=${ws}`);
 	await page.getByRole('button', { name: 'Collapse sidebar' }).click();
 	await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
@@ -329,11 +332,13 @@ test('the collapsed sidebar keeps its buttons on one line and at one size', asyn
 	expect(marks.filter((m) => !m.dot && m.width < 16)).toEqual([]);
 });
 
-test("a project's name keeps its room at every width", async ({ page, isMobile }) => {
+test("a subnotebook's name keeps its room at every width", async ({ page, isMobile }) => {
 	test.skip(isMobile, 'a phone has one width');
-	const ws = await ownLibrary(page, 'Header');
-	const { id } = await makeProject(page, ws, { name: 'Wholesale accounts' }, [{ title: 'One' }]);
-	await page.goto(`/projects/${id}?ws=${ws}`);
+	const ws = await ownNotebook(page, 'Header');
+	const { id } = await makeSubnotebook(page, ws, { name: 'Wholesale accounts' }, [
+		{ title: 'One' }
+	]);
+	await page.goto(`/subnotebooks/${id}?ws=${ws}`);
 	const name = page.getByRole('heading', { level: 1 });
 	await expect(name).toBeVisible();
 	const seen: string[] = [];
@@ -343,7 +348,7 @@ test("a project's name keeps its room at every width", async ({ page, isMobile }
 		const room = Math.round((await name.boundingBox())!.width);
 		if (room < 120) seen.push(`${width}: ${room} px`);
 		const over = await page
-			.locator('#main header.page')
+			.locator('#main header.note')
 			.first()
 			.evaluate((el) => el.scrollWidth - el.clientWidth);
 		if (over > 1) seen.push(`${width}: ${over} px over`);
@@ -351,16 +356,16 @@ test("a project's name keeps its room at every width", async ({ page, isMobile }
 	expect(seen).toEqual([]);
 });
 
-test('the lists of series and projects fold away, and the device remembers', async ({
+test('the lists of series and subnotebooks fold away, and the device remembers', async ({
 	browser,
 	isMobile
 }) => {
 	test.skip(isMobile, 'a phone has no sidebar');
 	const { page, context } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Finn');
-	await addProject(page, 'Folded away');
+	await addSubnotebook(page, 'Folded away');
 	const nav = page.getByRole('navigation', { name: 'Main' });
 	const link = nav.getByRole('link', { name: 'Folded away' });
-	const fold = nav.getByRole('button', { name: 'Writing projects', exact: true });
+	const fold = nav.getByRole('button', { name: 'Writing subnotebooks', exact: true });
 	await expect(link).toBeVisible();
 	await expect(fold).toHaveAttribute('aria-expanded', 'true');
 

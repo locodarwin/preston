@@ -16,7 +16,7 @@ export const PUSH_BYTES = 4_000_000;
 const utf8 = new TextEncoder();
 
 /**
- * As many of these edits as go in one push: the first library's, up to
+ * As many of these edits as go in one push: the first notebook's, up to
  * PUSH_BYTES of JSON as it is sent. Always one at least, however large.
  */
 export function onePush(edits: Pending[]): Pending[] {

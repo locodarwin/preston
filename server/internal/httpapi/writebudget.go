@@ -12,8 +12,8 @@ import (
 const (
 	// writeBudget is how much one person may write through sync and the
 	// REST endpoints together: this much at once, then this much an hour.
-	// A day of typing is well under a megabyte, and a shelf of
-	// notes brought in a few; a page written whole a thousand times is not.
+	// A day of typing is well under a megabyte, and a folder of
+	// notes brought in a few; a note written whole a thousand times is not.
 	writeBudget = 32 << 20
 	// smallWrite is what may still be written while the disk is low: an
 	// edit, a deletion to make room; never a document written whole.

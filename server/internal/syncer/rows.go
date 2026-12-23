@@ -17,11 +17,11 @@ import (
 // row is one synced row as the merge sees it: field values by name, and
 // the HLC that last set each field.
 type row struct {
-	id        string
-	libraryID string
-	values    map[string]any // string, bool, int64, time.Time or nil
-	clocks    map[string]string
-	exists    bool
+	id         string
+	notebookID string
+	values     map[string]any // string, bool, int64, time.Time or nil
+	clocks     map[string]string
+	exists     bool
 }
 
 // rebind turns ? placeholders into $1, $2... for Postgres.
@@ -43,7 +43,7 @@ func rebind(dialect db.Dialect, q string) string {
 }
 
 func columns(e *entity) []string {
-	cols := []string{"id", "library_id", "clocks"}
+	cols := []string{"id", "notebook_id", "clocks"}
 	for _, f := range e.fields {
 		cols = append(cols, f.name)
 	}
@@ -79,7 +79,7 @@ func scanRow(e *entity, scan func(dest ...any) error, extra ...any) (*row, error
 	if err := scan(dest...); err != nil {
 		return nil, err
 	}
-	r := &row{id: id, libraryID: ws, values: map[string]any{}, clocks: map[string]string{}, exists: true}
+	r := &row{id: id, notebookID: ws, values: map[string]any{}, clocks: map[string]string{}, exists: true}
 	if err := json.Unmarshal([]byte(clocks), &r.clocks); err != nil {
 		return nil, err
 	}
@@ -132,15 +132,15 @@ func loadRow(ctx context.Context, q querier, dialect db.Dialect, e *entity, id s
 	return r, err
 }
 
-// listRows reads every live row of an entity in a library.
-func listRows(ctx context.Context, q querier, dialect db.Dialect, e *entity, libraryID string) ([]*row, error) {
-	return queryRows(ctx, q, dialect, e, " WHERE library_id = ? AND deleted_at IS NULL ORDER BY id", libraryID)
+// listRows reads every live row of an entity in a notebook.
+func listRows(ctx context.Context, q querier, dialect db.Dialect, e *entity, notebookID string) ([]*row, error) {
+	return queryRows(ctx, q, dialect, e, " WHERE notebook_id = ? AND deleted_at IS NULL ORDER BY id", notebookID)
 }
 
-// listAll reads every row of an entity in a library, deleted ones the
+// listAll reads every row of an entity in a notebook, deleted ones the
 // trash still holds included.
-func listAll(ctx context.Context, q querier, dialect db.Dialect, e *entity, libraryID string) ([]*row, error) {
-	return queryRows(ctx, q, dialect, e, " WHERE library_id = ? ORDER BY id", libraryID)
+func listAll(ctx context.Context, q querier, dialect db.Dialect, e *entity, notebookID string) ([]*row, error) {
+	return queryRows(ctx, q, dialect, e, " WHERE notebook_id = ? ORDER BY id", notebookID)
 }
 
 // queryRows reads the rows of an entity a WHERE clause picks.
@@ -170,8 +170,8 @@ func saveRow(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *r
 		return err
 	}
 	if !r.exists {
-		cols := []string{"id", "library_id", "clocks", "created_at", "updated_at"}
-		args := []any{r.id, r.libraryID, string(clocks), now, now}
+		cols := []string{"id", "notebook_id", "clocks", "created_at", "updated_at"}
+		args := []any{r.id, r.notebookID, string(clocks), now, now}
 		for _, name := range changed {
 			cols = append(cols, name)
 			args = append(args, r.values[name])
@@ -199,14 +199,14 @@ func saveRow(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *r
 	return savedLinks(ctx, q, dialect, e, r, changed, false)
 }
 
-// savedLinks keeps page_links in step when a page's body was among what saveRow
+// savedLinks keeps note_links in step when a note's body was among what saveRow
 // wrote.
 func savedLinks(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *row, changed []string, fresh bool) error {
-	if e.name != "page" || !slices.Contains(changed, "body") {
+	if e.name != "note" || !slices.Contains(changed, "body") {
 		return nil
 	}
 	md, _ := r.values["body"].(string)
-	return indexLinks(ctx, q, dialect, r.libraryID, r.id, md, fresh)
+	return indexLinks(ctx, q, dialect, r.notebookID, r.id, md, fresh)
 }
 
 // jsonValue turns a stored value into what goes over the wire.

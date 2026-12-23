@@ -1,14 +1,14 @@
 package syncer
 
-// Locked pages. A page can be locked against accidents: while its
+// Locked notes. A note can be locked against accidents: while its
 // locked_by names someone, nobody changes its title, text, font or place,
 // deletes it, adds or takes away its files and drawings, or comments on
 // it, until someone unlocks it. It is not a permission: anyone who may
-// edit the page may lock or unlock it. A subpage may still be made under
-// a locked page, since that leaves the page as it is; but a page with a
-// locked page anywhere under it is not moved or deleted, since that would
-// take the locked one with it. A whole project that goes to another library
-// moves no page from its place in it, so locked pages go along.
+// edit the note may lock or unlock it. A note under it may still be made under
+// a locked note, since that leaves the note as it is; but a note with a
+// locked note anywhere under it is not moved or deleted, since that would
+// take the locked one with it. A whole subnotebook that goes to another notebook
+// moves no note from its place in it, so locked notes go along.
 
 import (
 	"context"
@@ -24,18 +24,18 @@ import (
 	"github.com/locodarwin/preston/server/internal/store"
 )
 
-// LockedMessage is what a change to a locked page is refused with,
+// LockedMessage is what a change to a locked note is refused with,
 // everywhere: sync and REST.
-const LockedMessage = "This page is locked. Unlock it to change it."
+const LockedMessage = "This note is locked. Unlock it to change it."
 
 // LockedCode tells a refusal for a lock apart, in a push's results and a
 // REST error: the app offers to copy what was typed.
-const LockedCode = "page_locked"
+const LockedCode = "note_locked"
 
-// lockFields are a page's lock, written together.
+// lockFields are a note's lock, written together.
 var lockFields = []string{"locked_by", "locked_at"}
 
-// Page history events for a lock (page_versions.event).
+// Note history events for a lock (note_versions.event).
 const (
 	eventLocked   = "locked"
 	eventUnlocked = "unlocked"
@@ -47,47 +47,47 @@ func lockRefusal(field, format string, args ...any) error {
 	return r
 }
 
-// checkLock refuses an op that would change a locked page, or something
+// checkLock refuses an op that would change a locked note, or something
 // that hangs off one (its document, threads, comments, files and
 // drawings). The server's own follow-ups (a document's rendered body, its
-// merged rows, links renamed for a page renamed elsewhere) go through.
+// merged rows, links renamed for a note renamed elsewhere) go through.
 func checkLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, e *entity, r *row, previous map[string]any, accepted []string, op Op) error {
 	if op.derived {
 		return nil
 	}
-	if e.name == "page" {
-		return checkPageLock(ctx, tx, dialect, r, previous, accepted, op)
+	if e.name == "note" {
+		return checkNoteLock(ctx, tx, dialect, r, previous, accepted, op)
 	}
-	if e.parentEntity != "page" {
+	if e.parentEntity != "note" {
 		return nil
 	}
-	pageID, _ := r.values["page_id"].(string)
-	if pageID == "" {
+	noteID, _ := r.values["note_id"].(string)
+	if noteID == "" {
 		return nil
 	}
-	libraryID, lockedBy, found, err := pageLock(ctx, tx, dialect, pageID)
+	notebookID, lockedBy, found, err := noteLock(ctx, tx, dialect, noteID)
 	if err != nil {
 		return err
 	}
-	// A page of another library is no page here, which checkRefs says:
-	// whether it is locked is not this library's to know.
-	if found && libraryID == r.libraryID && lockedBy {
+	// A note of another notebook is no note here, which checkRefs says:
+	// whether it is locked is not this notebook's to know.
+	if found && notebookID == r.notebookID && lockedBy {
 		return lockRefusal("", "%s", LockedMessage)
 	}
 	return nil
 }
 
-// pageLock reads whether a page is locked, and its library.
-func pageLock(ctx context.Context, q querier, dialect db.Dialect, pageID string) (libraryID string, locked, found bool, err error) {
+// noteLock reads whether a note is locked, and its notebook.
+func noteLock(ctx context.Context, q querier, dialect db.Dialect, noteID string) (notebookID string, locked, found bool, err error) {
 	var by sql.NullString
-	err = q.QueryRowContext(ctx, rebind(dialect, "SELECT library_id, locked_by FROM pages WHERE id = ?"), pageID).Scan(&libraryID, &by)
+	err = q.QueryRowContext(ctx, rebind(dialect, "SELECT notebook_id, locked_by FROM notes WHERE id = ?"), noteID).Scan(&notebookID, &by)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, false, nil
 	}
-	return libraryID, by.Valid, err == nil, err
+	return notebookID, by.Valid, err == nil, err
 }
 
-func checkPageLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, r *row, previous map[string]any, accepted []string, op Op) error {
+func checkNoteLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, r *row, previous map[string]any, accepted []string, op Op) error {
 	others := slices.DeleteFunc(slices.Clone(accepted), func(name string) bool { return slices.Contains(lockFields, name) })
 	if len(others) == 0 || !r.exists {
 		return nil
@@ -98,7 +98,7 @@ func checkPageLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, r *row, 
 	if wasLocked && isLocked {
 		return lockRefusal(others[0], "%s", LockedMessage)
 	}
-	// Moving or deleting a page takes its subpages with it.
+	// Moving or deleting a note takes its notes under it with it.
 	moving := slices.ContainsFunc(others, func(name string) bool { return slices.Contains(placeFields, name) })
 	deleting := slices.Contains(others, "deleted_at") && r.values["deleted_at"] != nil
 	if !moving && !deleting {
@@ -112,10 +112,10 @@ func checkPageLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, r *row, 
 	if deleting {
 		what = "delete"
 	}
-	return lockRefusal(others[0], "The page %q under this one is locked. Unlock it to %s this page.", title, what)
+	return lockRefusal(others[0], "The note %q under this one is locked. Unlock it to %s this note.", title, what)
 }
 
-// fillLockedAt gives a page's lock its time: the server sets locked_at
+// fillLockedAt gives a note's lock its time: the server sets locked_at
 // under the edit's own clock, whenever
 // locked_by comes to name someone (no one, or someone else, before), and
 // clears it with the lock. Whatever time a write gave is not taken. A file's check-out is stamped the same way (checked_out_at).
@@ -157,17 +157,17 @@ func fillHeldAt(r *row, previous map[string]any, atClock string, op Op, accepted
 	*accepted = append(*accepted, atField)
 }
 
-// lockedUnder finds a locked page anywhere under a page, among those not
+// lockedUnder finds a locked note anywhere under a note, among those not
 // in the trash, and gives what it is called.
-func lockedUnder(ctx context.Context, q querier, dialect db.Dialect, pageID string) (string, bool, error) {
+func lockedUnder(ctx context.Context, q querier, dialect db.Dialect, noteID string) (string, bool, error) {
 	var title, body string
 	err := q.QueryRowContext(ctx, rebind(dialect, `WITH RECURSIVE under(id) AS (
-			SELECT id FROM pages WHERE parent_id = ? AND deleted_at IS NULL
+			SELECT id FROM notes WHERE parent_id = ? AND deleted_at IS NULL
 			UNION
-			SELECT p.id FROM pages p JOIN under u ON p.parent_id = u.id WHERE p.deleted_at IS NULL
+			SELECT p.id FROM notes p JOIN under u ON p.parent_id = u.id WHERE p.deleted_at IS NULL
 		)
-		SELECT p.title, p.body FROM pages p JOIN under u ON p.id = u.id
-		WHERE p.locked_by IS NOT NULL ORDER BY p.sort_key, p.id LIMIT 1`), pageID).Scan(&title, &body)
+		SELECT p.title, p.body FROM notes p JOIN under u ON p.id = u.id
+		WHERE p.locked_by IS NOT NULL ORDER BY p.sort_key, p.id LIMIT 1`), noteID).Scan(&title, &body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}
@@ -180,9 +180,9 @@ func lockedUnder(ctx context.Context, q querier, dialect db.Dialect, pageID stri
 // deletes or brings back one of its versions, so nobody's work is written
 // over. Reading, downloading, renaming, moving and linking it stay open
 // to everyone. Anyone who may add a version may check a file out; only
-// the holder checks it in, and the project's owner, and owners and admins
-// of the library in one that is not private, may release someone
-// else's check-out, which tells the holder (notify). Unlike a page's
+// the holder checks it in, and the subnotebook's owner, and owners and admins
+// of the notebook in one that is not private, may release someone
+// else's check-out, which tells the holder (notify). Unlike a note's
 // lock, a check-out guards someone's unsaved work.
 
 // CheckedOutCode tells a refusal for a check-out apart, in a push's
@@ -208,8 +208,8 @@ func checkCheckout(ctx context.Context, q store.Queries, tx *sql.Tx, dialect db.
 			return nil
 		}
 		fileID, _ := r.values["file_id"].(string)
-		libraryID, holder, at, found, err := fileHolder(ctx, tx, dialect, fileID)
-		if err != nil || !found || libraryID != r.libraryID || holder == "" || holder == v.userID {
+		notebookID, holder, at, found, err := fileHolder(ctx, tx, dialect, fileID)
+		if err != nil || !found || notebookID != r.notebookID || holder == "" || holder == v.userID {
 			return err
 		}
 		then := "A new version can be added once it's checked in."
@@ -256,18 +256,18 @@ func checkFileCheckout(ctx context.Context, q store.Queries, tx *sql.Tx, dialect
 }
 
 // fileHolder reads who has a file checked out and since when, and its
-// library.
-func fileHolder(ctx context.Context, q querier, dialect db.Dialect, fileID string) (libraryID, holder string, at any, found bool, err error) {
+// notebook.
+func fileHolder(ctx context.Context, q querier, dialect db.Dialect, fileID string) (notebookID, holder string, at any, found bool, err error) {
 	var by sql.NullString
 	var when sql.NullTime
-	err = q.QueryRowContext(ctx, rebind(dialect, "SELECT library_id, checked_out_by, checked_out_at FROM files WHERE id = ?"), fileID).Scan(&libraryID, &by, &when)
+	err = q.QueryRowContext(ctx, rebind(dialect, "SELECT notebook_id, checked_out_by, checked_out_at FROM files WHERE id = ?"), fileID).Scan(&notebookID, &by, &when)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", "", nil, false, nil
 	}
 	if when.Valid {
 		at = when.Time.UTC()
 	}
-	return libraryID, by.String, at, err == nil, err
+	return notebookID, by.String, at, err == nil, err
 }
 
 // checkedOutUnder finds a live file anywhere under a folder that someone
@@ -337,15 +337,15 @@ func CheckedOutSince(u store.User, at, now time.Time) string {
 	return style.Day(local, true, now.In(loc)) + ", " + style.Time(local.Format("15:04"))
 }
 
-// Forget ends the check-outs of someone who is leaving Preston, in a library
+// Forget ends the check-outs of someone who is leaving Preston, in a notebook
 // they leave behind, through the merge as any edit would, so every member's
 // devices hear of it. What they wrote for others stays. What they alone
 // could see goes with the account itself (accounts.DeleteAccount).
-func (s *Service) Forget(ctx context.Context, libraryID, userID string) error {
+func (s *Service) Forget(ctx context.Context, notebookID, userID string) error {
 	d := s.st.DB()
 	// The server acts for them: an owner's view, so nothing is refused.
 	v := serverViewer(userID)
-	since, err := s.st.GetChangeSeq(ctx, libraryID)
+	since, err := s.st.GetChangeSeq(ctx, notebookID)
 	if err != nil {
 		return err
 	}
@@ -353,7 +353,7 @@ func (s *Service) Forget(ctx context.Context, libraryID, userID string) error {
 	// Their check-outs end as if they checked the files in: nobody else
 	// could, and an owner or admin need not release each.
 	held, err := queryIDs(ctx, d, rebind(d.Dialect,
-		"SELECT id FROM files WHERE library_id = ? AND checked_out_by = ? ORDER BY id"), libraryID, userID)
+		"SELECT id FROM files WHERE notebook_id = ? AND checked_out_by = ? ORDER BY id"), notebookID, userID)
 	if err != nil {
 		return err
 	}
@@ -364,7 +364,7 @@ func (s *Service) Forget(ctx context.Context, libraryID, userID string) error {
 		}
 		op := s.serverOp("file", id, map[string]any{"checked_out_by": nil, "checked_out_at": nil})
 		op.HLC = stampAfter(s.now(), f.clocks, []string{"checked_out_by", "checked_out_at"})
-		res, applied, err := s.apply(ctx, v, libraryID, op)
+		res, applied, err := s.apply(ctx, v, notebookID, op)
 		if err != nil {
 			return err
 		}
@@ -376,5 +376,5 @@ func (s *Service) Forget(ctx context.Context, libraryID, userID string) error {
 	if !changed {
 		return nil
 	}
-	return s.changed(ctx, libraryID, since)
+	return s.changed(ctx, notebookID, since)
 }

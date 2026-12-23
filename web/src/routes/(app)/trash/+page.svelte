@@ -9,8 +9,8 @@
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { shownName } from '#lib/noteName.js';
-	import { UNFILED } from '#lib/pages.js';
-	import { roleIn } from '#lib/projectRole.js';
+	import { UNFILED } from '#lib/notes.js';
+	import { roleIn } from '#lib/subnotebookRole.js';
 	import { isAtLeast } from '#lib/roles.js';
 	import { session } from '#lib/session.svelte.js';
 	import { restore } from '#lib/sync/data.js';
@@ -22,26 +22,26 @@
 	type Row = Schemas['SyncRow'];
 	/** What each kind of thing is in, which would bring it back with it. */
 	const PARENT: Record<string, (f: Row['fields']) => unknown> = {
-		page: (f) => f.parent_id ?? f.project_id,
-		folder: (f) => f.parent_id ?? f.project_id,
-		file: (f) => f.folder_id ?? f.project_id
+		note: (f) => f.parent_id ?? f.subnotebook_id,
+		folder: (f) => f.parent_id ?? f.subnotebook_id,
+		file: (f) => f.folder_id ?? f.subnotebook_id
 	};
 	const ICONS: Record<string, Component<{ size?: number }>> = {
-		project: Notebook,
-		page: FileText,
+		subnotebook: Notebook,
+		note: FileText,
 		folder: Folder,
 		file: FileIcon,
-		page_template: LayoutTemplate
+		note_template: LayoutTemplate
 	};
 	const KINDS: Record<string, string> = {
-		project: 'Subnotebook',
-		page: 'Note',
+		subnotebook: 'Subnotebook',
+		note: 'Note',
 		folder: 'Folder',
 		file: 'File',
-		page_template: 'Template'
+		note_template: 'Template'
 	};
 
-	const ws = $derived(session.library?.id ?? '');
+	const ws = $derived(session.notebook?.id ?? '');
 	let items = $state<Row[] | null>(null);
 	let error = $state('');
 
@@ -50,7 +50,7 @@
 			// Send this device's own deletes first, or they would be missing.
 			await engine.flush();
 			items = await call(
-				api.GET('/libraries/{libraryId}/trash', { params: { path: { libraryId: ws } } })
+				api.GET('/notebooks/{notebookId}/trash', { params: { path: { notebookId: ws } } })
 			);
 		} catch (err) {
 			error = messageOf(err);
@@ -58,11 +58,11 @@
 	}
 
 	$effect(() => {
-		// Only the library starts a load; what load reads must not.
+		// Only the notebook starts a load; what load reads must not.
 		if (ws) untrack(() => void load());
 	});
 
-	// What was deleted with the page, folder or project it is in comes back
+	// What was deleted with the note, folder or subnotebook it is in comes back
 	// with that one, so only the one that was deleted is listed.
 	const shown = $derived(
 		(items ?? []).filter((r) => {
@@ -71,41 +71,41 @@
 		})
 	);
 	const nameOf = (row: Row) =>
-		row.entity === 'page'
+		row.entity === 'note'
 			? shownName({
 					title: String(row.fields.title ?? ''),
 					body: String(row.fields.body ?? '')
 				})
 			: String(row.fields.name ?? '').trim() || 'Untitled';
-	/** What it is, and for something in a project, which one. */
+	/** What it is, and for something in a subnotebook, which one. */
 	function whatIs(row: Row): string {
 		const kind = KINDS[row.entity] ?? 'Item';
-		const id = row.fields.project_id;
-		if (typeof id !== 'string') return row.entity === 'page' ? `${kind} in ${UNFILED}` : kind;
-		const project =
-			engine.replica(ws)?.anyProject(id)?.name ?? items?.find((r) => r.id === id)?.fields.name;
-		return project ? `${kind} in ${String(project)}` : kind;
+		const id = row.fields.subnotebook_id;
+		if (typeof id !== 'string') return row.entity === 'note' ? `${kind} in ${UNFILED}` : kind;
+		const subnotebook =
+			engine.replica(ws)?.anySubnotebook(id)?.name ?? items?.find((r) => r.id === id)?.fields.name;
+		return subnotebook ? `${kind} in ${String(subnotebook)}` : kind;
 	}
 	/** Whether to offer it back: not to one who may only read there. The server decides. */
 	function mayRestore(row: Row): boolean {
-		const id = row.entity === 'project' ? row.id : row.fields.project_id;
+		const id = row.entity === 'subnotebook' ? row.id : row.fields.subnotebook_id;
 		if (typeof id !== 'string') return true;
 		const role = roleIn(ws, id);
-		return role === null || isAtLeast(role, row.entity === 'project' ? 'owner' : 'editor');
+		return role === null || isAtLeast(role, row.entity === 'subnotebook' ? 'owner' : 'editor');
 	}
 
 	async function bringBack(row: Row) {
 		// The device holds what was deleted, so what was in it and what it was
 		// in come back with it.
 		const replica = engine.replica(ws);
-		if (row.entity === 'project' || row.entity in PARENT) {
+		if (row.entity === 'subnotebook' || row.entity in PARENT) {
 			for (const r of items ?? [])
-				if (r.entity === 'project' || r.entity in PARENT)
+				if (r.entity === 'subnotebook' || r.entity in PARENT)
 					replica?.remote(r.entity, r.id, r.fields, r.clocks);
-			if (row.entity === 'project')
-				await (await import('#lib/sync/restoreProject.js')).restoreProject(ws, row.id);
-			else if (row.entity === 'page')
-				await (await import('#lib/sync/pages.js')).restorePage(ws, row.id);
+			if (row.entity === 'subnotebook')
+				await (await import('#lib/sync/restoreSubnotebook.js')).restoreSubnotebook(ws, row.id);
+			else if (row.entity === 'note')
+				await (await import('#lib/sync/notes.js')).restoreNote(ws, row.id);
 			else
 				await (
 					await import('#lib/sync/files.js')

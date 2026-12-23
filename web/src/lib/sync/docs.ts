@@ -1,8 +1,8 @@
-// Live documents on the device: a page's body as a Yjs document, built from
-// its page_update rows. Edits made here
+// Live documents on the device: a note's body as a Yjs document, built from
+// its note_update rows. Edits made here
 // go out as new rows, at most one every half second while someone types and
 // at once when the editor closes; rows that arrive from elsewhere are
-// applied as they come. The server renders the document into the page's body,
+// applied as they come. The server renders the document into the note's body,
 // which everything else reads.
 import * as Y from 'yjs';
 import {
@@ -52,15 +52,15 @@ export class LiveDoc {
 
 	constructor(
 		readonly ws: string,
-		/** The page it is the text of. */
+		/** The note it is the text of. */
 		readonly id: string,
 		/** Sends a row; engine.mutate by default, left out of the app's undo. */
 		readonly send: (id: string, data: string) => Promise<unknown> = (row, data) =>
 			engine.mutate(
 				ws,
-				'page_update',
+				'note_update',
 				row,
-				{ page_id: id, data, deleted_at: null },
+				{ note_id: id, data, deleted_at: null },
 				{ undoable: false }
 			)
 	) {

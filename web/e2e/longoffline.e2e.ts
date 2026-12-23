@@ -1,7 +1,7 @@
 // A long time offline: more writing than one push to the server may hold, and
 // pictures put in it, all there once the connection is back.
 import { expect, test, type Page } from '@playwright/test';
-import { apiCall, makeProject, newPerson, pngBuffer, SIGNED_OUT } from './helpers';
+import { apiCall, makeSubnotebook, newPerson, pngBuffer, SIGNED_OUT } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'the same engine on a phone');
 
@@ -41,15 +41,15 @@ test('a long time offline, with much text and pictures, all reaches the server',
 	browser
 }) => {
 	test.setTimeout(120_000);
-	const { page, context, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
+	const { page, context, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
 	const names = Array.from({ length: 13 }, (_, i) => `Scene ${i + 1}`);
-	const { id, sections } = await makeProject(
+	const { id, sections } = await makeSubnotebook(
 		page,
-		library.id,
+		notebook.id,
 		{ name: 'Low Water' },
 		names.map((title) => ({ title }))
 	);
-	await page.goto(`/projects/${id}?ws=${library.id}`);
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
 	const text = page.getByRole('textbox', { name: 'Low Water' });
 	await expect(text).toBeVisible();
 	await expect(page.locator('.sync.synced')).toBeVisible();
@@ -81,7 +81,7 @@ test('a long time offline, with much text and pictures, all reaches the server',
 	expect(pushes.filter((s) => s !== 200)).toEqual([]);
 
 	const body = async (i: number) =>
-		(await apiCall(page, 'GET', `/libraries/${library.id}/sections/${sections[i]}`)).body
+		(await apiCall(page, 'GET', `/notebooks/${notebook.id}/sections/${sections[i]}`)).body
 			.body as string;
 	for (const i of names.keys()) {
 		const has = await body(i);
@@ -91,7 +91,7 @@ test('a long time offline, with much text and pictures, all reaches the server',
 	// The picture is uploaded, and the text says where it is.
 	await expect
 		.poll(() => body(names.length - 1), { timeout: 20_000 })
-		.toMatch(/!\[[^\]]*\]\(\/api\/v1\/libraries\/[^)]+\/file\)/);
+		.toMatch(/!\[[^\]]*\]\(\/api\/v1\/notebooks\/[^)]+\/file\)/);
 	await expect(page.locator('.sync.synced')).toBeVisible();
 	await expect(page.getByRole('link', { name: /^Recovered text/ })).toHaveCount(0);
 	await context.close();

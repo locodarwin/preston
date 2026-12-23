@@ -1,5 +1,5 @@
 <script lang="ts">
-	// A Markdown file, drawn as the wiki draws pages, with the wiki's own
+	// A Markdown file, drawn as a note is, with a note's own
 	// editor (its blocks and their Markdown, docs/extensions.ts) to change it:
 	// Save keeps it as a new version. The editor loads only with the file.
 	import type { Editor } from '@tiptap/core';

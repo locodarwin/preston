@@ -1,8 +1,8 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
-	addProject,
+	addSubnotebook,
 	apiCall,
-	makeProject,
+	makeSubnotebook,
 	newMember,
 	newOwner,
 	OWNER,
@@ -13,45 +13,49 @@ import {
 
 test.use({ storageState: OWNER });
 
-/** A guest given one project of a shared library, on their own page. */
+/** A guest given one subnotebook of a shared notebook, on their own page. */
 async function guestOf(page: Page, browser: Browser) {
-	const { page: guest, library } = await newMember(
+	const { page: guest, notebook } = await newMember(
 		page,
 		() => browser.newContext(SIGNED_OUT),
 		'Gwen',
 		'guest'
 	);
-	const ws = library.id;
-	const { id: project, sections } = await makeProject(page, ws, { name: 'Shared novel' }, [
+	const ws = notebook.id;
+	const { id: subnotebook, sections } = await makeSubnotebook(page, ws, { name: 'Shared novel' }, [
 		{ title: 'The harbor' }
 	]);
-	await makeProject(page, ws, { name: 'Private novel', sort_key: 'a1' });
+	await makeSubnotebook(page, ws, { name: 'Private novel', sort_key: 'a1' });
 	const me = (await apiCall(guest, 'GET', '/me')).body.id as string;
-	const shared = await apiCall(page, 'PUT', `/libraries/${ws}/projects/${project}/guests/${me}`);
+	const shared = await apiCall(
+		page,
+		'PUT',
+		`/notebooks/${ws}/subnotebooks/${subnotebook}/guests/${me}`
+	);
 	expect(shared.status).toBeLessThan(300);
 	await guest.reload();
-	return { guest, ws, project, scene: sections[0]! };
+	return { guest, ws, subnotebook, scene: sections[0]! };
 }
 
-test('a guest sees the projects given to them, and is not offered what the server would refuse', async ({
+test('a guest sees the subnotebooks given to them, and is not offered what the server would refuse', async ({
 	page,
 	browser
 }) => {
-	const { guest, ws, project } = await guestOf(page, browser);
+	const { guest, ws, subnotebook } = await guestOf(page, browser);
 
 	await guest.goto(`/?ws=${ws}`);
 	const main = guest.locator('#main');
 	await expect(main.getByRole('link', { name: 'Shared novel' })).toBeVisible();
 	await expect(guest.getByText('Private novel')).toHaveCount(0);
-	await expect(guest.getByRole('button', { name: 'New writing project' })).toHaveCount(0);
+	await expect(guest.getByRole('button', { name: 'New writing subnotebook' })).toHaveCount(0);
 	await expect(guest.getByRole('button', { name: 'New series' })).toHaveCount(0);
 	// The key does nothing either.
 	await guest.keyboard.press('n');
 	await expect(guest.getByRole('dialog')).toHaveCount(0);
 
-	await guest.goto(`/projects/${project}?ws=${ws}`);
+	await guest.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
 	await expect(guest.getByRole('heading', { level: 1, name: 'Shared novel' })).toBeVisible();
-	const more = guest.getByRole('button', { name: 'More for this project' });
+	const more = guest.getByRole('button', { name: 'More for this subnotebook' });
 	if (await more.count()) {
 		await more.click();
 		for (const name of ['Edit…', 'Archive', 'Move to trash'])
@@ -65,35 +69,35 @@ test('a guest sees the projects given to them, and is not offered what the serve
 	await expect(tabs.getByRole('link', { name: 'People' })).toHaveCount(0);
 });
 
-test('a guest writes in a project given to them', async ({ page, browser }) => {
-	const { guest, ws, project, scene } = await guestOf(page, browser);
+test('a guest writes in a subnotebook given to them', async ({ page, browser }) => {
+	const { guest, ws, subnotebook, scene } = await guestOf(page, browser);
 	await showDetails(guest);
-	await guest.goto(`/projects/${project}?ws=${ws}&section=${scene}`);
+	await guest.goto(`/subnotebooks/${subnotebook}?ws=${ws}&section=${scene}`);
 	await seeDetails(guest);
 	const synopsis = guest.getByLabel('Synopsis');
 	await synopsis.fill('The boats come in early.');
 	await synopsis.blur();
 	await expect
 		.poll(
-			async () => (await apiCall(page, 'GET', `/libraries/${ws}/sections/${scene}`)).body.synopsis
+			async () => (await apiCall(page, 'GET', `/notebooks/${ws}/sections/${scene}`)).body.synopsis
 		)
 		.toBe('The boats come in early.');
 });
 
 test('an edit the server refuses is taken back, and says so', async ({ browser }) => {
-	// Made a guest while working offline, as someone who could make projects.
+	// Made a guest while working offline, as someone who could make subnotebooks.
 	const { page: owner, context: ownerContext } = await newOwner(browser);
-	const { page, context, library } = await newMember(
+	const { page, context, notebook } = await newMember(
 		owner,
 		() => browser.newContext(SIGNED_OUT),
 		'Mona'
 	);
 	const me = (await apiCall(page, 'GET', '/me')).body.id as string;
-	await page.goto(`/?ws=${library.id}`);
+	await page.goto(`/?ws=${notebook.id}`);
 	await expect(page.locator('.sync.synced').first()).toBeAttached();
 	await context.setOffline(true);
-	await addProject(page, 'Not mine to make');
-	const changed = await apiCall(owner, 'PATCH', `/libraries/${library.id}/members/${me}`, {
+	await addSubnotebook(page, 'Not mine to make');
+	const changed = await apiCall(owner, 'PATCH', `/notebooks/${notebook.id}/members/${me}`, {
 		role: 'guest'
 	});
 	expect(changed.status).toBeLessThan(300);

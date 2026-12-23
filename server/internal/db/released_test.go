@@ -251,10 +251,10 @@ func TestAnUpgradeThatLosesIsCaught(t *testing.T) {
 		does []string
 		want string
 	}{
-		"adds":            {[]string{"ALTER TABLE pages ADD COLUMN mood TEXT", "CREATE TABLE labels (id TEXT PRIMARY KEY)"}, ""},
-		"drops a row":     {[]string{"DELETE FROM page_comments WHERE id = 'page_comments.id.1'"}, "a row of page_comments"},
-		"changes a value": {[]string{"UPDATE projects SET name = UPPER(name)"}, "a row of projects"},
-		"drops a column":  {[]string{"ALTER TABLE pages DROP COLUMN aliases"}, "the column pages.aliases"},
+		"adds":            {[]string{"ALTER TABLE notes ADD COLUMN mood TEXT", "CREATE TABLE labels (id TEXT PRIMARY KEY)"}, ""},
+		"drops a row":     {[]string{"DELETE FROM note_comments WHERE id = 'note_comments.id.1'"}, "a row of note_comments"},
+		"changes a value": {[]string{"UPDATE subnotebooks SET name = UPPER(name)"}, "a row of subnotebooks"},
+		"drops a column":  {[]string{"ALTER TABLE notes DROP COLUMN aliases"}, "the column notes.aliases"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dbtest.EachURL(t, func(t *testing.T, url string) {
@@ -284,9 +284,9 @@ func TestAnUpgradeThatLosesIsCaught(t *testing.T) {
 func TestCheckMadeRefusesAnEarlierFirstMigration(t *testing.T) {
 	ctx := context.Background()
 	for name, change := range map[string]string{
-		"a column it lacks":     "ALTER TABLE pages DROP COLUMN aliases",
-		"a column it had":       "ALTER TABLE projects ADD COLUMN mood TEXT",
-		"a table it lacks":      "DROP TABLE page_comments",
+		"a column it lacks":     "ALTER TABLE notes DROP COLUMN aliases",
+		"a column it had":       "ALTER TABLE subnotebooks ADD COLUMN mood TEXT",
+		"a table it lacks":      "DROP TABLE note_comments",
 		"nothing, so it opens":  "",
 		"a table not Preston's": "CREATE TABLE spatial_ref_sys (srid INTEGER)",
 	} {

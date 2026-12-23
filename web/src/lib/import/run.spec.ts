@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { answerImports } from './answer';
-import { checkPages } from './checking';
+import { checkNotes } from './checking';
 import { brokenWorker, fakeWorker, type FakeWorker } from './helperFixture';
-import { ImportError, openPicked, readPages } from './index';
+import { ImportError, openPicked, readNotes } from './index';
 import { runImport } from './run';
 import { png, zip } from './zipFixture';
 
@@ -19,7 +19,7 @@ const never = async () => {
 describe('an import run apart from the page', () => {
 	for (const [where, begin] of [
 		['a worker', () => fakeWorker(answerImports)],
-		['the page, where no worker can start', brokenWorker]
+		['the note, where no worker can start', brokenWorker]
 	] as const)
 		it(`reads in ${where}, as often as it is asked`, async () => {
 			const workers: Worker[] = [];
@@ -27,11 +27,11 @@ describe('an import run apart from the page', () => {
 				start: () => (workers.push(begin()), workers[workers.length - 1])
 			});
 			expect(await run.open(notes)).toBe('markdown');
-			const here = await readPages(await openPicked(notes));
+			const here = await readNotes(await openPicked(notes));
 			for (let i = 0; i < 2; i++) {
 				const seen: number[] = [];
-				const made = await run.readPages({ onProgress: (f) => seen.push(f) });
-				checkPages(made);
+				const made = await run.readNotes({ onProgress: (f) => seen.push(f) });
+				checkNotes(made);
 				expect(made).toEqual(here);
 				expect(seen.at(-1)).toBe(1);
 			}
@@ -43,12 +43,12 @@ describe('an import run apart from the page', () => {
 		let worker: FakeWorker | null = null;
 		const run = runImport({ start: () => (worker = fakeWorker(answerImports)), inPage: never });
 		await run.open(notes);
-		const { files } = await run.readPages();
+		const { files } = await run.readNotes();
 		expect(files.map((f) => f.name)).toEqual(['lamp.png']);
 		expect(files[0].bytes).toEqual(png(3, 3));
 		run.close();
 		expect(worker!.ended).toBe(true);
-		await expect(run.readPages()).rejects.toThrow();
+		await expect(run.readNotes()).rejects.toThrow();
 	});
 
 	it('reads files only as it needs them, and says when one is gone', async () => {
@@ -57,9 +57,9 @@ describe('an import run apart from the page', () => {
 		expect(await run.open([{ path: 'a.zip', bytes: new Blob([wiki as BlobPart]) }])).toBe(
 			'dokuwiki'
 		);
-		const pages = await run.readPages();
-		checkPages(pages);
-		expect(pages.pages.map((p) => p.title)).toContain('Bell');
+		const notes = await run.readNotes();
+		checkNotes(notes);
+		expect(notes.notes.map((p) => p.title)).toContain('Bell');
 		run.close();
 
 		const gone = new Blob(['x']);
@@ -77,11 +77,11 @@ describe('an import run apart from the page', () => {
 		const wrong = run.open([{ path: 'a.png', bytes: new Uint8Array(3) }]);
 		await expect(wrong).rejects.toBeInstanceOf(ImportError);
 		await expect(wrong).rejects.toThrow(/Choose Markdown or text files/);
-		await expect(run.readPages()).rejects.toThrow('No files were chosen.');
+		await expect(run.readNotes()).rejects.toThrow('No files were chosen.');
 		await run.open([{ path: 'a.md', bytes: new Uint8Array(100) }]);
-		await expect(run.readPages()).rejects.toThrow('There is no text in those files.');
+		await expect(run.readNotes()).rejects.toThrow('There is no text in those files.');
 		await run.open(notes);
-		expect((await run.readPages()).pages).toHaveLength(2);
+		expect((await run.readNotes()).notes).toHaveLength(2);
 		run.close();
 	});
 
@@ -90,13 +90,13 @@ describe('an import run apart from the page', () => {
 			const run = runImport({ start });
 			await run.open([{ path: 'a.md', bytes: enc.encode('word *more*\n\n'.repeat(20_000)) }]);
 			const stop = new AbortController();
-			const reading = run.readPages({
+			const reading = run.readNotes({
 				signal: stop.signal,
 				onProgress: () => stop.abort(new Error('stopped'))
 			});
 			await expect(reading).rejects.toThrow('stopped');
 			await run.open(notes);
-			checkPages(await run.readPages());
+			checkNotes(await run.readNotes());
 			run.close();
 		}
 	});

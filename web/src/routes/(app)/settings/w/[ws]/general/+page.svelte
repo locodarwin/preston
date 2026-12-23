@@ -6,17 +6,17 @@
 	import TextInput from '#lib/components/TextInput.svelte';
 	import { canDelete, canRename, canViewMembers } from '#lib/roles.js';
 	import { session } from '#lib/session.svelte.js';
-	import { settingsLibrary } from '#lib/settingsLibrary.svelte.js';
+	import { settingsNotebook } from '#lib/settingsNotebook.svelte.js';
 	import { sendTyping } from '#lib/sync/sendTyping.js';
 	import { showFailure } from '#lib/signInAgain.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 
-	const ws = $derived(settingsLibrary());
+	const ws = $derived(settingsNotebook());
 	const me = $derived(session.user);
 	const role = $derived<Role>(ws?.role ?? 'guest');
 
 	let members = $state<Schemas['Member'][]>([]);
-	// The server keeps one owner in every library; don't offer what it refuses.
+	// The server keeps one owner in every notebook; don't offer what it refuses.
 	const soleOwner = $derived(
 		role === 'owner' && members.filter((m) => m.role === 'owner').length === 1
 	);
@@ -27,8 +27,8 @@
 		members =
 			ws && !ws.isPersonal && canViewMembers(role)
 				? await call(
-						api.GET('/libraries/{libraryId}/members', {
-							params: { path: { libraryId: ws.id } }
+						api.GET('/notebooks/{notebookId}/members', {
+							params: { path: { notebookId: ws.id } }
 						})
 					)
 				: [];
@@ -40,28 +40,28 @@
 		load().catch((err) => toasts.error(messageOf(err)));
 	});
 
-	const wsPath = () => ({ params: { path: { libraryId: ws!.id } } });
+	const wsPath = () => ({ params: { path: { notebookId: ws!.id } } });
 
 	async function rename(e: SubmitEvent) {
 		e.preventDefault();
 		try {
-			await call(api.PATCH('/libraries/{libraryId}', { ...wsPath(), body: { name } }));
+			await call(api.PATCH('/notebooks/{notebookId}', { ...wsPath(), body: { name } }));
 			toasts.show('Renamed');
-			await session.loadLibraries();
+			await session.loadNotebooks();
 		} catch (err) {
 			toasts.error(messageOf(err));
 		}
 	}
 
-	/** Leaving or deleting: the library is gone from this person's list, so Settings starts over. */
+	/** Leaving or deleting: the notebook is gone from this person's list, so Settings starts over. */
 	async function end(work: () => Promise<unknown>, done: string) {
 		try {
 			await work();
 			toasts.show(done);
-			await session.loadLibraries();
+			await session.loadNotebooks();
 			await goto(resolve('/(app)/settings'), { replaceState: true });
 		} catch (err) {
-			// Deleting a library needs a recent sign-in, which this offers.
+			// Deleting a notebook needs a recent sign-in, which this offers.
 			showFailure(err);
 		}
 	}
@@ -72,20 +72,20 @@
 			// The server takes nothing more for it from this person once they have left.
 			await sendTyping();
 			await call(
-				api.DELETE('/libraries/{libraryId}/members/{userId}', {
-					params: { path: { libraryId: ws!.id, userId: me!.id } }
+				api.DELETE('/notebooks/{notebookId}/members/{userId}', {
+					params: { path: { notebookId: ws!.id, userId: me!.id } }
 				})
 			);
 		}, `You left ${gone}`);
 	}
 
-	function deleteLibrary() {
+	function deleteNotebook() {
 		if (!confirmDelete) {
 			confirmDelete = true;
 			return;
 		}
 		const gone = ws!.name;
-		void end(() => call(api.DELETE('/libraries/{libraryId}', wsPath())), `${gone} deleted`);
+		void end(() => call(api.DELETE('/notebooks/{notebookId}', wsPath())), `${gone} deleted`);
 	}
 </script>
 
@@ -136,7 +136,7 @@
 				<h2>Delete notebook</h2>
 				<p class="hint">Deleting removes the notebook for everyone in it.</p>
 				<div>
-					<Button variant="danger" onclick={deleteLibrary}>
+					<Button variant="danger" onclick={deleteNotebook}>
 						{confirmDelete ? `Yes, delete ${ws.name}` : `Delete ${ws.name}`}
 					</Button>
 				</div>

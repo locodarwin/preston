@@ -1,5 +1,5 @@
 // Pictures and other files an import brings, on their way to the server. Each
-// becomes a page's own, or a file in Files. Its address is known at once, since
+// becomes a note's own, or a file in Files. Its address is known at once, since
 // the device chooses its ID, so the text can hold it and be saved while the
 // file itself waits here to be sent, offline as well.
 import { fileUrl } from '../attachmentUrl';
@@ -15,9 +15,9 @@ const AGAIN = 30_000;
 /** How long an import may take to write what its files belong to, in milliseconds. */
 const ABANDONED = 24 * 60 * 60 * 1000;
 
-const ADDRESS = /^\/api\/v1\/libraries\/([\w-]{1,64})\/file-versions\/([\w-]{1,64})\/file$/;
+const ADDRESS = /^\/api\/v1\/notebooks\/([\w-]{1,64})\/file-versions\/([\w-]{1,64})\/file$/;
 
-/** The library and version an address of this app's names, or null for any other. */
+/** The notebook and version an address of this app's names, or null for any other. */
 export function versionOf(src: string): { ws: string; id: string } | null {
 	const m = ADDRESS.exec(src);
 	return m && { ws: m[1], id: m[2] };
@@ -33,13 +33,13 @@ export function kindOfPicture(b: Uint8Array): string | null {
 	return null;
 }
 
-/** Pictures waiting to be sent, by address, as the page can show them. */
+/** Pictures waiting to be sent, by address, as the note can show them. */
 const shown = new Map<string, string>();
-/** An address the page can load a waiting picture from, or null when it is not one. */
+/** An address the note can load a waiting picture from, or null when it is not one. */
 export const waitingUrl = (src: string): string | null => shown.get(src) ?? null;
 
-const addressOf = (p: Pick<Picture, 'ws' | 'id' | 'page'>) =>
-	p.page ? fileUrl(p.ws, p.id) : versionUrl(p.ws, p.id);
+const addressOf = (p: Pick<Picture, 'ws' | 'id' | 'note'>) =>
+	p.note ? fileUrl(p.ws, p.id) : versionUrl(p.ws, p.id);
 
 /** A waiting picture's bytes, however this browser stores them. */
 const blobOf = (p: Picture): Blob =>
@@ -71,7 +71,7 @@ function forgetShown() {
 }
 onSignOut(forgetShown);
 
-/** Makes the waiting pictures of a library ready to be shown, before its text is. */
+/** Makes the waiting pictures of a notebook ready to be shown, before its text is. */
 export async function readWaiting(ws: string): Promise<void> {
 	try {
 		for (const p of await local.pictures.where('ws').equals(ws).toArray()) show(p);
@@ -80,24 +80,24 @@ export async function readWaiting(ws: string): Promise<void> {
 	}
 }
 
-/** A file for a page, still to be put in local.pictures, and where it will be. */
-export function fileOfPage(
+/** A file for a note, still to be put in local.pictures, and where it will be. */
+export function fileOfNote(
 	ws: string,
-	page: string,
+	note: string,
 	f: { name: string; mime: string; bytes: Blob }
 ): { picture: Picture; src: string } {
-	const picture = { id: uuid(), ws, file: '', project: '', page, since: Date.now(), ...f };
+	const picture = { id: uuid(), ws, file: '', subnotebook: '', note, since: Date.now(), ...f };
 	return { picture, src: addressOf(picture) };
 }
 
 /**
- * Keeps a file of a project, or of the library's own (`project` empty), that
- * an import brings under the name and in the folder it had. The project may
+ * Keeps a file of a subnotebook, or of the notebook's own (`subnotebook` empty), that
+ * an import brings under the name and in the folder it had. The subnotebook may
  * still be to come: call sendPictures once it is written.
  */
 export async function keepFile(
 	ws: string,
-	f: { name: string; mime: string; bytes: Blob; project: string; folder: string | null }
+	f: { name: string; mime: string; bytes: Blob; subnotebook: string; folder: string | null }
 ): Promise<{ file: string; src: string }> {
 	const kind = kindOfPicture(new Uint8Array(await f.bytes.slice(0, 16).arrayBuffer()));
 	const mime = kind ?? f.mime;
@@ -105,7 +105,7 @@ export async function keepFile(
 		id: uuid(),
 		ws,
 		file: uuid(),
-		project: f.project,
+		subnotebook: f.subnotebook,
 		...(f.folder ? { folder: f.folder } : {}),
 		name: f.name,
 		mime,
@@ -158,23 +158,23 @@ async function trashFile(ws: string, version: string, at: string) {
 		await engine.mutate(ws, 'file', id, { deleted_at: at }, { undoable: false });
 }
 
-/** Brings back a project's files that went to the trash at one time with their text. */
-export async function restoreFiles(ws: string, projectId: string, at: string): Promise<void> {
+/** Brings back a subnotebook's files that went to the trash at one time with their text. */
+export async function restoreFiles(ws: string, subnotebookId: string, at: string): Promise<void> {
 	// The server writes the same time its own way.
 	const then = Date.parse(at);
 	const same = (time: unknown) => typeof time === 'string' && Date.parse(time) === then;
 	const waiting = await local.pictures
 		.where('ws')
 		.equals(ws)
-		.filter((p) => p.project === projectId && same(p.trash))
+		.filter((p) => p.subnotebook === subnotebookId && same(p.trash))
 		.modify({ trash: undefined });
 	for (const { entity, id, values } of [...(engine.replica(ws)?.rows.values() ?? [])])
-		if (entity === 'file' && values.project_id === projectId && same(values.deleted_at))
+		if (entity === 'file' && values.subnotebook_id === subnotebookId && same(values.deleted_at))
 			await engine.mutate(ws, 'file', id, { deleted_at: null });
 	if (waiting) void sendPictures();
 }
 
-/** A file of the library's by its address, waiting or not. Null when it cannot be had now, or is not ours. */
+/** A file of the notebook's by its address, waiting or not. Null when it cannot be had now, or is not ours. */
 export async function readFile(src: string): Promise<Blob | null> {
 	const at = versionOf(src);
 	if (!at) return null;
@@ -248,18 +248,18 @@ export async function sendPictures(): Promise<void> {
 /** Whether what a picture belongs to is in the trash, and may come back, or is not written yet. */
 async function waits(p: Picture): Promise<boolean> {
 	const replica = engine.replica(p.ws);
-	if (!p.page) {
-		const project = p.project ? replica?.anyProject(p.project) : null;
+	if (!p.note) {
+		const subnotebook = p.subnotebook ? replica?.anySubnotebook(p.subnotebook) : null;
 		const folder = p.folder ? replica?.folder(p.folder) : null;
-		if (project?.deletedAt || folder?.deletedAt) return true;
-		if (!p.since || (project !== undefined && folder !== undefined)) return false;
-		// Its import has still to write the project or the folder, or never did.
+		if (subnotebook?.deletedAt || folder?.deletedAt) return true;
+		if (!p.since || (subnotebook !== undefined && folder !== undefined)) return false;
+		// Its import has still to write the subnotebook or the folder, or never did.
 		if (engine.hasCopy(p.ws) && Date.now() - p.since > ABANDONED) await local.pictures.delete(p.id);
 		return true;
 	}
-	const page = replica?.page(p.page);
-	if (page) return !!page.deletedAt;
-	// Its import has still to write the page, or never did.
+	const note = replica?.note(p.note);
+	if (note) return !!note.deletedAt;
+	// Its import has still to write the note, or never did.
 	const late = !p.since || Date.now() - p.since > ABANDONED;
 	if (late && engine.hasCopy(p.ws)) await local.pictures.delete(p.id);
 	return true;
@@ -279,23 +279,23 @@ async function send(p: Picture): Promise<'sent' | 'later' | { refused: string }>
 	if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'later';
 	// Signed out, or as someone else, since: not theirs to send.
 	if (!engine.running) return 'later';
-	// Its project or page may be as new as it is, and the server must have that first.
+	// Its subnotebook or note may be as new as it is, and the server must have that first.
 	await engine.flush();
 	const unsent = await local.outbox
 		.where('ws')
 		.equals(p.ws)
 		.filter(({ op }) =>
-			p.page
-				? op.entity === 'page' && op.id === p.page
-				: (op.entity === 'project' && op.id === p.project) ||
+			p.note
+				? op.entity === 'note' && op.id === p.note
+				: (op.entity === 'subnotebook' && op.id === p.subnotebook) ||
 					(op.entity === 'folder' && op.id === p.folder)
 		)
 		.count();
 	if (unsent) return 'later';
 	const body = new FormData();
-	if (p.page) body.append('attachment_id', p.id);
+	if (p.note) body.append('attachment_id', p.id);
 	else {
-		if (p.project) body.append('project_id', p.project);
+		if (p.subnotebook) body.append('subnotebook_id', p.subnotebook);
 		if (p.folder) body.append('folder_id', p.folder);
 		body.append('file_id', p.file);
 		body.append('version_id', p.id);
@@ -304,20 +304,20 @@ async function send(p: Picture): Promise<'sent' | 'later' | { refused: string }>
 	body.append('file', file, p.name);
 	let res: Response;
 	try {
-		const to = p.page ? `pages/${p.page}/attachments` : 'file-uploads';
-		res = await fetch(`/api/v1/libraries/${p.ws}/${to}`, { method: 'POST', body });
+		const to = p.note ? `notes/${p.note}/attachments` : 'file-uploads';
+		res = await fetch(`/api/v1/notebooks/${p.ws}/${to}`, { method: 'POST', body });
 	} catch {
 		return 'later';
 	}
 	const answer = (await res.json().catch(() => ({}))) as {
 		message?: string;
-		/** A page's file is answered as its row, another with its version. */
+		/** A note's file is answered as its row, another with its version. */
 		id?: string;
 		version?: { id?: string };
 	};
-	const took = p.page ? answer.id : answer.version?.id;
-	const there = () => engine.replica(p.ws)?.get(p.page ? 'page_attachment' : 'file_version', p.id);
-	// Sent before and moved to another project since, it is in use, by itself.
+	const took = p.note ? answer.id : answer.version?.id;
+	const there = () => engine.replica(p.ws)?.get(p.note ? 'note_attachment' : 'file_version', p.id);
+	// Sent before and moved to another subnotebook since, it is in use, by itself.
 	if (res.status === 409) await engine.pull(p.ws);
 	if ((res.ok && took === p.id) || (res.status === 409 && there())) {
 		await keepInCache(p);
@@ -326,8 +326,8 @@ async function send(p: Picture): Promise<'sent' | 'later' | { refused: string }>
 		if (!there()) return 'later';
 		const now = await take(p.id);
 		// Undone while it was on its way, or taken back altogether.
-		// A page's own goes with its page.
-		if (!p.page && (!now || now.trash))
+		// A note's own goes with its note.
+		if (!p.note && (!now || now.trash))
 			await trashFile(p.ws, p.id, now?.trash ?? new Date().toISOString());
 		return 'sent';
 	}

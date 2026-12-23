@@ -8,16 +8,16 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// A locked page refuses every change through REST with the same words, and
+// A locked note refuses every change through REST with the same words, and
 // takes it once unlocked.
-func TestALockedPageRefusesTheAPI(t *testing.T) {
+func TestALockedNoteRefusesTheAPI(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newTokenWorld(t, d)
-		page := "/libraries/" + w.ws + "/pages/" + w.owner.note(w.ws, "", "Plan")
+		note := "/notebooks/" + w.ws + "/notes/" + w.owner.note(w.ws, "", "Plan")
 		owner := w.owner.userID()
 		patch := func(body string) (int, map[string]any) {
 			t.Helper()
-			return tokenCall(t, w.s, w.writer, "PATCH", page, body, nil)
+			return tokenCall(t, w.s, w.writer, "PATCH", note, body, nil)
 		}
 
 		// Locking through REST names oneself; when is filled in.
@@ -39,7 +39,7 @@ func TestALockedPageRefusesTheAPI(t *testing.T) {
 		refused("a rename", code, out)
 		code, out = patch(`{"body":"More."}`)
 		refused("new text", code, out)
-		code, out = tokenCall(t, w.s, w.writer, "DELETE", page, "", nil)
+		code, out = tokenCall(t, w.s, w.writer, "DELETE", note, "", nil)
 		refused("a delete", code, out)
 
 		// Unlocked, it takes the change.

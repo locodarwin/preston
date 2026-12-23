@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Choosing files from Files for a page, which links to them and
+	// Choosing files from Files for a note, which links to them and
 	// shows each one's newest version: the latest first, or by name.
 	import { matches, pathTo } from '../../files';
 	import { engine } from '../../sync/engine.svelte';
@@ -11,18 +11,18 @@
 
 	interface Props {
 		ws: string;
-		pageId: string;
+		noteId: string;
 		onclose: () => void;
 	}
 
-	let { ws, pageId, onclose }: Props = $props();
+	let { ws, noteId, onclose }: Props = $props();
 	const replica = $derived(engine.replica(ws));
 	let words = $state('');
 	let input = $state<HTMLInputElement>();
 	$effect(() => input?.focus());
 	let chosen = $state<string[]>([]);
 
-	const there = $derived(new Set((replica?.linkedFiles(pageId) ?? []).map((f) => f.id)));
+	const there = $derived(new Set((replica?.linkedFiles(noteId) ?? []).map((f) => f.id)));
 	const files = $derived.by(() => {
 		const r = replica;
 		if (!r) return [];
@@ -32,8 +32,10 @@
 			: all.sort((a, b) => ((a.current?.at ?? '') < (b.current?.at ?? '') ? 1 : -1));
 		return found.slice(0, 40);
 	});
-	const where = (projectId: string | null, folderId: string | null) => {
-		const top = projectId ? (replica?.project(projectId)?.name ?? 'Subnotebook') : 'Notebook Files';
+	const where = (subnotebookId: string | null, folderId: string | null) => {
+		const top = subnotebookId
+			? (replica?.subnotebook(subnotebookId)?.name ?? 'Subnotebook')
+			: 'Notebook Files';
 		const up = replica ? pathTo(folderId, (id) => replica.folder(id)).map((f) => f.name) : [];
 		return [top, ...up].join(' › ');
 	};
@@ -43,7 +45,7 @@
 		if (!picked.length) return;
 		const { done, undo } = engine.track(() =>
 			engine.group(async () => {
-				for (const f of picked) await linkFile(ws, pageId, f.id);
+				for (const f of picked) await linkFile(ws, noteId, f.id);
 			})
 		);
 		await done;
@@ -73,7 +75,7 @@
 					<input type="checkbox" value={f.id} bind:group={chosen} />
 					<FileBadge name={f.name} mime={f.current?.mime} />
 					<span class="name">{f.name}</span>
-					<span class="where">{where(f.projectId, f.folderId)}</span>
+					<span class="where">{where(f.subnotebookId, f.folderId)}</span>
 				</label>
 			{/each}
 		</fieldset>

@@ -95,7 +95,7 @@ export const isTemplate = (id: string) => /^__?template$/.test(lastOf(id));
 export const withoutBlanks = (source: string) =>
 	source
 		.replace(
-			/@(?:!{0,2}(?:PAGE|FILE)!{0,2}|ID|NS|CURNS|!CURNS|!!CURNS|!CURNS!|USER|NAME|MAIL|DATE)@/g,
+			/@(?:!{0,2}(?:NOTE|FILE)!{0,2}|ID|NS|CURNS|!CURNS|!!CURNS|!CURNS!|USER|NAME|MAIL|DATE)@/g,
 			''
 		)
 		.replace(/^[ \t]*={2,}[ \t]*={2,}[ \t]*$/gm, '');

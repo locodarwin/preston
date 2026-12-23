@@ -79,7 +79,7 @@ export function tidy(nodes: JSONContent[]): JSONContent[] {
 	return out;
 }
 
-/** Inline nodes as a line of a page: no spaces or breaks at its ends. */
+/** Inline nodes as a line of a note: no spaces or breaks at its ends. */
 export function trimInline(nodes: JSONContent[]): JSONContent[] {
 	const out = tidy(nodes);
 	const drop = (n: JSONContent | undefined) => n?.type === 'hardBreak';

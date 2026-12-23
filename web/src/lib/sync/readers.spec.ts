@@ -15,8 +15,8 @@ import {
 	crossedRows,
 	cutShort,
 	history,
-	OpenPage,
-	pageRows,
+	OpenNote,
+	noteRows,
 	SAID,
 	SAYS
 } from './testRows';
@@ -25,7 +25,7 @@ import { lostSince, recordOf, wordsUnheard } from './written';
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}));
 afterEach(() => vi.restoreAllMocks());
 
-const open = (rows: DocRow[]) => new OpenPage(rows, [ADA, BEN]);
+const open = (rows: DocRow[]) => new OpenNote(rows, [ADA, BEN]);
 const shown = (doc: Y.Doc) => doc.getXmlFragment(FRAGMENT).toString();
 const line = (words: string) => `<paragraph>${words}</paragraph>`;
 const textIn = (doc: Y.Doc) =>
@@ -50,7 +50,7 @@ function change(id: string, change: (doc: Y.Doc) => void): DocRow {
 const without = () => change('gone', (doc) => doc.getXmlFragment(FRAGMENT).delete(0, 1));
 
 describe('what reads the rows of a document', () => {
-	it('counts as had what the editor shows, for words in a page that went to the trash', () => {
+	it('counts as had what the editor shows, for words in a note that went to the trash', () => {
 		for (let seed = 1; seed <= 400; seed++) {
 			const { rows, ours, about } = history(seed);
 			const mine = merged(rows.filter((r) => ours.has(r.id)));
@@ -110,7 +110,7 @@ describe('words that were left out of sight', () => {
 
 	it('are ordinary text in their place, and nobody’s typing', () => {
 		// Opened, where they had been hidden.
-		const opened = new OpenPage(rows);
+		const opened = new OpenNote(rows);
 		// And come while it is open.
 		const late = open(rows.slice(0, 2));
 		for (const r of rows.slice(2)) expect(late.receive([r])).toEqual([]);
@@ -132,25 +132,25 @@ describe('words that were left out of sight', () => {
 
 	it('are no typing when the document they were hidden in shows them', () => {
 		const saved = vi.fn(async () => {});
-		const page = new LiveDoc('w', 'p', saved);
-		// As an open page had them before: hidden, and every row counted as in it.
+		const note = new LiveDoc('w', 'p', saved);
+		// As an open note had them before: hidden, and every row counted as in it.
 		let origin: unknown;
-		page.ydoc.once('beforeTransaction', (tr: Y.Transaction) => void (origin = tr.origin));
-		page.sync(pageRows(rows.slice(0, 1)));
-		page.ydoc.transact(() => {
-			for (const r of rows.slice(1)) Y.applyUpdate(page.ydoc, fromBase64(r.data), origin);
+		note.ydoc.once('beforeTransaction', (tr: Y.Transaction) => void (origin = tr.origin));
+		note.sync(noteRows(rows.slice(0, 1)));
+		note.ydoc.transact(() => {
+			for (const r of rows.slice(1)) Y.applyUpdate(note.ydoc, fromBase64(r.data), origin);
 		}, origin);
-		for (const r of rows) page.applied.add(r.id);
-		expect(shown(page.ydoc)).toBe(line(SAID));
-		const undo = undoOf(page.fragment, { captureTimeout: 0 });
+		for (const r of rows) note.applied.add(r.id);
+		expect(shown(note.ydoc)).toBe(line(SAID));
+		const undo = undoOf(note.fragment, { captureTimeout: 0 });
 		const lost = vi.fn();
-		page.onlost = lost;
+		note.onlost = lost;
 		const more = change('m', (d) => textIn(d).insert(SAYS.length, ' Nobody saw it.'));
-		page.sync(pageRows([...rows, more]));
-		expect(shown(page.ydoc)).toBe(line(`${SAYS} Nobody saw it.`));
+		note.sync(noteRows([...rows, more]));
+		expect(shown(note.ydoc)).toBe(line(`${SAYS} Nobody saw it.`));
 		expect(undo.undoStack).toEqual([]);
 		expect(lost).not.toHaveBeenCalled();
-		void page.close();
+		void note.close();
 		expect(saved).not.toHaveBeenCalled();
 	});
 

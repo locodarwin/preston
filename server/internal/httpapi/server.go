@@ -143,10 +143,10 @@ func New(d Deps) (http.Handler, error) {
 		// By default twenty at once, then two an hour.
 		inviteLimit: ratelimit.NewPerHour(invites, max(20, 10*invites)),
 		// As Files: a folder of notes brought in sends every
-		// picture in them. The library's own limit holds behind this.
+		// picture in them. The notebook's own limit holds behind this.
 		uploadLimit: ratelimit.NewPerHour(1000, 300),
 		// Files take whole folders at once: three hundred, then a thousand
-		// an hour, with each library's limit and the disk's room behind it.
+		// an hour, with each notebook's limit and the disk's room behind it.
 		fileUploadLimit: ratelimit.NewPerHour(1000, 300),
 		// Images fetched by their link: ten at once, then sixty an hour.
 		linkImages:     linkimage.New(d.ImageLinkAllow),

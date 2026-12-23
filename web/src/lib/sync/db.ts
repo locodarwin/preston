@@ -1,10 +1,10 @@
-// This device's copy of every library, its unsent edits and how far it
+// This device's copy of every notebook, its unsent edits and how far it
 // has pulled, in IndexedDB. Signing out deletes it all, and the edits
 // journal.ts keeps on their way in.
 import Dexie, { type Table } from 'dexie';
 import { clear as clearJournal } from './journal';
 import type { Op, Row } from './replica.svelte';
-import type { ProjectRole } from '../roles';
+import type { SubnotebookRole } from '../roles';
 
 export interface StoredRow extends Row {
 	ws: string;
@@ -19,29 +19,29 @@ export interface Pending {
 	schema?: number;
 }
 
-/** A page's document as it was last seen here, for each one typed in on this device. */
+/** A note's document as it was last seen here, for each one typed in on this device. */
 export interface Written {
 	ws: string;
-	page: string;
+	note: string;
 	state: Uint8Array;
 	rows: string[];
 	clients: number[];
 	at: number;
 }
 
-/** A file an import brought that is not uploaded yet: one of Files, or a page's own. */
+/** A file an import brought that is not uploaded yet: one of Files, or a note's own. */
 export interface Picture {
 	id: string;
 	ws: string;
 	file: string;
-	/** The project it is a file of; empty for one that is a page's own. */
-	project: string;
+	/** The subnotebook it is a file of; empty for one that is a note's own. */
+	subnotebook: string;
 	/** The folder in Files it goes in; at the top when not given. */
 	folder?: string;
 	/** When it was kept, for one kept before what it belongs to was written. */
 	since?: number;
-	/** The page it is a file of: its ID is then the attachment's. */
-	page?: string;
+	/** The note it is a file of: its ID is then the attachment's. */
+	note?: string;
 	name: string;
 	mime: string;
 	/** A Blob, which stays on disk, or its bytes where the browser stores no Blob (WebKit's private windows). */
@@ -53,12 +53,12 @@ export interface Picture {
 class LocalDB extends Dexie {
 	rows!: Table<StoredRow, [string, string, string]>;
 	/**
-	 * How far each library's copy has come, the sync epoch it came with, and the
-	 * roles this person was given in its projects. One saved without an epoch
+	 * How far each notebook's copy has come, the sync epoch it came with, and the
+	 * roles this person was given in its subnotebooks. One saved without an epoch
 	 * is made again.
 	 */
 	meta!: Table<
-		{ ws: string; seq: number; epoch?: string; projects?: Record<string, ProjectRole> },
+		{ ws: string; seq: number; epoch?: string; subnotebooks?: Record<string, SubnotebookRole> },
 		string
 	>;
 	outbox!: Table<Pending, number>;
@@ -71,7 +71,7 @@ class LocalDB extends Dexie {
 			rows: '[ws+entity+id], ws',
 			meta: 'ws',
 			outbox: '++n, ws',
-			written: '[ws+page], ws',
+			written: '[ws+note], ws',
 			pictures: 'id, ws'
 		});
 	}

@@ -13,23 +13,23 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// filled is a library with two projects, one shared with the guest, each
-// with a page in it.
+// filled is a notebook with two subnotebooks, one shared with the guest, each
+// with a note in it.
 type filled struct {
 	*world
 	shared, private string
-	page            string // a page of the shared project
+	note            string // a note of the shared subnotebook
 }
 
 func fill(t *testing.T, d *db.DB) *filled {
 	t.Helper()
 	w := newWorld(t, d)
-	f := &filled{world: w, shared: w.project("Shared"), private: w.project("Private")}
-	f.page = topPage(f.shared)
+	f := &filled{world: w, shared: w.subnotebook("Shared"), private: w.subnotebook("Private")}
+	f.note = topNote(f.shared)
 	h := hlcAt(time.Now().Add(-time.Minute), "a")
 	for _, res := range w.push("owner",
-		op("page", f.page, h, newPage(f.shared, nil, "")),
-		op("page", topPage(f.private), h, newPage(f.private, nil, "")),
+		op("note", f.note, h, newNote(f.shared, nil, "")),
+		op("note", topNote(f.private), h, newNote(f.private, nil, "")),
 	) {
 		wantStatus(t, res, "applied")
 	}
@@ -37,11 +37,11 @@ func fill(t *testing.T, d *db.DB) *filled {
 	return f
 }
 
-// newLibrary makes an empty library with nobody in it.
-func newLibrary(t *testing.T, st *store.Store) string {
+// newNotebook makes an empty notebook with nobody in it.
+func newNotebook(t *testing.T, st *store.Store) string {
 	t.Helper()
 	id := uuid.NewString()
-	must(t, st.CreateLibrary(context.Background(), sqlitedb.CreateLibraryParams{ID: id, Name: "Other", Slug: "other-" + id[:8], Now: store.Now()}))
+	must(t, st.CreateNotebook(context.Background(), sqlitedb.CreateNotebookParams{ID: id, Name: "Other", Slug: "other-" + id[:8], Now: store.Now()}))
 	return id
 }
 

@@ -65,7 +65,7 @@ func isAbandoned(e fs.DirEntry) bool {
 
 // named are the columns that name files, in any version of the database.
 var named = []struct{ table, column string }{
-	{"page_attachments", "storage_key"}, {"file_versions", "storage_key"}, {"users", "avatar"},
+	{"note_attachments", "storage_key"}, {"file_versions", "storage_key"}, {"users", "avatar"},
 }
 
 // addKeys adds the files a backup names to keys. The backup is only read,

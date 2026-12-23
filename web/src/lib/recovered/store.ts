@@ -1,12 +1,12 @@
 // Recovered text: what someone wrote on this device that the server refused,
-// or that lost its place when two devices' edits met. The page is the same
+// or that lost its place when two devices' edits met. The note is the same
 // everywhere, without it, but the words are kept here until the person
 // deletes them. They have a database of their
 // own, which signing out and in leaves alone, and each is shown only to
 // whoever wrote it.
 import Dexie, { type Table } from 'dexie';
 
-export type RecoveredKind = 'project' | 'page' | 'comment' | 'drawing' | 'template' | 'word';
+export type RecoveredKind = 'subnotebook' | 'note' | 'comment' | 'drawing' | 'template' | 'word';
 
 /** Some text, and what it was: "Title", "Description", "Text". */
 export interface Part {
@@ -19,7 +19,7 @@ export interface Recovered {
 	/** Whose it is. */
 	user: string;
 	ws: string;
-	/** What it was written in: `page:<id>`. */
+	/** What it was written in: `note:<id>`. */
 	key: string;
 	kind: RecoveredKind;
 	/** What that was called, and where it was: "Paint colors", in "House". */

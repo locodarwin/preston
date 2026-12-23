@@ -2,17 +2,17 @@
 // reader for it only then: the Markdown one brings the editor's code along.
 //
 //   const picked = await openPicked(files);
-//   const { pages } = await readPages(picked, { signal, onProgress });
+//   const { notes } = await readNotes(picked, { signal, onProgress });
 //
 // Everything here runs without a page, so it can run in a worker, and what it
 // returns can be posted from one. run.ts does that: a page calls it instead.
 import { bytesOf, given, isZip, openZip, type SourceFile } from './archive';
 import { ImportError } from './common';
-import type { DetailedPages } from './details';
+import type { DetailedNotes } from './details';
 import type { DokuWikiOptions } from './dokuwiki';
 
 export { ImportError, type ImportOptions } from './common';
-export type { DetailedPage, DetailedPages, ImportedTemplate, PageDetails } from './details';
+export type { DetailedNote, DetailedNotes, ImportedTemplate, NoteDetails } from './details';
 export type { DokuWikiMedia, DokuWikiOptions, DokuWikiPage, DokuWikiSource } from './dokuwiki';
 
 export type ImportKind = 'dokuwiki' | 'markdown';
@@ -52,14 +52,14 @@ export async function openPicked(
 	return { kind: wiki ? 'dokuwiki' : 'markdown', files: list };
 }
 
-/** A wiki, or Markdown and text files, as pages. */
-export async function readPages(
+/** A wiki, or Markdown and text files, as notes. */
+export async function readNotes(
 	picked: Picked,
 	options: DokuWikiOptions = {}
-): Promise<DetailedPages> {
+): Promise<DetailedNotes> {
 	if (picked.kind === 'markdown') {
-		const { importMarkdownPages } = await import('./markdown');
-		return importMarkdownPages(picked.files, options);
+		const { importMarkdownNotes } = await import('./markdown');
+		return importMarkdownNotes(picked.files, options);
 	}
 	const { importDokuWiki, readDokuWikiFiles } = await import('./dokuwiki');
 	const { onProgress } = options;

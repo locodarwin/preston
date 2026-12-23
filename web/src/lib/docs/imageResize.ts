@@ -1,6 +1,6 @@
 // An image's size as it is dragged or stepped: a whole percent of the column
 // it sits in, from IMAGE_MIN to 100, pulled to a quick size when close to
-// one. Pure, so the arithmetic can be tested without a page.
+// one. Pure, so the arithmetic can be tested without a note.
 import { IMAGE_MIN, IMAGE_SIZES } from './formatting';
 
 /** How close, in points, a dragged size comes to a quick size before it takes it. */

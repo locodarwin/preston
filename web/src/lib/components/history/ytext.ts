@@ -1,4 +1,4 @@
-// From a page's live document to the editor's nodes, and what differs between two
+// From a note's live document to the editor's nodes, and what differs between two
 // lists. The other way is write.ts. Reading never changes the document: a node
 // that two people's edits have left in a shape the editor cannot hold is read as
 // the text it has, where the editor's own binding deletes it.

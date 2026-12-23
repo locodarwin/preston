@@ -1,5 +1,5 @@
 // Leaving a device: stop syncing, delete this device's
-// copy of every library and what Cache Storage holds besides the app,
+// copy of every notebook and what Cache Storage holds besides the app,
 // end the session. Also run when the server says the session is already
 // gone.
 import { APP_CACHE } from './appCache';
@@ -10,7 +10,7 @@ import { unfinished } from './sync/journal';
 import { saveTyping } from './sync/openTexts';
 import { toasts } from './toasts.svelte';
 import { notifications } from './notifications.svelte';
-import { session, LIBRARY_KEY } from './session.svelte';
+import { session, NOTEBOOK_KEY } from './session.svelte';
 import { deviceOwner, outlived, setOwner } from './owner';
 import { forgetRegistered } from './forgetting';
 
@@ -30,7 +30,7 @@ export async function forgetDevice() {
 
 /**
  * Everything else Preston keeps in this browser for the person: preferences,
- * their themes, the library's theme, what is folded and how the library is
+ * their themes, the notebook's theme, what is folded and how the notebook is
  * laid out. Signing out takes it too, so the next person to
  * sign in here finds none of it.
  */
@@ -48,7 +48,7 @@ function forgetKept() {
  * Before the app starts for this person: a copy someone else left here
  * (signed out without this device knowing, or another tab signed in as
  * someone else) goes first, as at a sign-out, unsent edits and all, so
- * nobody starts on another's libraries or sends their edits. True if it
+ * nobody starts on another's notebooks or sends their edits. True if it
  * went: the page loads again, from nothing.
  */
 export async function claimDevice(user: string): Promise<boolean> {
@@ -175,10 +175,10 @@ export async function leftUnsent(): Promise<Pending[]> {
 }
 
 async function endedFor(user: string | undefined, unsent: () => Promise<Pending[]>) {
-	// The person is likely back soon, to the library they were in.
-	let library: string | null = null;
+	// The person is likely back soon, to the notebook they were in.
+	let notebook: string | null = null;
 	try {
-		library = localStorage.getItem(LIBRARY_KEY);
+		notebook = localStorage.getItem(NOTEBOOK_KEY);
 	} catch {
 		// Without storage there is none to keep.
 	}
@@ -189,7 +189,7 @@ async function endedFor(user: string | undefined, unsent: () => Promise<Pending[
 	const edits = user ? [...heldFor(user), ...(await unsent())] : [];
 	await forgetDevice();
 	try {
-		if (library) localStorage.setItem(LIBRARY_KEY, library);
+		if (notebook) localStorage.setItem(NOTEBOOK_KEY, notebook);
 	} catch {
 		// As above.
 	}
@@ -210,8 +210,8 @@ async function endedFor(user: string | undefined, unsent: () => Promise<Pending[
 }
 
 /** Back in: what waited for this person goes with the engine's start. */
-export async function releaseHeld(user: string, libraries: string[]) {
-	const n = await release(user, libraries);
+export async function releaseHeld(user: string, notebooks: string[]) {
+	const n = await release(user, notebooks);
 	if (endedNotice !== undefined) toasts.dismiss(endedNotice);
 	endedNotice = undefined;
 	if (n) toasts.show(`Sending ${changes(n)} from before you were signed out.`);

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Clearing what the desktop app's window keeps for this server: its copy of the
-	// libraries, the files kept offline, edits not sent yet and the rest of Preston's
+	// notebooks, the files kept offline, edits not sent yet and the rest of Preston's
 	// storage. The app sends its window here when the person signs out of a place, or
 	// removes it, on its Places screen, since only this server's own pages can reach
 	// that storage. Offline, the service worker serves this page from the app it keeps.

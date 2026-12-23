@@ -7,11 +7,11 @@ import { axe } from './axe';
 import {
 	apiCall,
 	freshSignIn,
-	makeProject,
+	makeSubnotebook,
 	newMember,
 	newOwner,
 	newPerson,
-	openPage,
+	openNote,
 	pageAt,
 	showDetails,
 	SIGNED_OUT,
@@ -30,47 +30,47 @@ async function refuseAll(page: Page, message?: string) {
 	});
 }
 
-test('a refused synopsis and a refused project are kept, to save and delete', async ({
+test('a refused synopsis and a refused subnotebook are kept, to save and delete', async ({
 	browser,
 	isMobile
 }) => {
 	test.skip(!!isMobile, 'the phone has its own test');
-	const { page, context, library, email } = await newPerson(
+	const { page, context, notebook, email } = await newPerson(
 		() => browser.newContext(SIGNED_OUT),
 		'Reva'
 	);
 	await showDetails(context);
-	const { id, sections } = await makeProject(page, library.id, { name: 'Low Water' }, [
+	const { id, sections } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' }, [
 		{ title: 'The harbor' }
 	]);
-	await page.goto(`/projects/${id}?section=${sections[0]}`);
+	await page.goto(`/subnotebooks/${id}?section=${sections[0]}`);
 	await expect(page.getByLabel('Title', { exact: true })).toHaveValue('The harbor');
 	const link = page.getByRole('link', { name: /^Recovered text \(\d+\)$/ });
 	await expect(link).toHaveCount(0);
 
-	await refuseAll(page, 'This project takes no more changes.');
+	await refuseAll(page, 'This subnotebook takes no more changes.');
 	await page.getByLabel('Synopsis').fill('Ines looks for her brother.');
 	await page.getByLabel('Synopsis').blur();
 	const toast = page.getByRole('alert').filter({ hasText: 'kept in Recovered text' });
-	await expect(toast).toContainText('This project takes no more changes.');
+	await expect(toast).toContainText('This subnotebook takes no more changes.');
 	await expect(link).toHaveAccessibleName('Recovered text (1)');
 	await page.getByRole('button', { name: 'Show', exact: true }).click();
 	await expect(page).toHaveURL(/\/recovered$/);
 	const item = page.getByRole('article', { name: 'The harbor' });
 	await expect(item).toContainText('Low Water');
-	await expect(item).toContainText('This project takes no more changes.');
+	await expect(item).toContainText('This subnotebook takes no more changes.');
 	await expect(item.getByRole('group')).toHaveText('Ines looks for her brother.');
 	await axe(page);
 
-	// A new project, refused with no reason.
+	// A new subnotebook, refused with no reason.
 	await page.unroute('**/sync/push');
 	await refuseAll(page);
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Notebook' })).toBeVisible();
 	await page.keyboard.press('n');
-	const dialog = page.getByRole('dialog', { name: 'New writing project' });
+	const dialog = page.getByRole('dialog', { name: 'New writing subnotebook' });
 	await dialog.getByLabel('Title', { exact: true }).fill('Windfall');
-	await dialog.getByRole('button', { name: 'Create project' }).click();
+	await dialog.getByRole('button', { name: 'Create subnotebook' }).click();
 	await expect(link).toHaveAccessibleName('Recovered text (2)');
 	await link.click();
 	await expect(page.getByRole('article', { name: 'Windfall' })).toContainText(
@@ -110,11 +110,11 @@ test('a refused synopsis and a refused project are kept, to save and delete', as
 
 test('a phone has the link in its top bar', async ({ browser, isMobile }) => {
 	test.skip(!isMobile, 'a phone');
-	const { page, context, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Rhea');
-	const { id, sections } = await makeProject(page, library.id, { name: 'Low Water' }, [
+	const { page, context, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Rhea');
+	const { id, sections } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' }, [
 		{ title: 'The harbor' }
 	]);
-	await page.goto(`/projects/${id}?section=${sections[0]}`);
+	await page.goto(`/subnotebooks/${id}?section=${sections[0]}`);
 	await page.getByRole('button', { name: 'Details', exact: true }).tap();
 	await refuseAll(page, 'No.');
 	await page.getByLabel('Synopsis').fill('Ines looks for her brother.');
@@ -134,10 +134,10 @@ test('a page put in the trash long after everyone had its words says nothing is 
 	test.skip(!!isMobile, 'the same pages on a phone');
 	const { page: owner } = await newOwner(browser, 'Owen');
 	const ada = await newMember(owner, () => browser.newContext(SIGNED_OUT), 'Ada');
-	const { page, library } = ada;
-	const { id } = await makeProject(page, library.id, { name: 'Low Water' });
-	const at = await openPage(page, library.id, { project_id: id, title: 'The harbor' });
-	await page.getByRole('textbox', { name: 'Page', exact: true }).click();
+	const { page, notebook } = ada;
+	const { id } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' });
+	const at = await openNote(page, notebook.id, { subnotebook_id: id, title: 'The harbor' });
+	await page.getByRole('textbox', { name: 'Note', exact: true }).click();
 	await page.keyboard.type('Everyone has read this.');
 	// Straight on to somewhere with no pages, in the app.
 	const go = (href: string) =>
@@ -149,14 +149,14 @@ test('a page put in the trash long after everyone had its words says nothing is 
 			a.remove();
 		}, href);
 	await go('/');
-	await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Notebook' })).toBeVisible();
 	await synced(page);
 	await page.waitForTimeout(6000);
 	const gone = { deleted_at: new Date().toISOString() };
-	const done = await apiCall(owner, 'PATCH', `/libraries/${library.id}/pages/${at}`, gone);
+	const done = await apiCall(owner, 'PATCH', `/notebooks/${notebook.id}/pages/${at}`, gone);
 	expect(done.status).toBeLessThan(300);
 	await page.waitForTimeout(1000);
-	await go(`/projects/${id}?ws=${library.id}&tab=bible`);
+	await go(`/subnotebooks/${id}?ws=${notebook.id}&tab=bible`);
 	await expect(page.getByRole('navigation', { name: / pages$/ })).toBeVisible();
 	await page.waitForTimeout(1500);
 	await expect(page.getByRole('link', { name: /^Recovered text/ })).toHaveCount(0);
@@ -168,22 +168,22 @@ test('words moved into a line of a page that is deleted meanwhile are in Recover
 	isMobile
 }) => {
 	test.skip(!!isMobile, 'the same pages on a phone');
-	const { page, context, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
-	const { id } = await makeProject(page, library.id, { name: 'Low Water' });
-	const at = await openPage(page, library.id, { project_id: id, title: 'The harbor' });
+	const { page, context, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
+	const { id } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' });
+	const at = await openNote(page, notebook.id, { subnotebook_id: id, title: 'The harbor' });
 	const other = await browser.newContext({
 		storageState: await context.storageState(),
 		baseURL: test.info().project.use.baseURL
 	});
 	const laptop = await other.newPage();
-	const text = (p: Page) => p.getByRole('textbox', { name: 'Page', exact: true });
+	const text = (p: Page) => p.getByRole('textbox', { name: 'Note', exact: true });
 	const says = (p: Page, want: string[]) =>
 		expect(text(p).locator('p')).toHaveText(want, { timeout: 15_000 });
 	await text(page).click();
 	await page.keyboard.type('Low tide.');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('Two piers.');
-	await laptop.goto(pageAt(library.id, at));
+	await laptop.goto(pageAt(notebook.id, at));
 	await says(laptop, ['Low tide.', 'Two piers.']);
 
 	// On the laptop, offline: the last words of the second line are cut and put at the end of the first.

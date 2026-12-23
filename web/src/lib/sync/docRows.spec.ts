@@ -14,7 +14,7 @@ import { fromBase64, merged, putIn, toBase64, tryWaiting, type DocRow } from './
 import { FROM_ROWS } from './docs';
 import { FRAGMENT } from './liveBody';
 import { receive, wordsAdded } from './lost';
-import { ADA, BEN, crossedRows, edit, history, OpenPage, SAID, SAYS } from './testRows';
+import { ADA, BEN, crossedRows, edit, history, OpenNote, SAID, SAYS } from './testRows';
 import { lostSince, recordOf, wordsUnheard } from './written';
 
 const HERE = 7777;
@@ -23,8 +23,8 @@ const HERE = 7777;
  * How rows went in before: one after another. With `again`, what waits is tried
  * again each time, which Yjs doesn't always do (tryWaiting).
  */
-function oneByOne(rows: DocRow[], again: boolean): OpenPage {
-	const doc = new OpenPage([]);
+function oneByOne(rows: DocRow[], again: boolean): OpenNote {
+	const doc = new OpenNote([]);
 	const { ydoc, applied } = doc;
 	ydoc.transact(() => {
 		for (const r of rows) {
@@ -136,15 +136,15 @@ function check(seed: number): boolean {
 /** Opens a history both ways and goes on in both alike. */
 function compare(seed: number, again = false) {
 	const { rows, first, ours, client } = history(seed);
-	let before: OpenPage;
+	let before: OpenNote;
 	try {
 		before = oneByOne(first, again);
 	} catch {
 		// So damaged that it could not be opened at all.
 		return;
 	}
-	const now = new OpenPage(first);
-	const same = (what: string, f: (d: OpenPage) => unknown) =>
+	const now = new OpenNote(first);
+	const same = (what: string, f: (d: OpenNote) => unknown) =>
 		expect(f(now), what).toEqual(f(before));
 	const whole = () => {
 		if (!again && fallsShort(before.ydoc)) throw new Short();
@@ -165,7 +165,7 @@ function compare(seed: number, again = false) {
 			captureTimeout: 0
 		});
 	});
-	const both = (what: string, f: (d: OpenPage, um: Y.UndoManager) => unknown) => {
+	const both = (what: string, f: (d: OpenNote, um: Y.UndoManager) => unknown) => {
 		const [a, b] = [f(before, ums[0]), f(now, ums[1])];
 		expect(b, what).toEqual(a);
 	};
@@ -185,7 +185,7 @@ function compare(seed: number, again = false) {
 		try {
 			dropped = before.receive(some);
 		} catch {
-			// So damaged that they can't go in as one: a page takes them one by one then.
+			// So damaged that they can't go in as one: a note takes them one by one then.
 			now.receive(some);
 			break;
 		}
@@ -249,7 +249,7 @@ describe('the rows of a document, put in at once', () => {
 			expect(putIn(doc, order, null)).toBe(5);
 			expect(words(doc)).toBe(`<paragraph>${SAYS}</paragraph>`);
 			// And when they come one at a time.
-			const live = new OpenPage(order.slice(0, 1), [ADA, BEN]);
+			const live = new OpenNote(order.slice(0, 1), [ADA, BEN]);
 			for (const row of order.slice(1)) expect(live.receive([row])).toEqual([]);
 			expect(words(live.ydoc)).toBe(`<paragraph>${SAYS}</paragraph>`);
 		}
@@ -257,10 +257,10 @@ describe('the rows of a document, put in at once', () => {
 
 	it('go on waiting beside damaged ones that wait for each other', () => {
 		const { first } = history(3010562);
-		const waiting = (d: OpenPage) => all(d.ydoc).pending?.structs.length ?? 0;
+		const waiting = (d: OpenNote) => all(d.ydoc).pending?.structs.length ?? 0;
 		const before = waiting(oneByOne(first, false));
 		expect(before).toBe(12);
-		expect(waiting(new OpenPage(first))).toBeGreaterThanOrEqual(before - 1);
+		expect(waiting(new OpenNote(first))).toBeGreaterThanOrEqual(before - 1);
 	});
 
 	it('have all their words where Yjs loses track of what waits for what', () => {
@@ -296,11 +296,11 @@ describe('the rows of a document, put in at once', () => {
 			const p = hers.find((x) => x.toString().includes('paint'))!;
 			(p.get(0) as Y.XmlText).insert(16, ' In white.');
 		});
-		const words = (d: OpenPage) => d.ydoc.getXmlFragment(FRAGMENT).toString();
+		const words = (d: OpenNote) => d.ydoc.getXmlFragment(FRAGMENT).toString();
 		expect(words(oneByOne([three, inHers, his, one], false))).not.toContain('In white.');
 		const all = 'Order the paint. In white.';
-		expect(words(new OpenPage([three, inHers, his, one]))).toContain(all);
-		const late = new OpenPage([three, inHers, his], [1, 2]);
+		expect(words(new OpenNote([three, inHers, his, one]))).toContain(all);
+		const late = new OpenNote([three, inHers, his], [1, 2]);
 		// What it brings into sight is hers and his.
 		const added = wordsAdded(late.ydoc, fromBase64(one.data)).map((d) => d.text);
 		expect(added.join('')).toContain('Order the paint.');

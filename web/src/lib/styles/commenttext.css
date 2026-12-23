@@ -75,7 +75,7 @@
 	text-decoration: line-through;
 }
 
-/* An image of the page's files: as wide as the comment at most. */
+/* An image of the note's files: as wide as the comment at most. */
 .comment-text img {
 	display: inline-block;
 	max-width: 100%;

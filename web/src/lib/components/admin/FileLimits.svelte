@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The limits on Files, which whoever runs the Preston sets: what one
-	// library's files may hold (old versions included), and how large one
+	// notebook's files may hold (old versions included), and how large one
 	// file may be. None by default. Files there already stay.
 	import { api, call, messageOf } from '../../api/client';
 	import { sizeWords } from '../../files';
@@ -8,7 +8,7 @@
 	import Button from '../Button.svelte';
 
 	const MB = 1024 * 1024;
-	let library = $state('');
+	let notebook = $state('');
 	let file = $state('');
 	let loaded = $state(false);
 	let saving = $state(false);
@@ -17,7 +17,7 @@
 	$effect(() => {
 		void call(api.GET('/admin/files'))
 			.then((l) => {
-				library = toMB(l.library);
+				notebook = toMB(l.notebook);
 				file = toMB(l.file);
 				loaded = true;
 			})
@@ -32,17 +32,17 @@
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
-		if (bad(library) || bad(file)) return;
+		if (bad(notebook) || bad(file)) return;
 		saving = true;
 		try {
 			const l = await call(
-				api.PUT('/admin/files', { body: { library: bytes(library), file: bytes(file) } })
+				api.PUT('/admin/files', { body: { notebook: bytes(notebook), file: bytes(file) } })
 			);
-			library = toMB(l.library);
+			notebook = toMB(l.notebook);
 			file = toMB(l.file);
 			toasts.show(
-				l.library || l.file
-					? `Files are limited to ${[l.library ? `${sizeWords(l.library)} a notebook` : '', l.file ? `${sizeWords(l.file)} a file` : ''].filter(Boolean).join(' and ')}`
+				l.notebook || l.file
+					? `Files are limited to ${[l.notebook ? `${sizeWords(l.notebook)} a notebook` : '', l.file ? `${sizeWords(l.file)} a file` : ''].filter(Boolean).join(' and ')}`
 					: 'Files have no limits'
 			);
 		} catch (err) {
@@ -58,10 +58,10 @@
 		<span>Room for each notebook's files, in MB</span>
 		<input
 			inputmode="decimal"
-			bind:value={library}
+			bind:value={notebook}
 			placeholder="No limit"
 			disabled={!loaded}
-			aria-invalid={bad(library)}
+			aria-invalid={bad(notebook)}
 		/>
 	</label>
 	<label>
@@ -75,7 +75,7 @@
 		/>
 	</label>
 	<div class="save">
-		<Button type="submit" disabled={!loaded || saving || bad(library) || bad(file)}
+		<Button type="submit" disabled={!loaded || saving || bad(notebook) || bad(file)}
 			>Save limits</Button
 		>
 	</div>

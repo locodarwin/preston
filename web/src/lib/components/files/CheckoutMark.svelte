@@ -1,6 +1,6 @@
 <script lang="ts">
-	// A file's check-out beside its name in lists (Files, and Used in on pages
-	// and pages): a lock and who has it, You for oneself, and since when in
+	// A file's check-out beside its name in lists (Files, and Used in on notes
+	// and notes): a lock and who has it, You for oneself, and since when in
 	// its hover text. Nothing while nobody has it. Compact, it sits in a
 	// phone row's line of details.
 	import Lock from '@lucide/svelte/icons/lock';

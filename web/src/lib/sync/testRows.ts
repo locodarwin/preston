@@ -10,11 +10,11 @@ import type { Dropped } from './lost';
 import type { Row } from './replica.svelte';
 
 /** The rows of a document as the replica has them. */
-export const pageRows = (rows: DocRow[]): Row[] =>
-	rows.map(({ id, data }) => ({ entity: 'page_update', id, values: { data }, clocks: {} }));
+export const noteRows = (rows: DocRow[]): Row[] =>
+	rows.map(({ id, data }) => ({ entity: 'note_update', id, values: { data }, clocks: {} }));
 
-/** A page's document whose typing is taken by hand rather than sent. `ours` typed here before. */
-export class OpenPage extends LiveDoc {
+/** A note's document whose typing is taken by hand rather than sent. `ours` typed here before. */
+export class OpenNote extends LiveDoc {
 	waiting = false;
 	#sent: { data: string | null };
 
@@ -23,7 +23,7 @@ export class OpenPage extends LiveDoc {
 		super('w', 'p', async (_, data) => void (sent.data = data));
 		this.#sent = sent;
 		this.onchange = (typed) => (this.waiting ||= typed);
-		this.sync(pageRows(rows));
+		this.sync(noteRows(rows));
 		for (const client of ours) this.clients.add(client);
 	}
 
@@ -31,7 +31,7 @@ export class OpenPage extends LiveDoc {
 	receive(rows: DocRow[]): Dropped[] {
 		const lost: Dropped[] = [];
 		this.onlost = (dropped) => lost.push(...dropped);
-		this.sync(pageRows(rows));
+		this.sync(noteRows(rows));
 		return lost;
 	}
 
@@ -62,7 +62,7 @@ export const SAYS = 'The very old grey fishing boat left.';
 export const SAID = 'The old boat left.';
 
 /**
- * A page that two people wrote, in an order that Yjs trips over when its rows go
+ * A note that two people wrote, in an order that Yjs trips over when its rows go
  * in one by one, though they are all there: the order of their IDs. In the order
  * they were written, they are 3, 4, 1, 5, 2.
  */

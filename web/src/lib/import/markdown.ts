@@ -1,4 +1,4 @@
-// Markdown and plain text, one file or many, as pages.
+// Markdown and plain text, one file or many, as notes.
 import type { JSONContent } from '@tiptap/core';
 import { byPath, resolvePath, withoutRoot, type SourceFile } from './archive';
 import {
@@ -10,9 +10,9 @@ import {
 	type Notices
 } from './common';
 import { numbered } from './dokuwikiPage';
-import { detailsOf, type DetailedPage, type DetailedPages } from './details';
+import { detailsOf, type DetailedNote, type DetailedNotes } from './details';
 import { field } from './frontMatter';
-import { WIKI_LINK } from './markdownText';
+import { NAME_LINK } from './markdownText';
 import { docOf, heading, plain, rule, text } from './nodes';
 import { isTextPath, MARKDOWN, TEXT, Texts, type Doc } from './textFiles';
 
@@ -33,18 +33,18 @@ const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
 function textsOf(files: SourceFile[], notices: Notices): SourceFile[] {
 	const list = files.filter((f) => isTextPath(f.path)).sort((a, b) => byPath(a.path, b.path));
 	if (!list.length) throw new ImportError('There are no Markdown or text files there.');
-	const others = files.filter((f) => /\.(?:docx?|odt|rtf|html?|pages|pdf)$/i.test(f.path));
+	const others = files.filter((f) => /\.(?:docx?|odt|rtf|html?|notes|pdf)$/i.test(f.path));
 	notices.add('left-out', '', 'Files that are not Markdown or text were left out.', others.length);
 	return list;
 }
 
 const isIndex = (path: string) => /(?:^|\/)(?:index|readme|_index|start|home)\.\w+$/i.test(path);
 
-/** Markdown and text files as pages, each folder a page with the others under it. */
-export async function importMarkdownPages(
+/** Markdown and text files as notes, each folder a note with the others under it. */
+export async function importMarkdownNotes(
 	given: SourceFile[],
 	options: ImportOptions = {}
-): Promise<DetailedPages> {
+): Promise<DetailedNotes> {
 	const pace = new Pace(options);
 	const { files } = withoutRoot(given);
 	const t = new Texts(files);
@@ -52,7 +52,7 @@ export async function importMarkdownPages(
 	if (!docs.length) throw new ImportError('There is no text in those files.');
 	await t.readPictures(docs, pace.part(0.7, 0.8), true);
 
-	// Two files whose names differ only in how they end are two pages.
+	// Two files whose names differ only in how they end are two notes.
 	const paths = new Map<string, string>();
 	const byLower = new Map<string, string>();
 	for (const d of docs) {
@@ -61,7 +61,7 @@ export async function importMarkdownPages(
 		byLower.set(path.toLowerCase(), path);
 		paths.set(d.path, path);
 	}
-	// A folder's page is its index, or a file of its name in it or beside it.
+	// A folder's note is its index, or a file of its name in it or beside it.
 	const indexes = new Map<string, string>();
 	for (const d of docs)
 		if (isIndex(d.path) && !indexes.has(folderOf(d.path)))
@@ -71,18 +71,18 @@ export async function importMarkdownPages(
 	for (const d of docs)
 		for (let dir = folderOf(d.path); dir && !folders.has(dir); dir = folderOf(dir)) {
 			const name = dir.split('/').pop()!;
-			let page =
+			let note =
 				indexes.get(dir) ??
 				byLower.get(`${dir}/${name}`.toLowerCase()) ??
 				byLower.get(dir.toLowerCase());
-			if (!page) made.push((page = dir));
-			folders.set(dir, page);
+			if (!note) made.push((note = dir));
+			folders.set(dir, note);
 		}
-	const byFolder = new Map([...folders].map(([dir, page]) => [dir.toLowerCase(), page]));
+	const byFolder = new Map([...folders].map(([dir, note]) => [dir.toLowerCase(), note]));
 	const parentOf = (path: string): string | null => {
 		for (let dir = folderOf(path); dir; dir = folderOf(dir)) {
-			const page = folders.get(dir)!;
-			if (page !== path) return page;
+			const note = folders.get(dir)!;
+			if (note !== path) return note;
 		}
 		return null;
 	};
@@ -91,8 +91,8 @@ export async function importMarkdownPages(
 	const linkFrom =
 		(d: Doc) =>
 		(href: string): string | null => {
-			const wiki = href.startsWith(WIKI_LINK);
-			let to = wiki ? href.slice(WIKI_LINK.length) : href;
+			const wiki = href.startsWith(NAME_LINK);
+			let to = wiki ? href.slice(NAME_LINK.length) : href;
 			if (!wiki)
 				try {
 					to = decodeURI(to);
@@ -104,11 +104,11 @@ export async function importMarkdownPages(
 				.trim()
 				.toLowerCase()
 				.replace(/[^\p{L}\p{N}_-]+/gu, '-');
-			const at = (path: string) => `import-page:${path}${anchor && `#${anchor}`}`;
+			const at = (path: string) => `import-note:${path}${anchor && `#${anchor}`}`;
 			if (!name.trim()) return anchor ? at(paths.get(d.path)!) : null;
 			const file = t.folder.find(d.path, href, ['', '.md', '.markdown', '.txt']);
 			if (file) return paths.has(file.path) ? at(paths.get(file.path)!) : null;
-			// A page nobody has written: a [[name]], or a path to a Markdown file or a folder.
+			// A note nobody has written: a [[name]], or a path to a Markdown file or a folder.
 			const clean = oneLine(name.replace(/\?.*$/s, ''));
 			const path = wiki ? resolvePath('', clean) : resolvePath(d.path, clean);
 			const missing = path?.replace(MARKDOWN, '');
@@ -120,7 +120,7 @@ export async function importMarkdownPages(
 			return at(missing);
 		};
 
-	const pages: DetailedPage[] = [];
+	const notes: DetailedNote[] = [];
 	const settling = pace.part(0.8, 1);
 	for (const [i, d] of docs.entries()) {
 		await settling.step(i / docs.length);
@@ -135,10 +135,10 @@ export async function importMarkdownPages(
 		const first = blocks[0]?.type === 'heading' ? oneLine(plain(blocks[0])) : '';
 		const index = isIndex(d.path) && folderOf(d.path);
 		let title = oneLine(field(d.front, 'title')) || first || nameOf(index || d.path);
-		// The page's title shows above it: its heading is not said twice.
+		// The note's title shows above it: its heading is not said twice.
 		if (first && first === title) blocks = blocks.slice(1);
 		const details = detailsOf(d.front, (name) => {
-			const to = link(`${WIKI_LINK}${name}`)?.slice('import-page:'.length).split('#')[0];
+			const to = link(`${NAME_LINK}${name}`)?.slice('import-note:'.length).split('#')[0];
 			return to && !planned.has(to) ? to : null;
 		});
 		if (d.read?.notes.size) {
@@ -162,7 +162,7 @@ export async function importMarkdownPages(
 			blocks = [heading(1, [text(title)]), ...blocks];
 			title = `${title.slice(0, MAX_TITLE - 1).trimEnd()}\u2026`;
 		}
-		pages.push({
+		notes.push({
 			path,
 			parent: parentOf(path),
 			title,
@@ -171,7 +171,7 @@ export async function importMarkdownPages(
 		});
 	}
 	for (const path of made)
-		pages.push({
+		notes.push({
 			path,
 			parent: parentOf(path),
 			title: nameOf(path).slice(0, MAX_TITLE),
@@ -179,22 +179,22 @@ export async function importMarkdownPages(
 		});
 	pace.done();
 	return {
-		pages: parentsFirst(pages),
+		notes: parentsFirst(notes),
 		files: t.files.list,
 		planned: [...planned].sort(),
 		notices: t.notices.list()
 	};
 }
 
-/** Each page after the one it is under, by the names of their files. */
-function parentsFirst(pages: DetailedPage[]): DetailedPage[] {
-	const under = new Map<string | null, DetailedPage[]>();
-	for (const p of [...pages].sort((a, b) => byPath(a.path, b.path))) {
+/** Each note after the one it is under, by the names of their files. */
+function parentsFirst(notes: DetailedNote[]): DetailedNote[] {
+	const under = new Map<string | null, DetailedNote[]>();
+	for (const p of [...notes].sort((a, b) => byPath(a.path, b.path))) {
 		const list = under.get(p.parent);
 		if (list) list.push(p);
 		else under.set(p.parent, [p]);
 	}
-	const out: DetailedPage[] = [];
+	const out: DetailedNote[] = [];
 	const add = (parent: string | null) => {
 		for (const p of under.get(parent) ?? []) {
 			out.push(p);

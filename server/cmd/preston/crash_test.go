@@ -63,17 +63,17 @@ func TestMain(m *testing.M) {
 // killable is a server in a process of its own, on a data directory that
 // outlives it, for one person with several devices.
 type killable struct {
-	t       *testing.T
-	dir     string
-	url     string // the database's, or "" for SQLite in dir
-	shared  bool   // a server for several people, on SQLite too
-	addr    string
-	cmd     *exec.Cmd
-	ended   chan struct{} // closed once cmd has
-	logs    string        // what it says goes to this file
-	client  *http.Client
-	library string
-	project string
+	t           *testing.T
+	dir         string
+	url         string // the database's, or "" for SQLite in dir
+	shared      bool   // a server for several people, on SQLite too
+	addr        string
+	cmd         *exec.Cmd
+	ended       chan struct{} // closed once cmd has
+	logs        string        // what it says goes to this file
+	client      *http.Client
+	notebook    string
+	subnotebook string
 }
 
 func newKillable(t *testing.T, dir string) *killable {
@@ -193,7 +193,7 @@ func (k *killable) call(client *http.Client, method, path, kind string, body io.
 func (k *killable) push(client *http.Client, ops []map[string]any) (*http.Response, []syncer.Result, error) {
 	raw, _ := json.Marshal(map[string]any{"schema": syncer.Schema, "ops": ops})
 	var out struct{ Results []syncer.Result }
-	resp, body, err := k.call(client, "POST", "/libraries/"+k.library+"/sync/push", "application/json", bytes.NewReader(raw), &out)
+	resp, body, err := k.call(client, "POST", "/notebooks/"+k.notebook+"/sync/push", "application/json", bytes.NewReader(raw), &out)
 	if err == nil && resp.StatusCode != 200 {
 		out.Results = []syncer.Result{{Message: string(body)}}
 	}
@@ -217,13 +217,13 @@ func makeOp(device, entity, id string, fields map[string]any) map[string]any {
 // kept is a file a device was told is uploaded.
 type kept struct{ file, version, text string }
 
-// device is one that writes on a page of its own and in one that all share.
+// device is one that writes on a note of its own and in one that all share.
 // It keeps what it wrote until it is answered, and pulls what others did.
 type device struct {
 	k       *killable
 	name    string
 	client  uint64
-	page    string
+	note    string
 	outbox  [][]map[string]any // batches not answered yet, oldest first
 	n       int
 	seq     int64
@@ -233,7 +233,7 @@ type device struct {
 
 	// What it was told is kept.
 	title   string
-	words   map[string][]string // by page
+	words   map[string][]string // by note
 	files   []kept
 	refused []string // answers that were neither yes nor "try again"
 	putOff  int      // answers that said to try again
@@ -285,33 +285,33 @@ func (k *killable) enter() error {
 // local is whether the server runs as the desktop app's does.
 func (k *killable) local() bool { return !k.shared && !strings.HasPrefix(k.url, "postgres") }
 
-// setup makes a project with a shared page and n devices with one each.
+// setup makes a subnotebook with a shared note and n devices with one each.
 func (k *killable) setup(n int) (string, []*device) {
 	k.t.Helper()
 	if err := k.enter(); err != nil {
 		k.t.Fatal(err)
 	}
-	var libraries []struct{ ID string }
-	if _, raw, err := k.call(k.client, "GET", "/libraries", "", nil, &libraries); err != nil || len(libraries) == 0 {
-		k.t.Fatalf("libraries: %v %s", err, raw)
+	var notebooks []struct{ ID string }
+	if _, raw, err := k.call(k.client, "GET", "/notebooks", "", nil, &notebooks); err != nil || len(notebooks) == 0 {
+		k.t.Fatalf("notebooks: %v %s", err, raw)
 	}
-	k.library, k.project = libraries[0].ID, uuid.NewString()
+	k.notebook, k.subnotebook = notebooks[0].ID, uuid.NewString()
 	var me struct{ ID string }
 	if _, raw, err := k.call(k.client, "GET", "/me", "", nil, &me); err != nil || me.ID == "" {
 		k.t.Fatalf("me: %v %s", err, raw)
 	}
-	page := func(title string) map[string]any {
-		return map[string]any{"project_id": k.project, "unfiled_by": nil, "parent_id": nil, "created_by": me.ID, "title": title, "body": "", "sort_key": "a0", "deleted_at": nil}
+	note := func(title string) map[string]any {
+		return map[string]any{"subnotebook_id": k.subnotebook, "unfiled_by": nil, "parent_id": nil, "created_by": me.ID, "title": title, "body": "", "sort_key": "a0", "deleted_at": nil}
 	}
 	shared := uuid.NewString()
 	ops := []map[string]any{
-		makeOp("setup", "project", k.project, map[string]any{"name": "Notes", "sort_key": "a0"}),
-		makeOp("setup", "page", shared, page("Shared")),
+		makeOp("setup", "subnotebook", k.subnotebook, map[string]any{"name": "Notes", "sort_key": "a0"}),
+		makeOp("setup", "note", shared, note("Shared")),
 	}
 	var devices []*device
 	for i := range n {
-		d := &device{k: k, name: fmt.Sprintf("d%d", i), client: uint64(1000 * (i + 1)), page: uuid.NewString(), words: map[string][]string{}}
-		ops = append(ops, makeOp("setup", "page", d.page, page("Mine")))
+		d := &device{k: k, name: fmt.Sprintf("d%d", i), client: uint64(1000 * (i + 1)), note: uuid.NewString(), words: map[string][]string{}}
+		ops = append(ops, makeOp("setup", "note", d.note, note("Mine")))
 		devices = append(devices, d)
 	}
 	_, results, err := k.push(k.client, ops)
@@ -327,17 +327,17 @@ func (d *device) write(shared string) {
 	for range 1 + rand.IntN(4) {
 		d.n++
 		if d.n%5 == 0 {
-			batch = append(batch, makeOp(d.name, "page", d.page, map[string]any{"title": fmt.Sprintf("Title %d", d.n)}))
+			batch = append(batch, makeOp(d.name, "note", d.note, map[string]any{"title": fmt.Sprintf("Title %d", d.n)}))
 			continue
 		}
-		page := []string{d.page, shared}[d.n%2]
+		note := []string{d.note, shared}[d.n%2]
 		word := fmt.Sprintf("%s-%d", d.name, d.n)
 		u, err := ydoc.Replace(nil, ydoc.Parse(word), d.client+uint64(d.n))
 		if err != nil {
 			panic(err)
 		}
-		batch = append(batch, makeOp(d.name, "page_update", uuid.NewString(), map[string]any{
-			"page_id": page, "data": base64.StdEncoding.EncodeToString(u), "deleted_at": nil}))
+		batch = append(batch, makeOp(d.name, "note_update", uuid.NewString(), map[string]any{
+			"note_id": note, "data": base64.StdEncoding.EncodeToString(u), "deleted_at": nil}))
 	}
 	d.outbox = append(d.outbox, batch)
 }
@@ -373,8 +373,8 @@ func (d *device) send(client *http.Client) bool {
 		} else {
 			raw, _ := base64.StdEncoding.DecodeString(fields["data"].(string))
 			doc, _ := ydoc.Read(raw)
-			page := fields["page_id"].(string)
-			d.words[page] = append(d.words[page], ydoc.Markdown(doc))
+			note := fields["note_id"].(string)
+			d.words[note] = append(d.words[note], ydoc.Markdown(doc))
 		}
 	}
 	d.outbox = d.outbox[1:]
@@ -391,7 +391,7 @@ func (d *device) upload(client *http.Client, f *kept) bool {
 	part, _ := form.CreateFormFile("file", f.version+".txt")
 	_, _ = io.WriteString(part, f.text)
 	_ = form.Close()
-	resp, raw, err := d.k.call(client, "POST", "/libraries/"+d.k.library+"/file-uploads", form.FormDataContentType(), &body, nil)
+	resp, raw, err := d.k.call(client, "POST", "/notebooks/"+d.k.notebook+"/file-uploads", form.FormDataContentType(), &body, nil)
 	switch {
 	case err != nil:
 		return false
@@ -415,7 +415,7 @@ func newFile() *kept {
 // pull brings the device's copy up to date, as the app does: from where it
 // was, or afresh when the server says so.
 func (d *device) pull(client *http.Client) error {
-	base := "/libraries/" + d.k.library + "/sync/"
+	base := "/notebooks/" + d.k.notebook + "/sync/"
 	schema := "schema=" + strconv.Itoa(syncer.Schema)
 	if d.replica == nil {
 		var snap syncer.Snapshot
@@ -463,7 +463,7 @@ func cutEntity(key, entity string) (id string, ok bool) {
 }
 
 // check looks for everything the devices were told is kept, on the running
-// server; that each document reads, and says what its page does; that
+// server; that each document reads, and says what its note does; that
 // what each device has pulled is what the server has; and, with the server
 // stopped, that the database itself is sound.
 func (k *killable) check(devices []*device) {
@@ -475,22 +475,22 @@ func (k *killable) check(devices []*device) {
 	bodies := map[string]string{}
 	updates := map[string][][]byte{}
 	for key, fields := range fresh.replica {
-		if _, ok := cutEntity(key, "page_update"); ok && fields["deleted_at"] == nil {
+		if _, ok := cutEntity(key, "note_update"); ok && fields["deleted_at"] == nil {
 			raw, err := base64.StdEncoding.DecodeString(fields["data"].(string))
 			if err != nil {
 				k.t.Fatal(err)
 			}
-			updates[fields["page_id"].(string)] = append(updates[fields["page_id"].(string)], raw)
+			updates[fields["note_id"].(string)] = append(updates[fields["note_id"].(string)], raw)
 		}
 	}
-	for page, rows := range updates {
+	for note, rows := range updates {
 		doc, err := ydoc.Read(rows...)
 		if err != nil {
 			k.t.Fatalf("a document is broken: %v", err)
 		}
-		bodies[page] = ydoc.Markdown(doc)
-		if body := fresh.replica["page "+page]["body"]; body != bodies[page] {
-			k.t.Errorf("a page says %.60q and its document %.60q", body, bodies[page])
+		bodies[note] = ydoc.Markdown(doc)
+		if body := fresh.replica["note "+note]["body"]; body != bodies[note] {
+			k.t.Errorf("a note says %.60q and its document %.60q", body, bodies[note])
 		}
 	}
 	words, uploads := 0, 0
@@ -498,9 +498,9 @@ func (k *killable) check(devices []*device) {
 		for _, r := range d.refused {
 			k.t.Errorf("%s was refused: %s", d.name, r)
 		}
-		for page, list := range d.words {
+		for note, list := range d.words {
 			have := map[string]bool{}
-			for _, p := range strings.Split(bodies[page], "\n\n") {
+			for _, p := range strings.Split(bodies[note], "\n\n") {
 				have[p] = true
 			}
 			for _, w := range list {
@@ -510,12 +510,12 @@ func (k *killable) check(devices []*device) {
 				}
 			}
 		}
-		if got := fresh.replica["page "+d.page]["title"]; d.title != "" && got != d.title {
+		if got := fresh.replica["note "+d.note]["title"]; d.title != "" && got != d.title {
 			k.t.Errorf("%s was told its title is %q, and it is %q", d.name, d.title, got)
 		}
 		for _, f := range d.files {
 			uploads++
-			resp, raw, err := k.call(k.client, "GET", "/libraries/"+k.library+"/file-versions/"+f.version+"/file", "", nil, nil)
+			resp, raw, err := k.call(k.client, "GET", "/notebooks/"+k.notebook+"/file-versions/"+f.version+"/file", "", nil, nil)
 			if err != nil || resp.StatusCode != 200 || string(raw) != f.text {
 				k.t.Errorf("a file %s was told is kept: %v, %d bytes of %d", d.name, err, len(raw), len(f.text))
 			}

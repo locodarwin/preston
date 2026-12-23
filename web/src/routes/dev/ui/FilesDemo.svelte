@@ -1,11 +1,11 @@
 <script lang="ts">
-	// The style guide's Files: the Garden project's Files tab, on the sample
-	// library (sample.ts), with a folder, files of several kinds and their
+	// The style guide's Files: the Garden subnotebook's Files tab, on the sample
+	// notebook (sample.ts), with a folder, files of several kinds and their
 	// badges. Nothing is uploaded from here; the sample has no bytes to show.
 	import FileBadge from '#lib/components/files/FileBadge.svelte';
 	import Files from '#lib/components/files/Files.svelte';
 	import ImageFiles from '#lib/components/doc/ImageFiles.svelte';
-	import { SAMPLE_PROJECT, SAMPLE_WS } from './sample';
+	import { SAMPLE_SUBNOTEBOOK, SAMPLE_WS } from './sample';
 
 	let folder = $state<string | null>(null);
 	const badges = [
@@ -36,7 +36,7 @@
 	<div class="files">
 		<Files
 			ws={SAMPLE_WS}
-			projectId={SAMPLE_PROJECT}
+			subnotebookId={SAMPLE_SUBNOTEBOOK}
 			{folder}
 			file={null}
 			heading="h3"
@@ -50,7 +50,7 @@
 		search. Picking one copies it into the note; here it does nothing.
 	</p>
 	<div class="images">
-		<ImageFiles ws={SAMPLE_WS} projectId={SAMPLE_PROJECT} onpick={() => {}} />
+		<ImageFiles ws={SAMPLE_WS} subnotebookId={SAMPLE_SUBNOTEBOOK} onpick={() => {}} />
 	</div>
 	<p class="note">Badges: a few letters of the extension, colored by the kind of file.</p>
 	<div class="badges">

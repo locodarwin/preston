@@ -5,7 +5,7 @@ import {
 	emailTo,
 	INVITER,
 	make,
-	makePage,
+	makeNote,
 	newMember,
 	newOwner,
 	OWNER,
@@ -19,52 +19,52 @@ test.use({ storageState: OWNER });
 
 /** A thread, as a comment on it names it. */
 interface Thread {
-	page_id: string;
+	note_id: string;
 	thread_id: string;
 }
 
 /** A page of someone's with a thread they began, so they hear of what is said in it. */
-async function discussed(page: Page, library: string, title: string): Promise<Thread> {
-	const id = await makePage(page, library, { title });
-	return { page_id: id, thread_id: await startThread(page, library, id, 'What do you think?') };
+async function discussed(page: Page, notebook: string, title: string): Promise<Thread> {
+	const id = await makeNote(page, notebook, { title });
+	return { note_id: id, thread_id: await startThread(page, notebook, id, 'What do you think?') };
 }
 
 /** Someone else's comment in a thread. */
-async function answer(who: APIRequestContext, library: string, thread: Thread, body: string) {
-	const said = await who.post(`/api/v1/libraries/${library}/page-comments`, {
+async function answer(who: APIRequestContext, notebook: string, thread: Thread, body: string) {
+	const said = await who.post(`/api/v1/notebooks/${notebook}/note-comments`, {
 		data: { ...thread, body }
 	});
 	expect(said.status()).toBe(201);
 }
 
-const switcher = (page: Page) => page.getByRole('button', { name: /^Switch library/ });
+const switcher = (page: Page) => page.getByRole('button', { name: /^Switch notebook/ });
 
-test('a mention reaches the person, live, with a link to the page', async ({ page, browser }) => {
+test('a mention reaches the person, live, with a link to the note', async ({ page, browser }) => {
 	const {
 		context,
 		page: dana,
 		email,
-		library
+		notebook
 	} = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Dana');
-	const ws = library.id;
+	const ws = notebook.id;
 	const title = `Porch notes ${Date.now()}`;
-	const id = await makePage(page, ws, { title });
+	const id = await makeNote(page, ws, { title });
 
-	// Dana looks at her own library, so following a link has to switch her.
+	// Dana looks at her own notebook, so following a link has to switch her.
 	await switcher(dana).click();
-	await dana.getByRole('button', { name: 'My Writing Projects' }).click();
-	await expect(switcher(dana)).toContainText('My Writing Projects');
+	await dana.getByRole('button', { name: 'My Writing Subnotebooks' }).click();
+	await expect(switcher(dana)).toContainText('My Writing Subnotebooks');
 	await expect(dana.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
 
-	// A link with the library switches the owner to it and drops it from the URL.
+	// A link with the notebook switches the owner to it and drops it from the URL.
 	await page.goto(pageAt(ws, id));
-	await expect(page.getByLabel('Page title')).toHaveValue(title);
+	await expect(page.getByLabel('Note title')).toHaveValue(title);
 	await expect(page).not.toHaveURL(/ws=/);
 
 	// Mention Dana from the keyboard.
 	await page.getByRole('button', { name: /^Comments on this page/ }).click();
-	await page.getByRole('button', { name: 'Comment on the page' }).first().click();
-	const box = page.getByLabel('Your comment on the page');
+	await page.getByRole('button', { name: 'Comment on the note' }).first().click();
+	const box = page.getByLabel('Your comment on the note');
 	await expect(box).toBeFocused();
 	await page.keyboard.type('Hey @da');
 	const people = page.getByRole('listbox', { name: 'People to mention' });
@@ -93,7 +93,7 @@ test('a mention reaches the person, live, with a link to the page', async ({ pag
 		.getByRole('form', { name: 'New comment' })
 		.getByRole('button', { name: 'Comment', exact: true })
 		.click();
-	const thread = page.getByRole('article', { name: 'Comments on the page' });
+	const thread = page.getByRole('article', { name: 'Comments on the note' });
 	await expect(thread.locator('.mention')).toHaveText('@Dana');
 	await expect(thread).toContainText('Hey @Dana can you start Monday?');
 
@@ -107,14 +107,14 @@ test('a mention reaches the person, live, with a link to the page', async ({ pag
 	await expect(item).toContainText('Unread');
 	await axe(dana);
 
-	// Following it switches library, opens the page and marks it read.
+	// Following it switches notebook, opens the page and marks it read.
 	await item.click();
 	await expect(panel).toBeHidden();
-	await expect(dana.getByLabel('Page title')).toHaveValue(title);
-	await expect(dana.getByRole('article', { name: 'Comments on the page' })).toBeVisible();
+	await expect(dana.getByLabel('Note title')).toHaveValue(title);
+	await expect(dana.getByRole('article', { name: 'Comments on the note' })).toBeVisible();
 	await expect(dana).not.toHaveURL(/[?&](ws|n)=/);
 	await dana.goto('/');
-	await expect(switcher(dana)).toContainText(library.name);
+	await expect(switcher(dana)).toContainText(notebook.name);
 	await expect(dana.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
 
 	// The email names who, where, and links back.
@@ -130,7 +130,7 @@ test('a mention reaches the person, live, with a link to the page', async ({ pag
 	await expect(dana.getByRole('button', { name: 'Notifications, 1 unread' })).toBeVisible();
 	const again = await emailTo(email, new RegExp(`mentioned you in ${title}`), 'the brushes');
 	await dana.goto(again.match(/https?:\/\/\S+page=\S+/)![0]);
-	await expect(dana.getByLabel('Page title')).toHaveValue(title);
+	await expect(dana.getByLabel('Note title')).toHaveValue(title);
 	await expect(dana).not.toHaveURL(/[?&](ws|n)=/);
 	await dana.goto('/');
 	await expect(dana.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
@@ -212,17 +212,17 @@ test('unread notifications go when what they are about is removed, and come back
 	isMobile
 }) => {
 	test.skip(isMobile, 'the bell behaves the same on a phone; this checks the count');
-	// An owner signed in just now: deleting the library asks for that.
+	// An owner signed in just now: deleting the notebook asks for that.
 	const { context: ownerContext, page } = await newOwner(browser);
-	const { page: dana, library } = await newMember(
+	const { page: dana, notebook } = await newMember(
 		page,
 		() => browser.newContext(SIGNED_OUT),
 		'Dana'
 	);
-	const ws = library.id;
+	const ws = notebook.id;
 	const me = (await apiCall(dana, 'GET', '/me')).body.id as string;
-	const project = await make(page, ws, 'projects', { type: 'novel', name: 'Porch' });
-	const id = await makePage(page, ws, { title: 'Repaint', project_id: project });
+	const subnotebook = await make(page, ws, 'subnotebooks', { type: 'novel', name: 'Porch' });
+	const id = await makeNote(page, ws, { title: 'Repaint', subnotebook_id: subnotebook });
 	await startThread(page, ws, id, `@[Dana](user:${me}) which color?`);
 
 	const bell = dana.getByRole('button', { name: /^Notifications/ }).first();
@@ -230,7 +230,7 @@ test('unread notifications go when what they are about is removed, and come back
 
 	// The bell follows with nothing reloaded.
 	const remove = (value: string | null) =>
-		apiCall(page, 'PATCH', `/libraries/${ws}/projects/${project}`, { deleted_at: value });
+		apiCall(page, 'PATCH', `/notebooks/${ws}/subnotebooks/${subnotebook}`, { deleted_at: value });
 	await remove(new Date().toISOString());
 	await expect(bell).not.toHaveAccessibleName(/unread/);
 	await bell.click();
@@ -240,28 +240,28 @@ test('unread notifications go when what they are about is removed, and come back
 	await remove(null);
 	await expect(bell).toHaveAccessibleName(/1 unread/);
 
-	// As with a library, for everyone in it.
-	expect((await apiCall(page, 'DELETE', `/libraries/${ws}`)).status).toBeLessThan(300);
+	// As with a notebook, for everyone in it.
+	expect((await apiCall(page, 'DELETE', `/notebooks/${ws}`)).status).toBeLessThan(300);
 	await expect(bell).not.toHaveAccessibleName(/unread/);
 	await ownerContext.close();
 });
 
 test('a long list scrolls under the panel heading, never over it', async ({ browser }) => {
-	const { page: dana, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
+	const { page: dana, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
 	const baseURL = test.info().project.use.baseURL!;
-	// The library's owner, who answers Dana's thread, only ever through the API.
+	// The notebook's owner, who answers Dana's thread, only ever through the API.
 	const owner = await request.newContext({
 		baseURL,
 		storageState: INVITER,
 		extraHTTPHeaders: { Origin: baseURL }
 	});
 	// A title of one long word, as well as a comment of one.
-	const thread = await discussed(dana, library.id, `Scroll${'y'.repeat(170)} ${Date.now()}`);
+	const thread = await discussed(dana, notebook.id, `Scroll${'y'.repeat(170)} ${Date.now()}`);
 	const long =
 		'Ask the joiner whether the oak boards for the stairs arrive before the plaster dries';
 	for (let i = 0; i < 14; i++) {
 		const body = i === 3 ? 'x'.repeat(400) : `${long}, note ${i}.`;
-		await answer(owner, library.id, thread, body);
+		await answer(owner, notebook.id, thread, body);
 	}
 	await owner.dispose();
 
@@ -303,13 +303,13 @@ test('notifications can be cleared, one at a time or all at once', async ({ page
 	const {
 		context,
 		page: dana,
-		library
+		notebook
 	} = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Dana');
 
 	// Three, from answers in a thread of Dana's.
-	const thread = await discussed(dana, library.id, `Clear me ${Date.now()}`);
+	const thread = await discussed(dana, notebook.id, `Clear me ${Date.now()}`);
 	for (const body of ['First note', 'Second note', 'Third note']) {
-		await make(page, library.id, 'page-comments', { ...thread, body });
+		await make(page, notebook.id, 'note-comments', { ...thread, body });
 	}
 
 	await dana.getByRole('button', { name: 'Notifications, 3 unread' }).click();
@@ -355,48 +355,48 @@ test('notifications can be cleared, one at a time or all at once', async ({ page
 	await context.close();
 });
 
-test('a library set to Nothing tells nothing, and In the app only keeps to the list', async ({
+test('a notebook set to Nothing tells nothing, and In the app only keeps to the list', async ({
 	browser
 }) => {
 	const {
 		context,
 		page: dana,
-		library
+		notebook
 	} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
 	const baseURL = test.info().project.use.baseURL!;
-	// The library's owner, who mentions Dana, only ever through the API.
+	// The notebook's owner, who mentions Dana, only ever through the API.
 	const owner = await request.newContext({
 		baseURL,
 		storageState: INVITER,
 		extraHTTPHeaders: { Origin: baseURL }
 	});
 	const me = (await apiCall(dana, 'GET', '/me')).body as { id: string };
-	const thread = await discussed(dana, library.id, `Quiet please ${Date.now()}`);
+	const thread = await discussed(dana, notebook.id, `Quiet please ${Date.now()}`);
 	const mention = (words: string) =>
-		answer(owner, library.id, thread, `@[Dana](user:${me.id}) ${words}`);
+		answer(owner, notebook.id, thread, `@[Dana](user:${me.id}) ${words}`);
 
 	await dana.goto('/settings/notifications');
-	const section = dana.getByRole('region', { name: 'By library' });
+	const section = dana.getByRole('region', { name: 'By notebook' });
 	await expect(section).toBeVisible();
-	const choice = section.getByRole('combobox', { name: `Notifications from ${library.name}` });
+	const choice = section.getByRole('combobox', { name: `Notifications from ${notebook.name}` });
 	await expect(choice).toHaveValue('everything');
 	await expect(
-		section.getByRole('combobox', { name: 'Notifications from My Writing Projects' })
+		section.getByRole('combobox', { name: 'Notifications from My Writing Subnotebooks' })
 	).toBeVisible();
 	await choice.selectOption({ label: 'Nothing' });
 	await expect(dana.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
 	await axe(dana);
 
-	// The library menu marks it with a bell crossed out.
-	await dana.getByRole('button', { name: /^Switch library/ }).click();
+	// The notebook menu marks it with a bell crossed out.
+	await dana.getByRole('button', { name: /^Switch notebook/ }).click();
 	const quiet = dana.getByRole('button', {
-		name: `${library.name} Notifications off`,
+		name: `${notebook.name} Notifications off`,
 		exact: true
 	});
 	await expect(quiet.getByRole('img', { name: 'Notifications off' })).toBeVisible();
 	await expect(
 		dana
-			.getByRole('button', { name: 'My Writing Projects' })
+			.getByRole('button', { name: 'My Writing Subnotebooks' })
 			.getByRole('img', { name: 'Notifications off' })
 	).toHaveCount(0);
 	await dana.keyboard.press('Escape');
@@ -406,7 +406,7 @@ test('a library set to Nothing tells nothing, and In the app only keeps to the l
 	// Changes notify in turn: once the owner hears of Dana's reply, the
 	// mention before it has had its say.
 	const reply = `Noted ${Date.now()}`;
-	await make(dana, library.id, 'page-comments', { ...thread, body: reply });
+	await make(dana, notebook.id, 'note-comments', { ...thread, body: reply });
 	await expect
 		.poll(async () => JSON.stringify(await (await owner.get('/api/v1/me/notifications')).json()))
 		.toContain(reply);
@@ -424,8 +424,8 @@ test('a library set to Nothing tells nothing, and In the app only keeps to the l
 	// It holds after a reload, and the bell in the menu goes.
 	await dana.reload();
 	await expect(choice).toHaveValue('app');
-	await dana.getByRole('button', { name: /^Switch library/ }).click();
-	await expect(dana.getByRole('button', { name: library.name, exact: true })).toBeVisible();
+	await dana.getByRole('button', { name: /^Switch notebook/ }).click();
+	await expect(dana.getByRole('button', { name: notebook.name, exact: true })).toBeVisible();
 	await expect(dana.getByRole('img', { name: 'Notifications off' })).toHaveCount(0);
 	await owner.dispose();
 	await context.close();
@@ -436,9 +436,9 @@ test('read notifications can be hidden, each leaving once its page is left', asy
 	isMobile
 }) => {
 	test.skip(isMobile, "a phone's comments cover the bell while a page is open");
-	const { page: dana, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
+	const { page: dana, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
 	const baseURL = test.info().project.use.baseURL!;
-	// The library's owner answers Dana's threads, only ever through the API.
+	// The notebook's owner answers Dana's threads, only ever through the API.
 	const owner = await request.newContext({
 		baseURL,
 		storageState: INVITER,
@@ -448,9 +448,9 @@ test('read notifications can be hidden, each leaving once its page is left', asy
 	const names = ['Alder', 'Birch', 'Cedar', 'Damson', 'Elm'];
 	const ids: Record<string, string> = {};
 	for (const name of names) {
-		const thread = await discussed(dana, library.id, `${name} ${stamp}`);
-		ids[name] = thread.page_id;
-		await answer(owner, library.id, thread, `About the ${name.toLowerCase()}`);
+		const thread = await discussed(dana, notebook.id, `${name} ${stamp}`);
+		ids[name] = thread.note_id;
+		await answer(owner, notebook.id, thread, `About the ${name.toLowerCase()}`);
 	}
 	await owner.dispose();
 
@@ -503,7 +503,7 @@ test('read notifications can be hidden, each leaving once its page is left', asy
 	await choose('Damson');
 	await dana
 		.getByRole('navigation', { name: 'Main' })
-		.getByRole('link', { name: 'Library', exact: true })
+		.getByRole('link', { name: 'Notebook', exact: true })
 		.click();
 	await expect(dana).not.toHaveURL(/page=/);
 	await open();
@@ -542,17 +542,17 @@ test('read notifications can be hidden, each leaving once its page is left', asy
 test('with read ones hidden, Show older goes back until an unread one shows', async ({
 	browser
 }) => {
-	const { page: dana, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
+	const { page: dana, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
 	const baseURL = test.info().project.use.baseURL!;
 	const owner = await request.newContext({
 		baseURL,
 		storageState: INVITER,
 		extraHTTPHeaders: { Origin: baseURL }
 	});
-	const thread = await discussed(dana, library.id, `Older pages ${Date.now()}`);
+	const thread = await discussed(dana, notebook.id, `Older pages ${Date.now()}`);
 	// Two pages and one more (the panel loads 30 at a time): all but the oldest read.
 	for (let i = 0; i < 61; i++) {
-		await answer(owner, library.id, thread, i === 0 ? 'The oldest word' : `Word ${i}`);
+		await answer(owner, notebook.id, thread, i === 0 ? 'The oldest word' : `Word ${i}`);
 	}
 	await owner.dispose();
 	const all = async () =>

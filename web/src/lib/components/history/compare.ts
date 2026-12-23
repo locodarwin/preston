@@ -1,4 +1,4 @@
-// What changed between two versions of a page, paragraph by paragraph and word
+// What changed between two versions of a note, paragraph by paragraph and word
 // by word within one, for its history. A paragraph
 // that was split, joined, or rewritten in part is shown as one that changed
 // and not as one gone and another come. The same rows say which paragraphs a

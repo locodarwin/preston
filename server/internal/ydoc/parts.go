@@ -11,7 +11,7 @@ import (
 // maxParts is how many structs and delete ranges one update may hold. In
 // memory each costs far more than its bytes (a delete range of three bytes
 // takes about 300), so an update of a few megabytes could take hundreds;
-// a person's edits, a paste of a long page included, hold far fewer.
+// a person's edits, a paste of a long note included, hold far fewer.
 const maxParts = 100_000
 
 // MaxParts is how many parts one update may hold (Check).

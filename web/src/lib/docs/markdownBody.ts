@@ -1,4 +1,4 @@
-// Markdown the server keeps for a page, as the editor's JSON. Loaded only
+// Markdown the server keeps for a note, as the editor's JSON. Loaded only
 // for text that has no live document on this device.
 import type { JSONContent } from '@tiptap/core';
 import { MarkdownManager } from '@tiptap/markdown';

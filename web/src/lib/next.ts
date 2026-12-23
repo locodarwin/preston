@@ -32,7 +32,7 @@ export function rememberNext(path: string) {
 	try {
 		localStorage.setItem(REMEMBERED, JSON.stringify({ path, at: Date.now() }));
 	} catch {
-		// the link then leads to the library
+		// the link then leads to the notebook
 	}
 }
 

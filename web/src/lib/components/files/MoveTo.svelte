@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Where to move folders and files: Notebook Files and its folders, and
-	// each project's files and theirs; on a project's Files tab, that
-	// project's alone. A folder can't go inside itself.
+	// each subnotebook's files and theirs; on a subnotebook's Files tab, that
+	// subnotebook's alone. A folder can't go inside itself.
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { FilesPlace, Item } from '../../sync/files';
@@ -12,23 +12,23 @@
 	interface Props {
 		ws: string;
 		items: Item[];
-		/** The project whose Files tab this is: moves there stay in it. */
-		projectId: string | null;
+		/** The subnotebook whose Files tab this is: moves there stay in it. */
+		subnotebookId: string | null;
 		onclose: () => void;
 		onmove: (to: FilesPlace) => void;
 	}
 
-	let { ws, items, projectId, onclose, onmove }: Props = $props();
+	let { ws, items, subnotebookId, onclose, onmove }: Props = $props();
 	const uid = $props.id();
 	const replica = $derived(engine.replica(ws));
-	const guest = $derived(session.library?.role === 'guest');
+	const guest = $derived(session.notebook?.role === 'guest');
 	const moved = $derived(new Set(items.filter((i) => i.kind === 'folder').map((i) => i.id)));
 
 	interface Spot {
 		key: string;
 		name: string;
 		depth: number;
-		project: boolean;
+		subnotebook: boolean;
 		to: FilesPlace;
 	}
 
@@ -43,25 +43,25 @@
 					key: f.id,
 					name: f.name,
 					depth,
-					project: false,
-					to: { projectId: p, folderId: f.id }
+					subnotebook: false,
+					to: { subnotebookId: p, folderId: f.id }
 				});
 				walk(p, f.id, depth + 1);
 			}
 		};
-		const project = (id: string, name: string, depth: number) => {
+		const subnotebook = (id: string, name: string, depth: number) => {
 			out.push({
 				key: `p.${id}`,
 				name,
 				depth,
-				project: true,
-				to: { projectId: id, folderId: null }
+				subnotebook: true,
+				to: { subnotebookId: id, folderId: null }
 			});
 			walk(id, null, depth + 1);
 		};
-		const own = projectId ? r.project(projectId) : undefined;
+		const own = subnotebookId ? r.subnotebook(subnotebookId) : undefined;
 		if (own) {
-			project(own.id, own.name, 0);
+			subnotebook(own.id, own.name, 0);
 			return out;
 		}
 		if (!guest) {
@@ -69,12 +69,13 @@
 				key: 'top',
 				name: 'Notebook Files',
 				depth: 0,
-				project: false,
-				to: { projectId: null, folderId: null }
+				subnotebook: false,
+				to: { subnotebookId: null, folderId: null }
 			});
 			walk(null, null, 1);
 		}
-		for (const p of r.projects()) if (p.id !== projectId) project(p.id, p.name, guest ? 0 : 1);
+		for (const p of r.subnotebooks())
+			if (p.id !== subnotebookId) subnotebook(p.id, p.name, guest ? 0 : 1);
 		return out;
 	});
 
@@ -95,7 +96,7 @@
 		{#each spots as s (s.key)}
 			<label class="spot" class:on={s.key === chosen} style:--depth={s.depth}>
 				<input type="radio" name="{uid}-to" value={s.key} bind:group={chosen} />
-				<FolderIcon project={s.project} />
+				<FolderIcon subnotebook={s.subnotebook} />
 				<span>{s.name}</span>
 			</label>
 		{/each}

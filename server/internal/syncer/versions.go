@@ -1,6 +1,6 @@
 package syncer
 
-// The history of a page's text: its body after each editing
+// The history of a note's text: its body after each editing
 // session, thinned as it ages (pruneVersions). Typing (through the
 // document) joins the person's own current session, whoever else types
 // meanwhile, while they keep at it with gaps of no more than sessionGap, and
@@ -32,7 +32,7 @@ const (
 )
 
 // maxVersions is how many versions of a body are kept, but for the last of
-// each day, and maxEvents how many of a page's locks and unlocks, apart from
+// each day, and maxEvents how many of a note's locks and unlocks, apart from
 // them.
 const (
 	maxVersions = 500
@@ -50,37 +50,37 @@ const sessionLength = 15 * time.Minute
 
 // recordVersion keeps a document's new body in its history. The first
 // time, the body it had before goes in first.
-func recordVersion(ctx context.Context, q querier, dialect db.Dialect, pageID, libraryID, actor, before, body string, typed bool, now time.Time) error {
-	of := " FROM page_versions WHERE page_id = ? AND event = ''"
+func recordVersion(ctx context.Context, q querier, dialect db.Dialect, noteID, notebookID, actor, before, body string, typed bool, now time.Time) error {
+	of := " FROM note_versions WHERE note_id = ? AND event = ''"
 	var one int
-	err := q.QueryRowContext(ctx, rebind(dialect, "SELECT 1"+of+" LIMIT 1"), pageID).Scan(&one)
+	err := q.QueryRowContext(ctx, rebind(dialect, "SELECT 1"+of+" LIMIT 1"), noteID).Scan(&one)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		if before != "" {
-			if err := insertVersion(ctx, q, dialect, pageID, libraryID, "", before, "", now.Add(-time.Microsecond)); err != nil {
+			if err := insertVersion(ctx, q, dialect, noteID, notebookID, "", before, "", now.Add(-time.Microsecond)); err != nil {
 				return err
 			}
 		}
 	case err != nil:
 		return err
 	case !typed:
-		if err := endSessions(ctx, q, dialect, pageID, now); err != nil {
+		if err := endSessions(ctx, q, dialect, noteID, now); err != nil {
 			return err
 		}
 	default:
-		id, err := openSession(ctx, q, dialect, pageID, actor, body, now)
+		id, err := openSession(ctx, q, dialect, noteID, actor, body, now)
 		if err != nil {
 			return err
 		}
 		if id != "" {
-			_, err := q.ExecContext(ctx, rebind(dialect, "UPDATE page_versions SET body = ?, updated_at = ? WHERE id = ?"), body, now, id)
+			_, err := q.ExecContext(ctx, rebind(dialect, "UPDATE note_versions SET body = ?, updated_at = ? WHERE id = ?"), body, now, id)
 			return err
 		}
 	}
-	if err := insertVersion(ctx, q, dialect, pageID, libraryID, actor, body, "", now); err != nil {
+	if err := insertVersion(ctx, q, dialect, noteID, notebookID, actor, body, "", now); err != nil {
 		return err
 	}
-	return pruneVersions(ctx, q, dialect, pageID, now)
+	return pruneVersions(ctx, q, dialect, noteID, now)
 }
 
 // openSession is the version a person's typing joins, or "" when it begins a
@@ -88,11 +88,11 @@ func recordVersion(ctx context.Context, q querier, dialect db.Dialect, pageID, l
 // whose session it is, within sessionGap of their last edit and
 // sessionLength of its first, and never by a text that lacks much of what it
 // holds.
-func openSession(ctx context.Context, q querier, dialect db.Dialect, pageID, actor, body string, now time.Time) (string, error) {
+func openSession(ctx context.Context, q querier, dialect db.Dialect, noteID, actor, body string, now time.Time) (string, error) {
 	var id, was string
-	err := q.QueryRowContext(ctx, rebind(dialect, "SELECT id, body FROM page_versions WHERE page_id = ?"+
+	err := q.QueryRowContext(ctx, rebind(dialect, "SELECT id, body FROM note_versions WHERE note_id = ?"+
 		" AND event = '' AND actor_id = ? AND updated_at >= ? AND created_at > ? ORDER BY updated_at DESC, id DESC LIMIT 1"),
-		pageID, actor, now.Add(-sessionGap), now.Add(-sessionLength)).Scan(&id, &was)
+		noteID, actor, now.Add(-sessionGap), now.Add(-sessionLength)).Scan(&id, &was)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && isCut(was, body) {
 		return "", nil
 	}
@@ -102,46 +102,46 @@ func openSession(ctx context.Context, q querier, dialect db.Dialect, pageID, act
 // endSessions makes sure no later typing joins a version there is now. A
 // version's created_at is only ever read as when its session began, so one
 // that began longer ago than sessionLength has ended.
-func endSessions(ctx context.Context, q querier, dialect db.Dialect, pageID string, now time.Time) error {
+func endSessions(ctx context.Context, q querier, dialect db.Dialect, noteID string, now time.Time) error {
 	ended := now.Add(-sessionLength)
-	_, err := q.ExecContext(ctx, rebind(dialect, "UPDATE page_versions SET created_at = ? WHERE page_id = ?"+
-		" AND event = '' AND created_at > ?"), ended, pageID, ended)
+	_, err := q.ExecContext(ctx, rebind(dialect, "UPDATE note_versions SET created_at = ? WHERE note_id = ?"+
+		" AND event = '' AND created_at > ?"), ended, noteID, ended)
 	return err
 }
 
-func insertVersion(ctx context.Context, q querier, dialect db.Dialect, pageID, libraryID, actor, body, event string, at time.Time) error {
-	_, err := q.ExecContext(ctx, rebind(dialect, "INSERT INTO page_versions (id, library_id, page_id"+
+func insertVersion(ctx context.Context, q querier, dialect db.Dialect, noteID, notebookID, actor, body, event string, at time.Time) error {
+	_, err := q.ExecContext(ctx, rebind(dialect, "INSERT INTO note_versions (id, notebook_id, note_id"+
 		", actor_id, body, event, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"),
-		uuid.Must(uuid.NewV7()).String(), libraryID, pageID, nilIfEmpty(actor), body, event, at, at)
+		uuid.Must(uuid.NewV7()).String(), notebookID, noteID, nilIfEmpty(actor), body, event, at, at)
 	return err
 }
 
-// recordLock puts a lock or unlock in a page's history, as who and when.
-func recordLock(ctx context.Context, q querier, dialect db.Dialect, libraryID, pageID, actor string, locked bool, now time.Time) error {
+// recordLock puts a lock or unlock in a note's history, as who and when.
+func recordLock(ctx context.Context, q querier, dialect db.Dialect, notebookID, noteID, actor string, locked bool, now time.Time) error {
 	event := eventUnlocked
 	if locked {
 		event = eventLocked
 	}
-	if err := insertVersion(ctx, q, dialect, pageID, libraryID, actor, "", event, now); err != nil {
+	if err := insertVersion(ctx, q, dialect, noteID, notebookID, actor, "", event, now); err != nil {
 		return err
 	}
-	return pruneEvents(ctx, q, dialect, pageID)
+	return pruneEvents(ctx, q, dialect, noteID)
 }
 
-// pruneEvents deletes a page's locks and unlocks past its newest maxEvents.
-func pruneEvents(ctx context.Context, q querier, dialect db.Dialect, pageID string) error {
-	const of = "page_id = ? AND event <> ''"
-	_, err := q.ExecContext(ctx, rebind(dialect, "DELETE FROM page_versions WHERE "+of+
-		" AND id NOT IN (SELECT id FROM page_versions WHERE "+of+" ORDER BY created_at DESC, id DESC LIMIT ?)"), pageID, pageID, maxEvents)
+// pruneEvents deletes a note's locks and unlocks past its newest maxEvents.
+func pruneEvents(ctx context.Context, q querier, dialect db.Dialect, noteID string) error {
+	const of = "note_id = ? AND event <> ''"
+	_, err := q.ExecContext(ctx, rebind(dialect, "DELETE FROM note_versions WHERE "+of+
+		" AND id NOT IN (SELECT id FROM note_versions WHERE "+of+" ORDER BY created_at DESC, id DESC LIMIT ?)"), noteID, noteID, maxEvents)
 	return err
 }
 
 // pruneVersions thins a text's history (thin). Locks are counted apart, so
-// that locking and unlocking never pushes out what the page said.
-func pruneVersions(ctx context.Context, q querier, dialect db.Dialect, pageID string, now time.Time) error {
+// that locking and unlocking never pushes out what the note said.
+func pruneVersions(ctx context.Context, q querier, dialect db.Dialect, noteID string, now time.Time) error {
 	// The size is read from the row's header, not the body.
-	rows, err := q.QueryContext(ctx, rebind(dialect, "SELECT id, octet_length(body), updated_at FROM page_versions WHERE page_id = ?"+
-		" AND event = '' ORDER BY updated_at DESC, id DESC"), pageID)
+	rows, err := q.QueryContext(ctx, rebind(dialect, "SELECT id, octet_length(body), updated_at FROM note_versions WHERE note_id = ?"+
+		" AND event = '' ORDER BY updated_at DESC, id DESC"), noteID)
 	if err != nil {
 		return err
 	}
@@ -159,7 +159,7 @@ func pruneVersions(ctx context.Context, q querier, dialect db.Dialect, pageID st
 	}
 	_ = rows.Close()
 	for _, id := range thin(all, now) {
-		if _, err := q.ExecContext(ctx, rebind(dialect, "DELETE FROM page_versions WHERE id = ?"), id); err != nil {
+		if _, err := q.ExecContext(ctx, rebind(dialect, "DELETE FROM note_versions WHERE id = ?"), id); err != nil {
 			return err
 		}
 	}
@@ -242,54 +242,54 @@ func thin(versions []stored, now time.Time) []string {
 	return out
 }
 
-// PageVersion is one version of a page's text: who left it so, and when their
-// session ended. A lock or unlock of the page is one too, saying who and when.
-type PageVersion struct {
+// NoteVersion is one version of a note's text: who left it so, and when their
+// session ended. A lock or unlock of the note is one too, saying who and when.
+type NoteVersion struct {
 	ID        string `json:"id"`
 	ActorID   string `json:"actorId"`
 	ActorName string `json:"actorName"`
 	Body      string `json:"body"`
-	// Event is locked or unlocked for a lock or unlock of a page, whose
+	// Event is locked or unlocked for a lock or unlock of a note, whose
 	// Body is empty; empty for a version of the text.
 	Event string    `json:"event,omitempty"`
 	At    time.Time `json:"at"`
 }
 
-// PageVersions is a page's history, newest first, for someone who may read it:
-// all of it, what the page said before they could see it too.
-func (s *Service) PageVersions(ctx context.Context, userID, libraryID, pageID string) ([]PageVersion, error) {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+// NoteVersions is a note's history, newest first, for someone who may read it:
+// all of it, what the note said before they could see it too.
+func (s *Service) NoteVersions(ctx context.Context, userID, notebookID, noteID string) ([]NoteVersion, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
 	d := s.st.DB()
-	e := entities["page"]
-	r, err := loadRow(ctx, d, d.Dialect, e, pageID)
+	e := entities["note"]
+	r, err := loadRow(ctx, d, d.Dialect, e, noteID)
 	if err != nil {
 		return nil, err
 	}
 	in := ownScope(e, r)
-	if !r.exists || r.libraryID != libraryID || !v.sees(in) {
+	if !r.exists || r.notebookID != notebookID || !v.sees(in) {
 		return nil, noSuch(e)
 	}
 	if err := v.mayReadHistory(in); err != nil {
 		return nil, err
 	}
 	// Named as the activity names them: a guest sees "Someone" for
-	// someone they share no project with.
-	hidden, err := s.hiddenFrom(ctx, v, libraryID)
+	// someone they share no subnotebook with.
+	hidden, err := s.hiddenFrom(ctx, v, notebookID)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := d.QueryContext(ctx, rebind(d.Dialect, "SELECT v.id, COALESCE(v.actor_id, ''), COALESCE(u.name, ''), v.body, v.event, v.updated_at"+
-		" FROM page_versions v LEFT JOIN users u ON u.id = v.actor_id WHERE v.library_id = ? AND v.page_id = ? ORDER BY v.updated_at DESC, v.id DESC"), libraryID, pageID)
+		" FROM note_versions v LEFT JOIN users u ON u.id = v.actor_id WHERE v.notebook_id = ? AND v.note_id = ? ORDER BY v.updated_at DESC, v.id DESC"), notebookID, noteID)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	out := []PageVersion{}
+	out := []NoteVersion{}
 	for rows.Next() {
-		var dv PageVersion
+		var dv NoteVersion
 		if err := rows.Scan(&dv.ID, &dv.ActorID, &dv.ActorName, &dv.Body, &dv.Event, &dv.At); err != nil {
 			return nil, err
 		}
@@ -305,11 +305,11 @@ func (s *Service) PageVersions(ctx context.Context, userID, libraryID, pageID st
 	}
 	_ = rows.Close()
 	// It may have moved while it was read.
-	now, err := s.places(ctx, d, []string{pageID})
+	now, err := s.places(ctx, d, []string{noteID})
 	if err != nil {
 		return nil, err
 	}
-	if at, there := now[pageID]; !there || at.libraryID != libraryID || !v.sees(at.in) {
+	if at, there := now[noteID]; !there || at.notebookID != notebookID || !v.sees(at.in) {
 		return nil, noSuch(e)
 	}
 	return out, nil

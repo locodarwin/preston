@@ -34,7 +34,7 @@ func TestSyncOverHTTPAndSocket(t *testing.T) {
 	s := newAuthServer(t)
 	phone := s.browser(t)
 	s.setup(t, phone)
-	_, list := phone.doList("GET", "/libraries")
+	_, list := phone.doList("GET", "/notebooks")
 	ws := list[0]["id"].(string)
 
 	// The laptop is the same person, signed in by email.
@@ -68,10 +68,10 @@ func TestSyncOverHTTPAndSocket(t *testing.T) {
 		t.Fatalf("first message = %v", m)
 	}
 
-	// The phone creates a project.
-	project := uuid.NewString()
-	resp, body := phone.do("POST", "/libraries/"+ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{map[string]any{
-		"opId": uuid.NewString(), "entity": "project", "id": project, "hlc": hlcNow("phone"),
+	// The phone creates a subnotebook.
+	subnotebook := uuid.NewString()
+	resp, body := phone.do("POST", "/notebooks/"+ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{map[string]any{
+		"opId": uuid.NewString(), "entity": "subnotebook", "id": subnotebook, "hlc": hlcNow("phone"),
 		"fields": map[string]any{"name": "The storm", "sort_key": "a0"},
 	}}})
 	if resp.StatusCode != 200 || body["seq"] != float64(1) {
@@ -79,31 +79,31 @@ func TestSyncOverHTTPAndSocket(t *testing.T) {
 	}
 
 	// The laptop is poked and pulls it.
-	if m := read(); m["type"] != "poke" || m["library"] != ws || m["seq"] != float64(1) {
+	if m := read(); m["type"] != "poke" || m["notebook"] != ws || m["seq"] != float64(1) {
 		t.Fatalf("poke = %v", m)
 	}
 	// An app that names no schema, or another, reloads before it reads.
 	for _, q := range []string{"", "?schema=" + strconv.Itoa(syncer.Schema-1)} {
-		if resp, body := laptop.do("GET", "/libraries/"+ws+"/sync/bootstrap"+q, nil); resp.StatusCode != 426 || body["error"] != "update_required" {
+		if resp, body := laptop.do("GET", "/notebooks/"+ws+"/sync/bootstrap"+q, nil); resp.StatusCode != 426 || body["error"] != "update_required" {
 			t.Fatalf("bootstrap%s: %d %v", q, resp.StatusCode, body)
 		}
-		if resp, body := laptop.do("GET", "/libraries/"+ws+"/sync/changes?after=0"+strings.Replace(q, "?", "&", 1), nil); resp.StatusCode != 426 || body["error"] != "update_required" {
+		if resp, body := laptop.do("GET", "/notebooks/"+ws+"/sync/changes?after=0"+strings.Replace(q, "?", "&", 1), nil); resp.StatusCode != 426 || body["error"] != "update_required" {
 			t.Fatalf("changes%s: %d %v", q, resp.StatusCode, body)
 		}
 	}
-	_, snap := laptop.do("GET", "/libraries/"+ws+"/sync/bootstrap?"+syncQ, nil)
+	_, snap := laptop.do("GET", "/notebooks/"+ws+"/sync/bootstrap?"+syncQ, nil)
 	epoch, _ := snap["epoch"].(string)
 	if snap["seq"] != float64(1) || len(besidesTemplates(snap)) != 1 || epoch == "" {
 		t.Fatalf("bootstrap = %v", snap)
 	}
-	_, changes := laptop.do("GET", "/libraries/"+ws+"/sync/changes?"+syncQ+"&after=0&epoch="+url.QueryEscape(epoch), nil)
+	_, changes := laptop.do("GET", "/notebooks/"+ws+"/sync/changes?"+syncQ+"&after=0&epoch="+url.QueryEscape(epoch), nil)
 	got := changes["changes"].([]any)
 	if len(got) != 1 || got[0].(map[string]any)["fields"].(map[string]any)["name"] != "The storm" {
 		t.Fatalf("changes = %v", changes)
 	}
 	// A device without the epoch (or with another) bootstraps again.
 	for _, q := range []string{"", "&epoch=restored"} {
-		if resp, body := laptop.do("GET", "/libraries/"+ws+"/sync/changes?"+syncQ+"&after=0"+q, nil); resp.StatusCode != 410 || body["error"] != "gone" {
+		if resp, body := laptop.do("GET", "/notebooks/"+ws+"/sync/changes?"+syncQ+"&after=0"+q, nil); resp.StatusCode != 410 || body["error"] != "gone" {
 			t.Fatalf("pull with epoch %q = %d %v, want 410 gone", q, resp.StatusCode, body)
 		}
 	}
@@ -111,7 +111,7 @@ func TestSyncOverHTTPAndSocket(t *testing.T) {
 	// An app of another version is refused before anything is applied.
 	oldPush := func(schema any) map[string]any {
 		push := map[string]any{"ops": []any{map[string]any{
-			"opId": uuid.NewString(), "entity": "project", "id": project, "hlc": hlcNow("phone"),
+			"opId": uuid.NewString(), "entity": "subnotebook", "id": subnotebook, "hlc": hlcNow("phone"),
 			"fields": map[string]any{"name": "Changed by an old app"},
 		}}}
 		if schema != nil {
@@ -119,11 +119,11 @@ func TestSyncOverHTTPAndSocket(t *testing.T) {
 		}
 		return push
 	}
-	if resp, body := phone.do("POST", "/libraries/"+ws+"/sync/push", oldPush(syncer.Schema+1)); resp.StatusCode != 426 || body["error"] != "update_required" {
+	if resp, body := phone.do("POST", "/notebooks/"+ws+"/sync/push", oldPush(syncer.Schema+1)); resp.StatusCode != 426 || body["error"] != "update_required" {
 		t.Fatalf("push from schema %d = %d %v, want 426 update_required", syncer.Schema+1, resp.StatusCode, body)
 	}
-	if _, snap := laptop.do("GET", "/libraries/"+ws+"/sync/bootstrap?"+syncQ, nil); snap["seq"] != float64(1) {
-		t.Fatalf("a refused push changed the library: %v", snap)
+	if _, snap := laptop.do("GET", "/notebooks/"+ws+"/sync/bootstrap?"+syncQ, nil); snap["seq"] != float64(1) {
+		t.Fatalf("a refused push changed the notebook: %v", snap)
 	}
 	// Signing the laptop out closes its socket.
 	laptop.do("POST", "/auth/sign-out", nil)
@@ -131,14 +131,14 @@ func TestSyncOverHTTPAndSocket(t *testing.T) {
 		t.Fatal("the socket stayed open after signing out")
 	}
 
-	// Strangers learn nothing about the library.
+	// Strangers learn nothing about the notebook.
 	stranger := s.browser(t)
-	if resp, _ := stranger.do("GET", "/libraries/"+ws+"/sync/bootstrap?"+syncQ, nil); resp.StatusCode != 401 {
+	if resp, _ := stranger.do("GET", "/notebooks/"+ws+"/sync/bootstrap?"+syncQ, nil); resp.StatusCode != 401 {
 		t.Fatalf("signed-out bootstrap = %d", resp.StatusCode)
 	}
 
 	// One that names no version is told the same.
-	if resp, body := phone.do("POST", "/libraries/"+ws+"/sync/push", oldPush(nil)); resp.StatusCode != 426 || body["error"] != "update_required" {
+	if resp, body := phone.do("POST", "/notebooks/"+ws+"/sync/push", oldPush(nil)); resp.StatusCode != 426 || body["error"] != "update_required" {
 		t.Fatalf("push with no schema = %d %v, want update_required", resp.StatusCode, body)
 	}
 }
@@ -147,9 +147,9 @@ func TestAttachmentsUploadAndDownload(t *testing.T) {
 	s := newAuthServer(t)
 	c := s.browser(t)
 	s.setup(t, c)
-	_, list := c.doList("GET", "/libraries")
+	_, list := c.doList("GET", "/notebooks")
 	ws := list[0]["id"].(string)
-	page := c.note(ws, "", "With files")
+	note := c.note(ws, "", "With files")
 
 	upload := func(name, ctype string, body []byte) (*http.Response, map[string]any) {
 		var buf bytes.Buffer
@@ -160,7 +160,7 @@ func TestAttachmentsUploadAndDownload(t *testing.T) {
 		part, _ := mw.CreatePart(h)
 		_, _ = part.Write(body)
 		_ = mw.Close()
-		req, _ := http.NewRequest("POST", c.base+"/libraries/"+ws+"/pages/"+page+"/attachments", &buf)
+		req, _ := http.NewRequest("POST", c.base+"/notebooks/"+ws+"/notes/"+note+"/attachments", &buf)
 		req.Header.Set("Content-Type", mw.FormDataContentType())
 		req.Header.Set("Origin", c.origin)
 		resp, err := c.http.Do(req)
@@ -184,7 +184,7 @@ func TestAttachmentsUploadAndDownload(t *testing.T) {
 	}
 
 	download := func(id string) *http.Response {
-		req, _ := http.NewRequest("GET", c.base+"/libraries/"+ws+"/attachments/"+id+"/file", nil)
+		req, _ := http.NewRequest("GET", c.base+"/notebooks/"+ws+"/attachments/"+id+"/file", nil)
 		resp, err := c.http.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -217,7 +217,7 @@ func TestAttachmentsUploadAndDownload(t *testing.T) {
 
 	// Strangers cannot fetch it.
 	stranger := s.browser(t)
-	req, _ := http.NewRequest("GET", stranger.base+"/libraries/"+ws+"/attachments/"+row["id"].(string)+"/file", nil)
+	req, _ := http.NewRequest("GET", stranger.base+"/notebooks/"+ws+"/attachments/"+row["id"].(string)+"/file", nil)
 	r2, _ := stranger.http.Do(req)
 	if r2.StatusCode != 401 {
 		t.Fatalf("stranger download = %d", r2.StatusCode)
@@ -230,14 +230,14 @@ func TestAttachmentsUploadAndDownload(t *testing.T) {
 	}
 }
 
-// A page's versions: its text as it was, and who left it so, to whoever sees the
-// page.
-func TestPageVersionsOverHTTP(t *testing.T) {
+// A note's versions: its text as it was, and who left it so, to whoever sees the
+// note.
+func TestNoteVersionsOverHTTP(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newTokenWorld(t, d)
-		project := w.owner.project(w.ws, "Garden")
-		page := w.owner.note(w.ws, project, "The storm")
-		at := "/libraries/" + w.ws + "/pages/" + page
+		subnotebook := w.owner.subnotebook(w.ws, "Garden")
+		note := w.owner.note(w.ws, subnotebook, "The storm")
+		at := "/notebooks/" + w.ws + "/notes/" + note
 		if code, out := tokenCall(t, w.s, w.writer, "PATCH", at, `{"title":"The flood","body":"It rained."}`, nil); code != 200 || out["body"] != "It rained." {
 			t.Fatalf("patch = %d %v", code, out)
 		}
@@ -246,7 +246,7 @@ func TestPageVersionsOverHTTP(t *testing.T) {
 		}
 		guest := w.s.join(t, w.owner, w.ws, "gus@example.com", "Gus", "guest")
 		if resp, _ := guest.do("GET", at+"/versions", nil); resp.StatusCode != 404 {
-			t.Errorf("a guest without the project reads its versions = %d", resp.StatusCode)
+			t.Errorf("a guest without the subnotebook reads its versions = %d", resp.StatusCode)
 		}
 	})
 }
@@ -267,9 +267,9 @@ func TestAPushToABusyDatabaseIsPutOff(t *testing.T) {
 	s := newServerOn(t, d)
 	c := s.browser(t)
 	s.setup(t, c)
-	_, ws := c.do("POST", "/libraries", map[string]string{"name": "Team"})
+	_, ws := c.do("POST", "/notebooks", map[string]string{"name": "Team"})
 	push := map[string]any{"schema": syncer.Schema, "ops": []any{map[string]any{
-		"opId": uuid.NewString(), "entity": "project", "id": uuid.NewString(), "hlc": hlcNow("phone"),
+		"opId": uuid.NewString(), "entity": "subnotebook", "id": uuid.NewString(), "hlc": hlcNow("phone"),
 		"fields": map[string]any{"name": "The storm", "sort_key": "a0"},
 	}}}
 	other, err := db.Open(ctx, url)
@@ -281,14 +281,14 @@ func TestAPushToABusyDatabaseIsPutOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp, body := c.do("POST", "/libraries/"+ws["id"].(string)+"/sync/push", push)
+	resp, body := c.do("POST", "/notebooks/"+ws["id"].(string)+"/sync/push", push)
 	if resp.StatusCode != http.StatusServiceUnavailable || resp.Header.Get("Retry-After") == "" || body["error"] != "unavailable" {
 		t.Errorf("a push meanwhile = %d %v", resp.StatusCode, body)
 	}
 	if err := held.Rollback(); err != nil {
 		t.Fatal(err)
 	}
-	if resp, body := c.do("POST", "/libraries/"+ws["id"].(string)+"/sync/push", push); resp.StatusCode != http.StatusOK || body["results"].([]any)[0].(map[string]any)["status"] != "applied" {
+	if resp, body := c.do("POST", "/notebooks/"+ws["id"].(string)+"/sync/push", push); resp.StatusCode != http.StatusOK || body["results"].([]any)[0].(map[string]any)["status"] != "applied" {
 		t.Errorf("sent again = %d %v", resp.StatusCode, body)
 	}
 }

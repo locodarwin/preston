@@ -25,7 +25,7 @@ export interface SpellingOptions {
 	readFile?: ReadFile;
 }
 
-// More words than a long page has. Past it the answers start afresh.
+// More words than a long note has. Past it the answers start afresh.
 const MOST_ANSWERS = 100_000;
 // Added to what a search for suggestions is given, before it is given up on.
 const GRACE = 1500;

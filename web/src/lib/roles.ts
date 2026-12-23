@@ -8,16 +8,16 @@ export const canRename = (r: Role) => rank[r] >= rank.admin;
 export const canDelete = (r: Role) => r === 'owner';
 export const canViewMembers = (r: Role) => rank[r] >= rank.member;
 export const canInvite = (r: Role) => rank[r] >= rank.admin;
-/** Publishing, suggesting and unpublishing the library's themes. */
+/** Publishing, suggesting and unpublishing the notebook's themes. */
 export const canPublishThemes = (r: Role) => rank[r] >= rank.admin;
 /**
- * Making projects, ordering them, and changing the templates. A guest works on
- * what is in the projects shared with them.
+ * Making subnotebooks, ordering them, and changing the templates. A guest works on
+ * what is in the subnotebooks shared with them.
  */
 export const canOrganize = (r: Role) => rank[r] >= rank.member;
 /** Deleting a comment someone else wrote. */
 export const canDeleteOthersComments = (r: Role) => rank[r] >= rank.admin;
-/** Giving guests projects, and taking them away. */
+/** Giving guests subnotebooks, and taking them away. */
 export const canShare = (r: Role) => rank[r] >= rank.admin;
 /** Ending someone else's check-out of a file, which guards their unsaved work. */
 export const canReleaseCheckouts = (r: Role) => rank[r] >= rank.admin;
@@ -40,29 +40,29 @@ export function canRemove(actor: Role, target: Role): boolean {
 	return actor === 'admin' && rank[target] < rank.admin;
 }
 
-/** What someone is in a project, the least first. */
-export const PROJECT_ROLES = ['reader', 'commenter', 'editor', 'owner'] as const;
-export type ProjectRole = (typeof PROJECT_ROLES)[number];
+/** What someone is in a subnotebook, the least first. */
+export const SUBNOTEBOOK_ROLES = ['reader', 'commenter', 'editor', 'owner'] as const;
+export type SubnotebookRole = (typeof SUBNOTEBOOK_ROLES)[number];
 
 /** Whether a role is at least another. Nobody is anything where they have none. */
-export const isAtLeast = (role: ProjectRole | null, least: ProjectRole): boolean =>
-	!!role && PROJECT_ROLES.indexOf(role) >= PROJECT_ROLES.indexOf(least);
+export const isAtLeast = (role: SubnotebookRole | null, least: SubnotebookRole): boolean =>
+	!!role && SUBNOTEBOOK_ROLES.indexOf(role) >= SUBNOTEBOOK_ROLES.indexOf(least);
 
 /**
- * What someone is in a project (internal/authz/project.go): its owner; what
+ * What someone is in a subnotebook (internal/authz/subnotebook.go): its owner; what
  * they were given in it themselves; and, unless it is private, what they are in
- * its library: a member edits, and an owner or admin has the owner's say. The
+ * its notebook: a member edits, and an owner or admin has the owner's say. The
  * highest of those counts.
  */
-export function roleInProject(
-	project: { ownerId: string | null; private: boolean },
-	who: { user: string | null; given: ProjectRole | null; library: Role | null }
-): ProjectRole | null {
-	if (who.user && project.ownerId === who.user) return 'owner';
-	const through: ProjectRole | null =
-		project.private || !who.library || who.library === 'guest'
+export function roleInSubnotebook(
+	subnotebook: { ownerId: string | null; private: boolean },
+	who: { user: string | null; given: SubnotebookRole | null; notebook: Role | null }
+): SubnotebookRole | null {
+	if (who.user && subnotebook.ownerId === who.user) return 'owner';
+	const through: SubnotebookRole | null =
+		subnotebook.private || !who.notebook || who.notebook === 'guest'
 			? null
-			: who.library === 'member'
+			: who.notebook === 'member'
 				? 'editor'
 				: 'owner';
 	if (!who.given || !through) return who.given ?? through;

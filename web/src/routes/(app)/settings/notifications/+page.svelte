@@ -29,8 +29,8 @@
 		call(api.GET('/me/settings/notifications'))
 			.then((s) => {
 				settings = s;
-				// Another device may have changed them: the library menu follows.
-				if (s.libraries) session.setNotifications(s.libraries);
+				// Another device may have changed them: the notebook menu follows.
+				if (s.notebooks) session.setNotifications(s.notebooks);
 			})
 			.catch((err) => toasts.error(messageOf(err)));
 	});
@@ -51,11 +51,11 @@
 				if (!settings) return;
 				const saved = await call(
 					api.PUT('/me/settings/notifications', {
-						body: { kinds: settings.kinds, libraries: settings.libraries }
+						body: { kinds: settings.kinds, notebooks: settings.notebooks }
 					})
 				);
 				settings.timezone = saved.timezone;
-				if (saved.libraries) session.setNotifications(saved.libraries);
+				if (saved.notebooks) session.setNotifications(saved.notebooks);
 				ok = true;
 			} catch (err) {
 				toasts.error(messageOf(err));
@@ -65,20 +65,20 @@
 		});
 	}
 
-	// How much each library may tell the person: no entry is Everything.
+	// How much each notebook may tell the person: no entry is Everything.
 	type Level = 'everything' | 'app' | 'off';
 	const LEVELS: { value: Level; label: string }[] = [
 		{ value: 'everything', label: 'Everything' },
 		{ value: 'app', label: 'In the app only' },
 		{ value: 'off', label: 'Nothing' }
 	];
-	const levelOf = (id: string): Level => settings?.libraries?.[id] ?? 'everything';
+	const levelOf = (id: string): Level => settings?.notebooks?.[id] ?? 'everything';
 	function setLevel(id: string, level: Level) {
 		if (!settings) return;
-		const next = { ...settings.libraries };
+		const next = { ...settings.notebooks };
 		if (level === 'everything') delete next[id];
 		else next[id] = level;
-		settings.libraries = next;
+		settings.notebooks = next;
 		save();
 	}
 
@@ -158,15 +158,15 @@
 		</p>
 	</section>
 
-	{#if settings.libraries && session.libraries.length}
-		<section aria-labelledby="by-library-heading">
-			<h2 id="by-library-heading">By notebook</h2>
+	{#if settings.notebooks && session.notebooks.length}
+		<section aria-labelledby="by-notebook-heading">
+			<h2 id="by-notebook-heading">By notebook</h2>
 			<p class="hint">
 				What each notebook may send you. Everything follows your choices above. Nobody else sees
 				what you choose here.
 			</p>
-			<ul class="libraries">
-				{#each session.libraries as ws (ws.id)}
+			<ul class="notebooks">
+				{#each session.notebooks as ws (ws.id)}
 					{@const level = levelOf(ws.id)}
 					<li class:quiet={level === 'off'}>
 						<span class="mark" aria-hidden="true">{ws.name.slice(0, 1).toUpperCase()}</span>
@@ -203,21 +203,21 @@
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
 	}
-	.libraries {
+	.notebooks {
 		margin: 0;
 		padding: 0;
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		list-style: none;
 	}
-	.libraries li {
+	.notebooks li {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2) var(--space-3);
 		align-items: center;
 		padding: var(--space-2) var(--space-3);
 	}
-	.libraries li + li {
+	.notebooks li + li {
 		border-top: var(--border-width) solid var(--border);
 	}
 	.mark {
@@ -241,7 +241,7 @@
 	.quiet .ws-name {
 		color: var(--text-secondary);
 	}
-	.libraries select {
+	.notebooks select {
 		min-width: 11em;
 	}
 </style>

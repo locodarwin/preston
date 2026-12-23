@@ -6,7 +6,7 @@ import { resolve } from '$app/paths';
 import { redirect } from '@sveltejs/kit';
 import { notifications } from '#lib/notifications.svelte.js';
 import { preferences } from '#lib/preferences.svelte.js';
-import { isLibraryTheme } from '#lib/theme/follow.svelte.js';
+import { isNotebookTheme } from '#lib/theme/follow.svelte.js';
 import { isPreset } from '#lib/theme/presetId.js';
 import { themes } from '#lib/theme/themes.svelte.js';
 import { sessionSays } from '#lib/owner.js';
@@ -58,7 +58,7 @@ export const load: LayoutLoad = async ({ url }) => {
 		addEventListener('storage', (e) => {
 			if (e.key === OWNER_KEY && e.newValue !== session.user?.id) location.reload();
 		});
-		await session.loadLibraries();
+		await session.loadNotebooks();
 		engine.onSignedOut = async () => {
 			// A push and a check of the session can both find out.
 			if (ending) return true;
@@ -90,11 +90,11 @@ export const load: LayoutLoad = async ({ url }) => {
 			ending = false;
 			return true;
 		};
-		engine.onLibrariesChanged = async () => {
-			// A library gone or back takes its notifications with it.
+		engine.onNotebooksChanged = async () => {
+			// A notebook gone or back takes its notifications with it.
 			void notifications.refresh();
-			await session.loadLibraries();
-			await engine.setLibraries(session.libraries.map((w) => w.id));
+			await session.loadNotebooks();
+			await engine.setNotebooks(session.notebooks.map((w) => w.id));
 			// Someone joined, left or deleted their account.
 			void session.refreshPeople();
 		};
@@ -104,7 +104,7 @@ export const load: LayoutLoad = async ({ url }) => {
 		engine.onSettings = () =>
 			void preferences.refresh().then(() => {
 				const id = preferences.current.customTheme;
-				if (!isLibraryTheme(id) && !isPreset(id)) themes.follow(id);
+				if (!isNotebookTheme(id) && !isPreset(id)) themes.follow(id);
 			});
 		engine.onThemes = (id) => (id ? void themes.onMessage(id) : themes.reconnected());
 		engine.onPeopleChanged = () => {
@@ -115,9 +115,9 @@ export const load: LayoutLoad = async ({ url }) => {
 		engine.onUpdateRequired = () => updates.offer('required');
 		engine.user = session.user.id;
 		engine.onOtherUser = () => location.reload();
-		const libraries = session.libraries.map((w) => w.id);
-		await releaseHeld(session.user.id, libraries);
-		await engine.start(libraries);
+		const notebooks = session.notebooks.map((w) => w.id);
+		await releaseHeld(session.user.id, notebooks);
+		await engine.start(notebooks);
 		session.syncTimezone();
 		started = true;
 	} else if (!session.user) {

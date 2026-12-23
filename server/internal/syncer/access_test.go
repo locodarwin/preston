@@ -15,12 +15,12 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// takesAway is a watcher that takes a guest's projects from them with the
+// takesAway is a watcher that takes a guest's subnotebooks from them with the
 // first op of theirs that lands: as an owner might in the middle of a push.
 type takesAway struct {
-	w       *world
-	project string
-	done    bool
+	w           *world
+	subnotebook string
+	done        bool
 }
 
 func (a *takesAway) Applied(ctx context.Context, q store.Queries, op syncer.Applied) error {
@@ -28,34 +28,34 @@ func (a *takesAway) Applied(ctx context.Context, q store.Queries, op syncer.Appl
 		return nil
 	}
 	a.done = true
-	if _, err := q.DeleteProjectPerson(ctx, sqlitedb.DeleteProjectPersonParams{ProjectID: a.project, UserID: op.ActorID}); err != nil {
+	if _, err := q.DeleteSubnotebookPerson(ctx, sqlitedb.DeleteSubnotebookPersonParams{SubnotebookID: a.subnotebook, UserID: op.ActorID}); err != nil {
 		return err
 	}
-	return store.ResetMember(ctx, q, op.LibraryID, op.ActorID)
+	return store.ResetMember(ctx, q, op.NotebookID, op.ActorID)
 }
 
 func (a *takesAway) Committed() {}
 
 // Each op of a push goes by the access its sender has then, not by what
-// they had as the push began: a guest whose project is taken from them
+// they had as the push began: a guest whose subnotebook is taken from them
 // meanwhile writes no more there, though they are a guest still.
 func TestAccessLostInTheMiddleOfAPushEndsIt(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		p := w.project("Shared")
+		p := w.subnotebook("Shared")
 		w.share(p, true)
-		w.svc.SetWatcher(&takesAway{w: w, project: p})
+		w.svc.SetWatcher(&takesAway{w: w, subnotebook: p})
 		first, second := uuid.NewString(), uuid.NewString()
 		_, _, err := w.svc.Push(context.Background(), w.users["guest"], w.ws, w.signed("guest",
-			op("page", first, later(0), newPage(p, nil, "Before")),
-			op("page", second, later(1), newPage(p, nil, "After")),
+			op("note", first, later(0), newNote(p, nil, "Before")),
+			op("note", second, later(1), newNote(p, nil, "After")),
 		))
 		if apperr.KindOf(err) != apperr.Gone {
 			t.Errorf("the push answers %v, want that access changed", err)
 		}
-		if w.count("pages", "id = ?", first) != 1 || w.count("pages", "id = ?", second) != 0 {
-			t.Errorf("made %d before and %d after the project was taken away, want 1 and 0",
-				w.count("pages", "id = ?", first), w.count("pages", "id = ?", second))
+		if w.count("notes", "id = ?", first) != 1 || w.count("notes", "id = ?", second) != 0 {
+			t.Errorf("made %d before and %d after the subnotebook was taken away, want 1 and 0",
+				w.count("notes", "id = ?", first), w.count("notes", "id = ?", second))
 		}
 	})
 }
@@ -79,13 +79,13 @@ func TestAPullAcrossAChangeOfAccessSaysSo(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
-		p := w.project("Hidden")
+		p := w.subnotebook("Hidden")
 		seq, err := w.st.GetChangeSeq(ctx, w.ws)
 		must(t, err)
 		plain := w.st.Queries
 		w.st.Queries = meanwhile{plain, func() {
 			w.share(p, true)
-			w.push("owner", op("page", uuid.NewString(), later(0), newPage(p, nil, "New")))
+			w.push("owner", op("note", uuid.NewString(), later(0), newNote(p, nil, "New")))
 		}}
 		_, err = w.svc.Pull(ctx, w.users["guest"], w.ws, seq)
 		w.st.Queries = plain
@@ -95,23 +95,23 @@ func TestAPullAcrossAChangeOfAccessSaysSo(t *testing.T) {
 	})
 }
 
-// A guest's trash holds what is deleted in the projects shared with them,
-// and nothing of any other, of the library's or of anyone's Unfiled.
-func TestAGuestsTrashIsTheirProjectsAlone(t *testing.T) {
+// A guest's trash holds what is deleted in the subnotebooks shared with them,
+// and nothing of any other, of the notebook's or of anyone's Unfiled.
+func TestAGuestsTrashIsTheirSubnotebooksAlone(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
-		shared, hidden, gone := w.project("Shared"), w.project("Hidden"), w.project("Unannounced")
+		shared, hidden, gone := w.subnotebook("Shared"), w.subnotebook("Hidden"), w.subnotebook("Unannounced")
 		w.share(shared, true)
-		w.push("owner", op("project", gone, later(1), deletedNow()))
+		w.push("owner", op("subnotebook", gone, later(1), deletedNow()))
 		var theirs []string
 		all := 1
-		for _, project := range []any{shared, hidden, nil} {
-			made := map[string]map[string]any{"folder": w.newFolder("owner", project, "Maps")}
-			if p, ok := project.(string); ok {
-				made["page"] = newPage(p, w.mainPage(p), "Notes")
+		for _, subnotebook := range []any{shared, hidden, nil} {
+			made := map[string]map[string]any{"folder": w.newFolder("owner", subnotebook, "Maps")}
+			if p, ok := subnotebook.(string); ok {
+				made["note"] = newNote(p, w.mainNote(p), "Notes")
 			} else {
-				made["page_template"] = map[string]any{"name": "Ship", "sort_key": "a0"}
+				made["note_template"] = map[string]any{"name": "Ship", "sort_key": "a0"}
 			}
 			for entity, row := range made {
 				id := uuid.NewString()
@@ -119,7 +119,7 @@ func TestAGuestsTrashIsTheirProjectsAlone(t *testing.T) {
 					wantStatus(t, res, "applied")
 				}
 				all++
-				if project == shared {
+				if subnotebook == shared {
 					theirs = append(theirs, id)
 				}
 			}
@@ -137,9 +137,9 @@ func TestAGuestsTrashIsTheirProjectsAlone(t *testing.T) {
 		slices.Sort(theirs)
 		// Something of the owner's own is in nobody else's.
 		own := uuid.NewString()
-		w.all("owner", op("page", own, later(1), newPage(nil, nil, "Mine")), op("page", own, later(2), deletedNow()))
+		w.all("owner", op("note", own, later(1), newNote(nil, nil, "Mine")), op("note", own, later(2), deletedNow()))
 		if got := listed("owner"); !slices.Contains(got, own) {
-			t.Errorf("the owner's trash lacks their own page: %v", got)
+			t.Errorf("the owner's trash lacks their own note: %v", got)
 		}
 		if got := listed("guest"); !slices.Equal(got, theirs) {
 			t.Errorf("the guest's trash holds %v, want %v", got, theirs)

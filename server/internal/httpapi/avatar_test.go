@@ -80,11 +80,11 @@ func TestAvatarsOverHTTP(t *testing.T) {
 		s := newServerOn(t, d)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+		_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 		team := ws["id"].(string)
 		dana := s.join(t, owner, team, "dana@example.com", "Dana", "member")
 		gus := s.join(t, owner, team, "gus@example.com", "Gus", "guest")
-		_, ws = owner.do("POST", "/libraries", map[string]string{"name": "Other"})
+		_, ws = owner.do("POST", "/notebooks", map[string]string{"name": "Other"})
 		sam := s.join(t, owner, ws["id"].(string), "sam@example.com", "Sam", "member")
 		_, me := dana.do("GET", "/me", nil)
 		danaID := me["id"].(string)
@@ -133,7 +133,7 @@ func TestAvatarsOverHTTP(t *testing.T) {
 		}
 
 		// Every list of people carries it.
-		_, members := owner.doList("GET", "/libraries/"+team+"/members")
+		_, members := owner.doList("GET", "/notebooks/"+team+"/members")
 		found := false
 		for _, m := range members {
 			if m["userId"] == danaID {
@@ -169,10 +169,10 @@ func TestAvatarsOverHTTP(t *testing.T) {
 		if resp, _ := gus.putAvatar(samplePNG(t, 64)); resp.StatusCode != 200 {
 			t.Fatalf("the guest's upload = %d", resp.StatusCode)
 		}
-		project := owner.project(team, "Garden")
-		_, guests := owner.doList("GET", "/libraries/"+team+"/projects/"+project+"/guests")
+		subnotebook := owner.subnotebook(team, "Garden")
+		_, guests := owner.doList("GET", "/notebooks/"+team+"/subnotebooks/"+subnotebook+"/guests")
 		if len(guests) != 1 || !strings.HasPrefix(guests[0]["avatar"].(string), "/api/v1/avatars/") {
-			t.Fatalf("project guests = %v", guests)
+			t.Fatalf("subnotebook guests = %v", guests)
 		}
 
 		// Only an admin takes someone else's picture down.

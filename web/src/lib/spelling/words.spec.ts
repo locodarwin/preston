@@ -37,7 +37,7 @@ describe('findWords', () => {
 	it('parts words at dashes', () => {
 		expect(keys('dark—darker than night')).toEqual(['dark', 'darker', 'than', 'night']);
 		expect(keys('dark--darker still')).toEqual(['dark', 'darker', 'still']);
-		expect(keys('pages–lists here')).toEqual(['pages', 'lists', 'here']);
+		expect(keys('notes–lists here')).toEqual(['notes', 'lists', 'here']);
 	});
 
 	it('leaves out speech that is cut off, and halves of pairs', () => {

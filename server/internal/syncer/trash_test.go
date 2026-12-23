@@ -33,41 +33,41 @@ func TestTheTrashKeepsWhatClientsBackdate(t *testing.T) {
 
 		home, shared, emptied := uuid.NewString(), uuid.NewString(), uuid.NewString()
 		w.push("owner",
-			op("project", home, tick(), newProject("Home")),
-			op("project", shared, tick(), newProject("Shared")),
-			op("project", emptied, tick(), newProject("Old")),
+			op("subnotebook", home, tick(), newSubnotebook("Home")),
+			op("subnotebook", shared, tick(), newSubnotebook("Shared")),
+			op("subnotebook", emptied, tick(), newSubnotebook("Old")),
 		)
 		w.share(shared, true)
-		// The device that goes offline has the page from before then.
+		// The device that goes offline has the note from before then.
 		offlineAt := clock.Add(-5 * 24 * time.Hour)
 		made := map[string]string{"offline": uuid.NewString()}
-		wantStatus(t, w.push("owner", op("page", made["offline"], hlcAt(offlineAt.Add(-time.Hour), "away"), newPage(home, nil, "offline")))[0], "applied")
+		wantStatus(t, w.push("owner", op("note", made["offline"], hlcAt(offlineAt.Add(-time.Hour), "away"), newNote(home, nil, "offline")))[0], "applied")
 		for _, name := range []string{"pushed", "pushedAhead", "patched", "patchedAhead", "guest", "under"} {
-			project := home
+			subnotebook := home
 			switch name {
 			case "guest":
-				project = shared
+				subnotebook = shared
 			case "under":
-				project = emptied
+				subnotebook = emptied
 			}
 			made[name] = uuid.NewString()
-			wantStatus(t, w.push("owner", op("page", made[name], tick(), newPage(project, nil, name)))[0], "applied")
+			wantStatus(t, w.push("owner", op("note", made[name], tick(), newNote(subnotebook, nil, name)))[0], "applied")
 		}
 
 		// Deleted far ahead first, so the list is seen to go by when the
 		// server took each deletion rather than by what it says.
-		wantStatus(t, w.push("member", op("page", made["pushedAhead"], tick(), map[string]any{"deleted_at": future}))[0], "applied")
-		wantStatus(t, w.push("member", op("page", made["pushed"], tick(), map[string]any{"deleted_at": past}))[0], "applied")
-		wantStatus(t, w.push("owner", op("project", emptied, tick(), map[string]any{"deleted_at": past}))[0], "applied")
-		wantStatus(t, w.push("guest", op("page", made["guest"], tick(), map[string]any{"deleted_at": past}))[0], "applied")
+		wantStatus(t, w.push("member", op("note", made["pushedAhead"], tick(), map[string]any{"deleted_at": future}))[0], "applied")
+		wantStatus(t, w.push("member", op("note", made["pushed"], tick(), map[string]any{"deleted_at": past}))[0], "applied")
+		wantStatus(t, w.push("owner", op("subnotebook", emptied, tick(), map[string]any{"deleted_at": past}))[0], "applied")
+		wantStatus(t, w.push("guest", op("note", made["guest"], tick(), map[string]any{"deleted_at": past}))[0], "applied")
 		tick()
-		w.mustWrite("member", syncer.Write{Entity: "page", ID: made["patched"], Mode: syncer.Update, Fields: fields(map[string]any{"deleted_at": past})})
+		w.mustWrite("member", syncer.Write{Entity: "note", ID: made["patched"], Mode: syncer.Update, Fields: fields(map[string]any{"deleted_at": past})})
 		tick()
-		w.mustWrite("member", syncer.Write{Entity: "page", ID: made["patchedAhead"], Mode: syncer.Update, Fields: fields(map[string]any{"deleted_at": future})})
+		w.mustWrite("member", syncer.Write{Entity: "note", ID: made["patchedAhead"], Mode: syncer.Update, Fields: fields(map[string]any{"deleted_at": future})})
 		// Deleted on a device five days ago, sent only now: the device's
 		// time is kept as it said, and the stay counts from now.
-		wantStatus(t, w.push("member", op("page", made["offline"], hlcAt(offlineAt, "away"), map[string]any{"deleted_at": offlineAt.Format(time.RFC3339Nano)}))[0], "applied")
-		if got := w.rowFields("page", made["offline"])["deleted_at"]; got != offlineAt.Format(time.RFC3339Nano) {
+		wantStatus(t, w.push("member", op("note", made["offline"], hlcAt(offlineAt, "away"), map[string]any{"deleted_at": offlineAt.Format(time.RFC3339Nano)}))[0], "applied")
+		if got := w.rowFields("note", made["offline"])["deleted_at"]; got != offlineAt.Format(time.RFC3339Nano) {
 			t.Fatalf("the offline delete is stored as %v, want the device's %s", got, offlineAt.Format(time.RFC3339Nano))
 		}
 		deleted := []string{made["pushed"], made["pushedAhead"], made["patched"], made["patchedAhead"], made["offline"], made["guest"], emptied}
@@ -99,9 +99,9 @@ func TestTheTrashKeepsWhatClientsBackdate(t *testing.T) {
 				t.Fatalf("%s: purged %d rows, want none", when, n)
 			}
 			for _, id := range append(deleted, made["under"]) {
-				table := "pages"
+				table := "notes"
 				if id == emptied {
-					table = "projects"
+					table = "subnotebooks"
 				}
 				if w.count(table, "id = ?", id) != 1 {
 					t.Fatalf("%s: %s is gone", when, id)
@@ -114,7 +114,7 @@ func TestTheTrashKeepsWhatClientsBackdate(t *testing.T) {
 		must(t, err)
 		var notes []string
 		for _, r := range trash {
-			if r.Entity == "page" {
+			if r.Entity == "note" {
 				notes = append(notes, r.ID)
 			}
 		}
@@ -123,7 +123,7 @@ func TestTheTrashKeepsWhatClientsBackdate(t *testing.T) {
 		}
 
 		// Brought back from the trash it is live again, and stays so.
-		w.push("member", op("page", made["pushed"], tick(), map[string]any{"deleted_at": nil}))
+		w.push("member", op("note", made["pushed"], tick(), map[string]any{"deleted_at": nil}))
 		deleted = deleted[1:]
 
 		taken := clock
@@ -140,20 +140,20 @@ func TestTheTrashKeepsWhatClientsBackdate(t *testing.T) {
 			t.Fatal("the trash still lists what was purged")
 		}
 		for _, id := range deleted {
-			if w.count("pages", "id = ?", id)+w.count("projects", "id = ?", id) != 0 {
+			if w.count("notes", "id = ?", id)+w.count("subnotebooks", "id = ?", id) != 0 {
 				t.Fatalf("%s survived the purge", id)
 			}
 		}
-		if w.count("pages", "id = ?", made["under"]) != 0 {
-			t.Fatal("the page in the purged project survived it")
+		if w.count("notes", "id = ?", made["under"]) != 0 {
+			t.Fatal("the note in the purged subnotebook survived it")
 		}
-		if w.count("pages", "id = ? AND deleted_at IS NULL", made["pushed"]) != 1 {
-			t.Fatal("the page brought back was purged")
+		if w.count("notes", "id = ? AND deleted_at IS NULL", made["pushed"]) != 1 {
+			t.Fatal("the note brought back was purged")
 		}
 	})
 }
 
-// A page brought back and deleted again, with a deleted_at as old as
+// A note brought back and deleted again, with a deleted_at as old as
 // before, is in the trash for its full time from the second deletion.
 func TestDeletingAgainStartsTheTrashTimeAgain(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
@@ -163,10 +163,10 @@ func TestDeletingAgainStartsTheTrashTimeAgain(t *testing.T) {
 		clock := start
 		w.svc.SetNow(func() time.Time { return clock })
 		const past = "2000-01-01T00:00:00Z"
-		note := w.page(w.project("Home"), "Fence").ID
+		note := w.note(w.subnotebook("Home"), "Fence").ID
 		put := func(deletedAt any) {
 			t.Helper()
-			w.mustWrite("owner", syncer.Write{Entity: "page", ID: note, Mode: syncer.Update, Fields: fields(map[string]any{"deleted_at": deletedAt})})
+			w.mustWrite("owner", syncer.Write{Entity: "note", ID: note, Mode: syncer.Update, Fields: fields(map[string]any{"deleted_at": deletedAt})})
 		}
 		clock = clock.Add(time.Second)
 		put(past)
@@ -174,7 +174,7 @@ func TestDeletingAgainStartsTheTrashTimeAgain(t *testing.T) {
 		put(nil)
 		clock = clock.Add(20 * 24 * time.Hour)
 		put(past)
-		if got := w.rowFields("page", note)["deleted_at"]; got != past {
+		if got := w.rowFields("note", note)["deleted_at"]; got != past {
 			t.Fatalf("deleted_at = %v, want %s", got, past)
 		}
 		again := clock
@@ -216,20 +216,20 @@ func (w *world) atDay() func(day float64) string {
 }
 
 // What nobody put in the trash is never taken with what is above it: a
-// page in the trash stays, and is listed there, while one under it that
+// note in the trash stays, and is listed there, while one under it that
 // a device sent later is live, and goes when that one has had its own time.
 // So for a folder with a live folder or file in it.
 func TestPurgeLeavesWhatHoldsLiveRows(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
-		for _, kind := range []string{"page", "folder", "file"} {
+		for _, kind := range []string{"note", "folder", "file"} {
 			t.Run(kind, func(t *testing.T) {
 				w := newWorld(t, d)
 				at := w.atDay()
 				p := uuid.NewString()
-				w.push("owner", op("project", p, at(0), newProject("House")))
+				w.push("owner", op("subnotebook", p, at(0), newSubnotebook("House")))
 				entity, in := kind, "parent_id"
-				row := func(parent any) map[string]any { return newPage(p, parent, "One") }
+				row := func(parent any) map[string]any { return newNote(p, parent, "One") }
 				switch kind {
 				case "folder", "file":
 					entity = "folder"
@@ -245,7 +245,7 @@ func TestPurgeLeavesWhatHoldsLiveRows(t *testing.T) {
 				}
 				// The member's device was offline when they went.
 				if kind == "file" {
-					up, err := w.svc.CreateFile(ctx, w.users["member"], w.ws, syncer.NewFile{ProjectID: p, Name: "map.png", Mime: "image/png", StorageKey: "k", Size: 1}, syncer.Limits{})
+					up, err := w.svc.CreateFile(ctx, w.users["member"], w.ws, syncer.NewFile{SubnotebookID: p, Name: "map.png", Mime: "image/png", StorageKey: "k", Size: 1}, syncer.Limits{})
 					must(t, err)
 					under, in = up.File.ID, "folder_id"
 					wantStatus(t, w.push("member", op("file", under, at(0.1), map[string]any{in: middle}))[0], "applied")
@@ -290,16 +290,16 @@ func TestPurgeLeavesWhatHoldsLiveRows(t *testing.T) {
 	})
 }
 
-// A deleted project goes with what is in it, but not while someone who had
+// A deleted subnotebook goes with what is in it, but not while someone who had
 // it on their device still writes there.
-func TestPurgeLeavesAProjectBeingWrittenIn(t *testing.T) {
+func TestPurgeLeavesASubnotebookBeingWrittenIn(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
 		at := w.atDay()
 		p, s := uuid.NewString(), uuid.NewString()
-		w.push("owner", op("project", p, at(0), newProject("House")), op("page", s, at(0), newPage(p, nil, "One")), op("project", p, at(0), deletedNow()))
-		wantStatus(t, w.push("member", op("page_update", uuid.NewString(), at(20), pageRow(s, edit(t, 11, "Written on the train."))))[0], "applied")
+		w.push("owner", op("subnotebook", p, at(0), newSubnotebook("House")), op("note", s, at(0), newNote(p, nil, "One")), op("subnotebook", p, at(0), deletedNow()))
+		wantStatus(t, w.push("member", op("note_update", uuid.NewString(), at(20), noteRow(s, edit(t, 11, "Written on the train."))))[0], "applied")
 		for _, c := range []struct {
 			day  float64
 			left int
@@ -309,8 +309,8 @@ func TestPurgeLeavesAProjectBeingWrittenIn(t *testing.T) {
 			must(t, err)
 			trash, err := w.svc.Trash(ctx, w.users["owner"], w.ws)
 			must(t, err)
-			if n := w.count("pages", "id = ?", s) + w.count("projects", "id = ?", p); n != 2*c.left || len(trash) != c.left {
-				t.Fatalf("day %v: %d of the project and its page left, %d in the trash; want %d each", c.day, n, len(trash), c.left)
+			if n := w.count("notes", "id = ?", s) + w.count("subnotebooks", "id = ?", p); n != 2*c.left || len(trash) != c.left {
+				t.Fatalf("day %v: %d of the subnotebook and its note left, %d in the trash; want %d each", c.day, n, len(trash), c.left)
 			}
 		}
 	})

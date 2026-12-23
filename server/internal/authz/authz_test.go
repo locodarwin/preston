@@ -8,9 +8,9 @@ func TestCan(t *testing.T) {
 		action Action
 		want   [4]bool
 	}{
-		{ViewLibrary, [4]bool{true, true, true, true}},
-		{RenameLibrary, [4]bool{true, true, false, false}},
-		{DeleteLibrary, [4]bool{true, false, false, false}},
+		{ViewNotebook, [4]bool{true, true, true, true}},
+		{RenameNotebook, [4]bool{true, true, false, false}},
+		{DeleteNotebook, [4]bool{true, false, false, false}},
 		{ViewMembers, [4]bool{true, true, true, false}},
 		{InviteMembers, [4]bool{true, true, false, false}},
 		{ManageMembers, [4]bool{true, true, false, false}},
@@ -25,7 +25,7 @@ func TestCan(t *testing.T) {
 			}
 		}
 	}
-	if Can(Role("superuser"), ViewLibrary) {
+	if Can(Role("superuser"), ViewNotebook) {
 		t.Error("an unknown role must be refused")
 	}
 }
@@ -110,7 +110,7 @@ func TestCanInstance(t *testing.T) {
 		{LimitFiles, true, false},
 		{ManageSecondSteps, true, false},
 		{InstanceAction("instance.unknown"), false, false},
-		{InstanceAction(ViewLibrary), false, false},
+		{InstanceAction(ViewNotebook), false, false},
 	}
 	for _, row := range table {
 		if got := CanInstance(true, row.action); got != row.admin {

@@ -105,7 +105,7 @@ describe('lists', () => {
 		expect(wrong(text, one)).toHaveLength(5);
 		one.setLists([
 			{ id: 'mine', words: ['Ysolde'] },
-			{ id: 'project', words: ["Kael'thorin"] }
+			{ id: 'subnotebook', words: ["Kael'thorin"] }
 		]);
 		expect(wrong(text, one)).toEqual(['ysolde', 'Kaelthorin']);
 		expect(one.suggest('Kaelthorin')[0]).toBe("Kael'thorin");
@@ -116,7 +116,7 @@ describe('lists', () => {
 
 	it('take a hyphenated name whole', () => {
 		const one = checker('en-US');
-		one.setLists([{ id: 'library', words: ['Al-Zahrik'] }]);
+		one.setLists([{ id: 'notebook', words: ['Al-Zahrik'] }]);
 		expect(wrong('Al-Zahrik’s ship, Al-Zahrok’s ship', one)).toEqual(['Zahrok’s']);
 	});
 });

@@ -244,18 +244,18 @@ func rebindQ(d *db.DB, q string) string {
 	return b.String()
 }
 
-// A library's owner changes need a recent sign-in, as an instance admin's
+// A notebook's owner changes need a recent sign-in, as an instance admin's
 // changes to people do: changing a role, removing someone, inviting an
-// owner and deleting the library. A stolen owner session alone can't
-// demote or remove the other owners, hand the library over, or delete
+// owner and deleting the notebook. A stolen owner session alone can't
+// demote or remove the other owners, hand the notebook over, or delete
 // it. Leaving, and inviting a member, need none.
 func TestOwnerChangesNeedRecentSignIn(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		s := newServerOn(t, d)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, made := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
-		ws := "/libraries/" + made["id"].(string)
+		_, made := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
+		ws := "/notebooks/" + made["id"].(string)
 		dana := s.join(t, owner, made["id"].(string), "dana@example.com", "Dana", "owner")
 		eve := s.join(t, owner, made["id"].(string), "eve@example.com", "Eve", "member")
 		danaID, eveID := dana.userID(), eve.userID()
@@ -295,7 +295,7 @@ func TestOwnerChangesNeedRecentSignIn(t *testing.T) {
 			t.Fatalf("roles after refused changes: Dana %q, Eve %q", role(danaID), role(eveID))
 		}
 		if resp, _ := owner.do("GET", ws+"/members", nil); resp.StatusCode != 200 {
-			t.Fatalf("the library after a refused delete = %d", resp.StatusCode)
+			t.Fatalf("the notebook after a refused delete = %d", resp.StatusCode)
 		}
 
 		// Inviting a member, and leaving, need no recent sign-in.
@@ -338,8 +338,8 @@ func TestInvitingAnAdminNeedsARecentSignIn(t *testing.T) {
 		s := newServerOn(t, d)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
-		path := "/libraries/" + ws["id"].(string) + "/invites"
+		_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
+		path := "/notebooks/" + ws["id"].(string) + "/invites"
 		if _, err := d.ExecContext(context.Background(), rebindQ(d, "UPDATE sessions SET created_at = ?"), time.Now().Add(-11*time.Minute).UTC()); err != nil {
 			t.Fatal(err)
 		}
@@ -374,7 +374,7 @@ func TestEmailChangeLinkNeedsTheAccount(t *testing.T) {
 				t.Errorf("%s signed out = %d %v", path, resp.StatusCode, body)
 			}
 		}
-		_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+		_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 		other := s.join(t, owner, ws["id"].(string), "other@example.com", "Other", "member")
 		for _, path := range []string{"/auth/email/peek", "/auth/email/verify"} {
 			if resp, body := other.do("POST", path, token); resp.StatusCode != 403 || body["error"] != "other_account" {

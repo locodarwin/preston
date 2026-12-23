@@ -1,5 +1,5 @@
 // Settings' pages in their three sections: about
-// you, about a library (the one the picker in the Library heading
+// you, about a notebook (the one the picker in the Notebook heading
 // chooses), and
 // about this Preston (Admin, for its admins). Each page has an icon, so a page never reads as a
 // heading. The rail draws this; roles and the desktop app's local mode leave
@@ -7,8 +7,8 @@
 import { resolve } from '$app/paths';
 import type { RailIconName } from './railIcons';
 import type { Schemas } from './api/client';
-import { librarySettings, type LibraryPage } from './settingsAddress';
-export { librarySettings, type LibraryPage };
+import { notebookSettings, type NotebookPage } from './settingsAddress';
+export { notebookSettings, type NotebookPage };
 import { canViewMembers } from './roles';
 
 export interface NavItem {
@@ -16,12 +16,12 @@ export interface NavItem {
 	href: string;
 	/** Its icon in the rail (railIcons.ts). */
 	icon: RailIconName;
-	/** A library's page, for keeping to the same page when the picker changes. */
-	page?: LibraryPage;
+	/** A notebook's page, for keeping to the same page when the picker changes. */
+	page?: NotebookPage;
 }
 
 export interface NavGroup {
-	id: 'you' | 'library' | 'preston';
+	id: 'you' | 'notebook' | 'preston';
 	/** What the rail shows: a section's name. */
 	label: string;
 	/** What a screen reader hears for the list, when the label leans on the heading. */
@@ -30,15 +30,15 @@ export interface NavGroup {
 }
 
 export interface NavFor {
-	/** The library the picker chooses, if any. */
-	library: Schemas['Library'] | null;
+	/** The notebook the picker chooses, if any. */
+	notebook: Schemas['Notebook'] | null;
 	/** The desktop app's mode on this computer: no sign-in, nobody else, nothing leaving it. */
 	local: boolean;
 	instanceAdmin: boolean;
 }
 
-/** Settings' groups and their pages, for this person, library and mode. */
-export function settingsNav({ library: w, local, instanceAdmin }: NavFor): NavGroup[] {
+/** Settings' groups and their pages, for this person, notebook and mode. */
+export function settingsNav({ notebook: w, local, instanceAdmin }: NavFor): NavGroup[] {
 	const you: NavItem[] = [
 		{ label: 'Profile', icon: 'profile', href: resolve('/(app)/settings/profile') },
 		{ label: 'Appearance', icon: 'appearance', href: resolve('/(app)/settings/appearance') },
@@ -56,15 +56,15 @@ export function settingsNav({ library: w, local, instanceAdmin }: NavFor): NavGr
 	];
 	const groups: NavGroup[] = [{ id: 'you', label: 'You', items: you }];
 	if (w) {
-		const at = (label: string, page: LibraryPage): NavItem => ({
+		const at = (label: string, page: NotebookPage): NavItem => ({
 			label,
 			page,
 			icon: page,
-			href: librarySettings(w.id, page)
+			href: notebookSettings(w.id, page)
 		});
 		const shared = !w.isPersonal;
 		groups.push({
-			id: 'library',
+			id: 'notebook',
 			label: 'Notebook',
 			listLabel: w.name,
 			items: [

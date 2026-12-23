@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { session } from '#lib/session.svelte.js';
-	import { settingsLibrary } from '#lib/settingsLibrary.svelte.js';
+	import { settingsNotebook } from '#lib/settingsNotebook.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
-	// An address can name a library this person has left, or never had.
-	const ws = $derived(settingsLibrary());
+	// An address can name a notebook this person has left, or never had.
+	const ws = $derived(settingsNotebook());
 </script>
 
 {#if ws}
 	{@render children()}
-{:else if session.libraries.length}
+{:else if session.notebooks.length}
 	<section>
 		<h2>Not one of your notebooks</h2>
 		<p class="hint">

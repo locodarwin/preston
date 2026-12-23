@@ -39,8 +39,8 @@ describe('wordDiff', () => {
 	});
 
 	it('handles nothing before, nothing after, and no change', () => {
-		expect(show('', 'New page')).toBe('{+New page+}');
-		expect(show('Old page', '')).toBe('[-Old page-]');
+		expect(show('', 'New note')).toBe('{+New note+}');
+		expect(show('Old note', '')).toBe('[-Old note-]');
 		expect(wordDiff('Same', 'Same')).toEqual([{ kind: 'same', text: 'Same' }]);
 	});
 });

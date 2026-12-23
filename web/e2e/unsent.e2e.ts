@@ -1,17 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SERVER } from '../playwright.config';
 import {
-	addProject,
+	addSubnotebook,
 	apiCall,
 	controlled,
 	freshSignIn,
 	linkFromEmail,
 	make,
-	makeProject,
+	makeSubnotebook,
 	newMember,
 	newOwner,
 	newPerson,
-	openPage,
+	openNote,
 	OWNER,
 	pageAt,
 	showDetails,
@@ -37,7 +37,7 @@ test('signing out warns of edits not sent yet', async ({ browser, isMobile }) =>
 	await controlled(own);
 	await context.setOffline(true);
 	// A novel, its first chapter and scene: three changes.
-	await addProject(own, 'Written offline');
+	await addSubnotebook(own, 'Written offline');
 
 	await own.getByRole('button', { name: 'Sign out', exact: true }).click();
 	await expect(own.getByRole('alert').filter({ hasText: '3 changes not sent yet' })).toBeVisible();
@@ -58,7 +58,7 @@ test('edits outlast a session that ends while the app is open', async ({ browser
 	} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Otto');
 	await controlled(own);
 	await context.setOffline(true);
-	await addProject(own, 'Kept through signing in');
+	await addSubnotebook(own, 'Kept through signing in');
 
 	// The session ends elsewhere while this page cannot hear of it.
 	const ended = await context.request.post('/api/v1/auth/sign-out', {
@@ -77,12 +77,12 @@ test('edits outlast a session that ends while the app is open', async ({ browser
 	).toBeVisible();
 	await expect
 		.poll(async () => {
-			const libraries = await context.request.get('/api/v1/libraries');
-			const list = (await libraries.json()) as { id: string; isPersonal: boolean }[];
+			const notebooks = await context.request.get('/api/v1/notebooks');
+			const list = (await notebooks.json()) as { id: string; isPersonal: boolean }[];
 			let found = 0;
 			for (const w of list) {
-				const projects = await context.request.get(`/api/v1/libraries/${w.id}/projects`);
-				if ((await projects.text()).includes('Kept through signing in')) found++;
+				const subnotebooks = await context.request.get(`/api/v1/notebooks/${w.id}/subnotebooks`);
+				if ((await subnotebooks.text()).includes('Kept through signing in')) found++;
 			}
 			return found;
 		})
@@ -95,7 +95,7 @@ test('someone else signing in here does not send them', async ({ browser }) => {
 	const { email: other } = await newPerson(open, 'Ned');
 	await controlled(own);
 	await context.setOffline(true);
-	await addProject(own, 'Not for Ned');
+	await addSubnotebook(own, 'Not for Ned');
 	const ended = await context.request.post('/api/v1/auth/sign-out', {
 		headers: { Origin: SERVER }
 	});
@@ -104,27 +104,27 @@ test('someone else signing in here does not send them', async ({ browser }) => {
 	await expect(own).toHaveURL(/login/);
 
 	await signInAs(own, other);
-	await expect(own.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(own.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await expect(own.getByText('Not for Ned')).toHaveCount(0);
 	expect(await own.evaluate(() => localStorage.getItem('preston.unsent'))).toBeNull();
 });
 
 /** A place to write in a new book, and where its words are kept. */
-async function writeIn(page: Page, library: string, what: 'page' | 'scene') {
-	const { id } = await makeProject(page, library, { name: 'Low Water' });
-	if (what === 'page') {
-		const at = await openPage(page, library, { project_id: id });
-		await page.getByRole('textbox', { name: 'Page', exact: true }).click();
-		return `/libraries/${library}/pages/${at}`;
+async function writeIn(page: Page, notebook: string, what: 'note' | 'scene') {
+	const { id } = await makeSubnotebook(page, notebook, { name: 'Low Water' });
+	if (what === 'note') {
+		const at = await openNote(page, notebook, { subnotebook_id: id });
+		await page.getByRole('textbox', { name: 'Note', exact: true }).click();
+		return `/notebooks/${notebook}/pages/${at}`;
 	}
-	const scene = { project_id: id, kind: 'scene', sort_key: 'aA' };
-	const at = await make(page, library, 'sections', scene);
-	await page.goto(`/projects/${id}?ws=${library}&section=${at}`);
+	const scene = { subnotebook_id: id, kind: 'scene', sort_key: 'aA' };
+	const at = await make(page, notebook, 'sections', scene);
+	await page.goto(`/subnotebooks/${id}?ws=${notebook}&section=${at}`);
 	await page.locator(`.ms-section[data-id="${at}"] .ms-text`).click();
-	return `/libraries/${library}/sections/${at}`;
+	return `/notebooks/${notebook}/sections/${at}`;
 }
 
-for (const what of ['page', 'scene'] as const)
+for (const what of ['note', 'scene'] as const)
 	test(`signing out right after typing in a ${what} sends the last words, or warns`, async ({
 		browser,
 		isMobile
@@ -133,9 +133,9 @@ for (const what of ['page', 'scene'] as const)
 		const { page: owner } = await newOwner(browser, 'Owen');
 		await owner.goto('/');
 		const ada = await newMember(owner, () => browser.newContext(SIGNED_OUT), 'Ada');
-		const { page, context, library } = ada;
+		const { page, context, notebook } = ada;
 		const out = page.getByRole('button', { name: 'Sign out', exact: true });
-		const at = await writeIn(page, library.id, what);
+		const at = await writeIn(page, notebook.id, what);
 		await expect(out).toBeVisible();
 		await page.keyboard.type('Earlier words.');
 		await synced(page);
@@ -147,7 +147,7 @@ for (const what of ['page', 'scene'] as const)
 		await context.setOffline(false);
 		await synced(page);
 
-		const text = what === 'page' ? '.doc-body' : '.ms-text';
+		const text = what === 'note' ? '.doc-body' : '.ms-text';
 		await page.locator(text).first().click();
 		await page.keyboard.press('End');
 		await page.keyboard.type(' The last sentence.');
@@ -159,8 +159,8 @@ for (const what of ['page', 'scene'] as const)
 
 test('a session that ends while someone types keeps the last words', async ({ browser }) => {
 	const ada = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ada');
-	const { page, context, library, email } = ada;
-	const at = await writeIn(page, library.id, 'page');
+	const { page, context, notebook, email } = ada;
+	const at = await writeIn(page, notebook.id, 'note');
 	const address = page.url();
 	await page.keyboard.type('Earlier words.');
 	// A phone shows no sync status here.
@@ -176,7 +176,7 @@ test('a session that ends while someone types keeps the last words', async ({ br
 	await expect(page.getByRole('alert').filter({ hasText: 'Sign in again to send' })).toBeVisible();
 	const back = await freshSignIn(context, email);
 	await back.goto(address);
-	await expect(back.getByRole('textbox', { name: 'Page', exact: true })).toContainText(
+	await expect(back.getByRole('textbox', { name: 'Note', exact: true })).toContainText(
 		'Earlier words. The last sentence.'
 	);
 });
@@ -184,21 +184,21 @@ test('a session that ends while someone types keeps the last words', async ({ br
 test('closing the tab right after typing keeps the last words', async ({ browser, isMobile }) => {
 	test.skip(isMobile, 'the same pages on a phone');
 	const ada = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ada');
-	const { context, library } = ada;
+	const { context, notebook } = ada;
 	await showDetails(context);
-	const { id, sections } = await makeProject(ada.page, library.id, { name: 'Low Water' }, [
+	const { id, sections } = await makeSubnotebook(ada.page, notebook.id, { name: 'Low Water' }, [
 		{ title: 'The harbor' }
 	]);
-	const other = await makeProject(ada.page, library.id, { name: 'High Water' }, [
+	const other = await makeSubnotebook(ada.page, notebook.id, { name: 'High Water' }, [
 		{ title: 'The gate', kind: 'chapter' }
 	]);
-	const at = await openPage(ada.page, library.id, { project_id: id, title: 'Ines' });
+	const at = await openNote(ada.page, notebook.id, { subnotebook_id: id, title: 'Ines' });
 	await synced(ada.page);
-	const book = `/projects/${id}?ws=${library.id}&section=${sections[0]}`;
-	const chapter = `/projects/${other.id}?ws=${library.id}&section=${other.sections[0]}`;
+	const book = `/subnotebooks/${id}?ws=${notebook.id}&section=${sections[0]}`;
+	const chapter = `/subnotebooks/${other.id}?ws=${notebook.id}&section=${other.sections[0]}`;
 	const fields: [string, (p: Page) => ReturnType<Page['getByLabel']>][] = [
-		[pageAt(library.id, at), (p) => p.getByRole('textbox', { name: 'Page', exact: true })],
-		[pageAt(library.id, at), (p) => p.getByLabel('Page title')],
+		[pageAt(notebook.id, at), (p) => p.getByRole('textbox', { name: 'Note', exact: true })],
+		[pageAt(notebook.id, at), (p) => p.getByLabel('Note title')],
 		[book, (p) => p.locator('.ms-text').first()],
 		// A title on its heading in the text, which is a field once it is clicked.
 		[chapter, (p) => p.locator('.ms-title, .ms-title-input').first()],

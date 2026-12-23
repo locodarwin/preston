@@ -8,35 +8,35 @@ const kinds = (id: Parameters<typeof conflicts>[1], b: string) =>
 
 describe('conflicts', () => {
 	it('keeps reserved keys for the browser and the system', () => {
-		const [c] = conflicts(map, 'page.quick', 'Mod+w');
+		const [c] = conflicts(map, 'note.quick', 'Mod+w');
 		expect(c.kind).toBe('reserved');
 		expect(c.message).toBe("Ctrl+W closes the browser tab; Preston can't use it.");
-		expect(kinds('page.quick', 'Mod+l')).toEqual(['reserved']);
-		expect(kinds('page.quick', 'Tab')).toEqual(['reserved']);
+		expect(kinds('note.quick', 'Mod+l')).toEqual(['reserved']);
+		expect(kinds('note.quick', 'Tab')).toEqual(['reserved']);
 		expect(kinds('go.trash', 'g Escape')).toContain('reserved');
 	});
 
 	it('reserves Alt and the side arrows anywhere, but not on a note', () => {
 		expect(kinds('go.trash', 'Alt+ArrowLeft')[0]).toBe('reserved');
-		expect(kinds('page.move-out', 'Alt+ArrowLeft')).toEqual([]);
-		expect(kinds('page.move-out', 'Space')).toEqual([]);
+		expect(kinds('note.move-out', 'Alt+ArrowLeft')).toEqual([]);
+		expect(kinds('note.move-out', 'Space')).toEqual([]);
 		expect(kinds('go.trash', 'Space')).toEqual(['reserved']);
 	});
 
 	it("finds a command's own fixed key, which it always has", () => {
-		const [c] = conflicts(map, 'page.next', 'ArrowDown');
-		expect(c).toMatchObject({ kind: 'fixed', other: 'page.next' });
+		const [c] = conflicts(map, 'note.next', 'ArrowDown');
+		expect(c).toMatchObject({ kind: 'fixed', other: 'note.next' });
 		expect(c.message).toBe("Down arrow is always one of “Next note”'s keys already.");
 	});
 
 	it('refuses a sequence on a focused note', () => {
-		expect(kinds('page.lock', 'g x')).toEqual(['sequence']);
+		expect(kinds('note.lock', 'g x')).toEqual(['sequence']);
 	});
 
 	it("keeps another command's fixed keys", () => {
-		const [c] = conflicts(map, 'page.lock', 'ArrowDown');
+		const [c] = conflicts(map, 'note.lock', 'ArrowDown');
 		expect(c.kind).toBe('fixed');
-		expect(c.other).toBe('page.next');
+		expect(c.other).toBe('note.next');
 	});
 
 	it("keeps the theme editor's undo keys from the shell's commands", () => {
@@ -52,7 +52,7 @@ describe('conflicts', () => {
 		undo.set('undo', []);
 		expect(conflicts(undo, 'undo', 'Mod+z')).toEqual([]);
 		// A focused note is not heard while the editor is open.
-		expect(kinds('page.lock', 'Mod+y')).toEqual([]);
+		expect(kinds('note.lock', 'Mod+y')).toEqual([]);
 	});
 
 	it('asks for a modifier where the command works while typing', () => {
@@ -62,14 +62,14 @@ describe('conflicts', () => {
 	});
 
 	it('finds the same key in the same scope', () => {
-		const [c] = conflicts(map, 'page.new', 'x');
-		expect(c).toMatchObject({ kind: 'same-scope', other: 'page.lock' });
+		const [c] = conflicts(map, 'note.new', 'x');
+		expect(c).toMatchObject({ kind: 'same-scope', other: 'note.lock' });
 		expect(c.message).toBe('X already does “Lock or unlock” on a note in the list.');
 	});
 
 	it('finds the same key in an overlapping scope', () => {
-		const [c] = conflicts(map, 'page.lock', 'n');
-		expect(c).toMatchObject({ kind: 'overlap', other: 'page.quick' });
+		const [c] = conflicts(map, 'note.lock', 'n');
+		expect(c).toMatchObject({ kind: 'overlap', other: 'note.quick' });
 		expect(c.message).toBe(
 			'On a note in the list, N would do “Lock or unlock” instead of “Quick note”.'
 		);
@@ -93,43 +93,43 @@ describe('swapConflicts', () => {
 	) => swapConflicts(map, { id, old }, { id: other, key }).map((c) => c.kind);
 
 	it('allows a swap the other command can take', () => {
-		expect(after('page.lock', 'x', 'page.new', 'a')).toEqual([]);
+		expect(after('note.lock', 'x', 'note.new', 'a')).toEqual([]);
 	});
 
 	it('never hands the palette a plain key', () => {
 		// Quick note's N for the palette's Ctrl+K: every N typed would open it.
-		expect(after('page.quick', 'n', 'palette', 'Mod+k')).toContain('field');
+		expect(after('note.quick', 'n', 'palette', 'Mod+k')).toContain('field');
 	});
 
 	it('never hands a focused scope a sequence', () => {
-		// Go to the subnotebooks's G S for Lock's X: G S never fires on a page.
-		expect(after('go.library', 'g s', 'page.lock', 'x')).toContain('sequence');
+		// Go to the subnotebooks's G S for Lock's X: G S never fires on a note.
+		expect(after('go.notebook', 'g s', 'note.lock', 'x')).toContain('sequence');
 	});
 
 	it('never hands a command a reserved key', () => {
 		// A note's Alt+Left for Quick note's N: the browser goes back.
-		expect(after('page.move-out', 'Alt+ArrowLeft', 'page.quick', 'n')).toContain('reserved');
+		expect(after('note.move-out', 'Alt+ArrowLeft', 'note.quick', 'n')).toContain('reserved');
 	});
 });
 
 describe('swap', () => {
 	it('moves rather than swaps when asked to', () => {
-		const out = swap({}, { id: 'page.quick', old: 'n' }, { id: 'palette', key: 'Mod+k' }, false);
-		expect(out).toEqual({ palette: [], 'page.quick': ['Mod+k'] });
+		const out = swap({}, { id: 'note.quick', old: 'n' }, { id: 'palette', key: 'Mod+k' }, false);
+		expect(out).toEqual({ palette: [], 'note.quick': ['Mod+k'] });
 	});
 
 	it('gives the other command the key being replaced', () => {
-		const out = swap({}, { id: 'page.lock', old: 'x' }, { id: 'page.new', key: 'a' });
-		expect(out).toEqual({ 'page.lock': ['a'], 'page.new': ['x'] });
+		const out = swap({}, { id: 'note.lock', old: 'x' }, { id: 'note.new', key: 'a' });
+		expect(out).toEqual({ 'note.lock': ['a'], 'note.new': ['x'] });
 	});
 
 	it('moves a key that is being added', () => {
-		const out = swap({}, { id: 'page.lock' }, { id: 'page.new', key: 'a' });
-		expect(out).toEqual({ 'page.lock': ['x', 'a'], 'page.new': [] });
+		const out = swap({}, { id: 'note.lock' }, { id: 'note.new', key: 'a' });
+		expect(out).toEqual({ 'note.lock': ['x', 'a'], 'note.new': [] });
 	});
 
 	it('drops entries that end up as the defaults', () => {
-		const once = swap({}, { id: 'page.lock', old: 'x' }, { id: 'page.new', key: 'a' });
-		expect(swap(once, { id: 'page.lock', old: 'a' }, { id: 'page.new', key: 'x' })).toEqual({});
+		const once = swap({}, { id: 'note.lock', old: 'x' }, { id: 'note.new', key: 'a' });
+		expect(swap(once, { id: 'note.lock', old: 'a' }, { id: 'note.new', key: 'x' })).toEqual({});
 	});
 });

@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The text a template's pages start with, written as a page is. Loaded
+	// The text a template's notes start with, written as a note is. Loaded
 	// when it is shown, with the editor.
 	import type { Editor } from '@tiptap/core';
 	import { untrack } from 'svelte';

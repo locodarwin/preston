@@ -141,7 +141,7 @@ function gone(doc: Y.Doc, client: number, clock: number): boolean {
 }
 
 /**
- * Applies an update from elsewhere to a page's document, under the
+ * Applies an update from elsewhere to a note's document, under the
  * source's own origin, and returns the words that were dropped by it.
  */
 export function receive(doc: Y.Doc, update: Uint8Array, origin: unknown): Dropped[] {
@@ -269,7 +269,7 @@ class Arrivals {
 }
 
 /**
- * The words an update adds to a document: what was typed in a page after
+ * The words an update adds to a document: what was typed in a note after
  * it went to the trash, which nobody would see there. The document stays as
  * it is.
  */

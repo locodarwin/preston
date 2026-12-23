@@ -6,7 +6,7 @@
 
 <h2 id="quick" tabindex="-1">Writing something down</h2>
 <p>
-	Choose Quick note at the top of the left pane<Keys id="page.quick" lead=", or press " />. A new
+	Choose Quick note at the top of the left pane<Keys id="note.quick" lead=", or press " />. A new
 	note opens in Unfiled, ready to type in. Give it a title or don't: a note without one goes by its
 	first line. This works offline too.
 </p>
@@ -21,7 +21,7 @@
 <h2 id="filing" tabindex="-1">Filing a note</h2>
 <p>
 	Choose Move to in the note's menu and pick a subnotebook, or a note to put it under<Keys
-		id="page.move"
+		id="note.move"
 		lead=". With the note focused in the list, "
 		trail=" does the same"
 	/>. Its comments, pictures, drawings and history go with it, and links to it still open it. The

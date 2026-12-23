@@ -37,7 +37,7 @@
 			body = JSON.stringify(exampleOf(spec, op.body.schema), null, 2);
 	});
 	$effect.pre(() => {
-		if (!values.libraryId && session.library) values.libraryId = session.library.id;
+		if (!values.notebookId && session.notebook) values.notebookId = session.notebook.id;
 	});
 
 	async function send(e: SubmitEvent) {
@@ -104,9 +104,9 @@
 			{#each fields as p (p.in + p.name)}
 				<label class="field">
 					<span class="label">{p.name} <span class="where">{p.in}</span></span>
-					{#if p.name === 'libraryId' && session.libraries.length}
+					{#if p.name === 'notebookId' && session.notebooks.length}
 						<select bind:value={values[p.name]}>
-							{#each session.libraries as w (w.id)}
+							{#each session.notebooks as w (w.id)}
 								<option value={w.id}>{w.name}</option>
 							{/each}
 						</select>

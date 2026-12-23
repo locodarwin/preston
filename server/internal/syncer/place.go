@@ -16,14 +16,14 @@ import (
 )
 
 // placeOf names the field that says what a row of a tree is in.
-var placeOf = map[string]string{"page": "parent_id", "folder": "parent_id", "file": "folder_id"}
+var placeOf = map[string]string{"note": "parent_id", "folder": "parent_id", "file": "folder_id"}
 
 // placeFields are the fields that say where a row is, and nothing else: a
 // move is one or more of these.
-var placeFields = []string{"parent_id", "folder_id", "project_id", "unfiled_by", "sort_key"}
+var placeFields = []string{"parent_id", "folder_id", "subnotebook_id", "unfiled_by", "sort_key"}
 
 // maxAbove is how many rows of a tree may be above one of its rows.
-var maxAbove = map[string]int{"page": maxPageDepth, "folder": maxFolderDepth}
+var maxAbove = map[string]int{"note": maxNoteDepth, "folder": maxFolderDepth}
 
 // synced is whether an op came from a device, which may have made it long
 // before it is applied, rather than from REST or the server.
@@ -32,9 +32,9 @@ func (op *Op) synced() bool { return op.rest == nil && !op.trusted && !op.derive
 // placeNew finds room for a folder a device made. It promises that such a row
 // is never refused because of what became of the parent it was made in: when
 // that is gone, or by now too deep to hold it, it goes under the deepest one
-// above that still has room, or to the top. Pages have more to them
-// (settlePage).
-func (s *Service) placeNew(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, r *row, op *Op, libraryID string) error {
+// above that still has room, or to the top. Notes have more to them
+// (settleNote).
+func (s *Service) placeNew(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, r *row, op *Op, notebookID string) error {
 	if r.exists || !op.synced() || e.name != "folder" {
 		return nil
 	}
@@ -42,7 +42,7 @@ func (s *Service) placeNew(ctx context.Context, tx *sql.Tx, v *viewer, e *entity
 	if parent == "" || parent == r.id {
 		return nil
 	}
-	to, err := s.roomAbove(ctx, tx, v, e, r, parent, libraryID)
+	to, err := s.roomAbove(ctx, tx, v, e, r, parent, notebookID)
 	if err != nil || to == parent {
 		return err
 	}
@@ -52,21 +52,21 @@ func (s *Service) placeNew(ctx context.Context, tx *sql.Tx, v *viewer, e *entity
 
 // roomAbove is where a new row of a tree goes when it was made in parent:
 // parent, the deepest row above parent with room for it, or "" for the top.
-func (s *Service) roomAbove(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, r *row, parent, libraryID string) (string, error) {
+func (s *Service) roomAbove(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, r *row, parent, notebookID string) (string, error) {
 	// What is above the row, its parent first.
 	var above []string
-	for at := parent; at != "" && len(above) <= maxPageDepth; {
-		p, err := s.visibleRow(ctx, tx, v, e, at, libraryID)
+	for at := parent; at != "" && len(above) <= maxNoteDepth; {
+		p, err := s.visibleRow(ctx, tx, v, e, at, notebookID)
 		if err != nil {
 			return "", err
 		}
 		if p == nil {
 			return "", nil
 		}
-		// A page goes where its parent is, whatever place that is in by now
-		// (settlePage).
-		if e.name == "folder" && p.values["project_id"] != r.values["project_id"] {
-			return "", nil // moved to another project's files since
+		// A note goes where its parent is, whatever place that is in by now
+		// (settleNote).
+		if e.name == "folder" && p.values["subnotebook_id"] != r.values["subnotebook_id"] {
+			return "", nil // moved to another subnotebook's files since
 		}
 		above = append(above, at)
 		at, _ = p.values["parent_id"].(string)
@@ -74,13 +74,13 @@ func (s *Service) roomAbove(ctx context.Context, tx *sql.Tx, v *viewer, e *entit
 	return above[max(0, len(above)-maxAbove[e.name])], nil
 }
 
-// visibleRow is a row the viewer can see in the library, or nil: one that
-// is gone, one of another library and one they are not shown are all the
+// visibleRow is a row the viewer can see in the notebook, or nil: one that
+// is gone, one of another notebook and one they are not shown are all the
 // same to whoever asks.
-func (s *Service) visibleRow(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, id, libraryID string) (*row, error) {
+func (s *Service) visibleRow(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, id, notebookID string) (*row, error) {
 	d := s.st.DB()
 	r, err := loadRow(ctx, tx, d.Dialect, e, id)
-	if err != nil || !r.exists || r.libraryID != libraryID {
+	if err != nil || !r.exists || r.notebookID != notebookID {
 		return nil, err
 	}
 	in, err := scopeOf(ctx, tx, d.Dialect, e, r)
@@ -108,7 +108,7 @@ func (s *Service) staysPut(e *entity, r *row, previous map[string]any, op *Op, a
 	place := placeOf[e.name]
 	var rej *rejection
 	if place == "" || !r.exists || !op.synced() || !errors.As(err, &rej) || !slices.Contains(placeFields, rej.field) ||
-		!slices.ContainsFunc(*accepted, func(name string) bool { return name == place || name == "project_id" || name == "unfiled_by" }) ||
+		!slices.ContainsFunc(*accepted, func(name string) bool { return name == place || name == "subnotebook_id" || name == "unfiled_by" }) ||
 		!slices.ContainsFunc(*accepted, func(name string) bool { return !slices.Contains(placeFields, name) }) {
 		return false
 	}

@@ -103,8 +103,8 @@ func TestLocalModeClosesWhatNeedsOtherPeople(t *testing.T) {
 	s := localServer(t)
 	window := s.browser(t)
 	signInLocal(t, window, testLocalKey)
-	_, list := window.doList("GET", "/libraries")
-	ws := "/libraries/" + list[0]["id"].(string)
+	_, list := window.doList("GET", "/notebooks")
+	ws := "/notebooks/" + list[0]["id"].(string)
 	for _, c := range [][2]string{
 		{"POST", "/auth/magic-link"},
 		{"POST", "/auth/app-code"},
@@ -119,11 +119,11 @@ func TestLocalModeClosesWhatNeedsOtherPeople(t *testing.T) {
 		{"GET", "/invites/x"},
 		{"DELETE", ws + "/members/x"},
 		{"PATCH", ws + "/members/x"},
-		{"GET", ws + "/projects/x/guests"},
-		{"PUT", ws + "/projects/x/owner"},
-		{"PUT", ws + "/projects/x/private"},
-		{"POST", ws + "/projects/x/invites"},
-		{"PUT", ws + "/projects/x/people/y"},
+		{"GET", ws + "/subnotebooks/x/guests"},
+		{"PUT", ws + "/subnotebooks/x/owner"},
+		{"PUT", ws + "/subnotebooks/x/private"},
+		{"POST", ws + "/subnotebooks/x/invites"},
+		{"PUT", ws + "/subnotebooks/x/people/y"},
 		{"GET", "/admin/status"},
 	} {
 		if resp, _ := window.do(c[0], c[1], map[string]string{}); resp.StatusCode != 403 {
@@ -131,7 +131,7 @@ func TestLocalModeClosesWhatNeedsOtherPeople(t *testing.T) {
 		}
 	}
 	// The rest is Preston as usual, API tokens included, which elsewhere want a recent sign-in.
-	window.project(list[0]["id"].(string), "Garden")
+	window.subnotebook(list[0]["id"].(string), "Garden")
 	if resp, _ := window.do("GET", ws+"/members", nil); resp.StatusCode != 200 {
 		t.Fatalf("members = %d", resp.StatusCode)
 	}
@@ -154,7 +154,7 @@ func TestElsewhereThereIsNoLocalSignIn(t *testing.T) {
 	}
 }
 
-// A script on this computer works in a library as on a server, with an API
+// A script on this computer works in a notebook as on a server, with an API
 // token. Nothing asks for a sign-in the window never had, and nothing is
 // emailed, while the security log has it all.
 func TestLocalModeOpensTokens(t *testing.T) {
@@ -175,9 +175,9 @@ func TestLocalModeOpensTokens(t *testing.T) {
 	s.mail.mu.Unlock()
 
 	// Made, listed, used, grown and revoked.
-	_, list := window.doList("GET", "/libraries")
+	_, list := window.doList("GET", "/notebooks")
 	ws := list[0]["id"].(string)
-	resp, made := window.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true, "libraryIds": []string{ws}})
+	resp, made := window.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true, "notebookIds": []string{ws}})
 	if resp.StatusCode != 201 || !strings.HasPrefix(made["secret"].(string), accounts.TokenPrefix) {
 		t.Fatalf("a token = %d %v", resp.StatusCode, made)
 	}
@@ -185,16 +185,16 @@ func TestLocalModeOpensTokens(t *testing.T) {
 	if resp, tokens := window.doList("GET", "/me/tokens"); resp.StatusCode != 200 || len(tokens) != 1 {
 		t.Fatalf("tokens = %d %v", resp.StatusCode, tokens)
 	}
-	projects := "/libraries/" + ws + "/projects"
-	if code, out := tokenCall(t, s, secret, "POST", projects, `{"name":"Garden"}`, nil); code != 201 {
+	subnotebooks := "/notebooks/" + ws + "/subnotebooks"
+	if code, out := tokenCall(t, s, secret, "POST", subnotebooks, `{"name":"Garden"}`, nil); code != 201 {
 		t.Fatalf("the token = %d %v", code, out)
 	}
-	if resp, body := window.do("PATCH", "/me/tokens/"+mine, map[string]any{"libraryIds": nil}); resp.StatusCode != 200 {
+	if resp, body := window.do("PATCH", "/me/tokens/"+mine, map[string]any{"notebookIds": nil}); resp.StatusCode != 200 {
 		t.Fatalf("a token grown = %d %v", resp.StatusCode, body)
 	}
 
 	// Still only under its own name: another Host is refused, token or no token.
-	req, _ := http.NewRequest("GET", s.URL+"/api/v1"+projects, nil)
+	req, _ := http.NewRequest("GET", s.URL+"/api/v1"+subnotebooks, nil)
 	req.Host = "evil.example"
 	req.Header.Set("Authorization", "Bearer "+secret)
 	if resp, err := http.DefaultClient.Do(req); err != nil {
@@ -204,7 +204,7 @@ func TestLocalModeOpensTokens(t *testing.T) {
 	}
 	// A web page can't send the token through the person's browser: no answer
 	// to a preflight lets it.
-	req, _ = http.NewRequest("OPTIONS", s.URL+"/api/v1"+projects, nil)
+	req, _ = http.NewRequest("OPTIONS", s.URL+"/api/v1"+subnotebooks, nil)
 	req.Header.Set("Origin", "https://evil.example")
 	req.Header.Set("Access-Control-Request-Method", "POST")
 	req.Header.Set("Access-Control-Request-Headers", "authorization, content-type")
@@ -217,7 +217,7 @@ func TestLocalModeOpensTokens(t *testing.T) {
 	if resp, _ := window.do("DELETE", "/me/tokens/"+mine, nil); resp.StatusCode != 204 {
 		t.Fatalf("revoke = %d", resp.StatusCode)
 	}
-	if code, _ := tokenCall(t, s, secret, "GET", projects, "", nil); code != 401 {
+	if code, _ := tokenCall(t, s, secret, "GET", subnotebooks, "", nil); code != 401 {
 		t.Fatalf("a revoked token = %d", code)
 	}
 	if got := s.mail.lastText(); got != "" {
@@ -267,7 +267,7 @@ func localWithToken(t *testing.T) (*testServer, *db.DB, *client, string, string)
 	}
 	window := s.browser(t)
 	signInLocal(t, window, testLocalKey)
-	_, list := window.doList("GET", "/libraries")
+	_, list := window.doList("GET", "/notebooks")
 	ws := list[0]["id"].(string)
 	resp, made := window.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true})
 	if resp.StatusCode != 201 {

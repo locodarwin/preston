@@ -1,23 +1,23 @@
-// Who is signed in, and which library they are looking at. Loaded by the
+// Who is signed in, and which notebook they are looking at. Loaded by the
 // app layout before anything renders.
-import { api, ApiError, call, type Role, type User, type Library } from './api/client';
+import { api, ApiError, call, type Role, type User, type Notebook } from './api/client';
 import { early, forgetEarly } from './api/early';
 import { saysNobody } from './owner';
 import { deviceClock, deviceDateOrder, deviceWeekStart } from './dates';
 import { pictures } from './pictures.svelte';
 import { preferences } from './preferences.svelte';
 import { themes } from './theme/themes.svelte';
-import { libraryThemes } from './theme/libraryThemes.svelte';
+import { notebookThemes } from './theme/notebookThemes.svelte';
 
-export const LIBRARY_KEY = 'preston.library';
-// The last known user and libraries, so the app opens with no network.
+export const NOTEBOOK_KEY = 'preston.notebook';
+// The last known user and notebooks, so the app opens with no network.
 // Forgotten on sign-out along with everything else on the device.
 const CACHE_KEY = 'preston.session';
 
 interface Cached {
 	user: User;
 	passkeys: boolean;
-	libraries: Library[];
+	notebooks: Notebook[];
 }
 
 function readCache(): Cached | null {
@@ -58,13 +58,13 @@ function writeReported(v: string | null) {
 	}
 }
 
-// The people of each library last loaded (members, and those who left),
+// The people of each notebook last loaded (members, and those who left),
 // so an app opened with no network still knows who is who and which
 // picture to ask the browser's cache for. Kept apart from preston.session,
-// which loadLibraries rewrites whole.
+// which loadNotebooks rewrites whole.
 const PEOPLE_KEY = 'preston.people';
 
-/** A member of a library, as the app keeps them. */
+/** A member of a notebook, as the app keeps them. */
 export interface Member {
 	userId: string;
 	name: string;
@@ -79,7 +79,7 @@ export interface Shown {
 	avatar: string | null;
 }
 
-/** Someone who worked in a library and is no longer a member. */
+/** Someone who worked in a notebook and is no longer a member. */
 interface Former {
 	userId: string;
 	name: string;
@@ -89,7 +89,7 @@ interface People {
 	user: string;
 	members: Record<string, Member[]>;
 	former: Record<string, Former[]>;
-	/** By library, the projects each guest is given, as far as this person may know. */
+	/** By notebook, the subnotebooks each guest is given, as far as this person may know. */
 	guests?: Record<string, Record<string, string[]>>;
 }
 
@@ -113,9 +113,9 @@ function writePeople(p: People | null) {
 
 const offline = (err: unknown) => err instanceof ApiError && err.code === 'network';
 
-function readLibrary(): string | null {
+function readNotebook(): string | null {
 	try {
-		return localStorage.getItem(LIBRARY_KEY);
+		return localStorage.getItem(NOTEBOOK_KEY);
 	} catch {
 		return null;
 	}
@@ -135,12 +135,12 @@ class Session {
 	 */
 	noSession = $state(false);
 	user = $state<User | null>(null);
-	libraries = $state<Library[]>([]);
-	#selected = $state<string | null>(readLibrary());
+	notebooks = $state<Notebook[]>([]);
+	#selected = $state<string | null>(readNotebook());
 
-	/** The library in view: the one last picked, else the personal one. */
-	library = $derived(
-		this.libraries.find((w) => w.id === this.#selected) ?? this.libraries[0] ?? null
+	/** The notebook in view: the one last picked, else the personal one. */
+	notebook = $derived(
+		this.notebooks.find((w) => w.id === this.#selected) ?? this.notebooks[0] ?? null
 	);
 
 	async load() {
@@ -160,7 +160,7 @@ class Session {
 			} else {
 				preferences.connect(this.user.id, this.user.preferences);
 				themes.connect(this.user.id);
-				libraryThemes.connect(this.user.id);
+				notebookThemes.connect(this.user.id);
 			}
 		} catch (err) {
 			const cached = readCache();
@@ -168,11 +168,11 @@ class Session {
 			this.setupRequired = false;
 			this.passkeys = cached.passkeys;
 			this.user = cached.user;
-			this.libraries = cached.libraries;
+			this.notebooks = cached.notebooks;
 			// This device's copy of the preferences is at least as new as the cache's.
 			preferences.connect(cached.user.id, null);
 			themes.connect(cached.user.id);
-			libraryThemes.connect(cached.user.id);
+			notebookThemes.connect(cached.user.id);
 		}
 		if (this.user) {
 			const people = readPeople(this.user.id);
@@ -188,52 +188,52 @@ class Session {
 	/** Takes the user's record as the server now has it, and keeps it on the device. */
 	setUser(u: User) {
 		this.user = u;
-		writeCache({ user: u, passkeys: this.passkeys, libraries: this.libraries });
+		writeCache({ user: u, passkeys: this.passkeys, notebooks: this.notebooks });
 	}
 
-	/** Takes how much each library may tell the person (their notification settings), for the library menu. */
+	/** Takes how much each notebook may tell the person (their notification settings), for the notebook menu. */
 	setNotifications(levels: Record<string, 'app' | 'off'>) {
-		this.libraries = this.libraries.map((w) => ({ ...w, notifications: levels[w.id] }));
+		this.notebooks = this.notebooks.map((w) => ({ ...w, notifications: levels[w.id] }));
 		if (this.user)
-			writeCache({ user: this.user, passkeys: this.passkeys, libraries: this.libraries });
+			writeCache({ user: this.user, passkeys: this.passkeys, notebooks: this.notebooks });
 	}
 
-	async loadLibraries() {
+	async loadNotebooks() {
 		try {
-			this.libraries = await call(early('/libraries') ?? api.GET('/libraries'));
+			this.notebooks = await call(early('/notebooks') ?? api.GET('/notebooks'));
 		} catch (err) {
 			const cached = readCache();
 			if (!offline(err) || !cached) throw err;
-			this.libraries = cached.libraries;
+			this.notebooks = cached.notebooks;
 			this.#prunePeople();
 			return;
 		}
 		if (this.user)
-			writeCache({ user: this.user, passkeys: this.passkeys, libraries: this.libraries });
+			writeCache({ user: this.user, passkeys: this.passkeys, notebooks: this.notebooks });
 		this.#prunePeople();
 	}
 
 	select(id: string) {
 		this.#selected = id;
 		try {
-			localStorage.setItem(LIBRARY_KEY, id);
+			localStorage.setItem(NOTEBOOK_KEY, id);
 		} catch {
 			// remembered for this visit only
 		}
 	}
 
 	#members = $state<Record<string, Member[]>>({});
-	/** By library, the projects each guest is given, for who can be mentioned where. */
+	/** By notebook, the subnotebooks each guest is given, for who can be mentioned where. */
 	#guests = $state<Record<string, Record<string, string[]>>>({});
 
-	/** Libraries whose people were loaded since the app opened and are not stale. */
+	/** Notebooks whose people were loaded since the app opened and are not stale. */
 	#loaded = new Set<string>();
 
 	/**
-	 * Who belongs to a library, for mentions and for naming who
-	 * wrote a comment. Until loadMembers has run, and for personal libraries, that
+	 * Who belongs to a notebook, for mentions and for naming who
+	 * wrote a comment. Until loadMembers has run, and for personal notebooks, that
 	 * is just the user. A guest gets names and pictures with no addresses,
-	 * and only the other guests they share a project with.
+	 * and only the other guests they share a subnotebook with.
 	 */
 	members(ws: string): Member[] {
 		const me = this.user
@@ -251,27 +251,27 @@ class Session {
 	}
 
 	/**
-	 * Who can be told about something in a project: everyone but the user who can
+	 * Who can be told about something in a subnotebook: everyone but the user who can
 	 * reach it, which is the members, and the guests it was shared with. What is
-	 * in no project reaches no guest. The server checks again before telling anyone.
+	 * in no subnotebook reaches no guest. The server checks again before telling anyone.
 	 */
-	mentionable(ws: string, projectId: string | null): Member[] {
-		return this.reachable(ws, projectId).filter((m) => m.userId !== this.user?.id);
+	mentionable(ws: string, subnotebookId: string | null): Member[] {
+		return this.reachable(ws, subnotebookId).filter((m) => m.userId !== this.user?.id);
 	}
 
-	/** Everyone who can reach a project, the user included. */
-	reachable(ws: string, projectId: string | null): Member[] {
+	/** Everyone who can reach a subnotebook, the user included. */
+	reachable(ws: string, subnotebookId: string | null): Member[] {
 		const guests = this.#guests[ws] ?? {};
 		return this.members(ws).filter(
-			(m) => m.role !== 'guest' || (!!projectId && !!guests[m.userId]?.includes(projectId))
+			(m) => m.role !== 'guest' || (!!subnotebookId && !!guests[m.userId]?.includes(subnotebookId))
 		);
 	}
 
-	/** People who worked in a library and left it, or deleted their account. */
+	/** People who worked in a notebook and left it, or deleted their account. */
 	#former = $state<Record<string, Former[]>>({});
 
 	/**
-	 * Loads a shared library's members, and the people who have left it,
+	 * Loads a shared notebook's members, and the people who have left it,
 	 * so their comments keep a name: once, and again after refreshPeople
 	 * marked them stale. The lists are replaced in place, never emptied
 	 * first, so names never flash to "Someone". Needs a connection.
@@ -283,9 +283,9 @@ class Session {
 		}
 		if (this.#loaded.has(ws)) return;
 		this.#loaded.add(ws);
-		const path = { params: { path: { libraryId: ws } } };
+		const path = { params: { path: { notebookId: ws } } };
 		if (this.#seesMembers(ws)) {
-			call(api.GET('/libraries/{libraryId}/members', path))
+			call(api.GET('/notebooks/{notebookId}/members', path))
 				.then((list) => {
 					// Not if they became a guest meanwhile.
 					if (!this.#seesMembers(ws)) return;
@@ -294,11 +294,11 @@ class Session {
 				})
 				.catch(() => this.#loaded.delete(ws));
 		}
-		call(api.GET('/libraries/{libraryId}/people', path))
+		call(api.GET('/notebooks/{notebookId}/people', path))
 			.then((list) => {
 				if (!this.#seesPeople(ws)) return;
 				this.#guests[ws] = Object.fromEntries(
-					list.filter((p) => p.guest).map((p) => [p.userId, p.projects])
+					list.filter((p) => p.guest).map((p) => [p.userId, p.subnotebooks])
 				);
 				if (!this.#seesMembers(ws)) {
 					this.#members[ws] = list.map((p) => ({
@@ -312,7 +312,7 @@ class Session {
 				this.#keepPeople();
 			})
 			.catch(() => this.#loaded.delete(ws));
-		call(api.GET('/libraries/{libraryId}/former-members', path))
+		call(api.GET('/notebooks/{notebookId}/former-members', path))
 			.then((list) => {
 				if (!this.#seesPeople(ws)) return;
 				this.#former[ws] = list.map((m) => ({ userId: m.userId, name: m.name }));
@@ -322,21 +322,21 @@ class Session {
 	}
 
 	/**
-	 * Whether the user may list a library's members, addresses included: a shared one they are
+	 * Whether the user may list a notebook's members, addresses included: a shared one they are
 	 * more than a guest in.
 	 */
 	#seesMembers(ws: string): boolean {
-		const w = this.libraries.find((x) => x.id === ws);
+		const w = this.notebooks.find((x) => x.id === ws);
 		return !!w && !w.isPersonal && w.role !== 'guest';
 	}
 
-	/** Whether a library has others the user may know of: any shared one. */
+	/** Whether a notebook has others the user may know of: any shared one. */
 	#seesPeople(ws: string): boolean {
-		const w = this.libraries.find((x) => x.id === ws);
+		const w = this.notebooks.find((x) => x.id === ws);
 		return !!w && !w.isPersonal;
 	}
 
-	/** Forgets a library's people, here and on the device: they left it. */
+	/** Forgets a notebook's people, here and on the device: they left it. */
 	#forgetPeople(ws: string) {
 		this.#loaded.delete(ws);
 		if (!(ws in this.#members) && !(ws in this.#former) && !(ws in this.#guests)) return;
@@ -347,7 +347,7 @@ class Session {
 	}
 
 	/**
-	 * Forgets the people of every library the user left. Someone who became a
+	 * Forgets the people of every notebook the user left. Someone who became a
 	 * guest keeps the names they may still know, and no addresses or other
 	 * guests, until their people load again.
 	 */
@@ -383,8 +383,8 @@ class Session {
 
 	/**
 	 * Loads people afresh after someone changed their name or picture, or
-	 * joined or left: the user's own record, the library in view's people
-	 * now, and every other library's when it is next shown. Calls within
+	 * joined or left: the user's own record, the notebook in view's people
+	 * now, and every other notebook's when it is next shown. Calls within
 	 * a quarter of a second make one load, so a burst of nudges costs one.
 	 * Fails quietly offline.
 	 */
@@ -406,11 +406,11 @@ class Session {
 			return;
 		}
 		this.#loaded.clear();
-		if (this.library) this.loadMembers(this.library.id);
+		if (this.notebook) this.loadMembers(this.notebook.id);
 		pictures.retry();
 	}
 
-	/** A person's name and picture in a library, as nameOf names them. */
+	/** A person's name and picture in a notebook, as nameOf names them. */
 	personOf(ws: string, userId: string): Shown {
 		if (this.user && userId === this.user.id)
 			return { name: this.user.name, avatar: this.user.avatar ?? null };
@@ -466,7 +466,7 @@ class Session {
 	/** Forgets the user on this device. */
 	forget() {
 		this.user = null;
-		this.libraries = [];
+		this.notebooks = [];
 		this.#members = {};
 		this.#former = {};
 		this.#guests = {};
@@ -490,7 +490,7 @@ class Session {
 	async signOut() {
 		await call(api.POST('/auth/sign-out'));
 		this.user = null;
-		this.libraries = [];
+		this.notebooks = [];
 	}
 }
 

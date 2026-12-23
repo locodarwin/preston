@@ -1,4 +1,4 @@
-// Label and project colors are stored by name. Each theme renders the name
+// Label and subnotebook colors are stored by name. Each theme renders the name
 // through its own --palette-<name> token, so colors stay legible everywhere.
 export const PALETTE = [
 	'red',
@@ -18,7 +18,7 @@ export const PALETTE = [
 export type PaletteColor = (typeof PALETTE)[number];
 
 /**
- * The colors words in a page can be highlighted in, each --highlight-<name>:
+ * The colors words in a note can be highlighted in, each --highlight-<name>:
  * fixed colors, the same in every theme, like a highlighter pen.
  */
 export const HIGHLIGHTS = [

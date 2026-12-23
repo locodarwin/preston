@@ -16,7 +16,7 @@ import (
 func TestToHTTPS(t *testing.T) {
 	h := toHTTPS("https://preston.example.com")
 	for _, c := range []struct{ method, target, host string }{
-		{http.MethodGet, "/projects/1?tab=wiki", "preston.example.com"},
+		{http.MethodGet, "/subnotebooks/1?tab=files", "preston.example.com"},
 		// Whatever the request names as its host, it goes to the configured one.
 		{http.MethodPost, "/api/v1/me", "evil.example.net"},
 	} {

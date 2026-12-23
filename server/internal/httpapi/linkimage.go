@@ -12,25 +12,25 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// An image put in a page by its link is fetched once, here, and
-// kept as an attachment, so pages only ever load images from Preston itself.
+// An image put in a note by its link is fetched once, here, and
+// kept as an attachment, so notes only ever load images from Preston itself.
 
-func (h *handlers) FetchPageLinkedImage(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, pageID api.PageId) {
+func (h *handlers) FetchNoteLinkedImage(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
 	a := h.requireUser(w, r)
 	var body api.LinkedImage
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
-	if err := h.sync.CanEditPage(r.Context(), a.User.ID, libraryID, pageID); err != nil {
+	if err := h.sync.CanEditNote(r.Context(), a.User.ID, notebookID, noteID); err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	h.fetchImage(w, r, a.User.ID, libraryID, body.Url, syncer.NewAttachment{PageID: pageID})
+	h.fetchImage(w, r, a.User.ID, notebookID, body.Url, syncer.NewAttachment{NoteID: noteID})
 }
 
 // fetchImage fetches the image at address into the files store and adds it
-// to the page, as an upload of it would.
-func (h *handlers) fetchImage(w http.ResponseWriter, r *http.Request, userID, libraryID, address string, to syncer.NewAttachment) {
+// to the note, as an upload of it would.
+func (h *handlers) fetchImage(w http.ResponseWriter, r *http.Request, userID, notebookID, address string, to syncer.NewAttachment) {
 	if !h.linkImageLimit.Allow(userID) {
 		w.Header().Set("Retry-After", "120")
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many images fetched. Try again later.")
@@ -68,7 +68,7 @@ func (h *handlers) fetchImage(w http.ResponseWriter, r *http.Request, userID, li
 		return
 	}
 	to.ID, to.Filename, to.Mime, to.StorageKey, to.Size = uuid.NewString(), img.Name, img.Mime, key, size
-	row, err := h.sync.CreateAttachment(r.Context(), userID, libraryID, to)
+	row, err := h.sync.CreateAttachment(r.Context(), userID, notebookID, to)
 	if err != nil {
 		h.dropRefused(key, err)
 		h.fail(w, r, err)

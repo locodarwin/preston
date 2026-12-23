@@ -5,7 +5,7 @@
 
 interface OpenText {
 	save: () => void;
-	/** Saved when the field is left, and so only as the page or the person goes. */
+	/** Saved when the field is left, and so only as the note or the person goes. */
 	leaving?: boolean;
 }
 

@@ -1,4 +1,4 @@
-// The kinds of field a page has, as they are named to people.
+// The kinds of field a note has, as they are named to people.
 import type { FieldKind } from '../../sync/entities';
 
 export const KIND_LABELS: Record<FieldKind, string> = {
@@ -11,7 +11,7 @@ export const KIND_LABELS: Record<FieldKind, string> = {
 	picture: 'Picture'
 };
 
-/** The kinds a page's own field can be: what a choice offers is in a template. */
+/** The kinds a note's own field can be: what a choice offers is in a template. */
 export const OWN_KINDS: FieldKind[] = [
 	'short_text',
 	'long_text',

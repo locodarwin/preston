@@ -22,16 +22,16 @@ func TestARenameAndTypingInWhatLinksToItAtOnce(t *testing.T) {
 		ctx := context.Background()
 		w := newWorld(t, d)
 		now := time.Now()
-		project := w.project("Garden")
+		subnotebook := w.subnotebook("Garden")
 		target := uuid.NewString()
-		wantStatus(t, w.push("owner", op("page", target, hlcAt(now, "a"), newPage(project, nil, "Title 0")))[0], "applied")
+		wantStatus(t, w.push("owner", op("note", target, hlcAt(now, "a"), newNote(subnotebook, nil, "Title 0")))[0], "applied")
 		var holders []string
 		for i := range 4 {
 			id := uuid.NewString()
 			holders = append(holders, id)
 			w.push("owner",
-				op("page", id, hlcAt(now, "a"), newPage(project, nil, "Holder")),
-				op("page_update", uuid.NewString(), hlcAt(now, "a"), pageRow(id, edit(t, uint64(100+i), "See [Title 0](/?page="+target+").")))) //nolint:gosec // small
+				op("note", id, hlcAt(now, "a"), newNote(subnotebook, nil, "Holder")),
+				op("note_update", uuid.NewString(), hlcAt(now, "a"), noteRow(id, edit(t, uint64(100+i), "See [Title 0](/?note="+target+").")))) //nolint:gosec // small
 		}
 		const rounds = 25
 		var wg sync.WaitGroup
@@ -45,14 +45,14 @@ func TestARenameAndTypingInWhatLinksToItAtOnce(t *testing.T) {
 		}
 		wg.Go(func() {
 			for i := range rounds {
-				try("owner", op("page", target, hlcAt(now.Add(time.Duration(i+1)*time.Millisecond), "a"), map[string]any{"title": fmt.Sprintf("Title %d", i+1)}))
+				try("owner", op("note", target, hlcAt(now.Add(time.Duration(i+1)*time.Millisecond), "a"), map[string]any{"title": fmt.Sprintf("Title %d", i+1)}))
 			}
 		})
 		for n, id := range holders {
 			wg.Go(func() {
 				for i := range rounds {
-					try("member", op("page_update", uuid.NewString(), hlcAt(now.Add(time.Duration(i+1)*time.Millisecond), "b"),
-						pageRow(id, edit(t, uint64(1000+n*rounds+i), fmt.Sprintf("Line %d.", i))))) //nolint:gosec // small
+					try("member", op("note_update", uuid.NewString(), hlcAt(now.Add(time.Duration(i+1)*time.Millisecond), "b"),
+						noteRow(id, edit(t, uint64(1000+n*rounds+i), fmt.Sprintf("Line %d.", i))))) //nolint:gosec // small
 				}
 			})
 		}

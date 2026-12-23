@@ -4,7 +4,7 @@ import { addApp, emailLink } from './fixtures/secondstep';
 import { OWNER, SIGNED_OUT, emailTo, serverSignIn, newPerson } from './helpers';
 
 // Requiring a second step changes how everyone signs in, so this runs after
-// the other tests (the last project in playwright.config.ts), and turns it
+// the other tests (the last subnotebook in playwright.config.ts), and turns it
 // off again at the end.
 
 test.use({ storageState: OWNER });
@@ -37,7 +37,7 @@ test('an admin requires a second step, reminds someone, and resets theirs', asyn
 	await expect(next.getByText('14 days left to set one up.')).toBeVisible();
 	await axe(next);
 	await next.getByRole('button', { name: 'Later' }).click();
-	await expect(next.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(next.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 
 	// The admin sees she has none yet, and reminds her.
 	const people = page.getByRole('list', { name: "People's second steps" });

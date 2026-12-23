@@ -6,7 +6,7 @@ import {
 	apiCall,
 	controlled,
 	make,
-	makeProject,
+	makeSubnotebook,
 	newMember,
 	newPerson,
 	SIGNED_OUT,
@@ -31,11 +31,11 @@ const SECOND = [
 /** Someone with a book whose first scene has been written twice. */
 async function aBook(newContext: () => Promise<BrowserContext>) {
 	const made = await newPerson(newContext, 'Ines');
-	const { page, library } = made;
-	const { id } = await makeProject(page, library.id, { name: 'Low Water' });
+	const { page, notebook } = made;
+	const { id } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' });
 	const add = (kind: string, n: number, title: string, parent_id?: string) =>
-		make(page, library.id, 'sections', {
-			project_id: id,
+		make(page, notebook.id, 'sections', {
+			subnotebook_id: id,
 			kind,
 			title,
 			sort_key: sortKey(n),
@@ -45,13 +45,13 @@ async function aBook(newContext: () => Promise<BrowserContext>) {
 	const s1 = await add('scene', 0, 'Arrival', chapter);
 	const s2 = await add('scene', 1, 'Morning', chapter);
 	const say = async (section: string, body: string) => {
-		const path = `/libraries/${library.id}/sections/${section}`;
+		const path = `/notebooks/${notebook.id}/sections/${section}`;
 		const res = await apiCall(page, 'PATCH', path, { body });
 		expect(res.status, JSON.stringify(res.body)).toBe(200);
 	};
 	await say(s1, FIRST);
 	await say(s1, SECOND);
-	const at = (section = s1) => `/projects/${id}?ws=${library.id}&section=${section}`;
+	const at = (section = s1) => `/subnotebooks/${id}?ws=${notebook.id}&section=${section}`;
 	return { ...made, id, chapter, s1, s2, say, at };
 }
 /** A section's text, in the page. */
@@ -145,17 +145,17 @@ test('a co-author goes on typing in the scene while a version is put back', asyn
 	test.skip(isMobile, 'the same book and the same restore on a phone');
 	const { page, s1, at } = await aBook(() => browser.newContext(SIGNED_OUT));
 	const mate = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Bo');
-	const library = mate.library.id;
-	const { id } = await makeProject(page, library, { name: 'Shared Water' });
-	const scene = await make(page, library, 'sections', {
-		project_id: id,
+	const notebook = mate.notebook.id;
+	const { id } = await makeSubnotebook(page, notebook, { name: 'Shared Water' });
+	const scene = await make(page, notebook, 'sections', {
+		subnotebook_id: id,
 		kind: 'scene',
 		title: 'Arrival',
 		sort_key: 'a0V'
 	});
 	for (const body of [FIRST, SECOND])
-		await apiCall(page, 'PATCH', `/libraries/${library}/sections/${scene}`, { body });
-	const book = `/projects/${id}?ws=${library}&section=${scene}`;
+		await apiCall(page, 'PATCH', `/notebooks/${notebook}/sections/${scene}`, { body });
+	const book = `/subnotebooks/${id}?ws=${notebook}&section=${scene}`;
 	expect(at()).not.toBe(book);
 	expect(scene).not.toBe(s1);
 	await page.goto(book);
@@ -342,9 +342,9 @@ test('a draft can’t be restored before it is shown, nor into another scene', a
 	isMobile
 }) => {
 	test.skip(isMobile, 'a phone has no other scene to go to meanwhile');
-	const { page, library, id, s1, s2, say, at } = await aBook(() => browser.newContext(SIGNED_OUT));
+	const { page, notebook, id, s1, s2, say, at } = await aBook(() => browser.newContext(SIGNED_OUT));
 	await say(s2, 'It was light before she slept.');
-	const made = await apiCall(page, 'POST', `/libraries/${library.id}/projects/${id}/drafts`, {
+	const made = await apiCall(page, 'POST', `/notebooks/${notebook.id}/subnotebooks/${id}/drafts`, {
 		name: 'Draft 1'
 	});
 	expect(made.status).toBe(201);
@@ -383,7 +383,7 @@ test('it stays open, and follows the writing into the next scene', async ({
 	isMobile
 }) => {
 	test.skip(isMobile, 'a phone shows one of them at a time');
-	const { page, library, id, s1, s2, say, at } = await aBook(() => browser.newContext(SIGNED_OUT));
+	const { page, notebook, id, s1, s2, say, at } = await aBook(() => browser.newContext(SIGNED_OUT));
 	await say(s2, 'It was light before she slept.');
 	await page.goto(at());
 	await inBook(page, s1, SECOND.split('\n\n'));
@@ -403,8 +403,8 @@ test('it stays open, and follows the writing into the next scene', async ({
 	await expect(of('Morning')).toBeVisible();
 	await expect(compared(page)).toBeHidden();
 	await expect(part(page, s2)).toBeVisible();
-	// The project's details change under it.
-	const path = `/libraries/${library.id}/projects/${id}`;
+	// The subnotebook's details change under it.
+	const path = `/notebooks/${notebook.id}/subnotebooks/${id}`;
 	expect((await apiCall(page, 'PATCH', path, { name: 'High Water' })).status).toBe(200);
 	await expect(page.getByRole('heading', { level: 1, name: 'High Water' })).toBeVisible();
 	await expect(of('Morning')).toBeVisible();

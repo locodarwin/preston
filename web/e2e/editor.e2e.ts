@@ -1,30 +1,30 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, openPage, OWNER, pngBuffer } from './helpers';
+import { apiCall, openNote, OWNER, pngBuffer } from './helpers';
 
 test.use({ storageState: OWNER });
 
-/** A library of its own with a project, and a page of its bible open. */
+/** A notebook of its own with a subnotebook, and a page of its bible open. */
 async function seed(page: Page) {
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Editor ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Editor ${Date.now()}` }))
 		.body.id;
 	const make = async (entity: string, body: unknown) =>
-		(await apiCall(page, 'POST', `/libraries/${ws}/${entity}`, body)).body.id as string;
-	const project = await make('projects', { type: 'novel', name: 'Garden' });
-	const id = await openPage(page, ws, { project_id: project });
-	return { ws, project, id };
+		(await apiCall(page, 'POST', `/notebooks/${ws}/${entity}`, body)).body.id as string;
+	const subnotebook = await make('subnotebooks', { type: 'novel', name: 'Garden' });
+	const id = await openNote(page, ws, { subnotebook_id: subnotebook });
+	return { ws, subnotebook, id };
 }
 
-const body = (page: Page) => page.getByLabel('Page', { exact: true });
+const body = (page: Page) => page.getByLabel('Note', { exact: true });
 const blocks = (page: Page) => page.getByRole('listbox', { name: 'Insert a block' });
 const markdown = async (page: Page, ws: string) =>
-	(await apiCall(page, 'GET', `/libraries/${ws}/pages`)).body.items[0]?.body as string;
+	(await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0]?.body as string;
 
 test.describe('the editor', () => {
 	test('draws each heading level a step smaller than the one before', async ({ page }) => {
 		const { ws, id } = await seed(page);
-		await apiCall(page, 'PATCH', `/libraries/${ws}/pages/${id}`, {
+		await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${id}`, {
 			body: ['# One', '', '## Two', '', '### Three', '', '#### Four', '', 'Text'].join('\n')
 		});
 		const size = (tag: string) =>
@@ -133,7 +133,7 @@ test.describe('the editor', () => {
 
 		// The Markdown view edits the page as text.
 		await page.getByRole('button', { name: 'Markdown' }).click();
-		const source = page.getByLabel('Page as Markdown');
+		const source = page.getByLabel('Note as Markdown');
 		await expect(source).toHaveValue('> [!TIP]\n> Water in the morning.');
 		await source.fill('> [!WARNING]\n> Frost tonight.');
 		await page.getByRole('button', { name: 'Markdown' }).click();
@@ -142,8 +142,8 @@ test.describe('the editor', () => {
 	});
 
 	test('a page takes an image uploaded to it', async ({ page }) => {
-		const { ws, project } = await seed(page);
-		await page.goto(`/projects/${project}?ws=${ws}&tab=bible`);
+		const { ws, subnotebook } = await seed(page);
+		await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}&tab=bible`);
 		await body(page).click();
 		await page.keyboard.type('Plan:');
 		await page.keyboard.press('Enter');
@@ -163,17 +163,17 @@ test.describe('the editor', () => {
 		await expect(img).toBeVisible();
 		await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(120);
 
-		// The file is the page's, and the page's Markdown points at it.
-		const files = (await apiCall(page, 'GET', `/libraries/${ws}/page-attachments`)).body.items;
+		// The file is the note's, and the note's Markdown points at it.
+		const files = (await apiCall(page, 'GET', `/notebooks/${ws}/note-attachments`)).body.items;
 		expect(files.map((f: { filename: string }) => f.filename)).toEqual(['north-bed.png']);
 		await expect
-			.poll(async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages`)).body.items[0].body)
-			.toContain(`![north-bed](/api/v1/libraries/${ws}/attachments/${files[0].id}/file)`);
+			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0].body)
+			.toContain(`![north-bed](/api/v1/notebooks/${ws}/attachments/${files[0].id}/file)`);
 	});
 
 	test('the image dialog takes images dropped on it', async ({ page }) => {
-		const { ws, project } = await seed(page);
-		await page.goto(`/projects/${project}?ws=${ws}&tab=bible`);
+		const { ws, subnotebook } = await seed(page);
+		await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}&tab=bible`);
 		await body(page).click();
 		await page.keyboard.type('/ima');
 		await page.keyboard.press('Enter');
@@ -195,13 +195,13 @@ test.describe('the editor', () => {
 			{ name: 'notes.txt', type: 'text/plain', data: Buffer.from('hello').toString('base64') }
 		]);
 		await picker.dispatchEvent('dragenter', { dataTransfer: text });
-		await expect(picker.getByText('Drop to put it in the page')).toBeVisible();
+		await expect(picker.getByText('Drop to put it in the note')).toBeVisible();
 		await picker.dispatchEvent('drop', { dataTransfer: text });
 		await expect(
 			page.getByText('Images can be PNG, JPEG, GIF, WebP or SVG.').first()
 		).toBeVisible();
 		await expect(picker).toBeVisible();
-		await expect(picker.getByText('Drop to put it in the page')).toBeHidden();
+		await expect(picker.getByText('Drop to put it in the note')).toBeHidden();
 
 		// Two images dropped at once both go in, in order.
 		const two = await dropped([
@@ -215,7 +215,7 @@ test.describe('the editor', () => {
 		await expect(body(page).getByRole('img', { name: 'west-bed' })).toBeVisible();
 		await expect
 			.poll(async () => {
-				const md: string = (await apiCall(page, 'GET', `/libraries/${ws}/pages`)).body.items[0]
+				const md: string = (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0]
 					.body;
 				return (
 					md.indexOf('![east-bed]') >= 0 && md.indexOf('![east-bed]') < md.indexOf('![west-bed]')

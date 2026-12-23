@@ -19,9 +19,9 @@ async function api(page: Page, method: string, path: string, body?: unknown) {
 	return out.body;
 }
 
-// One library for every main screen's screenshot. The app's clock is
+// One notebook for every main screen's screenshot. The app's clock is
 // fixed at TODAY; what shows when something was changed is covered in the pictures.
-setup('make the library the screens show', async ({ page }) => {
+setup('make the notebook the screens show', async ({ page }) => {
 	let link = '';
 	await expect
 		.poll(() => {
@@ -35,14 +35,14 @@ setup('make the library the screens show', async ({ page }) => {
 	await page.getByLabel('Email').fill('sam@example.com');
 	await page.getByRole('button', { name: 'Create account' }).click();
 	await page.getByRole('button', { name: 'Skip for now' }).click();
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 
-	const { id: ws } = await api(page, 'POST', '/libraries', { name: 'The Boathouse' });
+	const { id: ws } = await api(page, 'POST', '/notebooks', { name: 'The Boathouse' });
 	const make = async (entity: string, body: unknown) =>
-		(await api(page, 'POST', `/libraries/${ws}/${entity}`, body)).id as string;
+		(await api(page, 'POST', `/notebooks/${ws}/${entity}`, body)).id as string;
 
 	const series = await make('series', { name: 'The Tideland Books', sort_key: 'a0' });
-	const project = await make('projects', {
+	const subnotebook = await make('subnotebooks', {
 		name: 'Low Water',
 		type: 'novel',
 		author_name: 'Sam Rivera',
@@ -59,10 +59,10 @@ setup('make the library the screens show', async ({ page }) => {
 			['On Keeping Bees', 'essay', { status: 'finished' }]
 		] as const
 	).entries())
-		await make('projects', { name, type, sort_key: `a${i + 1}`, ...fields });
+		await make('subnotebooks', { name, type, sort_key: `a${i + 1}`, ...fields });
 
 	const section = (sort_key: string, fields: Record<string, unknown>) =>
-		make('sections', { project_id: project, sort_key, ...fields });
+		make('sections', { subnotebook_id: subnotebook, sort_key, ...fields });
 	const part = await section('a0', { kind: 'part', title: 'Ebb' });
 	let open = '';
 	for (const [c, [chapter, scenes]] of (
@@ -92,7 +92,7 @@ setup('make the library the screens show', async ({ page }) => {
 
 	// The series' bible, which the book uses.
 	const space_id = await make('spaces', { kind: 'bible', series_id: series });
-	const island = await make('pages', {
+	const island = await make('notes', {
 		space_id,
 		title: 'The island',
 		sort_key: 'a0',
@@ -120,7 +120,7 @@ setup('make the library the screens show', async ({ page }) => {
 			'- [ ] Which way the lamp faces'
 		].join('\n')
 	});
-	await make('pages', {
+	await make('notes', {
 		space_id,
 		parent_id: island,
 		title: 'Tide tables',
@@ -128,12 +128,12 @@ setup('make the library the screens show', async ({ page }) => {
 		sort_key: 'a0'
 	});
 
-	// The project's files: folders only, which show no dates that would change by the day.
+	// The subnotebook's files: folders only, which show no dates that would change by the day.
 	for (const name of ['Maps', 'Photos', 'Research'])
-		await make('folders', { project_id: project, name });
+		await make('folders', { subnotebook_id: subnotebook, name });
 
 	await page.goto(`/?ws=${ws}`);
 	await expect(page.locator('.sync.synced').first()).toBeAttached();
-	writeFileSync(SEED, JSON.stringify({ ws, project, series, section: open, island }));
+	writeFileSync(SEED, JSON.stringify({ ws, subnotebook, series, section: open, island }));
 	await page.context().storageState({ path: STATE });
 });

@@ -19,8 +19,8 @@ export function placeOf(url: {
 	pathname: string;
 	searchParams: { get(name: string): string | null };
 }): string {
-	const page = url.searchParams.get('page');
-	if (page) return `page:${page}`;
+	const note = url.searchParams.get('note');
+	if (note) return `note:${note}`;
 	return url.pathname;
 }
 

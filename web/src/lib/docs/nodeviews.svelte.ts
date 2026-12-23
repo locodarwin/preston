@@ -175,12 +175,12 @@ export function openWhenDrawn(id: string) {
 }
 
 /**
- * A drawing in a page, drawn by DrawingView.svelte from the page's rows.
- * When its editor closes, the picture saved with the page (for other apps
+ * A drawing in a note, drawn by DrawingView.svelte from the note's rows.
+ * When its editor closes, the picture saved with the note (for other apps
  * and exports) is made again if the drawing changed, and the block takes
  * its address and the drawing's name.
  */
-export function drawingEmbedView(ws: string, pageId: string | null): NodeViewRenderer {
+export function drawingEmbedView(ws: string, noteId: string | null): NodeViewRenderer {
 	return ({ node, editor, getPos }) => {
 		let current = node;
 		const dom = document.createElement('div');
@@ -190,29 +190,29 @@ export function drawingEmbedView(ws: string, pageId: string | null): NodeViewRen
 		const openAtStart = opening.delete(id);
 		const props = $state({
 			ws,
-			pageId: pageId ?? '',
+			noteId: noteId ?? '',
 			id,
 			name: String(node.attrs.name ?? ''),
 			src: String(node.attrs.src ?? ''),
 			size: (node.attrs.size as number | null) ?? null,
-			editable: editor.isEditable && !!pageId,
+			editable: editor.isEditable && !!noteId,
 			openAtStart,
-			onclosed: (changed: boolean) => void untilIn(pageId ?? '', () => closed(changed))
+			onclosed: (changed: boolean) => void untilIn(noteId ?? '', () => closed(changed))
 		});
 		async function closed(changed: boolean) {
-			if (!pageId || !editor.isEditable) return;
+			if (!noteId || !editor.isEditable) return;
 			const [{ shapesOf }, { refreshPicture }, { engine }] = await Promise.all([
 				import('../sync/drawings.svelte'),
 				import('../drawingPaint'),
 				import('../sync/engine.svelte')
 			]);
-			const row = engine.replica(ws)?.get('page_drawing', id);
+			const row = engine.replica(ws)?.get('note_drawing', id);
 			const name =
 				typeof row?.values.name === 'string' ? row.values.name : String(current.attrs.name ?? '');
 			const src = String(current.attrs.src ?? '');
 			const picture =
 				changed || !src
-					? await refreshPicture(ws, pageId, shapesOf(ws, pageId, id), name, src)
+					? await refreshPicture(ws, noteId, shapesOf(ws, noteId, id), name, src)
 					: null;
 			if (editor.isDestroyed) return;
 			const pos = typeof getPos === 'function' ? getPos() : undefined;
@@ -245,10 +245,10 @@ export function drawingEmbedView(ws: string, pageId: string | null): NodeViewRen
 				props.name = String(next.attrs.name ?? '');
 				props.src = String(next.attrs.src ?? '');
 				props.size = (next.attrs.size as number | null) ?? null;
-				props.editable = editor.isEditable && !!pageId;
+				props.editable = editor.isEditable && !!noteId;
 				return true;
 			},
-			// Its buttons and the editor over the page are its own; the rest picks
+			// Its buttons and the editor over the note are its own; the rest picks
 			// the block, and dragging it by its buttons moves it. While its editor
 			// is open nothing drags the block (see the dragstart listener above).
 			stopEvent: (e) => {

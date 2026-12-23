@@ -58,7 +58,7 @@
 			'motion'
 		],
 		cards: ['cards', 'palette', 'shadows', 'shape', 'spacing'],
-		notes: ['pages', 'type'],
+		notes: ['notes', 'type'],
 		controls: ['buttons', 'inputs', 'focus', 'accent', 'shape', 'borders'],
 		chips: ['palette'],
 		charts: ['charts'],
@@ -227,43 +227,43 @@
 		{/if}
 
 		{#if shows('notes')}
-			<!-- A page, drawn with the editor's own styles (styles/doctext.css),
+			<!-- A note, drawn with the editor's own styles (styles/doctext.css),
 				     so the Notes colors show here as they will there. -->
-			<div class="doc-text notes" data-tokens="panel-bg font-page type-page">
-				<h1 data-tokens="page-heading-1 font-page-heading">Garden plan</h1>
+			<div class="doc-text notes" data-tokens="panel-bg font-note type-note">
+				<h1 data-tokens="note-heading-1 font-note-heading">Garden plan</h1>
 				<!-- A picture of a link: the preview is inert, so it goes nowhere. -->
 				<!-- svelte-ignore a11y_missing_attribute -->
-				<p data-tokens="text-primary font-page">
-					Notes with <a data-tokens="page-link">a link</a>,
-					<code data-tokens="page-code-text page-code-bg">some code</code> and a list:
+				<p data-tokens="text-primary font-note">
+					Notes with <a data-tokens="note-link">a link</a>,
+					<code data-tokens="note-code-text note-code-bg">some code</code> and a list:
 				</p>
 				<ul>
-					<li data-tokens="page-list-marker">Order the seeds</li>
-					<li data-tokens="page-list-marker">Fix the fence</li>
+					<li data-tokens="note-list-marker">Order the seeds</li>
+					<li data-tokens="note-list-marker">Fix the fence</li>
 				</ul>
-				<h2 data-tokens="page-heading-2 font-page-heading">The beds</h2>
-				<blockquote data-tokens="page-quote-text page-quote-edge">Water before nine.</blockquote>
-				<h3 data-tokens="page-heading-3 font-page-heading">What it costs</h3>
+				<h2 data-tokens="note-heading-2 font-note-heading">The beds</h2>
+				<blockquote data-tokens="note-quote-text note-quote-edge">Water before nine.</blockquote>
+				<h3 data-tokens="note-heading-3 font-note-heading">What it costs</h3>
 				<table>
 					<tbody>
 						<tr>
-							<th data-tokens="page-table-head-bg page-table-head-text page-table-border">Item</th>
-							<th data-tokens="page-table-head-bg page-table-head-text page-table-border">Cost</th>
+							<th data-tokens="note-table-head-bg note-table-head-text note-table-border">Item</th>
+							<th data-tokens="note-table-head-bg note-table-head-text note-table-border">Cost</th>
 						</tr>
 						<tr
-							><td data-tokens="page-table-border">Seeds</td><td data-tokens="page-table-border"
+							><td data-tokens="note-table-border">Seeds</td><td data-tokens="note-table-border"
 								>12</td
 							></tr
 						>
-						<tr data-tokens="page-table-stripe"><td>Soil</td><td>30</td></tr>
+						<tr data-tokens="note-table-stripe"><td>Soil</td><td>30</td></tr>
 						<tr
-							><td data-tokens="page-table-border">Posts</td><td data-tokens="page-table-border"
+							><td data-tokens="note-table-border">Posts</td><td data-tokens="note-table-border"
 								>45</td
 							></tr
 						>
 					</tbody>
 				</table>
-				<hr data-tokens="page-rule" />
+				<hr data-tokens="note-rule" />
 			</div>
 		{/if}
 

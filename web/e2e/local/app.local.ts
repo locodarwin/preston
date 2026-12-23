@@ -28,7 +28,7 @@ test('there is no signing out, inviting or sharing', async () => {
 	await page.goto('/');
 	await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
-	await page.goto('/settings/library');
+	await page.goto('/settings/notebook');
 	await expect(page.getByRole('heading', { name: 'Invite people' })).toHaveCount(0);
 });
 
@@ -47,13 +47,13 @@ test('Settings leaves out what needs other people or email', async () => {
 	await expect(page.getByRole('heading', { name: 'Email', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('columnheader', { name: 'Email' })).toHaveCount(0);
 	await expect(page.getByRole('heading', { name: 'Time zone' })).toHaveCount(0);
-	// Nor another device, or anyone to share a library with.
+	// Nor another device, or anyone to share a notebook with.
 	await page.goto('/settings/preferences');
 	await expect(page.getByRole('heading', { name: 'Dates and times' })).toBeVisible();
 	await expect(page.getByText('every device you sign in on')).toHaveCount(0);
-	await page.goto('/settings/library');
+	await page.goto('/settings/notebook');
 	await expect(
-		page.getByText('Everything in this library is kept on this computer.')
+		page.getByText('Everything in this notebook is kept on this computer.')
 	).toBeVisible();
 	// There are no passkeys or devices here.
 	await page.goto('/settings/security');
@@ -65,12 +65,12 @@ test('Settings leaves out what needs other people or email', async () => {
 test('a book is made, written in, and still there when the app is opened again', async () => {
 	await page.goto('/');
 	await expect(
-		page.getByRole('heading', { name: 'Start your first writing project' })
+		page.getByRole('heading', { name: 'Start your first writing subnotebook' })
 	).toBeVisible();
 	await page.keyboard.press('n');
-	const dialog = page.getByRole('dialog', { name: 'New writing project' });
+	const dialog = page.getByRole('dialog', { name: 'New writing subnotebook' });
 	await dialog.getByLabel('Title').fill('Low Water');
-	await dialog.getByRole('button', { name: 'Create project' }).click();
+	await dialog.getByRole('button', { name: 'Create subnotebook' }).click();
 	const text = page.getByRole('textbox', { name: 'Low Water' });
 	await expect(text).toBeVisible();
 	await page
@@ -81,8 +81,8 @@ test('a book is made, written in, and still there when the app is opened again',
 	await page.keyboard.type('The tide was out.');
 	await expect
 		.poll(async () => {
-			const libraries = await api('GET', '/libraries');
-			const { body } = await api('GET', `/libraries/${libraries.body[0].id}/sections`);
+			const notebooks = await api('GET', '/notebooks');
+			const { body } = await api('GET', `/notebooks/${notebooks.body[0].id}/sections`);
 			return (body.items as { body?: string }[]).map((s) => s.body ?? '').join('');
 		})
 		.toContain('The tide was out.');
@@ -130,9 +130,9 @@ test('a program on this computer works through a token made here', async ({
 	const script = await playwright.request.newContext({
 		extraHTTPHeaders: { Authorization: `Bearer ${secret}` }
 	});
-	const libraries = await script.get(`${baseURL}/api/v1/libraries`);
-	expect(libraries.status()).toBe(200);
-	expect(await libraries.json()).toHaveLength(1);
+	const notebooks = await script.get(`${baseURL}/api/v1/notebooks`);
+	expect(notebooks.status()).toBe(200);
+	expect(await notebooks.json()).toHaveLength(1);
 	await script.dispose();
 
 	await page.goto('/settings/security');
@@ -146,8 +146,8 @@ test('its pages pass the accessibility checks', async () => {
 		['/settings/notifications', /\/settings\/notifications$/],
 		['/settings/security', /\/settings\/security$/],
 		['/settings/tokens', /\/settings\/tokens$/],
-		// An address from before Settings was grouped goes on to the library's page.
-		['/settings/library', /\/settings\/w\/[^/]+\/general$/]
+		// An address from before Settings was grouped goes on to the notebook's page.
+		['/settings/notebook', /\/settings\/w\/[^/]+\/general$/]
 	] as const) {
 		await page.goto(path);
 		await expect(page).toHaveURL(lands);

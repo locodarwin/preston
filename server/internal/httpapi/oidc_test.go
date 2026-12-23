@@ -113,8 +113,8 @@ func TestOrgSignInOverHTTP(t *testing.T) {
 
 		// The admin signs in with it in another browser, to where they were going.
 		p.Set(func(p *oidctest.Provider) { p.Email = "shawn@example.com" })
-		resp, out = orgOver(t, visitor, "/auth/oidc/begin", map[string]string{"next": "/projects"})
-		if resp.StatusCode != 200 || out["next"] != "/projects" || out["user"].(map[string]any)["email"] != "shawn@example.com" {
+		resp, out = orgOver(t, visitor, "/auth/oidc/begin", map[string]string{"next": "/subnotebooks"})
+		if resp.StatusCode != 200 || out["next"] != "/subnotebooks" || out["user"].(map[string]any)["email"] != "shawn@example.com" {
 			t.Fatalf("sign in = %d %v", resp.StatusCode, out)
 		}
 		if resp, me := visitor.do("GET", "/me", nil); resp.StatusCode != 200 || me["email"] != "shawn@example.com" {

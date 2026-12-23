@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { FILES_OFFERED } from '../src/lib/filesOffered';
 import { axe } from './axe';
 import { docx, pdf, png } from './fixtures/documents';
-import { apiCall, makePage, newMember, newPerson, OWNER, pageAt, SIGNED_OUT } from './helpers';
+import { apiCall, makeNote, newMember, newPerson, OWNER, pageAt, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -41,7 +41,7 @@ async function put(
 			const form = new FormData();
 			for (const [k, v] of Object.entries(fields)) form.append(k, v);
 			form.append('file', new Blob([new Uint8Array(data)]), name);
-			const res = await fetch(`/api/v1/libraries/${ws}/file-uploads`, {
+			const res = await fetch(`/api/v1/notebooks/${ws}/file-uploads`, {
 				method: 'POST',
 				body: form
 			});
@@ -58,9 +58,9 @@ test('files go up, into folders, as new versions, and to the trash and back', as
 }) => {
 	test.skip(isMobile, 'the phone has its own test below');
 	test.slow();
-	const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Fern');
-	await page.goto(`/files?ws=${library.id}`);
-	await expect(page.getByRole('heading', { level: 1, name: 'Library Files' })).toBeVisible();
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Fern');
+	await page.goto(`/files?ws=${notebook.id}`);
+	await expect(page.getByRole('heading', { level: 1, name: 'Notebook Files' })).toBeVisible();
 	await axe(page);
 
 	await upload(page, [text('notes.txt', 'first'), text('plan.md', '# Plan\n\nWords.')]);
@@ -81,9 +81,9 @@ test('files go up, into folders, as new versions, and to the trash and back', as
 	await expect(row(page, 'Phone')).toBeVisible();
 	await page
 		.getByRole('navigation', { name: 'Where in Files' })
-		.getByRole('button', { name: 'Library Files' })
+		.getByRole('button', { name: 'Notebook Files' })
 		.click();
-	await expect(page.getByRole('heading', { level: 1, name: 'Library Files' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Notebook Files' })).toBeVisible();
 
 	// A name already here: a new version, then both kept.
 	await upload(page, [text('notes.txt', 'second')]);
@@ -126,14 +126,14 @@ test('files go up, into folders, as new versions, and to the trash and back', as
 	await row(page, 'Screens').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Delete' }).click();
 	await expect(row(page, 'Screens')).toHaveCount(0);
-	await page.goto(`/trash?ws=${library.id}`);
+	await page.goto(`/trash?ws=${notebook.id}`);
 	const trashed = page.getByRole('listitem').filter({ hasText: 'Screens' });
 	await expect(trashed).toBeVisible();
 	await expect(page.getByRole('listitem').filter({ hasText: 'board.png' })).toHaveCount(0);
 	await trashed.getByRole('button', { name: 'Restore' }).click();
 	await expect(page.getByText('Restored Screens')).toBeVisible();
 	await expect(trashed).toHaveCount(0);
-	await page.goto(`/files?ws=${library.id}`);
+	await page.goto(`/files?ws=${notebook.id}`);
 	await row(page, 'Screens').getByRole('button', { name: 'Screens' }).click();
 	await expect(row(page, 'board.png')).toBeVisible();
 	await expect(row(page, 'plan.md')).toBeVisible();
@@ -150,8 +150,8 @@ test('a long list of versions scrolls inside the panel, ten rows tall', async ({
 	isMobile
 }) => {
 	test.skip(isMobile, 'the panel is a sheet on a phone');
-	const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Hazel');
-	const ws = library.id;
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Hazel');
+	const ws = notebook.id;
 	await page.goto(`/files?ws=${ws}`);
 	const id = await put(page, ws, 'log.txt', Buffer.from('save 1'));
 	for (let n = 2; n <= 12; n++) {
@@ -159,7 +159,7 @@ test('a long list of versions scrolls inside the panel, ten rows tall', async ({
 			async ({ ws, id, n }) => {
 				const form = new FormData();
 				form.append('file', new Blob([`save ${n}`]), 'log.txt');
-				await fetch(`/api/v1/libraries/${ws}/files/${id}/versions`, {
+				await fetch(`/api/v1/notebooks/${ws}/files/${id}/versions`, {
 					method: 'POST',
 					body: form
 				});
@@ -198,8 +198,8 @@ test('several old versions are picked and deleted at once, with one undo', async
 	isMobile
 }) => {
 	test.skip(isMobile, 'the panel is a sheet on a phone');
-	const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ivy');
-	const ws = library.id;
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ivy');
+	const ws = notebook.id;
 	await page.goto(`/files?ws=${ws}`);
 	const id = await put(page, ws, 'notes.txt', Buffer.from('save 1'));
 	for (let n = 2; n <= 8; n++) {
@@ -207,7 +207,7 @@ test('several old versions are picked and deleted at once, with one undo', async
 			async ({ ws, id, n }) => {
 				const form = new FormData();
 				form.append('file', new Blob([`save ${n}`]), 'notes.txt');
-				await fetch(`/api/v1/libraries/${ws}/files/${id}/versions`, {
+				await fetch(`/api/v1/notebooks/${ws}/files/${id}/versions`, {
 					method: 'POST',
 					body: form
 				});
@@ -249,8 +249,8 @@ test('several old versions are picked and deleted at once, with one undo', async
 test('each kind of file opens in its viewer', async ({ browser, isMobile }) => {
 	test.skip(isMobile, 'the viewers are the same on a phone');
 	test.slow();
-	const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Vera');
-	const ws = library.id;
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Vera');
+	const ws = notebook.id;
 	await page.goto(`/files?ws=${ws}`);
 	const files: [string, Buffer][] = [
 		['Guide.pdf', pdf(['Install', 'On a NAS', 'Backups'])],
@@ -270,7 +270,7 @@ test('each kind of file opens in its viewer', async ({ browser, isMobile }) => {
 	};
 
 	await open('Guide.pdf');
-	await expect(page.getByRole('toolbar', { name: 'Pages and zoom' })).toContainText('of 3');
+	await expect(page.getByRole('toolbar', { name: 'Notes and zoom' })).toContainText('of 3');
 	await expect(page.locator('canvas').first()).toBeVisible();
 	await axe(page);
 
@@ -306,8 +306,8 @@ test('text and Markdown are edited in Preston, each save a new version', async (
 	isMobile
 }) => {
 	test.skip(isMobile, 'editing is the same on a phone');
-	const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Edda');
-	const ws = library.id;
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Edda');
+	const ws = notebook.id;
 	await page.goto(`/files?ws=${ws}`);
 	const md = await put(page, ws, 'Notes.md', Buffer.from('# Notes\n\nFirst words.\n'));
 	const txt = await put(page, ws, 'todo.txt', Buffer.from('one\n'));
@@ -318,7 +318,7 @@ test('text and Markdown are edited in Preston, each save a new version', async (
 	await page.keyboard.type(' More words.');
 	await page.getByRole('button', { name: 'Save as a new version' }).click();
 	await expect(page.getByText('version 2')).toBeVisible();
-	const saved = await apiCall(page, 'GET', `/libraries/${ws}/file-versions?file_id=${md}`);
+	const saved = await apiCall(page, 'GET', `/notebooks/${ws}/file-versions?file_id=${md}`);
 	expect(saved.body.items).toHaveLength(2);
 
 	await page.goto(`/files?ws=${ws}&file=${txt}`);
@@ -330,48 +330,50 @@ test('text and Markdown are edited in Preston, each save a new version', async (
 	await page.close();
 });
 
-test("a project's Files tab is its folder in Library Files, and its guests see only it", async ({
+test("a subnotebook's Files tab is its folder in Notebook Files, and its guests see only it", async ({
 	page,
 	browser,
 	isMobile
 }) => {
 	test.skip(isMobile, 'guests are the same on a phone');
-	const { page: guest, library } = await newMember(
+	const { page: guest, notebook } = await newMember(
 		page,
 		() => browser.newContext(SIGNED_OUT),
 		'Gale',
 		'guest'
 	);
-	const ws = library.id;
-	const project = (
-		await apiCall(page, 'POST', `/libraries/${ws}/projects`, { type: 'novel', name: 'Garden' })
+	const ws = notebook.id;
+	const subnotebook = (
+		await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, { type: 'novel', name: 'Garden' })
 	).body.id as string;
-	await apiCall(page, 'POST', `/libraries/${ws}/projects`, { type: 'novel', name: 'Private' });
-	await put(page, ws, 'seeds.txt', Buffer.from('tomatoes'), { project_id: project });
+	await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, { type: 'novel', name: 'Private' });
+	await put(page, ws, 'seeds.txt', Buffer.from('tomatoes'), { subnotebook_id: subnotebook });
 	await put(page, ws, 'budget.txt', Buffer.from('secret'));
 	const me = (await apiCall(guest, 'GET', '/me')).body.id as string;
 	expect(
-		(await apiCall(page, 'PUT', `/libraries/${ws}/projects/${project}/guests/${me}`)).status
+		(await apiCall(page, 'PUT', `/notebooks/${ws}/subnotebooks/${subnotebook}/guests/${me}`)).status
 	).toBeLessThan(300);
 
-	// The owner: the same file in the Files tab and under Writing projects.
-	await page.goto(`/projects/${project}?ws=${ws}&tab=files`);
+	// The owner: the same file in the Files tab and under Writing subnotebooks.
+	await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}&tab=files`);
 	await expect(row(page, 'seeds.txt')).toBeVisible();
-	await page.getByRole('link', { name: /Library Files › Writing projects › Garden/ }).click();
+	await page.getByRole('link', { name: /Notebook Files › Writing subnotebooks › Garden/ }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Garden' })).toBeVisible();
 	await expect(row(page, 'seeds.txt')).toBeVisible();
 
-	// The guest: Writing projects with their one project, no Library Files.
+	// The guest: Writing subnotebooks with their one subnotebook, no Notebook Files.
 	await guest.goto(`/files?ws=${ws}`);
-	await expect(guest.getByRole('heading', { level: 1, name: 'Writing projects' })).toBeVisible();
+	await expect(
+		guest.getByRole('heading', { level: 1, name: 'Writing subnotebooks' })
+	).toBeVisible();
 	await expect(row(guest, 'Garden')).toBeVisible();
 	await expect(row(guest, 'Private')).toHaveCount(0);
-	await expect(guest.getByRole('button', { name: 'Library Files' })).toHaveCount(0);
-	await guest.goto(`/projects/${project}?ws=${ws}&tab=files`);
+	await expect(guest.getByRole('button', { name: 'Notebook Files' })).toHaveCount(0);
+	await guest.goto(`/subnotebooks/${subnotebook}?ws=${ws}&tab=files`);
 	await expect(row(guest, 'seeds.txt')).toBeVisible();
 	await upload(guest, [text('rows.txt', 'beds')]);
 	await expect(row(guest, 'rows.txt')).toBeVisible();
-	const theirs = await apiCall(guest, 'GET', `/libraries/${ws}/files`);
+	const theirs = await apiCall(guest, 'GET', `/notebooks/${ws}/files`);
 	expect(theirs.body.items.map((f: { name: string }) => f.name).sort()).toEqual([
 		'rows.txt',
 		'seeds.txt'
@@ -384,10 +386,10 @@ test('a file attached to a page shows there, and deleting it warns first', async
 	isMobile
 }) => {
 	test.skip(isMobile, 'attaching is the same on a phone');
-	const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Tess');
-	const ws = library.id;
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Tess');
+	const ws = notebook.id;
 	await page.goto(`/files?ws=${ws}`);
-	const about = await makePage(page, ws, { title: 'Read the brief' });
+	const about = await makeNote(page, ws, { title: 'Read the brief' });
 	await put(page, ws, 'brief.md', Buffer.from('# Brief\n'));
 	await page.reload();
 	await row(page, 'brief.md').click({ button: 'right' });
@@ -395,19 +397,19 @@ test('a file attached to a page shows there, and deleting it warns first', async
 	const attach = page.getByRole('dialog', { name: 'Attach brief.md' });
 	// The pages are there to choose from before a word is typed.
 	await expect(attach.getByText('Read the brief')).toBeVisible();
-	await attach.getByLabel('Find a page').fill('nothing');
+	await attach.getByLabel('Find a note').fill('nothing');
 	await expect(attach.getByText('No page has those words in its title.')).toBeVisible();
-	await attach.getByLabel('Find a page').fill('brief');
+	await attach.getByLabel('Find a note').fill('brief');
 	await attach.getByText('Read the brief').click();
 	await attach.getByRole('button', { name: 'Attach' }).click();
-	await expect(row(page, 'brief.md')).toContainText('1 page');
+	await expect(row(page, 'brief.md')).toContainText('1 note');
 
 	await page.goto(pageAt(ws, about));
 	await expect(
 		page.getByRole('region', { name: 'Files' }).getByRole('link', { name: 'brief.md' })
 	).toBeVisible();
 	// With every file on the page, there is none to attach, and the menu says so.
-	await page.getByRole('button', { name: 'More for this page' }).click();
+	await page.getByRole('button', { name: 'More for this note' }).click();
 	await expect(page.getByText('Every file is on this page already.')).toBeVisible();
 	await page.keyboard.press('Escape');
 
@@ -430,8 +432,8 @@ test('folder lists show offline, and a file opened once opens offline', async ({
 	isMobile
 }) => {
 	test.skip(isMobile, 'offline is the same on a phone');
-	const { page, context, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Otto');
-	const ws = library.id;
+	const { page, context, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Otto');
+	const ws = notebook.id;
 	await page.goto(`/files?ws=${ws}`);
 	await page.evaluate(() => navigator.serviceWorker.ready);
 	await page.reload();
@@ -458,8 +460,8 @@ test('folder lists show offline, and a file opened once opens offline', async ({
 
 test('Files on a phone: the list, its folders and a file', async ({ browser, isMobile }) => {
 	test.skip(!isMobile, 'for the phone');
-	const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pia');
-	const ws = library.id;
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pia');
+	const ws = notebook.id;
 	await page.goto(`/files?ws=${ws}`);
 	await put(page, ws, 'list.txt', Buffer.from('one'), { path: 'Notes/list.txt' });
 	await page.reload();
@@ -481,7 +483,7 @@ test('Files on a phone: the list, its folders and a file', async ({ browser, isM
 	await expect(about).toBeHidden();
 	// Back goes to the folder, and its back arrow to the top.
 	await page.getByRole('button', { name: 'Back to Notes' }).click();
-	await page.getByRole('button', { name: 'Back to Library Files' }).click();
+	await page.getByRole('button', { name: 'Back to Notebook Files' }).click();
 	await expect(row(page, 'Notes')).toBeVisible();
 	await page.close();
 });
@@ -491,8 +493,8 @@ test('Files on a phone: Search, and Select with the bar at the bottom', async ({
 	isMobile
 }) => {
 	test.skip(!isMobile, 'for the phone');
-	const { page, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Sel');
-	const ws = library.id;
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Sel');
+	const ws = notebook.id;
 	await page.goto(`/files?ws=${ws}`);
 	await put(page, ws, 'one.txt', Buffer.from('1'));
 	await put(page, ws, 'two.txt', Buffer.from('2'));
@@ -512,7 +514,7 @@ test('Files on a phone: Search, and Select with the bar at the bottom', async ({
 	await expect(row(page, 'one.txt')).toBeVisible();
 
 	// Select, from More: taps pick, the bar at the bottom acts, the tabs make way.
-	await page.getByRole('button', { name: 'More for Library Files' }).click();
+	await page.getByRole('button', { name: 'More for Notebook Files' }).click();
 	await page.getByRole('menuitem', { name: 'Select' }).click();
 	await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 	await row(page, 'one.txt')
@@ -545,8 +547,8 @@ test('an admin sets the limits on Files', async ({ page, isMobile }) => {
 		await expect(page.getByText('Files are limited to 4.9 GB a file')).toBeVisible();
 		await page.reload();
 		await expect(page.getByLabel('Largest file, in MB')).toHaveValue('5000');
-		await expect(page.getByLabel("Room for each library's files, in MB")).toHaveValue('');
+		await expect(page.getByLabel("Room for each notebook's files, in MB")).toHaveValue('');
 	} finally {
-		await apiCall(page, 'PUT', '/admin/files', { library: 0, file: 0 });
+		await apiCall(page, 'PUT', '/admin/files', { notebook: 0, file: 0 });
 	}
 });

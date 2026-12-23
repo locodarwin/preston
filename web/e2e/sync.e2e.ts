@@ -3,10 +3,10 @@ import { SYNC_SCHEMA } from '../src/lib/sync/entities';
 import { crossedRows, SAYS } from '../src/lib/sync/testRows';
 import { axe } from './axe';
 import {
-	addProject,
+	addSubnotebook,
 	apiCall,
 	controlled,
-	makeProject,
+	makeSubnotebook,
 	newPerson,
 	OWNER,
 	seeDetails,
@@ -21,34 +21,34 @@ test.beforeEach(({ context }) => showDetails(context));
 const main = (page: Page) => page.locator('#main');
 const heading = (page: Page, name: string) =>
 	page.getByRole('heading', { level: 1, name, exact: true });
-/** A project where the library shows it: its cover's link. */
+/** A subnotebook where the notebook shows it: its cover's link. */
 const book = (page: Page, name: string) =>
 	main(page)
 		.locator('.covers')
 		.getByRole('link', { name: new RegExp(name) });
 
-/** A library of this test's alone, open at its Library page. */
-async function ownLibrary(page: Page, name: string) {
+/** A notebook of this test's alone, open at its Notebook page. */
+async function ownNotebook(page: Page, name: string) {
 	await page.goto('/');
-	const made = await apiCall(page, 'POST', '/libraries', { name: `${name} ${Date.now()}` });
+	const made = await apiCall(page, 'POST', '/notebooks', { name: `${name} ${Date.now()}` });
 	const ws = made.body.id as string;
 	await page.goto(`/?ws=${ws}`);
 	await expect(
-		page.getByRole('heading', { name: 'Start your first writing project' })
+		page.getByRole('heading', { name: 'Start your first writing subnotebook' })
 	).toBeVisible();
 	return ws;
 }
 
 test('a title being typed survives a change to the section arriving', async ({ page }) => {
-	const ws = await ownLibrary(page, 'Typing');
-	const { id, sections } = await makeProject(page, ws, { name: 'P' }, [{ title: 'Draft' }]);
-	await page.goto(`/projects/${id}?ws=${ws}&section=${sections[0]}`);
+	const ws = await ownNotebook(page, 'Typing');
+	const { id, sections } = await makeSubnotebook(page, ws, { name: 'P' }, [{ title: 'Draft' }]);
+	await page.goto(`/subnotebooks/${id}?ws=${ws}&section=${sections[0]}`);
 	await seeDetails(page);
 	const title = page.getByLabel('Title', { exact: true });
 	await expect(title).toHaveValue('Draft');
 	await title.fill('Draft, typed');
 
-	const changed = await apiCall(page, 'PATCH', `/libraries/${ws}/sections/${sections[0]}`, {
+	const changed = await apiCall(page, 'PATCH', `/notebooks/${ws}/sections/${sections[0]}`, {
 		synopsis: 'From somewhere else'
 	});
 	expect(changed.status).toBe(200);
@@ -59,14 +59,14 @@ test('a title being typed survives a change to the section arriving', async ({ p
 	await expect
 		.poll(
 			async () =>
-				(await apiCall(page, 'GET', `/libraries/${ws}/sections/${sections[0]}`)).body.title
+				(await apiCall(page, 'GET', `/notebooks/${ws}/sections/${sections[0]}`)).body.title
 		)
 		.toBe('Draft, typed');
 });
 
 test('a scene shows every word, whatever the order its rows come in', async ({ page }) => {
-	const ws = await ownLibrary(page, 'Rows');
-	const { id, sections } = await makeProject(page, ws, { name: 'The Boat' }, [
+	const ws = await ownNotebook(page, 'Rows');
+	const { id, sections } = await makeSubnotebook(page, ws, { name: 'The Boat' }, [
 		{ title: 'Leaving' }
 	]);
 	// The app puts them in by their IDs. They are sent as they were written, or
@@ -81,20 +81,20 @@ test('a scene shows every word, whatever the order its rows come in', async ({ p
 		hlc: `${now}-${n.toString(16).padStart(4, '0')}-test`,
 		fields: { section_id: sections[0], data: rows[i].data, deleted_at: null }
 	}));
-	const pushed = await apiCall(page, 'POST', `/libraries/${ws}/sync/push`, {
+	const pushed = await apiCall(page, 'POST', `/notebooks/${ws}/sync/push`, {
 		schema: SYNC_SCHEMA,
 		ops
 	});
 	expect(pushed.status, JSON.stringify(pushed.body).slice(0, 300)).toBe(200);
 	const body = async () =>
-		(await apiCall(page, 'GET', `/libraries/${ws}/sections/${sections[0]}`)).body.body;
+		(await apiCall(page, 'GET', `/notebooks/${ws}/sections/${sections[0]}`)).body.body;
 	expect(await body()).toBe(SAYS);
 
 	let sent = 0;
 	page.on('request', (r) => {
 		if (r.url().endsWith('/sync/push') && r.postData()?.includes('section_update')) sent++;
 	});
-	await page.goto(`/projects/${id}?ws=${ws}&section=${sections[0]}`);
+	await page.goto(`/subnotebooks/${id}?ws=${ws}&section=${sections[0]}`);
 	const text = page.locator('.ProseMirror').getByText('boat left.');
 	await expect(text).toHaveText(SAYS);
 	// None of it was typed here: there is nothing to undo, to send or to recover.
@@ -120,15 +120,15 @@ test('two devices stay in step, and edits made offline on both merge', async ({
 	page,
 	browser
 }) => {
-	const ws = await ownLibrary(page, 'Shared');
-	const { id, sections } = await makeProject(page, ws, { name: 'Low Water' }, [
+	const ws = await ownNotebook(page, 'Shared');
+	const { id, sections } = await makeSubnotebook(page, ws, { name: 'Low Water' }, [
 		{ title: 'The harbor' },
 		{ title: 'The boat' }
 	]);
 	const other = await browser.newContext({ storageState: OWNER });
 	await showDetails(other);
 	const laptop = await other.newPage();
-	const at = (section: string) => `/projects/${id}?ws=${ws}&section=${section}`;
+	const at = (section: string) => `/subnotebooks/${id}?ws=${ws}&section=${section}`;
 	const title = (p: Page) => p.getByLabel('Title', { exact: true });
 	const synopsis = (p: Page) => p.getByLabel('Synopsis');
 	await page.goto(at(sections[0]!));
@@ -147,13 +147,13 @@ test('two devices stay in step, and edits made offline on both merge', async ({
 	await page.context().setOffline(true);
 	await other.setOffline(true);
 
-	// One names the scene; the other rewrites what happens in it, and each adds a project.
+	// One names the scene; the other rewrites what happens in it, and each adds a subnotebook.
 	await title(page).fill('The harbor at dawn');
 	await title(page).press('Enter');
 	await synopsis(laptop).fill('Written on the laptop');
 	await synopsis(laptop).blur();
-	await addProject(page, 'From the desk');
-	await addProject(laptop, 'From the laptop');
+	await addSubnotebook(page, 'From the desk');
+	await addSubnotebook(laptop, 'From the laptop');
 	await expect(page.getByText('From the laptop')).toHaveCount(0);
 
 	// Back online, both devices have both.
@@ -174,8 +174,8 @@ test('two devices stay in step, and edits made offline on both merge', async ({
 });
 
 test('the app opens with no network, from this device', async ({ page, context }) => {
-	const ws = await ownLibrary(page, 'Offline');
-	await addProject(page, 'Still here offline');
+	const ws = await ownNotebook(page, 'Offline');
+	await addSubnotebook(page, 'Still here offline');
 	const url = page.url();
 	await synced(page);
 	await controlled(page);
@@ -191,20 +191,20 @@ test('the app opens with no network, from this device', async ({ page, context }
 });
 
 test('an edit survives a reload the instant after it is made', async ({ page }) => {
-	await ownLibrary(page, 'Quick');
-	await addProject(page, 'Saved before shown');
+	await ownNotebook(page, 'Quick');
+	await addSubnotebook(page, 'Saved before shown');
 	await page.reload();
 	await expect(heading(page, 'Saved before shown')).toBeVisible();
 });
 
 test('an edit the page left before saving comes back from the journal', async ({ page }) => {
-	const ws = await ownLibrary(page, 'Journal');
-	const { id, sections } = await makeProject(page, ws, { name: 'P' }, [{ title: 'Before' }]);
-	await page.goto(`/projects/${id}?ws=${ws}&section=${sections[0]}`);
+	const ws = await ownNotebook(page, 'Journal');
+	const { id, sections } = await makeSubnotebook(page, ws, { name: 'P' }, [{ title: 'Before' }]);
+	await page.goto(`/subnotebooks/${id}?ws=${ws}&section=${sections[0]}`);
 	await seeDetails(page);
 	const title = page.getByLabel('Title', { exact: true });
 	await expect(title).toHaveValue('Before');
-	// This page's writes to IndexedDB fail, as they do when it goes away
+	// This note's writes to IndexedDB fail, as they do when it goes away
 	// in the middle of one; the edit still shows.
 	await page.evaluate(() => {
 		const fail = () => {
@@ -221,7 +221,7 @@ test('an edit the page left before saving comes back from the journal', async ({
 	await expect
 		.poll(
 			async () =>
-				(await apiCall(page, 'GET', `/libraries/${ws}/sections/${sections[0]}`)).body.title
+				(await apiCall(page, 'GET', `/notebooks/${ws}/sections/${sections[0]}`)).body.title
 		)
 		.toBe('Kept through a reload');
 	expect(await page.evaluate(() => localStorage.getItem('preston.journal'))).toBeNull();
@@ -230,7 +230,7 @@ test('an edit the page left before saving comes back from the journal', async ({
 test('signing out deletes everything this device held', async ({ browser }) => {
 	const { context, page: sam } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Sam');
 	await sam.goto('/');
-	await addProject(sam, 'Private to Sam');
+	await addSubnotebook(sam, 'Private to Sam');
 	const rows = () =>
 		sam.evaluate(
 			() =>
@@ -266,8 +266,8 @@ test('an app the server no longer syncs with keeps its edits and offers a reload
 	page,
 	browser
 }) => {
-	const ws = await ownLibrary(page, 'Gate');
-	await addProject(page, 'Before the update');
+	const ws = await ownNotebook(page, 'Gate');
+	await addSubnotebook(page, 'Before the update');
 	// A second device, which sees what reaches the server.
 	const other = await browser.newContext({ storageState: OWNER });
 	const laptop = await other.newPage();
@@ -275,14 +275,14 @@ test('an app the server no longer syncs with keeps its edits and offers a reload
 	await expect(book(laptop, 'Before the update')).toBeVisible();
 
 	// A new server is deployed that wants a newer app.
-	const push = '**/api/v1/libraries/*/sync/push';
+	const push = '**/api/v1/notebooks/*/sync/push';
 	await page.route(push, (route) =>
 		route.fulfill({
 			status: 426,
 			json: { error: 'update_required', message: 'A new version of Preston is available.' }
 		})
 	);
-	await addProject(page, 'Waiting for the update');
+	await addSubnotebook(page, 'Waiting for the update');
 	const toast = page.locator('.toaster').filter({ hasText: 'Preston has been updated' });
 	await expect(toast).toBeVisible();
 	await expect(toast.getByRole('button', { name: 'Reload' })).toBeVisible();
@@ -312,15 +312,15 @@ test('edits the server puts off wait on the device and go when it said', async (
 	page,
 	browser
 }) => {
-	const ws = await ownLibrary(page, 'Budget');
-	await addProject(page, 'Before the limit');
+	const ws = await ownNotebook(page, 'Budget');
+	await addSubnotebook(page, 'Before the limit');
 	const other = await browser.newContext({ storageState: OWNER });
 	const laptop = await other.newPage();
 	await laptop.goto(`/?ws=${ws}`);
 	await expect(book(laptop, 'Before the limit')).toBeVisible();
 
 	// The server has had too much from this person in the last hour.
-	const push = '**/api/v1/libraries/*/sync/push';
+	const push = '**/api/v1/notebooks/*/sync/push';
 	let refused = 0;
 	await page.route(push, (route) => {
 		refused++;
@@ -330,8 +330,8 @@ test('edits the server puts off wait on the device and go when it said', async (
 			json: { error: 'rate_limited', message: 'Too much was written in the last hour.' }
 		});
 	});
-	await addProject(page, 'Over the limit');
-	await addProject(page, 'Over it again');
+	await addSubnotebook(page, 'Over the limit');
+	await addSubnotebook(page, 'Over it again');
 	const toast = page.locator('.toaster').filter({ hasText: 'saved a great deal' });
 	await expect(toast).toHaveCount(1);
 	await expect.poll(() => refused).toBeGreaterThan(0);
@@ -355,14 +355,14 @@ test('a scene made offline in a chapter deleted meanwhile stays in the book, and
 	isMobile
 }) => {
 	test.skip(isMobile, 'a phone shows the contents and the text apart');
-	const ws = await ownLibrary(page, 'Deleted chapter');
-	const { id, sections } = await makeProject(page, ws, { name: 'Low Water' }, [
+	const ws = await ownNotebook(page, 'Deleted chapter');
+	const { id, sections } = await makeSubnotebook(page, ws, { name: 'Low Water' }, [
 		{ title: 'The gate', kind: 'chapter' },
 		{ title: 'The coast', kind: 'chapter' }
 	]);
 	const other = await browser.newContext({ storageState: OWNER });
 	const laptop = await other.newPage();
-	await laptop.goto(`/projects/${id}?ws=${ws}`);
+	await laptop.goto(`/subnotebooks/${id}?ws=${ws}`);
 	const row = (p: Page, name: RegExp) => p.getByRole('treeitem', { name });
 	await expect(row(laptop, /The gate, /)).toBeVisible();
 	await controlled(laptop);
@@ -374,7 +374,7 @@ test('a scene made offline in a chapter deleted meanwhile stays in the book, and
 	await expect(row(laptop, /^The boat, /)).toHaveAttribute('aria-level', '2');
 
 	// Meanwhile the chapter goes to the trash.
-	await page.goto(`/projects/${id}?ws=${ws}`);
+	await page.goto(`/subnotebooks/${id}?ws=${ws}`);
 	await row(page, /The gate, /).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Move to the trash' }).click();
 	await expect(row(page, /The gate, /)).toHaveCount(0);
@@ -402,7 +402,7 @@ test('a scene made offline in a chapter deleted meanwhile stays in the book, and
 	await expect(gate).toContainText('Kept while "The boat" from it is in the book');
 	// Restored, the scene is in it again.
 	await gate.getByRole('button', { name: /^Restore\s*: The gate$/ }).click();
-	await page.goto(`/projects/${id}?section=${sections[1]}`);
+	await page.goto(`/subnotebooks/${id}?section=${sections[1]}`);
 	await expect(row(page, /^The boat, /)).toHaveAttribute('aria-level', '2');
 	await other.close();
 });

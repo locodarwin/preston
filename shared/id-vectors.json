@@ -1,36 +1,36 @@
 {
-	"_comment": "Rows whose ID is worked out from their fields, so that devices apart make one row, and the ID each gets: a version 8 UUID over the first 16 bytes of a SHA-256. A word with neither user_id nor project_id is in the library's list. Checked by server/internal/syncer/workedids_test.go, and by the web app's own derivation. templates are the IDs of the built-in page templates in the library.",
+	"_comment": "Rows whose ID is worked out from their fields, so that devices apart make one row, and the ID each gets: a version 8 UUID over the first 16 bytes of a SHA-256. A word with neither user_id nor subnotebook_id is in the notebook's list. Checked by server/internal/syncer/workedids_test.go, and by the web app's own derivation. templates are the IDs of the built-in note templates in the notebook.",
 	"rows": [
 		{
-			"entity": "page_file",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"entity": "note_file",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
-				"page_id": "0193a000-0000-7000-8000-00000000000e",
+				"note_id": "0193a000-0000-7000-8000-00000000000e",
 				"file_id": "0193a000-0000-7000-8000-00000000000f"
 			},
 			"id": "f0a788b5-f4e1-81f0-80d4-f2df0d4d8f89"
 		},
 		{
-			"entity": "page_file",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"entity": "note_file",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
-				"page_id": "0193a000-0000-7000-8000-00000000000f",
+				"note_id": "0193a000-0000-7000-8000-00000000000f",
 				"file_id": "0193a000-0000-7000-8000-00000000000e"
 			},
 			"id": "13085704-949f-8419-9fab-5232c8b6704a"
 		},
 		{
-			"entity": "page_field",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"entity": "note_field",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
-				"page_id": "0193a000-0000-7000-8000-00000000000e",
+				"note_id": "0193a000-0000-7000-8000-00000000000e",
 				"field_id": "meeting-date"
 			},
 			"id": "46f82396-aab7-8101-b0ae-6127672a9aee"
 		},
 		{
 			"entity": "dictionary_word",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
 				"user_id": "0193a000-0000-7000-8000-00000000000d",
 				"word": "Mara"
@@ -39,7 +39,7 @@
 		},
 		{
 			"entity": "dictionary_word",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
 				"user_id": "0193a000-0000-7000-8000-00000000000d",
 				"word": "mara"
@@ -48,7 +48,7 @@
 		},
 		{
 			"entity": "dictionary_word",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
 				"user_id": "0193a000-0000-7000-8000-00000000000d",
 				"word": "\u00c9owyn"
@@ -57,7 +57,7 @@
 		},
 		{
 			"entity": "dictionary_word",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
 				"user_id": "0193a000-0000-7000-8000-00000000000d",
 				"word": "E\u0301owyn"
@@ -66,7 +66,7 @@
 		},
 		{
 			"entity": "dictionary_word",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
 				"user_id": "0193a000-0000-7000-8000-00000000000d",
 				"word": "don\u2019t"
@@ -75,7 +75,7 @@
 		},
 		{
 			"entity": "dictionary_word",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
 				"user_id": "0193a000-0000-7000-8000-00000000000d",
 				"word": "na\u00efve caf\u00e9"
@@ -84,7 +84,7 @@
 		},
 		{
 			"entity": "dictionary_word",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
 				"user_id": "0193a000-0000-7000-8000-00000000000d",
 				"word": "\u9f8d"
@@ -93,16 +93,16 @@
 		},
 		{
 			"entity": "dictionary_word",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
-				"project_id": "0193a000-0000-7000-8000-00000000000b",
+				"subnotebook_id": "0193a000-0000-7000-8000-00000000000b",
 				"word": "Mara"
 			},
 			"id": "15daba94-42c9-8c6f-b8cb-f38a5f4e6657"
 		},
 		{
 			"entity": "dictionary_word",
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {
 				"word": "Mara"
 			},
@@ -111,29 +111,29 @@
 	],
 	"templates": [
 		{
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"key": "meeting",
-			"id": "a69d91f0-135a-893e-8a0c-742047320017"
+			"id": "d1f59efb-dab0-8ece-bf9c-da1c749e8c8a"
 		},
 		{
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"key": "person",
-			"id": "3a6100ad-bb37-8491-bd49-033854a3cd32"
+			"id": "4bb640fd-d8d6-8e0a-93d6-8fd397328ca6"
 		},
 		{
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"key": "recipe",
-			"id": "7931b159-6330-8370-aeaa-bd63a2f23bf5"
+			"id": "9bded8f9-a828-8ed9-be38-b02ae840345d"
 		},
 		{
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"key": "trip",
-			"id": "4d951ba2-389c-8037-bee0-1b698dbe852a"
+			"id": "20cbde90-b9b4-8ca3-b20a-1780d46e281b"
 		},
 		{
-			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"key": "how-to",
-			"id": "bdfe5cbd-b2b0-8913-b69a-e11465983071"
+			"id": "7686ff82-9c95-80ca-9e60-704f07fff64d"
 		}
 	]
 }

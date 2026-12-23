@@ -2,7 +2,7 @@
 //
 //   const run = runImport();
 //   const kind = await run.open(files); // each a path and its File
-//   const { pages } = await run.readPages({ signal, onProgress });
+//   const { notes } = await run.readNotes({ signal, onProgress });
 //   run.close(); // always, when the dialog closes
 //
 // What was picked stays in a worker until then, or in the page where no worker
@@ -10,7 +10,7 @@
 // message for people.
 import type { PickedFile } from './answer';
 import { ImportError } from './common';
-import type { DetailedPages } from './details';
+import type { DetailedNotes } from './details';
 import type { DokuWikiOptions } from './dokuwiki';
 import { Helper, type HelperOptions } from './helper';
 import type { ImportKind } from './index';
@@ -20,8 +20,8 @@ export type { PickedFile } from './answer';
 export interface ImportRun {
 	/** Takes what was picked and says what it is. */
 	open(files: PickedFile[]): Promise<ImportKind>;
-	/** Reads it as pages. */
-	readPages(options?: DokuWikiOptions): Promise<DetailedPages>;
+	/** Reads it as notes. */
+	readNotes(options?: DokuWikiOptions): Promise<DetailedNotes>;
 	close(): void;
 }
 
@@ -38,8 +38,8 @@ export function runImport(parts: Partial<Pick<HelperOptions, 'start' | 'inPage'>
 	});
 	return {
 		open: (files) => helper.ask('open', files),
-		readPages: ({ signal, onProgress, ...options } = {}) =>
-			helper.ask('pages', options, { signal, onProgress }),
+		readNotes: ({ signal, onProgress, ...options } = {}) =>
+			helper.ask('notes', options, { signal, onProgress }),
 		close: () => helper.close()
 	};
 }

@@ -31,7 +31,7 @@ import (
 )
 
 // Signing in with an organization: its OpenID Connect provider (Okta,
-// Microsoft Entra ID, Google Library, Authentik or any other) signs people
+// Microsoft Entra ID, Google Notebook, Authentik or any other) signs people
 // in who are on this Preston already, matched by the verified email address it
 // gives. Decided by Shawn, 2026-11-30: existing people only, for now; and
 // addresses at the organization's domains must sign in this way, so turning
@@ -77,7 +77,7 @@ const (
 var OrgProviders = map[string]string{
 	"okta":      "Okta",
 	"entra":     "Microsoft Entra ID",
-	"google":    "Google Library",
+	"google":    "Google Notebook",
 	"authentik": "Authentik",
 	"other":     "your organization",
 }
@@ -258,7 +258,7 @@ func (e insideError) Error() string {
 func (e insideError) Unwrap() error { return publicnet.ErrRefused }
 
 // refusedInside says an error is a connection refused for an address
-// inside this server's network, even where a library kept only its words.
+// inside this server's network, even where a notebook kept only its words.
 func refusedInside(err error) bool {
 	return errors.Is(err, publicnet.ErrRefused) || strings.Contains(err.Error(), publicnet.ErrRefused.Error())
 }
@@ -1135,12 +1135,12 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 			admin:  admin,
 		}, nil
 	}
-	// Google signs in any Google account, not only the Library's: its hd
-	// claim says the account is one the Library manages.
+	// Google signs in any Google account, not only the Notebook's: its hd
+	// claim says the account is one the Notebook manages.
 	if c.Provider == "google" && !slices.Contains(c.Domains, lowerASCII(claims.HostedDomain)) {
 		return "", "", "", &orgRefusal{
-			person: "That Google account isn't one of your organization's Google Library accounts. Sign in with your organization's account, or with the email link.",
-			admin:  "Google didn't say " + email + " is an account of a Library at " + domainWords(c.Domains) + " (its hd claim is " + strconv.Quote(clip(claims.HostedDomain, 100)) + "), so Preston won't sign it in.",
+			person: "That Google account isn't one of your organization's Google Notebook accounts. Sign in with your organization's account, or with the email link.",
+			admin:  "Google didn't say " + email + " is an account of a Notebook at " + domainWords(c.Domains) + " (its hd claim is " + strconv.Quote(clip(claims.HostedDomain, 100)) + "), so Preston won't sign it in.",
 		}, nil
 	}
 	return email, clip(strings.TrimSpace(claims.Name), 100), idt.Subject, nil, nil

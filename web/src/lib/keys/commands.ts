@@ -5,7 +5,7 @@
 import type { Binding } from './chord';
 
 /** Where a key works: anywhere, or while one kind of thing has focus. */
-export type Scope = 'anywhere' | 'page' | 'elsewhere';
+export type Scope = 'anywhere' | 'note' | 'elsewhere';
 
 export interface Command {
 	id: string;
@@ -30,8 +30,8 @@ export interface Command {
  * keys with: a key in one is also heard in those it overlaps.
  */
 export const SCOPES = [
-	{ id: 'anywhere', name: 'Anywhere', overlaps: ['page'] },
-	{ id: 'page', name: 'On a note in the list', overlaps: ['anywhere'] },
+	{ id: 'anywhere', name: 'Anywhere', overlaps: ['note'] },
+	{ id: 'note', name: 'On a note in the list', overlaps: ['anywhere'] },
 	{ id: 'elsewhere', name: 'Elsewhere', overlaps: [] }
 ] as const satisfies readonly { id: Scope; name: string; overlaps: readonly Scope[] }[];
 
@@ -47,22 +47,22 @@ export const COMMANDS = [
 	},
 	{ id: 'search', name: 'Search the notebook', scope: 'anywhere', keys: ['/'] },
 	{
-		id: 'page.quick',
+		id: 'note.quick',
 		name: 'Quick note',
 		scope: 'anywhere',
 		keys: ['n'],
 		help: 'Makes a note in Unfiled and opens it. File it in a subnotebook later, or leave it.'
 	},
-	{ id: 'project.new', name: 'New subnotebook', scope: 'anywhere', keys: [] },
+	{ id: 'subnotebook.new', name: 'New subnotebook', scope: 'anywhere', keys: [] },
 	{ id: 'help', name: 'Show keyboard shortcuts', scope: 'anywhere', keys: ['?', 'Mod+/'] },
-	{ id: 'go.library', name: 'Go to the subnotebooks', scope: 'anywhere', keys: ['g s'] },
+	{ id: 'go.notebook', name: 'Go to the subnotebooks', scope: 'anywhere', keys: ['g s'] },
 	{ id: 'go.unfiled', name: 'Go to Unfiled', scope: 'anywhere', keys: ['g u'] },
 	{ id: 'go.files', name: 'Go to files', scope: 'anywhere', keys: ['g f'] },
 	{ id: 'go.archive', name: 'Go to the archive', scope: 'anywhere', keys: ['g a'] },
 	{ id: 'go.trash', name: 'Go to the trash', scope: 'anywhere', keys: ['g t'] },
 	{ id: 'go.help', name: 'Open help', scope: 'anywhere', keys: ['g h'] },
 	{
-		id: 'wiki.tree',
+		id: 'note.tree',
 		name: 'Show or hide the list of notes',
 		scope: 'anywhere',
 		keys: ['Mod+.'],
@@ -95,54 +95,54 @@ export const COMMANDS = [
 	{ id: 'undo', name: 'Undo the last change', scope: 'anywhere', keys: ['Mod+z'] },
 
 	{
-		id: 'page.next',
+		id: 'note.next',
 		name: 'Next note',
-		scope: 'page',
+		scope: 'note',
 		keys: ['j'],
 		fixed: ['ArrowDown'],
 		repeat: true
 	},
 	{
-		id: 'page.prev',
+		id: 'note.prev',
 		name: 'Previous note',
-		scope: 'page',
+		scope: 'note',
 		keys: ['k'],
 		fixed: ['ArrowUp'],
 		repeat: true
 	},
 	{
-		id: 'page.fold',
+		id: 'note.fold',
 		name: 'Fold or unfold',
-		scope: 'page',
+		scope: 'note',
 		keys: [],
 		fixed: ['ArrowLeft', 'ArrowRight'],
 		remappable: false,
 		help: 'Left folds a note with others under it, or goes to the one it is under. Right unfolds it, or goes into it.'
 	},
-	{ id: 'page.open', name: 'Open the note', scope: 'page', keys: [], fixed: ['Enter'] },
-	{ id: 'page.new', name: 'Add a note under it', scope: 'page', keys: ['a'] },
-	{ id: 'page.rename', name: 'Rename', scope: 'page', keys: ['F2'] },
-	{ id: 'page.move', name: 'Move it somewhere else', scope: 'page', keys: ['m'] },
-	{ id: 'page.lock', name: 'Lock or unlock', scope: 'page', keys: ['x'] },
-	{ id: 'page.move-up', name: 'Move up', scope: 'page', keys: ['Alt+ArrowUp'], repeat: true },
+	{ id: 'note.open', name: 'Open the note', scope: 'note', keys: [], fixed: ['Enter'] },
+	{ id: 'note.new', name: 'Add a note under it', scope: 'note', keys: ['a'] },
+	{ id: 'note.rename', name: 'Rename', scope: 'note', keys: ['F2'] },
+	{ id: 'note.move', name: 'Move it somewhere else', scope: 'note', keys: ['m'] },
+	{ id: 'note.lock', name: 'Lock or unlock', scope: 'note', keys: ['x'] },
+	{ id: 'note.move-up', name: 'Move up', scope: 'note', keys: ['Alt+ArrowUp'], repeat: true },
 	{
-		id: 'page.move-down',
+		id: 'note.move-down',
 		name: 'Move down',
-		scope: 'page',
+		scope: 'note',
 		keys: ['Alt+ArrowDown'],
 		repeat: true
 	},
 	{
-		id: 'page.move-in',
+		id: 'note.move-in',
 		name: 'Move under the one above',
-		scope: 'page',
+		scope: 'note',
 		keys: ['Alt+ArrowRight']
 	},
-	{ id: 'page.move-out', name: 'Move out a level', scope: 'page', keys: ['Alt+ArrowLeft'] },
+	{ id: 'note.move-out', name: 'Move out a level', scope: 'note', keys: ['Alt+ArrowLeft'] },
 	{
-		id: 'page.delete',
+		id: 'note.delete',
 		name: 'Move to the trash',
-		scope: 'page',
+		scope: 'note',
 		keys: ['Delete', 'Backspace'],
 		help: 'The message that follows has Undo, and the trash keeps it for 30 days.'
 	},
@@ -230,7 +230,7 @@ export const COMMANDS = [
 		remappable: false
 	},
 	{
-		id: 'library.move',
+		id: 'notebook.move',
 		name: 'Move a subnotebook in the notebook',
 		scope: 'elsewhere',
 		keys: [],
@@ -413,7 +413,7 @@ export function isCommand(id: string): id is CommandId {
 
 /** The scope of what has focus, for the ? sheet: a note in the list, or null for none of its own. */
 export function scopeAt(el: Element | null): Scope | null {
-	return el?.closest('[data-page-row]') ? 'page' : null;
+	return el?.closest('[data-note-row]') ? 'note' : null;
 }
 
 /** A scope's entry in SCOPES. */

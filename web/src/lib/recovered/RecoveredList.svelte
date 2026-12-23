@@ -14,8 +14,8 @@
 	let { user }: { user: string } = $props();
 
 	const KINDS: Record<Recovered['kind'], string> = {
-		project: 'Subnotebook',
-		page: 'Note',
+		subnotebook: 'Subnotebook',
+		note: 'Note',
 		comment: 'Comment on a note',
 		drawing: 'Drawing in a note',
 		template: 'Template',
@@ -39,9 +39,9 @@
 
 	const nameOf = (r: Recovered) => r.name || KINDS[r.kind];
 	const about = (r: Recovered) => {
-		const library =
-			session.libraries.length > 1 ? session.libraries.find((l) => l.id === r.ws)?.name : '';
-		return [r.name ? KINDS[r.kind] : '', r.where, library, relative(r.at)]
+		const notebook =
+			session.notebooks.length > 1 ? session.notebooks.find((l) => l.id === r.ws)?.name : '';
+		return [r.name ? KINDS[r.kind] : '', r.where, notebook, relative(r.at)]
 			.filter(Boolean)
 			.join(' · ');
 	};
@@ -171,7 +171,7 @@
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
-		font-family: var(--font-page);
+		font-family: var(--font-note);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}

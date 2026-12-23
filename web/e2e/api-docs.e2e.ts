@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, makeProject, OWNER, SIGNED_OUT } from './helpers';
+import { apiCall, makeSubnotebook, OWNER, SIGNED_OUT } from './helpers';
 
 const op = (page: Page, id: string) => page.locator(`#op-${id}`);
 const answer = (page: Page, id: string) =>
@@ -15,47 +15,47 @@ async function openOperation(page: Page, id: string, label: RegExp) {
 	await expect(op(page, id).getByRole('heading', { name: 'Try it' })).toBeVisible();
 }
 
-/** The library the app has open. */
-async function openLibrary(page: Page): Promise<string> {
+/** The notebook the app has open. */
+async function openNotebook(page: Page): Promise<string> {
 	await page.goto('/');
-	const stored = await page.evaluate(() => localStorage.getItem('preston.library'));
-	return stored ?? (await apiCall(page, 'GET', '/libraries')).body[0].id;
+	const stored = await page.evaluate(() => localStorage.getItem('preston.notebook'));
+	return stored ?? (await apiCall(page, 'GET', '/notebooks')).body[0].id;
 }
 
 test.describe('signed in', () => {
 	test.use({ storageState: OWNER });
 
 	test('lists every tag, tries requests and passes axe', async ({ page }) => {
-		const ws = await openLibrary(page);
+		const ws = await openNotebook(page);
 		const name = `Reference ${Date.now()}`;
 		await page.goto('/api/docs');
 		await expect(page.getByRole('heading', { level: 1, name: 'Preston API' })).toBeVisible();
-		for (const tag of ['projects', 'sections', 'pages', 'sync'])
+		for (const tag of ['subnotebooks', 'sections', 'notes', 'sync'])
 			await expect(page.getByRole('heading', { level: 2, name: tag, exact: true })).toBeVisible();
 
 		await openOperation(page, 'getMe', /^GET\s+\/me$/);
 		await op(page, 'getMe').getByRole('button', { name: 'Send GET' }).click();
 		await expect(answer(page, 'getMe')).toContainText('200');
 
-		await openOperation(page, 'createProject', /Make a project$/);
-		const form = op(page, 'createProject');
-		await form.getByLabel('libraryId path').selectOption(ws);
+		await openOperation(page, 'createSubnotebook', /Make a subnotebook$/);
+		const form = op(page, 'createSubnotebook');
+		await form.getByLabel('notebookId path').selectOption(ws);
 		await form.getByLabel('Body', { exact: true }).fill(JSON.stringify({ name, type: 'novel' }));
 		await form.getByRole('button', { name: 'Send POST' }).click();
-		await expect(answer(page, 'createProject')).toContainText('201');
+		await expect(answer(page, 'createSubnotebook')).toContainText('201');
 		await expect(form.getByLabel('Response body')).toContainText(`"name": "${name}"`);
 		await axe(page);
 	});
 
-	test('a REST write shows in an open project at once', async ({ page, baseURL }) => {
-		const ws = await openLibrary(page);
-		const { id } = await makeProject(page, ws, { name: `Scripted ${Date.now()}` }, [
+	test('a REST write shows in an open subnotebook at once', async ({ page, baseURL }) => {
+		const ws = await openNotebook(page);
+		const { id } = await makeSubnotebook(page, ws, { name: `Scripted ${Date.now()}` }, [
 			{ title: 'The harbor' }
 		]);
-		await page.goto(`/projects/${id}?ws=${ws}`);
+		await page.goto(`/subnotebooks/${id}?ws=${ws}`);
 		await expect(page.getByRole('treeitem', { name: /^The harbor/ })).toBeVisible();
-		const res = await page.request.post(`/api/v1/libraries/${ws}/sections`, {
-			data: { title: 'Written by a script', kind: 'scene', project_id: id },
+		const res = await page.request.post(`/api/v1/notebooks/${ws}/sections`, {
+			data: { title: 'Written by a script', kind: 'scene', subnotebook_id: id },
 			headers: { Origin: baseURL! }
 		});
 		expect(res.status()).toBe(201);
@@ -69,9 +69,9 @@ test.describe('signed out', () => {
 	test('the reference can be read, and trying asks to sign in', async ({ page }) => {
 		await page.goto('/api/docs');
 		await expect(page.getByRole('heading', { level: 1, name: 'Preston API' })).toBeVisible();
-		await openOperation(page, 'listProjects', /List projects$/);
+		await openOperation(page, 'listSubnotebooks', /List subnotebooks$/);
 		await expect(
-			op(page, 'listProjects').getByRole('link', { name: 'Sign in', exact: true })
+			op(page, 'listSubnotebooks').getByRole('link', { name: 'Sign in', exact: true })
 		).toBeVisible();
 		// What needs no session can still be tried.
 		await openOperation(page, 'getInstance', /^GET\s+\/instance$/);

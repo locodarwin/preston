@@ -26,7 +26,7 @@
 	import { appearance } from '../theme/appearance.svelte';
 	import { presets } from '../theme/presets.svelte';
 	import { themes } from '../theme/themes.svelte';
-	import { libraryThemes } from '../theme/libraryThemes.svelte';
+	import { notebookThemes } from '../theme/notebookThemes.svelte';
 	import { preferences } from '../preferences.svelte';
 	import { uuid } from '../uuid';
 	import { toasts } from '../toasts.svelte';
@@ -37,9 +37,9 @@
 	import { command, type CommandId } from '../keys/commands';
 	import { keymap } from '../keys/keymap.svelte';
 	import { helpHref } from '../help/links';
-	import { pageHref, pageTitle, whereIs } from '../pages';
+	import { noteHref, noteTitle, whereIs } from '../notes';
 	import { score } from '../search';
-	import { findPages } from './notes/pageList';
+	import { findNotes } from './notes/noteList';
 
 	interface Item {
 		id: string;
@@ -54,9 +54,9 @@
 	let dialog = $state<HTMLDialogElement>();
 	let query = $state('');
 	let active = $state(0);
-	// The style guide gives it a sample library; the app, the one in view.
+	// The style guide gives it a sample notebook; the app, the one in view.
 	let { ws: sample }: { ws?: string } = $props();
-	const ws = $derived(sample ?? session.library?.id ?? '');
+	const ws = $derived(sample ?? session.notebook?.id ?? '');
 	const replica = $derived(engine.replica(ws));
 
 	/** An item for a registry command: its name, its key, and what it does. */
@@ -69,9 +69,9 @@
 	});
 
 	const commands: Item[] = [
-		registry('page.quick', Plus),
-		registry('project.new', Notebook),
-		registry('go.library', Notebook),
+		registry('note.quick', Plus),
+		registry('subnotebook.new', Notebook),
+		registry('go.notebook', Notebook),
 		registry('go.unfiled', Inbox),
 		registry('go.files', Folder),
 		registry('go.archive', Archive),
@@ -124,9 +124,9 @@
 		registry('go.help', CircleQuestionMark)
 	];
 
-	// Those made from Omarchy's, the library's themes, the person's own,
+	// Those made from Omarchy's, the notebook's themes, the person's own,
 	// and making a theme of the one in use. A theme Preston cannot show
-	// readably is refused (themes.use, presets.use, and the library's use).
+	// readably is refused (themes.use, presets.use, and the notebook's use).
 	const themeCommands = $derived<Item[]>([
 		...presets.list.map((p) => ({
 			id: `theme:${p.doc.id}`,
@@ -138,22 +138,22 @@
 				if (why) toasts.error(why);
 			}
 		})),
-		...(libraryThemes.offered?.list ?? []).map((t) => ({
+		...(notebookThemes.offered?.list ?? []).map((t) => ({
 			id: `theme:${t.id}`,
 			title: `Theme: ${t.name}`,
-			hint: libraryThemes.offered?.wsName,
+			hint: notebookThemes.offered?.wsName,
 			icon: Palette,
 			run: async () => {
-				const offered = libraryThemes.offered;
+				const offered = notebookThemes.offered;
 				if (!offered) return;
-				const why = (await import('../theme/libraryActions')).use(offered.ws, t);
+				const why = (await import('../theme/notebookActions')).use(offered.ws, t);
 				if (why) toasts.error(why);
 			}
 		})),
 		...themes.list.map((t) => ({
 			id: `theme:${t.id}`,
 			title: `Theme: ${t.name}`,
-			hint: libraryThemes.offered ? 'Yours' : undefined,
+			hint: notebookThemes.offered ? 'Yours' : undefined,
 			icon: Palette,
 			run: async () => {
 				const why = await themes.use(t.id);
@@ -183,7 +183,7 @@
 		};
 		const base = appearance.current.character;
 		const taken = themes.list.map((t) => t.name);
-		// A library's theme is customized as a copy of one's own, which
+		// A notebook's theme is customized as a copy of one's own, which
 		// comes into use.
 		const doc = custom
 			? { ...$state.snapshot(custom), id: uuid(), name: uniqueName(custom.name, taken) }
@@ -200,9 +200,9 @@
 		if (query.trim() && !help) void import('../help/search').then((m) => (help = m));
 	});
 
-	/** The command that makes a project, which guests can't. */
-	const MAKES = 'project.new';
-	const organizes = $derived(!session.library || canOrganize(session.library.role));
+	/** The command that makes a subnotebook, which guests can't. */
+	const MAKES = 'subnotebook.new';
+	const organizes = $derived(!session.notebook || canOrganize(session.notebook.role));
 
 	const results = $derived.by(() => {
 		const q = query.trim().toLowerCase();
@@ -214,7 +214,7 @@
 		}
 		// Up to five help topics and sections, after any command that
 		// matches (Trash goes there before it explains it) and, on a tie,
-		// ahead of projects and pages. Commands are here already.
+		// ahead of subnotebooks and notes. Commands are here already.
 		const below = Math.min(100, ...out.map((c) => c.s - 1));
 		for (const h of (help?.searchHelp(q) ?? []).filter((h) => !h.command).slice(0, 5)) {
 			const href = helpHref(h);
@@ -228,8 +228,8 @@
 				run: () => goto(href)
 			});
 		}
-		const projects = replica?.projects() ?? [];
-		for (const p of [...projects, ...(replica?.archivedProjects() ?? [])]) {
+		const subnotebooks = replica?.subnotebooks() ?? [];
+		for (const p of [...subnotebooks, ...(replica?.archivedSubnotebooks() ?? [])]) {
 			const s = Math.max(score(p.name, q), q ? score(p.description, q) / 2 : 0);
 			if (s)
 				out.push({
@@ -238,20 +238,20 @@
 					hint: p.archivedAt ? 'Subnotebook, archived' : 'Subnotebook',
 					icon: Notebook,
 					s: s - (p.archivedAt ? 5 : 0),
-					run: () => goto(resolve('/(app)/projects/[id]', { id: p.id }))
+					run: () => goto(resolve('/(app)/subnotebooks/[id]', { id: p.id }))
 				});
 		}
-		// Pages by title and their other names, and by what they say.
+		// Notes by title and their other names, and by what they say.
 		if (q && replica)
-			for (const { page, s } of findPages(replica.allPages(), q, 20))
+			for (const { note, s } of findNotes(replica.allNotes(), q, 20))
 				out.push({
-					id: 'g:' + page.id,
-					title: pageTitle(page),
-					hint: whereIs(replica, page),
+					id: 'g:' + note.id,
+					title: noteTitle(note),
+					hint: whereIs(replica, note),
 					icon: FileText,
 					s,
-					// eslint-disable-next-line svelte/no-navigation-without-resolve -- pageHref resolves it
-					run: () => goto(pageHref(page))
+					// eslint-disable-next-line svelte/no-navigation-without-resolve -- noteHref resolves it
+					run: () => goto(noteHref(note))
 				});
 		// A stable sort keeps commands in their order when scores tie.
 		return out.sort((a, b) => b.s - a.s).slice(0, 30);
@@ -264,9 +264,9 @@
 
 	// The count of results is said as the query changes; the list itself
 	// is not read while typing. Only a new query or count is said: the
-	// results are worked out again whenever the library syncs, and
+	// results are worked out again whenever the notebook syncs, and
 	// saying it again each time would hold the words back for good in a
-	// busy library.
+	// busy notebook.
 	let counted = '';
 	$effect(() => {
 		const n = results.length;

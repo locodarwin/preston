@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { settingsLibrary } from '#lib/settingsLibrary.svelte.js';
+	import { settingsNotebook } from '#lib/settingsNotebook.svelte.js';
 	import { api, call, messageOf, type Role, type Schemas } from '#lib/api/client.js';
 	import Button from '#lib/components/Button.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -17,7 +17,7 @@
 	import { relative } from '#lib/time.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 
-	const ws = $derived(settingsLibrary());
+	const ws = $derived(settingsNotebook());
 	const me = $derived(session.user);
 	const role = $derived<Role>(ws?.role ?? 'guest');
 
@@ -33,13 +33,13 @@
 			invites = [];
 			return;
 		}
-		const path = { params: { path: { libraryId: ws.id } } };
+		const path = { params: { path: { notebookId: ws.id } } };
 		members = canViewMembers(role)
-			? await call(api.GET('/libraries/{libraryId}/members', path))
+			? await call(api.GET('/notebooks/{notebookId}/members', path))
 			: [];
 		invites =
 			canInvite(role) && !session.local
-				? await call(api.GET('/libraries/{libraryId}/invites', path))
+				? await call(api.GET('/notebooks/{notebookId}/invites', path))
 				: [];
 	}
 
@@ -59,7 +59,7 @@
 		}
 		if (done) toasts.show(done);
 		try {
-			await session.loadLibraries();
+			await session.loadNotebooks();
 			await load();
 		} catch (err) {
 			toasts.error(messageOf(err));
@@ -67,13 +67,13 @@
 		return true;
 	}
 
-	const wsPath = () => ({ params: { path: { libraryId: ws!.id } } });
+	const wsPath = () => ({ params: { path: { notebookId: ws!.id } } });
 
 	function invite(e: SubmitEvent) {
 		e.preventDefault();
 		act(async () => {
 			await call(
-				api.POST('/libraries/{libraryId}/invites', {
+				api.POST('/notebooks/{notebookId}/invites', {
 					...wsPath(),
 					body: { email: inviteEmail, role: inviteRole }
 				})
@@ -86,8 +86,8 @@
 		act(
 			() =>
 				call(
-					api.DELETE('/libraries/{libraryId}/invites/{inviteId}', {
-						params: { path: { libraryId: ws!.id, inviteId: id } }
+					api.DELETE('/notebooks/{notebookId}/invites/{inviteId}', {
+						params: { path: { notebookId: ws!.id, inviteId: id } }
 					})
 				),
 			'Invitation canceled'
@@ -97,8 +97,8 @@
 	async function changeRole(userId: string, to: Role, select: HTMLSelectElement) {
 		const done = await act(() =>
 			call(
-				api.PATCH('/libraries/{libraryId}/members/{userId}', {
-					params: { path: { libraryId: ws!.id, userId } },
+				api.PATCH('/notebooks/{notebookId}/members/{userId}', {
+					params: { path: { notebookId: ws!.id, userId } },
 					body: { role: to }
 				})
 			)
@@ -112,8 +112,8 @@
 		act(
 			() =>
 				call(
-					api.DELETE('/libraries/{libraryId}/members/{userId}', {
-						params: { path: { libraryId: ws!.id, userId } }
+					api.DELETE('/notebooks/{notebookId}/members/{userId}', {
+						params: { path: { notebookId: ws!.id, userId } }
 					})
 				),
 			'Member removed'

@@ -1,12 +1,12 @@
 // Package authz decides who may do what. Every path that changes or reads
-// library data, whether REST, sync or a background job, asks here, so no
+// notebook data, whether REST, sync or a background job, asks here, so no
 // path can skip a check. There are two layers: instance admins run the
-// instance (its users, invitations and backups), and library roles
-// decide what a member may do in a library. Guests see only the
-// projects shared with them; sync applies that rule row by row.
+// instance (its users, invitations and backups), and notebook roles
+// decide what a member may do in a notebook. Guests see only the
+// subnotebooks shared with them; sync applies that rule row by row.
 package authz
 
-// Role is a member's role in a library.
+// Role is a member's role in a notebook.
 type Role string
 
 const (
@@ -44,37 +44,37 @@ func (r Role) rank() int {
 	return 0
 }
 
-// Action is something a member may try to do to a library.
+// Action is something a member may try to do to a notebook.
 type Action string
 
 const (
-	ViewLibrary   Action = "library.view"
-	RenameLibrary Action = "library.rename"
-	DeleteLibrary Action = "library.delete"
-	ViewMembers   Action = "members.view"
-	// ViewPeople is knowing who else is in a library by name and picture,
+	ViewNotebook   Action = "notebook.view"
+	RenameNotebook Action = "notebook.rename"
+	DeleteNotebook Action = "notebook.delete"
+	ViewMembers    Action = "members.view"
+	// ViewPeople is knowing who else is in a notebook by name and picture,
 	// which comments and mentions need. Unlike ViewMembers it shows no email
 	// addresses, and guests may.
 	ViewPeople    Action = "people.view"
 	InviteMembers Action = "members.invite"
 	ManageMembers Action = "members.manage"
-	// EditContent covers projects, pages and files. Guests
-	// are handled apart: they edit only in the projects shared with them.
+	// EditContent covers subnotebooks, notes and files. Guests
+	// are handled apart: they edit only in the subnotebooks shared with them.
 	EditContent Action = "content.edit"
 	// ReleaseCheckout is ending someone else's check-out of a file, which
-	// guards their unsaved work: stricter than a page's lock, which anyone
-	// who may edit the page may undo.
+	// guards their unsaved work: stricter than a note's lock, which anyone
+	// who may edit the note may undo.
 	ReleaseCheckout Action = "files.release"
-	// SeePrivateUse is seeing how many private projects there are and how much
+	// SeePrivateUse is seeing how many private subnotebooks there are and how much
 	// room they take, and nothing more about them.
-	SeePrivateUse Action = "projects.private.use"
+	SeePrivateUse Action = "subnotebooks.private.use"
 )
 
 // minimum is the lowest role allowed each action.
 var minimum = map[Action]Role{
-	ViewLibrary:     Guest,
-	RenameLibrary:   Admin,
-	DeleteLibrary:   Owner,
+	ViewNotebook:    Guest,
+	RenameNotebook:  Admin,
+	DeleteNotebook:  Owner,
 	ViewMembers:     Member,
 	ViewPeople:      Guest,
 	InviteMembers:   Admin,
@@ -111,7 +111,7 @@ func CanChangeRole(actor, from, to Role) bool {
 }
 
 // CanRemove reports whether actor may remove a member with role target
-// from the library. Anyone may leave; that case is checked by the caller,
+// from the notebook. Anyone may leave; that case is checked by the caller,
 // which knows whether actor and target are the same person.
 func CanRemove(actor, target Role) bool {
 	if !Can(actor, ManageMembers) || !target.Valid() {
@@ -121,7 +121,7 @@ func CanRemove(actor, target Role) bool {
 }
 
 // InstanceAction is something done to the instance as a whole. Only its
-// admins may, whatever their roles in libraries.
+// admins may, whatever their roles in notebooks.
 type InstanceAction string
 
 const (
@@ -135,7 +135,7 @@ const (
 	ManageInvites InstanceAction = "instance.invites"
 	// BackUpInstance is asking for a backup now.
 	BackUpInstance InstanceAction = "instance.backup"
-	// LimitFiles is setting the limits on Files: what a library's may
+	// LimitFiles is setting the limits on Files: what a notebook's may
 	// hold, and how large one file may be.
 	LimitFiles InstanceAction = "instance.files"
 	// ManageSecondSteps is requiring a second step after the email link,

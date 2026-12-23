@@ -6,7 +6,7 @@ const names: Record<string, string> = {
 	b: 'Garden',
 	c: 'Trips'
 };
-const nameOf = (id: string) => names[id] ?? 'A library you left';
+const nameOf = (id: string) => names[id] ?? 'A notebook you left';
 
 describe('reachOf', () => {
 	it('says all', () => {
@@ -24,8 +24,8 @@ describe('reachOf', () => {
 	it('says none when every one it reached is gone', () => {
 		expect(reachOf([], nameOf).text).toBe('No notebook');
 	});
-	it('names a library left', () => {
-		expect(reachOf(['x', 'a'], nameOf).title).toBe('A library you left, House');
+	it('names a notebook left', () => {
+		expect(reachOf(['x', 'a'], nameOf).title).toBe('A notebook you left, House');
 	});
 });
 

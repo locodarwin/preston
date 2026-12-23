@@ -17,7 +17,7 @@ import {
 } from './comments';
 
 const schema = getSchema(commentExtensions());
-/** How a comment's first block draws, as the schema says, without a page to draw in. */
+/** How a comment's first block draws, as the schema says, without a note to draw in. */
 const drawn = (body: string): DOMOutputSpec => {
 	const node = schema.nodeFromJSON(parseComment(body)).firstChild!;
 	return node.type.spec.toDOM!(node);
@@ -112,13 +112,13 @@ describe('comments as Markdown', () => {
 	});
 
 	it('reads mentions and references, and writes them back the same', () => {
-		const body = 'Ask @[Ana Lee](user:u-1) about [Beds](/pages?page=abc), **soon**';
+		const body = 'Ask @[Ana Lee](user:u-1) about [Beds](/notes?note=abc), **soon**';
 		const doc = parseComment(body);
 		const para = doc.content![0].content!;
 		expect(para[1]).toEqual({ type: 'mention', attrs: { id: 'u-1', name: 'Ana Lee' } });
 		expect(para.find((n) => n.text === 'Beds')?.marks?.[0]).toMatchObject({
 			type: 'link',
-			attrs: { href: '/pages?page=abc' }
+			attrs: { href: '/notes?note=abc' }
 		});
 		expect(serializeComment(doc)).toBe(body);
 		// A mention in a list and a quote too.
@@ -201,7 +201,7 @@ describe('comments as Markdown', () => {
 		changed.content![0].content![0].text = 'Line 1';
 		expect(sameComment(changed, parseComment(old))).toBe(false);
 		// A reference shown with its title in the box is the same reference.
-		const ref = 'See [Beds](/pages?page=0192f0a0-0000-7000-8000-000000000001)';
+		const ref = 'See [Beds](/notes?note=0192f0a0-0000-7000-8000-000000000001)';
 		const shown = labelReferences(parseComment(ref), () => 'Raised beds');
 		expect(sameComment(shown, parseComment(ref))).toBe(true);
 	});
@@ -253,32 +253,32 @@ describe('comments as Markdown', () => {
 
 describe('references in comments', () => {
 	const other = '0192f0a0-0000-7000-8000-000000000001';
-	const page = '0192f0a0-0000-7000-8000-000000000002';
+	const note = '0192f0a0-0000-7000-8000-000000000002';
 	it('are stored without a title, as "note"', () => {
 		const doc = parseComment(
-			`See **[Beds](/pages?page=${other})** and [Guide › Soil](/pages?page=${page}#soil), [web](https://example.com)`
+			`See **[Beds](/notes?note=${other})** and [Guide › Soil](/notes?note=${note}#soil), [web](https://example.com)`
 		);
 		expect(serializeComment(storeReferences(doc))).toBe(
-			`See [**note**](/pages?page=${other}) and [note](/pages?page=${page}#soil), [web](https://example.com)`
+			`See [**note**](/notes?note=${other}) and [note](/notes?note=${note}#soil), [web](https://example.com)`
 		);
 		// A path of another site is no reference.
-		const away = parseComment(`[Beds](/\\evil.example/?page=${other})`);
+		const away = parseComment(`[Beds](/\\evil.example/?note=${other})`);
 		expect(serializeComment(storeReferences(away))).toContain('[Beds]');
 	});
 
 	it('show the title now, and the section it goes to, only to who can open it', () => {
-		const titleOf = (t: { id: string }) => (t.id === page ? 'Planting guide' : undefined);
+		const titleOf = (t: { id: string }) => (t.id === note ? 'Planting guide' : undefined);
 		const sectionOf = (_: string, slug: string) => (slug === 'soil' ? 'Soil' : undefined);
-		const at = { kind: 'page' as const, id: page };
-		expect(referenceWords(at, `/pages?page=${page}#soil`, 'note', titleOf, sectionOf)).toBe(
+		const at = { kind: 'note' as const, id: note };
+		expect(referenceWords(at, `/notes?note=${note}#soil`, 'note', titleOf, sectionOf)).toBe(
 			'Planting guide › Soil'
 		);
 		// From before: the section it was sent with, once the heading has gone.
-		expect(referenceWords(at, `/pages?page=${page}#gone`, 'Guide › Old', titleOf, sectionOf)).toBe(
+		expect(referenceWords(at, `/notes?note=${note}#gone`, 'Guide › Old', titleOf, sectionOf)).toBe(
 			'Planting guide › Old'
 		);
 		expect(
-			referenceWords({ kind: 'page', id: other }, `/pages?page=${other}`, 'Secret', titleOf)
+			referenceWords({ kind: 'note', id: other }, `/notes?note=${other}`, 'Secret', titleOf)
 		).toBeNull();
 	});
 });
@@ -323,7 +323,7 @@ describe('names typed out in full', () => {
 });
 
 describe('images in a comment', () => {
-	const own = '/api/v1/libraries/ws-1/attachments/att-1/file';
+	const own = '/api/v1/notebooks/ws-1/attachments/att-1/file';
 	it('reads an image of this Preston as one, and any other as the words typed', () => {
 		const doc = parseComment(`Look ![the beds](${own}) and ![x](https://example.com/p.png)`);
 		const inline = doc.content![0].content!;
@@ -336,13 +336,13 @@ describe('images in a comment', () => {
 		expect(serializeComment(doc)).toContain(`![the beds](${own})`);
 	});
 
-	it("shows only its page's own files, the rest as their words", () => {
+	it("shows only its note's own files, the rest as their words", () => {
 		const doc = parseComment(`![the beds](${own})`);
 		const shown = imagesShown(doc, (src) => src === own);
 		expect(shown).toBe(doc);
 		const hidden = imagesShown(doc, () => false);
 		expect(hidden.content![0].content).toEqual([{ type: 'text', text: `![the beds](${own})` }]);
-		// Another library's attachment never shows, whatever the rule says.
+		// Another notebook's attachment never shows, whatever the rule says.
 		const odd: JSONContent = {
 			type: 'doc',
 			content: [
@@ -428,14 +428,14 @@ describe('images in a comment', () => {
 	});
 });
 
-describe('page comments from before', () => {
-	it('keep their references to pages, with the title now', () => {
-		// A page's comment was plain text, its references stored with their titles.
+describe('note comments from before', () => {
+	it('keep their references to notes, with the title now', () => {
+		// A note's comment was plain text, its references stored with their titles.
 		const body =
-			'See [Old title](/pages?ws=w1&page=0192f0a0-0000-7000-8000-00000000000a#soil) and @[Ana](user:u-1)\nthanks';
+			'See [Old title](/notes?ws=w1&note=0192f0a0-0000-7000-8000-00000000000a#soil) and @[Ana](user:u-1)\nthanks';
 		const doc = parseComment(body);
 		const shown = labelReferences(doc, (t, href, stored) =>
-			t.kind === 'page' && t.id === '0192f0a0-0000-7000-8000-00000000000a'
+			t.kind === 'note' && t.id === '0192f0a0-0000-7000-8000-00000000000a'
 				? (referenceWords(
 						t,
 						href,

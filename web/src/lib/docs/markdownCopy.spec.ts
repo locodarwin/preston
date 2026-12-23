@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 import { FRAGMENT } from '../sync/liveBody';
 import { docExtensions } from './extensions';
 import { MarkdownCopy, placeIn, putTogether } from './markdownCopy';
-import { pageUndo } from './undo';
+import { noteUndo } from './undo';
 
 const extensions = docExtensions();
 const schema = getSchema(extensions);
@@ -15,26 +15,26 @@ const parse = (md: string) => markdown.parse(md) as JSONContent;
 const read = (y: Y.Doc) =>
 	markdown.serialize(yXmlFragmentToProsemirrorJSON(y.getXmlFragment(FRAGMENT))).trim();
 
-function pageOf(md: string) {
+function noteOf(md: string) {
 	const y = new Y.Doc();
 	new MarkdownCopy(y, schema).write(parse(md));
 	return y;
 }
-/** Has two devices' pages say the same, as sync does. */
+/** Has two devices' notes say the same, as sync does. */
 function sync(a: Y.Doc, b: Y.Doc) {
 	Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
 	Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
 }
 
-describe("a page's Markdown view", () => {
-	it('writes the page', () => {
+describe("a note's Markdown view", () => {
+	it('writes the note', () => {
 		const md = '# Plan\n\n- one\n- two\n\n**Bold** words';
-		expect(read(pageOf(md))).toBe(md);
-		expect(read(pageOf(''))).toBe('');
+		expect(read(noteOf(md))).toBe(md);
+		expect(read(noteOf(''))).toBe('');
 	});
 
 	it('leaves in what came from elsewhere since its text was read', () => {
-		const here = pageOf('Before.');
+		const here = noteOf('Before.');
 		const view = new MarkdownCopy(here, schema);
 		const there = new Y.Doc();
 		sync(here, there);
@@ -48,7 +48,7 @@ describe("a page's Markdown view", () => {
 	});
 
 	it('takes out what was taken out in it, and nothing else', () => {
-		const here = pageOf('One.\n\nTwo.\n\nThree.');
+		const here = noteOf('One.\n\nTwo.\n\nThree.');
 		const view = new MarkdownCopy(here, schema);
 		new MarkdownCopy(here, schema).write(parse('One.\n\nTwo.\n\nThree. Four.'));
 		view.write(parse('One.\n\nThree.'));
@@ -59,8 +59,8 @@ describe("a page's Markdown view", () => {
 	});
 
 	it('is one edit to undo', () => {
-		const here = pageOf('Before.');
-		const undo = pageUndo(here.getXmlFragment(FRAGMENT));
+		const here = noteOf('Before.');
+		const undo = noteUndo(here.getXmlFragment(FRAGMENT));
 		new MarkdownCopy(here, schema).write(parse('Before. More.'));
 		undo.undo();
 		expect(read(here)).toBe('Before.');
@@ -73,7 +73,7 @@ describe("a page's Markdown view", () => {
 			'# Plan\n\nThe harbor at dawn.\n\n- nets\n- ropes\n- lamps\n\n> A quiet word.\n\nThe *last* boat.';
 		for (let round = 0; round < 60; round++) {
 			// Two windows with the Markdown view open, and the text each shows.
-			const docs = [pageOf(START), new Y.Doc()];
+			const docs = [noteOf(START), new Y.Doc()];
 			sync(docs[0], docs[1]);
 			const views = docs.map((d) => new MarkdownCopy(d, schema));
 			const texts = docs.map(read);

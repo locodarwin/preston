@@ -1,9 +1,9 @@
 package syncer
 
-// Who sees a row. Every row has a scope: a project (whoever has a role in it),
-// one person, the library's members, or everyone. A row says its own, or takes
-// that of the row it hangs off: a comment its page's, wherever that page is
-// now. A page's is its project, or the person whose Unfiled it is in. What each
+// Who sees a row. Every row has a scope: a subnotebook (whoever has a role in it),
+// one person, the notebook's members, or everyone. A row says its own, or takes
+// that of the row it hangs off: a comment its note's, wherever that note is
+// now. A note's is its subnotebook, or the person whose Unfiled it is in. What each
 // role may do is authz's table; here is only what a row is in.
 
 import (
@@ -18,19 +18,19 @@ import (
 	"github.com/locodarwin/preston/server/internal/store"
 )
 
-// scope says who sees a row, as the change log keeps it: a project's ID,
-// store.PrivateScope of one person, everyone, or empty for the library's
+// scope says who sees a row, as the change log keeps it: a subnotebook's ID,
+// store.PrivateScope of one person, everyone, or empty for the notebook's
 // members (null in the log).
 type scope string
 
 const (
 	members scope = ""
-	// everyone marks rows every member sees, guests too (a library's themes).
+	// everyone marks rows every member sees, guests too (a notebook's themes).
 	everyone scope = "*"
 )
 
-// project is the project a scope names, if it is one.
-func (s scope) project() (string, bool) {
+// subnotebook is the subnotebook a scope names, if it is one.
+func (s scope) subnotebook() (string, bool) {
 	if s == members || s == everyone || strings.HasPrefix(string(s), store.PrivatePrefix) {
 		return "", false
 	}
@@ -45,15 +45,15 @@ func (s scope) null() sql.NullString {
 	return sql.NullString{String: string(s), Valid: s != members}
 }
 
-// level is what the viewer may do with what is in a project.
-func (v *viewer) level(projectID string) authz.Level { return v.in(projectID).Level() }
+// level is what the viewer may do with what is in a subnotebook.
+func (v *viewer) level(subnotebookID string) authz.Level { return v.in(subnotebookID).Level() }
 
-// in is the viewer's role in a project.
-func (v *viewer) in(projectID string) authz.ProjectRole {
+// in is the viewer's role in a subnotebook.
+func (v *viewer) in(subnotebookID string) authz.SubnotebookRole {
 	if v.all {
-		return authz.ProjectOwner
+		return authz.SubnotebookOwner
 	}
-	return v.projects.In(projectID)
+	return v.subnotebooks.In(subnotebookID)
 }
 
 // sees reports whether the viewer may read a row in a scope.
@@ -61,18 +61,18 @@ func (v *viewer) sees(s scope) bool {
 	if v.all || s == everyone {
 		return true
 	}
-	if project, ok := s.project(); ok {
-		return v.level(project) >= authz.See
+	if subnotebook, ok := s.subnotebook(); ok {
+		return v.level(subnotebook) >= authz.See
 	}
 	if s != members {
 		return s == unfiledOf(v.userID)
 	}
-	return v.inLibrary()
+	return v.inNotebook()
 }
 
-// inLibrary is whether the viewer sees what belongs to the library itself:
+// inNotebook is whether the viewer sees what belongs to the notebook itself:
 // everyone in it but its guests.
-func (v *viewer) inLibrary() bool { return authz.Can(v.role, authz.EditContent) }
+func (v *viewer) inNotebook() bool { return authz.Can(v.role, authz.EditContent) }
 
 // ownScope is the scope a row says for itself, for an entity whose rows hang
 // off no other.
@@ -82,27 +82,27 @@ func ownScope(e *entity, r *row) scope {
 			return unfiledOf(who)
 		}
 	}
-	project := r.id
-	switch e.projectOf {
+	subnotebook := r.id
+	switch e.subnotebookOf {
 	case "":
-		if e.libraryWide {
+		if e.notebookWide {
 			return everyone
 		}
 		return members
 	case "id":
 	default:
-		project, _ = r.values[e.projectOf].(string)
+		subnotebook, _ = r.values[e.subnotebookOf].(string)
 	}
-	if project == "" {
+	if subnotebook == "" {
 		return members
 	}
-	return scope(project)
+	return scope(subnotebook)
 }
 
 // scopeColumns are the columns a row's scope is read from.
 func scopeColumns(e *entity) []string {
 	var cols []string
-	for _, c := range []string{e.parent, e.privateTo, e.projectOf} {
+	for _, c := range []string{e.parent, e.privateTo, e.subnotebookOf} {
 		if c != "" && c != "id" {
 			cols = append(cols, c)
 		}
@@ -153,7 +153,7 @@ func scopesOf(ctx context.Context, q querier, dialect db.Dialect, e *entity, row
 	return out, nil
 }
 
-// scopeRows reads rows by ID with only what their scope is read from: a page
+// scopeRows reads rows by ID with only what their scope is read from: a note
 // can hold a megabyte of text.
 func scopeRows(ctx context.Context, q querier, dialect db.Dialect, e *entity, ids []any) ([]*row, error) {
 	cols := scopeColumns(e)
@@ -198,35 +198,35 @@ func scopeRows(ctx context.Context, q querier, dialect db.Dialect, e *entity, id
 // viewer sees, or "" for all of them. at names the entity's table or its
 // alias in the query, and depth keeps the aliases of the rows above apart.
 // With live, a row that hangs off a deleted one is left out with it.
-func seenWhere(e *entity, v *viewer, libraryID, at string, live bool, depth int) (string, []any) {
+func seenWhere(e *entity, v *viewer, notebookID, at string, live bool, depth int) (string, []any) {
 	if e.parent != "" {
 		above := entities[e.parentEntity]
 		alias := "above" + strings.Repeat("_", depth)
-		cond, args := seenWhere(above, v, libraryID, alias, live, depth+1)
+		cond, args := seenWhere(above, v, notebookID, alias, live, depth+1)
 		if cond == "" && !live {
 			return "", nil
 		}
 		// Each row's parent is looked up by its key: a list of every parent
-		// in the library (an IN of a subquery) was made again for every
-		// page, so reading all of a large library's rows took the square of
+		// in the notebook (an IN of a subquery) was made again for every
+		// note, so reading all of a large notebook's rows took the square of
 		// its size.
-		sub := "SELECT 1 FROM " + above.table + " " + alias + " WHERE " + alias + ".id = " + at + "." + e.parent + " AND " + alias + ".library_id = ?"
+		sub := "SELECT 1 FROM " + above.table + " " + alias + " WHERE " + alias + ".id = " + at + "." + e.parent + " AND " + alias + ".notebook_id = ?"
 		if live {
 			sub += " AND " + alias + ".deleted_at IS NULL"
 		}
 		if cond != "" {
 			sub += " AND " + cond
 		}
-		return "EXISTS (" + sub + ")", append([]any{libraryID}, args...)
+		return "EXISTS (" + sub + ")", append([]any{notebookID}, args...)
 	}
-	if v.all || e.libraryWide {
+	if v.all || e.notebookWide {
 		return "", nil
 	}
 	cond, args := "", []any(nil)
 	switch {
-	case e.projectOf != "":
-		cond, args = seenInProject(v, at+"."+e.projectOf)
-	case !v.inLibrary():
+	case e.subnotebookOf != "":
+		cond, args = seenInSubnotebook(v, at+"."+e.subnotebookOf)
+	case !v.inNotebook():
 		cond = "1 = 0"
 	}
 	if e.privateTo == "" {
@@ -239,12 +239,12 @@ func seenWhere(e *entity, v *viewer, libraryID, at string, live bool, depth int)
 	return "(" + at + "." + e.privateTo + " = ? OR " + others + ")", append([]any{v.userID}, args...)
 }
 
-// seenInProject is the condition for a row in the project a column names.
-// Whether a project is private is asked of the project as it is when the rows
+// seenInSubnotebook is the condition for a row in the subnotebook a column names.
+// Whether a subnotebook is private is asked of the subnotebook as it is when the rows
 // are read: one made since the viewer was is not in their list.
-func seenInProject(v *viewer, project string) (string, []any) {
+func seenInSubnotebook(v *viewer, subnotebook string) (string, []any) {
 	var ids []string
-	v.projects.Listed(func(id string, role authz.ProjectRole) {
+	v.subnotebooks.Listed(func(id string, role authz.SubnotebookRole) {
 		if role.Level() >= authz.See {
 			ids = append(ids, id)
 		}
@@ -256,27 +256,27 @@ func seenInProject(v *viewer, project string) (string, []any) {
 	}
 	given := "1 = 0"
 	if len(ids) > 0 {
-		given = project + " IN (" + marks(len(ids)) + ")"
+		given = subnotebook + " IN (" + marks(len(ids)) + ")"
 	}
 	conds := []string{given}
-	if v.inLibrary() {
-		conds = append(conds, project+" IS NULL")
+	if v.inNotebook() {
+		conds = append(conds, subnotebook+" IS NULL")
 	}
-	if authz.InProject(v.role, false, false, authz.NotInProject).Level() >= authz.See {
-		conds = append(conds, "EXISTS (SELECT 1 FROM projects open_ WHERE open_.id = "+project+" AND open_.private = FALSE)")
+	if authz.InSubnotebook(v.role, false, false, authz.NotInSubnotebook).Level() >= authz.See {
+		conds = append(conds, "EXISTS (SELECT 1 FROM subnotebooks open_ WHERE open_.id = "+subnotebook+" AND open_.private = FALSE)")
 	}
 	return "(" + strings.Join(conds, " OR ") + ")", args
 }
 
-// everyViewer is every member of a library as a viewer of it.
-func everyViewer(ctx context.Context, q store.Queries, libraryID string) ([]*viewer, error) {
-	people, err := access.Everyone(ctx, q, libraryID)
+// everyViewer is every member of a notebook as a viewer of it.
+func everyViewer(ctx context.Context, q store.Queries, notebookID string) ([]*viewer, error) {
+	people, err := access.Everyone(ctx, q, notebookID)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]*viewer, len(people))
 	for i, p := range people {
-		out[i] = &viewer{userID: p.UserID, role: p.Library, projects: p}
+		out[i] = &viewer{userID: p.UserID, role: p.Notebook, subnotebooks: p}
 	}
 	return out, nil
 }

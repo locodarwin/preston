@@ -10,7 +10,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/version"
 )
 
-// The admin page, the security log and sharing projects with guests.
+// The admin page, the security log and sharing subnotebooks with guests.
 
 func (h *handlers) GetAdminStatus(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
@@ -173,7 +173,7 @@ func (h *handlers) ListAdminInvites(w http.ResponseWriter, r *http.Request) {
 	out := make([]api.AdminInvite, len(invites))
 	for i, inv := range invites {
 		out[i] = api.AdminInvite{
-			Id: inv.ID, LibraryId: inv.LibraryID, LibraryName: inv.LibraryName, Email: inv.Email,
+			Id: inv.ID, NotebookId: inv.NotebookID, NotebookName: inv.NotebookName, Email: inv.Email,
 			Role: api.Role(inv.Role), InvitedByName: inv.InvitedByName, CreatedAt: inv.CreatedAt, ExpiresAt: inv.ExpiresAt,
 		}
 	}
@@ -219,19 +219,19 @@ func (h *handlers) ListSecurityEvents(w http.ResponseWriter, r *http.Request, pa
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *handlers) ListProjectGuests(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, projectID api.ProjectId) {
+func (h *handlers) ListSubnotebookGuests(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, subnotebookID api.SubnotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	guests, err := h.acc.ProjectGuests(r.Context(), a.User.ID, libraryID, projectID)
+	guests, err := h.acc.SubnotebookGuests(r.Context(), a.User.ID, notebookID, subnotebookID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out := make([]api.ProjectGuest, len(guests))
+	out := make([]api.SubnotebookGuest, len(guests))
 	for i, g := range guests {
-		out[i] = api.ProjectGuest{UserId: g.ID, Name: g.Name, Email: g.Email, Avatar: avatarPath(g.Avatar), Shared: g.SharedAt.Valid}
+		out[i] = api.SubnotebookGuest{UserId: g.ID, Name: g.Name, Email: g.Email, Avatar: avatarPath(g.Avatar), Shared: g.SharedAt.Valid}
 		if g.SharedAt.Valid {
 			out[i].SharedAt = &g.SharedAt.Time
 		}
@@ -239,20 +239,20 @@ func (h *handlers) ListProjectGuests(w http.ResponseWriter, r *http.Request, lib
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *handlers) ShareProject(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, projectID api.ProjectId, userID api.UserId) {
-	h.share(w, r, libraryID, projectID, userID, true)
+func (h *handlers) ShareSubnotebook(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, subnotebookID api.SubnotebookId, userID api.UserId) {
+	h.share(w, r, notebookID, subnotebookID, userID, true)
 }
 
-func (h *handlers) UnshareProject(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, projectID api.ProjectId, userID api.UserId) {
-	h.share(w, r, libraryID, projectID, userID, false)
+func (h *handlers) UnshareSubnotebook(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, subnotebookID api.SubnotebookId, userID api.UserId) {
+	h.share(w, r, notebookID, subnotebookID, userID, false)
 }
 
-func (h *handlers) share(w http.ResponseWriter, r *http.Request, libraryID, projectID, userID string, on bool) {
+func (h *handlers) share(w http.ResponseWriter, r *http.Request, notebookID, subnotebookID, userID string, on bool) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	if err := h.acc.ShareProject(r.Context(), a.User.ID, libraryID, projectID, userID, on); err != nil {
+	if err := h.acc.ShareSubnotebook(r.Context(), a.User.ID, notebookID, subnotebookID, userID, on); err != nil {
 		h.fail(w, r, err)
 		return
 	}

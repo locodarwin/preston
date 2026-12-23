@@ -27,7 +27,7 @@ vi.mock('../api/client', async (actual) => ({
 	api: {
 		GET: async (path: string, { params }: { params: { query?: { after: number } } }) => {
 			if (!online) throw new TypeError('offline');
-			if (path.endsWith('/bootstrap')) return { seq: 0, epoch: 'e', projects: {}, rows: [] };
+			if (path.endsWith('/bootstrap')) return { seq: 0, epoch: 'e', subnotebooks: {}, rows: [] };
 			return {
 				seq: changes.length,
 				more: false,
@@ -45,12 +45,12 @@ vi.mock('../api/client', async (actual) => ({
 const { engine } = await import('./engine.svelte');
 const { local, wipeLocal } = await import('./db');
 const { toasts } = await import('../toasts.svelte');
-const { createProject } = await import('./data');
+const { createSubnotebook } = await import('./data');
 const { forgetRegistered } = await import('../forgetting');
 const {
 	dropPictures,
 	keepFile,
-	fileOfPage,
+	fileOfNote,
 	readFile,
 	restoreFiles,
 	sendPictures,
@@ -67,19 +67,19 @@ async function upload(url: string, init: { body: FormData }): Promise<Response> 
 	const other = await answer(name);
 	if (other) return other;
 	uploads.push(name);
-	const page = /^\/api\/v1\/libraries\/w1\/pages\/([\w-]+)\/attachments$/.exec(url)?.[1];
-	if (page) {
-		// The server has the page before it takes a file of it.
-		expect(changes.some((c) => c.entity === 'page' && c.id === page)).toBe(true);
+	const note = /^\/api\/v1\/notebooks\/w1\/notes\/([\w-]+)\/attachments$/.exec(url)?.[1];
+	if (note) {
+		// The server has the note before it takes a file of it.
+		expect(changes.some((c) => c.entity === 'note' && c.id === note)).toBe(true);
 		const id = field('attachment_id');
-		change('page_attachment', id, { page_id: page, filename: name, deleted_at: null });
+		change('note_attachment', id, { note_id: note, filename: name, deleted_at: null });
 		return Response.json({ id }, { status: 201 });
 	}
-	expect(url).toBe(`/api/v1/libraries/${ws}/file-uploads`);
+	expect(url).toBe(`/api/v1/notebooks/${ws}/file-uploads`);
 	const [file, version] = [field('file_id'), field('version_id')];
 	if (!changes.some((c) => c.id === version)) {
 		change('file', file, {
-			project_id: field('project_id'),
+			subnotebook_id: field('subnotebook_id'),
 			folder_id: null,
 			name,
 			uploaded_by: 'ada',
@@ -96,14 +96,14 @@ const picture = (name: string) => ({
 	mime: 'image/png',
 	bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...Buffer.from(name)])
 });
-let project: string;
+let subnotebook: string;
 /** Takes pictures in while offline, so that nothing is sent until asked. */
 async function keep(...names: string[]): Promise<string[]> {
 	online = false;
 	const srcs: string[] = [];
 	for (const name of names) {
 		const { bytes, ...rest } = picture(name);
-		const file = { ...rest, bytes: new Blob([bytes]), project, folder: null };
+		const file = { ...rest, bytes: new Blob([bytes]), subnotebook, folder: null };
 		srcs.push((await keepFile(ws, file)).src);
 	}
 	await sendPictures();
@@ -138,7 +138,7 @@ beforeEach(async () => {
 	online = true;
 	toasts.items = [];
 	await engine.start([ws]);
-	project = await createProject(ws, { name: 'House' });
+	subnotebook = await createSubnotebook(ws, { name: 'House' });
 	await engine.flush();
 });
 afterEach(() => {
@@ -166,7 +166,7 @@ describe('pictures that wait', () => {
 		expect(await waiting()).toEqual([]);
 	});
 
-	it('are sent once, and then are files of the project', async () => {
+	it('are sent once, and then are files of the subnotebook', async () => {
 		const [boat, map] = await keep('boat.png', 'map.png');
 		expect(await waiting()).toEqual(['boat.png', 'map.png']);
 		await sendPictures();
@@ -177,9 +177,9 @@ describe('pictures that wait', () => {
 		expect(said()).toEqual([]);
 	});
 
-	it('go after a project the server does not have yet', async () => {
+	it('go after a subnotebook the server does not have yet', async () => {
 		online = false;
-		project = await createProject(ws, { name: 'New' });
+		subnotebook = await createSubnotebook(ws, { name: 'New' });
 		await keep('boat.png');
 		// The files' address answers, and the edits' does not.
 		vi.spyOn(engine, 'flush').mockResolvedValue();
@@ -244,7 +244,7 @@ describe('pictures that wait', () => {
 	it('are known to be sent when the answer was lost and the file was moved since', async () => {
 		const [boat] = await keep('boat.png');
 		const p = (await local.pictures.toArray())[0];
-		change('file', p.file, { project_id: 'elsewhere', name: 'boat.png', deleted_at: null });
+		change('file', p.file, { subnotebook_id: 'elsewhere', name: 'boat.png', deleted_at: null });
 		change('file_version', p.id, { file_id: p.file, number: 1, deleted_at: null });
 		answer = () => no(409, 'That file_id or version_id is in use. Choose others.');
 		await sendPictures();
@@ -253,12 +253,12 @@ describe('pictures that wait', () => {
 		expect(said()).toEqual([]);
 	});
 
-	it('wait while their project is in the trash', async () => {
+	it('wait while their subnotebook is in the trash', async () => {
 		await keep('boat.png');
-		await engine.mutate(ws, 'project', project, { deleted_at: new Date().toISOString() });
+		await engine.mutate(ws, 'subnotebook', subnotebook, { deleted_at: new Date().toISOString() });
 		await sendPictures();
 		expect(uploads).toEqual([]);
-		await engine.mutate(ws, 'project', project, { deleted_at: null });
+		await engine.mutate(ws, 'subnotebook', subnotebook, { deleted_at: null });
 		await sendPictures();
 		expect(uploads).toEqual(['boat.png']);
 	});
@@ -278,7 +278,7 @@ describe('pictures of an import that is undone', () => {
 		expect(trashed(map)).toBe(at);
 		expect(await waiting()).toEqual([]);
 		// As the server writes the same time.
-		await restoreFiles(ws, project, '2027-03-04T05:06:07.12Z');
+		await restoreFiles(ws, subnotebook, '2027-03-04T05:06:07.12Z');
 		expect([trashed(boat), trashed(map)]).toEqual([null, null]);
 	});
 
@@ -286,7 +286,7 @@ describe('pictures of an import that is undone', () => {
 		const [boat, map] = await keep('boat.png', 'map.png');
 		await trashPictures([boat], at);
 		await trashPictures([map], '2027-03-04T05:06:08Z');
-		await restoreFiles(ws, project, at);
+		await restoreFiles(ws, subnotebook, at);
 		await vi.waitFor(async () => expect(await waiting()).toEqual([]));
 		expect(trashed(boat)).toBeNull();
 		expect(trashed(map)).toBe('2027-03-04T05:06:08Z');
@@ -313,9 +313,9 @@ describe('pictures of an import that is undone', () => {
 	});
 });
 
-describe('files of a page', () => {
-	const make = async (page: string, name: string) => {
-		const made = fileOfPage(ws, page, {
+describe('files of a note', () => {
+	const make = async (note: string, name: string) => {
+		const made = fileOfNote(ws, note, {
 			name,
 			mime: 'image/png',
 			bytes: new Blob([picture(name).bytes])
@@ -323,33 +323,33 @@ describe('files of a page', () => {
 		await local.pictures.add(made.picture);
 		return made;
 	};
-	const write = (page: string) => engine.mutate(ws, 'page', page, { title: 'Sam', sort_key: 'a0' });
+	const write = (note: string) => engine.mutate(ws, 'note', note, { title: 'Sam', sort_key: 'a0' });
 
-	it('go up once their page is written, as its own', async () => {
-		const { picture: p, src } = await make('page-1', 'sam.png');
-		expect(src).toBe(`/api/v1/libraries/${ws}/attachments/${p.id}/file`);
+	it('go up once their note is written, as its own', async () => {
+		const { picture: p, src } = await make('note-1', 'sam.png');
+		expect(src).toBe(`/api/v1/notebooks/${ws}/attachments/${p.id}/file`);
 		await keep('boat.png');
 		await sendPictures();
 		// Not written yet: it waits, and holds nothing else up.
 		expect(uploads).toEqual(['boat.png']);
-		await write('page-1');
+		await write('note-1');
 		await sendPictures();
 		expect(uploads).toEqual(['boat.png', 'sam.png']);
-		expect(engine.replica(ws)!.get('page_attachment', p.id)?.values.page_id).toBe('page-1');
+		expect(engine.replica(ws)!.get('note_attachment', p.id)?.values.note_id).toBe('note-1');
 		expect(await waiting()).toEqual([]);
 	});
 
-	it('wait while their page is in the trash, and go when it is gone for good', async () => {
-		await write('page-1');
-		await engine.mutate(ws, 'page', 'page-1', { deleted_at: new Date().toISOString() });
-		await make('page-1', 'sam.png');
-		// Of a page that was never written, or has gone since: not kept for ever.
-		const old = await make('page-2', 'nobody.png');
+	it('wait while their note is in the trash, and go when it is gone for good', async () => {
+		await write('note-1');
+		await engine.mutate(ws, 'note', 'note-1', { deleted_at: new Date().toISOString() });
+		await make('note-1', 'sam.png');
+		// Of a note that was never written, or has gone since: not kept for ever.
+		const old = await make('note-2', 'nobody.png');
 		await local.pictures.update(old.picture.id, { since: Date.now() - 48 * 60 * 60 * 1000 });
 		await sendPictures();
 		expect(uploads).toEqual([]);
 		expect(await waiting()).toEqual(['sam.png']);
-		await engine.mutate(ws, 'page', 'page-1', { deleted_at: null });
+		await engine.mutate(ws, 'note', 'note-1', { deleted_at: null });
 		await sendPictures();
 		expect(uploads).toEqual(['sam.png']);
 	});

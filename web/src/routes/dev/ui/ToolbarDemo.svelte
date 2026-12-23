@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The style guide's wiki toolbar: the real one on a sample page, as wide
+	// The style guide's formatting toolbar: the real one on a sample note, as wide
 	// as it gets and folded to fit a narrow bar.
 	import DocEditor from '#lib/components/doc/DocEditor.svelte';
 	import type { ToolbarParts } from '#lib/docs/toolbar.js';
@@ -10,7 +10,7 @@
 </script>
 
 <section>
-	<h2>Wiki toolbar</h2>
+	<h2>Formatting toolbar</h2>
 	<p class="note">
 		The toolbar in a note's bar. It folds its rarer buttons into Insert and More formatting when the
 		bar is short of room; the second one below has 300 px.
@@ -25,11 +25,11 @@
 	{/if}
 	<DocEditor
 		ws={SAMPLE_WS}
-		pageId="sample-toolbar"
+		noteId="sample-toolbar"
 		markdown=""
-		label="Toolbar page"
+		label="Toolbar note"
 		placeholder="Type here, then try the toolbar."
-		page
+		note
 		bind:this={editor}
 	/>
 </section>

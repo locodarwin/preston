@@ -21,26 +21,26 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// notes is what each person saw in the library of a database kept in
+// notes is what each person saw in the notebook of a database kept in
 // testdata, on the build that made it.
 type notes struct {
-	Library string                  `json:"library"`
-	People  map[string][]syncer.Row `json:"people"` // by email
+	Notebook string                  `json:"notebook"`
+	People   map[string][]syncer.Row `json:"people"` // by email
 }
 
 // seen reads notes from a database.
-func seen(t *testing.T, d *db.DB, library string, emails ...string) notes {
+func seen(t *testing.T, d *db.DB, notebook string, emails ...string) notes {
 	t.Helper()
 	ctx := context.Background()
 	st := store.New(d)
 	s := syncer.New(st, slog.New(slog.DiscardHandler), nil)
-	out := notes{Library: library, People: map[string][]syncer.Row{}}
+	out := notes{Notebook: notebook, People: map[string][]syncer.Row{}}
 	for _, email := range emails {
 		u, err := st.GetUserByEmail(ctx, email)
 		if err != nil {
 			t.Fatalf("%s: %v", email, err)
 		}
-		snap, err := s.Bootstrap(ctx, u.ID, library)
+		snap, err := s.Bootstrap(ctx, u.ID, notebook)
 		if err != nil {
 			t.Fatalf("%s: %v", email, err)
 		}
@@ -78,7 +78,7 @@ func TestWriteMadeNotes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	said, _ := json.Marshal(seen(t, d, h.library, "ana@example.com", "ben@example.com", "gus@example.com"))
+	said, _ := json.Marshal(seen(t, d, h.notebook, "ana@example.com", "ben@example.com", "gus@example.com"))
 	whole := filepath.Join(t.TempDir(), "whole.db")
 	if _, err := d.ExecContext(context.Background(), "VACUUM INTO ?", whole); err != nil {
 		t.Fatal(err)
@@ -128,7 +128,7 @@ func TestNotesOfAnEarlierBuild(t *testing.T) {
 				emails = append(emails, email)
 			}
 			// As it goes to a device.
-			raw, _ := json.Marshal(seen(t, d, was.Library, emails...))
+			raw, _ := json.Marshal(seen(t, d, was.Notebook, emails...))
 			var is notes
 			if err := json.Unmarshal(raw, &is); err != nil {
 				t.Fatal(err)
@@ -154,7 +154,7 @@ func TestNotesOfAnEarlierBuild(t *testing.T) {
 					}
 				}
 				if email == "ana@example.com" && strings.Contains(string(mustJSON(is.People[email])), "Quillfish") {
-					t.Error("Ana sees Ben's private project")
+					t.Error("Ana sees Ben's private subnotebook")
 				}
 			}
 		}
@@ -225,7 +225,7 @@ func TestServeRefusesAnEarlyBuildsDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range []string{"ALTER TABLE pages DROP COLUMN aliases", "PRAGMA wal_checkpoint(TRUNCATE)"} {
+	for _, q := range []string{"ALTER TABLE notes DROP COLUMN aliases", "PRAGMA wal_checkpoint(TRUNCATE)"} {
 		if _, err := d.ExecContext(context.Background(), q); err != nil {
 			t.Fatal(err)
 		}

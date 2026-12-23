@@ -1,37 +1,37 @@
-// What a source says about a page beside its text: its other names, the kind
-// of thing it is, and facts such as an age or an address, for a page's other
+// What a source says about a note beside its text: its other names, the kind
+// of thing it is, and facts such as an age or an address, for a note's other
 // names, its template and its fields.
 import type { JSONContent } from '@tiptap/core';
 import type { FrontMatter } from './frontMatter';
 import { cleanText } from './common';
-import type { ImportedPage, ImportedPages } from './types';
+import type { ImportedNote, ImportedNotes } from './types';
 
 export interface DetailField {
 	name: string;
 	value: string;
-	/** The page of the import it names, by its path, when that is all it says. */
+	/** The note of the import it names, by its path, when that is all it says. */
 	link?: string;
 }
 
-export interface PageDetails {
+export interface NoteDetails {
 	aliases: string[];
-	/** What the source calls the kind of page: "Person". Empty when it does not say. */
+	/** What the source calls the kind of note: "Person". Empty when it does not say. */
 	template: string;
 	fields: DetailField[];
 }
 
-export interface DetailedPage extends ImportedPage {
-	details?: PageDetails;
+export interface DetailedNote extends ImportedNote {
+	details?: NoteDetails;
 }
 
-/** What new pages of the source start from. */
+/** What new notes of the source start from. */
 export interface ImportedTemplate {
 	name: string;
 	body: JSONContent;
 }
 
-export interface DetailedPages extends ImportedPages {
-	pages: DetailedPage[];
+export interface DetailedNotes extends ImportedNotes {
+	notes: DetailedNote[];
 	templates?: ImportedTemplate[];
 }
 
@@ -40,15 +40,15 @@ const TEMPLATE = ['template', 'type'];
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** [[A page]] or [[a page|shown so]], alone. A list's own brackets are off already. */
+/** [[A note]] or [[a note|shown so]], alone. A list's own brackets are off already. */
 const LINK = /^\[{1,2}([^[\]|\n]{1,500})(?:\|[^[\]\n]{0,500})?\]{1,2}$/;
 
-/** A page's details from what stands above its text, or undefined when that says none. */
+/** A note's details from what stands above its text, or undefined when that says none. */
 export function detailsOf(
 	front: FrontMatter,
-	linkTo: (page: string) => string | null
-): PageDetails | undefined {
-	const out: PageDetails = { aliases: [], template: '', fields: [] };
+	linkTo: (note: string) => string | null
+): NoteDetails | undefined {
+	const out: NoteDetails = { aliases: [], template: '', fields: [] };
 	for (const [rawName, rawValue] of front.fields) {
 		const name = oneLine(cleanText(rawName));
 		const value = cleanText(rawValue).trim();

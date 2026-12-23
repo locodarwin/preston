@@ -21,16 +21,16 @@
 
 	let name = $state('');
 	let access = $state<'read' | 'write'>('read');
-	// The library in view, to begin with; null for all of them.
-	let reach = $derived<string[] | null>(session.library ? [session.library.id] : null);
+	// The notebook in view, to begin with; null for all of them.
+	let reach = $derived<string[] | null>(session.notebook ? [session.notebook.id] : null);
 	let days = $state('90');
 	let changing = $state<Schemas['ApiToken'] | null>(null);
 	const ChangeReach = $derived(
 		changing ? import('#lib/components/api/ChangeReach.svelte').then((m) => m.default) : null
 	);
 
-	const libraryName = (id: string) =>
-		session.libraries.find((w) => w.id === id)?.name ?? 'A notebook you left';
+	const notebookName = (id: string) =>
+		session.notebooks.find((w) => w.id === id)?.name ?? 'A notebook you left';
 
 	async function load() {
 		tokens = await call(api.GET('/me/tokens'));
@@ -49,7 +49,7 @@
 					body: {
 						name,
 						canWrite: access === 'write',
-						...(reach === null ? {} : { libraryIds: reach }),
+						...(reach === null ? {} : { notebookIds: reach }),
 						...(days === 'never' ? {} : { expiresInDays: Number(days) })
 					}
 				})
@@ -71,7 +71,7 @@
 			await call(
 				api.PATCH('/me/tokens/{tokenId}', {
 					params: { path: { tokenId: t.id } },
-					body: { libraryIds: reachBody(ids) }
+					body: { notebookIds: reachBody(ids) }
 				})
 			);
 			toasts.show(`Changed what ${t.name} reaches`);
@@ -132,7 +132,7 @@
 			<label><input type="radio" bind:group={access} value="read" /> Read only</label>
 			<label><input type="radio" bind:group={access} value="write" /> Read and write</label>
 		</fieldset>
-		<TokenReach bind:value={reach} libraries={session.libraries} legend="Where" />
+		<TokenReach bind:value={reach} notebooks={session.notebooks} legend="Where" />
 		<label class="field">
 			<span>Expires</span>
 			<select bind:value={days}>
@@ -204,13 +204,13 @@
 
 <section>
 	<h2>Your tokens</h2>
-	<TokenList {tokens} {libraryName} onrevoke={revoke} onreach={(t) => (changing = t)} />
+	<TokenList {tokens} {notebookName} onrevoke={revoke} onreach={(t) => (changing = t)} />
 	{#if changing && ChangeReach}
 		{#await ChangeReach then Dialog}
 			{@const t = changing}
 			<Dialog
 				token={t}
-				libraries={session.libraries}
+				notebooks={session.notebooks}
 				onsave={(ids) => setReach(t, ids)}
 				onclose={() => (changing = null)}
 			/>

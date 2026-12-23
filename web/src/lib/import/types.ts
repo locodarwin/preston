@@ -12,26 +12,26 @@ export interface ImportedFile {
 // Something an import could not carry over, said to the person.
 export interface Notice {
 	kind: 'left-out' | 'changed' | 'missing';
-	// Where: a file name or a page's path.
+	// Where: a file name or a note's path.
 	where: string;
 	message: string;
 	count: number;
 }
 
-// A page from a wiki or a folder of files. Links between imported pages are
-// "import-page:<path>", kept for pages that do not exist yet too. Images in a
+// A note from a wiki or a folder of files. Links between imported notes are
+// "import-note:<path>", kept for notes that do not exist yet too. Images in a
 // body are named "import:<file name>" until saved.
-export interface ImportedPage {
+export interface ImportedNote {
 	path: string;
 	parent: string | null;
 	title: string;
 	body: JSONContent;
 }
 
-export interface ImportedPages {
-	pages: ImportedPage[];
+export interface ImportedNotes {
+	notes: ImportedNote[];
 	files: ImportedFile[];
-	// Paths linked to that have no page.
+	// Paths linked to that have no note.
 	planned: string[];
 	notices: Notice[];
 }

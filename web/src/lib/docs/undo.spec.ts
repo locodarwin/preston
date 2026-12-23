@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import * as Y from 'yjs';
-import { pageUndo, undoOf } from './undo';
+import { noteUndo, undoOf } from './undo';
 
 // The smallest cases, found by shrinking random ones, in yjs 13.6.33:
 //
@@ -213,7 +213,7 @@ describe('undo', () => {
 		);
 		expect(plain.slice(0, 2)).toEqual(['|Nobody came.|Mine.|', '|Mine.|']);
 		// Passed over: the same key takes back the step before, and redo brings that again.
-		expect(says(pageUndo)).toEqual([
+		expect(says(noteUndo)).toEqual([
 			'|Nobody came.|Mine.|',
 			'|Nobody came.|',
 			'|Nobody came.|Mine.|'

@@ -15,7 +15,7 @@ import (
 func TestCheckingAFileOutAndIn(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newTokenWorld(t, d)
-		base := "/libraries/" + w.ws + "/"
+		base := "/notebooks/" + w.ws + "/"
 		code, up := w.s.uploadFile(t, w.owner, base+"file-uploads", nil, "Plan.docx", "PK1")
 		if code != 201 {
 			t.Fatalf("upload = %d %v", code, up)

@@ -55,7 +55,7 @@ func TestWritersTakeTurnsInOrder(t *testing.T) {
 func TestOnlyWritesWaitForATurn(t *testing.T) {
 	ctx := context.Background()
 	d := dbtest.Open(t)
-	if _, err := d.ExecContext(ctx, "CREATE TABLE notes (n INTEGER)"); err != nil {
+	if _, err := d.ExecContext(ctx, "CREATE TABLE turns (n INTEGER)"); err != nil {
 		t.Fatal(err)
 	}
 	done, err := d.Write(ctx)
@@ -64,11 +64,11 @@ func TestOnlyWritesWaitForATurn(t *testing.T) {
 	}
 	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	defer cancel()
-	if _, err := d.ExecContext(short, "INSERT INTO notes VALUES (1)"); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := d.ExecContext(short, "INSERT INTO turns VALUES (1)"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("a write out of turn: %v", err)
 	}
 	var n int
-	if err := d.QueryRowContext(ctx, "SELECT COUNT(*) FROM notes").Scan(&n); err != nil || n != 0 {
+	if err := d.QueryRowContext(ctx, "SELECT COUNT(*) FROM turns").Scan(&n); err != nil || n != 0 {
 		t.Errorf("reading meanwhile: %d, %v", n, err)
 	}
 	if _, err := d.DB.ExecContext(ctx, "VACUUM INTO ?", filepath.Join(t.TempDir(), "copy.db")); err != nil {
@@ -76,7 +76,7 @@ func TestOnlyWritesWaitForATurn(t *testing.T) {
 	}
 	answered := make(chan error, 1)
 	go func() {
-		answered <- d.QueryRowContext(ctx, "INSERT INTO notes VALUES (2) RETURNING n").Scan(&n)
+		answered <- d.QueryRowContext(ctx, "INSERT INTO turns VALUES (2) RETURNING n").Scan(&n)
 	}()
 	select {
 	case err := <-answered:
@@ -108,7 +108,7 @@ func TestAnotherProgramsLockIsBusy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := mine.ExecContext(ctx, "CREATE TABLE notes (n INTEGER)"); !db.IsBusy(err) || db.IsFull(err) {
+	if _, err := mine.ExecContext(ctx, "CREATE TABLE turns (n INTEGER)"); !db.IsBusy(err) || db.IsFull(err) {
 		t.Errorf("a write while another holds the database: %v", err)
 	}
 }

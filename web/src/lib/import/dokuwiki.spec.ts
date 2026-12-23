@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { JSONContent } from '@tiptap/core';
-import type { DetailedPages } from './details';
-import { checkPages, hrefs, lostWords } from './checking';
+import type { DetailedNotes } from './details';
+import { checkNotes, hrefs, lostWords } from './checking';
 import { ImportError } from './common';
 import { takeEntries } from './dokuwikiData';
 import { importDokuWiki, readDokuWikiZip, type DokuWikiOptions } from './dokuwiki';
@@ -17,7 +17,7 @@ async function wiki(
 	pages: Record<string, string>,
 	media: Record<string, Uint8Array> = {},
 	options: DokuWikiOptions = {}
-): Promise<DetailedPages> {
+): Promise<DetailedNotes> {
 	const out = await importDokuWiki(
 		{
 			pages: Object.entries(pages).map(([path, text]) => ({ path, text })),
@@ -25,14 +25,14 @@ async function wiki(
 		},
 		options
 	);
-	checkPages(out);
+	checkNotes(out);
 	return out;
 }
 
 /** One page's blocks, and what was said about it. */
 async function page(text: string, media: Record<string, Uint8Array> = {}) {
 	const out = await wiki({ 'low_harbor:quay': text }, media);
-	const made = out.pages.find((p) => p.path === 'low_harbor:quay')!;
+	const made = out.notes.find((p) => p.path === 'low_harbor:quay')!;
 	return { ...made, blocks: made.body.content!, notices: out.notices, out };
 }
 
@@ -162,20 +162,20 @@ describe("DokuWiki's links", () => {
 				'[[people:Mara Vell]] [[people:mara_vell#Early Life|her]] [[Low Tide|tide]] [[#Ropes]]',
 			'people:mara_vell': '====== Mara Vell ======\n[[tomas]] and [[:start|home]]'
 		});
-		const [home, , mara] = out.pages;
+		const [home, , mara] = out.notes;
 		expect(home.path).toBe('start');
 		expect(home.body.content).toEqual([
 			P(
-				T('Mara Vell', link('import-page:people:mara_vell')),
+				T('Mara Vell', link('import-note:people:mara_vell')),
 				T(' '),
-				T('her', link('import-page:people:mara_vell#early_life')),
+				T('her', link('import-note:people:mara_vell#early_life')),
 				T(' '),
-				T('tide', link('import-page:low_tide')),
+				T('tide', link('import-note:low_tide')),
 				T(' '),
-				T('Ropes', link('import-page:start#ropes'))
+				T('Ropes', link('import-note:start#ropes'))
 			)
 		]);
-		expect(hrefs(mara.body)).toEqual(['import-page:people:tomas', 'import-page:start']);
+		expect(hrefs(mara.body)).toEqual(['import-note:people:tomas', 'import-note:start']);
 		expect(out.planned).toEqual(['low_tide', 'people:tomas']);
 	});
 
@@ -354,7 +354,7 @@ describe("DokuWiki's media", () => {
 		const { blocks } = await page('[[people:mara|{{:mara.png}}]]', { 'mara.png': PNG });
 		expect(blocks[0].content![0]).toMatchObject({
 			type: 'image',
-			marks: [link('import-page:people:mara')]
+			marks: [link('import-note:people:mara')]
 		});
 	});
 });
@@ -412,7 +412,7 @@ describe("plugins' tags", () => {
 			].join('\n\n')
 		);
 		expect(blocks[0]).toEqual(
-			P(T('Mara', link('import-page:people:mara')), T(' '), T('Out', link('https://example.com')))
+			P(T('Mara', link('import-note:people:mara')), T(' '), T('Out', link('https://example.com')))
 		);
 		expect(plain(blocks[1])).toBe('NewOld');
 		expect(plain(blocks[2])).toBe('Tar pitch (Sticky stuff)');
@@ -454,7 +454,7 @@ describe('a wiki', () => {
 			boats: 'Boats',
 			'boats:merrow': 'The Merrow'
 		});
-		expect(out.pages.map((p) => [p.path, p.parent, p.title])).toEqual([
+		expect(out.notes.map((p) => [p.path, p.parent, p.title])).toEqual([
 			['start', null, 'Home'],
 			['boats', null, 'Boats'],
 			['boats:merrow', 'boats', 'Merrow'],
@@ -475,8 +475,8 @@ describe('a wiki', () => {
 			notes: 'Notes'
 		};
 		const out = await wiki(pages);
-		expect(out.pages.map((p) => p.path)).not.toContain('wiki:syntax');
-		expect(out.pages.map((p) => p.path)).toContain('wiki:welcome');
+		expect(out.notes.map((p) => p.path)).not.toContain('wiki:syntax');
+		expect(out.notes.map((p) => p.path)).toContain('wiki:welcome');
 		expect(out.notices).toEqual([
 			{
 				kind: 'left-out',
@@ -485,7 +485,7 @@ describe('a wiki', () => {
 				count: 1
 			}
 		]);
-		expect((await wiki(pages, {}, { helpPages: true })).pages.map((p) => p.path)).toContain(
+		expect((await wiki(pages, {}, { helpPages: true })).notes.map((p) => p.path)).toContain(
 			'wiki:syntax'
 		);
 	});
@@ -496,7 +496,7 @@ describe('a wiki', () => {
 				'====== Mara ======\n---- dataentry major_character ----\n# a remark\nage : 41 # when it opens\nhome_page : :places:quay\nboss_page : odile\nmotto : low: tide \\# 9\nempty :\n----\nShe counts.\n<code>\n---- dataentry sample ----\na : b\n----\n</code>',
 			'places:quay': 'Wet.\n---- dataentry place ----\nnever : ended'
 		});
-		const mara = out.pages.find((p) => p.path === 'people:mara')!;
+		const mara = out.notes.find((p) => p.path === 'people:mara')!;
 		expect(mara.details).toEqual({
 			aliases: [],
 			template: 'major character',
@@ -510,7 +510,7 @@ describe('a wiki', () => {
 		expect(plain(mara.body)).not.toContain('41');
 		expect(plain(mara.body)).toContain('She counts.');
 		expect(plain(mara.body)).toContain('dataentry sample');
-		const quay = out.pages.find((p) => p.path === 'places:quay')!;
+		const quay = out.notes.find((p) => p.path === 'places:quay')!;
 		expect(quay.details).toBeUndefined();
 		expect(plain(quay.body)).toContain('never : ended');
 	});
@@ -527,19 +527,19 @@ describe('a wiki', () => {
 			'old:start': '~~REDIRECT>:mara~~',
 			'old:boat': 'Hull.'
 		});
-		expect(out.pages.map((p) => p.path).sort()).toEqual(
+		expect(out.notes.map((p) => p.path).sort()).toEqual(
 			['a', 'b', 'lost', 'mara', 'old:boat', 'old:start', 'start'].sort()
 		);
-		const mara = out.pages.find((p) => p.path === 'mara')!;
+		const mara = out.notes.find((p) => p.path === 'mara')!;
 		expect(mara.details).toEqual({
 			aliases: ['Tide clerk', 'Clerk'],
 			template: '',
 			fields: []
 		});
-		expect(hrefs(out.pages[0].body)).toEqual(
-			['mara', 'mara', 'a', 'lost', 'old:start'].map((p) => `import-page:${p}`)
+		expect(hrefs(out.notes[0].body)).toEqual(
+			['mara', 'mara', 'a', 'lost', 'old:start'].map((p) => `import-note:${p}`)
 		);
-		expect(hrefs(mara.body)).toEqual(['import-page:mara']);
+		expect(hrefs(mara.body)).toEqual(['import-note:mara']);
 	});
 
 	it('makes templates of what new pages start from', async () => {
@@ -547,13 +547,13 @@ describe('a wiki', () => {
 			zip({
 				'data/pages/people/mara.txt': 'x',
 				'data/pages/people/_template.txt':
-					'====== @!!PAGE@ ======\nBy @NAME@\n\n===== Voice =====\n[[@NS@:start|Everybody]] {{no.png}}',
+					'====== @!!NOTE@ ======\nBy @NAME@\n\n===== Voice =====\n[[@NS@:start|Everybody]] {{no.png}}',
 				'data/pages/_template.txt': '====== @PAGE@ ======\n@DATE@'
 			})
 		);
 		const out = await importDokuWiki(source);
-		checkPages(out);
-		expect(out.pages.map((p) => p.path)).toEqual(['people:start', 'people:mara']);
+		checkNotes(out);
+		expect(out.notes.map((p) => p.path)).toEqual(['people:start', 'people:mara']);
 		expect(out.notices).toEqual([]);
 		// One with nothing but what is filled in says nothing.
 		expect(out.templates?.map((t) => t.name)).toEqual(['People']);
@@ -587,8 +587,8 @@ describe('a wiki', () => {
 			expect(source.pages.map((p) => p.path)).toEqual(['start', 'vögel:möwe']);
 			expect(source.media.map((m) => m.path)).toEqual(['maps:harbor.png']);
 			const out = await importDokuWiki(source);
-			checkPages(out);
-			expect(out.pages.map((p) => p.title)).toEqual(['Home', 'Vögel', 'Möwe']);
+			checkNotes(out);
+			expect(out.notes.map((p) => p.title)).toEqual(['Home', 'Vögel', 'Möwe']);
 			expect(out.files[0].bytes).toEqual(PNG);
 			expect(out.templates?.map((t) => [t.name, plain(t.body)])).toEqual([['Vögel', 'New bird']]);
 		}
@@ -763,8 +763,8 @@ describe('no word is lost', () => {
 				pages: [{ path: 'low:quay', text: src }],
 				media: [{ path: 'low:map.png', read: async () => PNG }]
 			});
-			checkPages(out);
-			const missing = lostWords(said(src), [out.pages, out.notices]).filter((w) => /\d/.test(w));
+			checkNotes(out);
+			const missing = lostWords(said(src), [out.notes, out.notices]).filter((w) => /\d/.test(w));
 			if (missing.length) lost.push(`${seed}: ${missing} of ${JSON.stringify(src)}`);
 		}
 		expect(lost.slice(0, 5)).toEqual([]);

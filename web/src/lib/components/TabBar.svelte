@@ -5,7 +5,7 @@
 	import Notebook from '@lucide/svelte/icons/notebook';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
-	import { UNFILED } from '../pages';
+	import { UNFILED } from '../notes';
 	import { quickNote } from '../quickNote';
 	import { ui } from '../ui.svelte';
 
@@ -13,15 +13,15 @@
 	// layout shows it only on a phone; the style guide always (inline).
 	let { inline = false }: { inline?: boolean } = $props();
 
-	const library = resolve('/(app)');
+	const notebook = resolve('/(app)');
 	const tabs = [
-		{ href: library, label: 'Notebook', icon: Notebook },
+		{ href: notebook, label: 'Notebook', icon: Notebook },
 		{ href: resolve('/(app)/unfiled'), label: UNFILED, icon: Inbox }
 	];
 	// Notebook is current on the pages it leads to as well.
 	const current = (href: string) => {
 		const at = page.url.pathname;
-		return at === href || (href === library && /^\/(projects\/|files|archive|trash)/.test(at));
+		return at === href || (href === notebook && /^\/(subnotebooks\/|files|archive|trash)/.test(at));
 	};
 </script>
 
@@ -36,7 +36,7 @@
 		<Plus size={20} />
 		<span>Quick note</span>
 	</button>
-	<!-- Search is the palette, which finds pages and projects and runs every
+	<!-- Search is the palette, which finds pages and subnotebooks and runs every
 	     command. -->
 	<button type="button" onclick={() => ui.open('palette')}>
 		<Search size={20} />

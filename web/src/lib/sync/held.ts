@@ -46,14 +46,14 @@ export function heldFor(user: string): Pending[] {
 
 /**
  * Puts what was held for this person back among the unsent edits, for the
- * engine's start to send, and says how many. What was written in a library
+ * engine's start to send, and says how many. What was written in a notebook
  * they have since left goes to Recovered text.
  */
-export async function release(user: string, libraries: string[]): Promise<number> {
+export async function release(user: string, notebooks: string[]): Promise<number> {
 	const held = read(user).map(({ ws, op, schema }) => ({ ws, op, schema }));
-	const edits = held.filter((p) => libraries.includes(p.ws));
+	const edits = held.filter((p) => notebooks.includes(p.ws));
 	if (edits.length) await local.outbox.bulkAdd(edits);
-	const left = held.filter((p) => !libraries.includes(p.ws));
+	const left = held.filter((p) => !notebooks.includes(p.ws));
 	for (const ws of new Set(left.map((p) => p.ws)))
 		await engine.keepUnsent(
 			ws,

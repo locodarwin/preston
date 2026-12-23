@@ -10,7 +10,7 @@
 
 	let dialog = $state<HTMLDialogElement>();
 	let heading = $state<HTMLElement>();
-	// Anywhere, and what had focus when it opened: a note in a project's
+	// Anywhere, and what had focus when it opened: a note in a subnotebook's
 	// contents. The rest is on the shortcuts page.
 	let here = $state<Scope | null>(null);
 
@@ -62,7 +62,7 @@
 		</p>
 	{/if}
 	<div class="table">
-		<ShortcutTable compact scopes={here ? ['anywhere', here] : ['anywhere', 'page']} />
+		<ShortcutTable compact scopes={here ? ['anywhere', here] : ['anywhere', 'note']} />
 	</div>
 	<div class="foot">
 		<form method="dialog"><button>Close</button></form>

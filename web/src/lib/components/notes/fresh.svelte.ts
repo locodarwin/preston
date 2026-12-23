@@ -1,4 +1,4 @@
-// The page just made, until it is shown: its template's text is typed into it
+// The note just made, until it is shown: its template's text is typed into it
 // then, and the cursor goes to its title, or to its text once it has one.
 
 export interface Fresh {
@@ -7,17 +7,17 @@ export interface Fresh {
 	body: string;
 }
 
-class FreshPage {
-	page = $state.raw<Fresh | null>(null);
+class FreshNote {
+	note = $state.raw<Fresh | null>(null);
 
-	set(page: Fresh) {
-		this.page = page;
+	set(note: Fresh) {
+		this.note = note;
 	}
 
 	/** Forgets it, once it is shown and written in. */
 	done(id: string) {
-		if (this.page?.id === id) this.page = null;
+		if (this.note?.id === id) this.note = null;
 	}
 }
 
-export const freshPage = new FreshPage();
+export const freshNote = new FreshNote();

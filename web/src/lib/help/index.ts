@@ -25,7 +25,7 @@ export const HELP: Topic[] = [
 		slug: 'notes',
 		title: 'Notes',
 		summary: 'Make notes, arrange and move them, comment on them and lock them.',
-		keywords: ['note', 'notes', 'page', 'wiki', 'new note'],
+		keywords: ['note', 'notes', 'new note'],
 		sections: [
 			{ id: 'making', title: 'Making a note', keywords: ['new', 'add', 'start'] },
 			{
@@ -71,7 +71,7 @@ export const HELP: Topic[] = [
 		slug: 'unfiled',
 		title: 'Unfiled',
 		summary: 'Write something down now, and put it in a subnotebook later. Only you see it.',
-		keywords: ['unfiled', 'quick note', 'inbox', 'jot', 'capture'],
+		keywords: ['unfiled', 'quick note', 'inbox', 'capture'],
 		sections: [
 			{
 				id: 'quick',

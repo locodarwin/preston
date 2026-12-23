@@ -17,7 +17,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-func (h *handlers) SyncBootstrap(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, params api.SyncBootstrapParams) {
+func (h *handlers) SyncBootstrap(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, params api.SyncBootstrapParams) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
@@ -27,12 +27,12 @@ func (h *handlers) SyncBootstrap(w http.ResponseWriter, r *http.Request, library
 		return
 	}
 	// The rows are written as they are read, a row at a time: a large
-	// library's snapshot is megabytes of JSON, and encoding it whole
+	// notebook's snapshot is megabytes of JSON, and encoding it whole
 	// would hold all of it, and its copy, in memory at once.
 	started, first := false, true
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
-	err := h.sync.StreamBootstrap(r.Context(), a.User.ID, libraryID, func(head syncer.SnapshotHead) error {
+	err := h.sync.StreamBootstrap(r.Context(), a.User.ID, notebookID, func(head syncer.SnapshotHead) error {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusOK)
@@ -67,7 +67,7 @@ func (h *handlers) SyncBootstrap(w http.ResponseWriter, r *http.Request, library
 	}
 }
 
-func (h *handlers) SyncChanges(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, params api.SyncChangesParams) {
+func (h *handlers) SyncChanges(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, params api.SyncChangesParams) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
@@ -84,7 +84,7 @@ func (h *handlers) SyncChanges(w http.ResponseWriter, r *http.Request, libraryID
 		h.fail(w, r, err)
 		return
 	}
-	changes, err := h.sync.Pull(r.Context(), a.User.ID, libraryID, params.After)
+	changes, err := h.sync.Pull(r.Context(), a.User.ID, notebookID, params.After)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -123,7 +123,7 @@ type pushResult struct {
 // not kept on its device for good, with all that came after it.
 const maxPush = 8 << 20
 
-func (h *handlers) SyncPush(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) SyncPush(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	var body pushBody
 	if a == nil || !h.decodeLimit(w, r, &body, maxPush) {
@@ -144,7 +144,7 @@ func (h *handlers) SyncPush(w http.ResponseWriter, r *http.Request, libraryID ap
 	if body.Seq != nil {
 		at = max(0, *body.Seq)
 	}
-	results, seq, err := h.sync.PushFrom(r.Context(), a.User.ID, libraryID, at, body.Ops)
+	results, seq, err := h.sync.PushFrom(r.Context(), a.User.ID, notebookID, at, body.Ops)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -161,12 +161,12 @@ func (h *handlers) syncSocket(w http.ResponseWriter, r *http.Request) {
 	h.hub.Serve(w, r, a.User.ID, a.Session.ID, h.originHosts)
 }
 
-func (h *handlers) ListTrash(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+func (h *handlers) ListTrash(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	rows, err := h.sync.Trash(r.Context(), a.User.ID, libraryID)
+	rows, err := h.sync.Trash(r.Context(), a.User.ID, notebookID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -174,12 +174,12 @@ func (h *handlers) ListTrash(w http.ResponseWriter, r *http.Request, libraryID a
 	writeJSON(w, http.StatusOK, rows)
 }
 
-func (h *handlers) ListPageVersions(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, pageID api.PageId) {
+func (h *handlers) ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	versions, err := h.sync.PageVersions(r.Context(), a.User.ID, libraryID, pageID)
+	versions, err := h.sync.NoteVersions(r.Context(), a.User.ID, notebookID, noteID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -190,21 +190,21 @@ func (h *handlers) ListPageVersions(w http.ResponseWriter, r *http.Request, libr
 // MaxUpload is the largest attachment accepted.
 const MaxUpload = 25 << 20
 
-func (h *handlers) UploadPageAttachment(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, pageID api.PageId) {
+func (h *handlers) UploadNoteAttachment(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	if err := h.sync.CanEditPage(r.Context(), a.User.ID, libraryID, pageID); err != nil {
+	if err := h.sync.CanEditNote(r.Context(), a.User.ID, notebookID, noteID); err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	h.upload(w, r, a.User.ID, libraryID, syncer.NewAttachment{PageID: pageID})
+	h.upload(w, r, a.User.ID, notebookID, syncer.NewAttachment{NoteID: noteID})
 }
 
-// upload saves the file a request sends and adds it to the page the
+// upload saves the file a request sends and adds it to the note the
 // attachment names.
-func (h *handlers) upload(w http.ResponseWriter, r *http.Request, userID, libraryID string, to syncer.NewAttachment) {
+func (h *handlers) upload(w http.ResponseWriter, r *http.Request, userID, notebookID string, to syncer.NewAttachment) {
 	if !h.uploadLimit.Allow(userID) {
 		w.Header().Set("Retry-After", "120")
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many files uploaded. Try again later.")
@@ -242,7 +242,7 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request, userID, librar
 		}
 		if !given {
 			to.ID = uuid.NewString()
-		} else if before, err := h.sync.AttachedBefore(r.Context(), userID, libraryID, to.PageID, to.ID); err != nil {
+		} else if before, err := h.sync.AttachedBefore(r.Context(), userID, notebookID, to.NoteID, to.ID); err != nil {
 			h.fail(w, r, err)
 			return
 		} else if before != nil {
@@ -275,7 +275,7 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request, userID, librar
 		}
 		to.Filename = cleanFilename(part.FileName())
 		to.Mime, to.StorageKey, to.Size = mediaType(part.Header.Get("Content-Type"), head), key, size
-		row, err := h.sync.CreateAttachment(r.Context(), userID, libraryID, to)
+		row, err := h.sync.CreateAttachment(r.Context(), userID, notebookID, to)
 		if err != nil {
 			h.dropRefused(key, err)
 			h.fail(w, r, err)
@@ -311,17 +311,17 @@ const (
 	svgCSP  = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 )
 
-func (h *handlers) DownloadAttachment(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, attachmentID api.AttachmentId) {
+func (h *handlers) DownloadAttachment(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, attachmentID api.AttachmentId) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	libraryID, err := h.where(r, a, libraryID, "page_attachment", attachmentID)
+	notebookID, err := h.where(r, a, notebookID, "note_attachment", attachmentID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	row, err := h.sync.Attachment(r.Context(), a.User.ID, libraryID, attachmentID)
+	row, err := h.sync.Attachment(r.Context(), a.User.ID, notebookID, attachmentID)
 	if err != nil {
 		h.fail(w, r, err)
 		return

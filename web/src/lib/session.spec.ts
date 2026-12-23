@@ -19,7 +19,7 @@ describe('loading the session', () => {
 			}
 		});
 		// The app has run here before, for Sam.
-		kept.set('preston.session', JSON.stringify({ user, passkeys: true, libraries: [] }));
+		kept.set('preston.session', JSON.stringify({ user, passkeys: true, notebooks: [] }));
 	});
 	afterEach(() => vi.unstubAllGlobals());
 

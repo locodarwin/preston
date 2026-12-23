@@ -1,20 +1,20 @@
-// Exporting and importing a book from the places that offer it: the library,
-// the menus of a project, a section and a series, and the command palette. The
+// Exporting and importing a book from the places that offer it: the notebook,
+// the menus of a subnotebook, a section and a series, and the command palette. The
 // files themselves are tested in src/lib/export and src/lib/import.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, makeProject, newMember, OWNER, SIGNED_OUT } from './helpers';
+import { apiCall, makeSubnotebook, newMember, OWNER, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => isMobile, 'phone.e2e.ts measures the dialogs of a phone');
 
-/** A library of its own with a book of two scenes. */
+/** A notebook of its own with a book of two scenes. */
 async function book(page: Page) {
 	await page.goto('/');
-	const ws = (await apiCall(page, 'POST', '/libraries', { name: `Export ${Date.now()}` })).body
+	const ws = (await apiCall(page, 'POST', '/notebooks', { name: `Export ${Date.now()}` })).body
 		.id as string;
-	const { id } = await makeProject(page, ws, { name: 'Low Water' }, [
+	const { id } = await makeSubnotebook(page, ws, { name: 'Low Water' }, [
 		{ title: 'The harbor', body: 'The tide was out.' },
 		{ title: 'The boat', body: 'The boat had a name.' }
 	]);
@@ -49,10 +49,10 @@ async function saveText(page: Page) {
 	return readFileSync(await file.path(), 'utf8');
 }
 
-test("a project's menu exports it, with no connection", async ({ page, context }) => {
+test("a subnotebook's menu exports it, with no connection", async ({ page, context }) => {
 	const { ws, id } = await book(page);
-	await page.goto(`/projects/${id}?ws=${ws}`);
-	await page.getByRole('button', { name: 'More for this project' }).click();
+	await page.goto(`/subnotebooks/${id}?ws=${ws}`);
+	await page.getByRole('button', { name: 'More for this subnotebook' }).click();
 	await page.getByRole('menuitem', { name: 'Export…' }).click();
 	await expect(dialog(page)).toBeVisible();
 	await axe(page);
@@ -63,12 +63,12 @@ test("a project's menu exports it, with no connection", async ({ page, context }
 	await context.setOffline(false);
 	await page.keyboard.press('Escape');
 	await expect(dialog(page)).toBeHidden();
-	await expect(page.getByRole('button', { name: 'More for this project' })).toBeFocused();
+	await expect(page.getByRole('button', { name: 'More for this subnotebook' })).toBeFocused();
 });
 
 test("a section's menu exports that section alone", async ({ page }) => {
 	const { ws, id } = await book(page);
-	await page.goto(`/projects/${id}?ws=${ws}`);
+	await page.goto(`/subnotebooks/${id}?ws=${ws}`);
 	await page.getByRole('treeitem', { name: /^The boat, / }).click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Export this scene…' }).click();
 	const text = await saveText(page);
@@ -76,41 +76,45 @@ test("a section's menu exports that section alone", async ({ page }) => {
 	expect(text).not.toContain('The tide was out.');
 });
 
-test('the palette exports the open project, for a guest too', async ({ page, browser }) => {
+test('the palette exports the open subnotebook, for a guest too', async ({ page, browser }) => {
 	const {
 		page: gus,
-		library,
+		notebook,
 		context
 	} = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Gus', 'guest');
-	const { id } = await makeProject(page, library.id, { name: 'Low Water' }, [
+	const { id } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' }, [
 		{ title: 'The harbor', body: 'The tide was out.' }
 	]);
 	const me = (await apiCall(gus, 'GET', '/me')).body.id as string;
-	const put = await apiCall(page, 'PUT', `/libraries/${library.id}/projects/${id}/guests/${me}`);
+	const put = await apiCall(
+		page,
+		'PUT',
+		`/notebooks/${notebook.id}/subnotebooks/${id}/guests/${me}`
+	);
 	expect(put.status).toBeLessThan(300);
 
-	await gus.goto(`/?ws=${library.id}`);
-	await expect(gus.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
-	const search = gus.getByLabel('Search for a project, section or command');
+	await gus.goto(`/?ws=${notebook.id}`);
+	await expect(gus.getByRole('heading', { level: 1, name: 'Notebook' })).toBeVisible();
+	const search = gus.getByLabel('Search for a subnotebook, section or command');
 	await gus.keyboard.press('Control+k');
 	await search.fill('export');
-	// With no project open there is nothing to export.
-	await expect(gus.getByRole('option', { name: /^Export this project/ })).toHaveCount(0);
+	// With no subnotebook open there is nothing to export.
+	await expect(gus.getByRole('option', { name: /^Export this subnotebook/ })).toHaveCount(0);
 	await search.fill('import');
 	await expect(gus.getByRole('option', { name: /^Import a book/ })).toHaveCount(0);
 	await gus.keyboard.press('Escape');
 	await expect(gus.getByRole('button', { name: 'Import…' })).toHaveCount(0);
 
-	await gus.goto(`/projects/${id}?ws=${library.id}`);
+	await gus.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
 	await expect(gus.getByRole('treeitem', { name: /^The harbor, / })).toBeVisible();
 	await gus.keyboard.press('Control+k');
 	await search.fill('export');
-	await gus.getByRole('option', { name: /^Export this project/ }).click();
+	await gus.getByRole('option', { name: /^Export this subnotebook/ }).click();
 	expect(await saveText(gus)).toContain('The tide was out.');
 	await context.close();
 });
 
-test('the library imports a book as a new project and opens it, and Undo takes it away', async ({
+test('the notebook imports a book as a new subnotebook and opens it, and Undo takes it away', async ({
 	page
 }) => {
 	const { ws } = await book(page);
@@ -122,7 +126,7 @@ test('the library imports a book as a new project and opens it, and Undo takes i
 	await expect(imports(page).getByRole('group', { name: 'Sections' })).toContainText('Chapter');
 	await imports(page).getByLabel('Title', { exact: true }).fill('High Ground');
 	await imports(page).getByRole('button', { name: 'Import', exact: true }).click();
-	await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}/);
+	await expect(page).toHaveURL(/\/subnotebooks\/[0-9a-f-]{36}/);
 	await expect(page.getByRole('heading', { level: 1, name: 'High Ground' })).toBeVisible();
 	await expect(page.getByRole('textbox', { name: 'High Ground' })).toContainText('It rained.');
 	await page
@@ -135,13 +139,13 @@ test('the library imports a book as a new project and opens it, and Undo takes i
 	).toHaveCount(0);
 });
 
-test("a project's menu imports into it, and a series' menu makes a book of it", async ({
+test("a subnotebook's menu imports into it, and a series' menu makes a book of it", async ({
 	page
 }) => {
 	const { ws, id } = await book(page);
-	await page.goto(`/projects/${id}?ws=${ws}`);
-	await page.getByRole('button', { name: 'More for this project' }).click();
-	await page.getByRole('menuitem', { name: 'Import into this project…' }).click();
+	await page.goto(`/subnotebooks/${id}?ws=${ws}`);
+	await page.getByRole('button', { name: 'More for this subnotebook' }).click();
+	await page.getByRole('menuitem', { name: 'Import into this subnotebook…' }).click();
 	await giveFile(page);
 	await expect(imports(page).getByLabel('Import into')).toHaveValue(id);
 	await imports(page).getByRole('button', { name: 'Import', exact: true }).click();
@@ -149,7 +153,7 @@ test("a project's menu imports into it, and a series' menu makes a book of it", 
 	await expect(page.getByRole('treeitem', { name: /^The harbor, / })).toBeVisible();
 	await expect(page.getByRole('treeitem', { name: /^Chapter Two, / })).toBeVisible();
 
-	const series = (await apiCall(page, 'POST', `/libraries/${ws}/series`, { name: 'Tideland' })).body
+	const series = (await apiCall(page, 'POST', `/notebooks/${ws}/series`, { name: 'Tideland' })).body
 		.id as string;
 	await page.goto(`/series/${series}`);
 	await page.getByRole('button', { name: 'More for this series' }).click();
@@ -157,11 +161,11 @@ test("a project's menu imports into it, and a series' menu makes a book of it", 
 	await giveFile(page);
 	await imports(page).getByLabel('Title', { exact: true }).fill('High Ground');
 	await imports(page).getByRole('button', { name: 'Import', exact: true }).click();
-	await expect(page).toHaveURL(/\/projects\//);
+	await expect(page).toHaveURL(/\/subnotebooks\//);
 	await expect(page.getByRole('link', { name: 'Tideland' }).first()).toBeVisible();
 	await expect
 		.poll(async () => {
-			const { body } = await apiCall(page, 'GET', `/libraries/${ws}/projects`);
+			const { body } = await apiCall(page, 'GET', `/notebooks/${ws}/subnotebooks`);
 			return body.items.find((p: { name: string }) => p.name === 'High Ground')?.series_id;
 		})
 		.toBe(series);

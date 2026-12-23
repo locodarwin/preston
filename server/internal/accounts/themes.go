@@ -514,14 +514,14 @@ func (s *Service) DeleteTheme(ctx context.Context, userID, id string) error {
 	return nil
 }
 
-// ThemeUse counts, for each theme a library offers, the members using it
+// ThemeUse counts, for each theme a notebook offers, the members using it
 // now. Owners and admins may ask, to tell whether a theme is worth
 // keeping; it names no one.
-func (s *Service) ThemeUse(ctx context.Context, userID, libraryID string) (map[string]int, error) {
-	if _, _, err := s.access(ctx, s.st, userID, libraryID, authz.ManageMembers); err != nil {
+func (s *Service) ThemeUse(ctx context.Context, userID, notebookID string) (map[string]int, error) {
+	if _, _, err := s.access(ctx, s.st, userID, notebookID, authz.ManageMembers); err != nil {
 		return nil, err
 	}
-	ids, err := s.st.ListLibraryThemeIDs(ctx, libraryID)
+	ids, err := s.st.ListNotebookThemeIDs(ctx, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -529,7 +529,7 @@ func (s *Service) ThemeUse(ctx context.Context, userID, libraryID string) (map[s
 	for _, id := range ids {
 		counts[id] = 0
 	}
-	members, err := s.st.ListMemberSettings(ctx, libraryID)
+	members, err := s.st.ListMemberSettings(ctx, notebookID)
 	if err != nil {
 		return nil, err
 	}

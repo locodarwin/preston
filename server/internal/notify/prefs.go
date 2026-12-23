@@ -14,13 +14,13 @@ type Kind string
 
 const (
 	Mention Kind = "mention"
-	// PageComment: someone wrote in a thread on a page that the person is
+	// NoteComment: someone wrote in a thread on a note that the person is
 	// already in.
-	PageComment    Kind = "page_comment"
+	NoteComment    Kind = "note_comment"
 	InviteAccepted Kind = "invite_accepted"
-	// ProjectOwner is a project going to someone else, told to whose it was and
+	// SubnotebookOwner is a subnotebook going to someone else, told to whose it was and
 	// whose it is. It is not asked about in the preferences.
-	ProjectOwner Kind = "project_owner"
+	SubnotebookOwner Kind = "subnotebook_owner"
 	// FileCheckout tells someone about their check-out of a file: an owner
 	// or admin released it, or they have had it for days (checkout.go). It
 	// goes to the app's list alone, so it is not in Kinds: there is nothing
@@ -30,7 +30,7 @@ const (
 
 // Kinds lists the kinds people choose channels for, in the order settings
 // show them. A new kind needs a line here and one in Defaults.
-var Kinds = []Kind{Mention, PageComment, InviteAccepted}
+var Kinds = []Kind{Mention, NoteComment, InviteAccepted}
 
 // Channels says where one kind of notification goes.
 type Channels struct {
@@ -38,54 +38,54 @@ type Channels struct {
 	Email bool `json:"email"`
 }
 
-// How much a library may tell someone, their choice for each library
+// How much a notebook may tell someone, their choice for each notebook
 // they are in. Everything is the absence of a choice.
 const (
-	// LibraryEverything: as their choices for each kind say.
-	LibraryEverything = "everything"
-	// LibraryApp: in the app's list only, never by email.
-	LibraryApp = "app"
-	// LibraryOff: nothing at all.
-	LibraryOff = "off"
+	// NotebookEverything: as their choices for each kind say.
+	NotebookEverything = "everything"
+	// NotebookApp: in the app's list only, never by email.
+	NotebookApp = "app"
+	// NotebookOff: nothing at all.
+	NotebookOff = "off"
 )
 
 // Prefs are a user's notification preferences, stored in their settings
 // under "notifications".
 type Prefs struct {
 	Kinds map[Kind]Channels `json:"kinds"`
-	// Libraries holds the libraries set to LibraryApp or LibraryOff,
+	// Notebooks holds the notebooks set to NotebookApp or NotebookOff,
 	// by ID. Given to SavePrefs as nil, they stay as they were.
-	Libraries map[string]string `json:"libraries"`
+	Notebooks map[string]string `json:"notebooks"`
 }
 
-// Level is how much a library may tell the person: LibraryEverything,
-// LibraryApp or LibraryOff.
-func (p Prefs) Level(libraryID string) string {
-	if l, ok := p.Libraries[libraryID]; ok {
+// Level is how much a notebook may tell the person: NotebookEverything,
+// NotebookApp or NotebookOff.
+func (p Prefs) Level(notebookID string) string {
+	if l, ok := p.Notebooks[notebookID]; ok {
 		return l
 	}
-	return LibraryEverything
+	return NotebookEverything
 }
 
-// Channels is where a notification of a kind from a library goes: the
-// kind's channels, narrowed by the library's level. In the app only, what
+// Channels is where a notification of a kind from a notebook goes: the
+// kind's channels, narrowed by the notebook's level. In the app only, what
 // would have reached the person by email lands in the list instead.
-func (p Prefs) Channels(libraryID string, k Kind) Channels {
+func (p Prefs) Channels(notebookID string, k Kind) Channels {
 	c := p.Kinds[k]
-	switch p.Level(libraryID) {
-	case LibraryApp:
+	switch p.Level(notebookID) {
+	case NotebookApp:
 		return Channels{App: c.App || c.Email}
-	case LibraryOff:
+	case NotebookOff:
 		return Channels{}
 	}
 	return c
 }
 
-// Outside reports whether the library's level lets a notification go by email
+// Outside reports whether the notebook's level lets a notification go by email
 // at all. Each email checks it again as it goes, since the level may have
 // changed after the notification was made.
-func (p Prefs) Outside(libraryID string) bool {
-	return p.Level(libraryID) == LibraryEverything
+func (p Prefs) Outside(notebookID string) bool {
+	return p.Level(notebookID) == NotebookEverything
 }
 
 // alwaysInApp kinds cannot leave the in-app list, which is their record.
@@ -99,10 +99,10 @@ func Defaults() Prefs {
 	return Prefs{
 		Kinds: map[Kind]Channels{
 			Mention:        {App: true, Email: true},
-			PageComment:    {App: true},
+			NoteComment:    {App: true},
 			InviteAccepted: {App: true, Email: true},
 		},
-		Libraries: map[string]string{},
+		Notebooks: map[string]string{},
 	}
 }
 
@@ -123,9 +123,9 @@ func PrefsOf(u store.User) Prefs {
 			p.Kinds[k] = c
 		}
 	}
-	for id, level := range stored.Libraries {
+	for id, level := range stored.Notebooks {
 		if quieter(level) {
-			p.Libraries[id] = level
+			p.Notebooks[id] = level
 		}
 	}
 	return p.normalized()
@@ -150,7 +150,7 @@ func (s *Service) Prefs(ctx context.Context, userID string) (Prefs, store.User, 
 }
 
 // SavePrefs replaces a user's preferences. Kinds left out keep their
-// current channels; mentions always stay in the app. Libraries, when given, replace the choices for libraries,
+// current channels; mentions always stay in the app. Notebooks, when given, replace the choices for notebooks,
 // keeping only those the user is in; nil leaves them as they were.
 func (s *Service) SavePrefs(ctx context.Context, userID string, p Prefs) (Prefs, store.User, error) {
 	for k := range p.Kinds {
@@ -158,21 +158,21 @@ func (s *Service) SavePrefs(ctx context.Context, userID string, p Prefs) (Prefs,
 			return Prefs{}, store.User{}, apperr.New(apperr.Invalid, "%q is not a kind of notification.", k)
 		}
 	}
-	var libraries map[string]string
-	if p.Libraries != nil {
-		for _, level := range p.Libraries {
+	var notebooks map[string]string
+	if p.Notebooks != nil {
+		for _, level := range p.Notebooks {
 			if !quieter(level) {
-				return Prefs{}, store.User{}, apperr.New(apperr.Invalid, "%q is not a choice for a library's notifications.", level)
+				return Prefs{}, store.User{}, apperr.New(apperr.Invalid, "%q is not a choice for a notebook's notifications.", level)
 			}
 		}
-		in, err := s.st.ListLibrariesForUser(ctx, userID)
+		in, err := s.st.ListNotebooksForUser(ctx, userID)
 		if err != nil {
 			return Prefs{}, store.User{}, err
 		}
-		libraries = map[string]string{}
+		notebooks = map[string]string{}
 		for _, ws := range in {
-			if level, ok := p.Libraries[ws.ID]; ok {
-				libraries[ws.ID] = level
+			if level, ok := p.Notebooks[ws.ID]; ok {
+				notebooks[ws.ID] = level
 			}
 		}
 	}
@@ -182,8 +182,8 @@ func (s *Service) SavePrefs(ctx context.Context, userID string, p Prefs) (Prefs,
 		for k, c := range p.Kinds {
 			current.Kinds[k] = c
 		}
-		if libraries != nil {
-			current.Libraries = libraries
+		if notebooks != nil {
+			current.Notebooks = notebooks
 		}
 		saved = current.normalized()
 		raw, err := json.Marshal(saved)
@@ -193,9 +193,9 @@ func (s *Service) SavePrefs(ctx context.Context, userID string, p Prefs) (Prefs,
 	return saved, u, err
 }
 
-// quieter reports whether a level is one stored for a library: anything
+// quieter reports whether a level is one stored for a notebook: anything
 // but Everything, which is the absence of a choice.
-func quieter(level string) bool { return level == LibraryApp || level == LibraryOff }
+func quieter(level string) bool { return level == NotebookApp || level == NotebookOff }
 
 func known(k Kind) bool {
 	for _, x := range Kinds {

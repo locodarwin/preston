@@ -1,9 +1,9 @@
 <script lang="ts">
-	// A wiki page's formatting toolbar, loaded with the editor's tools
-	// (DocEditor's toolbar()). In the page's bar it shows the Markdown basics
+	// A note's formatting toolbar, loaded with the editor's tools
+	// (DocEditor's toolbar()). In the note's bar it shows the Markdown basics
 	// and Preston's blocks, folding groups away in a fixed order when the bar is
 	// short of room (docs/toolbar.ts); on a phone it sits above the on-screen
-	// keyboard while the page is being edited and scrolls sideways. Its
+	// keyboard while the note is being edited and scrolls sideways. Its
 	// buttons never take the caret out of the text. Blocks and links go
 	// through the editor's tools (DocTools), as the `/` menu's do.
 	import Bold from '@lucide/svelte/icons/bold';
@@ -52,9 +52,9 @@
 		tools: DocToolsApi;
 		/** Tells the editor how to move focus here (Alt+F10), or null as it goes. */
 		register?: (focus: (() => boolean) | null) => void;
-		/** Above the on-screen keyboard, on a phone, rather than in the page's bar. */
+		/** Above the on-screen keyboard, on a phone, rather than in the note's bar. */
 		docked?: boolean;
-		/** The width it has in the page's bar. */
+		/** The width it has in the note's bar. */
 		room?: number;
 		/** Its width with nothing folded away, and with everything that can be. */
 		widest?: number;
@@ -71,11 +71,11 @@
 		register,
 		docked = false,
 		room = Infinity,
-		// eslint-disable-next-line no-useless-assignment -- read by the wiki, through bind:widest
+		// eslint-disable-next-line no-useless-assignment -- read by the notes, through bind:widest
 		widest = $bindable(0),
-		// eslint-disable-next-line no-useless-assignment -- read by the wiki, through bind:narrowest
+		// eslint-disable-next-line no-useless-assignment -- read by the notes, through bind:narrowest
 		narrowest = $bindable(0),
-		// eslint-disable-next-line no-useless-assignment -- read by the wiki, through bind:height
+		// eslint-disable-next-line no-useless-assignment -- read by the notes, through bind:height
 		height = $bindable(0)
 	}: Props = $props();
 	const uid = $props.id();
@@ -93,7 +93,7 @@
 		keys?: CommandId;
 	};
 
-	// Before the text has had the caret, a button acts at the end of the page.
+	// Before the text has had the caret, a button acts at the end of the note.
 	let touched = $state(false);
 	$effect(() => {
 		if (focused) touched = true;
@@ -420,7 +420,7 @@
 		run();
 	}
 
-	// On a phone: above the on-screen keyboard, while the page is being edited.
+	// On a phone: above the on-screen keyboard, while the note is being edited.
 	let within = $state(false);
 	let lift = $state(0);
 	let seenHeight = $state(0);

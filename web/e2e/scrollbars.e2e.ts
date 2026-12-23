@@ -6,10 +6,10 @@ import { expect, request, test, type Page } from '@playwright/test';
 import {
 	apiCall,
 	INVITER,
-	makePage,
-	makeProject,
+	makeNote,
+	makeSubnotebook,
 	newPerson,
-	openPage,
+	openNote,
 	OWNER,
 	SIGNED_OUT,
 	sortKey
@@ -20,15 +20,15 @@ test.use({ storageState: OWNER });
 test('no screen makes the page itself scroll', async ({ page, isMobile }) => {
 	test.skip(isMobile, 'a phone scrolls the page as it pleases');
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Edges ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Edges ${Date.now()}` }))
 		.body.id;
-	const { id: project } = await makeProject(
+	const { id: subnotebook } = await makeSubnotebook(
 		page,
 		ws,
 		{ name: 'Garden' },
 		Array.from({ length: 30 }, (_, i) => ({ title: `Scene ${i}` }))
 	);
-	const about = await makePage(page, ws, { title: 'The beds', project_id: project });
+	const about = await makeNote(page, ws, { title: 'The beds', subnotebook_id: subnotebook });
 	for (const [w, h] of [
 		[1280, 800],
 		[900, 700]
@@ -36,8 +36,8 @@ test('no screen makes the page itself scroll', async ({ page, isMobile }) => {
 		await page.setViewportSize({ width: w, height: h });
 		for (const path of [
 			`/?ws=${ws}`,
-			`/projects/${project}?ws=${ws}`,
-			`/projects/${project}?ws=${ws}&tab=bible&page=${about}`,
+			`/subnotebooks/${subnotebook}?ws=${ws}`,
+			`/subnotebooks/${subnotebook}?ws=${ws}&tab=bible&note=${about}`,
 			`/files?ws=${ws}`,
 			'/trash',
 			'/settings/preferences'
@@ -73,9 +73,9 @@ test('moving between pages never makes the page itself scroll', async ({ page, i
 	await page.goto('/');
 	const nav = page.getByRole('navigation', { name: 'Main' });
 	await expect(nav.getByRole('link', { name: 'Archive', exact: true })).toBeVisible();
-	for (const name of ['Archive', 'Trash', 'Library']) {
+	for (const name of ['Archive', 'Trash', 'Notebook']) {
 		await nav.getByRole('link', { name, exact: true }).click();
-		await expect(page).toHaveURL(name === 'Library' ? /\/(\?.*)?$/ : /\/(archive|trash)$/);
+		await expect(page).toHaveURL(name === 'Notebook' ? /\/(\?.*)?$/ : /\/(archive|trash)$/);
 		// Longer than the page takes to arrive.
 		await page.waitForTimeout(600);
 	}
@@ -104,10 +104,10 @@ function nested(page: Page) {
 }
 
 // A page one screen tall scrolls inside itself, and the page around it never
-// does, whatever sits above it: the phone's bar, a theme the library suggests.
+// does, whatever sits above it: the phone's bar, a theme the notebook suggests.
 test('a page that scrolls inside itself leaves the rest still', async ({ browser }) => {
-	const { page: kim, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Kim');
-	const ws = library.id;
+	const { page: kim, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Kim');
+	const ws = notebook.id;
 	const baseURL = test.info().project.use.baseURL!;
 	const owner = await request.newContext({
 		baseURL,
@@ -115,14 +115,14 @@ test('a page that scrolls inside itself leaves the rest still', async ({ browser
 		extraHTTPHeaders: { Origin: baseURL }
 	});
 	const make = async (entity: string, data: unknown) => {
-		const res = await owner.post(`/api/v1/libraries/${ws}/${entity}`, { data });
+		const res = await owner.post(`/api/v1/notebooks/${ws}/${entity}`, { data });
 		expect(res.status(), await res.text()).toBe(201);
 		return ((await res.json()) as { id: string }).id;
 	};
-	const project = await make('projects', { type: 'novel', name: 'Tall' });
+	const subnotebook = await make('subnotebooks', { type: 'novel', name: 'Tall' });
 	for (let i = 0; i < 40; i++)
 		await make('sections', {
-			project_id: project,
+			subnotebook_id: subnotebook,
 			kind: 'scene',
 			title: `Scene ${i}`,
 			sort_key: sortKey(i)
@@ -130,19 +130,19 @@ test('a page that scrolls inside itself leaves the rest still', async ({ browser
 	const theme = JSON.parse(
 		readFileSync(new URL('./visual/fixtures/sample.preston-theme.json', import.meta.url), 'utf8')
 	);
-	const made = await owner.post(`/api/v1/libraries/${ws}/library-themes`, {
+	const made = await owner.post(`/api/v1/notebooks/${ws}/notebook-themes`, {
 		data: { name: 'Suggested', body: theme, suggested_at: new Date().toISOString() }
 	});
 	expect(made.status(), await made.text()).toBe(201);
 	await owner.dispose();
 
-	await kim.goto(`/projects/${project}?ws=${ws}`);
+	await kim.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
 	await expect(kim.getByRole('region', { name: 'Theme suggestion' })).toBeVisible();
 	await expect(kim.getByText('Scene 39').first()).toBeAttached();
 	await expect.poll(() => nested(kim)).toEqual([]);
 	await expect.poll(() => gap(kim)).toBe(0);
 	// A page of the bible too reaches the bottom, the tab bar on a phone.
-	await openPage(kim, ws, { project_id: project });
+	await openNote(kim, ws, { subnotebook_id: subnotebook });
 	await expect.poll(() => gap(kim), { message: 'the bible' }).toBe(0);
 });
 
@@ -155,15 +155,15 @@ function gap(page: Page) {
 	});
 }
 
-// The library list grows down to the bottom of the window before it scrolls,
+// The notebook list grows down to the bottom of the window before it scrolls,
 // and never runs past it.
-test('the library list takes the room below it', async ({ page }) => {
+test('the notebook list takes the room below it', async ({ page }) => {
 	await page.goto('/');
-	const menu = page.locator('#library-menu');
+	const menu = page.locator('#notebook-menu');
 	for (const height of [1000, 360]) {
 		await page.setViewportSize({ width: page.viewportSize()!.width, height });
 		await page
-			.getByRole('button', { name: /^Switch library/ })
+			.getByRole('button', { name: /^Switch notebook/ })
 			.first()
 			.click();
 		await expect(menu).toBeVisible();

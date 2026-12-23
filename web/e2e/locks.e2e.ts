@@ -1,30 +1,30 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, openPage, OWNER, pageAt, synced } from './helpers';
+import { apiCall, openNote, OWNER, pageAt, synced } from './helpers';
 
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => isMobile, 'phone.e2e.ts measures a locked page on a phone');
 
-/** A library of its own, with a page of a book's bible open and some words typed on it. */
+/** A notebook of its own, with a page of a book's bible open and some words typed on it. */
 async function seed(page: Page, title: string, words: string) {
 	await page.setViewportSize({ width: 1600, height: 900 });
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Locks ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Locks ${Date.now()}` }))
 		.body.id;
-	const id = await openPage(page, ws, { title });
+	const id = await openNote(page, ws, { title });
 	await body(page).click();
 	await page.keyboard.type(words);
 	await expect(body(page)).toContainText(words);
 	// On the server before another device opens it.
 	await expect
-		.poll(async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages/${id}`)).body.body)
+		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${id}`)).body.body)
 		.toBe(words);
 	return { ws, id };
 }
 
-const body = (page: Page) => page.getByLabel('Page', { exact: true });
-const tree = (page: Page) => page.getByRole('tree', { name: 'Pages' }).first();
-const lockButton = (page: Page) => page.getByRole('button', { name: 'Lock this page' });
+const body = (page: Page) => page.getByLabel('Note', { exact: true });
+const tree = (page: Page) => page.getByRole('tree', { name: 'Notes' }).first();
+const lockButton = (page: Page) => page.getByRole('button', { name: 'Lock this note' });
 const lockedLine = (page: Page) => page.getByText(/^Locked by .+, /);
 
 test('a page locks from its toolbar and its menu, and nothing changes it until unlocked', async ({
@@ -34,25 +34,25 @@ test('a page locks from its toolbar and its menu, and nothing changes it until u
 
 	// The toolbar's button, right after Markdown, says what it does.
 	await expect(lockButton(page)).toHaveAttribute('aria-pressed', 'false');
-	await expect(lockButton(page)).toHaveAttribute('title', 'Lock this page');
+	await expect(lockButton(page)).toHaveAttribute('title', 'Lock this note');
 	await lockButton(page).click();
 	await expect(lockButton(page)).toHaveAttribute('aria-pressed', 'true');
-	await expect(lockButton(page)).toHaveAttribute('title', 'Unlock this page');
+	await expect(lockButton(page)).toHaveAttribute('title', 'Unlock this note');
 	await expect(lockedLine(page)).toBeVisible();
 
 	// The page reads as it is, and nothing on it can be changed.
 	await expect(body(page)).toHaveAttribute('aria-readonly', 'true');
 	await expect(body(page)).toContainText('Monday to Friday');
-	await expect(page.getByLabel('Page title')).toHaveJSProperty('readOnly', true);
+	await expect(page.getByLabel('Note title')).toHaveJSProperty('readOnly', true);
 	await page.getByRole('button', { name: 'Markdown' }).click();
-	await expect(page.getByLabel('Page as Markdown')).toHaveJSProperty('readOnly', true);
+	await expect(page.getByLabel('Note as Markdown')).toHaveJSProperty('readOnly', true);
 	await page.getByRole('button', { name: 'Markdown' }).click();
 	await page.getByRole('button', { name: /^Comments on this page/ }).click();
 	await expect(
 		page.getByText('This page is locked, so it takes no comments until it is unlocked.')
 	).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Comment on the page' })).toHaveCount(0);
-	await page.getByRole('button', { name: 'More for this page' }).click();
+	await expect(page.getByRole('button', { name: 'Comment on the note' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'More for this note' }).click();
 	await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Font and size' })).toHaveCount(0);
 	await expect(page.getByText('This page is locked. Unlock it to delete it.')).toBeVisible();
@@ -68,10 +68,10 @@ test('a page locks from its toolbar and its menu, and nothing changes it until u
 	).toBeVisible();
 
 	// The server refuses it too, in the same words.
-	const rename = await apiCall(page, 'PATCH', `/libraries/${ws}/pages/${id}`, { title: 'Hours' });
+	const rename = await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${id}`, { title: 'Hours' });
 	expect(rename.status).toBe(409);
 	expect(rename.body.message).toBe('This page is locked. Unlock it to change it.');
-	expect((await apiCall(page, 'DELETE', `/libraries/${ws}/pages/${id}`)).status).toBe(409);
+	expect((await apiCall(page, 'DELETE', `/notebooks/${ws}/pages/${id}`)).status).toBe(409);
 
 	// Its right-click menu: Rename and Delete say why, and Unlock page unlocks it.
 	await locked.click({ button: 'right' });
@@ -87,36 +87,36 @@ test('a page locks from its toolbar and its menu, and nothing changes it until u
 		'aria-disabled',
 		'true'
 	);
-	await menu.getByRole('menuitem', { name: 'Unlock page' }).click();
+	await menu.getByRole('menuitem', { name: 'Unlock note' }).click();
 	await expect(lockButton(page)).toHaveAttribute('aria-pressed', 'false');
 	await expect(lockedLine(page)).toHaveCount(0);
 	await expect(body(page)).toHaveAttribute('contenteditable', 'true');
-	await expect(page.getByRole('button', { name: 'Comment on the page' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Comment on the note' })).toBeVisible();
 
 	// And Lock page there locks it again.
 	const open = tree(page).getByRole('treeitem', { name: 'Opening hours', exact: true });
 	await open.click({ button: 'right' });
 	await page
 		.getByRole('menu', { name: 'Opening hours, page actions' })
-		.getByRole('menuitem', { name: 'Lock page' })
+		.getByRole('menuitem', { name: 'Lock note' })
 		.click();
 	await expect(lockButton(page)).toHaveAttribute('aria-pressed', 'true');
 
 	// The history says who locked and unlocked it.
 	await synced(page);
-	await page.getByRole('button', { name: 'More for this page' }).click();
+	await page.getByRole('button', { name: 'More for this note' }).click();
 	await page.getByRole('button', { name: 'History' }).click();
 	const history = page.getByRole('dialog', { name: 'History of Opening hours' });
 	await expect(history.getByText(/^Locked by /)).toHaveCount(2);
 	await expect(history.getByText(/^Unlocked by /)).toHaveCount(1);
 	await history.getByRole('button', { name: 'Close' }).click();
 
-	// A subpage may still be added under it.
-	await page.getByRole('button', { name: 'More for this page' }).click();
+	// A note under it may still be added under it.
+	await page.getByRole('button', { name: 'More for this note' }).click();
 	await page.getByRole('button', { name: 'New page under this one' }).click();
-	const making = page.getByRole('dialog', { name: 'New page' });
+	const making = page.getByRole('dialog', { name: 'New note' });
 	await making.getByLabel('Title').fill('Holidays');
-	await making.getByRole('button', { name: 'Create page' }).click();
+	await making.getByRole('button', { name: 'Create note' }).click();
 	await expect(tree(page).getByRole('treeitem', { name: 'Holidays', exact: true })).toBeVisible();
 
 	// Locked in turn, it keeps its parent where it is, unlocked or not.
@@ -125,7 +125,7 @@ test('a page locks from its toolbar and its menu, and nothing changes it until u
 	await locked.click();
 	await lockButton(page).click();
 	await expect(lockButton(page)).toHaveAttribute('aria-pressed', 'false');
-	await page.getByRole('button', { name: 'More for this page' }).click();
+	await page.getByRole('button', { name: 'More for this note' }).click();
 	await expect(
 		page.getByText('The page "Holidays" under this one is locked. Unlock it to delete this page.')
 	).toBeVisible();
@@ -180,7 +180,7 @@ test('another device sees a lock at once, and typing that crossed it is kept', a
 /** Selects some words of the page by searching for them, as a drag would. */
 async function select(page: Page, words: string) {
 	await page.evaluate((w) => {
-		const root = document.querySelector('.wiki .doc-body')!;
+		const root = document.querySelector('.notes .doc-body')!;
 		const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 		for (let n = walk.nextNode(); n; n = walk.nextNode()) {
 			const at = (n.textContent ?? '').indexOf(w);
@@ -204,7 +204,7 @@ test('a locked page shows its comments on their words, and a thread goes to them
 	// A long page, so the words commented on start out of view.
 	await page.getByRole('button', { name: 'Markdown' }).click();
 	const filler = Array.from({ length: 60 }, (_, i) => `Cup ${i + 1} was even.`).join('\n\n');
-	await page.getByLabel('Page as Markdown').fill(`${filler}\n\nThe washed lot tasted of jasmine.`);
+	await page.getByLabel('Note as Markdown').fill(`${filler}\n\nThe washed lot tasted of jasmine.`);
 	await page.getByRole('button', { name: 'Markdown' }).click();
 	await expect(body(page)).toContainText('tasted of jasmine');
 
@@ -225,23 +225,23 @@ test('a locked page shows its comments on their words, and a thread goes to them
 	const thread = page.getByRole('article', { name: `Comments on: ${words}` });
 	await expect(thread).toContainText('Brew it again?');
 	await expect
-		.poll(async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages/${id}`)).body.body)
+		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${id}`)).body.body)
 		.toContain(words);
 
 	await lockButton(page).click();
 	await expect(lockedLine(page)).toBeVisible();
 	// The lock on the server, as it stands from here on.
-	const server = async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages/${id}`)).body;
+	const server = async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${id}`)).body;
 	await expect.poll(async () => (await server()).locked_by).not.toBeNull();
 	const before = (await server()).updated_at;
 
 	// Drawn on the locked page, from the device's copy after a reload too.
 	await page.reload();
 	await expect(body(page)).toHaveAttribute('aria-readonly', 'true');
-	const mark = page.locator('.wiki .doc-body .comment-mark');
+	const mark = page.locator('.notes .doc-body .comment-mark');
 	await expect(mark).toHaveText(words);
 	await expect(formatting).toHaveCount(0);
-	await page.getByLabel('Page title').scrollIntoViewIfNeeded();
+	await page.getByLabel('Note title').scrollIntoViewIfNeeded();
 	await expect(mark).not.toBeInViewport();
 
 	// The thread in the panel goes to its words and marks them.
@@ -252,7 +252,7 @@ test('a locked page shows its comments on their words, and a thread goes to them
 	await expect(mark).toHaveClass(/active/);
 
 	// Clicking the words picks the thread, and still no thread can be begun.
-	await page.getByLabel('Page title').scrollIntoViewIfNeeded();
+	await page.getByLabel('Note title').scrollIntoViewIfNeeded();
 	await mark.click();
 	await expect(mark).toHaveClass(/active/);
 	await select(page, 'Cup 3 was even');

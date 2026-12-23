@@ -11,57 +11,57 @@
 	import type { MenuSource } from '../../contextMenu.svelte';
 	import type { CommandId } from '../../keys/commands';
 	import { keymap } from '../../keys/keymap.svelte';
-	import { layout, WIKI_TREE } from '../../layout.svelte';
-	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../pageLock';
-	import { pageHref, pageTitle, placeName, whereIs } from '../../pages';
-	import { mayEdit, othersSee } from '../../projectRole';
+	import { layout, NOTE_TREE } from '../../layout.svelte';
+	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../noteLock';
+	import { noteHref, noteTitle, placeName, whereIs } from '../../notes';
+	import { mayEdit, othersSee } from '../../subnotebookRole';
 	import { canOrganize } from '../../roles';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
-	import type { Page } from '../../sync/entities';
-	import { createPage, deletePage, movePage, restorePage, setPageLock } from '../../sync/pages';
+	import type { Note } from '../../sync/entities';
+	import { createNote, deleteNote, moveNote, restoreNote, setNoteLock } from '../../sync/notes';
 	import { toasts } from '../../toasts.svelte';
 	import { under } from '../../tree';
 	import { typing } from '../../ui.svelte';
 	import Button from '../Button.svelte';
 	import EmptyState from '../EmptyState.svelte';
 	import Splitter from '../Splitter.svelte';
-	import { freshPage } from './fresh.svelte';
-	import { lastPage, notePage } from './lastPage';
-	import type { Picked } from './PageChoice.svelte';
-	import { above, findPages } from './pageList';
-	import PageList from './PageList.svelte';
-	import PageTree, { unfold } from './PageTree.svelte';
-	import PageView from './PageView.svelte';
+	import { freshNote } from './fresh.svelte';
+	import { lastNote, rememberNote } from './lastNote';
+	import type { Picked } from './NoteChoice.svelte';
+	import { above, findNotes } from './noteList';
+	import NoteList from './NoteList.svelte';
+	import NoteTree, { unfold } from './NoteTree.svelte';
+	import NoteView from './NoteView.svelte';
 
 	interface Props {
 		ws: string;
-		/** The project whose pages these are, or null for this person's Unfiled. */
-		projectId: string | null;
-		/** The page asked for, or null for the one last open. */
-		pageId: string | null;
+		/** The subnotebook whose notes these are, or null for this person's Unfiled. */
+		subnotebookId: string | null;
+		/** The note asked for, or null for the one last open. */
+		noteId: string | null;
 		/** The template asked for: its ID, or "list" for all of them. */
 		template?: string | null;
 		heading?: 'h1' | 'h2' | 'h3';
 		/** Goes elsewhere here, by its address; resolves once it is shown. */
 		go: (
-			to: { page?: string | null; template?: string | null; thread?: null },
+			to: { note?: string | null; template?: string | null; thread?: null },
 			replace?: boolean
 		) => Promise<void> | void;
 	}
-	let { ws, projectId, pageId, template = null, heading = 'h2', go }: Props = $props();
+	let { ws, subnotebookId, noteId, template = null, heading = 'h2', go }: Props = $props();
 
 	const phoneQuery = new MediaQuery('max-width: 720px');
 	const phone = $derived(phoneQuery.current);
 	const replica = $derived(engine.replica(ws));
-	/** Templates are the whole library's, so its guests only use them. */
-	const organize = $derived(!session.library || canOrganize(session.library.role));
-	const editable = $derived(mayEdit(ws, projectId));
-	const unfiled = $derived(projectId === null);
-	const pages = $derived(replica?.pages(projectId) ?? []);
+	/** Templates are the whole notebook's, so its guests only use them. */
+	const organize = $derived(!session.notebook || canOrganize(session.notebook.role));
+	const editable = $derived(mayEdit(ws, subnotebookId));
+	const unfiled = $derived(subnotebookId === null);
+	const notes = $derived(replica?.notes(subnotebookId) ?? []);
 	/** In the order they are listed. */
-	const listed = $derived(unfiled ? (replica?.unfiled() ?? []) : pages);
-	const place = $derived(replica ? placeName(replica, projectId) : '');
+	const listed = $derived(unfiled ? (replica?.unfiled() ?? []) : notes);
+	const place = $derived(replica ? placeName(replica, subnotebookId) : '');
 	const emptyHint = $derived(
 		unfiled
 			? 'A quick note starts here, and stays until you move it to a subnotebook.'
@@ -69,41 +69,41 @@
 	);
 	const colors = $derived(new Map((replica?.templates() ?? []).map((t) => [t.id, t.color])));
 
-	const where = $derived(projectId ?? `unfiled/${ws}`);
-	// The page asked for; with none asked, the one last open here, else the
+	const where = $derived(subnotebookId ?? `unfiled/${ws}`);
+	// The note asked for; with none asked, the one last open here, else the
 	// first. A phone starts with the list.
-	const page = $derived.by((): Page | undefined => {
+	const note = $derived.by((): Note | undefined => {
 		if (template) return undefined;
-		if (pageId) return pages.find((p) => p.id === pageId);
+		if (noteId) return notes.find((p) => p.id === noteId);
 		if (phone) return undefined;
-		const last = untrack(() => lastPage(where));
+		const last = untrack(() => lastNote(where));
 		return (
-			pages.find((p) => p.id === last) ??
+			notes.find((p) => p.id === last) ??
 			(unfiled ? undefined : listed.find((p) => !p.parentId)) ??
 			listed[0]
 		);
 	});
 	$effect(() => {
-		if (page) notePage(where, page.id);
+		if (note) rememberNote(where, note.id);
 	});
-	// Words of this person's that lose their place on a page are kept, the page open or not.
+	// Words of this person's that lose their place on a note are kept, the note open or not.
 	$effect(() => {
-		const library = ws;
+		const notebook = ws;
 		let stop: (() => void) | undefined;
 		let gone = false;
-		void import('../../sync/lostInPages.svelte').then(({ followPages }) => {
-			if (!gone) stop = followPages(library);
+		void import('../../sync/lostInNotes.svelte').then(({ followNotes }) => {
+			if (!gone) stop = followNotes(notebook);
 		});
 		return () => {
 			gone = true;
 			stop?.();
 		};
 	});
-	/** The page asked for is not among these: deleted, moved, or never here. */
-	const missing = $derived(pageId && !page && !template ? replica?.page(pageId) : undefined);
+	/** The note asked for is not among these: deleted, moved, or never here. */
+	const missing = $derived(noteId && !note && !template ? replica?.note(noteId) : undefined);
 
 	// The list, folded away or not, remembered on this device.
-	const TREE = 'preston.wiki.tree';
+	const TREE = 'preston.note.tree';
 	let treeOpen = $state(read() !== 'closed');
 	function read(): string | null {
 		try {
@@ -112,7 +112,7 @@
 			return null;
 		}
 	}
-	const listShown = $derived(phone ? !page && !template && !pageId : treeOpen);
+	const listShown = $derived(phone ? !note && !template && !noteId : treeOpen);
 	let view = $state<{
 		flush(): Promise<void>;
 		rename(): void;
@@ -121,7 +121,7 @@
 	}>();
 	let hideButton = $state<HTMLButtonElement>();
 	async function toggleTree() {
-		if (phone) return void go({ page: null, template: null, thread: null });
+		if (phone) return void go({ note: null, template: null, thread: null });
 		treeOpen = !treeOpen;
 		try {
 			localStorage.setItem(TREE, treeOpen ? 'open' : 'closed');
@@ -134,76 +134,82 @@
 	}
 	function keys(e: KeyboardEvent) {
 		const field = typing(e) || !!(e.target as Element | null)?.closest?.('dialog[open]');
-		if (keymap.match('anywhere', e, { field, handled: e.defaultPrevented }) !== 'wiki.tree') return;
+		if (keymap.match('anywhere', e, { field, handled: e.defaultPrevented }) !== 'note.tree') return;
 		e.preventDefault();
 		void toggleTree();
 	}
 
 	let words = $state('');
-	const found = $derived(words.trim() ? findPages(listed, words) : null);
+	const found = $derived(words.trim() ? findNotes(listed, words) : null);
 	$effect(() => {
 		if (found) announce(`${found.length} ${found.length === 1 ? 'note' : 'notes'} found`, 500);
 	});
 
-	const open = (id: string) => go({ page: id, template: null, thread: null });
+	const open = (id: string) => go({ note: id, template: null, thread: null });
 	const openTemplates = (id = 'list') => go({ template: id });
 
-	// Making a page. One in Unfiled starts at once; one in a project asks what
+	// Making a note. One in Unfiled starts at once; one in a subnotebook asks what
 	// it starts from.
-	let making = $state.raw<{ under: Page | null } | null>(null);
+	let making = $state.raw<{ under: Note | null } | null>(null);
 	async function made(id: string, named: boolean, body: string) {
 		words = '';
-		freshPage.set({ id, named, body });
+		freshNote.set({ id, named, body });
 		await open(id);
 	}
-	async function newPage(over: Page | null) {
+	async function newNote(over: Note | null) {
 		if (!editable) return;
 		if (!unfiled) return void (making = { under: over });
-		await made(await createPage(ws, { projectId, parentId: over?.id ?? null }), false, '');
+		await made(await createNote(ws, { subnotebookId, parentId: over?.id ?? null }), false, '');
 	}
-	/** A page beside the one shown, or under it when that is a page of pages. */
+	/** A note beside the one shown, or under it when that is a note of notes. */
 	function newHere() {
-		if (unfiled) return void newPage(null);
-		const kids = page && pages.some((p) => p.parentId === page.id);
-		void newPage((kids ? page : pages.find((p) => p.id === page?.parentId)) ?? null);
+		if (unfiled) return void newNote(null);
+		const kids = note && notes.some((p) => p.parentId === note.id);
+		void newNote((kids ? note : notes.find((p) => p.id === note?.parentId)) ?? null);
 	}
 
-	let moving = $state.raw<Page | null>(null);
+	let moving = $state.raw<Note | null>(null);
 	/** A move out of what others see, asked about before it is done. */
-	let asking = $state.raw<{ what: Page; to: Picked } | null>(null);
-	/** Where a page can go: here first, then Unfiled and every project its reader may write in. */
+	let asking = $state.raw<{ what: Note; to: Picked } | null>(null);
+	/** Where a note can go: here first, then Unfiled and every subnotebook its reader may write in. */
 	const places = $derived.by((): (string | null)[] => {
 		if (!moving || !replica) return [];
 		const all = [
 			null,
 			...replica
-				.projects()
+				.subnotebooks()
 				.map((p) => p.id)
 				.filter((id) => mayEdit(ws, id))
 		];
-		return [projectId, ...all.filter((id) => id !== projectId)];
+		return [subnotebookId, ...all.filter((id) => id !== subnotebookId)];
 	});
 	const inside = $derived(
-		new Set(moving ? [moving, ...under(pages, moving.id)].map((p) => p.id) : [])
+		new Set(moving ? [moving, ...under(notes, moving.id)].map((p) => p.id) : [])
 	);
-	function pickPlace(what: Page, to: Picked | null) {
+	function pickPlace(what: Note, to: Picked | null) {
 		if (!to) return;
-		if (to.projectId === null && what.projectId !== null && othersSee(ws, what.projectId))
+		if (
+			to.subnotebookId === null &&
+			what.subnotebookId !== null &&
+			othersSee(ws, what.subnotebookId)
+		)
 			asking = { what, to };
 		else void moveTo(what, to);
 	}
-	async function moveTo(what: Page, to: Picked) {
+	async function moveTo(what: Note, to: Picked) {
 		const r = replica;
 		if (!r) return;
-		const parentId = to.page?.id ?? null;
-		const kids = r.pages(to.projectId).filter((p) => p.parentId === parentId && p.id !== what.id);
-		const shown = page && [page, ...above(new Map(pages.map((p) => [p.id, p])), page)];
+		const parentId = to.note?.id ?? null;
+		const kids = r
+			.notes(to.subnotebookId)
+			.filter((p) => p.parentId === parentId && p.id !== what.id);
+		const shown = note && [note, ...above(new Map(notes.map((p) => [p.id, p])), note)];
 		const leaves =
-			to.projectId !== what.projectId && !!shown?.some((p) => p.id === what.id) && page;
-		if (page && inside.has(page.id)) await view?.flush();
+			to.subnotebookId !== what.subnotebookId && !!shown?.some((p) => p.id === what.id) && note;
+		if (note && inside.has(note.id)) await view?.flush();
 		const { done, undo } = engine.track(() =>
-			movePage(ws, what.id, {
-				projectId: to.projectId,
+			moveNote(ws, what.id, {
+				subnotebookId: to.subnotebookId,
 				parentId,
 				before: kids.at(-1)?.sortKey ?? null,
 				after: null
@@ -211,27 +217,27 @@
 		);
 		await done;
 		if (parentId) unfold([parentId]);
-		// Not waited for: the list may go on to another page before it is over.
-		if (leaves) void go({ page: null, template: null, thread: null }, true);
+		// Not waited for: the list may go on to another note before it is over.
+		if (leaves) void go({ note: null, template: null, thread: null }, true);
 		toasts.show(
-			`Moved "${pageTitle(what)}" ${to.page ? `under "${pageTitle(to.page)}"` : `to ${placeName(r, to.projectId)}`}`,
+			`Moved "${noteTitle(what)}" ${to.note ? `under "${noteTitle(to.note)}"` : `to ${placeName(r, to.subnotebookId)}`}`,
 			{ onundo: () => void undo().then((ok) => (ok && leaves ? open(leaves.id) : undefined)) }
 		);
 	}
 
-	async function remove(what: Page) {
-		const why = lockReason(pages, what.id, 'delete');
+	async function remove(what: Note) {
+		const why = lockReason(notes, what.id, 'delete');
 		if (why) return void toasts.show(why);
-		const n = under(pages, what.id).length;
-		const shown = page && [page, ...above(new Map(pages.map((p) => [p.id, p])), page)];
+		const n = under(notes, what.id).length;
+		const shown = note && [note, ...above(new Map(notes.map((p) => [p.id, p])), note)];
 		const leaves = shown?.some((p) => p.id === what.id);
-		const { done, undo } = engine.track(() => deletePage(ws, what.id));
+		const { done, undo } = engine.track(() => deleteNote(ws, what.id));
 		await done;
-		if (leaves) void go({ page: what.parentId, template: null, thread: null }, true);
+		if (leaves) void go({ note: what.parentId, template: null, thread: null }, true);
 		toasts.show(
 			n
-				? `Moved "${pageTitle(what)}" and ${n} ${n === 1 ? 'note' : 'notes'} under it to the trash`
-				: `Moved "${pageTitle(what)}" to the trash`,
+				? `Moved "${noteTitle(what)}" and ${n} ${n === 1 ? 'note' : 'notes'} under it to the trash`
+				: `Moved "${noteTitle(what)}" to the trash`,
 			{ onundo: () => void undo().then((ok) => (ok && leaves ? open(what.id) : undefined)) }
 		);
 	}
@@ -241,50 +247,50 @@
 		await tick();
 		then?.();
 	};
-	async function toggleLock(p: Page) {
+	async function toggleLock(p: Note) {
 		const on = !isLocked(p);
-		if (on && p.id === page?.id) await view?.flush();
-		await setPageLock(ws, p.id, on);
-		announce(on ? `Locked ${pageTitle(p)}` : `Unlocked ${pageTitle(p)}`);
+		if (on && p.id === note?.id) await view?.flush();
+		await setNoteLock(ws, p.id, on);
+		announce(on ? `Locked ${noteTitle(p)}` : `Unlocked ${noteTitle(p)}`);
 	}
-	function askMove(p: Page) {
-		const why = lockReason(pages, p.id, 'move');
+	function askMove(p: Note) {
+		const why = lockReason(notes, p.id, 'move');
 		if (why) toasts.show(why);
 		else moving = p;
 	}
-	/** What a key pressed on a row does (keys/commands.ts, "page"). */
+	/** What a key pressed on a row does (keys/commands.ts, "note"). */
 	function command(id: CommandId, on: string) {
-		const p = pages.find((x) => x.id === on);
+		const p = notes.find((x) => x.id === on);
 		if (!p) return;
-		if (id === 'page.open') return void open(on);
+		if (id === 'note.open') return void open(on);
 		if (!editable) return;
 		switch (id) {
-			case 'page.new':
-				return void newPage(p);
-			case 'page.rename':
+			case 'note.new':
+				return void newNote(p);
+			case 'note.rename':
 				return isLocked(p) ? void toasts.show(LOCKED_MESSAGE) : void show(on, () => view?.rename());
-			case 'page.move':
+			case 'note.move':
 				return askMove(p);
-			case 'page.lock':
+			case 'note.lock':
 				return void toggleLock(p);
-			case 'page.delete':
+			case 'note.delete':
 				return void remove(p);
 		}
 	}
 
-	/** A page's right-click menu, in the list: its items are menus.ts's. */
-	function pageMenu(id: string): MenuSource {
+	/** A note's right-click menu, in the list: its items are menus.ts's. */
+	function noteMenu(id: string): MenuSource {
 		return () => {
-			const p = pages.find((x) => x.id === id);
+			const p = notes.find((x) => x.id === id);
 			if (!p) return null;
 			return import('../../menus').then((m) =>
-				m.pageMenu({
+				m.noteMenu({
 					id,
-					title: pageTitle(p),
-					href: pageHref(p),
+					title: noteTitle(p),
+					href: noteHref(p),
 					may: editable,
 					open: () => show(id),
-					newUnder: () => newPage(p),
+					newUnder: () => newNote(p),
 					rename: () => show(id, () => view?.rename()),
 					history: () => show(id, () => view?.showHistory()),
 					move: () => askMove(p),
@@ -292,9 +298,9 @@
 					locked: isLocked(p),
 					lock: () => toggleLock(p),
 					why: {
-						rename: lockReason(pages, id, 'rename'),
-						move: lockReason(pages, id, 'move'),
-						delete: lockReason(pages, id, 'delete')
+						rename: lockReason(notes, id, 'rename'),
+						move: lockReason(notes, id, 'move'),
+						delete: lockReason(notes, id, 'delete')
 					}
 				})
 			);
@@ -306,25 +312,25 @@
 
 {#snippet list()}
 	{#if unfiled}
-		<PageList
-			pages={listed}
-			current={page?.id ?? null}
+		<NoteList
+			notes={listed}
+			current={note?.id ?? null}
 			label="Unfiled notes"
 			{colors}
-			menuOf={pageMenu}
+			menuOf={noteMenu}
 			onopen={(id) => void open(id)}
 			oncommand={command}
 			touch={phone}
 		/>
-	{:else if pages.length}
-		<PageTree
+	{:else if notes.length}
+		<NoteTree
 			{ws}
-			{pages}
-			current={page?.id ?? null}
+			{notes}
+			current={note?.id ?? null}
 			label="Notes"
 			{colors}
 			fixed={!editable}
-			menuOf={pageMenu}
+			menuOf={noteMenu}
 			onopen={(id) => void open(id)}
 			oncommand={command}
 			touch={phone}
@@ -333,31 +339,31 @@
 {/snippet}
 
 <div
-	class="wiki"
+	class="notes"
 	class:folded={!listShown || phone}
 	style:grid-template-columns={listShown && !phone
-		? `${layout.wikiTreeWidth}px minmax(0, 1fr)`
+		? `${layout.noteTreeWidth}px minmax(0, 1fr)`
 		: null}
 >
 	{#if listShown}
-		<nav class="pane" id="place-pages" aria-label={`Notes in ${place}`}>
+		<nav class="pane" id="place-notes" aria-label={`Notes in ${place}`}>
 			{#if !phone}
 				<div class="edge">
 					<Splitter
 						label="Resize the list of notes"
-						controls="place-pages"
-						value={layout.wikiTreeWidth}
-						min={WIKI_TREE.min}
-						max={WIKI_TREE.max}
+						controls="place-notes"
+						value={layout.noteTreeWidth}
+						min={NOTE_TREE.min}
+						max={NOTE_TREE.max}
 						grows="right"
-						onresize={(px) => layout.setWikiTreeWidth(px)}
+						onresize={(px) => layout.setNoteTreeWidth(px)}
 					/>
 				</div>
 			{/if}
 			<div class="panehead">
 				<svelte:element this={phone ? heading : 'span'} class="name"
 					>{unfiled
-						? `${pages.length.toLocaleString('en-US')} ${pages.length === 1 ? 'note' : 'notes'}`
+						? `${notes.length.toLocaleString('en-US')} ${notes.length === 1 ? 'note' : 'notes'}`
 						: 'Notes'}</svelte:element
 				>
 				{#if editable}
@@ -381,7 +387,7 @@
 					>
 				{/if}
 			</div>
-			{#if pages.length || words}
+			{#if notes.length || words}
 				<input
 					class="find"
 					type="search"
@@ -392,24 +398,24 @@
 						if (e.key === 'Escape' && words) {
 							e.stopPropagation();
 							words = '';
-						} else if (e.key === 'Enter' && found?.[0]) void open(found[0].page.id);
+						} else if (e.key === 'Enter' && found?.[0]) void open(found[0].note.id);
 					}}
 				/>
 			{/if}
 			<div class="tree">
 				{#if found}
 					<ul class="found" aria-label="Notes found">
-						{#each found as f (f.page.id)}
+						{#each found as f (f.note.id)}
 							<li>
 								<button
 									type="button"
-									aria-current={f.page.id === page?.id ? 'page' : undefined}
-									onclick={() => void open(f.page.id)}
+									aria-current={f.note.id === note?.id ? 'page' : undefined}
+									onclick={() => void open(f.note.id)}
 								>
-									<span class="found-title">{pageTitle(f.page)}</span>
+									<span class="found-title">{noteTitle(f.note)}</span>
 									{#if f.text}<span class="found-in">{f.text}</span>
-									{:else if pages.find((p) => p.id === f.page.parentId)}<span class="found-in"
-											>in {pageTitle(pages.find((p) => p.id === f.page.parentId)!)}</span
+									{:else if notes.find((p) => p.id === f.note.parentId)}<span class="found-in"
+											>in {noteTitle(notes.find((p) => p.id === f.note.parentId)!)}</span
 										>{/if}
 								</button>
 							</li>
@@ -417,7 +423,7 @@
 							<li class="none">Nothing found.</li>
 						{/each}
 					</ul>
-				{:else if pages.length}
+				{:else if notes.length}
 					{@render list()}
 				{:else}
 					<p class="none">
@@ -425,7 +431,7 @@
 						<!-- A phone has only this list, with nothing beside it to say what goes here. -->
 						{#if phone}
 							{emptyHint}
-							{#if editable}<Button variant="primary" onclick={() => void newPage(null)}
+							{#if editable}<Button variant="primary" onclick={() => void newNote(null)}
 									>Write the first note</Button
 								>{/if}
 						{/if}
@@ -460,18 +466,18 @@
 				{/await}
 			{/if}
 		</div>
-	{:else if page}
-		<PageView
+	{:else if note}
+		<NoteView
 			bind:this={view}
 			{ws}
-			{page}
-			{pages}
+			{note}
+			{notes}
 			{heading}
 			{phone}
 			{treeOpen}
 			ontree={() => void toggleTree()}
 			onopen={open}
-			onnew={(p) => void newPage(p)}
+			onnew={(p) => void newNote(p)}
 			onmove={askMove}
 			onremove={(p) => void remove(p)}
 			ontemplate={organize ? (id) => void openTemplates(id) : undefined}
@@ -484,23 +490,23 @@
 					<Button onclick={() => void toggleTree()}>Show the list of notes</Button>
 				</p>
 			{/if}
-			{#if pageId && missing?.deletedAt}
+			{#if noteId && missing?.deletedAt}
 				<EmptyState title="This note is in the trash" hint="Restore it to open it again." />
-				{#if mayEdit(ws, missing.projectId)}
+				{#if mayEdit(ws, missing.subnotebookId)}
 					<p class="restore">
-						<Button onclick={() => void restorePage(ws, missing.id)}>Restore</Button>
+						<Button onclick={() => void restoreNote(ws, missing.id)}>Restore</Button>
 					</p>
 				{/if}
-			{:else if pageId && missing}
+			{:else if noteId && missing}
 				<EmptyState
 					title="This note is somewhere else now"
 					hint={`It is in ${whereIs(replica!, missing)}.`}
 				/>
 				<p class="restore">
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- pageHref resolves it -->
-					<a href={pageHref(missing)}>Go to it</a>
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- noteHref resolves it -->
+					<a href={noteHref(missing)}>Go to it</a>
 				</p>
-			{:else if pageId}
+			{:else if noteId}
 				{#if engine.hasCopy(ws)}
 					<EmptyState
 						title="Note not found"
@@ -511,7 +517,7 @@
 				<EmptyState title={unfiled ? 'Nothing unfiled' : 'No notes yet'} hint={emptyHint} />
 				{#if editable}
 					<p class="restore">
-						<Button variant="primary" onclick={() => void newPage(null)}
+						<Button variant="primary" onclick={() => void newNote(null)}
 							>{unfiled ? 'New note' : 'Write the first note'}</Button
 						>
 					</p>
@@ -521,12 +527,12 @@
 	{/if}
 </div>
 
-{#if making && projectId !== null}
+{#if making && subnotebookId !== null}
 	{@const m = making}
-	{#await import('./NewPage.svelte') then { default: NewPage }}
-		<NewPage
+	{#await import('./NewNote.svelte') then { default: NewNote }}
+		<NewNote
 			{ws}
-			{projectId}
+			{subnotebookId}
 			under={m.under}
 			onclose={() => (making = null)}
 			onmade={(id, named, body) => void made(id, named, body)}
@@ -536,10 +542,10 @@
 {/if}
 {#if moving}
 	{@const what = moving}
-	{#await import('./PagePicker.svelte') then { default: PagePicker }}
-		<PagePicker
+	{#await import('./NotePicker.svelte') then { default: NotePicker }}
+		<NotePicker
 			{ws}
-			title={`Move "${pageTitle(what)}"`}
+			title={`Move "${noteTitle(what)}"`}
 			label="Move it to a subnotebook, or under a note"
 			{places}
 			tops
@@ -551,10 +557,10 @@
 {/if}
 {#if asking}
 	{@const { what, to } = asking}
-	{@const n = under(pages, what.id).length}
+	{@const n = under(notes, what.id).length}
 	{#await import('../files/ConfirmDialog.svelte') then { default: ConfirmDialog }}
 		<ConfirmDialog
-			title={`Move "${pageTitle(what)}" to your Unfiled?`}
+			title={`Move "${noteTitle(what)}" to your Unfiled?`}
 			action="Move it"
 			onclose={() => (asking = null)}
 			onconfirm={() => {
@@ -573,14 +579,14 @@
 {/if}
 
 <style>
-	.wiki {
+	.notes {
 		display: grid;
 		grid-template-columns: 240px minmax(0, 1fr);
 		width: 100%;
 		height: 100%;
 		min-height: 0;
 	}
-	.wiki.folded {
+	.notes.folded {
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.pane {

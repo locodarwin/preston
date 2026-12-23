@@ -15,7 +15,7 @@ var backupName = regexp.MustCompile(`preston-\d{8}T\d{6}Z-(\w+)-s\d+(-\d+)?\.db`
 
 // The backup and restore commands, as someone runs them, on a data folder
 // with notes in it: everything comes back as it was for each person, the
-// private project private; the database as it was before is there to go back to;
+// private subnotebook private; the database as it was before is there to go back to;
 // and a backup with the attachments and secret.key is a whole Preston on
 // another computer.
 func TestBackupAndRestoreOfNotes(t *testing.T) {
@@ -29,7 +29,7 @@ func TestBackupAndRestoreOfNotes(t *testing.T) {
 			}
 			return out
 		}
-		at := "/libraries/" + h.library
+		at := "/notebooks/" + h.notebook
 		was := h.all()
 		if ana := strings.Join(was["Ana"], "\n"); len(was["Ana"]) < 25 || !strings.Contains(ana, "says 200 High at noon in The Lighthouse") || strings.Contains(ana, "Quillfish") {
 			t.Fatalf("Ana has %s", ana)
@@ -53,14 +53,14 @@ func TestBackupAndRestoreOfNotes(t *testing.T) {
 		}
 
 		// Then the notes change: words, a row deleted, a file deleted for
-		// good, and the private project opened to everyone.
-		h.ask("Ana", "PATCH", at+"/pages/"+h.open["day"], map[string]any{"title": "Another"}, 200)
-		h.ask("Ana", "PATCH", at+"/pages/"+h.open["page"], map[string]any{"body": "Someone else."}, 200)
+		// good, and the private subnotebook opened to everyone.
+		h.ask("Ana", "PATCH", at+"/notes/"+h.open["day"], map[string]any{"title": "Another"}, 200)
+		h.ask("Ana", "PATCH", at+"/notes/"+h.open["note"], map[string]any{"body": "Someone else."}, 200)
 		h.ask("Ana", "DELETE", at+"/files/"+h.open["file"], nil, 204)
-		h.ask("Ben", "PUT", at+"/projects/"+h.private["project"]+"/private", map[string]any{"private": false}, 204)
+		h.ask("Ben", "PUT", at+"/subnotebooks/"+h.private["subnotebook"]+"/private", map[string]any{"private": false}, 204)
 		later := h.all()
 		if !strings.Contains(strings.Join(later["Ana"], "\n"), "Quillfish") {
-			t.Fatal("the opened project is not Ana's to see")
+			t.Fatal("the opened subnotebook is not Ana's to see")
 		}
 
 		if out, err := h.command("restore", made); err == nil || !strings.Contains(err.Error(), "stop the server first") {

@@ -11,15 +11,15 @@ import (
 	"unicode/utf8"
 
 	"github.com/locodarwin/preston/server/internal/accounts"
-	"github.com/locodarwin/preston/server/internal/pagetemplates"
+	"github.com/locodarwin/preston/server/internal/notetemplates"
 )
 
 // The shapes of the kJSON fields. A value the app cannot read would break
-// the page for everyone who opens it, so a write is refused unless each
+// the note for everyone who opens it, so a write is refused unless each
 // part the app reads has its JSON type. Keys the app does not know are
 // left alone, for a newer app. Values arrive decoded with UseNumber.
 
-// themeShape: a library theme's body is a theme document that passes
+// themeShape: a notebook theme's body is a theme document that passes
 // every check a person's own theme does (accounts.ValidateTheme), so the
 // app reads both the same way.
 func themeShape(v any) error {
@@ -143,7 +143,7 @@ func drawingStyleShape(v any) error {
 	return nil
 }
 
-// maxAliases bounds a page's other names, and maxAlias the characters of one.
+// maxAliases bounds a note's other names, and maxAlias the characters of one.
 const (
 	maxAliases = 50
 	maxAlias   = 200
@@ -200,9 +200,9 @@ const (
 )
 
 var templateFieldsSchema = []string{"type: array", "maxItems: 100", "items:", "  type: object", "  required: [id, name, kind]", "  properties:",
-	"    id: { type: string, maxLength: 64, description: \"The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another.\" }",
+	"    id: { type: string, maxLength: 64, description: \"The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another.\" }",
 	"    name: { type: string, minLength: 1, maxLength: 200 }",
-	"    kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: \"What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.\" }",
+	"    kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: \"What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.\" }",
 	"    choices: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 200 }, description: \"What a choice offers, in order.\" }"}
 
 // templateFieldsShape: a list of {id, name, kind, choices}, each with an ID
@@ -244,7 +244,7 @@ func templateFieldsShape(v any) error {
 		if !ok || len(options) > maxChoices {
 			return fmt.Errorf("the choices of field %d must be a list of %d at most", i+1, maxChoices)
 		}
-		if kind != pagetemplates.Choice && len(options) > 0 {
+		if kind != notetemplates.Choice && len(options) > 0 {
 			return fmt.Errorf("field %d is not a choice, so it has no choices", i+1)
 		}
 		for _, o := range options {
@@ -257,9 +257,9 @@ func templateFieldsShape(v any) error {
 }
 
 // templateFields reads a template's fields as stored.
-func templateFields(stored any) []pagetemplates.Field {
+func templateFields(stored any) []notetemplates.Field {
 	text, _ := stored.(jsonText)
-	var out []pagetemplates.Field
+	var out []notetemplates.Field
 	_ = json.Unmarshal([]byte(text), &out)
 	return out
 }

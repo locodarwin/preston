@@ -50,7 +50,7 @@ function typing(title: string, leaving = false) {
 	return openText({
 		leaving,
 		save: () => {
-			if (waiting) void engine.mutate(ws, 'page', 'p1', { title });
+			if (waiting) void engine.mutate(ws, 'note', 'p1', { title });
 			waiting = false;
 		}
 	});
@@ -121,10 +121,10 @@ it('a session that ends keeps the last words for the next sign-in', async () => 
 	expect(heldFor('ada').map((e) => e.op.fields.title)).toEqual(['The harbor']);
 });
 
-it('a library this person is taken out of leaves the last words in Recovered text', async () => {
+it('a notebook this person is taken out of leaves the last words in Recovered text', async () => {
 	offline = true;
 	close = typing('The harbor');
-	await engine.setLibraries([]);
+	await engine.setNotebooks([]);
 	const kept = await recoveredFor('ada');
 	expect(kept.map(textOf)).toEqual(['The harbor']);
 });

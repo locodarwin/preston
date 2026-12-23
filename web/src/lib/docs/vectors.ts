@@ -212,11 +212,11 @@ const HAND: [string, string][] = [
 	['a fold whose end runs into text', '<details>\n<summary>T</summary>\n\nx\n\n</details>\nafter'],
 	[
 		'drawing',
-		'<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)'
+		'<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)'
 	],
 	[
 		'drawing at half the width',
-		'<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 50 -->\n![Request flow](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\nAfter it.'
+		'<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 50 -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\nAfter it.'
 	],
 	[
 		'drawing with no picture yet',
@@ -224,15 +224,15 @@ const HAND: [string, string][] = [
 	],
 	[
 		'drawing with escapes in its name',
-		'<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![A \\*starred\\* flow](/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)'
+		'<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![A \\*starred\\* flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)'
 	],
 	[
 		'a drawing of another size stays text',
 		'<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 60 -->'
 	],
-	['page style', '<!-- preston:page font=source-serif size=large -->\n\n# Title'],
-	['page style with only a size', '<!-- preston:page size=small -->\n\nText'],
-	['a page style with an unknown font stays text', '<!-- preston:page font=comic -->'],
+	['note style', '<!-- preston:note font=source-serif size=large -->\n\n# Title'],
+	['note style with only a size', '<!-- preston:note size=small -->\n\nText'],
+	['a note style with an unknown font stays text', '<!-- preston:note font=comic -->'],
 	['image size and side', '![Beds](/files/b.png)<!-- preston:image 50 right -->'],
 	[
 		'image caption',
@@ -552,8 +552,8 @@ const EDITOR: [string, JSONContent[]][] = [
 		]
 	],
 	[
-		'a page style',
-		[{ type: 'pageStyle', attrs: { font: 'nunito', size: 'large' } }, p(t('under it'))]
+		'a note style',
+		[{ type: 'noteStyle', attrs: { font: 'nunito', size: 'large' } }, p(t('under it'))]
 	],
 	[
 		'drawings',
@@ -563,7 +563,7 @@ const EDITOR: [string, JSONContent[]][] = [
 				attrs: {
 					id: '7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa',
 					name: 'Request flow',
-					src: '/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file',
+					src: '/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file',
 					size: null
 				}
 			},
@@ -572,7 +572,7 @@ const EDITOR: [string, JSONContent[]][] = [
 				attrs: {
 					id: '7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa',
 					name: 'a *star* [x]',
-					src: '/api/v1/libraries/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file',
+					src: '/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file',
 					size: 75
 				}
 			},

@@ -114,7 +114,7 @@ func render(from string, m Message) []byte {
 }
 
 // crlf ends every line with CRLF, whatever ended it: a bare CR in text
-// people wrote (a page's title, a comment) reaching SMTP as it is would
+// people wrote (a note's title, a comment) reaching SMTP as it is would
 // let a lenient server read "\r.\r\n" as the message's end, and what
 // follows as another message from Preston.
 func crlf(s string) string {

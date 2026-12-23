@@ -1,12 +1,12 @@
 <script lang="ts">
 	// A comment as it shows: its Markdown drawn by the notes' own nodes
 	// (docs/comments.ts), so no HTML of its own reaches the page. Mentions
-	// show the person's name now; a reference to a page shows its
+	// show the person's name now; a reference to a note shows its
 	// title now, or only "a note" to someone who cannot open it;
 	// an address of this Preston opens in the app, any other in a new tab.
 	// Checklist boxes tick for whoever may change the comment (ontick), and
 	// are only shown to everyone else. An image shows only when it is one of
-	// the page's own files (images); any other stays the words
+	// the note's own files (images); any other stays the words
 	// written. Drawn once the editor's parts load.
 	import { goto } from '$app/navigation';
 	import '../../styles/doctext.css';
@@ -18,13 +18,13 @@
 		body: string;
 		/** A mentioned person's name now; the name stored with the mention otherwise. */
 		nameOf?: (userId: string) => string | undefined;
-		/** A page's title now, if this person can open it. */
+		/** A note's title now, if this person can open it. */
 		titleOf?: (target: LinkTarget) => string | undefined;
-		/** A page's heading now, by the slug a link to it ends with. */
-		sectionOf?: (pageId: string, slug: string) => string | undefined;
+		/** A note's heading now, by the slug a link to it ends with. */
+		sectionOf?: (noteId: string, slug: string) => string | undefined;
 		/** Ticks a checklist box, writing the comment anew; none for someone who may not. */
 		ontick?: (body: string) => void;
-		/** Whether an image shows: one of the page's own files. Others stay words. */
+		/** Whether an image shows: one of the note's own files. Others stay words. */
 		images?: (src: string) => boolean;
 	}
 

@@ -7,8 +7,8 @@
 // reads comments: a line break is a line break, and nothing in them is HTML. Indented
 // code and underlined headings, which plain text makes by accident, are read as text.
 //
-// A reference to a page is stored without its title, as
-// [page](<page's address>): the title shows only to those who can open it, and
+// A reference to a note is stored without its title, as
+// [note](<note's address>): the title shows only to those who can open it, and
 // always as it is now. Comments from before keep the titles they were sent with.
 import {
 	getSchema,
@@ -117,7 +117,7 @@ export const Mention = Node.create({
 });
 
 /**
- * An image in a comment: one of its page's own files, at a size if
+ * An image in a comment: one of its note's own files, at a size if
  * given one (the notes' marker after it, its width alone: no side or caption).
  * Any other image shows as the words written.
  */
@@ -143,7 +143,7 @@ const CommentImage = Image.extend({
 /**
  * What a comment may hold: text with bold, italic, strikethrough, code and links;
  * headings, lists, checklists, quotes, code blocks and dividers; mentions; and
- * images of its page's files. The notes' own nodes, so a comment looks
+ * images of its note's files. The notes' own nodes, so a comment looks
  * like notes do.
  */
 export function commentExtensions(views: { image?: NodeViewRenderer } = {}): AnyExtension[] {
@@ -312,7 +312,7 @@ export function serializeComment(doc: JSONContent): string {
 
 /**
  * The document with each image it may not show as the words written: a comment
- * shows only the images of its own page's files (shows), never one
+ * shows only the images of its own note's files (shows), never one
  * from another site, which would tell that site who reads it.
  */
 export function imagesShown(doc: JSONContent, shows: (src: string) => boolean): JSONContent {
@@ -341,7 +341,7 @@ export function imagesShown(doc: JSONContent, shows: (src: string) => boolean): 
 
 /**
  * A comment drawn as the notes are, by the same nodes: no HTML of its own
- * reaches the page. Its images show where shows says they may.
+ * reaches the note. Its images show where shows says they may.
  */
 export function renderComment(
 	body: string,
@@ -371,7 +371,7 @@ export function sameComment(a: JSONContent, b: JSONContent): boolean {
 
 // References.
 
-/** What a link refers to: a page of this Preston, by its path, as references are stored. */
+/** What a link refers to: a note of this Preston, by its path, as references are stored. */
 export function referenceOf(href: string): LinkTarget | null {
 	if (!href.startsWith('/') || href.startsWith('//') || /[\\\s]/.test(href)) return null;
 	return linkTarget(href);
@@ -387,7 +387,7 @@ const linkedTo = (n: JSONContent): Linked | null => {
 
 /**
  * The document with each reference's words given anew: the words linked to one
- * page, side by side, become one run of words, linked.
+ * note, side by side, become one run of words, linked.
  */
 export function labelReferences(
 	doc: JSONContent,
@@ -420,7 +420,7 @@ export const storeReferences = (doc: JSONContent) => labelReferences(doc, () => 
 
 /**
  * A reference's words for someone: the title now, with the heading it goes to,
- * or null for what they cannot open. The heading is the page's own now, or
+ * or null for what they cannot open. The heading is the note's own now, or
  * for a comment from before, the one it was sent with.
  */
 export function referenceWords(
@@ -428,7 +428,7 @@ export function referenceWords(
 	href: string,
 	stored: string,
 	titleOf: (t: LinkTarget) => string | undefined,
-	sectionOf?: (pageId: string, slug: string) => string | undefined
+	sectionOf?: (noteId: string, slug: string) => string | undefined
 ): string | null {
 	const title = titleOf(target);
 	if (title === undefined) return null;

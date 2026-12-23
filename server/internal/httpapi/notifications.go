@@ -71,7 +71,7 @@ func (h *handlers) ListNotifications(w http.ResponseWriter, r *http.Request, par
 	}
 	for i, n := range page.Items {
 		item := api.Notification{
-			Id: n.ID, LibraryId: n.LibraryID, Kind: api.NotificationKind(n.Kind),
+			Id: n.ID, NotebookId: n.NotebookID, Kind: api.NotificationKind(n.Kind),
 			Title: n.Title, Body: n.Body, CreatedAt: n.CreatedAt, Url: n.URL,
 		}
 		if n.ActorID.Valid {

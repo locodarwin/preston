@@ -1,6 +1,6 @@
 <script lang="ts">
-	// A template: its name and color, its fields, and the text its pages start
-	// with. Changing it changes no page. A new field is offered to the pages
+	// A template: its name and color, its fields, and the text its notes start
+	// with. Changing it changes no note. A new field is offered to the notes
 	// that use the template already.
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
@@ -8,8 +8,8 @@
 	import { tick, untrack } from 'svelte';
 	import { announce } from '../../announce.svelte';
 	import { engine } from '../../sync/engine.svelte';
-	import type { FieldKind, PageTemplate, TemplateField } from '../../sync/entities';
-	import { addFieldToPages, pagesByTemplate, updateTemplate } from '../../sync/pages';
+	import type { FieldKind, NoteTemplate, TemplateField } from '../../sync/entities';
+	import { addFieldToNotes, notesByTemplate, updateTemplate } from '../../sync/notes';
 	import { PALETTE } from '../../theme/palette';
 	import { toasts } from '../../toasts.svelte';
 	import { uuid } from '../../uuid';
@@ -19,14 +19,14 @@
 
 	interface Props {
 		ws: string;
-		template: PageTemplate;
+		template: NoteTemplate;
 		heading: 'h1' | 'h2' | 'h3';
 		onclose: () => void;
 	}
 	let { ws, template, heading, onclose }: Props = $props();
 	const uid = $props.id();
 	const replica = $derived(engine.replica(ws));
-	const pages = $derived(pagesByTemplate(replica?.allPages() ?? []).get(template.id) ?? []);
+	const notes = $derived(notesByTemplate(replica?.allNotes() ?? []).get(template.id) ?? []);
 
 	const name = new Draft((text) => {
 		if (text.trim()) void updateTemplate(ws, template.id, { name: text.trim() });
@@ -69,7 +69,7 @@
 	}
 
 	let adding = $state(false);
-	/** A field just added, which the pages there are could have too. */
+	/** A field just added, which the notes there are could have too. */
 	let offered = $state.raw<TemplateField | null>(null);
 	let offer = $state<HTMLElement>();
 	async function add({ name, kind }: { name: string; kind: FieldKind }) {
@@ -81,7 +81,7 @@
 		};
 		await save([...template.fields, field]);
 		announce(`Added ${name}`);
-		if (!pages.length) return;
+		if (!notes.length) return;
 		offered = field;
 		await tick();
 		offer?.scrollIntoView({ block: 'nearest' });
@@ -91,14 +91,14 @@
 		if (!field) return;
 		offered = null;
 		const { done, undo } = engine.track(() =>
-			addFieldToPages(
+			addFieldToNotes(
 				ws,
 				field,
-				pages.map((p) => p.id)
+				notes.map((p) => p.id)
 			)
 		);
 		await done;
-		toasts.show(`Added ${field.name} to ${pages.length} ${pages.length === 1 ? 'note' : 'notes'}`, {
+		toasts.show(`Added ${field.name} to ${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`, {
 			onundo: () => void undo()
 		});
 	}
@@ -199,12 +199,12 @@
 		{#if offered}
 			<div class="offer" role="status" bind:this={offer}>
 				<span
-					>Add an empty {offered.name} to the {pages.length === 1
+					>Add an empty {offered.name} to the {notes.length === 1
 						? 'note that uses'
-						: `${pages.length} notes that use`} this template? Nothing they say changes.</span
+						: `${notes.length} notes that use`} this template? Nothing they say changes.</span
 				>
 				<Button size="sm" variant="primary" onclick={() => void toAll()}
-					>{pages.length === 1 ? 'Add to it' : 'Add to all'}</Button
+					>{notes.length === 1 ? 'Add to it' : 'Add to all'}</Button
 				>
 				<Button size="sm" onclick={() => (offered = null)}>Not now</Button>
 			</div>

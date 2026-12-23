@@ -1,4 +1,4 @@
-// A picture shown over the page, inside Preston: an image attached to a page, or a
+// A picture shown over the page, inside Preston: an image attached to a note, or a
 // link to one of this Preston's pictures that the desktop app would otherwise
 // open in its one window, where nothing leads back. Loaded when a picture is
 // opened, never with a page: the viewer mounts itself on the document.

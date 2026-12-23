@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends { id: string; name: string }">
-	// A list in the sidebar under a heading that folds it: the projects.
+	// A list in the sidebar under a heading that folds it: the subnotebooks.
 	// Alt+Up and Alt+Down move the focused one.
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';

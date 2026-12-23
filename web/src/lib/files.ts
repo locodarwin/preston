@@ -183,7 +183,7 @@ export function nameProblem(name: string): string {
 
 /** Where a folder is, as Files shows it: the places from the top, the folder last. */
 export interface Place {
-	/** A folder's ID, or 'top' for the top of the scope, or 'projects'. */
+	/** A folder's ID, or 'top' for the top of the scope, or 'subnotebooks'. */
 	id: string;
 	name: string;
 }
@@ -224,19 +224,19 @@ export function foldersUnder<F extends { id: string }>(
 	return out;
 }
 
-/** A folder or file being moved, and where to: a project's files (or null) and a folder there. */
+/** A folder or file being moved, and where to: a subnotebook's files (or null) and a folder there. */
 export interface MoveItem {
 	kind: 'folder' | 'file';
 	id: string;
 }
 export interface MoveTarget {
-	projectId: string | null;
+	subnotebookId: string | null;
 	folderId: string | null;
 }
 
 /**
  * Why folders and files can't go to a place, or '' when they can. In a
- * project's Files tab (scope) they stay in that project; guests never
+ * subnotebook's Files tab (scope) they stay in that subnotebook; guests never
  * reach Notebook Files; and a folder can't go inside itself.
  */
 export function moveProblem<F extends { id: string; parentId: string | null }>(
@@ -245,9 +245,9 @@ export function moveProblem<F extends { id: string; parentId: string | null }>(
 	where: { scope: string | null; guest: boolean },
 	folderOf: (id: string) => F | undefined
 ): string {
-	if (where.scope && to.projectId !== where.scope)
+	if (where.scope && to.subnotebookId !== where.scope)
 		return 'On a subnotebook’s Files tab, things move within the subnotebook. Use Notebook Files to move them elsewhere.';
-	if (where.guest && !to.projectId) return 'Notebook Files are for the notebook’s members.';
+	if (where.guest && !to.subnotebookId) return 'Notebook Files are for the notebook’s members.';
 	if (to.folderId) {
 		const above = new Set(pathTo(to.folderId, folderOf).map((f) => f.id));
 		if (items.some((i) => i.kind === 'folder' && above.has(i.id)))
@@ -268,7 +268,7 @@ export function matches(name: string, words: string): boolean {
 
 /** Where a file's version is served: its bytes never change under this address. */
 export const versionUrl = (ws: string, versionId: string) =>
-	`/api/v1/libraries/${ws}/file-versions/${versionId}/file`;
+	`/api/v1/notebooks/${ws}/file-versions/${versionId}/file`;
 
 /** The same, as a download whatever its kind. */
 export const downloadUrl = (ws: string, versionId: string) =>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Two versions of a page as one: what is only in the earlier struck through,
+	// Two versions of a note as one: what is only in the earlier struck through,
 	// what is only in the later underlined, each in its place. With onrestore,
 	// a paragraph that changed can be put back by itself.
 	import '../../styles/doctext.css';
@@ -22,7 +22,7 @@
 	let root = $state<HTMLElement>();
 	const changed = $derived(comparison.rows.filter((r) => r.kind !== 'same').length);
 
-	/** Rows that say the same keep their place on the page while others change. */
+	/** Rows that say the same keep their place on the note while others change. */
 	const keyed = $derived.by(() => {
 		const seen: Record<string, number> = {};
 		return comparison.rows.map((row) => {

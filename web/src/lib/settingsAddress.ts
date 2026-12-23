@@ -1,12 +1,12 @@
-// The address of each library page in Settings, apart from the rail
+// The address of each notebook page in Settings, apart from the rail
 // (settingsNav.ts), so links to them from anywhere in the app stay small.
 import { resolve } from '$app/paths';
 
-/** A library's pages in Settings, by the last part of their address. */
-export type LibraryPage = 'general' | 'people' | 'themes';
+/** A notebook's pages in Settings, by the last part of their address. */
+export type NotebookPage = 'general' | 'people' | 'themes';
 
-/** The address of a library's page in Settings. */
-export function librarySettings(ws: string, p: LibraryPage): string {
+/** The address of a notebook's page in Settings. */
+export function notebookSettings(ws: string, p: NotebookPage): string {
 	switch (p) {
 		case 'general':
 			return resolve('/(app)/settings/w/[ws]/general', { ws });

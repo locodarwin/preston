@@ -59,7 +59,7 @@ func TestCountPartsReadsTheEditorsUpdates(t *testing.T) {
 		t.Fatalf("only %d updates in the vectors", read)
 	}
 	// And the server's own: a long document written whole, and compacted.
-	long := strings.Repeat("A paragraph with **bold** and a [link](/?page=00000000-0000-4000-8000-000000000001).\n\n", 2000)
+	long := strings.Repeat("A paragraph with **bold** and a [link](/?note=00000000-0000-4000-8000-000000000001).\n\n", 2000)
 	u, err := Replace(nil, Parse(long), 7)
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +177,7 @@ func TestCountPartsStopsWhenTheBytesRunOut(t *testing.T) {
 
 // Every update cut short ends the check, whatever byte it is cut at.
 func TestCheckEndsOnEveryCutOfAnUpdate(t *testing.T) {
-	md := "# A heading\n\nA paragraph with **bold**, *italic*, `code` and a [link](/?page=00000000-0000-4000-8000-000000000001).\n\n- [ ] to do\n- [x] done\n\n> quoted\n"
+	md := "# A heading\n\nA paragraph with **bold**, *italic*, `code` and a [link](/?note=00000000-0000-4000-8000-000000000001).\n\n- [ ] to do\n- [x] done\n\n> quoted\n"
 	u, err := Replace(nil, Parse(md), 7)
 	if err != nil {
 		t.Fatal(err)

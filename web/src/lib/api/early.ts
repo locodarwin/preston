@@ -1,13 +1,13 @@
 // Answers the page asked for before the app's scripts arrived: on the
 // app's own pages (not the sign-in ones) the head script in app.html
-// starts GET /auth/state and GET /libraries as the page loads, so they
+// starts GET /auth/state and GET /notebooks as the page loads, so they
 // cross the network while the scripts do rather than after them (the
 // first-load budget). Each is taken once, by the
 // first load that wants it, and all are dropped once anyone signs in or
 // the answer says nobody is.
 import type { paths } from './schema';
 
-type Early = '/auth/state' | '/libraries';
+type Early = '/auth/state' | '/notebooks';
 type Answer<P extends Early> = paths[P]['get']['responses'][200]['content']['application/json'];
 
 declare global {

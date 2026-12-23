@@ -30,12 +30,12 @@ type Compacted struct {
 }
 
 // Compact deletes the changes logged before now less LogKeep, and the op
-// IDs older than opsKeep. Each library's log floor is raised in the same transaction as
+// IDs older than opsKeep. Each notebook's log floor is raised in the same transaction as
 // its delete, so a pull never skips a change without being told to
 // bootstrap.
 func (s *Service) Compact(ctx context.Context, now time.Time) (Compacted, error) {
 	var out Compacted
-	ids, err := s.st.ListAllLibraryIDs(ctx)
+	ids, err := s.st.ListAllNotebookIDs(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -44,14 +44,14 @@ func (s *Service) Compact(ctx context.Context, now time.Time) (Compacted, error)
 		var n int64
 		err := s.st.InTx(ctx, func(q store.Queries) error {
 			n = 0
-			floor, err := q.CompactionFloor(ctx, sqlitedb.CompactionFloorParams{LibraryID: ws, Before: before})
+			floor, err := q.CompactionFloor(ctx, sqlitedb.CompactionFloorParams{NotebookID: ws, Before: before})
 			if err != nil || floor == 0 {
 				return err
 			}
 			if err := q.RaiseLogFloor(ctx, sqlitedb.RaiseLogFloorParams{ID: ws, Floor: floor}); err != nil {
 				return err
 			}
-			n, err = q.DeleteChangesThrough(ctx, sqlitedb.DeleteChangesThroughParams{LibraryID: ws, Seq: floor})
+			n, err = q.DeleteChangesThrough(ctx, sqlitedb.DeleteChangesThroughParams{NotebookID: ws, Seq: floor})
 			return err
 		})
 		if err != nil {

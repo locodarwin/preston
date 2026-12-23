@@ -1,8 +1,8 @@
 <script lang="ts">
-	// Insert an image's second source: the images in Files, the library's and,
-	// for a page in a project, that project's, with their folders and a
+	// Insert an image's second source: the images in Files, the notebook's and,
+	// for a note in a subnotebook, that subnotebook's, with their folders and a
 	// search. It shows only what this person can see, as Files does. Picking one
-	// hands it on; ImagePicker copies its version into the page's own
+	// hands it on; ImagePicker copies its version into the note's own
 	// files. Loaded only when this source is opened.
 	import Folder from '@lucide/svelte/icons/folder';
 	import { matches, versionUrl } from '../../files';
@@ -14,21 +14,24 @@
 
 	interface Props {
 		ws: string;
-		/** The project of the page, whose Files come first; null for none. */
-		projectId: string | null;
+		/** The subnotebook of the note, whose Files come first; null for none. */
+		subnotebookId: string | null;
 		busy?: boolean;
 		onpick: (file: StoredFile) => void;
 	}
 
-	let { ws, projectId, busy = false, onpick }: Props = $props();
+	let { ws, subnotebookId, busy = false, onpick }: Props = $props();
 	const replica = $derived(engine.replica(ws));
-	/** Notebook Files are the members'; a guest has only the project's. */
+	/** Notebook Files are the members'; a guest has only the subnotebook's. */
 	const roots = $derived.by(() => {
-		const out: { projectId: string | null; name: string }[] = [];
-		if (projectId)
-			out.push({ projectId, name: replica?.project(projectId)?.name ?? 'This subnotebook' });
-		if (session.library && canOrganize(session.library.role))
-			out.push({ projectId: null, name: 'Notebook Files' });
+		const out: { subnotebookId: string | null; name: string }[] = [];
+		if (subnotebookId)
+			out.push({
+				subnotebookId,
+				name: replica?.subnotebook(subnotebookId)?.name ?? 'This subnotebook'
+			});
+		if (session.notebook && canOrganize(session.notebook.role))
+			out.push({ subnotebookId: null, name: 'Notebook Files' });
 		return out;
 	});
 	let root = $state(0);
@@ -49,16 +52,16 @@
 		return out;
 	});
 	const folders = $derived(
-		here && !words.trim() ? (replica?.folders(here.projectId, folderId) ?? []) : []
+		here && !words.trim() ? (replica?.folders(here.subnotebookId, folderId) ?? []) : []
 	);
 	const images = $derived.by(() => {
 		const r = replica;
 		if (!r || !here) return [];
-		if (!words.trim()) return r.files(here.projectId, folderId).filter(isImage);
-		const places = new Set(roots.map((p) => p.projectId));
+		if (!words.trim()) return r.files(here.subnotebookId, folderId).filter(isImage);
+		const places = new Set(roots.map((p) => p.subnotebookId));
 		return r
 			.allFiles()
-			.filter((f) => places.has(f.projectId) && isImage(f) && matches(f.name, words))
+			.filter((f) => places.has(f.subnotebookId) && isImage(f) && matches(f.name, words))
 			.sort((a, b) => a.name.localeCompare(b.name))
 			.slice(0, 60);
 	});
@@ -79,7 +82,7 @@
 		</label>
 		{#if !words.trim()}
 			<nav class="crumbs" aria-label="Where in Files">
-				{#each roots as r, i (r.projectId ?? 'library')}
+				{#each roots as r, i (r.subnotebookId ?? 'notebook')}
 					<button
 						type="button"
 						class:here={i === root && !folderId}

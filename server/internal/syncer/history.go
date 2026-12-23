@@ -19,16 +19,16 @@ import (
 // TrashDays is how long what was deleted can be restored.
 const TrashDays = 30
 
-// Someone is what a guest sees for someone they share no project with.
+// Someone is what a guest sees for someone they share no subnotebook with.
 const Someone = "Someone"
 
 // hiddenFrom is who a viewer may not name: for a guest, those that
 // accounts.People leaves out; nobody for anyone else.
-func (s *Service) hiddenFrom(ctx context.Context, v *viewer, libraryID string) (map[string]bool, error) {
+func (s *Service) hiddenFrom(ctx context.Context, v *viewer, notebookID string) (map[string]bool, error) {
 	if !v.guest() {
 		return nil, nil
 	}
-	met, err := access.Meet(ctx, s.st, libraryID, v.userID)
+	met, err := access.Meet(ctx, s.st, notebookID, v.userID)
 	if err != nil {
 		return nil, err
 	}
@@ -49,8 +49,8 @@ func nameFor(hidden map[string]bool, actorID, name string) string {
 	return name
 }
 
-// Event is one entry in a project's own history: that it went to someone else,
-// was made private or opened, or came from another library.
+// Event is one entry in a subnotebook's own history: that it went to someone else,
+// was made private or opened, or came from another notebook.
 type Event struct {
 	ID        string         `json:"id"`
 	ActorID   string         `json:"actorId"`
@@ -60,31 +60,31 @@ type Event struct {
 	At        time.Time      `json:"at"`
 }
 
-// ProjectEvents is a project's own history, newest first, for someone who may
+// SubnotebookEvents is a subnotebook's own history, newest first, for someone who may
 // read it.
-func (s *Service) ProjectEvents(ctx context.Context, userID, libraryID, projectID string) ([]Event, error) {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+func (s *Service) SubnotebookEvents(ctx context.Context, userID, notebookID, subnotebookID string) ([]Event, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
 	d := s.st.DB()
-	e := entities["project"]
-	r, err := loadRow(ctx, d, d.Dialect, e, projectID)
+	e := entities["subnotebook"]
+	r, err := loadRow(ctx, d, d.Dialect, e, subnotebookID)
 	if err != nil {
 		return nil, err
 	}
 	in := ownScope(e, r)
-	if !r.exists || r.libraryID != libraryID || !v.sees(in) {
+	if !r.exists || r.notebookID != notebookID || !v.sees(in) {
 		return nil, noSuch(e)
 	}
 	if err := v.mayReadHistory(in); err != nil {
 		return nil, err
 	}
-	rows, err := s.st.ListActivity(ctx, sqlitedb.ListActivityParams{LibraryID: libraryID, ProjectID: projectID, MaxRows: 200})
+	rows, err := s.st.ListActivity(ctx, sqlitedb.ListActivityParams{NotebookID: notebookID, SubnotebookID: subnotebookID, MaxRows: 200})
 	if err != nil {
 		return nil, err
 	}
-	hidden, err := s.hiddenFrom(ctx, v, libraryID)
+	hidden, err := s.hiddenFrom(ctx, v, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -105,15 +105,15 @@ func (s *Service) ProjectEvents(ctx context.Context, userID, libraryID, projectI
 }
 
 // inTrash are the entities whose deleted rows the trash lists, for people to
-// bring back. A page of someone's Unfiled is only in theirs.
-var inTrash = []string{"project", "page_template", "page", "folder", "file"}
+// bring back. A note of someone's Unfiled is only in theirs.
+var inTrash = []string{"subnotebook", "note_template", "note", "folder", "file"}
 
 // Trash returns the deleted rows of those entities that the user may see and
 // Purge has not yet removed, the one the server took last first, each with the time the server took it
 // (TrashedAt). Restoring one is an ordinary op setting deleted_at back to
 // null.
-func (s *Service) Trash(ctx context.Context, userID, libraryID string) ([]Row, error) {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+func (s *Service) Trash(ctx context.Context, userID, notebookID string) ([]Row, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (s *Service) Trash(ctx context.Context, userID, libraryID string) ([]Row, e
 	out := []Row{}
 	for _, name := range inTrash {
 		e := entities[name]
-		rows, err := listDeleted(ctx, d, d.Dialect, e, libraryID, since)
+		rows, err := listDeleted(ctx, d, d.Dialect, e, notebookID, since)
 		if err != nil {
 			return nil, err
 		}
@@ -165,11 +165,11 @@ func serverHLC(now time.Time) string {
 	return fmt.Sprintf("%013d-0000-server", now.UnixMilli())
 }
 
-// NewAttachment describes a file uploaded to a page, whose row the server
+// NewAttachment describes a file uploaded to a note, whose row the server
 // creates. Its ID is the device's where it named the file in a text, or as a
-// page's picture, before it could send it.
+// note's picture, before it could send it.
 type NewAttachment struct {
-	ID, PageID, Filename, Mime, StorageKey string
+	ID, NoteID, Filename, Mime, StorageKey string
 	Size                                   int64
 }
 
@@ -182,20 +182,20 @@ var errAttachmentID = apperr.New(apperr.Conflict, "That attachment_id is in use.
 var ErrOtherAttachment = errAttachmentID
 
 // attachedAs is the attachment there already under an ID, when it is this
-// one sent again: the same person's, on the same page. Any other is refused.
-func (s *Service) attachedAs(ctx context.Context, q querier, userID, libraryID, pageID, id string) (*Row, error) {
+// one sent again: the same person's, on the same note. Any other is refused.
+func (s *Service) attachedAs(ctx context.Context, q querier, userID, notebookID, noteID, id string) (*Row, error) {
 	if !idPattern.MatchString(id) {
 		return nil, apperr.New(apperr.Invalid, "attachment_id must be an ID of letters, digits and dashes.")
 	}
-	e := entities["page_attachment"]
-	if err := checkNewID(e, &row{id: id}, libraryID, true); err != nil {
+	e := entities["note_attachment"]
+	if err := checkNewID(e, &row{id: id}, notebookID, true); err != nil {
 		return nil, rejectionError(err)
 	}
 	r, err := loadRow(ctx, q, s.st.DB().Dialect, e, id)
 	if err != nil || !r.exists {
 		return nil, err
 	}
-	if r.libraryID != libraryID || r.values["page_id"] != pageID || r.values["uploaded_by"] != userID {
+	if r.notebookID != notebookID || r.values["note_id"] != noteID || r.values["uploaded_by"] != userID {
 		return nil, errAttachmentID
 	}
 	snap := r.snapshot(e)
@@ -205,28 +205,28 @@ func (s *Service) attachedAs(ctx context.Context, q querier, userID, libraryID, 
 // AttachedBefore is the attachment a device made before under the ID it
 // chose, or nil when there is none: it is asked before the bytes are read, so
 // that one sent again, its answer lost, is not stored twice. The caller has
-// seen that the person may add to the page (CanEditPage), and holds the bytes
+// seen that the person may add to the note (CanEditNote), and holds the bytes
 // to those kept (ErrOtherAttachment).
-func (s *Service) AttachedBefore(ctx context.Context, userID, libraryID, pageID, id string) (*Row, error) {
-	return s.attachedAs(ctx, s.st.DB(), userID, libraryID, pageID, id)
+func (s *Service) AttachedBefore(ctx context.Context, userID, notebookID, noteID, id string) (*Row, error) {
+	return s.attachedAs(ctx, s.st.DB(), userID, notebookID, noteID, id)
 }
 
 // CreateAttachment adds the row for a file the user just uploaded, through
 // the same merge, checks and log as any op, and returns it. One that is there
 // already under the ID the device chose is returned as it is, with a
 // storage_key other than a's.
-func (s *Service) CreateAttachment(ctx context.Context, userID, libraryID string, a NewAttachment) (*Row, error) {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+func (s *Service) CreateAttachment(ctx context.Context, userID, notebookID string, a NewAttachment) (*Row, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
-	err = s.applyTogether(ctx, v, libraryID, func(_ store.Queries, tx *sql.Tx, add func(Op) error) error {
+	err = s.applyTogether(ctx, v, notebookID, func(_ store.Queries, tx *sql.Tx, add func(Op) error) error {
 		// Sent twice at once, the second finds the first's row here.
-		if there, err := s.attachedAs(ctx, tx, userID, libraryID, a.PageID, a.ID); err != nil || there != nil {
+		if there, err := s.attachedAs(ctx, tx, userID, notebookID, a.NoteID, a.ID); err != nil || there != nil {
 			return err
 		}
-		err := add(s.serverOp("page_attachment", a.ID, map[string]any{
-			"page_id": a.PageID, "filename": a.Filename, "mime": a.Mime, "size": a.Size,
+		err := add(s.serverOp("note_attachment", a.ID, map[string]any{
+			"note_id": a.NoteID, "filename": a.Filename, "mime": a.Mime, "size": a.Size,
 			"storage_key": a.StorageKey, "uploaded_by": userID, "deleted_at": nil,
 		}))
 		var rej *rejection
@@ -243,7 +243,7 @@ func (s *Service) CreateAttachment(ctx context.Context, userID, libraryID string
 		return nil, err
 	}
 	d := s.st.DB()
-	e := entities["page_attachment"]
+	e := entities["note_attachment"]
 	r, err := loadRow(ctx, d, d.Dialect, e, a.ID)
 	if err != nil {
 		return nil, err
@@ -252,14 +252,14 @@ func (s *Service) CreateAttachment(ctx context.Context, userID, libraryID string
 	return &snap, nil
 }
 
-// Attachment returns a page attachment's row, if the user may see it.
-func (s *Service) Attachment(ctx context.Context, userID, libraryID, id string) (*Row, error) {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+// Attachment returns a note attachment's row, if the user may see it.
+func (s *Service) Attachment(ctx context.Context, userID, notebookID, id string) (*Row, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
 	d := s.st.DB()
-	e := entities["page_attachment"]
+	e := entities["note_attachment"]
 	r, err := loadRow(ctx, d, d.Dialect, e, id)
 	if err != nil {
 		return nil, err
@@ -268,42 +268,42 @@ func (s *Service) Attachment(ctx context.Context, userID, libraryID, id string) 
 	if err != nil {
 		return nil, err
 	}
-	if !r.exists || r.libraryID != libraryID || r.values["deleted_at"] != nil || !v.sees(in) {
+	if !r.exists || r.notebookID != notebookID || r.values["deleted_at"] != nil || !v.sees(in) {
 		return nil, apperr.New(apperr.NotFound, "No such attachment.")
 	}
 	snap := r.snapshot(e)
 	return &snap, nil
 }
 
-// CanEditPage reports whether the user may add to a page (upload a file).
-func (s *Service) CanEditPage(ctx context.Context, userID, libraryID, pageID string) error {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+// CanEditNote reports whether the user may add to a note (upload a file).
+func (s *Service) CanEditNote(ctx context.Context, userID, notebookID, noteID string) error {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return err
 	}
 	d := s.st.DB()
-	page, err := loadRow(ctx, d, d.Dialect, entities["page"], pageID)
+	note, err := loadRow(ctx, d, d.Dialect, entities["note"], noteID)
 	if err != nil {
 		return err
 	}
-	in, err := scopeOf(ctx, d, d.Dialect, entities["page"], page)
+	in, err := scopeOf(ctx, d, d.Dialect, entities["note"], note)
 	if err != nil {
 		return err
 	}
-	if !page.exists || page.libraryID != libraryID || page.values["deleted_at"] != nil || !v.sees(in) {
-		return apperr.New(apperr.NotFound, "No such page.")
+	if !note.exists || note.notebookID != notebookID || note.values["deleted_at"] != nil || !v.sees(in) {
+		return apperr.New(apperr.NotFound, "No such note.")
 	}
-	return rejectionError(v.mayWriteIn(entities["page_attachment"], in, authz.All, nil))
+	return rejectionError(v.mayWriteIn(entities["note_attachment"], in, authz.All, nil))
 }
 
 // listDeleted reads the deleted rows the server last wrote since a time,
 // the newest first, with that time: what Purge keeps, by the same time it
 // goes by, and what something under it keeps longer.
-func listDeleted(ctx context.Context, q querier, dialect db.Dialect, e *entity, libraryID string, since time.Time) ([]record, error) {
-	kept, args := "updated_at >= ?", []any{libraryID, since}
+func listDeleted(ctx context.Context, q querier, dialect db.Dialect, e *entity, notebookID string, since time.Time) ([]record, error) {
+	kept, args := "updated_at >= ?", []any{notebookID, since}
 	if held, more := heldInTrash(e, since); held != "" {
 		kept, args = "("+kept+" OR "+held+")", append(args, more...)
 	}
 	return queryColumns(ctx, q, dialect, e, restColumns(e),
-		" WHERE library_id = ? AND deleted_at IS NOT NULL AND "+kept+" ORDER BY updated_at DESC", args...)
+		" WHERE notebook_id = ? AND deleted_at IS NOT NULL AND "+kept+" ORDER BY updated_at DESC", args...)
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkedOutSince, freeName, heldBy, moveProblem } from './files';
 
-// Library Files: Docs > Drafts > Old; and the project Garden's Plans.
+// Notebook Files: Docs > Drafts > Old; and the subnotebook Garden's Plans.
 const folders = new Map(
 	[
 		{ id: 'docs', parentId: null },
@@ -14,20 +14,24 @@ const folderOf = (id: string) => folders.get(id);
 const member = { scope: null, guest: false };
 
 describe('moveProblem', () => {
-	it('lets anything go anywhere in Library Files', () => {
+	it('lets anything go anywhere in Notebook Files', () => {
 		const items = [
 			{ kind: 'file' as const, id: 'a' },
 			{ kind: 'folder' as const, id: 'drafts' }
 		];
-		expect(moveProblem(items, { projectId: null, folderId: 'plans' }, member, folderOf)).toBe('');
-		expect(moveProblem(items, { projectId: 'garden', folderId: null }, member, folderOf)).toBe('');
-		expect(moveProblem(items, { projectId: null, folderId: null }, member, folderOf)).toBe('');
+		expect(moveProblem(items, { subnotebookId: null, folderId: 'plans' }, member, folderOf)).toBe(
+			''
+		);
+		expect(moveProblem(items, { subnotebookId: 'garden', folderId: null }, member, folderOf)).toBe(
+			''
+		);
+		expect(moveProblem(items, { subnotebookId: null, folderId: null }, member, folderOf)).toBe('');
 	});
 
 	it('keeps a folder out of itself and what is inside it', () => {
 		const drafts = [{ kind: 'folder' as const, id: 'drafts' }];
 		const into = (folderId: string) =>
-			moveProblem(drafts, { projectId: null, folderId }, member, folderOf);
+			moveProblem(drafts, { subnotebookId: null, folderId }, member, folderOf);
 		expect(into('drafts')).toMatch(/inside itself/);
 		expect(into('old')).toMatch(/inside itself/);
 		expect(into('docs')).toBe('');
@@ -35,32 +39,36 @@ describe('moveProblem', () => {
 		expect(
 			moveProblem(
 				[{ kind: 'file', id: 'f' }],
-				{ projectId: null, folderId: 'old' },
+				{ subnotebookId: null, folderId: 'old' },
 				member,
 				folderOf
 			)
 		).toBe('');
 	});
 
-	it("keeps moves on a project's Files tab within the project", () => {
+	it("keeps moves on a subnotebook's Files tab within the subnotebook", () => {
 		const tab = { scope: 'garden', guest: false };
 		const file = [{ kind: 'file' as const, id: 'f' }];
-		expect(moveProblem(file, { projectId: 'garden', folderId: 'plans' }, tab, folderOf)).toBe('');
-		expect(moveProblem(file, { projectId: null, folderId: null }, tab, folderOf)).toMatch(
+		expect(moveProblem(file, { subnotebookId: 'garden', folderId: 'plans' }, tab, folderOf)).toBe(
+			''
+		);
+		expect(moveProblem(file, { subnotebookId: null, folderId: null }, tab, folderOf)).toMatch(
 			/within the subnotebook/
 		);
-		expect(moveProblem(file, { projectId: 'house', folderId: null }, tab, folderOf)).toMatch(
+		expect(moveProblem(file, { subnotebookId: 'house', folderId: null }, tab, folderOf)).toMatch(
 			/within the subnotebook/
 		);
 	});
 
-	it('keeps guests out of Library Files', () => {
+	it('keeps guests out of Notebook Files', () => {
 		const guest = { scope: null, guest: true };
 		const file = [{ kind: 'file' as const, id: 'f' }];
-		expect(moveProblem(file, { projectId: null, folderId: 'docs' }, guest, folderOf)).toMatch(
+		expect(moveProblem(file, { subnotebookId: null, folderId: 'docs' }, guest, folderOf)).toMatch(
 			/members/
 		);
-		expect(moveProblem(file, { projectId: 'garden', folderId: null }, guest, folderOf)).toBe('');
+		expect(moveProblem(file, { subnotebookId: 'garden', folderId: null }, guest, folderOf)).toBe(
+			''
+		);
 	});
 });
 

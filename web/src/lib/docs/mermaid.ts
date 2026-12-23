@@ -1,5 +1,5 @@
 // Drawing a diagram's source with Mermaid. Loaded only when a document holds
-// a diagram, so neither the editor nor any page carries Mermaid until one is
+// a diagram, so neither the editor nor any note carries Mermaid until one is
 // drawn. Mermaid draws in its neutral look; the colors are then the theme's,
 // through the rules below, which name tokens rather than colors, so a
 // diagram follows a change of theme or scheme without being drawn again.

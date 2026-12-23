@@ -1,14 +1,14 @@
-// What an API token reaches, in words for its list: every library of its
+// What an API token reaches, in words for its list: every notebook of its
 // person, one by name, or how many, with their names on hover.
 
 export interface Reach {
 	/** What the list shows. */
 	text: string;
-	/** The libraries' names, for hover text; empty when the text names them. */
+	/** The notebooks' names, for hover text; empty when the text names them. */
 	title: string;
 }
 
-/** ids are the libraries a token reaches, or undefined for all of them now and later. */
+/** ids are the notebooks a token reaches, or undefined for all of them now and later. */
 export function reachOf(ids: string[] | undefined, nameOf: (id: string) => string): Reach {
 	if (!ids) return { text: 'All your notebooks', title: '' };
 	if (!ids.length) return { text: 'No notebook', title: '' };

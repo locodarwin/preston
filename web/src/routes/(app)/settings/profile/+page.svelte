@@ -17,7 +17,7 @@
 	let sending = $state(false);
 	let sentTo = $state('');
 	let deleting = $state(false);
-	let losing = $state<{ unfiled: number; projects: string[] } | null>(null);
+	let losing = $state<{ unfiled: number; subnotebooks: string[] } | null>(null);
 
 	/** What would go with the account that others don't have. Not known, nothing is said. */
 	async function whatGoes() {
@@ -26,7 +26,7 @@
 			const d = await call(api.GET('/me/deletion'));
 			losing = {
 				unfiled: d.unfiled,
-				projects: d.privateProjects.filter((p) => !p.passesOn).map((p) => p.name)
+				subnotebooks: d.privateSubnotebooks.filter((p) => !p.passesOn).map((p) => p.name)
 			};
 		} catch (err) {
 			console.warn('Preston: what deleting the account takes could not be read:', err);
@@ -64,7 +64,7 @@
 	async function deleteAccount(typed: string, anyway = false) {
 		deleting = true;
 		try {
-			// What was written in a shared library stays there, once it is there.
+			// What was written in a shared notebook stays there, once it is there.
 			const warned =
 				!anyway &&
 				(await warnOfUnsent(() => void deleteAccount(typed, true), {

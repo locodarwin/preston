@@ -157,7 +157,7 @@ export const Paragraph = BaseParagraph.extend<ParagraphOptions & { captions: boo
 	}
 });
 
-/** Images, with the size, side and caption a page can give them. */
+/** Images, with the size, side and caption a note can give them. */
 const SizedImage = Image.extend({
 	addAttributes() {
 		return {
@@ -224,7 +224,7 @@ const SafeHeading = Heading.extend({
 
 // A link's class, target and rel are the app's alone. A hand-made update could
 // set them to anything, and a class of the app's own styles could make a link
-// cover the page; the document keeps whatever it holds, and it is drawn so.
+// cover the note; the document keeps whatever it holds, and it is drawn so.
 const LINK_REL = 'noopener noreferrer nofollow';
 export const SafeLink = Link.extend({
 	addAttributes() {

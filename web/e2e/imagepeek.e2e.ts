@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, makePage, newPerson, pageAt, SIGNED_OUT } from './helpers';
+import { apiCall, makeNote, newPerson, pageAt, SIGNED_OUT } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'the viewer works the same on a phone');
 
@@ -11,11 +11,11 @@ const PNG = Buffer.from(
 );
 
 /** Someone new with a page that has a picture and a text file attached, open. */
-async function pageWithFiles(context: () => Promise<BrowserContext>, name: string) {
+async function noteWithFiles(context: () => Promise<BrowserContext>, name: string) {
 	const person = await newPerson(context, name);
-	const ws = person.library.id;
+	const ws = person.notebook.id;
 	const { page } = person;
-	const id = await makePage(page, ws, { title: 'With pictures' });
+	const id = await makeNote(page, ws, { title: 'With pictures' });
 	/** Uploads a file to the page, and gives a link to it. */
 	const attach = (name: string, type: string, data: Buffer) =>
 		page.evaluate(
@@ -24,10 +24,10 @@ async function pageWithFiles(context: () => Promise<BrowserContext>, name: strin
 				const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 				form.append('file', new Blob([bytes], { type }), name);
 				const res = await fetch(to, { method: 'POST', body: form });
-				return `[${name}](/api/v1/libraries/${ws}/attachments/${(await res.json()).id}/file)`;
+				return `[${name}](/api/v1/notebooks/${ws}/attachments/${(await res.json()).id}/file)`;
 			},
 			{
-				to: `/api/v1/libraries/${ws}/pages/${id}/attachments`,
+				to: `/api/v1/notebooks/${ws}/pages/${id}/attachments`,
 				ws,
 				name,
 				type,
@@ -38,7 +38,7 @@ async function pageWithFiles(context: () => Promise<BrowserContext>, name: strin
 		await attach('photo.png', 'image/png', PNG),
 		await attach('notes.txt', 'text/plain', Buffer.from('hi'))
 	];
-	await apiCall(page, 'PATCH', `/libraries/${ws}/pages/${id}`, { body: links.join('\n\n') });
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${id}`, { body: links.join('\n\n') });
 	await page.goto(pageAt(ws, id));
 	await expect(page.getByRole('link', { name: 'notes.txt' })).toBeVisible();
 	return person;
@@ -69,7 +69,7 @@ async function appWindow(browser: Browser) {
 test("in the app's window, a picture linked from a page opens over it, and Escape goes back", async ({
 	browser
 }) => {
-	const { page, context } = await pageWithFiles(() => appWindow(browser), 'Pia');
+	const { page, context } = await noteWithFiles(() => appWindow(browser), 'Pia');
 	const at = page.url();
 	const tabs = context.pages().length;
 	const link = page.getByRole('link', { name: 'photo.png' });
@@ -102,7 +102,7 @@ test("in the app's window, a picture linked from a page opens over it, and Escap
 test("in the app's window, any other stored file downloads, and the window stays on Preston", async ({
 	browser
 }) => {
-	const { page, context } = await pageWithFiles(() => appWindow(browser), 'Rhea');
+	const { page, context } = await noteWithFiles(() => appWindow(browser), 'Rhea');
 	const at = page.url();
 	const saved = page.waitForEvent('download');
 	await page.getByRole('link', { name: 'notes.txt' }).click();
@@ -115,11 +115,11 @@ test("in the app's window, any other stored file downloads, and the window stays
 test('in a browser, a click on a link opens one tab, in text that is locked too', async ({
 	browser
 }) => {
-	const { page, context } = await pageWithFiles(() => browser.newContext(SIGNED_OUT), 'Mina');
+	const { page, context } = await noteWithFiles(() => browser.newContext(SIGNED_OUT), 'Mina');
 	const link = page.getByRole('link', { name: 'photo.png' });
 	const opens = async () => {
 		const before = context.pages().length;
-		const tab = context.waitForEvent('page');
+		const tab = context.waitForEvent('note');
 		await link.click();
 		await tab;
 		// A second would come with the click, right after the first.
@@ -127,7 +127,7 @@ test('in a browser, a click on a link opens one tab, in text that is locked too'
 		return context.pages().length - before;
 	};
 	expect(await opens()).toBe(1);
-	await page.getByRole('button', { name: 'Lock this page' }).click();
+	await page.getByRole('button', { name: 'Lock this note' }).click();
 	await expect(page.getByText('Locked by Mina')).toBeVisible();
 	await expect(page.locator('[contenteditable="true"]').filter({ has: link })).toHaveCount(0);
 	expect(await opens()).toBe(1);

@@ -16,26 +16,26 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// However often a page is written whole in a day it keeps 500 versions, the
+// However often a note is written whole in a day it keeps 500 versions, the
 // newest of them, and of those no more than maxHistory bytes; the newest
 // stays even when it alone is larger.
-func TestAPagesHistoryIsBounded(t *testing.T) {
+func TestANotesHistoryIsBounded(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		project := w.project("House")
+		subnotebook := w.subnotebook("House")
 		start := time.Now().UTC().Truncate(24 * time.Hour).Add(-12 * time.Hour)
 		now := start
 		w.svc.SetNow(func() time.Time { return now })
-		main := topPage(project)
-		w.push("owner", op("page", main, hlcAt(now, "a"), newPage(project, nil, "")))
+		main := topNote(subnotebook)
+		w.push("owner", op("note", main, hlcAt(now, "a"), newNote(subnotebook, nil, "")))
 		write := func(i int, body string) {
 			t.Helper()
 			now = start.Add(time.Duration(i) * time.Second)
-			wantStatus(t, w.push("owner", op("page", main, hlcAt(now, "a"), map[string]any{"body": body}))[0], "applied")
+			wantStatus(t, w.push("owner", op("note", main, hlcAt(now, "a"), map[string]any{"body": body}))[0], "applied")
 		}
-		history := func() []syncer.PageVersion {
+		history := func() []syncer.NoteVersion {
 			t.Helper()
-			v, err := w.svc.PageVersions(context.Background(), w.users["owner"], w.ws, main)
+			v, err := w.svc.NoteVersions(context.Background(), w.users["owner"], w.ws, main)
 			must(t, err)
 			return v
 		}
@@ -43,7 +43,7 @@ func TestAPagesHistoryIsBounded(t *testing.T) {
 			write(i, fmt.Sprintf("Version %d", i))
 		}
 		var kept int
-		must(t, d.QueryRowContext(context.Background(), rebind(d, "SELECT COUNT(*) FROM page_versions WHERE page_id = ?"), main).Scan(&kept))
+		must(t, d.QueryRowContext(context.Background(), rebind(d, "SELECT COUNT(*) FROM note_versions WHERE note_id = ?"), main).Scan(&kept))
 		if v := history(); kept != 500 || v[0].Body != "Version 519" || v[499].Body != "Version 20" {
 			t.Fatalf("kept %d, newest %q, oldest %q", kept, v[0].Body, v[len(v)-1].Body)
 		}
@@ -70,12 +70,12 @@ func TestATextsHistoryIsOneVersionPerSession(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
-		project := w.project("House")
+		subnotebook := w.subnotebook("House")
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		w.svc.SetNow(func() time.Time { return now })
 		start := now
-		id, fields, row, versionsOf := topPage(project), newPage(project, nil, ""), pageRow, w.svc.PageVersions
-		wantStatus(t, w.push("owner", op("page", id, hlcAt(now, "a"), fields))[0], "applied")
+		id, fields, row, versionsOf := topNote(subnotebook), newNote(subnotebook, nil, ""), noteRow, w.svc.NoteVersions
+		wantStatus(t, w.push("owner", op("note", id, hlcAt(now, "a"), fields))[0], "applied")
 		var updates [][]byte
 		for i, s := range []struct {
 			role string
@@ -89,12 +89,12 @@ func TestATextsHistoryIsOneVersionPerSession(t *testing.T) {
 			now = start.Add(s.at)
 			u := edit(t, uint64(50+i), s.md, updates...)
 			updates = append(updates, u)
-			wantStatus(t, w.push(s.role, op("page_update", uuid.NewString(), hlcAt(now, s.role), row(id, u)))[0], "applied")
+			wantStatus(t, w.push(s.role, op("note_update", uuid.NewString(), hlcAt(now, s.role), row(id, u)))[0], "applied")
 		}
 		// A body written whole, as a restore writes it, is a version of
 		// its own even within the owner's session.
 		now = start.Add(11 * time.Minute)
-		wantStatus(t, w.push("owner", op("page", id, hlcAt(now, "a"), map[string]any{"body": "One two"}))[0], "applied")
+		wantStatus(t, w.push("owner", op("note", id, hlcAt(now, "a"), map[string]any{"body": "One two"}))[0], "applied")
 
 		versions, err := versionsOf(ctx, w.users["owner"], w.ws, id)
 		must(t, err)
@@ -106,21 +106,21 @@ func TestATextsHistoryIsOneVersionPerSession(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Fatalf("history = %q, want %q", got, want)
 		}
-		// Someone who cannot see it, or a library it is not in, gets
+		// Someone who cannot see it, or a notebook it is not in, gets
 		// the answer of one that does not exist.
 		other := newWorld(t, d)
 		for what, ask := range map[string][3]string{
 			"one that does not exist": {w.users["owner"], w.ws, uuid.NewString()},
 			"a guest without it":      {w.users["guest"], w.ws, id},
-			"another library":         {other.users["owner"], other.ws, id},
+			"another notebook":        {other.users["owner"], other.ws, id},
 		} {
 			if _, err := versionsOf(ctx, ask[0], ask[1], ask[2]); apperr.KindOf(err) != apperr.NotFound {
 				t.Errorf("the history of %s: %v", what, err)
 			}
 		}
-		w.share(project, true)
+		w.share(subnotebook, true)
 		if v, err := versionsOf(ctx, w.users["guest"], w.ws, id); err != nil || len(v) != len(want) {
-			t.Errorf("a guest with the project gets %d versions, %v", len(v), err)
+			t.Errorf("a guest with the subnotebook gets %d versions, %v", len(v), err)
 		}
 	})
 }

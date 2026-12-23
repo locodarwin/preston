@@ -110,7 +110,7 @@ func TestThemes(t *testing.T) {
 		f.svc.SetEvents(events)
 		owner := f.setup(t)
 		me := owner.User.ID
-		ws, err := f.svc.CreateLibrary(ctx, me, "Team")
+		ws, err := f.svc.CreateNotebook(ctx, me, "Team")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -269,7 +269,7 @@ func TestThemeUse(t *testing.T) {
 		f := newFixture(t, d)
 		owner := f.setup(t).User
 		dana := f.member(t, owner, "dana@example.com", "Dana")
-		list, err := f.svc.Libraries(ctx, owner.ID)
+		list, err := f.svc.Notebooks(ctx, owner.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -285,7 +285,7 @@ func TestThemeUse(t *testing.T) {
 			if id == gone {
 				deleted = store.Now()
 			}
-			if _, err := d.ExecContext(ctx, rebind(d, `INSERT INTO library_themes (id, library_id, name, body, sort_key, deleted_at, clocks, created_at, updated_at)
+			if _, err := d.ExecContext(ctx, rebind(d, `INSERT INTO notebook_themes (id, notebook_id, name, body, sort_key, deleted_at, clocks, created_at, updated_at)
 				VALUES (?, ?, 'Harbor', '{}', 'a0', ?, '{}', ?, ?)`), id, ws, deleted, store.Now(), store.Now()); err != nil {
 				t.Fatal(err)
 			}
@@ -317,7 +317,7 @@ func TestThemeWithRetiredTokens(t *testing.T) {
 		"preston": "theme", "version": 1, "id": testThemeID(77), "name": "Old", "base": "standard",
 		"light": map[string]any{
 			"highlight-yellow": map[string]any{"oklch": []float64{0.9, 0.1, 95}},
-			"page-code-bg":     map[string]any{"ref": "highlight-blue"},
+			"note-code-bg":     map[string]any{"ref": "highlight-blue"},
 		},
 		"dark": map[string]any{"highlight-gray": map[string]any{"ref": "surface-2"}},
 	})
@@ -335,7 +335,7 @@ func TestThemeWithRetiredTokens(t *testing.T) {
 	if _, ok := doc.Light["highlight-yellow"]; ok || len(doc.Dark) != 0 {
 		t.Errorf("a retired token was kept: %s", v.Body)
 	}
-	if got := doc.Light["page-code-bg"]["ref"]; got != "palette-blue-soft" {
+	if got := doc.Light["note-code-bg"]["ref"]; got != "palette-blue-soft" {
 		t.Errorf("a ref to a retired token reads as %v, want palette-blue-soft", got)
 	}
 }

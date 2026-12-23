@@ -15,13 +15,13 @@ export interface Step {
 	after: Values;
 	hlc: string;
 }
-/** What people write in a row itself. The text of pages is in rows of its own. */
+/** What people write in a row itself. The text of notes is in rows of its own. */
 const WORDS = ['title', 'name', 'description', 'value', 'text', 'aliases', 'fields', 'picture_id'];
 
 /**
  * Whether reversing these steps would delete something that has been written in
- * since, here or by anyone else: a project just made, a page, an import, or a
- * page brought back from the trash.
+ * since, here or by anyone else: a subnotebook just made, a note, an import, or a
+ * note brought back from the trash.
  */
 export function writtenSince(
 	steps: Step[],
@@ -66,6 +66,6 @@ export function writtenSince(
 	return false;
 }
 
-/** Whether a step is about a page, or about something on it. */
-export const isAbout = (step: Pick<Step, 'entity' | 'id' | 'after'>, pageId: string): boolean =>
-	step.entity === 'page' ? step.id === pageId : step.after.page_id === pageId;
+/** Whether a step is about a note, or about something on it. */
+export const isAbout = (step: Pick<Step, 'entity' | 'id' | 'after'>, noteId: string): boolean =>
+	step.entity === 'note' ? step.id === noteId : step.after.note_id === noteId;

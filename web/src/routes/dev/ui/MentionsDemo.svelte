@@ -6,7 +6,7 @@
 	import { referenceSource } from '#lib/components/comments/commentSources.js';
 	import type { Person } from '#lib/mentions.js';
 	import sampleAvatar from './sample-avatar.jpg';
-	import { GARDEN_PAGE, SAMPLE_WS } from './sample';
+	import { GARDEN_NOTE, SAMPLE_WS } from './sample';
 
 	const people: Person[] = [
 		{ userId: 'u-dana', name: 'Dana Whitfield', avatar: sampleAvatar },
@@ -21,7 +21,7 @@
 <div class="field">
 	<CommentEditor
 		ws={SAMPLE_WS}
-		pageId={GARDEN_PAGE}
+		noteId={GARDEN_NOTE}
 		label="Sample comment"
 		placeholder="Write a comment"
 		{people}

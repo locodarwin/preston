@@ -17,7 +17,7 @@ import (
 func TestOneUploadSentManyTimesAtOnce(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		project := w.project("House")
+		subnotebook := w.subnotebook("House")
 		for range 10 {
 			file, version := uuid.NewString(), uuid.NewString()
 			const senders = 8
@@ -26,7 +26,7 @@ func TestOneUploadSentManyTimesAtOnce(t *testing.T) {
 			for i := range senders {
 				wg.Go(func() {
 					ups[i], errs[i] = w.svc.CreateFile(t.Context(), w.users["member"], w.ws, syncer.NewFile{
-						ProjectID: project, Name: "Map.png", Mime: "image/png", StorageKey: fmt.Sprint("k", i), Size: 1, FileID: file, VersionID: version,
+						SubnotebookID: subnotebook, Name: "Map.png", Mime: "image/png", StorageKey: fmt.Sprint("k", i), Size: 1, FileID: file, VersionID: version,
 					}, syncer.Limits{})
 				})
 			}

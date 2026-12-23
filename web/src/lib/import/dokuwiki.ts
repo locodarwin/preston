@@ -1,7 +1,7 @@
 // A DokuWiki wiki as pages. It comes as a list of pages and media
 // files, so a zip of the wiki's data folder (readDokuWikiZip) and its API give
 // the same thing. Namespaces become pages with others under them.
-import type { ImportedPages } from './types';
+import type { ImportedNotes } from './types';
 import { openZip, type SourceFile } from './archive';
 import {
 	cleanText,
@@ -14,7 +14,7 @@ import {
 	Pace,
 	type ImportOptions
 } from './common';
-import type { DetailedPage, DetailedPages, ImportedTemplate, PageDetails } from './details';
+import type { DetailedNote, DetailedNotes, ImportedTemplate, NoteDetails } from './details';
 import { isTemplate, redirectOf, takeEntries, withoutBlanks } from './dokuwikiData';
 import { absolute, cleanId, lastOf, namespaceOf, WikiIndex } from './dokuwikiNames';
 import { readDokuWikiPage } from './dokuwikiPage';
@@ -39,7 +39,7 @@ export interface DokuWikiSource {
 	media: DokuWikiMedia[];
 	/** What new pages of a namespace start from: _template in it. */
 	templates?: DokuWikiPage[];
-	notices?: ImportedPages['notices'];
+	notices?: ImportedNotes['notices'];
 }
 
 export interface DokuWikiOptions extends ImportOptions {
@@ -49,10 +49,10 @@ export interface DokuWikiOptions extends ImportOptions {
 	helpPages?: boolean;
 }
 
-const MAX_PAGES = 20_000;
+const MAX_NOTES = 20_000;
 const MAX_NAMESPACES = 30;
 /** The most a page may hold, and all of them together. */
-const MAX_PAGE = 4_000_000;
+const MAX_NOTE = 4_000_000;
 const MAX_TEXT = 200_000_000;
 /** The most the pictures and files brought along may come to. */
 const MAX_MEDIA = 1 << 30;
@@ -128,7 +128,7 @@ export async function readDokuWikiFiles(
 	}
 	if (!texts.some((t) => !isTemplate(t.id)))
 		throw new ImportError('No DokuWiki pages were found in that file.');
-	if (texts.length > MAX_PAGES)
+	if (texts.length > MAX_NOTES)
 		throw new ImportError('That wiki has more pages than an import takes.');
 	const templates: DokuWikiPage[] = [];
 	let read = 0;
@@ -151,12 +151,12 @@ function nameOf(id: string): string {
 export async function importDokuWiki(
 	source: DokuWikiSource,
 	options: DokuWikiOptions = {}
-): Promise<DetailedPages> {
+): Promise<DetailedNotes> {
 	const pace = new Pace(options);
 	const notices = new Notices();
 	for (const n of source.notices ?? []) notices.add(n.kind, n.where, n.message, n.count);
 	const start = cleanId(options.start ?? 'start') || 'start';
-	if (source.pages.length > MAX_PAGES)
+	if (source.pages.length > MAX_NOTES)
 		throw new ImportError('That wiki has more pages than an import takes.');
 
 	const texts = new Map<string, string>();
@@ -173,7 +173,7 @@ export async function importDokuWiki(
 		// A page that was emptied is one that was deleted.
 		if (!p.text.trim()) continue;
 		size += p.text.length;
-		if (p.text.length > MAX_PAGE || size > MAX_TEXT)
+		if (p.text.length > MAX_NOTE || size > MAX_TEXT)
 			throw new ImportError(`The page ${path} is larger than an import takes.`);
 		texts.set(path, p.text);
 	}
@@ -206,7 +206,7 @@ export async function importDokuWiki(
 		if (to && to.exists && texts.has(to.path)) leads.set(path, to.path);
 	}
 	const heads = new Set(parents.values());
-	const details = new Map<string, PageDetails>();
+	const details = new Map<string, NoteDetails>();
 	const about = (path: string) => {
 		let d = details.get(path);
 		if (!d) details.set(path, (d = { aliases: [], template: '', fields: [] }));
@@ -231,7 +231,7 @@ export async function importDokuWiki(
 	const media = await readMedia(source, texts, notices, pace.part(0, 0.4));
 	const files = new Files();
 	const planned = new Set<string>();
-	const pages: DetailedPage[] = [];
+	const notes: DetailedNote[] = [];
 	const convert = pace.part(0.4, 1);
 	let done = 0;
 	for (const [path, words] of texts) {
@@ -256,7 +256,7 @@ export async function importDokuWiki(
 				const to = leadTo(raw, path);
 				if (!to) return null;
 				if (!to.exists) planned.add(to.path);
-				return `import-page:${to.path}`;
+				return `import-note:${to.path}`;
 			},
 			media: (raw) => {
 				const found = media.get(cleanId(absolute(raw, path)));
@@ -279,7 +279,7 @@ export async function importDokuWiki(
 			shown = `${shown.slice(0, MAX_TITLE - 1).trimEnd()}\u2026`;
 		}
 		const said = details.get(path);
-		pages.push({
+		notes.push({
 			path,
 			parent: parentOf(path),
 			title: shown,
@@ -288,7 +288,7 @@ export async function importDokuWiki(
 		});
 	}
 	for (const path of made)
-		pages.push({
+		notes.push({
 			path,
 			parent: parentOf(path),
 			title: cleanText(nameOf(namespaceOf(path))).slice(0, MAX_TITLE),
@@ -306,7 +306,7 @@ export async function importDokuWiki(
 	const templates: ImportedTemplate[] = [];
 	const quiet = new Notices();
 	for (const t of source.templates ?? []) {
-		const { title, body } = readDokuWikiPage(withoutBlanks(t.text.slice(0, MAX_PAGE)), {
+		const { title, body } = readDokuWikiPage(withoutBlanks(t.text.slice(0, MAX_NOTE)), {
 			path: t.path,
 			notices: quiet,
 			link: () => null,
@@ -320,7 +320,7 @@ export async function importDokuWiki(
 	pace.done();
 	return {
 		...(templates.length ? { templates } : {}),
-		pages: inOrder(pages, start),
+		notes: inOrder(notes, start),
 		files: files.list,
 		planned: [...planned].sort(),
 		notices: notices.list()
@@ -375,15 +375,15 @@ async function readMedia(
 }
 
 /** Each page after the one it is under: start pages first, then by name. */
-function inOrder(pages: DetailedPage[], start: string): DetailedPage[] {
-	const under = new Map<string | null, DetailedPage[]>();
-	for (const p of pages) {
+function inOrder(notes: DetailedNote[], start: string): DetailedNote[] {
+	const under = new Map<string | null, DetailedNote[]>();
+	for (const p of notes) {
 		const list = under.get(p.parent);
 		if (list) list.push(p);
 		else under.set(p.parent, [p]);
 	}
 	const names = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
-	const out: DetailedPage[] = [];
+	const out: DetailedNote[] = [];
 	const add = (parent: string | null) => {
 		const list = under.get(parent) ?? [];
 		under.delete(parent);

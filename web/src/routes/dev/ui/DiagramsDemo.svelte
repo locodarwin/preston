@@ -24,7 +24,7 @@
 	</p>
 	<DocEditor
 		ws={SAMPLE_WS}
-		pageId="sample-diagrams"
+		noteId="sample-diagrams"
 		markdown={MARKDOWN}
 		label="Diagrams"
 		placeholder=""

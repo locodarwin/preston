@@ -8,7 +8,7 @@ import (
 
 	"github.com/locodarwin/preston/server/internal/authz"
 	mailer "github.com/locodarwin/preston/server/internal/mail"
-	"github.com/locodarwin/preston/server/internal/pagetemplates"
+	"github.com/locodarwin/preston/server/internal/notetemplates"
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
 )
@@ -47,12 +47,12 @@ type SignedIn struct {
 	// OrgButton is set, with no session, when an invitation made someone's
 	// account at the organization's domains: they sign in with its button.
 	OrgButton string
-	// ProjectID is the project an invitation was to, if it was to one.
-	ProjectID string
+	// SubnotebookID is the subnotebook an invitation was to, if it was to one.
+	SubnotebookID string
 }
 
 // CompleteSetup creates the first user as instance admin, with a personal
-// library, and signs them in. The setup token works once.
+// notebook, and signs them in. The setup token works once.
 func (s *Service) CompleteSetup(ctx context.Context, token, name, email string, c Client) (*SignedIn, error) {
 	name, err := cleanName(name, "Name")
 	if err != nil {
@@ -88,11 +88,11 @@ func (s *Service) CompleteSetup(ctx context.Context, token, name, email string, 
 	return s.startSession(ctx, user, c, MethodSetup)
 }
 
-// personalName is what a personal library is called until its person renames
+// personalName is what a personal notebook is called until its person renames
 // it.
 const personalName = "My Notebook"
 
-// createUser makes a user and their personal library, with its page
+// createUser makes a user and their personal notebook, with its note
 // templates.
 func createUser(ctx context.Context, q store.Queries, name, email string, admin bool) (store.User, error) {
 	now := store.Now()
@@ -102,29 +102,29 @@ func createUser(ctx context.Context, q store.Queries, name, email string, admin 
 	}); err != nil {
 		return store.User{}, err
 	}
-	if _, err := MakePersonalLibrary(ctx, q, id, name); err != nil {
+	if _, err := MakePersonalNotebook(ctx, q, id, name); err != nil {
 		return store.User{}, err
 	}
 	return q.GetUser(ctx, id)
 }
 
-// MakePersonalLibrary makes the library that is someone's own, and returns its
+// MakePersonalNotebook makes the notebook that is someone's own, and returns its
 // ID. Everyone gets one with their account; sync makes another for someone who
 // has none when they are to be sent what is theirs.
-func MakePersonalLibrary(ctx context.Context, q store.Queries, userID, name string) (string, error) {
+func MakePersonalNotebook(ctx context.Context, q store.Queries, userID, name string) (string, error) {
 	now := store.Now()
 	id := newID()
-	if err := q.CreateLibrary(ctx, sqlitedb.CreateLibraryParams{
+	if err := q.CreateNotebook(ctx, sqlitedb.CreateNotebookParams{
 		ID: id, Name: personalName, Slug: slugFor(name), IsPersonal: true, Now: now,
 	}); err != nil {
 		return "", err
 	}
 	if err := q.CreateMembership(ctx, sqlitedb.CreateMembershipParams{
-		LibraryID: id, UserID: userID, Role: string(authz.Owner), Now: now,
+		NotebookID: id, UserID: userID, Role: string(authz.Owner), Now: now,
 	}); err != nil {
 		return "", err
 	}
-	return id, pagetemplates.Add(ctx, q, id, now)
+	return id, notetemplates.Add(ctx, q, id, now)
 }
 
 // RequestMagicLink emails a sign-in link if the address belongs to a user.

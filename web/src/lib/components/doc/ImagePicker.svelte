@@ -1,7 +1,7 @@
 <script lang="ts">
-	// Choosing an image for a page: one of the page's own image files, or a new one uploaded to it, picked or
+	// Choosing an image for a note: one of the note's own image files, or a new one uploaded to it, picked or
 	// dropped on the dialog (several dropped go in, in order); an image in
-	// Files, copied into the page's files as it is now
+	// Files, copied into the note's files as it is now
 	// (ImageFiles, loaded when that source is opened); or one from another
 	// site's address, which Preston's server fetches once into its files. Loaded
 	// with the editor's tools (DocTools).
@@ -27,25 +27,25 @@
 
 	interface Props {
 		ws: string;
-		pageId: string;
+		noteId: string;
 		/** Whether the dialog is open; closing it sets this false. */
 		open: boolean;
-		/** Choosing what something looks like, a page or a field, rather than an image for the text. */
+		/** Choosing what something looks like, a note or a field, rather than an image for the text. */
 		picture?: boolean;
 		/** Puts the images chosen in the document, in order: each one's address and alt text. */
 		onpick: (images: { src: string; alt: string }[]) => void;
 	}
 
-	let { ws, pageId, open = $bindable(), picture = false, onpick }: Props = $props();
+	let { ws, noteId, open = $bindable(), picture = false, onpick }: Props = $props();
 	const uid = $props.id();
 	let dialog = $state<HTMLDialogElement>();
 	let busy = $state(false);
 	const images = $derived(
-		(engine.replica(ws)?.pageAttachments(pageId) ?? []).filter((f) => IMAGE_TYPES.includes(f.mime))
+		(engine.replica(ws)?.noteAttachments(noteId) ?? []).filter((f) => IMAGE_TYPES.includes(f.mime))
 	);
-	const projectId = $derived(engine.replica(ws)?.page(pageId)?.projectId ?? null);
+	const subnotebookId = $derived(engine.replica(ws)?.note(noteId)?.subnotebookId ?? null);
 
-	/** Where the images come from: the page's own, or Files. */
+	/** Where the images come from: the note's own, or Files. */
 	let source = $state<'own' | 'files'>('own');
 	const offerFiles = $derived(!picture || !!engine.replica(ws)?.allFiles().length);
 	let Files = $state.raw<Component<Record<string, unknown>>>();
@@ -68,13 +68,13 @@
 	async function put(files: File[]) {
 		if (busy || !files.length) return;
 		busy = true;
-		const done = await uploadImages(ws, pageId, files).finally(() => (busy = false));
+		const done = await uploadImages(ws, noteId, files).finally(() => (busy = false));
 		if (!done.length) return;
 		open = false;
 		onpick(done.map((f) => ({ src: fileUrl(ws, f.id), alt: altOf(f.name) })));
 	}
 
-	/** A file in Files: its version as it is now, copied into the page's files. */
+	/** A file in Files: its version as it is now, copied into the note's files. */
 	async function copy(f: StoredFile) {
 		const v = f.current;
 		if (busy || !v) return;
@@ -91,7 +91,7 @@
 			const res = await fetch(versionUrl(ws, v.id));
 			if (!res.ok) throw new Error('That file could not be read.');
 			const file = new File([await res.blob()], f.name, { type: v.mime });
-			const id = await uploadFile(ws, pageId, file);
+			const id = await uploadFile(ws, noteId, file);
 			open = false;
 			onpick([{ src: fileUrl(ws, id), alt: altOf(f.name) }]);
 		} catch (err) {
@@ -117,7 +117,7 @@
 		busy = true;
 		problem = '';
 		try {
-			const img = await fetchImage(ws, pageId, url);
+			const img = await fetchImage(ws, noteId, url);
 			address = '';
 			open = false;
 			onpick([{ src: fileUrl(ws, img.id), alt: altOf(img.name) }]);
@@ -131,7 +131,7 @@
 	function upload(e: Event & { currentTarget: HTMLInputElement }) {
 		const file = e.currentTarget.files?.[0];
 		e.currentTarget.value = '';
-		if (file) void untilIn(pageId, () => put([file]));
+		if (file) void untilIn(noteId, () => put([file]));
 	}
 
 	// Files dragged over the dialog (or the backdrop around it, which is the
@@ -159,7 +159,7 @@
 		e.stopPropagation();
 		over = 0;
 		const files = Array.from(e.dataTransfer?.files ?? []);
-		void untilIn(pageId, () => put(files));
+		void untilIn(noteId, () => put(files));
 	}
 </script>
 
@@ -196,9 +196,9 @@
 		{#if Files}
 			<Files
 				{ws}
-				{projectId}
+				{subnotebookId}
 				{busy}
-				onpick={(f: StoredFile) => void untilIn(pageId, () => copy(f))}
+				onpick={(f: StoredFile) => void untilIn(noteId, () => copy(f))}
 			/>
 		{/if}
 	{:else if images.length}
@@ -215,7 +215,7 @@
 	{:else}
 		<p class="hint">This note has no images yet. Upload one or drop it here.</p>
 	{/if}
-	<form class="link" onsubmit={(e) => void untilIn(pageId, () => fromLink(e))}>
+	<form class="link" onsubmit={(e) => void untilIn(noteId, () => fromLink(e))}>
 		<label for={`${uid}-link`}>From a link</label>
 		<div class="row">
 			<input

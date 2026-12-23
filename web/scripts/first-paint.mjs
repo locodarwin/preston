@@ -67,8 +67,8 @@ const beyond = (route) => filesOf([page(route)[0]]).filter((f) => !layout.includ
 const [signIn, signInLayout] = page('/(auth)/login');
 const first = {
 	app: layout,
-	library: beyond('/(app)'),
-	project: beyond('/(app)/projects/[id]'),
+	notebook: beyond('/(app)'),
+	subnotebook: beyond('/(app)/subnotebooks/[id]'),
 	signIn: filesOf([signIn, ...signInLayout])
 };
 fill('/* preston:first */ {}', JSON.stringify(first));

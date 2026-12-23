@@ -27,59 +27,59 @@ func wantRefused(t *testing.T, what string, res syncer.Result, message string) {
 	}
 }
 
-// chain makes pages each inside the one before, n of them, and returns
+// chain makes notes each inside the one before, n of them, and returns
 // their IDs from the top down.
-func (w *world) chain(project string, n int) []string {
+func (w *world) chain(subnotebook string, n int) []string {
 	w.t.Helper()
 	ids := make([]string, n)
 	for i := range ids {
 		ids[i] = uuid.NewString()
-		row := newPage(project, nil, fmt.Sprintf("Level %d", i+1))
+		row := newNote(subnotebook, nil, fmt.Sprintf("Level %d", i+1))
 		if i > 0 {
 			row["parent_id"] = ids[i-1]
 		}
-		wantStatus(w.t, w.push("owner", op("page", ids[i], later(0), row))[0], "applied")
+		wantStatus(w.t, w.push("owner", op("note", ids[i], later(0), row))[0], "applied")
 	}
 	return ids
 }
 
-// Pages make a tree: none is in itself, however far down, nor under a page of
-// another library.
-func TestPagesMakeATree(t *testing.T) {
+// Notes make a tree: none is in itself, however far down, nor under a note of
+// another notebook.
+func TestNotesMakeATree(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w, elsewhere := newWorld(t, d), newWorld(t, d)
-		p, other := w.project("One"), w.project("Two")
+		p, other := w.subnotebook("One"), w.subnotebook("Two")
 		tree := w.chain(p, 4)
-		stray, theirs := uuid.NewString(), elsewhere.chain(elsewhere.project("Theirs"), 1)[0]
-		wantStatus(t, w.push("owner", op("page", stray, later(0), newPage(other, nil, "Elsewhere")))[0], "applied")
+		stray, theirs := uuid.NewString(), elsewhere.chain(elsewhere.subnotebook("Theirs"), 1)[0]
+		wantStatus(t, w.push("owner", op("note", stray, later(0), newNote(other, nil, "Elsewhere")))[0], "applied")
 
 		into := func(n int, id string, parent any) syncer.Result {
-			return w.push("owner", op("page", id, later(n), map[string]any{"parent_id": parent}))[0]
+			return w.push("owner", op("note", id, later(n), map[string]any{"parent_id": parent}))[0]
 		}
-		wantRefused(t, "a page in itself", into(5, tree[0], tree[0]), "cannot go inside its own")
-		wantRefused(t, "a page in one it holds", into(5, tree[0], tree[1]), "cannot go inside its own")
-		wantRefused(t, "a page deep in itself", into(5, tree[0], tree[3]), "cannot go inside its own")
+		wantRefused(t, "a note in itself", into(5, tree[0], tree[0]), "cannot go inside its own")
+		wantRefused(t, "a note in one it holds", into(5, tree[0], tree[1]), "cannot go inside its own")
+		wantRefused(t, "a note deep in itself", into(5, tree[0], tree[3]), "cannot go inside its own")
 		// One made in itself is made at the top.
 		self := uuid.NewString()
-		wantStatus(t, w.push("owner", op("page", self, later(5), newPage(p, self, "Ouroboros")))[0], "applied")
-		if got := w.rowFields("page", self); got["parent_id"] != nil || got["project_id"] != p {
-			t.Errorf("a page made in itself: %v", got)
+		wantStatus(t, w.push("owner", op("note", self, later(5), newNote(p, self, "Ouroboros")))[0], "applied")
+		if got := w.rowFields("note", self); got["parent_id"] != nil || got["subnotebook_id"] != p {
+			t.Errorf("a note made in itself: %v", got)
 		}
 		missing := into(5, tree[0], uuid.NewString())
-		wantRefused(t, "a page in none", missing, "does not exist")
+		wantRefused(t, "a note in none", missing, "does not exist")
 		if res := into(5, tree[0], theirs); res.Status != "rejected" || res.Message != missing.Message {
-			t.Errorf("a page of another library answers %q, a missing one %q", res.Message, missing.Message)
+			t.Errorf("a note of another notebook answers %q, a missing one %q", res.Message, missing.Message)
 		}
-		// A page under another goes nowhere by its project alone: it is where
+		// A note under another goes nowhere by its subnotebook alone: it is where
 		// that one is.
-		wantStatus(t, w.push("owner", op("page", tree[1], later(5), map[string]any{"project_id": other}))[0], "applied")
+		wantStatus(t, w.push("owner", op("note", tree[1], later(5), map[string]any{"subnotebook_id": other}))[0], "applied")
 		// Nothing moved.
 		for i, id := range tree {
 			want := any(nil)
 			if i > 0 {
 				want = tree[i-1]
 			}
-			if got := w.rowFields("page", id); got["parent_id"] != want || got["project_id"] != p {
+			if got := w.rowFields("note", id); got["parent_id"] != want || got["subnotebook_id"] != p {
 				t.Errorf("level %d: %v", i+1, got)
 			}
 		}
@@ -89,15 +89,15 @@ func TestPagesMakeATree(t *testing.T) {
 		wantStatus(t, into(8, tree[2], nil), "applied")
 		// A swap in one push, in the order that keeps a tree at every step.
 		for _, res := range w.push("owner",
-			op("page", tree[1], later(9), map[string]any{"parent_id": nil}),
-			op("page", tree[0], later(9), map[string]any{"parent_id": tree[1]}),
+			op("note", tree[1], later(9), map[string]any{"parent_id": nil}),
+			op("note", tree[0], later(9), map[string]any{"parent_id": tree[1]}),
 		) {
 			wantStatus(t, res, "applied")
 		}
-		// Under a page of another project it goes there, with all it holds.
+		// Under a note of another subnotebook it goes there, with all it holds.
 		wantStatus(t, into(10, tree[1], stray), "applied")
 		for _, id := range tree {
-			if got := w.rowFields("page", id)["project_id"]; got != map[bool]string{true: p, false: other}[id == tree[2]] {
+			if got := w.rowFields("note", id)["subnotebook_id"]; got != map[bool]string{true: p, false: other}[id == tree[2]] {
 				t.Errorf("%s is in %v", id, got)
 			}
 		}
@@ -105,18 +105,18 @@ func TestPagesMakeATree(t *testing.T) {
 	})
 }
 
-// 64 levels under the first at most, whether a page is made, moved with what it holds,
+// 64 levels under the first at most, whether a note is made, moved with what it holds,
 // or brought back from the trash.
-func TestPagesGoSixtyFourDeep(t *testing.T) {
+func TestNotesGoSixtyFourDeep(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		p := w.project("One")
+		p := w.subnotebook("One")
 		tree := w.chain(p, 65)
 		move := func(n int, id string, fields map[string]any) syncer.Result {
-			return w.push("owner", op("page", id, later(n), fields))[0]
+			return w.push("owner", op("note", id, later(n), fields))[0]
 		}
-		if _, _, err := w.write("owner", syncer.Write{Entity: "page", Mode: syncer.Create, Fields: fields(newPage(p, tree[64], "Too deep"))}); err == nil || !strings.Contains(err.Error(), "64 deep") {
-			t.Errorf("a page past the depth: %v", err)
+		if _, _, err := w.write("owner", syncer.Write{Entity: "note", Mode: syncer.Create, Fields: fields(newNote(p, tree[64], "Too deep"))}); err == nil || !strings.Contains(err.Error(), "64 deep") {
+			t.Errorf("a note past the depth: %v", err)
 		}
 
 		// Two levels move under the last but two, not under the last but one.
@@ -138,17 +138,17 @@ func TestPagesGoSixtyFourDeep(t *testing.T) {
 	})
 }
 
-// Moves at once never put two pages or folders inside each other:
+// Moves at once never put two notes or folders inside each other:
 // of two that would, one is refused (on Postgres, where pushes run side by
 // side).
 func TestMovesAtOnceKeepATree(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
-		p := w.project("One")
-		main := w.mainPage(p)
+		p := w.subnotebook("One")
+		main := w.mainNote(p)
 		for entity, row := range map[string]map[string]any{
-			"page":   newPage(p, main, "Crossing"),
+			"note":   newNote(p, main, "Crossing"),
 			"folder": w.newFolder("owner", p, "Crossing"),
 		} {
 			for round := range 8 {
@@ -190,36 +190,36 @@ func TestMovesAtOnceKeepATree(t *testing.T) {
 	})
 }
 
-// Deleting a page leaves those in it as they are, so bringing it back
-// brings back the lot; its project's guests work on it as members do.
-func TestADeletedPageKeepsWhatItHolds(t *testing.T) {
+// Deleting a note leaves those in it as they are, so bringing it back
+// brings back the lot; its subnotebook's guests work on it as members do.
+func TestADeletedNoteKeepsWhatItHolds(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		p := w.project("One")
+		p := w.subnotebook("One")
 		w.share(p, true)
 		tree := w.chain(p, 3)
-		wantStatus(t, w.push("guest", op("page", tree[0], later(1), map[string]any{"deleted_at": time.Now().UTC().Format(time.RFC3339Nano)}))[0], "applied")
+		wantStatus(t, w.push("guest", op("note", tree[0], later(1), map[string]any{"deleted_at": time.Now().UTC().Format(time.RFC3339Nano)}))[0], "applied")
 		for _, id := range tree[1:] {
-			if w.rowFields("page", id)["deleted_at"] != nil {
-				t.Fatal("deleting a page deleted what it holds")
+			if w.rowFields("note", id)["deleted_at"] != nil {
+				t.Fatal("deleting a note deleted what it holds")
 			}
 		}
-		wantStatus(t, w.push("guest", op("page", tree[0], later(2), map[string]any{"deleted_at": nil}))[0], "applied")
-		if got := w.rowFields("page", tree[2]); got["parent_id"] != tree[1] {
+		wantStatus(t, w.push("guest", op("note", tree[0], later(2), map[string]any{"deleted_at": nil}))[0], "applied")
+		if got := w.rowFields("note", tree[2]); got["parent_id"] != tree[1] {
 			t.Fatalf("the deepest: %v", got)
 		}
 	})
 }
 
-// A project's language is a BCP 47 tag, or empty.
-func TestAProjectsLanguageIsATag(t *testing.T) {
+// A subnotebook's language is a BCP 47 tag, or empty.
+func TestASubnotebooksLanguageIsATag(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		p := w.project("One")
+		p := w.subnotebook("One")
 		n := 0
 		set := func(tag string) syncer.Result {
 			n++
-			return w.push("owner", op("project", p, later(n), map[string]any{"language": tag}))[0]
+			return w.push("owner", op("subnotebook", p, later(n), map[string]any{"language": tag}))[0]
 		}
 		for _, tag := range []string{"", "en", "en-US", "en-GB", "pt-BR", "zh-Hant-TW", "es-419", "sr-Latn"} {
 			wantStatus(t, set(tag), "applied")
@@ -236,19 +236,19 @@ func TestTrashAndPurge(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
-		p, note := w.project("Home"), uuid.NewString()
-		w.all("owner", op("page", note, later(1), newPage(p, nil, "Paint")), op("page", note, later(4), deletedNow()))
+		p, note := w.subnotebook("Home"), uuid.NewString()
+		w.all("owner", op("note", note, later(1), newNote(p, nil, "Paint")), op("note", note, later(4), deletedNow()))
 		trash, err := w.svc.Trash(ctx, w.users["owner"], w.ws)
 		must(t, err)
 		if len(trash) != 1 || trash[0].ID != note {
 			t.Fatalf("trash = %+v", trash)
 		}
-		w.all("owner", op("page", note, later(5), map[string]any{"deleted_at": nil}))
+		w.all("owner", op("note", note, later(5), map[string]any{"deleted_at": nil}))
 
 		// Purge removes only what has been in the trash long enough, by the
 		// server's clock.
 		gone := uuid.NewString()
-		w.all("owner", op("page", gone, later(6), merge(newPage(p, nil, "Old"), deletedNow())))
+		w.all("owner", op("note", gone, later(6), merge(newNote(p, nil, "Old"), deletedNow())))
 		if n, err := w.svc.Purge(ctx); err != nil || n != 0 {
 			t.Fatalf("purged %d rows (%v) at once, want none", n, err)
 		}
@@ -259,8 +259,8 @@ func TestTrashAndPurge(t *testing.T) {
 			t.Fatalf("purged %d rows, want 1", n)
 		}
 		snap, _ := w.svc.Bootstrap(ctx, w.users["owner"], w.ws)
-		if got := counts(snap.Rows); got["project"] != 1 || got["page"] != 1 {
-			t.Fatalf("after purge %v, want the project and the restored page", got)
+		if got := counts(snap.Rows); got["subnotebook"] != 1 || got["note"] != 1 {
+			t.Fatalf("after purge %v, want the subnotebook and the restored note", got)
 		}
 	})
 }
@@ -269,11 +269,11 @@ func TestStorageKeysIncludePictures(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
-		p := w.project("One")
-		page := topPage(p)
-		wantStatus(t, w.push("owner", op("page", page, later(1), newPage(p, nil, "Has a file")))[0], "applied")
+		p := w.subnotebook("One")
+		note := topNote(p)
+		wantStatus(t, w.push("owner", op("note", note, later(1), newNote(p, nil, "Has a file")))[0], "applied")
 		if _, err := w.svc.CreateAttachment(ctx, w.users["owner"], w.ws, syncer.NewAttachment{
-			ID: uuid.NewString(), PageID: page, Filename: "a.txt", Mime: "text/plain", StorageKey: "file-key", Size: 1,
+			ID: uuid.NewString(), NoteID: note, Filename: "a.txt", Mime: "text/plain", StorageKey: "file-key", Size: 1,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -290,23 +290,23 @@ func TestStorageKeysIncludePictures(t *testing.T) {
 	})
 }
 
-// A guest sees the names of members and of guests they share a project with in
-// a page's versions, and "Someone", without an ID, for a guest they share none
+// A guest sees the names of members and of guests they share a subnotebook with in
+// a note's versions, and "Someone", without an ID, for a guest they share none
 // with.
 func TestGuestsSeeNames(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
-		p, other, note := w.project("Shared"), w.project("Other"), uuid.NewString()
+		p, other, note := w.subnotebook("Shared"), w.subnotebook("Other"), uuid.NewString()
 		w.joins("second", "guest")
 		w.share(p, true)
 		w.gives("second", p, "editor")
-		w.all("owner", op("page", note, later(1), newPage(p, nil, "Paint")), op("page", note, later(2), map[string]any{"body": "Red."}))
-		w.all("guest", op("page", note, later(3), map[string]any{"body": "Blue."}))
-		w.all("second", op("page", note, later(4), map[string]any{"body": "Green."}))
+		w.all("owner", op("note", note, later(1), newNote(p, nil, "Paint")), op("note", note, later(2), map[string]any{"body": "Red."}))
+		w.all("guest", op("note", note, later(3), map[string]any{"body": "Blue."}))
+		w.all("second", op("note", note, later(4), map[string]any{"body": "Green."}))
 		named := func(role, want string) {
 			t.Helper()
-			versions, err := w.svc.PageVersions(ctx, w.users[role], w.ws, note)
+			versions, err := w.svc.NoteVersions(ctx, w.users[role], w.ws, note)
 			must(t, err)
 			names := map[string]string{}
 			for _, v := range versions {
@@ -322,7 +322,7 @@ func TestGuestsSeeNames(t *testing.T) {
 		}
 		named("guest", "second")
 
-		// Moved to another project, they share none with the first guest.
+		// Moved to another subnotebook, they share none with the first guest.
 		w.gives("second", p, "")
 		w.gives("second", other, "editor")
 		named("guest", syncer.Someone)

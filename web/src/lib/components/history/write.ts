@@ -1,4 +1,4 @@
-// From the editor's nodes to a page's live document: the edits that turn what the
+// From the editor's nodes to a note's live document: the edits that turn what the
 // document says into what a text put back says.
 //
 // The editor's own binding (y-tiptap) compares the two letter by letter and keeps
@@ -12,7 +12,7 @@ import * as Y from 'yjs';
 import { hunks, marksOf, readBlock, readNodes, type Hunk } from './ytext';
 
 type Box = Y.XmlFragment | Y.XmlElement;
-/** What a node of the page holds: other nodes, and the text between them in runs. */
+/** What a node of the note holds: other nodes, and the text between them in runs. */
 type Child = PNode | PNode[];
 /** What a node of the document holds, with its place in it. Texts side by side are one line. */
 type Part = { at: number; length: number } & (
@@ -23,7 +23,7 @@ type Part = { at: number; length: number } & (
 export function writeText(frag: Y.XmlFragment, now: PNode) {
 	const parts = partsOf(frag);
 	const { schema } = now.type;
-	// A block the editor cannot hold is more than one on the page, and stays as long as they do.
+	// A block the editor cannot hold is more than one on the note, and stays as long as they do.
 	const same = (p: Part, at: number, back: boolean) => {
 		const nodes = p.el && readBlock(p.el, schema);
 		if (!nodes?.length) return 0;
@@ -76,7 +76,7 @@ const textOf = (c: Child) =>
 	Array.isArray(c) ? c.map((t) => t.text).join('') : c.textBetween(0, c.content.size, '\n', '\n');
 
 /**
- * Turns some of what a node of the document holds into what the page has
+ * Turns some of what a node of the document holds into what the note has
  * there. end is the place after the last part.
  */
 function writeParts(box: Box, parts: Part[], end: number, children: Child[]) {

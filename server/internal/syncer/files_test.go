@@ -34,7 +34,7 @@ func TestFiles(t *testing.T) {
 		// its name in any case.
 		logo, _ := fileOf(t)(f.svc.CreateFile(ctx, owner, f.ws, syncer.NewFile{Dirs: []string{"Brand"}, Name: "logo.svg", Mime: "image/svg+xml", StorageKey: "k1", Size: 100}, none))
 		dark, _ := fileOf(t)(f.svc.CreateFile(ctx, owner, f.ws, syncer.NewFile{Dirs: []string{"brand"}, Name: "logo-dark.png", Mime: "image/png", StorageKey: "k2", Size: 50}, none))
-		plan, planV1 := fileOf(t)(f.svc.CreateFile(ctx, owner, f.ws, syncer.NewFile{ProjectID: f.shared, Name: "Plan.docx", Mime: "application/octet-stream", StorageKey: "k3", Size: 30}, none))
+		plan, planV1 := fileOf(t)(f.svc.CreateFile(ctx, owner, f.ws, syncer.NewFile{SubnotebookID: f.shared, Name: "Plan.docx", Mime: "application/octet-stream", StorageKey: "k3", Size: 30}, none))
 		rows := rowsOf(t, f, owner, f.ws)
 		if n := counts(rows)["folder"]; n != 1 {
 			t.Fatalf("%d folders made, want 1 (Brand, found again)", n)
@@ -61,34 +61,34 @@ func TestFiles(t *testing.T) {
 			t.Fatalf("FilesUsed = %d, %v; want 250", used, err)
 		}
 
-		// Guests see the files of the projects shared with them, never
-		// Library Files, and add files only there.
+		// Guests see the files of the subnotebooks shared with them, never
+		// Notebook Files, and add files only there.
 		got := counts(rowsOf(t, f, guest, f.ws))
 		if got["folder"] != 0 || got["file"] != 1 || got["file_version"] != 2 {
 			t.Fatalf("a guest sees %v", got)
 		}
 		if err := f.svc.CanAddFile(ctx, guest, f.ws, "", ""); apperr.KindOf(err) != apperr.Forbidden {
-			t.Fatalf("a guest adding to Library Files: %v", err)
+			t.Fatalf("a guest adding to Notebook Files: %v", err)
 		}
 		must(t, f.svc.CanAddFile(ctx, guest, f.ws, f.shared, ""))
 		if err := f.svc.CanAddFile(ctx, guest, f.ws, f.private, ""); apperr.KindOf(err) != apperr.NotFound {
-			t.Fatalf("a guest adding to a project not theirs: %v", err)
+			t.Fatalf("a guest adding to a subnotebook not theirs: %v", err)
 		}
 		if _, _, err := f.svc.FileVersion(ctx, guest, f.ws, planV1); err != nil {
-			t.Fatalf("a guest reading their project's file: %v", err)
+			t.Fatalf("a guest reading their subnotebook's file: %v", err)
 		}
 
-		// Limits: past the library's, nothing is made.
-		_, err = f.svc.CreateFile(ctx, owner, f.ws, syncer.NewFile{Name: "big.bin", Mime: "application/octet-stream", StorageKey: "k5", Size: 51}, syncer.Limits{Library: 300})
+		// Limits: past the notebook's, nothing is made.
+		_, err = f.svc.CreateFile(ctx, owner, f.ws, syncer.NewFile{Name: "big.bin", Mime: "application/octet-stream", StorageKey: "k5", Size: 51}, syncer.Limits{Notebook: 300})
 		if !errors.Is(err, syncer.ErrOverLimit) {
 			t.Fatalf("past the limit: %v", err)
 		}
-		_, err = f.svc.CreateFile(ctx, owner, f.ws, syncer.NewFile{Dirs: []string{"New"}, Name: "big.bin", Mime: "application/octet-stream", StorageKey: "k5", Size: 51}, syncer.Limits{Library: 300})
+		_, err = f.svc.CreateFile(ctx, owner, f.ws, syncer.NewFile{Dirs: []string{"New"}, Name: "big.bin", Mime: "application/octet-stream", StorageKey: "k5", Size: 51}, syncer.Limits{Notebook: 300})
 		if !errors.Is(err, syncer.ErrOverLimit) || counts(rowsOf(t, f, owner, f.ws))["folder"] != 1 {
 			t.Fatalf("a refused upload left a folder behind, or: %v", err)
 		}
-		must(t, f.svc.SetFileLimits(ctx, syncer.Limits{Library: 1 << 20, File: 0}))
-		if l, err := f.svc.FileLimits(ctx); err != nil || l.Library != 1<<20 || l.File != 0 {
+		must(t, f.svc.SetFileLimits(ctx, syncer.Limits{Notebook: 1 << 20, File: 0}))
+		if l, err := f.svc.FileLimits(ctx); err != nil || l.Notebook != 1<<20 || l.File != 0 {
 			t.Fatalf("FileLimits = %+v, %v", l, err)
 		}
 
@@ -96,32 +96,32 @@ func TestFiles(t *testing.T) {
 		// Files are made by uploads alone.
 		wantStatus(t, f.push("owner", op("file", uuid.NewString(), h, map[string]any{"name": "x", "uploaded_by": owner}))[0], "rejected")
 		// A folder never goes inside itself; a file stays in its folder's
-		// project, and a new folder whose parent is in another's is at the top.
+		// subnotebook, and a new folder whose parent is in another's is at the top.
 		a, b := uuid.NewString(), uuid.NewString()
 		wantStatus(t, f.push("owner", op("folder", a, h, map[string]any{"name": "A", "made_by": owner}))[0], "applied")
 		wantStatus(t, f.push("owner", op("folder", b, h, map[string]any{"name": "B", "parent_id": a, "made_by": owner}))[0], "applied")
 		wantStatus(t, f.push("owner", op("folder", a, hlcAt(time.Now().Add(time.Second), "f"), map[string]any{"parent_id": b}))[0], "rejected")
 		stray := uuid.NewString()
-		wantStatus(t, f.push("owner", op("folder", stray, h, map[string]any{"name": "C", "parent_id": a, "project_id": f.shared, "made_by": owner}))[0], "applied")
-		if got := f.rowFields("folder", stray); got["parent_id"] != nil || got["project_id"] != f.shared {
-			t.Fatalf("a folder made in another project's: %v", got)
+		wantStatus(t, f.push("owner", op("folder", stray, h, map[string]any{"name": "C", "parent_id": a, "subnotebook_id": f.shared, "made_by": owner}))[0], "applied")
+		if got := f.rowFields("folder", stray); got["parent_id"] != nil || got["subnotebook_id"] != f.shared {
+			t.Fatalf("a folder made in another subnotebook's: %v", got)
 		}
 		wantStatus(t, f.push("owner", op("file", plan, hlcAt(time.Now().Add(time.Second), "f"), map[string]any{"folder_id": brand}))[0], "rejected")
 		wantStatus(t, f.push("owner", op("folder", uuid.NewString(), h, map[string]any{"name": "a/b", "made_by": owner}))[0], "rejected")
-		// Moving a file to Library Files and its folder is one write;
+		// Moving a file to Notebook Files and its folder is one write;
 		// the guest loses it.
-		wantStatus(t, f.push("owner", op("file", plan, hlcAt(time.Now().Add(2*time.Second), "f"), map[string]any{"project_id": nil, "folder_id": brand}))[0], "applied")
+		wantStatus(t, f.push("owner", op("file", plan, hlcAt(time.Now().Add(2*time.Second), "f"), map[string]any{"subnotebook_id": nil, "folder_id": brand}))[0], "applied")
 		if _, _, err := f.svc.FileVersion(ctx, guest, f.ws, planV1); apperr.KindOf(err) != apperr.NotFound {
-			t.Fatalf("a guest reading a file moved out of their project: %v", err)
+			t.Fatalf("a guest reading a file moved out of their subnotebook: %v", err)
 		}
-		// A guest's move out of their project is refused.
-		wantStatus(t, f.push("owner", op("file", plan, hlcAt(time.Now().Add(3*time.Second), "f"), map[string]any{"project_id": f.shared, "folder_id": nil}))[0], "applied")
-		wantStatus(t, f.push("guest", op("file", plan, hlcAt(time.Now().Add(4*time.Second), "g"), map[string]any{"project_id": nil}))[0], "rejected")
+		// A guest's move out of their subnotebook is refused.
+		wantStatus(t, f.push("owner", op("file", plan, hlcAt(time.Now().Add(3*time.Second), "f"), map[string]any{"subnotebook_id": f.shared, "folder_id": nil}))[0], "applied")
+		wantStatus(t, f.push("guest", op("file", plan, hlcAt(time.Now().Add(4*time.Second), "g"), map[string]any{"subnotebook_id": nil}))[0], "rejected")
 
-		// A page links to a file by the pair; the trash holds a deleted file;
+		// A note links to a file by the pair; the trash holds a deleted file;
 		// a deleted version's bytes are not served.
-		wantStatus(t, f.push("guest", op("page_file", syncer.PairID(f.page, plan), h, map[string]any{"page_id": f.page, "file_id": plan, "added_by": guest}))[0], "applied")
-		wantStatus(t, f.push("guest", op("page_file", uuid.NewString(), h, map[string]any{"page_id": f.page, "file_id": plan, "added_by": guest}))[0], "rejected")
+		wantStatus(t, f.push("guest", op("note_file", syncer.PairID(f.note, plan), h, map[string]any{"note_id": f.note, "file_id": plan, "added_by": guest}))[0], "applied")
+		wantStatus(t, f.push("guest", op("note_file", uuid.NewString(), h, map[string]any{"note_id": f.note, "file_id": plan, "added_by": guest}))[0], "rejected")
 		wantStatus(t, f.push("owner", op("file_version", planV1, hlcAt(time.Now().Add(5*time.Second), "f"), map[string]any{"deleted_at": time.Now().UTC().Format(time.RFC3339Nano)}))[0], "applied")
 		if _, _, err := f.svc.FileVersion(ctx, owner, f.ws, planV1); apperr.KindOf(err) != apperr.NotFound {
 			t.Fatalf("a deleted version: %v", err)

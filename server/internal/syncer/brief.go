@@ -11,10 +11,10 @@ import (
 // Applied describes one accepted op to a Watcher: the row before and
 // after, and which fields the op set.
 type Applied struct {
-	Entity    string
-	ID        string
-	LibraryID string
-	ActorID   string
+	Entity     string
+	ID         string
+	NotebookID string
+	ActorID    string
 	// Created is true when the op made the row.
 	Created  bool
 	Accepted []string
@@ -25,14 +25,14 @@ type Applied struct {
 	// Unfiled is whether the row is in someone's Unfiled, where nobody else is
 	// to hear of it.
 	Unfiled bool
-	// Along are the pages that moved with a page, those under it.
+	// Along are the notes that moved with a note, those under it.
 	Along []string
 	// At is when the server applied it, and Clock when it was made, by
 	// its HLC.
 	At    time.Time
 	Clock time.Time
 	// Via is the API token it came through, if any. FromDoc says it was the
-	// live document writing a page's text, as it does while typing.
+	// live document writing a note's text, as it does while typing.
 	Via     string
 	FromDoc bool
 	// Fields is the row as REST shows it, worked out only if asked for.
@@ -83,67 +83,67 @@ type Watcher interface {
 // SetWatcher connects a Watcher.
 func (s *Service) SetWatcher(w Watcher) { s.watch = w }
 
-// ThreadBrief is what notifications need of a thread on a page.
+// ThreadBrief is what notifications need of a thread on a note.
 type ThreadBrief struct {
-	ID, PageID, LibraryID string
+	ID, NoteID, NotebookID string
 	Place
-	// PageTitle is what the page is called.
-	PageTitle string
+	// NoteTitle is what the note is called.
+	NoteTitle string
 	Deleted   bool
 }
 
-// Place is where a page is: in a project, or in someone's Unfiled, which they
-// alone see. Whoever is told of the page must see it (Sees), which this does not
+// Place is where a note is: in a subnotebook, or in someone's Unfiled, which they
+// alone see. Whoever is told of the note must see it (Sees), which this does not
 // say.
 type Place struct {
-	ProjectID, UnfiledBy string
+	SubnotebookID, UnfiledBy string
 }
 
-// Thread describes a thread on a page. It counts as deleted while it,
-// its page, or what the page is in, is in the trash.
+// Thread describes a thread on a note. It counts as deleted while it,
+// its note, or what the note is in, is in the trash.
 func (s *Service) Thread(ctx context.Context, threadID string) (ThreadBrief, bool, error) {
 	d := s.st.DB()
-	r, err := loadRow(ctx, d, d.Dialect, entities["page_thread"], threadID)
+	r, err := loadRow(ctx, d, d.Dialect, entities["note_thread"], threadID)
 	if err != nil || !r.exists {
 		return ThreadBrief{}, false, err
 	}
-	pageID, _ := r.values["page_id"].(string)
-	page, ok, err := s.Page(ctx, pageID)
+	noteID, _ := r.values["note_id"].(string)
+	note, ok, err := s.Note(ctx, noteID)
 	if err != nil || !ok {
 		return ThreadBrief{}, false, err
 	}
 	return ThreadBrief{
-		ID: r.id, PageID: pageID, LibraryID: r.libraryID, Place: page.Place,
-		PageTitle: page.Title, Deleted: r.values["deleted_at"] != nil || page.Deleted,
+		ID: r.id, NoteID: noteID, NotebookID: r.notebookID, Place: note.Place,
+		NoteTitle: note.Title, Deleted: r.values["deleted_at"] != nil || note.Deleted,
 	}, true, nil
 }
 
-// PageBrief is what notifications need to know about a page.
-type PageBrief struct {
-	ID, LibraryID string
+// NoteBrief is what notifications need to know about a note.
+type NoteBrief struct {
+	ID, NotebookID string
 	Place
-	// Title is what the page is called.
+	// Title is what the note is called.
 	Title string
-	// Deleted is true for a page in the trash, or in a project that is.
+	// Deleted is true for a note in the trash, or in a subnotebook that is.
 	Deleted bool
 }
 
-// Page describes a page, and reports false if there is no such page.
-func (s *Service) Page(ctx context.Context, pageID string) (PageBrief, bool, error) {
+// Note describes a note, and reports false if there is no such note.
+func (s *Service) Note(ctx context.Context, noteID string) (NoteBrief, bool, error) {
 	d := s.st.DB()
-	page, err := loadRow(ctx, d, d.Dialect, entities["page"], pageID)
-	if err != nil || !page.exists {
-		return PageBrief{}, false, err
+	note, err := loadRow(ctx, d, d.Dialect, entities["note"], noteID)
+	if err != nil || !note.exists {
+		return NoteBrief{}, false, err
 	}
-	p := PageBrief{ID: page.id, LibraryID: page.libraryID}
-	p.Title = nameOf(page.values)
-	p.ProjectID, _ = page.values["project_id"].(string)
-	p.UnfiledBy, _ = page.values["unfiled_by"].(string)
-	p.Deleted = page.values["deleted_at"] != nil
-	if p.ProjectID != "" {
-		of, err := loadRow(ctx, d, d.Dialect, entities["project"], p.ProjectID)
+	p := NoteBrief{ID: note.id, NotebookID: note.notebookID}
+	p.Title = nameOf(note.values)
+	p.SubnotebookID, _ = note.values["subnotebook_id"].(string)
+	p.UnfiledBy, _ = note.values["unfiled_by"].(string)
+	p.Deleted = note.values["deleted_at"] != nil
+	if p.SubnotebookID != "" {
+		of, err := loadRow(ctx, d, d.Dialect, entities["subnotebook"], p.SubnotebookID)
 		if err != nil {
-			return PageBrief{}, false, err
+			return NoteBrief{}, false, err
 		}
 		p.Deleted = p.Deleted || of.values["deleted_at"] != nil
 	}
@@ -154,14 +154,14 @@ func (s *Service) Page(ctx context.Context, pageID string) (PageBrief, bool, err
 func (s *Service) ThreadPeople(ctx context.Context, threadID string) ([]string, error) {
 	d := s.st.DB()
 	return queryIDs(ctx, d, rebind(d.Dialect,
-		"SELECT author_id FROM page_comments WHERE thread_id = ? AND deleted_at IS NULL UNION SELECT created_by FROM page_threads WHERE id = ? ORDER BY 1"),
+		"SELECT author_id FROM note_comments WHERE thread_id = ? AND deleted_at IS NULL UNION SELECT created_by FROM note_threads WHERE id = ? ORDER BY 1"),
 		threadID, threadID)
 }
 
-// Sees reports whether a user is a member of the library who may see a row
+// Sees reports whether a user is a member of the notebook who may see a row
 // of it right now.
-func (s *Service) Sees(ctx context.Context, userID, libraryID, entity, id string) (bool, error) {
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
+func (s *Service) Sees(ctx context.Context, userID, notebookID, entity, id string) (bool, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if apperr.KindOf(err) == apperr.NotFound {
 		return false, nil
 	}
@@ -171,7 +171,7 @@ func (s *Service) Sees(ctx context.Context, userID, libraryID, entity, id string
 	d := s.st.DB()
 	e := entities[entity]
 	r, err := loadRow(ctx, d, d.Dialect, e, id)
-	if err != nil || !r.exists || r.libraryID != libraryID {
+	if err != nil || !r.exists || r.notebookID != notebookID {
 		return false, err
 	}
 	in, err := scopeOf(ctx, d, d.Dialect, e, r)

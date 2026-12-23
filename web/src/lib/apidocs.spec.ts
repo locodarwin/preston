@@ -20,18 +20,18 @@ const spec: Spec = {
 		'/instance': {
 			get: { operationId: 'getInstance', tags: ['instance'], security: [], responses: {} }
 		},
-		'/libraries/{libraryId}/recipes': {
+		'/notebooks/{notebookId}/recipes': {
 			get: {
 				operationId: 'listRecipes',
 				tags: ['recipes'],
 				parameters: [
-					{ $ref: '#/components/parameters/LibraryId' } as never,
-					{ name: 'project_id', in: 'query', schema: { type: 'string' } }
+					{ $ref: '#/components/parameters/NotebookId' } as never,
+					{ name: 'subnotebook_id', in: 'query', schema: { type: 'string' } }
 				],
 				responses: {
 					'200': {
 						description: 'A page.',
-						content: { 'application/json': { schema: { $ref: '#/components/schemas/Page' } } }
+						content: { 'application/json': { schema: { $ref: '#/components/schemas/Note' } } }
 					},
 					default: { $ref: '#/components/responses/Error' }
 				}
@@ -49,7 +49,7 @@ const spec: Spec = {
 	},
 	components: {
 		parameters: {
-			LibraryId: { name: 'libraryId', in: 'path', required: true, schema: { type: 'string' } }
+			NotebookId: { name: 'notebookId', in: 'path', required: true, schema: { type: 'string' } }
 		},
 		responses: {
 			Error: {
@@ -117,8 +117,8 @@ describe('the API reference', () => {
 		]);
 		const list = ops[1];
 		expect(list.parameters.map((p) => `${p.in}:${p.name}`)).toEqual([
-			'path:libraryId',
-			'query:project_id'
+			'path:notebookId',
+			'query:subnotebook_id'
 		]);
 		expect(list.responses.map((r) => r.status)).toEqual(['200', 'default']);
 		expect(list.responses[1].description).toBe('Wrong.');
@@ -175,7 +175,7 @@ describe('the API reference', () => {
 			unknown
 		>;
 		expect(shape.box).toEqual(expect.any(Object));
-		const theme = flatten(real, { $ref: '#/components/schemas/LibraryThemeCreate' });
+		const theme = flatten(real, { $ref: '#/components/schemas/NotebookThemeCreate' });
 		for (const field of Object.values(theme.properties ?? {}))
 			expect(exampleOf(real, { ...field, nullable: false, default: undefined })).not.toBeNull();
 	});
@@ -190,17 +190,17 @@ describe('the API reference', () => {
 
 	it('fills in paths and queries', () => {
 		const list = operations(spec)[1];
-		expect(requestPath(list, { libraryId: 'w 1', project_id: 'p' })).toEqual({
-			path: '/libraries/w%201/recipes?project_id=p',
+		expect(requestPath(list, { notebookId: 'w 1', subnotebook_id: 'p' })).toEqual({
+			path: '/notebooks/w%201/recipes?subnotebook_id=p',
 			missing: []
 		});
-		expect(requestPath(list, {}).missing).toEqual(['libraryId']);
+		expect(requestPath(list, {}).missing).toEqual(['notebookId']);
 		// An empty value sent on purpose: a filter's "none".
 		expect(
-			requestPath(list, { libraryId: 'w', project_id: '' }, new Set(['project_id'])).path
-		).toBe('/libraries/w/recipes?project_id=');
-		expect(requestPath(list, { libraryId: 'w', project_id: 'p' }, new Set()).path).toBe(
-			'/libraries/w/recipes'
+			requestPath(list, { notebookId: 'w', subnotebook_id: '' }, new Set(['subnotebook_id'])).path
+		).toBe('/notebooks/w/recipes?subnotebook_id=');
+		expect(requestPath(list, { notebookId: 'w', subnotebook_id: 'p' }, new Set()).path).toBe(
+			'/notebooks/w/recipes'
 		);
 	});
 
@@ -215,14 +215,14 @@ describe('the API reference', () => {
 		expect(new Set(ops.map((o) => o.id)).size).toBe(ops.length);
 		expect(ops.length).toBeGreaterThan(100);
 		const groups = groupByTag(real);
-		expect(groups.map((g) => g.tag)).toContain('pages');
+		expect(groups.map((g) => g.tag)).toContain('notes');
 		for (const op of ops) {
 			for (const r of op.responses) if (r.schema) typeOf(real, r.schema);
 			if (op.body?.schema && op.body.type === 'application/json') {
 				expect(typeof exampleOf(real, op.body.schema), op.id).toBe('object');
 			}
 		}
-		const create = ops.find((o) => o.id === 'createProject')!;
+		const create = ops.find((o) => o.id === 'createSubnotebook')!;
 		expect(exampleOf(real, create.body!.schema)).toEqual({ name: 'Text' });
 	});
 });

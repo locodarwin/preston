@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { apiCall, newPerson, openPage, pngBuffer, SIGNED_OUT } from './helpers';
+import { apiCall, newPerson, openNote, pngBuffer, SIGNED_OUT } from './helpers';
 
 // Images put in at their own size, at the left, each with a line after it
 // where the next words go; sizing one keeps it at the left; and its size and
@@ -12,12 +12,12 @@ async function person(browser: Browser, name: string) {
 
 async function seed(page: Page) {
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Lines ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Lines ${Date.now()}` }))
 		.body.id;
 	const make = async (entity: string, body: unknown) =>
-		(await apiCall(page, 'POST', `/libraries/${ws}/${entity}`, body)).body.id as string;
-	const project = await make('projects', { type: 'novel', name: 'Garden' });
-	return { ws, project };
+		(await apiCall(page, 'POST', `/notebooks/${ws}/${entity}`, body)).body.id as string;
+	const subnotebook = await make('subnotebooks', { type: 'novel', name: 'Garden' });
+	return { ws, subnotebook };
 }
 
 /** Pastes image files into what has focus, as a screenshot pasted does. */
@@ -75,12 +75,12 @@ const fromLeft = (figure: Locator) =>
 const settle = (page: Page) => page.waitForTimeout(150);
 
 /**
- * Waits for a page's words to reach the server, so that nothing it sends
+ * Waits for a note's words to reach the server, so that nothing it sends
  * back puts the caret where it was before keys moved it.
  */
 async function saved(page: Page, ws: string, words: string) {
 	await expect
-		.poll(async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages`)).body.items[0]?.body)
+		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0]?.body)
 		.toContain(words);
 	await page.waitForTimeout(300);
 }
@@ -94,9 +94,9 @@ test.describe('images put in', () => {
 		browser
 	}) => {
 		const { page } = await person(browser, 'Juniper');
-		const { ws, project } = await seed(page);
-		await openPage(page, ws, { project_id: project });
-		const body = page.getByLabel('Page', { exact: true });
+		const { ws, subnotebook } = await seed(page);
+		await openNote(page, ws, { subnotebook_id: subnotebook });
+		const body = page.getByLabel('Note', { exact: true });
 		await body.click();
 		await page.keyboard.type('Before after');
 		await saved(page, ws, 'Before after');
@@ -128,7 +128,7 @@ test.describe('images put in', () => {
 			.poll(() => lines(body))
 			.toEqual(['Before [shot]', 'Then after', '[east]', '[west]', 'Last']);
 		await expect
-			.poll(async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages`)).body.items[0].body)
+			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0].body)
 			.toMatch(
 				/^Before !\[shot\]\([^)]+\)\n\nThen after\n\n!\[east\]\([^)]+\)\n\n!\[west\]\([^)]+\)\n\nLast$/
 			);
@@ -154,7 +154,7 @@ test.describe('images put in', () => {
 		await expect(west).not.toHaveAttribute('data-size');
 		expect(await fromLeft(west)).toBeGreaterThan(20);
 		await expect
-			.poll(async () => (await apiCall(page, 'GET', `/libraries/${ws}/pages`)).body.items[0].body)
+			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0].body)
 			.toMatch(
 				new RegExp(
 					`!\\[east\\]\\([^)]+\\)<!-- preston:image ${size} -->\\n\\n!\\[west\\]\\([^)]+\\)<!-- preston:image auto center -->`
@@ -163,7 +163,7 @@ test.describe('images put in', () => {
 
 		// Through the Markdown view, edited there, both come back as they were.
 		await page.getByRole('button', { name: 'Markdown' }).click();
-		const md = page.getByLabel('Page as Markdown');
+		const md = page.getByLabel('Note as Markdown');
 		await expect(md).toHaveValue(new RegExp(`<!-- preston:image ${size} -->`));
 		await md.press('ControlOrMeta+End');
 		await md.pressSequentially(' too');
@@ -181,11 +181,11 @@ test.describe('images put in', () => {
 		browser
 	}) => {
 		const { page } = await person(browser, 'Sorrel');
-		const { ws, project } = await seed(page);
-		await openPage(page, ws, { project_id: project });
+		const { ws, subnotebook } = await seed(page);
+		await openNote(page, ws, { subnotebook_id: subnotebook });
 		await page.getByRole('button', { name: /^Comments on this page/ }).click();
-		await page.getByRole('button', { name: 'Comment on the page' }).first().click();
-		const box = page.getByLabel('Your comment on the page');
+		await page.getByRole('button', { name: 'Comment on the note' }).first().click();
+		const box = page.getByLabel('Your comment on the note');
 		await expect(box).toBeFocused();
 		await page.keyboard.type('Look here');
 		for (let i = 0; i < 'here'.length; i++) await page.keyboard.press('ArrowLeft');
@@ -220,7 +220,7 @@ test.describe('images put in', () => {
 		await expect
 			.poll(
 				async () =>
-					(await apiCall(page, 'GET', `/libraries/${ws}/page-comments`)).body.items[0]?.body
+					(await apiCall(page, 'GET', `/notebooks/${ws}/note-comments`)).body.items[0]?.body
 			)
 			.toMatch(
 				new RegExp(
@@ -228,16 +228,16 @@ test.describe('images put in', () => {
 				)
 			);
 		const shown = page
-			.getByRole('article', { name: 'Comments on the page' })
+			.getByRole('article', { name: 'Comments on the note' })
 			.getByRole('img', { name: 'heron' });
 		await expect(shown).toHaveAttribute('data-size', size!);
 	});
 
 	test('Insert an image: the caret waits on the line after the image', async ({ browser }) => {
 		const { page } = await person(browser, 'Bracken');
-		const { ws, project } = await seed(page);
-		await openPage(page, ws, { project_id: project });
-		const body = page.getByLabel('Page', { exact: true });
+		const { ws, subnotebook } = await seed(page);
+		await openNote(page, ws, { subnotebook_id: subnotebook });
+		const body = page.getByLabel('Note', { exact: true });
 		await body.click();
 		await page.keyboard.type('/ima');
 		await page.keyboard.press('Enter');
@@ -276,10 +276,10 @@ test('on a narrow column, a sized image with no side stays at the left; one on a
 	browser
 }) => {
 	const { page } = await person(browser, 'Tansy');
-	const { ws, project } = await seed(page);
+	const { ws, subnotebook } = await seed(page);
 	await page.setViewportSize({ width: 420, height: 800 });
-	const main = await openPage(page, ws, { project_id: project });
-	const body = page.getByLabel('Page', { exact: true });
+	const main = await openNote(page, ws, { subnotebook_id: subnotebook });
+	const body = page.getByLabel('Note', { exact: true });
 	const src = (name: string) =>
 		page.evaluate(
 			async ({ to, name, data }) => {
@@ -289,11 +289,11 @@ test('on a narrow column, a sized image with no side stays at the left; one on a
 				const res = await fetch(`/api/v1${to}/attachments`, { method: 'POST', body: form });
 				return `/api/v1${to.replace(/\/pages\/.*/, '')}/attachments/${(await res.json()).id}/file`;
 			},
-			{ to: `/libraries/${ws}/pages/${main}`, name, data: pngBuffer(80, 50).toString('base64') }
+			{ to: `/notebooks/${ws}/pages/${main}`, name, data: pngBuffer(80, 50).toString('base64') }
 		);
 	const plain = await src('plain.png');
 	const floated = await src('floated.png');
-	await apiCall(page, 'PATCH', `/libraries/${ws}/pages/${main}`, {
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${main}`, {
 		body: `![plain](${plain})<!-- preston:image 40 -->\n\n![floated](${floated})<!-- preston:image 40 left -->\n\nWords`
 	});
 	const figure = (name: string) =>

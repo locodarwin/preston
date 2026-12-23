@@ -1,5 +1,5 @@
-// A small library for the style guide: two projects with pages and files, and
-// a few unfiled pages. It lives in memory only
+// A small notebook for the style guide: two subnotebooks with notes and files, and
+// a few unfiled notes. It lives in memory only
 // (engine.sample): what is done to it on the page is never saved.
 import { DEFAULTS, type Entity } from '#lib/sync/entities.js';
 import type { Row } from '#lib/sync/replica.svelte.js';
@@ -7,13 +7,13 @@ import { builtInTemplateId } from '#lib/sync/workedids.js';
 
 export const SAMPLE_WS = 'style-guide';
 export const SAMPLE_ME = 'u-sample';
-export const SAMPLE_PROJECT = 'p-garden';
-/** The first page of it. */
-export const GARDEN_PAGE = '7c2b9f10-4d1e-4b57-8a3c-91d0e5f6a7b8';
+export const SAMPLE_SUBNOTEBOOK = 'p-garden';
+/** The first note of it. */
+export const GARDEN_NOTE = '7c2b9f10-4d1e-4b57-8a3c-91d0e5f6a7b8';
 const PERSON = builtInTemplateId(SAMPLE_WS, 'person');
-/** A page under it, linked to from it, as the app's links need an ID of this shape. */
+/** A note under it, linked to from it, as the app's links need an ID of this shape. */
 export const PLANTING = '5a1e0c3e-2b7d-4f6a-9c1e-3d8b2a7f4e10';
-const pageLink = (id: string) => `/pages?page=${id}`;
+const noteLink = (id: string) => `/notes?note=${id}`;
 
 /** A moment some days from now, at an hour of that day, as the server keeps them. */
 function at(offset: number, hour = 12): string {
@@ -32,32 +32,32 @@ const row = (entity: Entity, id: string, values: Record<string, unknown>): Row =
 
 export function sampleRows(): Row[] {
 	return [
-		row('project', SAMPLE_PROJECT, {
+		row('subnotebook', SAMPLE_SUBNOTEBOOK, {
 			name: 'Garden',
 			description: 'Beds, seeds and what grew where.',
 			color: 'green',
 			owner_id: SAMPLE_ME,
 			sort_key: 'a0'
 		}),
-		row('project', 'p-orchard', {
+		row('subnotebook', 'p-orchard', {
 			name: 'Orchard',
 			color: 'orange',
 			owner_id: SAMPLE_ME,
 			private: true,
 			sort_key: 'a1'
 		}),
-		row('page_template', PERSON, {
+		row('note_template', PERSON, {
 			name: 'Person',
 			color: 'teal',
 			fields: [{ id: 'f-age', name: 'Age', kind: 'short_text' }],
 			body: '## Who they are',
 			sort_key: 'a0'
 		}),
-		row('page', GARDEN_PAGE, {
-			project_id: SAMPLE_PROJECT,
+		row('note', GARDEN_NOTE, {
+			subnotebook_id: SAMPLE_SUBNOTEBOOK,
 			title: 'The garden',
 			body: [
-				`Everything about the garden. Sowing dates are in the [Planting calendar](${pageLink(PLANTING)}).`,
+				`Everything about the garden. Sowing dates are in the [Planting calendar](${noteLink(PLANTING)}).`,
 				'## This year',
 				'- [x] Tomatoes along the south fence\n- [ ] **Beans** where the squash was last year',
 				'> [!TIP]\n> Water in the morning, before the heat.',
@@ -66,83 +66,87 @@ export function sampleRows(): Row[] {
 			].join('\n\n'),
 			sort_key: 'a0'
 		}),
-		row('page_thread', 'th-beans', {
-			page_id: GARDEN_PAGE,
+		row('note_thread', 'th-beans', {
+			note_id: GARDEN_NOTE,
 			created_by: 'u-pia',
 			quote: 'where the squash was last year',
 			anchor: ''
 		}),
-		row('page_comment', 'pc-beans', {
-			page_id: GARDEN_PAGE,
+		row('note_comment', 'pc-beans', {
+			note_id: GARDEN_NOTE,
 			thread_id: 'th-beans',
 			author_id: 'u-pia',
 			body: 'Should we rest this bed instead?'
 		}),
-		row('page_thread', 'th-fence', {
-			page_id: GARDEN_PAGE,
+		row('note_thread', 'th-fence', {
+			note_id: GARDEN_NOTE,
 			created_by: SAMPLE_ME,
 			quote: 'along the south fence',
 			anchor: '',
 			resolved_at: '2026-10-20T12:00:00Z'
 		}),
-		row('page_comment', 'pc-fence', {
-			page_id: GARDEN_PAGE,
+		row('note_comment', 'pc-fence', {
+			note_id: GARDEN_NOTE,
 			thread_id: 'th-fence',
 			author_id: SAMPLE_ME,
 			body: 'Or the north one? It gets less wind.'
 		}),
-		row('page', PLANTING, {
-			project_id: SAMPLE_PROJECT,
-			parent_id: GARDEN_PAGE,
+		row('note', PLANTING, {
+			subnotebook_id: SAMPLE_SUBNOTEBOOK,
+			parent_id: GARDEN_NOTE,
 			title: 'Planting calendar',
-			body: `Start peppers indoors in *late February*. Back to the [Garden](${pageLink(GARDEN_PAGE)}).`,
+			body: `Start peppers indoors in *late February*. Back to the [Garden](${noteLink(GARDEN_NOTE)}).`,
 			sort_key: 'a0'
 		}),
-		row('page', 'pg-frost', {
-			project_id: SAMPLE_PROJECT,
+		row('note', 'pg-frost', {
+			subnotebook_id: SAMPLE_SUBNOTEBOOK,
 			parent_id: PLANTING,
 			title: 'Frost dates',
 			sort_key: 'a0',
-			// Locked, so the tree shows how a locked page looks.
+			// Locked, so the tree shows how a locked note looks.
 			locked_by: SAMPLE_ME,
 			locked_at: '2026-03-01T09:00:00Z'
 		}),
-		row('page', 'pg-suppliers', {
-			project_id: SAMPLE_PROJECT,
-			parent_id: GARDEN_PAGE,
+		row('note', 'pg-suppliers', {
+			subnotebook_id: SAMPLE_SUBNOTEBOOK,
+			parent_id: GARDEN_NOTE,
 			title: 'Suppliers',
 			sort_key: 'a1'
 		}),
-		row('page', 'pg-hale', {
-			project_id: SAMPLE_PROJECT,
+		row('note', 'pg-hale', {
+			subnotebook_id: SAMPLE_SUBNOTEBOOK,
 			title: 'Mr. Hale',
 			template_id: PERSON,
 			aliases: ['the gardener'],
 			body: 'He knows the soil here.',
 			sort_key: 'a1'
 		}),
-		row('page_field', 'pf-hale-age', {
-			page_id: 'pg-hale',
+		row('note_field', 'pf-hale-age', {
+			note_id: 'pg-hale',
 			field_id: 'f-age',
 			name: 'Age',
 			kind: 'short_text',
 			value: '71',
 			sort_key: 'a0'
 		}),
-		row('page', 'pg-hose', {
+		row('note', 'pg-hose', {
 			unfiled_by: SAMPLE_ME,
 			created_at: at(-1, 9),
 			body: 'Ask at the hardware store about a longer hose.',
 			sort_key: 'a0'
 		}),
-		row('page', 'pg-bulbs', {
+		row('note', 'pg-bulbs', {
 			unfiled_by: SAMPLE_ME,
 			created_at: at(-3, 18),
 			title: 'Bulbs to order',
 			sort_key: 'a1'
 		}),
 		// The Garden's files: a folder, and files with their versions.
-		row('folder', 'fo-photos', { project_id: SAMPLE_PROJECT, name: 'Photos', made_by: SAMPLE_ME }),
+		row('folder', 'fo-photos', {
+			subnotebook_id: SAMPLE_SUBNOTEBOOK,
+			name: 'Photos',
+			made_by: SAMPLE_ME
+		}),
 		...sampleFile('fi-plan', 'Bed plan.pdf', 'application/pdf', 184_320, 2, null),
 		...sampleFile(
 			'fi-seeds',
@@ -173,7 +177,7 @@ function sampleFile(
 ): Row[] {
 	const out = [
 		row('file', id, {
-			project_id: SAMPLE_PROJECT,
+			subnotebook_id: SAMPLE_SUBNOTEBOOK,
 			folder_id: folder,
 			name,
 			uploaded_by: SAMPLE_ME,

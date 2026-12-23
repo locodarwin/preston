@@ -20,10 +20,10 @@ type recorder struct {
 	mu        sync.Mutex
 	ended     []string
 	changed   []string
-	forgotten []string // library IDs
-	access    []string // library/user
+	forgotten []string // notebook IDs
+	access    []string // notebook/user
 	people    []string // users told of a change in people
-	settled   []string // library/user whose Unfiled was asked after
+	settled   []string // notebook/user whose Unfiled was asked after
 	st        *store.Store
 	onForget  func() // runs while deletion takes content out, between its checks
 }
@@ -49,31 +49,31 @@ func (r *recorder) PeopleChanged(ids ...string) {
 	r.people = append(r.people, ids...)
 }
 
-func (r *recorder) AccessChanged(libraryID, userID string) {
+func (r *recorder) AccessChanged(notebookID, userID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.access = append(r.access, libraryID+"/"+userID)
+	r.access = append(r.access, notebookID+"/"+userID)
 }
 
-func (r *recorder) SettleProjects(context.Context, string) error { return nil }
+func (r *recorder) SettleSubnotebooks(context.Context, string) error { return nil }
 
-func (r *recorder) ReturnPrivateProjects(context.Context, string, string) error { return nil }
+func (r *recorder) ReturnPrivateSubnotebooks(context.Context, string, string) error { return nil }
 
-func (r *recorder) SettleUnfiled(_ context.Context, libraryID, userID string) error {
+func (r *recorder) SettleUnfiled(_ context.Context, notebookID, userID string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.settled = append(r.settled, libraryID+"/"+userID)
+	r.settled = append(r.settled, notebookID+"/"+userID)
 	return nil
 }
 
-func (r *recorder) EndLibrary(_ context.Context, _ string, end func(store.Queries) error) error {
+func (r *recorder) EndNotebook(_ context.Context, _ string, end func(store.Queries) error) error {
 	return r.st.InTx(context.Background(), end)
 }
 
-func (r *recorder) Forget(_ context.Context, libraryID, _ string) error {
+func (r *recorder) Forget(_ context.Context, notebookID, _ string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.forgotten = append(r.forgotten, libraryID)
+	r.forgotten = append(r.forgotten, notebookID)
 	if r.onForget != nil {
 		r.onForget()
 	}
@@ -88,27 +88,27 @@ func TestDeleteAccount(t *testing.T) {
 		f.svc.SetEvents(rec)
 		f.svc.SetContent(rec)
 		owner := f.setup(t)
-		team, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		team, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		dana, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, team.ID, "dana@example.com", authz.Member), nil, "Dana", accounts.Client{UserAgent: "laptop"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		solo, _ := f.svc.CreateLibrary(ctx, dana.User.ID, "Solo")
-		co, _ := f.svc.CreateLibrary(ctx, dana.User.ID, "Dana Co")
+		solo, _ := f.svc.CreateNotebook(ctx, dana.User.ID, "Solo")
+		co, _ := f.svc.CreateNotebook(ctx, dana.User.ID, "Dana Co")
 		eli, _, err := f.svc.AcceptInvite(ctx, f.invite(t, dana.User, co.ID, "eli@example.com", authz.Member), nil, "Eli", accounts.Client{UserAgent: "phone"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		personal, _ := f.svc.Libraries(ctx, dana.User.ID)
+		personal, _ := f.svc.Notebooks(ctx, dana.User.ID)
 
 		// Typing the wrong address, being the only admin, and leaving a
-		// library others use with no owner are all refused.
+		// notebook others use with no owner are all refused.
 		wantKind(t, f.svc.DeleteAccount(ctx, dana.User.ID, "dan@example.com"), accounts.Invalid)
 		wantKind(t, f.svc.DeleteAccount(ctx, owner.User.ID, owner.User.Email), accounts.Conflict)
 		err = f.svc.DeleteAccount(ctx, dana.User.ID, "DANA@example.com ")
 		wantKind(t, err, accounts.Conflict)
 		if !strings.Contains(err.Error(), "Dana Co") {
-			t.Errorf("the refusal does not name the library: %v", err)
+			t.Errorf("the refusal does not name the notebook: %v", err)
 		}
 		if len(rec.forgotten) != 0 {
 			t.Fatal("a refused deletion changed content")
@@ -145,10 +145,10 @@ func TestDeleteAccount(t *testing.T) {
 				t.Errorf("%s left: %d, %v", table, n, err)
 			}
 		}
-		// Their own libraries are gone for good; shared ones stay without them.
+		// Their own notebooks are gone for good; shared ones stay without them.
 		for _, ws := range []string{personal[0].ID, solo.ID} {
-			if _, err := f.st.GetAnyLibrary(ctx, ws); err == nil {
-				t.Errorf("library %s is still there", ws)
+			if _, err := f.st.GetAnyNotebook(ctx, ws); err == nil {
+				t.Errorf("notebook %s is still there", ws)
 			}
 		}
 		for _, ws := range []string{team.ID, co.ID} {
@@ -165,7 +165,7 @@ func TestDeleteAccount(t *testing.T) {
 		}
 		for _, id := range []string{owner.User.ID, eli.User.ID, dana.User.ID} {
 			if !slices.Contains(rec.changed, id) {
-				t.Errorf("%s was not told their libraries changed", id)
+				t.Errorf("%s was not told their notebooks changed", id)
 			}
 		}
 		// Others can be invited with the address again, as someone new.
@@ -181,37 +181,37 @@ func TestDeleteAccount(t *testing.T) {
 		if err := f.svc.DeleteAccount(ctx, owner.User.ID, owner.User.Email); err != nil {
 			t.Fatalf("the owner, alone in Team, could not leave: %v", err)
 		}
-		if _, err := f.st.GetAnyLibrary(ctx, team.ID); err == nil {
-			t.Error("a library left with nobody in it stayed")
+		if _, err := f.st.GetAnyNotebook(ctx, team.ID); err == nil {
+			t.Error("a notebook left with nobody in it stayed")
 		}
 	})
 }
 
-// A shared library its only owner deleted, with others still in it,
+// A shared notebook its only owner deleted, with others still in it,
 // cannot be reached to hand over: it goes with the account instead of
 // blocking it for good.
-func TestDeleteAccountWithDeletedLibrary(t *testing.T) {
+func TestDeleteAccountWithDeletedNotebook(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t)
-		team, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		team, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		alice, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, team.ID, "alice@example.com", authz.Member), nil, "Alice", accounts.Client{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		old, _ := f.svc.CreateLibrary(ctx, alice.User.ID, "Old team")
+		old, _ := f.svc.CreateNotebook(ctx, alice.User.ID, "Old team")
 		if _, _, err := f.svc.AcceptInvite(ctx, f.invite(t, alice.User, old.ID, "eli@example.com", authz.Member), nil, "Eli", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.svc.DeleteLibrary(ctx, alice.User.ID, old.ID); err != nil {
+		if err := f.svc.DeleteNotebook(ctx, alice.User.ID, old.ID); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.svc.DeleteAccount(ctx, alice.User.ID, "alice@example.com"); err != nil {
-			t.Fatalf("a deleted library blocked deleting the account: %v", err)
+			t.Fatalf("a deleted notebook blocked deleting the account: %v", err)
 		}
-		if _, err := f.st.GetAnyLibrary(ctx, old.ID); err == nil {
-			t.Error("the deleted library is still there")
+		if _, err := f.st.GetAnyNotebook(ctx, old.ID); err == nil {
+			t.Error("the deleted notebook is still there")
 		}
 	})
 }
@@ -226,7 +226,7 @@ func TestDeleteAccountChecksAgain(t *testing.T) {
 		f.svc.SetEvents(rec)
 		f.svc.SetContent(rec)
 		owner := f.setup(t)
-		team, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		team, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		dana, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, team.ID, "dana@example.com", authz.Member), nil, "Dana", accounts.Client{})
 		if err != nil {
 			t.Fatal(err)
@@ -267,7 +267,7 @@ func TestPrivateRowsGoWithTheAccount(t *testing.T) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t)
-		team, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		team, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		dana, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, team.ID, "dana@example.com", authz.Member), nil, "Dana", accounts.Client{})
 		if err != nil {
 			t.Fatal(err)
@@ -275,9 +275,9 @@ func TestPrivateRowsGoWithTheAccount(t *testing.T) {
 		seq := 100
 		for _, who := range []string{owner.User.ID, dana.User.ID} {
 			for _, q := range []string{
-				`INSERT INTO pages (id, library_id, unfiled_by, created_by, title, sort_key, clocks, created_at, updated_at) VALUES ('n` + who + `', ?, '` + who + `', '` + who + `', 'A secret', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
-				`INSERT INTO dictionary_words (id, library_id, user_id, word, clocks, created_at, updated_at) VALUES ('w` + who + `', ?, '` + who + `', 'Voss', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
-				fmt.Sprintf(`INSERT INTO change_log (library_id, seq, entity, entity_id, scope, data, actor_id, created_at) VALUES (?, %d, 'page', 'n%s', '%s', '{}', '%s', '2026-10-28T09:00:00Z')`, seq, who, store.PrivateScope(who), who),
+				`INSERT INTO notes (id, notebook_id, unfiled_by, created_by, title, sort_key, clocks, created_at, updated_at) VALUES ('n` + who + `', ?, '` + who + `', '` + who + `', 'A secret', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
+				`INSERT INTO dictionary_words (id, notebook_id, user_id, word, clocks, created_at, updated_at) VALUES ('w` + who + `', ?, '` + who + `', 'Voss', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
+				fmt.Sprintf(`INSERT INTO change_log (notebook_id, seq, entity, entity_id, scope, data, actor_id, created_at) VALUES (?, %d, 'note', 'n%s', '%s', '{}', '%s', '2026-10-28T09:00:00Z')`, seq, who, store.PrivateScope(who), who),
 			} {
 				if _, err := d.ExecContext(ctx, rebind(d, q), team.ID); err != nil {
 					t.Fatal(err)
@@ -288,7 +288,7 @@ func TestPrivateRowsGoWithTheAccount(t *testing.T) {
 		left := func() string {
 			t.Helper()
 			var notes, words, changes int
-			if err := d.QueryRowContext(ctx, "SELECT (SELECT COUNT(*) FROM pages), (SELECT COUNT(*) FROM dictionary_words), (SELECT COUNT(*) FROM change_log)").Scan(&notes, &words, &changes); err != nil {
+			if err := d.QueryRowContext(ctx, "SELECT (SELECT COUNT(*) FROM notes), (SELECT COUNT(*) FROM dictionary_words), (SELECT COUNT(*) FROM change_log)").Scan(&notes, &words, &changes); err != nil {
 				t.Fatal(err)
 			}
 			return fmt.Sprintf("%d notes, %d words, %d changes", notes, words, changes)
@@ -311,15 +311,15 @@ func TestFormerMembers(t *testing.T) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t)
-		team, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		team, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		dana, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, team.ID, "dana@example.com", authz.Member), nil, "Dana", accounts.Client{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, q := range []string{
-			`INSERT INTO projects (id, library_id, name, sort_key, clocks, created_at, updated_at) VALUES ('s1', ?, 'Garden', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
-			`INSERT INTO pages (id, library_id, project_id, created_by, title, sort_key, clocks, created_at, updated_at) VALUES ('p1', ?, 's1', '` + owner.User.ID + `', 'Plan', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
-			`INSERT INTO page_threads (id, library_id, page_id, quote, created_by, clocks, created_at, updated_at) VALUES ('t1', ?, 'p1', '', '` + dana.User.ID + `', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
+			`INSERT INTO subnotebooks (id, notebook_id, name, sort_key, clocks, created_at, updated_at) VALUES ('s1', ?, 'Garden', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
+			`INSERT INTO notes (id, notebook_id, subnotebook_id, created_by, title, sort_key, clocks, created_at, updated_at) VALUES ('p1', ?, 's1', '` + owner.User.ID + `', 'Plan', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
+			`INSERT INTO note_threads (id, notebook_id, note_id, quote, created_by, clocks, created_at, updated_at) VALUES ('t1', ?, 'p1', '', '` + dana.User.ID + `', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
 		} {
 			if _, err := d.ExecContext(ctx, rebind(d, q), team.ID); err != nil {
 				t.Fatal(err)
@@ -332,13 +332,13 @@ func TestFormerMembers(t *testing.T) {
 		// text; deleting her takes both out.
 		notice := func(id, kind, title, body string) {
 			t.Helper()
-			if _, err := d.ExecContext(ctx, rebind(d, `INSERT INTO notifications (id, user_id, library_id, kind, actor_id, title, body, in_app, created_at)
+			if _, err := d.ExecContext(ctx, rebind(d, `INSERT INTO notifications (id, user_id, notebook_id, kind, actor_id, title, body, in_app, created_at)
 				VALUES (?, ?, ?, ?, ?, ?, ?, TRUE, ?)`), id, owner.User.ID, team.ID, kind, dana.User.ID, title, body, "2026-10-28T09:00:00Z"); err != nil {
 				t.Fatal(err)
 			}
 		}
 		notice("n1", "invite_accepted", "Dana joined Team", "Dana (dana@example.com) accepted your invitation.")
-		notice("n2", "page_comment", "Dana commented on Plan", "A question")
+		notice("n2", "note_comment", "Dana commented on Plan", "A question")
 		if err := f.svc.DeleteAccount(ctx, dana.User.ID, "dana@example.com"); err != nil {
 			t.Fatal(err)
 		}

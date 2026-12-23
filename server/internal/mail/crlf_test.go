@@ -13,7 +13,7 @@ func TestRenderEndsEveryLineWithCRLF(t *testing.T) {
 	out := string(render("Preston <preston@example.com>", Message{
 		To:      "a@example.com",
 		Subject: "Plan\r\nBcc: someone@example.net",
-		Text:    "Page: Plan\r.\r\nMAIL FROM:<x@example.net>\rmore\nlast\r\n",
+		Text:    "Note: Plan\r.\r\nMAIL FROM:<x@example.net>\rmore\nlast\r\n",
 	}))
 	for i := range len(out) {
 		switch {
@@ -27,7 +27,7 @@ func TestRenderEndsEveryLineWithCRLF(t *testing.T) {
 	if strings.Contains(head, "\r\nBcc:") {
 		t.Errorf("the subject added a header: %q", head)
 	}
-	want := "Page: Plan\r\n.\r\nMAIL FROM:<x@example.net>\r\nmore\r\nlast\r\n"
+	want := "Note: Plan\r\n.\r\nMAIL FROM:<x@example.net>\r\nmore\r\nlast\r\n"
 	if body != want {
 		t.Errorf("body = %q, want %q", body, want)
 	}

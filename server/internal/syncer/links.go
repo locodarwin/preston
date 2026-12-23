@@ -1,10 +1,10 @@
 package syncer
 
-// Links between pages. A link is an ordinary Markdown link to an address in the
-// app that names one: ?page=<id>, on any path. When what a page is called
+// Links between notes. A link is an ordinary Markdown link to an address in the
+// app that names one: ?note=<id>, on any path. When what a note is called
 // changes, by its title or by the first line of one that has none, the links to
-// it that still show its old name take the new one, in every page that holds
-// one, so a link always shows the current name. page_links lists which pages
+// it that still show its old name take the new one, in every note that holds
+// one, so a link always shows the current name. note_links lists which notes
 // link to what, so a rename reads only those.
 
 import (
@@ -36,11 +36,11 @@ func SetAppAddress(base string) {
 	}
 }
 
-// LinkTarget is the ID of the page a link's address points at, or "" for an
+// LinkTarget is the ID of the note a link's address points at, or "" for an
 // address that is not one of the app's: a path in it, or a full address of the
 // app's own host. A browser follows "//host", a backslash for a slash and a tab
 // inside to another site, so none of those is the app's, though shown with a
-// page's name (and renamed with it) they would look it.
+// note's name (and renamed with it) they would look it.
 func LinkTarget(href string) string {
 	if strings.ContainsAny(href, "\\ \t\n\r") {
 		return ""
@@ -55,13 +55,13 @@ func LinkTarget(href string) string {
 	default:
 		return ""
 	}
-	if id := u.Query().Get("page"); len(id) == 36 && uuid.Validate(id) == nil {
+	if id := u.Query().Get("note"); len(id) == 36 && uuid.Validate(id) == nil {
 		return id
 	}
 	return ""
 }
 
-// renamesDeep is how far a new name goes on from page to page: a page without a
+// renamesDeep is how far a new name goes on from note to note: a note without a
 // title that begins with a link is called by that link's words, so its own name
 // changes with them. Two that begin with links to each other would go on for
 // as long as a name can be.
@@ -69,26 +69,26 @@ const renamesDeep = 4
 
 type renameKey struct{}
 
-// renamed gives the links to a page its new name (renameLinks), when it has one.
-func (s *Service) renamed(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, libraryID string, r *row, was, is string, now time.Time) error {
+// renamed gives the links to a note its new name (renameLinks), when it has one.
+func (s *Service) renamed(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, notebookID string, r *row, was, is string, now time.Time) error {
 	deep, _ := ctx.Value(renameKey{}).(int)
 	if was == is || deep >= renamesDeep {
 		return nil
 	}
-	return s.renameLinks(context.WithValue(ctx, renameKey{}, deep+1), q, tx, v, libraryID, r.id, ownScope(entities["page"], r), was, is, now)
+	return s.renameLinks(context.WithValue(ctx, renameKey{}, deep+1), q, tx, v, notebookID, r.id, ownScope(entities["note"], r), was, is, now)
 }
 
-// renameLinks gives the links to a renamed page (target) in the library's pages
+// renameLinks gives the links to a renamed note (target) in the notebook's notes
 // its new name, as the server's own edit of each, whoever renamed it: a rename
-// reaches pages they cannot see, and is never refused for them. The pages are
-// those page_links says link to it, and of those only the ones whose every
-// reader sees the target: the new name of a page in someone's Unfiled, or in a
-// project someone is not in, never shows in a page they read.
-func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, libraryID, target string, in scope, oldName, newName string, now time.Time) error {
+// reaches notes they cannot see, and is never refused for them. The notes are
+// those note_links says link to it, and of those only the ones whose every
+// reader sees the target: the new name of a note in someone's Unfiled, or in a
+// subnotebook someone is not in, never shows in a note they read.
+func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, notebookID, target string, in scope, oldName, newName string, now time.Time) error {
 	d := s.st.DB()
 	v = serverViewer(v.userID)
 	points := func(href string) bool { return LinkTarget(href) == target }
-	ids, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT page_id FROM page_links WHERE library_id = ? AND target_id = ? ORDER BY page_id"), libraryID, target)
+	ids, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT note_id FROM note_links WHERE notebook_id = ? AND target_id = ? ORDER BY note_id"), notebookID, target)
 	if err != nil || len(ids) == 0 {
 		return err
 	}
@@ -96,7 +96,7 @@ func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, 
 	if err != nil {
 		return err
 	}
-	people, err := everyViewer(ctx, q, libraryID)
+	people, err := everyViewer(ctx, q, notebookID)
 	if err != nil {
 		return err
 	}
@@ -126,12 +126,12 @@ func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, 
 		if update == nil {
 			continue
 		}
-		if err := s.derivedOp(ctx, q, tx, v, libraryID, updateRows, uuid.Must(uuid.NewV7()).String(), serverHLC(now), map[string]any{
-			"page_id": id, "data": base64.StdEncoding.EncodeToString(update), "deleted_at": nil,
+		if err := s.derivedOp(ctx, q, tx, v, notebookID, updateRows, uuid.Must(uuid.NewV7()).String(), serverHLC(now), map[string]any{
+			"note_id": id, "data": base64.StdEncoding.EncodeToString(update), "deleted_at": nil,
 		}, now); err != nil {
 			return err
 		}
-		if err := s.renderDoc(ctx, q, tx, v, libraryID, id, "", now); err != nil {
+		if err := s.renderDoc(ctx, q, tx, v, notebookID, id, "", now); err != nil {
 			return err
 		}
 	}
@@ -149,9 +149,9 @@ func seenByReaders(people []*viewer, doc, target scope) bool {
 	return true
 }
 
-// linkTargets are the pages Markdown links to, each once.
+// linkTargets are the notes Markdown links to, each once.
 func linkTargets(md string) []string {
-	if !strings.Contains(md, "page=") {
+	if !strings.Contains(md, "note=") {
 		return nil
 	}
 	var out []string
@@ -163,17 +163,17 @@ func linkTargets(md string) []string {
 	return out
 }
 
-// indexLinks keeps page_links in step with a page's body as written: fresh is a
+// indexLinks keeps note_links in step with a note's body as written: fresh is a
 // row just made, which has none yet.
-func indexLinks(ctx context.Context, q querier, dialect db.Dialect, libraryID, id, md string, fresh bool) error {
+func indexLinks(ctx context.Context, q querier, dialect db.Dialect, notebookID, id, md string, fresh bool) error {
 	if !fresh {
-		if _, err := q.ExecContext(ctx, rebind(dialect, "DELETE FROM page_links WHERE page_id = ?"), id); err != nil {
+		if _, err := q.ExecContext(ctx, rebind(dialect, "DELETE FROM note_links WHERE note_id = ?"), id); err != nil {
 			return err
 		}
 	}
 	for _, target := range linkTargets(md) {
-		if _, err := q.ExecContext(ctx, rebind(dialect, "INSERT INTO page_links (library_id, page_id, target_id)"+
-			" VALUES (?, ?, ?) ON CONFLICT DO NOTHING"), libraryID, id, target); err != nil {
+		if _, err := q.ExecContext(ctx, rebind(dialect, "INSERT INTO note_links (notebook_id, note_id, target_id)"+
+			" VALUES (?, ?, ?) ON CONFLICT DO NOTHING"), notebookID, id, target); err != nil {
 			return err
 		}
 	}

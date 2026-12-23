@@ -1,23 +1,23 @@
 <script lang="ts">
-	// What a token reaches: every library of its person, now and later, or
+	// What a token reaches: every notebook of its person, now and later, or
 	// the ones chosen here. value is null for all of them.
 	import { uuid } from '../../uuid';
 
 	interface Props {
-		/** The libraries it may reach: its person's. */
-		libraries: { id: string; name: string }[];
+		/** The notebooks it may reach: its person's. */
+		notebooks: { id: string; name: string }[];
 		value: string[] | null;
 		legend: string;
-		/** Whose they are, for "All your notebooks" or "All its libraries". */
+		/** Whose they are, for "All your notebooks" or "All its notebooks". */
 	}
 
-	let { libraries, value = $bindable(), legend }: Props = $props();
+	let { notebooks, value = $bindable(), legend }: Props = $props();
 	const id = `reach-${uuid()}`;
 
 	const chosen = $derived(new Set(value ?? []));
 
 	function toggle(ws: string, on: boolean) {
-		value = libraries.map((w) => w.id).filter((w) => (w === ws ? on : chosen.has(w)));
+		value = notebooks.map((w) => w.id).filter((w) => (w === ws ? on : chosen.has(w)));
 	}
 </script>
 
@@ -32,13 +32,13 @@
 			type="radio"
 			name="{id}-mode"
 			checked={value !== null}
-			onchange={() => (value = libraries.length === 1 ? [libraries[0]!.id] : [])}
+			onchange={() => (value = notebooks.length === 1 ? [notebooks[0]!.id] : [])}
 		/>
 		These notebooks only
 	</label>
 	{#if value !== null}
 		<div class="list" role="group" aria-label="Notebooks it reaches">
-			{#each libraries as w (w.id)}
+			{#each notebooks as w (w.id)}
 				<label class="choice">
 					<input
 						type="checkbox"
@@ -51,7 +51,7 @@
 				<p class="hint">You are in no notebook yet.</p>
 			{/each}
 		</div>
-		{#if !value.length && libraries.length}
+		{#if !value.length && notebooks.length}
 			<p class="hint" role="status">Choose at least one.</p>
 		{/if}
 	{/if}

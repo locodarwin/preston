@@ -112,7 +112,7 @@ func TestSignOutEverywhereEndsInvitesAndDevices(t *testing.T) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t).User
-		team, err := f.svc.CreateLibrary(ctx, owner.ID, "Team")
+		team, err := f.svc.CreateNotebook(ctx, owner.ID, "Team")
 		if err != nil {
 			t.Fatal(err)
 		}

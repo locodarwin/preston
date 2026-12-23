@@ -29,17 +29,17 @@ type Preferences struct {
 	// out keeps its default keys.
 	Shortcuts map[string][]string `json:"shortcuts"`
 	// CustomTheme names one of the person's own themes (user_themes), or
-	// a theme one of their libraries offers (library_themes), or is
+	// a theme one of their notebooks offers (notebook_themes), or is
 	// null for the built-in Theme alone. Only its shape is checked:
 	// the theme may be saved after this, or deleted, and the app then
 	// shows Theme, the built-in it was based on.
 	CustomTheme *string `json:"customTheme"`
-	// ThemeAnswers are the suggested library themes the person answered
+	// ThemeAnswers are the suggested notebook themes the person answered
 	// (Use it, or No thanks), oldest first, so each is asked about once,
 	// on every device.
 	ThemeAnswers []string `json:"themeAnswers"`
-	// WikiToolbar is whether wiki pages show the formatting toolbar.
-	WikiToolbar bool `json:"wikiToolbar"`
+	// NoteToolbar is whether notes show the formatting toolbar.
+	NoteToolbar bool `json:"noteToolbar"`
 	// HideRead is whether the notifications panel leaves out the ones
 	// already read. Nothing is deleted: turned off, they show again.
 	HideRead bool `json:"hideRead"`
@@ -62,7 +62,7 @@ func DefaultPreferences() Preferences {
 		Theme: themes[0], Scheme: schemes[0], Density: densities[0], FontSize: fontSizes[0],
 		WeekStart: weekStarts[0], DateFormat: dateFormats[0], Clock: clocks[0],
 		SingleKeyShortcuts: true, Shortcuts: map[string][]string{}, ThemeAnswers: []string{},
-		WikiToolbar: true,
+		NoteToolbar: true,
 	}
 }
 
@@ -113,8 +113,8 @@ func (p *Preferences) set(key string, raw json.RawMessage) error {
 		return oneOf(&p.Clock, clocks)
 	case "singleKeyShortcuts":
 		return flag(&p.SingleKeyShortcuts)
-	case "wikiToolbar":
-		return flag(&p.WikiToolbar)
+	case "noteToolbar":
+		return flag(&p.NoteToolbar)
 	case "hideRead":
 		return flag(&p.HideRead)
 	case "accentHue":

@@ -401,8 +401,8 @@ export interface paths {
 		};
 		/**
 		 * @description A person's picture, as the avatar field of a User, Member,
-		 *     AdminUser, ProjectGuest or Notification names it. Only they, the
-		 *     people they share a library with and instance admins may see it;
+		 *     AdminUser, SubnotebookGuest or Notification names it. Only they, the
+		 *     people they share a notebook with and instance admins may see it;
 		 *     anyone else gets 404, as for a key that names nothing. A new
 		 *     picture has a new key, so a response may be cached for a year.
 		 */
@@ -448,13 +448,13 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * @description Deletes the caller's account, for good. The personal library goes,
-		 *     and so does every shared library where the caller is the only
-		 *     member; in shared libraries with others, what the caller wrote
+		 * @description Deletes the caller's account, for good. The personal notebook goes,
+		 *     and so does every shared notebook where the caller is the only
+		 *     member; in shared notebooks with others, what the caller wrote
 		 *     stays, credited to "Deleted user", except what is in the caller's
-		 *     Unfiled and the private projects that no editor takes over, which go
+		 *     Unfiled and the private subnotebooks that no editor takes over, which go
 		 *     too (getDeletionPreview). It is refused (409) while the caller is the
-		 *     only owner of a shared library others use, or the instance's only admin. Every session
+		 *     only owner of a shared notebook others use, or the instance's only admin. Every session
 		 *     ends; the response clears the cookie. Needs a sign-in from the last
 		 *     10 minutes: an older session gets 403 with the code sign_in_again.
 		 */
@@ -472,7 +472,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description What deleting the account would do to the caller's private projects and Unfiled pages, to show before they delete it. */
+		/** @description What deleting the account would do to the caller's private subnotebooks and Unfiled notes, to show before they delete it. */
 		get: operations['getDeletionPreview'];
 		put?: never;
 		post?: never;
@@ -663,7 +663,7 @@ export interface paths {
 		get: operations['getNotificationSettings'];
 		/**
 		 * @description Replaces the caller's preferences. Mentions always show in the
-		 *     app, whatever is sent. A library's choice other than app or off is
+		 *     app, whatever is sent. A notebook's choice other than app or off is
 		 *     refused.
 		 */
 		put: operations['updateNotificationSettings'];
@@ -1045,23 +1045,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries': {
+	'/notebooks': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		get: operations['listLibraries'];
+		get: operations['listNotebooks'];
 		put?: never;
-		post: operations['createLibrary'];
+		post: operations['createNotebook'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}': {
+	'/notebooks/{notebookId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1071,14 +1071,14 @@ export interface paths {
 		get?: never;
 		put?: never;
 		post?: never;
-		/** @description Deletes the library, for its owners. Needs a sign-in from the last ten minutes (403 sign_in_again). */
-		delete: operations['deleteLibrary'];
+		/** @description Deletes the notebook, for its owners. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		delete: operations['deleteNotebook'];
 		options?: never;
 		head?: never;
-		patch: operations['renameLibrary'];
+		patch: operations['renameNotebook'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/members': {
+	'/notebooks/{notebookId}/members': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1094,15 +1094,15 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/people': {
+	'/notebooks/{notebookId}/people': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Who the asker can see in the library, by name and picture, with no email addresses, for naming people and for mentions. Members see everyone. A guest sees the members and the guests who share a project with them. A guest's projects are those they are given, as far as the asker may know, so a list of who can reach a project can be worked out from this. */
-		get: operations['listLibraryPeople'];
+		/** @description Who the asker can see in the notebook, by name and picture, with no email addresses, for naming people and for mentions. Members see everyone. A guest sees the members and the guests who share a subnotebook with them. A guest's subnotebooks are those they are given, as far as the asker may know, so a list of who can reach a subnotebook can be worked out from this. */
+		get: operations['listNotebookPeople'];
 		put?: never;
 		post?: never;
 		delete?: never;
@@ -1111,14 +1111,14 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/former-members': {
+	'/notebooks/{notebookId}/former-members': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description People whose work (comments and files) is in the library but who no longer belong to it, so it keeps a name: those who left, and deleted accounts, named "Deleted user". */
+		/** @description People whose work (comments and files) is in the notebook but who no longer belong to it, so it keeps a name: those who left, and deleted accounts, named "Deleted user". */
 		get: operations['listFormerMembers'];
 		put?: never;
 		post?: never;
@@ -1128,14 +1128,14 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/theme-use': {
+	'/notebooks/{notebookId}/theme-use': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description How many members use each theme the library offers (its library_theme rows), by theme id; it names no one. Owners and admins only. */
+		/** @description How many members use each theme the notebook offers (its notebook_theme rows), by theme id; it names no one. Owners and admins only. */
 		get: operations['getThemeUse'];
 		put?: never;
 		post?: never;
@@ -1145,15 +1145,15 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/projects/{projectId}/guests': {
+	'/notebooks/{notebookId}/subnotebooks/{subnotebookId}/guests': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The library's guests and whether each is in the project. For whoever manages its people. The project's people (listProjectPeople) say more. */
-		get: operations['listProjectGuests'];
+		/** @description The notebook's guests and whether each is in the subnotebook. For whoever manages its people. The subnotebook's people (listSubnotebookPeople) say more. */
+		get: operations['listSubnotebookGuests'];
 		put?: never;
 		post?: never;
 		delete?: never;
@@ -1162,7 +1162,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/projects/{projectId}/guests/{userId}': {
+	'/notebooks/{notebookId}/subnotebooks/{subnotebookId}/guests/{userId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1170,25 +1170,25 @@ export interface paths {
 			cookie?: never;
 		};
 		get?: never;
-		/** @description Makes a guest an editor of the project, unless they have a role in it (setProjectRole gives any). Their devices load the library afresh and the project arrives. */
-		put: operations['shareProject'];
+		/** @description Makes a guest an editor of the subnotebook, unless they have a role in it (setSubnotebookRole gives any). Their devices load the notebook afresh and the subnotebook arrives. */
+		put: operations['shareSubnotebook'];
 		post?: never;
-		/** @description Takes the project from a guest. Their devices load the library afresh, and the project's content disappears from them. */
-		delete: operations['unshareProject'];
+		/** @description Takes the subnotebook from a guest. Their devices load the notebook afresh, and the subnotebook's content disappears from them. */
+		delete: operations['unshareSubnotebook'];
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/projects/{projectId}/people': {
+	'/notebooks/{notebookId}/subnotebooks/{subnotebookId}/people': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Who is in a project, its owner first, as far as the caller may know: commenters and readers are told of its owner, editors and commenters, and not of its readers. Email addresses are for whoever manages the project's people. */
-		get: operations['listProjectPeople'];
+		/** @description Who is in a subnotebook, its owner first, as far as the caller may know: commenters and readers are told of its owner, editors and commenters, and not of its readers. Email addresses are for whoever manages the subnotebook's people. */
+		get: operations['listSubnotebookPeople'];
 		put?: never;
 		post?: never;
 		delete?: never;
@@ -1197,7 +1197,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/projects/{projectId}/people/{userId}': {
+	'/notebooks/{notebookId}/subnotebooks/{subnotebookId}/people/{userId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1205,17 +1205,17 @@ export interface paths {
 			cookie?: never;
 		};
 		get?: never;
-		/** @description Gives someone who is in the library a role in the project, or changes the one they have: a guest in any project, and a member in a private one (they are editors of every other). For the project's owner, and in a project that is not private the library's owners and admins. Their devices load the library afresh. Not in a personal library (403 personal_library). */
-		put: operations['setProjectRole'];
+		/** @description Gives someone who is in the notebook a role in the subnotebook, or changes the one they have: a guest in any subnotebook, and a member in a private one (they are editors of every other). For the subnotebook's owner, and in a subnotebook that is not private the notebook's owners and admins. Their devices load the notebook afresh. Not in a personal notebook (403 personal_notebook). */
+		put: operations['setSubnotebookRole'];
 		post?: never;
-		/** @description Takes someone out of a project, or leaves it when the user is the caller. Their devices load the library afresh, and the project disappears from them. */
-		delete: operations['leaveProject'];
+		/** @description Takes someone out of a subnotebook, or leaves it when the user is the caller. Their devices load the notebook afresh, and the subnotebook disappears from them. */
+		delete: operations['leaveSubnotebook'];
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/projects/{projectId}/owner': {
+	'/notebooks/{notebookId}/subnotebooks/{subnotebookId}/owner': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1223,8 +1223,8 @@ export interface paths {
 			cookie?: never;
 		};
 		get?: never;
-		/** @description Hands a project to another member of its library, who is then its owner. Whose it was stays in it as an editor, and is told. For whoever manages the project's people. Needs a sign-in from the last ten minutes (403 sign_in_again). */
-		put: operations['handOverProject'];
+		/** @description Hands a subnotebook to another member of its notebook, who is then its owner. Whose it was stays in it as an editor, and is told. For whoever manages the subnotebook's people. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		put: operations['handOverSubnotebook'];
 		post?: never;
 		delete?: never;
 		options?: never;
@@ -1232,17 +1232,17 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/projects/{projectId}/private': {
+	'/notebooks/{notebookId}/subnotebooks/{subnotebookId}/private': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The members who see the project now and would not once it is private, for its owner to pick whom to keep. Empty for a project that is private. */
-		get: operations['previewPrivateProject'];
-		/** @description Makes a project private, or opens it to the library again. For its owner only, not for the library's owners and admins. The members in keep stay in it, as editors; its guests stay as they are; every other device lets go of it. Not in a personal library (403 personal_library). */
-		put: operations['setProjectPrivate'];
+		/** @description The members who see the subnotebook now and would not once it is private, for its owner to pick whom to keep. Empty for a subnotebook that is private. */
+		get: operations['previewPrivateSubnotebook'];
+		/** @description Makes a subnotebook private, or opens it to the notebook again. For its owner only, not for the notebook's owners and admins. The members in keep stay in it, as editors; its guests stay as they are; every other device lets go of it. Not in a personal notebook (403 personal_notebook). */
+		put: operations['setSubnotebookPrivate'];
 		post?: never;
 		delete?: never;
 		options?: never;
@@ -1250,76 +1250,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/projects/{projectId}/library': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		get?: never;
-		/** @description Moves a project to another library, whole: its pages with their text, history, comments and everything on them, its files and its words, and what is in the trash. For the project's owner, who must be in the other library and not as a guest there; to share a project of a personal library, its owner moves it. The people and open invitations of the project stay behind: whoever sees it from then on is decided in the other library. Its owner stays its owner if they are a member there, and the caller is otherwise. Files checked out are released, pages lose their template, and pages elsewhere lose their links to its files. A project in the trash is refused (409). Not open to API tokens. */
-		put: operations['moveProject'];
-		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/projects/{projectId}/activity': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/** @description What happened to a project itself, newest first: that it went to someone else, was made private or opened again, or came from another library. For its editors and owner. */
-		get: operations['listProjectActivity'];
-		put?: never;
-		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/projects/{projectId}/invites': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/** @description The open invitations to a project, for whoever manages its people. */
-		get: operations['listProjectInvites'];
-		put?: never;
-		/** @description Invites someone to one project by email, for whoever manages its people. They join the library as a guest who sees that project. The email names the project, not the library. Someone who is in the library already is given the role at once and no invitation is sent. Not in a personal library (403 personal_library). */
-		post: operations['createProjectInvite'];
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/private-projects': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/** @description How many private projects the library holds and the room they take, for its owners and admins. Nothing else is said of those they are not in. */
-		get: operations['getPrivateProjectsUse'];
-		put?: never;
-		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
-	'/libraries/{libraryId}/members/{userId}': {
+	'/notebooks/{notebookId}/subnotebooks/{subnotebookId}/notebook': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1327,27 +1258,96 @@ export interface paths {
 			cookie?: never;
 		};
 		get?: never;
+		/** @description Moves a subnotebook to another notebook, whole: its notes with their text, history, comments and everything on them, its files and its words, and what is in the trash. For the subnotebook's owner, who must be in the other notebook and not as a guest there; to share a subnotebook of a personal notebook, its owner moves it. The people and open invitations of the subnotebook stay behind: whoever sees it from then on is decided in the other notebook. Its owner stays its owner if they are a member there, and the caller is otherwise. Files checked out are released, notes lose their template, and notes elsewhere lose their links to its files. A subnotebook in the trash is refused (409). Not open to API tokens. */
+		put: operations['moveSubnotebook'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/subnotebooks/{subnotebookId}/activity': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description What happened to a subnotebook itself, newest first: that it went to someone else, was made private or opened again, or came from another notebook. For its editors and owner. */
+		get: operations['listSubnotebookActivity'];
 		put?: never;
 		post?: never;
-		/** @description Removes a member, or leaves the library when the user is the caller. Their projects go to the library's first owner, except private ones: those go to the editor, a member of the library, who has been in them the longest, with a copy to whoever left, or else to the personal library of whoever left. What is in their Unfiled goes to the Unfiled of their personal library, and nobody else is told of it. Removing someone else needs a sign-in from the last ten minutes (403 sign_in_again); leaving doesn't. */
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/subnotebooks/{subnotebookId}/invites': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The open invitations to a subnotebook, for whoever manages its people. */
+		get: operations['listSubnotebookInvites'];
+		put?: never;
+		/** @description Invites someone to one subnotebook by email, for whoever manages its people. They join the notebook as a guest who sees that subnotebook. The email names the subnotebook, not the notebook. Someone who is in the notebook already is given the role at once and no invitation is sent. Not in a personal notebook (403 personal_notebook). */
+		post: operations['createSubnotebookInvite'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/private-subnotebooks': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description How many private subnotebooks the notebook holds and the room they take, for its owners and admins. Nothing else is said of those they are not in. */
+		get: operations['getPrivateSubnotebooksUse'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/members/{userId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Removes a member, or leaves the notebook when the user is the caller. Their subnotebooks go to the notebook's first owner, except private ones: those go to the editor, a member of the notebook, who has been in them the longest, with a copy to whoever left, or else to the personal notebook of whoever left. What is in their Unfiled goes to the Unfiled of their personal notebook, and nobody else is told of it. Removing someone else needs a sign-in from the last ten minutes (403 sign_in_again); leaving doesn't. */
 		delete: operations['removeMember'];
 		options?: never;
 		head?: never;
-		/** @description Changes a member's role. One who becomes a guest sees only the projects they were given and their own Unfiled, and the library's first owner owns theirs that are not private. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		/** @description Changes a member's role. One who becomes a guest sees only the subnotebooks they were given and their own Unfiled, and the notebook's first owner owns theirs that are not private. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		patch: operations['changeMemberRole'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/invites': {
+	'/notebooks/{notebookId}/invites': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Open invitations, without those to a private project whose people the caller doesn't manage. */
+		/** @description Open invitations, without those to a private subnotebook whose people the caller doesn't manage. */
 		get: operations['listInvites'];
 		put?: never;
-		/** @description Invites someone by email. Inviting an owner or an admin needs a sign-in from the last ten minutes (403 sign_in_again). Not to a personal library (403 personal_library). */
+		/** @description Invites someone by email. Inviting an owner or an admin needs a sign-in from the last ten minutes (403 sign_in_again). Not to a personal notebook (403 personal_notebook). */
 		post: operations['createInvite'];
 		delete?: never;
 		options?: never;
@@ -1355,7 +1355,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/invites/{inviteId}': {
+	'/notebooks/{notebookId}/invites/{inviteId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1365,14 +1365,14 @@ export interface paths {
 		get?: never;
 		put?: never;
 		post?: never;
-		/** @description Cancels an invitation. One to a project is for whoever manages its people. */
+		/** @description Cancels an invitation. One to a subnotebook is for whoever manages its people. */
 		delete: operations['revokeInvite'];
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/sync/bootstrap': {
+	'/notebooks/{notebookId}/sync/bootstrap': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1380,7 +1380,7 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * @description Every row of the library the caller may see, those in the trash too, and
+		 * @description Every row of the notebook the caller may see, those in the trash too, and
 		 *     the change number they reflect. An app that syncs another schema version, or
 		 *     names none, is answered 426 with the code update_required, so that
 		 *     it reloads before it reads what it may not know how to keep.
@@ -1394,7 +1394,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/sync/changes': {
+	'/notebooks/{notebookId}/sync/changes': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1402,7 +1402,7 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * @description Changes after a change number, a stretch at a time. A page that moved
+		 * @description Changes after a change number, a stretch at a time. A note that moved
 		 *     into what the caller sees comes whole, with everything on it, and one
 		 *     that moved out of it comes as gone (SyncChange). 410 Gone means the
 		 *     device is out of step and must bootstrap again: the server was
@@ -1418,7 +1418,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/sync/push': {
+	'/notebooks/{notebookId}/sync/push': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1434,9 +1434,9 @@ export interface paths {
 		 *     app keeps its operations and sends them once it has reloaded. One
 		 *     that names a user other than the session's is refused whole with
 		 *     409 and the code other_user: the browser has signed in as someone
-		 *     else since the edits were made. One made on a copy of the library
+		 *     else since the edits were made. One made on a copy of the notebook
 		 *     from before the caller's access changed is refused whole with 410: the
-		 *     app loads the library afresh, then sends its operations again. An
+		 *     app loads the notebook afresh, then sends its operations again. An
 		 *     operation the caller's role does not allow is refused by itself, with
 		 *     the code not_allowed; so is one on a row the caller does not see, as one
 		 *     on a row that does not exist is.
@@ -1448,7 +1448,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-moves': {
+	'/notebooks/{notebookId}/note-moves': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1458,38 +1458,38 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * @description Moves pages in one step: into a project, under another page, or into
-		 *     your own Unfiled (project_id and parent_id both null). Everything under
-		 *     and on each page goes along. All of them move or none does. A page
+		 * @description Moves notes in one step: into a subnotebook, under another note, or into
+		 *     your own Unfiled (subnotebook_id and parent_id both null). Everything under
+		 *     and on each note goes along. All of them move or none does. A note
 		 *     given together with one it is under goes along with that one and stays
 		 *     under it.
 		 *
-		 *     Taking a page out of a project needs the right to delete it there, and
-		 *     putting it in a project needs an editor's. A page you do not see, and a
-		 *     project or a page to move to that you do not see or that is in the
-		 *     trash, answer 404; a locked page, or one with a locked page under it,
-		 *     answers 409 with the code page_locked; a page moved under itself, or
-		 *     deeper than 64, answers 400. Pages already in the place asked for stay as
+		 *     Taking a note out of a subnotebook needs the right to delete it there, and
+		 *     putting it in a subnotebook needs an editor's. A note you do not see, and a
+		 *     subnotebook or a note to move to that you do not see or that is in the
+		 *     trash, answer 404; a locked note, or one with a locked note under it,
+		 *     answers 409 with the code note_locked; a note moved under itself, or
+		 *     deeper than 64, answers 400. Notes already in the place asked for stay as
 		 *     they are.
 		 *
-		 *     Whoever sees the new place has the pages at once, with their history, and
+		 *     Whoever sees the new place has the notes at once, with their history, and
 		 *     whoever does not lets go of them.
 		 */
-		post: operations['movePages'];
+		post: operations['moveNotes'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/trash': {
+	'/notebooks/{notebookId}/trash': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Projects, page templates, pages, folders and files in the trash that the caller sees, the pages of their own Unfiled too, the one the server took last first. Each stays 30 days from when the server took its deletion (trashedAt, the server's last change to it), whatever its deleted_at, which the deleting device or script sent. It stays longer while something in it is live or was deleted later, or someone still writes in it. Restore one by syncing deleted_at back to null. */
+		/** @description Subnotebooks, note templates, notes, folders and files in the trash that the caller sees, the notes of their own Unfiled too, the one the server took last first. Each stays 30 days from when the server took its deletion (trashedAt, the server's last change to it), whatever its deleted_at, which the deleting device or script sent. It stays longer while something in it is live or was deleted later, or someone still writes in it. Restore one by syncing deleted_at back to null. */
 		get: operations['listTrash'];
 		put?: never;
 		post?: never;
@@ -1499,15 +1499,15 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/pages/{pageId}/versions': {
+	'/notebooks/{notebookId}/notes/{noteId}/versions': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The history of a page's text, newest first: its body after each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most, or until much of the text is taken out at once), and as each body written whole (a restore, a REST write) left it. A version with no actorId is the text the page had before its history began. The history thins with age: every version of the last two days is kept, then the last and the longest of each hour for thirty days, and then of each day. Past 500 versions or 50 MB it thins sooner, but keeps the last version of every day. It holds the page's last 100 locks and unlocks besides. It goes along when the page moves, so it holds what was written before the page was shared. For editors and owners of its project, and whoever's Unfiled it is in. */
-		get: operations['listPageVersions'];
+		/** @description The history of a note's text, newest first: its body after each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most, or until much of the text is taken out at once), and as each body written whole (a restore, a REST write) left it. A version with no actorId is the text the note had before its history began. The history thins with age: every version of the last two days is kept, then the last and the longest of each hour for thirty days, and then of each day. Past 500 versions or 50 MB it thins sooner, but keeps the last version of every day. It holds the note's last 100 locks and unlocks besides. It goes along when the note moves, so it holds what was written before the note was shared. For editors and owners of its subnotebook, and whoever's Unfiled it is in. */
+		get: operations['listNoteVersions'];
 		put?: never;
 		post?: never;
 		delete?: never;
@@ -1516,7 +1516,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/pages/{pageId}/attachments': {
+	'/notebooks/{notebookId}/notes/{noteId}/attachments': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1525,15 +1525,15 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Uploads a file (25 MB at most) and adds it to the page. The new row also arrives by sync. A device that must name the file before it can send it, in the page's text or as its picture, chooses attachment_id itself. The same person sending the same bytes again with the same ID to the same page gets the row made the first time, and nothing more is stored; an ID in use for anything else is refused (409). */
-		post: operations['uploadPageAttachment'];
+		/** @description Uploads a file (25 MB at most) and adds it to the note. The new row also arrives by sync. A device that must name the file before it can send it, in the note's text or as its picture, chooses attachment_id itself. The same person sending the same bytes again with the same ID to the same page gets the row made the first time, and nothing more is stored; an ID in use for anything else is refused (409). */
+		post: operations['uploadNoteAttachment'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/pages/{pageId}/linked-images': {
+	'/notebooks/{notebookId}/notes/{noteId}/linked-images': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1542,22 +1542,22 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Fetches an image from another site's address, once, and adds it to the page as an attachment, which Preston serves from then on: pages never load images from other sites. Only web servers on the public internet are reached, on ports 80 and 443 and never at the server's own addresses, checked again at every redirect (three at most) and for every address a name answers with. Addresses the server's PRESTON_IMAGE_LINK_ALLOW names are reached only when the address given names them, never by a redirect. The file must be a PNG, JPEG, GIF, WebP or SVG image by its bytes, whatever its name or type say, 25 MB at most, fetched within 20 seconds. Refused with 400 (invalid) for what is not a web address, and with 422 and a code with words for people: refused (an address not fetched from), not_image, or unfetchable for anything else that went wrong, said no more precisely; 413 when too large. Limited per person. Not open to API tokens. The new row also arrives by sync. */
-		post: operations['fetchPageLinkedImage'];
+		/** @description Fetches an image from another site's address, once, and adds it to the note as an attachment, which Preston serves from then on: notes never load images from other sites. Only web servers on the public internet are reached, on ports 80 and 443 and never at the server's own addresses, checked again at every redirect (three at most) and for every address a name answers with. Addresses the server's PRESTON_IMAGE_LINK_ALLOW names are reached only when the address given names them, never by a redirect. The file must be a PNG, JPEG, GIF, WebP or SVG image by its bytes, whatever its name or type say, 25 MB at most, fetched within 20 seconds. Refused with 400 (invalid) for what is not a web address, and with 422 and a code with words for people: refused (an address not fetched from), not_image, or unfetchable for anything else that went wrong, said no more precisely; 413 when too large. Limited per person. Not open to API tokens. The new row also arrives by sync. */
+		post: operations['fetchNoteLinkedImage'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/attachments/{attachmentId}/file': {
+	'/notebooks/{notebookId}/attachments/{attachmentId}/file': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The file of a page's attachment, for whoever sees the page. Images display in the browser; everything else downloads. The address goes on working when its page moves to another library. */
+		/** @description The file of a note's attachment, for whoever sees the note. Images display in the browser; everything else downloads. The address goes on working when its note moves to another notebook. */
 		get: operations['downloadAttachment'];
 		put?: never;
 		post?: never;
@@ -1567,7 +1567,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/file-uploads': {
+	'/notebooks/{notebookId}/file-uploads': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1576,7 +1576,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Uploads a file to Files: to a project's files with project_id, else to Library Files (members only), in folder_id there or at the top. path, when given, is where the file goes below that, as a dropped folder holds it ("Screens/Board.png"): each folder named on the way is found by its name (any case) or made, and its last part is the file's name; without it the file keeps the name it was sent with. Names taken already are not checked: choose another, or upload a new version of the file there instead. Refused past this Preston's limits (413). The new rows also arrive by sync. A device that must know the file's address before it can send it chooses file_id and version_id itself. The same person sending the same bytes again with the same IDs and project gets the rows made the first time, and nothing more is stored; IDs in use for anything else are refused (409). */
+		/** @description Uploads a file to Files: to a subnotebook's files with subnotebook_id, else to Notebook Files (members only), in folder_id there or at the top. path, when given, is where the file goes below that, as a dropped folder holds it ("Screens/Board.png"): each folder named on the way is found by its name (any case) or made, and its last part is the file's name; without it the file keeps the name it was sent with. Names taken already are not checked: choose another, or upload a new version of the file there instead. Refused past this Preston's limits (413). The new rows also arrive by sync. A device that must know the file's address before it can send it chooses file_id and version_id itself. The same person sending the same bytes again with the same IDs and subnotebook gets the rows made the first time, and nothing more is stored; IDs in use for anything else are refused (409). */
 		post: operations['uploadFile'];
 		delete?: never;
 		options?: never;
@@ -1584,7 +1584,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/files/{fileId}/versions': {
+	'/notebooks/{notebookId}/files/{fileId}/versions': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1601,7 +1601,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/files/{fileId}/check-out': {
+	'/notebooks/{notebookId}/files/{fileId}/check-out': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1610,7 +1610,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Checks a file in Files out in your name: until you check it in, nobody else adds a version of it, deletes it or deletes its versions; anyone may still read, download, rename, move and link it. A file you have checked out already stays as it is. One someone else has is refused with a 409 and the code file_checked_out, naming them. Answers with the file and the version it shows, whose bytes are at /libraries/{libraryId}/file-versions/{fileVersionId}/file. */
+		/** @description Checks a file in Files out in your name: until you check it in, nobody else adds a version of it, deletes it or deletes its versions; anyone may still read, download, rename, move and link it. A file you have checked out already stays as it is. One someone else has is refused with a 409 and the code file_checked_out, naming them. Answers with the file and the version it shows, whose bytes are at /notebooks/{notebookId}/file-versions/{fileVersionId}/file. */
 		post: operations['checkOutFile'];
 		delete?: never;
 		options?: never;
@@ -1618,7 +1618,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/files/{fileId}/check-in': {
+	'/notebooks/{notebookId}/files/{fileId}/check-in': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1627,7 +1627,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Checks in a file you have checked out, so others may add versions again. To upload your changes and check in at once, send check_in with the new version to POST /libraries/{libraryId}/files/{fileId}/versions instead. Someone else's check-out is refused with a 409 and the code file_checked_out; an owner or admin may release it with release true, and they are told. A file nobody has checked out stays as it is. */
+		/** @description Checks in a file you have checked out, so others may add versions again. To upload your changes and check in at once, send check_in with the new version to POST /notebooks/{notebookId}/files/{fileId}/versions instead. Someone else's check-out is refused with a 409 and the code file_checked_out; an owner or admin may release it with release true, and they are told. A file nobody has checked out stays as it is. */
 		post: operations['checkInFile'];
 		delete?: never;
 		options?: never;
@@ -1635,7 +1635,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/file-versions/{fileVersionId}/file': {
+	'/notebooks/{notebookId}/file-versions/{fileVersionId}/file': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1652,7 +1652,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/file-saves': {
+	'/notebooks/{notebookId}/file-saves': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -1661,7 +1661,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Save to Files: puts a copy of a page's attachment in Files, where project_id and folder_id say, as uploadFile would. The two share the stored bytes; the attachment stays where it is. */
+		/** @description Save to Files: puts a copy of a note's attachment in Files, where subnotebook_id and folder_id say, as uploadFile would. The two share the stored bytes; the attachment stays where it is. */
 		post: operations['saveToFiles'];
 		delete?: never;
 		options?: never;
@@ -1669,14 +1669,14 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/files-usage': {
+	'/notebooks/{notebookId}/files-usage': {
 		parameters: {
 			query?: never;
 			header?: never;
 			path?: never;
 			cookie?: never;
 		};
-		/** @description How much the library's Files hold (every version not deleted, of files in the trash too until they are purged), and this Preston's limits; 0 is no limit. */
+		/** @description How much the notebook's Files hold (every version not deleted, of files in the trash too until they are purged), and this Preston's limits; 0 is no limit. */
 		get: operations['getFilesUsage'];
 		put?: never;
 		post?: never;
@@ -1718,7 +1718,7 @@ export interface paths {
 		delete: operations['revokeApiToken'];
 		options?: never;
 		head?: never;
-		/** @description Changes the libraries a token reaches. The secret stays the same, and so does whether it may write. Goes in the security log. Reaching more than before needs a sign-in from the last ten minutes (403 sign_in_again) and emails you; reaching less needs neither. Not open to a token. */
+		/** @description Changes the notebooks a token reaches. The secret stays the same, and so does whether it may write. Goes in the security log. Reaching more than before needs a sign-in from the last ten minutes (403 sign_in_again) and emails you; reaching less needs neither. Not open to a token. */
 		patch: operations['setApiTokenReach'];
 		trace?: never;
 	};
@@ -1749,8 +1749,8 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * @description Joins the invited library, or the invited project as a guest of its
-		 *     library. Signed in, the caller joins as
+		 * @description Joins the invited notebook, or the invited subnotebook as a guest of its
+		 *     notebook. Signed in, the caller joins as
 		 *     themselves. Otherwise a new account is made for the invited address
 		 *     (name required) and signed in, unless the address signs in with the
 		 *     organization (organizationButton); an existing account joins and must
@@ -1789,7 +1789,7 @@ export interface paths {
 		};
 		/** @description The limits on Files, in bytes; 0 is no limit, which is how a new Preston starts. */
 		get: operations['getFileLimits'];
-		/** @description Sets the limits on Files: what one library's Files may hold in all, old versions included, and the largest one file may be, in bytes; 0 is no limit. Files there already stay; only new uploads are held to them. */
+		/** @description Sets the limits on Files: what one notebook's Files may hold in all, old versions included, and the largest one file may be, in bytes; 0 is no limit. Files there already stay; only new uploads are held to them. */
 		put: operations['setFileLimits'];
 		post?: never;
 		delete?: never;
@@ -2070,7 +2070,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/projects': {
+	'/notebooks/{notebookId}/subnotebooks': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2078,23 +2078,23 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List projects
-		 * @description The projects you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
+		 * List subnotebooks
+		 * @description The subnotebooks you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
 		 */
-		get: operations['listProjects'];
+		get: operations['listSubnotebooks'];
 		put?: never;
 		/**
-		 * Make a project
-		 * @description Makes a project through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other project. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
+		 * Make a subnotebook
+		 * @description Makes a subnotebook through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other subnotebook. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
 		 */
-		post: operations['createProject'];
+		post: operations['createSubnotebook'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/projects/{projectId}': {
+	'/notebooks/{notebookId}/subnotebooks/{subnotebookId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2102,27 +2102,27 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Get a project
-		 * @description One project. A deleted one comes back with deleted_at set until it is purged.
+		 * Get a subnotebook
+		 * @description One subnotebook. A deleted one comes back with deleted_at set until it is purged.
 		 */
-		get: operations['getProject'];
+		get: operations['getSubnotebook'];
 		put?: never;
 		post?: never;
 		/**
-		 * Delete a project
+		 * Delete a subnotebook
 		 * @description Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back.
 		 */
-		delete: operations['deleteProject'];
+		delete: operations['deleteSubnotebook'];
 		options?: never;
 		head?: never;
 		/**
-		 * Change a project
+		 * Change a subnotebook
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
-		patch: operations['updateProject'];
+		patch: operations['updateSubnotebook'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-templates': {
+	'/notebooks/{notebookId}/note-templates': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2130,23 +2130,23 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List page templates
-		 * @description The page templates you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
+		 * List note templates
+		 * @description The note templates you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
 		 */
-		get: operations['listPageTemplates'];
+		get: operations['listNoteTemplates'];
 		put?: never;
 		/**
-		 * Make a page template
-		 * @description Makes a page template through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other page template. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
+		 * Make a note template
+		 * @description Makes a note template through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note template. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
 		 */
-		post: operations['createPageTemplate'];
+		post: operations['createNoteTemplate'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-templates/{pageTemplateId}': {
+	'/notebooks/{notebookId}/note-templates/{noteTemplateId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2154,27 +2154,27 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Get a page template
-		 * @description One page template. A deleted one comes back with deleted_at set until it is purged.
+		 * Get a note template
+		 * @description One note template. A deleted one comes back with deleted_at set until it is purged.
 		 */
-		get: operations['getPageTemplate'];
+		get: operations['getNoteTemplate'];
 		put?: never;
 		post?: never;
 		/**
-		 * Delete a page template
+		 * Delete a note template
 		 * @description Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back.
 		 */
-		delete: operations['deletePageTemplate'];
+		delete: operations['deleteNoteTemplate'];
 		options?: never;
 		head?: never;
 		/**
-		 * Change a page template
+		 * Change a note template
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
-		patch: operations['updatePageTemplate'];
+		patch: operations['updateNoteTemplate'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/pages': {
+	'/notebooks/{notebookId}/notes': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2182,23 +2182,23 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List pages
-		 * @description The pages you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
+		 * List notes
+		 * @description The notes you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
 		 */
-		get: operations['listPages'];
+		get: operations['listNotes'];
 		put?: never;
 		/**
-		 * Make a page
-		 * @description Makes a page through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other page. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
+		 * Make a note
+		 * @description Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
 		 */
-		post: operations['createPage'];
+		post: operations['createNote'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/pages/{pageId}': {
+	'/notebooks/{notebookId}/notes/{noteId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2206,27 +2206,27 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Get a page
-		 * @description One page. A deleted one comes back with deleted_at set until it is purged.
+		 * Get a note
+		 * @description One note. A deleted one comes back with deleted_at set until it is purged.
 		 */
-		get: operations['getPage'];
+		get: operations['getNote'];
 		put?: never;
 		post?: never;
 		/**
-		 * Delete a page
+		 * Delete a note
 		 * @description Sets deleted_at. Deleting what is deleted already changes nothing. It stays in the trash for 30 days, and PATCH deleted_at: null brings it back.
 		 */
-		delete: operations['deletePage'];
+		delete: operations['deleteNote'];
 		options?: never;
 		head?: never;
 		/**
-		 * Change a page
+		 * Change a note
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
-		patch: operations['updatePage'];
+		patch: operations['updateNote'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-threads': {
+	'/notebooks/{notebookId}/note-threads': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2234,23 +2234,23 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List page threads
-		 * @description The page threads you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
+		 * List note threads
+		 * @description The note threads you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
 		 */
-		get: operations['listPageThreads'];
+		get: operations['listNoteThreads'];
 		put?: never;
 		/**
-		 * Make a page thread
-		 * @description Makes a page thread through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other page thread. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
+		 * Make a note thread
+		 * @description Makes a note thread through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note thread. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
 		 */
-		post: operations['createPageThread'];
+		post: operations['createNoteThread'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-threads/{pageThreadId}': {
+	'/notebooks/{notebookId}/note-threads/{noteThreadId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2258,27 +2258,27 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Get a page thread
-		 * @description One page thread. A deleted one comes back with deleted_at set until it is purged.
+		 * Get a note thread
+		 * @description One note thread. A deleted one comes back with deleted_at set until it is purged.
 		 */
-		get: operations['getPageThread'];
+		get: operations['getNoteThread'];
 		put?: never;
 		post?: never;
 		/**
-		 * Delete a page thread
+		 * Delete a note thread
 		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
 		 */
-		delete: operations['deletePageThread'];
+		delete: operations['deleteNoteThread'];
 		options?: never;
 		head?: never;
 		/**
-		 * Change a page thread
+		 * Change a note thread
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
-		patch: operations['updatePageThread'];
+		patch: operations['updateNoteThread'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-comments': {
+	'/notebooks/{notebookId}/note-comments': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2286,23 +2286,23 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List page comments
-		 * @description The page comments you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
+		 * List note comments
+		 * @description The note comments you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
 		 */
-		get: operations['listPageComments'];
+		get: operations['listNoteComments'];
 		put?: never;
 		/**
-		 * Make a page comment
-		 * @description Makes a page comment through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other page comment. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
+		 * Make a note comment
+		 * @description Makes a note comment through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note comment. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
 		 */
-		post: operations['createPageComment'];
+		post: operations['createNoteComment'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-comments/{pageCommentId}': {
+	'/notebooks/{notebookId}/note-comments/{noteCommentId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2310,27 +2310,27 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Get a page comment
-		 * @description One page comment. A deleted one comes back with deleted_at set until it is purged.
+		 * Get a note comment
+		 * @description One note comment. A deleted one comes back with deleted_at set until it is purged.
 		 */
-		get: operations['getPageComment'];
+		get: operations['getNoteComment'];
 		put?: never;
 		post?: never;
 		/**
-		 * Delete a page comment
+		 * Delete a note comment
 		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
 		 */
-		delete: operations['deletePageComment'];
+		delete: operations['deleteNoteComment'];
 		options?: never;
 		head?: never;
 		/**
-		 * Change a page comment
+		 * Change a note comment
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
-		patch: operations['updatePageComment'];
+		patch: operations['updateNoteComment'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-attachments': {
+	'/notebooks/{notebookId}/note-attachments': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2338,10 +2338,10 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List page attachments
-		 * @description The page attachments you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
+		 * List note attachments
+		 * @description The note attachments you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
 		 */
-		get: operations['listPageAttachments'];
+		get: operations['listNoteAttachments'];
 		put?: never;
 		post?: never;
 		delete?: never;
@@ -2350,7 +2350,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-attachments/{pageAttachmentId}': {
+	'/notebooks/{notebookId}/note-attachments/{noteAttachmentId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2358,27 +2358,27 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Get a page attachment
-		 * @description One page attachment. A deleted one comes back with deleted_at set until it is purged.
+		 * Get a note attachment
+		 * @description One note attachment. A deleted one comes back with deleted_at set until it is purged.
 		 */
-		get: operations['getPageAttachment'];
+		get: operations['getNoteAttachment'];
 		put?: never;
 		post?: never;
 		/**
-		 * Delete a page attachment
+		 * Delete a note attachment
 		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
 		 */
-		delete: operations['deletePageAttachment'];
+		delete: operations['deleteNoteAttachment'];
 		options?: never;
 		head?: never;
 		/**
-		 * Change a page attachment
+		 * Change a note attachment
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
-		patch: operations['updatePageAttachment'];
+		patch: operations['updateNoteAttachment'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-fields': {
+	'/notebooks/{notebookId}/note-fields': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2386,23 +2386,23 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List page fields
-		 * @description The page fields you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
+		 * List note fields
+		 * @description The note fields you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
 		 */
-		get: operations['listPageFields'];
+		get: operations['listNoteFields'];
 		put?: never;
 		/**
-		 * Make a page field
-		 * @description Makes a page field through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other page field. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it. One whose ID is made from page_id and field_id, for a template's field answers 200 with the row it has when it is made again, changed as given and brought back if it was deleted.
+		 * Make a note field
+		 * @description Makes a note field through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note field. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it. One whose ID is made from note_id and field_id, for a template's field answers 200 with the row it has when it is made again, changed as given and brought back if it was deleted.
 		 */
-		post: operations['createPageField'];
+		post: operations['createNoteField'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-fields/{pageFieldId}': {
+	'/notebooks/{notebookId}/note-fields/{noteFieldId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2410,27 +2410,27 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Get a page field
-		 * @description One page field. A deleted one comes back with deleted_at set until it is purged.
+		 * Get a note field
+		 * @description One note field. A deleted one comes back with deleted_at set until it is purged.
 		 */
-		get: operations['getPageField'];
+		get: operations['getNoteField'];
 		put?: never;
 		post?: never;
 		/**
-		 * Delete a page field
+		 * Delete a note field
 		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
 		 */
-		delete: operations['deletePageField'];
+		delete: operations['deleteNoteField'];
 		options?: never;
 		head?: never;
 		/**
-		 * Change a page field
+		 * Change a note field
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
-		patch: operations['updatePageField'];
+		patch: operations['updateNoteField'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-drawings': {
+	'/notebooks/{notebookId}/note-drawings': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2438,23 +2438,23 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List page drawings
-		 * @description The page drawings you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
+		 * List note drawings
+		 * @description The note drawings you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
 		 */
-		get: operations['listPageDrawings'];
+		get: operations['listNoteDrawings'];
 		put?: never;
 		/**
-		 * Make a page drawing
-		 * @description Makes a page drawing through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other page drawing. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
+		 * Make a note drawing
+		 * @description Makes a note drawing through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note drawing. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
 		 */
-		post: operations['createPageDrawing'];
+		post: operations['createNoteDrawing'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-drawings/{pageDrawingId}': {
+	'/notebooks/{notebookId}/note-drawings/{noteDrawingId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2462,27 +2462,27 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Get a page drawing
-		 * @description One page drawing. A deleted one comes back with deleted_at set until it is purged.
+		 * Get a note drawing
+		 * @description One note drawing. A deleted one comes back with deleted_at set until it is purged.
 		 */
-		get: operations['getPageDrawing'];
+		get: operations['getNoteDrawing'];
 		put?: never;
 		post?: never;
 		/**
-		 * Delete a page drawing
+		 * Delete a note drawing
 		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
 		 */
-		delete: operations['deletePageDrawing'];
+		delete: operations['deleteNoteDrawing'];
 		options?: never;
 		head?: never;
 		/**
-		 * Change a page drawing
+		 * Change a note drawing
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
-		patch: operations['updatePageDrawing'];
+		patch: operations['updateNoteDrawing'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/drawing-shapes': {
+	'/notebooks/{notebookId}/drawing-shapes': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2506,7 +2506,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/drawing-shapes/{drawingShapeId}': {
+	'/notebooks/{notebookId}/drawing-shapes/{drawingShapeId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2534,7 +2534,7 @@ export interface paths {
 		patch: operations['updateDrawingShape'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/folders': {
+	'/notebooks/{notebookId}/folders': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2558,7 +2558,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/folders/{folderId}': {
+	'/notebooks/{notebookId}/folders/{folderId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2586,7 +2586,7 @@ export interface paths {
 		patch: operations['updateFolder'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/files': {
+	'/notebooks/{notebookId}/files': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2606,7 +2606,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/files/{fileId}': {
+	'/notebooks/{notebookId}/files/{fileId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2634,7 +2634,7 @@ export interface paths {
 		patch: operations['updateFile'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/file-versions': {
+	'/notebooks/{notebookId}/file-versions': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2654,7 +2654,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/file-versions/{fileVersionId}': {
+	'/notebooks/{notebookId}/file-versions/{fileVersionId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2682,7 +2682,7 @@ export interface paths {
 		patch: operations['updateFileVersion'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-files': {
+	'/notebooks/{notebookId}/note-files': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2690,23 +2690,23 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List page files
-		 * @description The page files you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
+		 * List note files
+		 * @description The note files you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted one are left out with it.
 		 */
-		get: operations['listPageFiles'];
+		get: operations['listNoteFiles'];
 		put?: never;
 		/**
-		 * Make a page file
-		 * @description Adds a page file. Its ID is made from page_id and file_id, so adding the same one again answers 200 with the row it has, brought back if it was deleted.
+		 * Make a note file
+		 * @description Adds a note file. Its ID is made from note_id and file_id, so adding the same one again answers 200 with the row it has, brought back if it was deleted.
 		 */
-		post: operations['createPageFile'];
+		post: operations['createNoteFile'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/page-files/{pageFileId}': {
+	'/notebooks/{notebookId}/note-files/{noteFileId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2714,23 +2714,23 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Get a page file
-		 * @description One page file. A deleted one comes back with deleted_at set until it is purged.
+		 * Get a note file
+		 * @description One note file. A deleted one comes back with deleted_at set until it is purged.
 		 */
-		get: operations['getPageFile'];
+		get: operations['getNoteFile'];
 		put?: never;
 		post?: never;
 		/**
-		 * Delete a page file
+		 * Delete a note file
 		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
 		 */
-		delete: operations['deletePageFile'];
+		delete: operations['deleteNoteFile'];
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/dictionary-words': {
+	'/notebooks/{notebookId}/dictionary-words': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2745,7 +2745,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Make a dictionary word
-		 * @description Adds a dictionary word. Its ID is made from the library, the list (user_id, project_id, or neither for the library's own) and the word, so adding the same one again answers 200 with the row it has, brought back if it was deleted.
+		 * @description Adds a dictionary word. Its ID is made from the notebook, the list (user_id, subnotebook_id, or neither for the notebook's own) and the word, so adding the same one again answers 200 with the row it has, brought back if it was deleted.
 		 */
 		post: operations['createDictionaryWord'];
 		delete?: never;
@@ -2754,7 +2754,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/dictionary-words/{dictionaryWordId}': {
+	'/notebooks/{notebookId}/dictionary-words/{dictionaryWordId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2782,7 +2782,7 @@ export interface paths {
 		patch: operations['updateDictionaryWord'];
 		trace?: never;
 	};
-	'/libraries/{libraryId}/library-themes': {
+	'/notebooks/{notebookId}/notebook-themes': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2790,23 +2790,23 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List library themes
-		 * @description The library themes you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
+		 * List notebook themes
+		 * @description The notebook themes you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
 		 */
-		get: operations['listLibraryThemes'];
+		get: operations['listNotebookThemes'];
 		put?: never;
 		/**
-		 * Make a library theme
-		 * @description Makes a library theme through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other library theme. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
+		 * Make a notebook theme
+		 * @description Makes a notebook theme through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other notebook theme. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
 		 */
-		post: operations['createLibraryTheme'];
+		post: operations['createNotebookTheme'];
 		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
 		trace?: never;
 	};
-	'/libraries/{libraryId}/library-themes/{libraryThemeId}': {
+	'/notebooks/{notebookId}/notebook-themes/{notebookThemeId}': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -2814,24 +2814,24 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Get a library theme
-		 * @description One library theme. A deleted one comes back with deleted_at set until it is purged.
+		 * Get a notebook theme
+		 * @description One notebook theme. A deleted one comes back with deleted_at set until it is purged.
 		 */
-		get: operations['getLibraryTheme'];
+		get: operations['getNotebookTheme'];
 		put?: never;
 		post?: never;
 		/**
-		 * Delete a library theme
+		 * Delete a notebook theme
 		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
 		 */
-		delete: operations['deleteLibraryTheme'];
+		delete: operations['deleteNotebookTheme'];
 		options?: never;
 		head?: never;
 		/**
-		 * Change a library theme
+		 * Change a notebook theme
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
-		patch: operations['updateLibraryTheme'];
+		patch: operations['updateNotebookTheme'];
 		trace?: never;
 	};
 }
@@ -2870,14 +2870,14 @@ export interface components {
 			timezone: string;
 			preferences: components['schemas']['Preferences'];
 		};
-		LibraryPerson: {
+		NotebookPerson: {
 			userId: string;
 			name: string;
 			/** @description The address of their picture. */
 			avatar: string | null;
 			guest: boolean;
-			/** @description The projects a guest is given, as far as the asker may know. Empty for a member, who reaches them all. */
-			projects: string[];
+			/** @description The subnotebooks a guest is given, as far as the asker may know. Empty for a member, who reaches them all. */
+			subnotebooks: string[];
 		};
 		/** @description How the user likes Preston to look and behave, on every device they use. */
 		Preferences: {
@@ -2906,8 +2906,8 @@ export interface components {
 			 * @enum {string}
 			 */
 			clock: 'auto' | '12' | '24';
-			/** @description Whether pages show the formatting toolbar in the page's bar (and above the keyboard on a phone). */
-			wikiToolbar: boolean;
+			/** @description Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone). */
+			noteToolbar: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead: boolean;
 			/** @description Whether shortcuts of one key without a modifier work. */
@@ -2918,14 +2918,14 @@ export interface components {
 			};
 			/**
 			 * Format: uuid
-			 * @description One of your own themes (GET /me/themes), or a theme one of your libraries offers (its library_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
+			 * @description One of your own themes (GET /me/themes), or a theme one of your notebooks offers (its notebook_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
 			 */
 			customTheme: string | null;
-			/** @description The library themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100. */
+			/** @description The notebook themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100. */
 			themeAnswers: string[];
 		};
 		ThemeUse: {
-			/** @description Each theme the library offers, by id, and how many members use it. */
+			/** @description Each theme the notebook offers, by id, and how many members use it. */
 			counts: {
 				[key: string]: number;
 			};
@@ -2957,8 +2957,8 @@ export interface components {
 			 * @enum {string}
 			 */
 			clock?: 'auto' | '12' | '24';
-			/** @description Whether pages show the formatting toolbar in the page's bar (and above the keyboard on a phone). */
-			wikiToolbar?: boolean;
+			/** @description Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone). */
+			noteToolbar?: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead?: boolean;
 			/** @description Whether shortcuts of one key without a modifier work. */
@@ -2969,10 +2969,10 @@ export interface components {
 			};
 			/**
 			 * Format: uuid
-			 * @description One of your own themes (GET /me/themes), or a theme one of your libraries offers (its library_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
+			 * @description One of your own themes (GET /me/themes), or a theme one of your notebooks offers (its notebook_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
 			 */
 			customTheme?: string | null;
-			/** @description The library themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100. */
+			/** @description The notebook themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100. */
 			themeAnswers?: string[];
 		};
 		ThemeList: {
@@ -3113,63 +3113,63 @@ export interface components {
 		/** @enum {string} */
 		Role: 'owner' | 'admin' | 'member' | 'guest';
 		/**
-		 * @description What someone may do in a project. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another library, and decides who is in it.
+		 * @description What someone may do in a subnotebook. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another notebook, and decides who is in it.
 		 * @enum {string}
 		 */
-		ProjectRole: 'owner' | 'editor' | 'commenter' | 'reader';
+		SubnotebookRole: 'owner' | 'editor' | 'commenter' | 'reader';
 		/**
-		 * @description A role someone can be given in a project.
+		 * @description A role someone can be given in a subnotebook.
 		 * @enum {string}
 		 */
-		GivenProjectRole: 'editor' | 'commenter' | 'reader';
-		ProjectPerson: {
+		GivenSubnotebookRole: 'editor' | 'commenter' | 'reader';
+		SubnotebookPerson: {
 			userId: string;
 			name: string;
 			/** @description The picture's path, /api/v1/avatars/<key>, or null to show initials. */
 			avatar: string | null;
-			role: components['schemas']['ProjectRole'];
-			/** @description True for someone there because of their role in the library, which is not the project's to change. */
-			throughLibrary: boolean;
-			/** @description Only for whoever manages the project's people. */
+			role: components['schemas']['SubnotebookRole'];
+			/** @description True for someone there because of their role in the notebook, which is not the subnotebook's to change. */
+			throughNotebook: boolean;
+			/** @description Only for whoever manages the subnotebook's people. */
 			email?: string;
 		};
-		PrivateProjectLoser: {
+		PrivateSubnotebookLoser: {
 			userId: string;
-			/** @description Whether they wrote or did anything in the project, to start them off as kept. */
+			/** @description Whether they wrote or did anything in the subnotebook, to start them off as kept. */
 			worked: boolean;
 		};
-		PrivateProjectsUse: {
+		PrivateSubnotebooksUse: {
 			/** Format: int64 */
-			projects: number;
+			subnotebooks: number;
 			/** Format: int64 */
 			bytes: number;
 		};
 		DeletionPreview: {
 			/**
 			 * Format: int64
-			 * @description How many pages are in the caller's Unfiled in libraries they share, which are deleted with the account.
+			 * @description How many notes are in the caller's Unfiled in notebooks they share, which are deleted with the account.
 			 */
 			unfiled: number;
-			/** @description The caller's private projects in libraries they share. */
-			privateProjects: {
-				projectId: string;
-				libraryId: string;
+			/** @description The caller's private subnotebooks in notebooks they share. */
+			privateSubnotebooks: {
+				subnotebookId: string;
+				notebookId: string;
 				name: string;
-				/** @description Whether an editor who is a member of the library takes it over. If not, it is deleted with the account. */
+				/** @description Whether an editor who is a member of the notebook takes it over. If not, it is deleted with the account. */
 				passesOn: boolean;
 			}[];
 		};
-		Library: {
+		Notebook: {
 			id: string;
-			/** @description What the library is called; to a guest, who shares with them there. */
+			/** @description What the notebook is called; to a guest, who shares with them there. */
 			name: string;
-			/** @description The library's short name; to a guest, its ID. */
+			/** @description The notebook's short name; to a guest, its ID. */
 			slug: string;
-			/** @description Whether it is the caller's own personal library. */
+			/** @description Whether it is the caller's own personal notebook. */
 			isPersonal: boolean;
 			role: components['schemas']['Role'];
 			/**
-			 * @description The caller's notifications from it, when set to other than Everything (see NotificationLibraries).
+			 * @description The caller's notifications from it, when set to other than Everything (see NotificationNotebooks).
 			 * @enum {string}
 			 */
 			notifications?: 'app' | 'off';
@@ -3188,22 +3188,22 @@ export interface components {
 			id: string;
 			email: string;
 			role: components['schemas']['Role'];
-			/** @description The project it is to, if it is to one. */
-			projectId?: string;
-			projectRole?: components['schemas']['ProjectRole'];
+			/** @description The subnotebook it is to, if it is to one. */
+			subnotebookId?: string;
+			subnotebookRole?: components['schemas']['SubnotebookRole'];
 			/** Format: date-time */
 			createdAt: string;
 			/** Format: date-time */
 			expiresAt: string;
 		};
 		InvitePreview: {
-			/** @description So the page can say when whoever is signed in is in the library already. */
-			libraryId: string;
-			/** @description Empty for an invitation to a project. */
-			libraryName: string;
-			/** @description The project it is to, if it is to one. */
-			projectName?: string;
-			projectRole?: components['schemas']['ProjectRole'];
+			/** @description So the page can say when whoever is signed in is in the notebook already. */
+			notebookId: string;
+			/** @description Empty for an invitation to a subnotebook. */
+			notebookName: string;
+			/** @description The subnotebook it is to, if it is to one. */
+			subnotebookName?: string;
+			subnotebookRole?: components['schemas']['SubnotebookRole'];
 			invitedByName: string;
 			email: string;
 			role: components['schemas']['Role'];
@@ -3220,14 +3220,14 @@ export interface components {
 		FilesUsage: {
 			/**
 			 * Format: int64
-			 * @description Bytes the library's Files hold.
+			 * @description Bytes the notebook's Files hold.
 			 */
 			used: number;
 			/**
 			 * Format: int64
 			 * @description What they may hold in all; 0 is no limit.
 			 */
-			library_limit: number;
+			notebook_limit: number;
 			/**
 			 * Format: int64
 			 * @description The largest one file may be; 0 is no limit.
@@ -3237,9 +3237,9 @@ export interface components {
 		FileLimits: {
 			/**
 			 * Format: int64
-			 * @description What one library's Files may hold in all, in bytes; 0 is no limit.
+			 * @description What one notebook's Files may hold in all, in bytes; 0 is no limit.
 			 */
-			library: number;
+			notebook: number;
 			/**
 			 * Format: int64
 			 * @description The largest one file may be, in bytes; 0 is no limit.
@@ -3297,22 +3297,22 @@ export interface components {
 		SyncRow: {
 			/** @enum {string} */
 			entity:
-				| 'project'
-				| 'page_template'
-				| 'page'
-				| 'page_field'
-				| 'page_update'
-				| 'page_thread'
-				| 'page_comment'
-				| 'page_drawing'
+				| 'subnotebook'
+				| 'note_template'
+				| 'note'
+				| 'note_field'
+				| 'note_update'
+				| 'note_thread'
+				| 'note_comment'
+				| 'note_drawing'
 				| 'drawing_shape'
 				| 'folder'
 				| 'file'
 				| 'file_version'
-				| 'page_file'
-				| 'page_attachment'
+				| 'note_file'
+				| 'note_attachment'
 				| 'dictionary_word'
-				| 'library_theme';
+				| 'notebook_theme';
 			id: string;
 			fields: {
 				[key: string]: unknown;
@@ -3329,19 +3329,19 @@ export interface components {
 		};
 		ActivityEvent: {
 			id: string;
-			/** @description Who did it; empty for someone the viewer may not name (to a guest, another guest they share no project with), whose actorName is Someone. */
+			/** @description Who did it; empty for someone the viewer may not name (to a guest, another guest they share no subnotebook with), whose actorName is Someone. */
 			actorId: string;
 			actorName: string;
 			/** @enum {string} */
 			kind: 'handed_over' | 'made_private' | 'made_shared' | 'moved';
-			/** @description For handed_over, the IDs of whose the project was (from) and whose it is (to); empty for the rest. */
+			/** @description For handed_over, the IDs of whose the subnotebook was (from) and whose it is (to); empty for the rest. */
 			fields: {
 				[key: string]: unknown;
 			};
 			/** Format: date-time */
 			at: string;
 		};
-		PageVersion: {
+		NoteVersion: {
 			id: string;
 			/** @description Who left the text so; empty for the body it had before its history began. */
 			actorId: string;
@@ -3349,7 +3349,7 @@ export interface components {
 			/** @description The body as Markdown; empty for a lock or unlock. */
 			body: string;
 			/**
-			 * @description Set for a lock or unlock of the page, by who and when, rather than a version of its body.
+			 * @description Set for a lock or unlock of the note, by who and when, rather than a version of its body.
 			 * @enum {string}
 			 */
 			event?: 'locked' | 'unlocked';
@@ -3359,18 +3359,18 @@ export interface components {
 			 */
 			at: string;
 		};
-		PageMove: {
-			/** @description The pages to move, in the order they are to have there. They go after what is there already. */
-			page_ids: string[];
-			/** @description The project to move them into. Null or left out, your own Unfiled. */
-			project_id?: string | null;
-			/** @description The page to move them under, which decides the place: with it, project_id may be left out, and is refused if it names another. Null or left out, the top. */
+		NoteMove: {
+			/** @description The notes to move, in the order they are to have there. They go after what is there already. */
+			note_ids: string[];
+			/** @description The subnotebook to move them into. Null or left out, your own Unfiled. */
+			subnotebook_id?: string | null;
+			/** @description The note to move them under, which decides the place: with it, subnotebook_id may be left out, and is refused if it names another. Null or left out, the top. */
 			parent_id?: string | null;
 		};
 		SyncSnapshot: {
-			/** @description The role the caller was given in each project they were given one in, by project ID. With the project's owner_id and private and the caller's role in the library, it says what they may do there. */
-			projects: {
-				[key: string]: components['schemas']['ProjectRole'];
+			/** @description The role the caller was given in each subnotebook they were given one in, by subnotebook ID. With the subnotebook's owner_id and private and the caller's role in the notebook, it says what they may do there. */
+			subnotebooks: {
+				[key: string]: components['schemas']['SubnotebookRole'];
 			};
 			/** Format: int64 */
 			seq: number;
@@ -3381,7 +3381,7 @@ export interface components {
 		SyncChange: components['schemas']['SyncRow'] & {
 			/** Format: int64 */
 			seq: number;
-			/** @description True for a page the caller does not see any more, because it was moved out of their sight; fields and clocks are empty. The device lets go of the page and of every row with its page_id, and keeps what was typed on it and not sent as recovered text. A page that comes into sight comes as ordinary changes, the page first and then every row on it, whatever the device had of it before. */
+			/** @description True for a note the caller does not see any more, because it was moved out of their sight; fields and clocks are empty. The device lets go of the note and of every row with its note_id, and keeps what was typed on it and not sent as recovered text. A note that comes into sight comes as ordinary changes, the note first and then every row on it, whatever the device had of it before. */
 			gone?: boolean;
 		};
 		SyncChanges: {
@@ -3402,7 +3402,7 @@ export interface components {
 			fields: {
 				[key: string]: unknown;
 			};
-			/** @description True for a row of a document (page_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written. */
+			/** @description True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written. */
 			restore?: boolean;
 		};
 		SyncResult: {
@@ -3410,7 +3410,7 @@ export interface components {
 			/** @enum {string} */
 			status: 'applied' | 'duplicate' | 'rejected';
 			message?: string;
-			/** @description Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; page_locked is a change to a locked page; doc_full is a row of a document (a page) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows. */
+			/** @description Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; note_locked is a change to a locked note; doc_full is a row of a document (a note) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows. */
 			code?: string;
 			row?: components['schemas']['SyncRow'];
 		};
@@ -3526,10 +3526,10 @@ export interface components {
 			name: string;
 			/** @description False for read only. */
 			canWrite: boolean;
-			/** @description The library it reaches, when it reaches exactly one; see libraryIds. */
-			libraryId?: string;
-			/** @description The libraries it reaches. Left out, all its person's, now and later. */
-			libraryIds?: string[];
+			/** @description The notebook it reaches, when it reaches exactly one; see notebookIds. */
+			notebookId?: string;
+			/** @description The notebooks it reaches. Left out, all its person's, now and later. */
+			notebookIds?: string[];
 			/** Format: date-time */
 			createdAt: string;
 			/**
@@ -3544,8 +3544,8 @@ export interface components {
 			lastUsedAt?: string;
 		};
 		TokenReach: {
-			/** @description The libraries it is to reach, each one its person is in. Empty for all of them, now and later. */
-			libraryIds: string[];
+			/** @description The notebooks it is to reach, each one its person is in. Empty for all of them, now and later. */
+			notebookIds: string[];
 		};
 		NewApiToken: {
 			token: components['schemas']['ApiToken'];
@@ -3554,10 +3554,10 @@ export interface components {
 		};
 		/** @enum {string} */
 		NotificationKind:
-			'mention' | 'page_comment' | 'invite_accepted' | 'file_checkout' | 'project_owner';
+			'mention' | 'note_comment' | 'invite_accepted' | 'file_checkout' | 'subnotebook_owner';
 		Notification: {
 			id: string;
-			libraryId: string;
+			notebookId: string;
 			kind: components['schemas']['NotificationKind'];
 			actorId?: string;
 			actorName?: string;
@@ -3569,7 +3569,7 @@ export interface components {
 			createdAt: string;
 			/** Format: date-time */
 			readAt?: string;
-			/** @description Where it leads in the app: a page's address with "&thread=<id>" for a comment on it, or a file's place in Files with "file=<id>" for a check-out. */
+			/** @description Where it leads in the app: a note's address with "&thread=<id>" for a comment on it, or a file's place in Files with "file=<id>" for a check-out. */
 			url: string;
 		};
 		NotificationPage: {
@@ -3586,13 +3586,13 @@ export interface components {
 		NotificationPreferences: {
 			kinds: {
 				mention: components['schemas']['NotificationChannels'];
-				page_comment: components['schemas']['NotificationChannels'];
+				note_comment: components['schemas']['NotificationChannels'];
 				invite_accepted: components['schemas']['NotificationChannels'];
 			};
-			libraries?: components['schemas']['NotificationLibraries'];
+			notebooks?: components['schemas']['NotificationNotebooks'];
 		};
-		/** @description The caller's choice for each library that is not Everything, by library ID. app: notifications stay in the app's list, never by email. off: nothing from the library. Always in answers; a body without it leaves them as they were, and one with it keeps only the libraries the caller is in. Security emails never change. */
-		NotificationLibraries: {
+		/** @description The caller's choice for each notebook that is not Everything, by notebook ID. app: notifications stay in the app's list, never by email. off: nothing from the notebook. Always in answers; a body without it leaves them as they were, and one with it keeps only the notebooks the caller is in. Security emails never change. */
+		NotificationNotebooks: {
 			[key: string]: 'app' | 'off';
 		};
 		NotificationSettings: components['schemas']['NotificationPreferences'] & {
@@ -3643,7 +3643,7 @@ export interface components {
 			method: string;
 			/** @description A sign-in from a browser this account had not signed in from before. */
 			newDevice: boolean;
-			/** @description The library joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address. */
+			/** @description The notebook joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address. */
 			detail: string;
 			/** @description The address the request came from. */
 			ip: string;
@@ -3657,7 +3657,7 @@ export interface components {
 			/** @description True when older events remain. */
 			more: boolean;
 		};
-		ProjectGuest: {
+		SubnotebookGuest: {
 			userId: string;
 			name: string;
 			email: string;
@@ -3763,8 +3763,8 @@ export interface components {
 		};
 		AdminInvite: {
 			id: string;
-			libraryId: string;
-			libraryName: string;
+			notebookId: string;
+			notebookName: string;
 			email: string;
 			role: components['schemas']['Role'];
 			invitedByName: string;
@@ -3773,8 +3773,8 @@ export interface components {
 			/** Format: date-time */
 			expiresAt: string;
 		};
-		/** @description A project: what pages and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../projects/{projectId}/owner and .../private. In a project that is not private the library's members are editors, and its owners and admins can do what the project's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../projects/{projectId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist. */
-		Project: {
+		/** @description A subnotebook: what notes and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../subnotebooks/{subnotebookId}/owner and .../private. In a subnotebook that is not private the notebook's members are editors, and its owners and admins can do what the subnotebook's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../subnotebooks/{subnotebookId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist. */
+		Subnotebook: {
 			readonly id: string;
 			name: string;
 			description: string;
@@ -3798,9 +3798,9 @@ export interface components {
 			sort_key: string;
 			/** Format: date-time */
 			archived_at: string | null;
-			/** @description Whose it is: whoever made it, until they hand it to someone else (PUT /libraries/{libraryId}/projects/{projectId}/owner). In a project that is not private, the library's owners and admins can do what its owner can. */
+			/** @description Whose it is: whoever made it, until they hand it to someone else (PUT /notebooks/{notebookId}/subnotebooks/{subnotebookId}/owner). In a subnotebook that is not private, the notebook's owners and admins can do what its owner can. */
 			readonly owner_id: string | null;
-			/** @description Whether it is hidden from everyone in the library who is not in it themselves. */
+			/** @description Whether it is hidden from everyone in the notebook who is not in it themselves. */
 			readonly private: boolean;
 			/** Format: date-time */
 			deleted_at: string | null;
@@ -3809,12 +3809,12 @@ export interface components {
 			/** Format: date-time */
 			readonly updated_at: string;
 		};
-		ProjectPage: {
-			items: components['schemas']['Project'][];
+		SubnotebookPage: {
+			items: components['schemas']['Subnotebook'][];
 			/** @description Pass as after for the next page; absent when this page came back short. */
 			next?: string;
 		};
-		ProjectCreate: {
+		SubnotebookCreate: {
 			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
 			name: string;
@@ -3855,7 +3855,7 @@ export interface components {
 			 */
 			deleted_at: string | null;
 		};
-		ProjectPatch: {
+		SubnotebookPatch: {
 			name?: string;
 			description?: string;
 			/** @enum {string} */
@@ -3881,8 +3881,8 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description What a new page can start from, such as a meeting or a recipe: fields and text. A page keeps its own copy of both, so changing or deleting a template changes no page. Every library starts with five; a library holds 200 at most. For members; guests don't see them. */
-		PageTemplate: {
+		/** @description What a new note can start from, such as a meeting or a recipe: fields and text. A note keeps its own copy of both, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them. */
+		NoteTemplate: {
 			readonly id: string;
 			name: string;
 			/** @enum {string} */
@@ -3899,20 +3899,20 @@ export interface components {
 				| 'indigo'
 				| 'purple'
 				| 'pink';
-			/** @description The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON. */
+			/** @description The fields a note made from it starts with, in order. At most 100,000 bytes as compact JSON. */
 			fields: {
-				/** @description The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another. */
+				/** @description The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another. */
 				id: string;
 				name: string;
 				/**
-				 * @description What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+				 * @description What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.
 				 * @enum {string}
 				 */
 				kind: 'short_text' | 'long_text' | 'number' | 'date' | 'choice' | 'link' | 'picture';
 				/** @description What a choice offers, in order. */
 				choices?: string[];
 			}[];
-			/** @description The Markdown a page made from it starts with. */
+			/** @description The Markdown a note made from it starts with. */
 			body: string;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key: string;
@@ -3923,12 +3923,12 @@ export interface components {
 			/** Format: date-time */
 			readonly updated_at: string;
 		};
-		PageTemplatePage: {
-			items: components['schemas']['PageTemplate'][];
+		NoteTemplatePage: {
+			items: components['schemas']['NoteTemplate'][];
 			/** @description Pass as after for the next page; absent when this page came back short. */
 			next?: string;
 		};
-		PageTemplateCreate: {
+		NoteTemplateCreate: {
 			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
 			name: string;
@@ -3950,15 +3950,15 @@ export interface components {
 				| 'purple'
 				| 'pink';
 			/**
-			 * @description The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON.
+			 * @description The fields a note made from it starts with, in order. At most 100,000 bytes as compact JSON.
 			 * @default []
 			 */
 			fields: {
-				/** @description The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another. */
+				/** @description The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another. */
 				id: string;
 				name: string;
 				/**
-				 * @description What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+				 * @description What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.
 				 * @enum {string}
 				 */
 				kind: 'short_text' | 'long_text' | 'number' | 'date' | 'choice' | 'link' | 'picture';
@@ -3966,7 +3966,7 @@ export interface components {
 				choices?: string[];
 			}[];
 			/**
-			 * @description The Markdown a page made from it starts with.
+			 * @description The Markdown a note made from it starts with.
 			 * @default
 			 */
 			body: string;
@@ -3978,7 +3978,7 @@ export interface components {
 			 */
 			deleted_at: string | null;
 		};
-		PageTemplatePatch: {
+		NoteTemplatePatch: {
 			name?: string;
 			/** @enum {string} */
 			color?:
@@ -3994,20 +3994,20 @@ export interface components {
 				| 'indigo'
 				| 'purple'
 				| 'pink';
-			/** @description The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON. */
+			/** @description The fields a note made from it starts with, in order. At most 100,000 bytes as compact JSON. */
 			fields?: {
-				/** @description The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another. */
+				/** @description The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another. */
 				id: string;
 				name: string;
 				/**
-				 * @description What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
+				 * @description What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.
 				 * @enum {string}
 				 */
 				kind: 'short_text' | 'long_text' | 'number' | 'date' | 'choice' | 'link' | 'picture';
 				/** @description What a choice offers, in order. */
 				choices?: string[];
 			}[];
-			/** @description The Markdown a page made from it starts with. */
+			/** @description The Markdown a note made from it starts with. */
 			body?: string;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
@@ -4015,72 +4015,72 @@ export interface components {
 			deleted_at?: string | null;
 		};
 		/**
-		 * @description A page: in a project, for whoever is in that project, or in your own Unfiled (project_id null), which nobody else sees. A page with a parent_id is under that page, in the same place; without one it is at the top. Moving a page takes everything under it and on it along, its history too, and changes who sees all of it. A page someone else has in their Unfiled is answered as one that does not exist. Deleting a page does not delete its subpages: delete them too.
+		 * @description A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.
 		 *
-		 *     body is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). A link whose address in the app has ?page=<id> refers to that page; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the page is ![name](/api/v1/libraries/<libraryId>/attachments/<attachmentId>/file).
+		 *     body is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the note's history (GET .../notes/{noteId}/versions). A link whose address in the app has ?note=<id> refers to that note; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the note is ![name](/api/v1/notebooks/<notebookId>/attachments/<attachmentId>/file).
 		 */
-		Page: {
+		Note: {
 			readonly id: string;
-			/** @description The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves. */
-			project_id: string | null;
-			/** @description Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out. */
+			/** @description The subnotebook it is in, or null while it is unfiled. A note under another is always in the same place as that note: to move a note under another set parent_id, and to the top of a subnotebook set subnotebook_id with parent_id null. Everything under it and on it goes along. To take a note out of a subnotebook you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /notebooks/{notebookId}/note-moves. */
+			subnotebook_id: string | null;
+			/** @description Whose Unfiled it is in, which is you, or null while it is in a subnotebook. Nobody else sees a note there, or can tell that it exists. The server works it out from subnotebook_id, so it can be left out. */
 			unfiled_by: string | null;
-			/** @description The page it is under, in the same place, or null at the top. Pages go 64 deep at most. */
+			/** @description The note it is under, in the same place, or null at the top. Notes go 64 deep at most. */
 			parent_id: string | null;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by: string;
-			/** @description The template it was made from or goes by, or null. Changing it changes nothing else of the page. */
+			/** @description The template it was made from or goes by, or null. Changing it changes nothing else of the note. */
 			template_id: string | null;
 			/** @description The title it was given, or empty. name says what it is called without one. */
 			title: string;
-			/** @description The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ. */
+			/** @description The note as Markdown. The note itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ. */
 			body: string;
-			/** @description Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON. */
+			/** @description Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON. */
 			aliases: string[];
-			/** @description Its picture, one of the page's own files, or null. */
+			/** @description Its picture, one of the note's own files, or null. */
 			picture_id: string | null;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key: string;
 			/** Format: date-time */
 			deleted_at: string | null;
-			/** @description Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null). */
+			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
 			locked_by: string | null;
 			/**
 			 * Format: date-time
-			 * @description When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
+			 * @description When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 			 */
 			locked_at: string | null;
-			/** @description What the page is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either. */
+			/** @description What the note is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either. */
 			readonly name: string;
 			/** Format: date-time */
 			readonly created_at: string;
 			/** Format: date-time */
 			readonly updated_at: string;
 		};
-		PagePage: {
-			items: components['schemas']['Page'][];
+		NotePage: {
+			items: components['schemas']['Note'][];
 			/** @description Pass as after for the next page; absent when this page came back short. */
 			next?: string;
 		};
-		PageCreate: {
+		NoteCreate: {
 			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
 			/**
-			 * @description The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves.
+			 * @description The subnotebook it is in, or null while it is unfiled. A note under another is always in the same place as that note: to move a note under another set parent_id, and to the top of a subnotebook set subnotebook_id with parent_id null. Everything under it and on it goes along. To take a note out of a subnotebook you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /notebooks/{notebookId}/note-moves.
 			 * @default null
 			 */
-			project_id: string | null;
-			/** @description Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out. */
+			subnotebook_id: string | null;
+			/** @description Whose Unfiled it is in, which is you, or null while it is in a subnotebook. Nobody else sees a note there, or can tell that it exists. The server works it out from subnotebook_id, so it can be left out. */
 			unfiled_by?: string | null;
 			/**
-			 * @description The page it is under, in the same place, or null at the top. Pages go 64 deep at most.
+			 * @description The note it is under, in the same place, or null at the top. Notes go 64 deep at most.
 			 * @default null
 			 */
 			parent_id: string | null;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by?: string;
 			/**
-			 * @description The template it was made from or goes by, or null. Changing it changes nothing else of the page.
+			 * @description The template it was made from or goes by, or null. Changing it changes nothing else of the note.
 			 * @default null
 			 */
 			template_id: string | null;
@@ -4090,17 +4090,17 @@ export interface components {
 			 */
 			title: string;
 			/**
-			 * @description The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
+			 * @description The note as Markdown. The note itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
 			 * @default
 			 */
 			body: string;
 			/**
-			 * @description Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
+			 * @description Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
 			 * @default []
 			 */
 			aliases: string[];
 			/**
-			 * @description Its picture, one of the page's own files, or null.
+			 * @description Its picture, one of the note's own files, or null.
 			 * @default null
 			 */
 			picture_id: string | null;
@@ -4111,54 +4111,54 @@ export interface components {
 			 * @default null
 			 */
 			deleted_at: string | null;
-			/** @description Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null). */
+			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
 			locked_by?: string | null;
 			/**
 			 * Format: date-time
-			 * @description When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
+			 * @description When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 			 * @default null
 			 */
 			locked_at: string | null;
 		};
-		PagePatch: {
-			/** @description The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves. */
-			project_id?: string | null;
-			/** @description Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out. */
+		NotePatch: {
+			/** @description The subnotebook it is in, or null while it is unfiled. A note under another is always in the same place as that note: to move a note under another set parent_id, and to the top of a subnotebook set subnotebook_id with parent_id null. Everything under it and on it goes along. To take a note out of a subnotebook you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /notebooks/{notebookId}/note-moves. */
+			subnotebook_id?: string | null;
+			/** @description Whose Unfiled it is in, which is you, or null while it is in a subnotebook. Nobody else sees a note there, or can tell that it exists. The server works it out from subnotebook_id, so it can be left out. */
 			unfiled_by?: string | null;
-			/** @description The page it is under, in the same place, or null at the top. Pages go 64 deep at most. */
+			/** @description The note it is under, in the same place, or null at the top. Notes go 64 deep at most. */
 			parent_id?: string | null;
-			/** @description The template it was made from or goes by, or null. Changing it changes nothing else of the page. */
+			/** @description The template it was made from or goes by, or null. Changing it changes nothing else of the note. */
 			template_id?: string | null;
 			/** @description The title it was given, or empty. name says what it is called without one. */
 			title?: string;
-			/** @description The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ. */
+			/** @description The note as Markdown. The note itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ. */
 			body?: string;
-			/** @description Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON. */
+			/** @description Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON. */
 			aliases?: string[];
-			/** @description Its picture, one of the page's own files, or null. */
+			/** @description Its picture, one of the note's own files, or null. */
 			picture_id?: string | null;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
 			/** Format: date-time */
 			deleted_at?: string | null;
-			/** @description Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null). */
+			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
 			locked_by?: string | null;
 			/**
 			 * Format: date-time
-			 * @description When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
+			 * @description When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 			 */
 			locked_at?: string | null;
 		};
-		/** @description Comments pinned to some words of a page, or to the whole page. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the project's owner can delete one that holds other people's comments. */
-		PageThread: {
+		/** @description Comments pinned to some words of a note, or to the whole note. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the subnotebook's owner can delete one that holds other people's comments. */
+		NoteThread: {
 			readonly id: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by: string;
-			/** @description The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the page as a whole, pinned to no words. Set when the row is made; it never changes. */
+			/** @description The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the note as a whole, pinned to no words. Set when the row is made; it never changes. */
 			quote: string;
-			/** @description Where the thread is pinned: positions in the page's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes. */
+			/** @description Where the thread is pinned: positions in the note's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes. */
 			anchor: string;
 			/** Format: date-time */
 			resolved_at: string | null;
@@ -4169,22 +4169,22 @@ export interface components {
 			/** Format: date-time */
 			readonly updated_at: string;
 		};
-		PageThreadPage: {
-			items: components['schemas']['PageThread'][];
+		NoteThreadPage: {
+			items: components['schemas']['NoteThread'][];
 			/** @description Pass as after for the next page; absent when this page came back short. */
 			next?: string;
 		};
-		PageThreadCreate: {
+		NoteThreadCreate: {
 			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by?: string;
-			/** @description The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the page as a whole, pinned to no words. Set when the row is made; it never changes. */
+			/** @description The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the note as a whole, pinned to no words. Set when the row is made; it never changes. */
 			quote: string;
 			/**
-			 * @description Where the thread is pinned: positions in the page's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes.
+			 * @description Where the thread is pinned: positions in the note's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes.
 			 * @default
 			 */
 			anchor: string;
@@ -4199,22 +4199,22 @@ export interface components {
 			 */
 			deleted_at: string | null;
 		};
-		PageThreadPatch: {
+		NoteThreadPatch: {
 			/** Format: date-time */
 			resolved_at?: string | null;
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A comment in a thread on a page. Only its author changes it; the project's owner may delete it. */
-		PageComment: {
+		/** @description A comment in a thread on a note. Only its author changes it; the subnotebook's owner may delete it. */
+		NoteComment: {
 			readonly id: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
-			/** @description The ID of a page thread in this library. Set when the row is made; it never changes. */
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
+			/** @description The ID of a note thread in this notebook. Set when the row is made; it never changes. */
 			thread_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			author_id: string;
-			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written. */
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?note=<note ID> refers to that note. The app writes note as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the note's own files, ![words](/api/v1/notebooks/<notebook ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body: string;
 			/** Format: date-time */
 			edited_at: string | null;
@@ -4225,21 +4225,21 @@ export interface components {
 			/** Format: date-time */
 			readonly updated_at: string;
 		};
-		PageCommentPage: {
-			items: components['schemas']['PageComment'][];
+		NoteCommentPage: {
+			items: components['schemas']['NoteComment'][];
 			/** @description Pass as after for the next page; absent when this page came back short. */
 			next?: string;
 		};
-		PageCommentCreate: {
+		NoteCommentCreate: {
 			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
-			/** @description The ID of a page thread in this library. Set when the row is made; it never changes. */
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
+			/** @description The ID of a note thread in this notebook. Set when the row is made; it never changes. */
 			thread_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			author_id?: string;
-			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written. */
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?note=<note ID> refers to that note. The app writes note as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the note's own files, ![words](/api/v1/notebooks/<notebook ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body: string;
 			/**
 			 * Format: date-time
@@ -4252,19 +4252,19 @@ export interface components {
 			 */
 			deleted_at: string | null;
 		};
-		PageCommentPatch: {
-			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written. */
+		NoteCommentPatch: {
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?note=<note ID> refers to that note. The app writes note as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the note's own files, ![words](/api/v1/notebooks/<notebook ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body?: string;
 			/** Format: date-time */
 			edited_at?: string | null;
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A file on a page. Upload one with POST /libraries/{libraryId}/pages/{pageId}/attachments, and fetch its bytes from /libraries/{libraryId}/attachments/{attachmentId}/file. */
-		PageAttachment: {
+		/** @description A file on a note. Upload one with POST /notebooks/{notebookId}/notes/{noteId}/attachments, and fetch its bytes from /notebooks/{notebookId}/attachments/{attachmentId}/file. */
+		NoteAttachment: {
 			readonly id: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
 			filename: string;
 			readonly mime: string;
 			/** Format: int64 */
@@ -4279,31 +4279,31 @@ export interface components {
 			/** Format: date-time */
 			readonly updated_at: string;
 		};
-		PageAttachmentPage: {
-			items: components['schemas']['PageAttachment'][];
+		NoteAttachmentPage: {
+			items: components['schemas']['NoteAttachment'][];
 			/** @description Pass as after for the next page; absent when this page came back short. */
 			next?: string;
 		};
-		PageAttachmentPatch: {
+		NoteAttachmentPatch: {
 			filename?: string;
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A field on a page and what it says, a row each, so that two people filling in different ones both keep their words. One of a template's has its field_id, and an ID made from the page and that; one of the page's own has none, and any ID. It has its own name and kind, and stays as it is when the template changes. A page holds 200 at most. */
-		PageField: {
+		/** @description A field on a note and what it says, a row each, so that two people filling in different ones both keep their words. One of a template's has its field_id, and an ID made from the note and that; one of the note's own has none, and any ID. It has its own name and kind, and stays as it is when the template changes. A note holds 200 at most. */
+		NoteField: {
 			readonly id: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
-			/** @description The id of the template's field it is, or null for a field of the page's own. Set when the row is made; it never changes. */
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
+			/** @description The id of the template's field it is, or null for a field of the note's own. Set when the row is made; it never changes. */
 			field_id: string | null;
-			/** @description What it is called, as the template called it when the page got it. */
+			/** @description What it is called, as the template called it when the note got it. */
 			name: string;
 			/**
 			 * @description What it holds. Set when the row is made; it never changes.
 			 * @enum {string}
 			 */
 			kind: 'short_text' | 'long_text' | 'number' | 'date' | 'choice' | 'link' | 'picture';
-			/** @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files. */
+			/** @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a note you can see, whose title is never part of it; picture is the ID of one of the note's own files. */
 			value: string;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key: string;
@@ -4314,22 +4314,22 @@ export interface components {
 			/** Format: date-time */
 			readonly updated_at: string;
 		};
-		PageFieldPage: {
-			items: components['schemas']['PageField'][];
+		NoteFieldPage: {
+			items: components['schemas']['NoteField'][];
 			/** @description Pass as after for the next page; absent when this page came back short. */
 			next?: string;
 		};
-		PageFieldCreate: {
-			/** @description Made from page_id and field_id, for a template's field; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
+		NoteFieldCreate: {
+			/** @description Made from note_id and field_id, for a template's field; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
 			/**
-			 * @description The id of the template's field it is, or null for a field of the page's own. Set when the row is made; it never changes.
+			 * @description The id of the template's field it is, or null for a field of the note's own. Set when the row is made; it never changes.
 			 * @default null
 			 */
 			field_id: string | null;
-			/** @description What it is called, as the template called it when the page got it. */
+			/** @description What it is called, as the template called it when the note got it. */
 			name: string;
 			/**
 			 * @description What it holds. Set when the row is made; it never changes.
@@ -4337,7 +4337,7 @@ export interface components {
 			 */
 			kind: 'short_text' | 'long_text' | 'number' | 'date' | 'choice' | 'link' | 'picture';
 			/**
-			 * @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
+			 * @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a note you can see, whose title is never part of it; picture is the ID of one of the note's own files.
 			 * @default
 			 */
 			value: string;
@@ -4349,21 +4349,21 @@ export interface components {
 			 */
 			deleted_at: string | null;
 		};
-		PageFieldPatch: {
-			/** @description What it is called, as the template called it when the page got it. */
+		NoteFieldPatch: {
+			/** @description What it is called, as the template called it when the note got it. */
 			name?: string;
-			/** @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files. */
+			/** @description What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a note you can see, whose title is never part of it; picture is the ID of one of the note's own files. */
 			value?: string;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A drawing in a page, which the page's body names with <!-- preston:drawing <id> --> and a picture of it. Its shapes are drawing_shape rows. A page holds 50 drawings at most. */
-		PageDrawing: {
+		/** @description A drawing in a note, which the note's body names with <!-- preston:drawing <id> --> and a picture of it. Its shapes are drawing_shape rows. A note holds 50 drawings at most. */
+		NoteDrawing: {
 			readonly id: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
 			name: string;
 			/** @description Whether the editor shows its dot grid. */
 			grid: boolean;
@@ -4378,16 +4378,16 @@ export interface components {
 			/** Format: date-time */
 			readonly updated_at: string;
 		};
-		PageDrawingPage: {
-			items: components['schemas']['PageDrawing'][];
+		NoteDrawingPage: {
+			items: components['schemas']['NoteDrawing'][];
 			/** @description Pass as after for the next page; absent when this page came back short. */
 			next?: string;
 		};
-		PageDrawingCreate: {
+		NoteDrawingCreate: {
 			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
 			/** @default  */
 			name: string;
 			/**
@@ -4408,7 +4408,7 @@ export interface components {
 			 */
 			deleted_at: string | null;
 		};
-		PageDrawingPatch: {
+		NoteDrawingPatch: {
 			name?: string;
 			/** @description Whether the editor shows its dot grid. */
 			grid?: boolean;
@@ -4420,9 +4420,9 @@ export interface components {
 		/** @description A shape of a drawing: a box, ellipse, diamond, cylinder, text, sticky note, line, arrow, pen stroke or picture, with its place, words and look. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order. A drawing holds 2,000 shapes at most. */
 		DrawingShape: {
 			readonly id: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
-			/** @description The ID of a page drawing in this library. Set when the row is made; it never changes. */
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
+			/** @description The ID of a note drawing in this notebook. Set when the row is made; it never changes. */
 			drawing_id: string;
 			/**
 			 * @description Set when the row is made; it never changes.
@@ -4475,7 +4475,7 @@ export interface components {
 			from_id: string | null;
 			/** @description The shape a line or arrow ends on, which it follows. */
 			to_id: string | null;
-			/** @description The page's file a picture shows. */
+			/** @description The note's file a picture shows. */
 			image_id: string | null;
 			/** @description Which shapes are drawn over which: higher keys over lower ones. Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key: string;
@@ -4494,9 +4494,9 @@ export interface components {
 		DrawingShapeCreate: {
 			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
-			/** @description The ID of a page drawing in this library. Set when the row is made; it never changes. */
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
+			/** @description The ID of a note drawing in this notebook. Set when the row is made; it never changes. */
 			drawing_id: string;
 			/**
 			 * @description Set when the row is made; it never changes.
@@ -4563,7 +4563,7 @@ export interface components {
 			 */
 			to_id: string | null;
 			/**
-			 * @description The page's file a picture shows.
+			 * @description The note's file a picture shows.
 			 * @default null
 			 */
 			image_id: string | null;
@@ -4612,19 +4612,19 @@ export interface components {
 			from_id?: string | null;
 			/** @description The shape a line or arrow ends on, which it follows. */
 			to_id?: string | null;
-			/** @description The page's file a picture shows. */
+			/** @description The note's file a picture shows. */
 			image_id?: string | null;
 			/** @description Which shapes are drawn over which: higher keys over lower ones. Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A folder in Files: with project_id, in that project's files (its Files tab), for whoever is in the project; without, in Library Files, which guests do not see. A project's editors change them. Deleting a folder does not delete what it holds: delete that too. */
+		/** @description A folder in Files: with subnotebook_id, in that subnotebook's files (its Files tab), for whoever is in the subnotebook; without, in Notebook Files, which guests do not see. A subnotebook's editors change them. Deleting a folder does not delete what it holds: delete that too. */
 		Folder: {
 			readonly id: string;
-			/** @description The project whose Files tab holds the folder, or null for Library Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first. */
-			project_id: string | null;
-			/** @description The folder it is in, in the same project, or null for the top of its project's files or of Library Files. */
+			/** @description The subnotebook whose Files tab holds the folder, or null for Notebook Files. Moving a folder to another subnotebook moves what it holds too: set theirs as well, the folder first. */
+			subnotebook_id: string | null;
+			/** @description The folder it is in, in the same subnotebook, or null for the top of its subnotebook's files or of Notebook Files. */
 			parent_id: string | null;
 			name: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
@@ -4645,12 +4645,12 @@ export interface components {
 			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
 			/**
-			 * @description The project whose Files tab holds the folder, or null for Library Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first.
+			 * @description The subnotebook whose Files tab holds the folder, or null for Notebook Files. Moving a folder to another subnotebook moves what it holds too: set theirs as well, the folder first.
 			 * @default null
 			 */
-			project_id: string | null;
+			subnotebook_id: string | null;
 			/**
-			 * @description The folder it is in, in the same project, or null for the top of its project's files or of Library Files.
+			 * @description The folder it is in, in the same subnotebook, or null for the top of its subnotebook's files or of Notebook Files.
 			 * @default null
 			 */
 			parent_id: string | null;
@@ -4664,27 +4664,27 @@ export interface components {
 			deleted_at: string | null;
 		};
 		FolderPatch: {
-			/** @description The project whose Files tab holds the folder, or null for Library Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first. */
-			project_id?: string | null;
-			/** @description The folder it is in, in the same project, or null for the top of its project's files or of Library Files. */
+			/** @description The subnotebook whose Files tab holds the folder, or null for Notebook Files. Moving a folder to another subnotebook moves what it holds too: set theirs as well, the folder first. */
+			subnotebook_id?: string | null;
+			/** @description The folder it is in, in the same subnotebook, or null for the top of its subnotebook's files or of Notebook Files. */
 			parent_id?: string | null;
 			name?: string;
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A file in Files, for whoever is in its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. A project's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in. */
+		/** @description A file in Files, for whoever is in its subnotebook, or in Notebook Files for the notebook's members, in a folder or at the top of a subnotebook's files or Notebook Files. A subnotebook's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /notebooks/{notebookId}/file-uploads and a new version with POST /notebooks/{notebookId}/files/{fileId}/versions; rename, move or delete it here. To move it to another subnotebook's files, set subnotebook_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /notebooks/{notebookId}/files/{fileId}/check-out and /check-in. */
 		File: {
 			readonly id: string;
-			/** @description The project whose Files tab holds the file, or null for Library Files. */
-			project_id: string | null;
-			/** @description The folder it is in, in the same project, or null for the top. */
+			/** @description The subnotebook whose Files tab holds the file, or null for Notebook Files. */
+			subnotebook_id: string | null;
+			/** @description The folder it is in, in the same subnotebook, or null for the top. */
 			folder_id: string | null;
 			name: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			uploaded_by: string;
 			/** Format: date-time */
 			deleted_at: string | null;
-			/** @description Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in do the same. */
+			/** @description Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. POST /notebooks/{notebookId}/files/{fileId}/check-out and /check-in do the same. */
 			checked_out_by: string | null;
 			/**
 			 * Format: date-time
@@ -4702,14 +4702,14 @@ export interface components {
 			next?: string;
 		};
 		FilePatch: {
-			/** @description The project whose Files tab holds the file, or null for Library Files. */
-			project_id?: string | null;
-			/** @description The folder it is in, in the same project, or null for the top. */
+			/** @description The subnotebook whose Files tab holds the file, or null for Notebook Files. */
+			subnotebook_id?: string | null;
+			/** @description The folder it is in, in the same subnotebook, or null for the top. */
 			folder_id?: string | null;
 			name?: string;
 			/** Format: date-time */
 			deleted_at?: string | null;
-			/** @description Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in do the same. */
+			/** @description Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. POST /notebooks/{notebookId}/files/{fileId}/check-out and /check-in do the same. */
 			checked_out_by?: string | null;
 			/**
 			 * Format: date-time
@@ -4717,10 +4717,10 @@ export interface components {
 			 */
 			checked_out_at?: string | null;
 		};
-		/** @description One upload of a file's bytes. Fetch them from /libraries/{libraryId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one. */
+		/** @description One upload of a file's bytes. Fetch them from /notebooks/{notebookId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one. */
 		FileVersion: {
 			readonly id: string;
-			/** @description The ID of a file in this library. Set when the row is made; it never changes. */
+			/** @description The ID of a file in this notebook. Set when the row is made; it never changes. */
 			file_id: string;
 			/**
 			 * Format: int64
@@ -4749,12 +4749,12 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A file in Files that a page links to; the page shows the file's newest version, to those who see the file. The link goes along when the page moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row. */
-		PageFile: {
+		/** @description A file in Files that a note links to; the note shows the file's newest version, to those who see the file. The link goes along when the note moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row. */
+		NoteFile: {
 			readonly id: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
-			/** @description The ID of a file in this library. Set when the row is made; it never changes. */
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
+			/** @description The ID of a file in this notebook. Set when the row is made; it never changes. */
 			file_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			added_by: string;
@@ -4765,17 +4765,17 @@ export interface components {
 			/** Format: date-time */
 			readonly updated_at: string;
 		};
-		PageFilePage: {
-			items: components['schemas']['PageFile'][];
+		NoteFilePage: {
+			items: components['schemas']['NoteFile'][];
 			/** @description Pass as after for the next page; absent when this page came back short. */
 			next?: string;
 		};
-		PageFileCreate: {
-			/** @description Made from page_id and file_id; leave it out. */
+		NoteFileCreate: {
+			/** @description Made from note_id and file_id; leave it out. */
 			id?: string;
-			/** @description The ID of a page in this library. Set when the row is made; it never changes. */
-			page_id: string;
-			/** @description The ID of a file in this library. Set when the row is made; it never changes. */
+			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
+			note_id: string;
+			/** @description The ID of a file in this notebook. Set when the row is made; it never changes. */
 			file_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			added_by?: string;
@@ -4785,13 +4785,13 @@ export interface components {
 			 */
 			deleted_at: string | null;
 		};
-		/** @description A word the spell checker accepts: in your own list, which nobody else sees; in a project's, for whoever is in it; or in the library's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted. */
+		/** @description A word the spell checker accepts: in your own list, which nobody else sees; in a subnotebook's, for whoever is in it; or in the notebook's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted. */
 		DictionaryWord: {
 			readonly id: string;
-			/** @description You, for a word in your own list, which nobody else sees; or null. With this and project_id both null the word is in the library's list, for its members. Set when the row is made; it never changes. */
+			/** @description You, for a word in your own list, which nobody else sees; or null. With this and subnotebook_id both null the word is in the notebook's list, for its members. Set when the row is made; it never changes. */
 			user_id: string | null;
-			/** @description The project whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes. */
-			project_id: string | null;
+			/** @description The subnotebook whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes. */
+			subnotebook_id: string | null;
 			/** @description The word, exactly as it is accepted: Mara and mara are two words. Set when the row is made; it never changes. */
 			word: string;
 			/** @description true for a word to pass over everywhere rather than one to learn: its plural and possessive are not accepted with it. */
@@ -4809,15 +4809,15 @@ export interface components {
 			next?: string;
 		};
 		DictionaryWordCreate: {
-			/** @description Made from the library, the list (user_id, project_id, or neither for the library's own) and the word; leave it out. */
+			/** @description Made from the notebook, the list (user_id, subnotebook_id, or neither for the notebook's own) and the word; leave it out. */
 			id?: string;
-			/** @description You, for a word in your own list, which nobody else sees; or null. With this and project_id both null the word is in the library's list, for its members. Set when the row is made; it never changes. */
+			/** @description You, for a word in your own list, which nobody else sees; or null. With this and subnotebook_id both null the word is in the notebook's list, for its members. Set when the row is made; it never changes. */
 			user_id?: string | null;
 			/**
-			 * @description The project whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes.
+			 * @description The subnotebook whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes.
 			 * @default null
 			 */
-			project_id: string | null;
+			subnotebook_id: string | null;
 			/** @description The word, exactly as it is accepted: Mara and mara are two words. Set when the row is made; it never changes. */
 			word: string;
 			/**
@@ -4837,8 +4837,8 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A theme the library offers everyone in it, guests too, as the app's Settings, Library themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a library offers 10 at most. */
-		LibraryTheme: {
+		/** @description A theme the notebook offers everyone in it, guests too, as the app's Settings, Notebook themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a notebook offers 10 at most. */
+		NotebookTheme: {
 			readonly id: string;
 			name: string;
 			/** @description The theme document, as GET /me/themes gives a person's own: a built-in base and the tokens it changes. It is checked as strictly as a person's own theme is; its id and name are the app's to replace with the row's. At most 16,384 bytes as compact JSON. */
@@ -4847,7 +4847,7 @@ export interface components {
 			source_id: string | null;
 			/**
 			 * Format: date-time
-			 * @description When it was suggested to everyone. The library suggests one theme at a time: the one suggested last. Null when it is not suggested.
+			 * @description When it was suggested to everyone. The notebook suggests one theme at a time: the one suggested last. Null when it is not suggested.
 			 */
 			suggested_at: string | null;
 			/** @description Who published it, or updated it, last. */
@@ -4869,12 +4869,12 @@ export interface components {
 			/** Format: date-time */
 			readonly updated_at: string;
 		};
-		LibraryThemePage: {
-			items: components['schemas']['LibraryTheme'][];
+		NotebookThemePage: {
+			items: components['schemas']['NotebookTheme'][];
 			/** @description Pass as after for the next page; absent when this page came back short. */
 			next?: string;
 		};
-		LibraryThemeCreate: {
+		NotebookThemeCreate: {
 			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
 			name: string;
@@ -4887,7 +4887,7 @@ export interface components {
 			source_id: string | null;
 			/**
 			 * Format: date-time
-			 * @description When it was suggested to everyone. The library suggests one theme at a time: the one suggested last. Null when it is not suggested.
+			 * @description When it was suggested to everyone. The notebook suggests one theme at a time: the one suggested last. Null when it is not suggested.
 			 * @default null
 			 */
 			suggested_at: string | null;
@@ -4908,7 +4908,7 @@ export interface components {
 			 */
 			deleted_at: string | null;
 		};
-		LibraryThemePatch: {
+		NotebookThemePatch: {
 			name?: string;
 			/** @description The theme document, as GET /me/themes gives a person's own: a built-in base and the tokens it changes. It is checked as strictly as a person's own theme is; its id and name are the app's to replace with the row's. At most 16,384 bytes as compact JSON. */
 			body?: Record<string, never>;
@@ -4916,7 +4916,7 @@ export interface components {
 			source_id?: string | null;
 			/**
 			 * Format: date-time
-			 * @description When it was suggested to everyone. The library suggests one theme at a time: the one suggested last. Null when it is not suggested.
+			 * @description When it was suggested to everyone. The notebook suggests one theme at a time: the one suggested last. Null when it is not suggested.
 			 */
 			suggested_at?: string | null;
 			/** @description Who published it, or updated it, last. */
@@ -4967,14 +4967,14 @@ export interface components {
 	parameters: {
 		/** @description The app's version of the synced entities (SYNC_SCHEMA). Missing or another version answers 426, update_required. */
 		SyncSchema: number;
-		LibraryId: string;
+		NotebookId: string;
 		UserId: string;
 		InviteId: string;
 		SessionId: string;
 		PasskeyId: string;
 		AttachmentId: string;
 		NotificationId: string;
-		ProjectId: string;
+		SubnotebookId: string;
 		AvatarKey: string;
 		ThemeId: string;
 		/** @description The ID of the last row of the page before; the next field of that page. */
@@ -4989,20 +4989,20 @@ export interface components {
 		IfNoneMatch: string;
 		/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
 		IdempotencyKey: string;
-		PageTemplateId: string;
-		PageId: string;
-		PageThreadId: string;
-		PageCommentId: string;
-		PageAttachmentId: string;
-		PageFieldId: string;
-		PageDrawingId: string;
+		NoteTemplateId: string;
+		NoteId: string;
+		NoteThreadId: string;
+		NoteCommentId: string;
+		NoteAttachmentId: string;
+		NoteFieldId: string;
+		NoteDrawingId: string;
 		DrawingShapeId: string;
 		FolderId: string;
 		FileId: string;
 		FileVersionId: string;
-		PageFileId: string;
+		NoteFileId: string;
 		DictionaryWordId: string;
-		LibraryThemeId: string;
+		NotebookThemeId: string;
 	};
 	requestBodies: never;
 	headers: never;
@@ -5772,7 +5772,7 @@ export interface operations {
 	listNotifications: {
 		parameters: {
 			query?: {
-				/** @description The next cursor from the previous page. */
+				/** @description The next cursor from the previous note. */
 				before?: string;
 				limit?: number;
 			};
@@ -5998,7 +5998,7 @@ export interface operations {
 	listSecurityEvents: {
 		parameters: {
 			query?: {
-				/** @description The ID of the last event of the page before; omitted for the newest. */
+				/** @description The ID of the last event of the note before; omitted for the newest. */
 				before?: string;
 				limit?: number;
 			};
@@ -6396,7 +6396,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listLibraries: {
+	listNotebooks: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -6405,19 +6405,19 @@ export interface operations {
 		};
 		requestBody?: never;
 		responses: {
-			/** @description The caller's libraries, personal first. */
+			/** @description The caller's notebooks, personal first. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['Library'][];
+					'application/json': components['schemas']['Notebook'][];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	createLibrary: {
+	createNotebook: {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -6436,18 +6436,18 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['Library'];
+					'application/json': components['schemas']['Notebook'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	deleteLibrary: {
+	deleteNotebook: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6463,12 +6463,12 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	renameLibrary: {
+	renameNotebook: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6493,7 +6493,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6511,12 +6511,12 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listLibraryPeople: {
+	listNotebookPeople: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6528,7 +6528,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['LibraryPerson'][];
+					'application/json': components['schemas']['NotebookPerson'][];
 				};
 			};
 			default: components['responses']['Error'];
@@ -6539,7 +6539,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6562,7 +6562,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6580,13 +6580,13 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listProjectGuests: {
+	listSubnotebookGuests: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6598,19 +6598,19 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['ProjectGuest'][];
+					'application/json': components['schemas']['SubnotebookGuest'][];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	shareProject: {
+	shareSubnotebook: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 				userId: components['parameters']['UserId'];
 			};
 			cookie?: never;
@@ -6627,13 +6627,13 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	unshareProject: {
+	unshareSubnotebook: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 				userId: components['parameters']['UserId'];
 			};
 			cookie?: never;
@@ -6650,13 +6650,13 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listProjectPeople: {
+	listSubnotebookPeople: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6668,19 +6668,19 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['ProjectPerson'][];
+					'application/json': components['schemas']['SubnotebookPerson'][];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	setProjectRole: {
+	setSubnotebookRole: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 				userId: components['parameters']['UserId'];
 			};
 			cookie?: never;
@@ -6688,7 +6688,7 @@ export interface operations {
 		requestBody: {
 			content: {
 				'application/json': {
-					role: components['schemas']['GivenProjectRole'];
+					role: components['schemas']['GivenSubnotebookRole'];
 				};
 			};
 		};
@@ -6703,13 +6703,13 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	leaveProject: {
+	leaveSubnotebook: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 				userId: components['parameters']['UserId'];
 			};
 			cookie?: never;
@@ -6726,13 +6726,13 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	handOverProject: {
+	handOverSubnotebook: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6754,13 +6754,13 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	previewPrivateProject: {
+	previewPrivateSubnotebook: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6772,19 +6772,19 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PrivateProjectLoser'][];
+					'application/json': components['schemas']['PrivateSubnotebookLoser'][];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	setProjectPrivate: {
+	setSubnotebookPrivate: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6808,22 +6808,22 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	moveProject: {
+	moveSubnotebook: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
 				'application/json': {
-					/** @description The library to move it to. The one it is in is refused (400). */
-					libraryId: string;
-					/** @description Whether it is private there. Left out, it stays as it is. In a personal library it never is. */
+					/** @description The notebook to move it to. The one it is in is refused (400). */
+					notebookId: string;
+					/** @description Whether it is private there. Left out, it stays as it is. In a personal notebook it never is. */
 					private?: boolean;
 				};
 			};
@@ -6839,13 +6839,13 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listProjectActivity: {
+	listSubnotebookActivity: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6863,13 +6863,13 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listProjectInvites: {
+	listSubnotebookInvites: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6887,13 +6887,13 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	createProjectInvite: {
+	createSubnotebookInvite: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6901,7 +6901,7 @@ export interface operations {
 			content: {
 				'application/json': {
 					email: string;
-					role: components['schemas']['GivenProjectRole'];
+					role: components['schemas']['GivenSubnotebookRole'];
 				};
 			};
 		};
@@ -6915,7 +6915,7 @@ export interface operations {
 					'application/json': components['schemas']['Invite'];
 				};
 			};
-			/** @description They were in the library already and have the role now. */
+			/** @description They were in the notebook already and have the role now. */
 			204: {
 				headers: {
 					[name: string]: unknown;
@@ -6925,12 +6925,12 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	getPrivateProjectsUse: {
+	getPrivateSubnotebooksUse: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -6942,7 +6942,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PrivateProjectsUse'];
+					'application/json': components['schemas']['PrivateSubnotebooksUse'];
 				};
 			};
 			default: components['responses']['Error'];
@@ -6953,7 +6953,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				userId: components['parameters']['UserId'];
 			};
 			cookie?: never;
@@ -6975,7 +6975,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				userId: components['parameters']['UserId'];
 			};
 			cookie?: never;
@@ -7003,7 +7003,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -7026,7 +7026,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -7056,7 +7056,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				inviteId: components['parameters']['InviteId'];
 			};
 			cookie?: never;
@@ -7081,7 +7081,7 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -7110,7 +7110,7 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -7133,7 +7133,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -7146,7 +7146,7 @@ export interface operations {
 					user?: string;
 					/**
 					 * Format: int64
-					 * @description What the sender's copy of the library is up to: the seq of its last snapshot or changes. Left out, the push is not checked against a change of access.
+					 * @description What the sender's copy of the notebook is up to: the seq of its last snapshot or changes. Left out, the push is not checked against a change of access.
 					 */
 					seq?: number;
 					ops: components['schemas']['SyncOp'][];
@@ -7170,29 +7170,29 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	movePages: {
+	moveNotes: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageMove'];
+				'application/json': components['schemas']['NoteMove'];
 			};
 		};
 		responses: {
-			/** @description Moved. Every page that moved, those under the ones asked for too, as it is now. */
+			/** @description Moved. Every note that moved, those under the ones asked for too, as it is now. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
 					'application/json': {
-						items: components['schemas']['Page'][];
+						items: components['schemas']['Note'][];
 					};
 				};
 			};
@@ -7204,7 +7204,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -7222,13 +7222,13 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listPageVersions: {
+	listNoteVersions: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageId: components['parameters']['PageId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
 			};
 			cookie?: never;
 		};
@@ -7240,19 +7240,19 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageVersion'][];
+					'application/json': components['schemas']['NoteVersion'][];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	uploadPageAttachment: {
+	uploadNoteAttachment: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageId: components['parameters']['PageId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
 			};
 			cookie?: never;
 		};
@@ -7282,13 +7282,13 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	fetchPageLinkedImage: {
+	fetchNoteLinkedImage: {
 		parameters: {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageId: components['parameters']['PageId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
 			};
 			cookie?: never;
 		};
@@ -7315,7 +7315,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				attachmentId: components['parameters']['AttachmentId'];
 			};
 			cookie?: never;
@@ -7339,14 +7339,14 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
 				'multipart/form-data': {
-					project_id?: string;
+					subnotebook_id?: string;
 					folder_id?: string;
 					path?: string;
 					/** @description An ID for the file, such as a random UUID, given with version_id. */
@@ -7379,7 +7379,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				fileId: components['parameters']['FileId'];
 			};
 			cookie?: never;
@@ -7412,7 +7412,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				fileId: components['parameters']['FileId'];
 			};
 			cookie?: never;
@@ -7436,7 +7436,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				fileId: components['parameters']['FileId'];
 			};
 			cookie?: never;
@@ -7472,7 +7472,7 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				fileVersionId: components['parameters']['FileVersionId'];
 			};
 			cookie?: never;
@@ -7496,7 +7496,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -7504,7 +7504,7 @@ export interface operations {
 			content: {
 				'application/json': {
 					attachment_id: string;
-					project_id?: string | null;
+					subnotebook_id?: string | null;
 					folder_id?: string | null;
 				};
 			};
@@ -7527,7 +7527,7 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -7579,10 +7579,10 @@ export interface operations {
 					name: string;
 					/** @description False for read only. */
 					canWrite: boolean;
-					/** @description One library it reaches, as libraryIds with one. Kept for scripts from before libraryIds. */
-					libraryId?: string;
-					/** @description The libraries it reaches. Left out (with libraryId), every library the person is in, now and later. They can be changed later without a new secret. */
-					libraryIds?: string[];
+					/** @description One notebook it reaches, as notebookIds with one. Kept for scripts from before notebookIds. */
+					notebookId?: string;
+					/** @description The notebooks it reaches. Left out (with notebookId), every notebook the person is in, now and later. They can be changed later without a new secret. */
+					notebookIds?: string[];
 					/** @description Left out, it never expires. */
 					expiresInDays?: number;
 				};
@@ -7697,9 +7697,9 @@ export interface operations {
 				};
 				content: {
 					'application/json': {
-						libraryId: string;
-						/** @description The project the invitation was to, if it was to one. */
-						projectId?: string;
+						notebookId: string;
+						/** @description The subnotebook the invitation was to, if it was to one. */
+						subnotebookId?: string;
 						/** @description True when the caller is signed in after accepting. */
 						signedIn: boolean;
 						/**
@@ -8148,7 +8148,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listProjects: {
+	listSubnotebooks: {
 		parameters: {
 			query?: {
 				/** @description The ID of the last row of the page before; the next field of that page. */
@@ -8164,25 +8164,25 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody?: never;
 		responses: {
-			/** @description A page of projects. */
+			/** @description A page of subnotebooks. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['ProjectPage'];
+					'application/json': components['schemas']['SubnotebookPage'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	createProject: {
+	createSubnotebook: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8190,13 +8190,13 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['ProjectCreate'];
+				'application/json': components['schemas']['SubnotebookCreate'];
 			};
 		};
 		responses: {
@@ -8207,7 +8207,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['Project'];
+					'application/json': components['schemas']['Subnotebook'];
 				};
 			};
 			/** @description Made. */
@@ -8218,13 +8218,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['Project'];
+					'application/json': components['schemas']['Subnotebook'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	getProject: {
+	getSubnotebook: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8232,8 +8232,8 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
@@ -8246,7 +8246,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['Project'];
+					'application/json': components['schemas']['Subnotebook'];
 				};
 			};
 			/** @description Not modified since the ETag given in If-None-Match. */
@@ -8259,7 +8259,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	deleteProject: {
+	deleteSubnotebook: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8267,8 +8267,8 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
@@ -8284,7 +8284,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	updateProject: {
+	updateSubnotebook: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8292,14 +8292,14 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				projectId: components['parameters']['ProjectId'];
+				notebookId: components['parameters']['NotebookId'];
+				subnotebookId: components['parameters']['SubnotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['ProjectPatch'];
+				'application/json': components['schemas']['SubnotebookPatch'];
 			};
 		};
 		responses: {
@@ -8310,13 +8310,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['Project'];
+					'application/json': components['schemas']['Subnotebook'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	listPageTemplates: {
+	listNoteTemplates: {
 		parameters: {
 			query?: {
 				/** @description The ID of the last row of the page before; the next field of that page. */
@@ -8330,25 +8330,25 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody?: never;
 		responses: {
-			/** @description A page of page templates. */
+			/** @description A page of note templates. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageTemplatePage'];
+					'application/json': components['schemas']['NoteTemplatePage'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	createPageTemplate: {
+	createNoteTemplate: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8356,13 +8356,13 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageTemplateCreate'];
+				'application/json': components['schemas']['NoteTemplateCreate'];
 			};
 		};
 		responses: {
@@ -8373,7 +8373,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageTemplate'];
+					'application/json': components['schemas']['NoteTemplate'];
 				};
 			};
 			/** @description Made. */
@@ -8384,13 +8384,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageTemplate'];
+					'application/json': components['schemas']['NoteTemplate'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	getPageTemplate: {
+	getNoteTemplate: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8398,8 +8398,8 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageTemplateId: components['parameters']['PageTemplateId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteTemplateId: components['parameters']['NoteTemplateId'];
 			};
 			cookie?: never;
 		};
@@ -8412,7 +8412,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageTemplate'];
+					'application/json': components['schemas']['NoteTemplate'];
 				};
 			};
 			/** @description Not modified since the ETag given in If-None-Match. */
@@ -8425,7 +8425,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	deletePageTemplate: {
+	deleteNoteTemplate: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8433,8 +8433,8 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageTemplateId: components['parameters']['PageTemplateId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteTemplateId: components['parameters']['NoteTemplateId'];
 			};
 			cookie?: never;
 		};
@@ -8450,7 +8450,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	updatePageTemplate: {
+	updateNoteTemplate: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8458,14 +8458,14 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageTemplateId: components['parameters']['PageTemplateId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteTemplateId: components['parameters']['NoteTemplateId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageTemplatePatch'];
+				'application/json': components['schemas']['NoteTemplatePatch'];
 			};
 		};
 		responses: {
@@ -8476,13 +8476,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageTemplate'];
+					'application/json': components['schemas']['NoteTemplate'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	listPages: {
+	listNotes: {
 		parameters: {
 			query?: {
 				/** @description The ID of the last row of the page before; the next field of that page. */
@@ -8491,8 +8491,8 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose project_id is this; empty for none. */
-				project_id?: string;
+				/** @description Only rows whose subnotebook_id is this; empty for none. */
+				subnotebook_id?: string;
 				/** @description Only rows whose unfiled_by is this; empty for none. */
 				unfiled_by?: string;
 				/** @description Only rows whose parent_id is this; empty for none. */
@@ -8508,25 +8508,25 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody?: never;
 		responses: {
-			/** @description A page of pages. */
+			/** @description A page of notes. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PagePage'];
+					'application/json': components['schemas']['NotePage'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	createPage: {
+	createNote: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8534,13 +8534,13 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageCreate'];
+				'application/json': components['schemas']['NoteCreate'];
 			};
 		};
 		responses: {
@@ -8551,7 +8551,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['Page'];
+					'application/json': components['schemas']['Note'];
 				};
 			};
 			/** @description Made. */
@@ -8562,13 +8562,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['Page'];
+					'application/json': components['schemas']['Note'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	getPage: {
+	getNote: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8576,8 +8576,8 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageId: components['parameters']['PageId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
 			};
 			cookie?: never;
 		};
@@ -8590,7 +8590,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['Page'];
+					'application/json': components['schemas']['Note'];
 				};
 			};
 			/** @description Not modified since the ETag given in If-None-Match. */
@@ -8603,7 +8603,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	deletePage: {
+	deleteNote: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8611,8 +8611,8 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageId: components['parameters']['PageId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
 			};
 			cookie?: never;
 		};
@@ -8628,7 +8628,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	updatePage: {
+	updateNote: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8636,14 +8636,14 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageId: components['parameters']['PageId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PagePatch'];
+				'application/json': components['schemas']['NotePatch'];
 			};
 		};
 		responses: {
@@ -8654,13 +8654,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['Page'];
+					'application/json': components['schemas']['Note'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	listPageThreads: {
+	listNoteThreads: {
 		parameters: {
 			query?: {
 				/** @description The ID of the last row of the page before; the next field of that page. */
@@ -8669,32 +8669,32 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose page_id is this. */
-				page_id?: string;
+				/** @description Only rows whose note_id is this. */
+				note_id?: string;
 				/** @description Only rows whose created_by is this. */
 				created_by?: string;
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody?: never;
 		responses: {
-			/** @description A page of page threads. */
+			/** @description A page of note threads. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageThreadPage'];
+					'application/json': components['schemas']['NoteThreadPage'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	createPageThread: {
+	createNoteThread: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8702,13 +8702,13 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageThreadCreate'];
+				'application/json': components['schemas']['NoteThreadCreate'];
 			};
 		};
 		responses: {
@@ -8719,7 +8719,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageThread'];
+					'application/json': components['schemas']['NoteThread'];
 				};
 			};
 			/** @description Made. */
@@ -8730,13 +8730,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageThread'];
+					'application/json': components['schemas']['NoteThread'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	getPageThread: {
+	getNoteThread: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8744,8 +8744,8 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageThreadId: components['parameters']['PageThreadId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteThreadId: components['parameters']['NoteThreadId'];
 			};
 			cookie?: never;
 		};
@@ -8758,7 +8758,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageThread'];
+					'application/json': components['schemas']['NoteThread'];
 				};
 			};
 			/** @description Not modified since the ETag given in If-None-Match. */
@@ -8771,7 +8771,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	deletePageThread: {
+	deleteNoteThread: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8779,8 +8779,8 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageThreadId: components['parameters']['PageThreadId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteThreadId: components['parameters']['NoteThreadId'];
 			};
 			cookie?: never;
 		};
@@ -8796,7 +8796,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	updatePageThread: {
+	updateNoteThread: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8804,14 +8804,14 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageThreadId: components['parameters']['PageThreadId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteThreadId: components['parameters']['NoteThreadId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageThreadPatch'];
+				'application/json': components['schemas']['NoteThreadPatch'];
 			};
 		};
 		responses: {
@@ -8822,13 +8822,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageThread'];
+					'application/json': components['schemas']['NoteThread'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	listPageComments: {
+	listNoteComments: {
 		parameters: {
 			query?: {
 				/** @description The ID of the last row of the page before; the next field of that page. */
@@ -8837,8 +8837,8 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose page_id is this. */
-				page_id?: string;
+				/** @description Only rows whose note_id is this. */
+				note_id?: string;
 				/** @description Only rows whose thread_id is this. */
 				thread_id?: string;
 				/** @description Only rows whose author_id is this. */
@@ -8846,25 +8846,25 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody?: never;
 		responses: {
-			/** @description A page of page comments. */
+			/** @description A page of note comments. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageCommentPage'];
+					'application/json': components['schemas']['NoteCommentPage'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	createPageComment: {
+	createNoteComment: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8872,13 +8872,13 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageCommentCreate'];
+				'application/json': components['schemas']['NoteCommentCreate'];
 			};
 		};
 		responses: {
@@ -8889,7 +8889,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageComment'];
+					'application/json': components['schemas']['NoteComment'];
 				};
 			};
 			/** @description Made. */
@@ -8900,13 +8900,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageComment'];
+					'application/json': components['schemas']['NoteComment'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	getPageComment: {
+	getNoteComment: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8914,8 +8914,8 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageCommentId: components['parameters']['PageCommentId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteCommentId: components['parameters']['NoteCommentId'];
 			};
 			cookie?: never;
 		};
@@ -8928,7 +8928,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageComment'];
+					'application/json': components['schemas']['NoteComment'];
 				};
 			};
 			/** @description Not modified since the ETag given in If-None-Match. */
@@ -8941,7 +8941,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	deletePageComment: {
+	deleteNoteComment: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8949,8 +8949,8 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageCommentId: components['parameters']['PageCommentId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteCommentId: components['parameters']['NoteCommentId'];
 			};
 			cookie?: never;
 		};
@@ -8966,7 +8966,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	updatePageComment: {
+	updateNoteComment: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -8974,14 +8974,14 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageCommentId: components['parameters']['PageCommentId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteCommentId: components['parameters']['NoteCommentId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageCommentPatch'];
+				'application/json': components['schemas']['NoteCommentPatch'];
 			};
 		};
 		responses: {
@@ -8992,13 +8992,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageComment'];
+					'application/json': components['schemas']['NoteComment'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	listPageAttachments: {
+	listNoteAttachments: {
 		parameters: {
 			query?: {
 				/** @description The ID of the last row of the page before; the next field of that page. */
@@ -9007,32 +9007,32 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose page_id is this. */
-				page_id?: string;
+				/** @description Only rows whose note_id is this. */
+				note_id?: string;
 				/** @description Only rows whose uploaded_by is this. */
 				uploaded_by?: string;
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody?: never;
 		responses: {
-			/** @description A page of page attachments. */
+			/** @description A page of note attachments. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageAttachmentPage'];
+					'application/json': components['schemas']['NoteAttachmentPage'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	getPageAttachment: {
+	getNoteAttachment: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -9040,8 +9040,8 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageAttachmentId: components['parameters']['PageAttachmentId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteAttachmentId: components['parameters']['NoteAttachmentId'];
 			};
 			cookie?: never;
 		};
@@ -9054,7 +9054,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageAttachment'];
+					'application/json': components['schemas']['NoteAttachment'];
 				};
 			};
 			/** @description Not modified since the ETag given in If-None-Match. */
@@ -9067,7 +9067,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	deletePageAttachment: {
+	deleteNoteAttachment: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -9075,8 +9075,8 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageAttachmentId: components['parameters']['PageAttachmentId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteAttachmentId: components['parameters']['NoteAttachmentId'];
 			};
 			cookie?: never;
 		};
@@ -9092,7 +9092,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	updatePageAttachment: {
+	updateNoteAttachment: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -9100,14 +9100,14 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageAttachmentId: components['parameters']['PageAttachmentId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteAttachmentId: components['parameters']['NoteAttachmentId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageAttachmentPatch'];
+				'application/json': components['schemas']['NoteAttachmentPatch'];
 			};
 		};
 		responses: {
@@ -9118,13 +9118,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageAttachment'];
+					'application/json': components['schemas']['NoteAttachment'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	listPageFields: {
+	listNoteFields: {
 		parameters: {
 			query?: {
 				/** @description The ID of the last row of the page before; the next field of that page. */
@@ -9133,32 +9133,32 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose page_id is this. */
-				page_id?: string;
+				/** @description Only rows whose note_id is this. */
+				note_id?: string;
 				/** @description Only rows whose kind is this. */
 				kind?: string;
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody?: never;
 		responses: {
-			/** @description A page of page fields. */
+			/** @description A page of note fields. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageFieldPage'];
+					'application/json': components['schemas']['NoteFieldPage'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	createPageField: {
+	createNoteField: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -9166,13 +9166,13 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageFieldCreate'];
+				'application/json': components['schemas']['NoteFieldCreate'];
 			};
 		};
 		responses: {
@@ -9183,7 +9183,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageField'];
+					'application/json': components['schemas']['NoteField'];
 				};
 			};
 			/** @description Made. */
@@ -9194,13 +9194,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageField'];
+					'application/json': components['schemas']['NoteField'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	getPageField: {
+	getNoteField: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -9208,8 +9208,8 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageFieldId: components['parameters']['PageFieldId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteFieldId: components['parameters']['NoteFieldId'];
 			};
 			cookie?: never;
 		};
@@ -9222,7 +9222,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageField'];
+					'application/json': components['schemas']['NoteField'];
 				};
 			};
 			/** @description Not modified since the ETag given in If-None-Match. */
@@ -9235,7 +9235,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	deletePageField: {
+	deleteNoteField: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -9243,8 +9243,8 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageFieldId: components['parameters']['PageFieldId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteFieldId: components['parameters']['NoteFieldId'];
 			};
 			cookie?: never;
 		};
@@ -9260,7 +9260,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	updatePageField: {
+	updateNoteField: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -9268,14 +9268,14 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageFieldId: components['parameters']['PageFieldId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteFieldId: components['parameters']['NoteFieldId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageFieldPatch'];
+				'application/json': components['schemas']['NoteFieldPatch'];
 			};
 		};
 		responses: {
@@ -9286,13 +9286,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageField'];
+					'application/json': components['schemas']['NoteField'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	listPageDrawings: {
+	listNoteDrawings: {
 		parameters: {
 			query?: {
 				/** @description The ID of the last row of the page before; the next field of that page. */
@@ -9301,8 +9301,8 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose page_id is this. */
-				page_id?: string;
+				/** @description Only rows whose note_id is this. */
+				note_id?: string;
 				/** @description Only rows whose grid is this. */
 				grid?: string;
 				/** @description Only rows whose snap is this. */
@@ -9312,25 +9312,25 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody?: never;
 		responses: {
-			/** @description A page of page drawings. */
+			/** @description A page of note drawings. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageDrawingPage'];
+					'application/json': components['schemas']['NoteDrawingPage'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	createPageDrawing: {
+	createNoteDrawing: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -9338,13 +9338,13 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageDrawingCreate'];
+				'application/json': components['schemas']['NoteDrawingCreate'];
 			};
 		};
 		responses: {
@@ -9355,7 +9355,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageDrawing'];
+					'application/json': components['schemas']['NoteDrawing'];
 				};
 			};
 			/** @description Made. */
@@ -9366,13 +9366,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageDrawing'];
+					'application/json': components['schemas']['NoteDrawing'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	getPageDrawing: {
+	getNoteDrawing: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -9380,8 +9380,8 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageDrawingId: components['parameters']['PageDrawingId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteDrawingId: components['parameters']['NoteDrawingId'];
 			};
 			cookie?: never;
 		};
@@ -9394,7 +9394,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageDrawing'];
+					'application/json': components['schemas']['NoteDrawing'];
 				};
 			};
 			/** @description Not modified since the ETag given in If-None-Match. */
@@ -9407,7 +9407,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	deletePageDrawing: {
+	deleteNoteDrawing: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -9415,8 +9415,8 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageDrawingId: components['parameters']['PageDrawingId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteDrawingId: components['parameters']['NoteDrawingId'];
 			};
 			cookie?: never;
 		};
@@ -9432,7 +9432,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	updatePageDrawing: {
+	updateNoteDrawing: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -9440,14 +9440,14 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageDrawingId: components['parameters']['PageDrawingId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteDrawingId: components['parameters']['NoteDrawingId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageDrawingPatch'];
+				'application/json': components['schemas']['NoteDrawingPatch'];
 			};
 		};
 		responses: {
@@ -9458,7 +9458,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageDrawing'];
+					'application/json': components['schemas']['NoteDrawing'];
 				};
 			};
 			default: components['responses']['Error'];
@@ -9473,8 +9473,8 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose page_id is this. */
-				page_id?: string;
+				/** @description Only rows whose note_id is this. */
+				note_id?: string;
 				/** @description Only rows whose drawing_id is this. */
 				drawing_id?: string;
 				/** @description Only rows whose kind is this. */
@@ -9488,7 +9488,7 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -9514,7 +9514,7 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -9556,7 +9556,7 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				drawingShapeId: components['parameters']['DrawingShapeId'];
 			};
 			cookie?: never;
@@ -9591,7 +9591,7 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				drawingShapeId: components['parameters']['DrawingShapeId'];
 			};
 			cookie?: never;
@@ -9616,7 +9616,7 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				drawingShapeId: components['parameters']['DrawingShapeId'];
 			};
 			cookie?: never;
@@ -9649,8 +9649,8 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose project_id is this; empty for none. */
-				project_id?: string;
+				/** @description Only rows whose subnotebook_id is this; empty for none. */
+				subnotebook_id?: string;
 				/** @description Only rows whose parent_id is this; empty for none. */
 				parent_id?: string;
 				/** @description Only rows whose made_by is this. */
@@ -9658,7 +9658,7 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -9684,7 +9684,7 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -9726,7 +9726,7 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				folderId: components['parameters']['FolderId'];
 			};
 			cookie?: never;
@@ -9761,7 +9761,7 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				folderId: components['parameters']['FolderId'];
 			};
 			cookie?: never;
@@ -9786,7 +9786,7 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				folderId: components['parameters']['FolderId'];
 			};
 			cookie?: never;
@@ -9819,8 +9819,8 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose project_id is this; empty for none. */
-				project_id?: string;
+				/** @description Only rows whose subnotebook_id is this; empty for none. */
+				subnotebook_id?: string;
 				/** @description Only rows whose folder_id is this; empty for none. */
 				folder_id?: string;
 				/** @description Only rows whose uploaded_by is this. */
@@ -9830,7 +9830,7 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -9856,7 +9856,7 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				fileId: components['parameters']['FileId'];
 			};
 			cookie?: never;
@@ -9891,7 +9891,7 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				fileId: components['parameters']['FileId'];
 			};
 			cookie?: never;
@@ -9916,7 +9916,7 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				fileId: components['parameters']['FileId'];
 			};
 			cookie?: never;
@@ -9956,7 +9956,7 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -9982,7 +9982,7 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				fileVersionId: components['parameters']['FileVersionId'];
 			};
 			cookie?: never;
@@ -10017,7 +10017,7 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				fileVersionId: components['parameters']['FileVersionId'];
 			};
 			cookie?: never;
@@ -10042,7 +10042,7 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				fileVersionId: components['parameters']['FileVersionId'];
 			};
 			cookie?: never;
@@ -10066,7 +10066,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listPageFiles: {
+	listNoteFiles: {
 		parameters: {
 			query?: {
 				/** @description The ID of the last row of the page before; the next field of that page. */
@@ -10075,8 +10075,8 @@ export interface operations {
 				limit?: components['parameters']['ListLimit'];
 				/** @description true to list deleted rows too, which the trash still holds. */
 				include_deleted?: components['parameters']['IncludeDeleted'];
-				/** @description Only rows whose page_id is this. */
-				page_id?: string;
+				/** @description Only rows whose note_id is this. */
+				note_id?: string;
 				/** @description Only rows whose file_id is this. */
 				file_id?: string;
 				/** @description Only rows whose added_by is this. */
@@ -10084,25 +10084,25 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody?: never;
 		responses: {
-			/** @description A page of page files. */
+			/** @description A page of note files. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageFilePage'];
+					'application/json': components['schemas']['NoteFilePage'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	createPageFile: {
+	createNoteFile: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -10110,13 +10110,13 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['PageFileCreate'];
+				'application/json': components['schemas']['NoteFileCreate'];
 			};
 		};
 		responses: {
@@ -10127,7 +10127,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageFile'];
+					'application/json': components['schemas']['NoteFile'];
 				};
 			};
 			/** @description Made. */
@@ -10138,13 +10138,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageFile'];
+					'application/json': components['schemas']['NoteFile'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	getPageFile: {
+	getNoteFile: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -10152,8 +10152,8 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageFileId: components['parameters']['PageFileId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteFileId: components['parameters']['NoteFileId'];
 			};
 			cookie?: never;
 		};
@@ -10166,7 +10166,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['PageFile'];
+					'application/json': components['schemas']['NoteFile'];
 				};
 			};
 			/** @description Not modified since the ETag given in If-None-Match. */
@@ -10179,7 +10179,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	deletePageFile: {
+	deleteNoteFile: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -10187,8 +10187,8 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				pageFileId: components['parameters']['PageFileId'];
+				notebookId: components['parameters']['NotebookId'];
+				noteFileId: components['parameters']['NoteFileId'];
 			};
 			cookie?: never;
 		};
@@ -10215,14 +10215,14 @@ export interface operations {
 				include_deleted?: components['parameters']['IncludeDeleted'];
 				/** @description Only rows whose user_id is this; empty for none. */
 				user_id?: string;
-				/** @description Only rows whose project_id is this; empty for none. */
-				project_id?: string;
+				/** @description Only rows whose subnotebook_id is this; empty for none. */
+				subnotebook_id?: string;
 				/** @description Only rows whose ignored is this. */
 				ignored?: string;
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -10248,7 +10248,7 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
@@ -10290,7 +10290,7 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				dictionaryWordId: components['parameters']['DictionaryWordId'];
 			};
 			cookie?: never;
@@ -10325,7 +10325,7 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				dictionaryWordId: components['parameters']['DictionaryWordId'];
 			};
 			cookie?: never;
@@ -10350,7 +10350,7 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 				dictionaryWordId: components['parameters']['DictionaryWordId'];
 			};
 			cookie?: never;
@@ -10374,7 +10374,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	listLibraryThemes: {
+	listNotebookThemes: {
 		parameters: {
 			query?: {
 				/** @description The ID of the last row of the page before; the next field of that page. */
@@ -10388,25 +10388,25 @@ export interface operations {
 			};
 			header?: never;
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody?: never;
 		responses: {
-			/** @description A page of library themes. */
+			/** @description A page of notebook themes. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['LibraryThemePage'];
+					'application/json': components['schemas']['NotebookThemePage'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	createLibraryTheme: {
+	createNotebookTheme: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -10414,13 +10414,13 @@ export interface operations {
 				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
+				notebookId: components['parameters']['NotebookId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['LibraryThemeCreate'];
+				'application/json': components['schemas']['NotebookThemeCreate'];
 			};
 		};
 		responses: {
@@ -10431,7 +10431,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['LibraryTheme'];
+					'application/json': components['schemas']['NotebookTheme'];
 				};
 			};
 			/** @description Made. */
@@ -10442,13 +10442,13 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['LibraryTheme'];
+					'application/json': components['schemas']['NotebookTheme'];
 				};
 			};
 			default: components['responses']['Error'];
 		};
 	};
-	getLibraryTheme: {
+	getNotebookTheme: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -10456,8 +10456,8 @@ export interface operations {
 				'If-None-Match'?: components['parameters']['IfNoneMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				libraryThemeId: components['parameters']['LibraryThemeId'];
+				notebookId: components['parameters']['NotebookId'];
+				notebookThemeId: components['parameters']['NotebookThemeId'];
 			};
 			cookie?: never;
 		};
@@ -10470,7 +10470,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['LibraryTheme'];
+					'application/json': components['schemas']['NotebookTheme'];
 				};
 			};
 			/** @description Not modified since the ETag given in If-None-Match. */
@@ -10483,7 +10483,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	deleteLibraryTheme: {
+	deleteNotebookTheme: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -10491,8 +10491,8 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				libraryThemeId: components['parameters']['LibraryThemeId'];
+				notebookId: components['parameters']['NotebookId'];
+				notebookThemeId: components['parameters']['NotebookThemeId'];
 			};
 			cookie?: never;
 		};
@@ -10508,7 +10508,7 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
-	updateLibraryTheme: {
+	updateNotebookTheme: {
 		parameters: {
 			query?: never;
 			header?: {
@@ -10516,14 +10516,14 @@ export interface operations {
 				'If-Match'?: components['parameters']['IfMatch'];
 			};
 			path: {
-				libraryId: components['parameters']['LibraryId'];
-				libraryThemeId: components['parameters']['LibraryThemeId'];
+				notebookId: components['parameters']['NotebookId'];
+				notebookThemeId: components['parameters']['NotebookThemeId'];
 			};
 			cookie?: never;
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['LibraryThemePatch'];
+				'application/json': components['schemas']['NotebookThemePatch'];
 			};
 		};
 		responses: {
@@ -10534,7 +10534,7 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['LibraryTheme'];
+					'application/json': components['schemas']['NotebookTheme'];
 				};
 			};
 			default: components['responses']['Error'];

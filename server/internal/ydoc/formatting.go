@@ -19,9 +19,9 @@ import (
 // ImageMin to 100 (ImageSize).
 var (
 	HighlightColors = []string{"yellow", "green", "blue", "pink", "red", "orange", "purple", "gray"}
-	PageFonts       = []string{"inter", "nunito", "source-serif", "jetbrains-mono", "system-sans", "system-serif", "system-mono"}
+	NoteFonts       = []string{"inter", "nunito", "source-serif", "jetbrains-mono", "system-sans", "system-serif", "system-mono"}
 	WordSizes       = []string{"small", "large", "huge"}
-	PageSizes       = []string{"small", "large"}
+	NoteSizes       = []string{"small", "large"}
 	ColumnLayouts   = map[int][]string{2: {"1:1", "2:1", "1:2"}, 3: {"1:1:1"}}
 	ImageSizes      = []int64{25, 50, 75, 100}
 	ImageSides      = []string{"left", "center", "right"}
@@ -41,10 +41,10 @@ var (
 	spanOpen     = regexp.MustCompile(`^<span(?: data-font="(inter|nunito|source-serif|jetbrains-mono|system-sans|system-serif|system-mono)")?(?: data-size="(small|large|huge)")?>$`)
 	columnsStart = regexp.MustCompile(`^<!-- preston:columns(?: (1:1|2:1|1:2|1:1:1))? -->$`)
 	foldStart    = regexp.MustCompile(`^<details( open)?>\n<summary>(.*)</summary>$`)
-	pageMarker   = regexp.MustCompile(`^<!-- preston:page(?: font=(inter|nunito|source-serif|jetbrains-mono|system-sans|system-serif|system-mono))?(?: size=(small|large))? -->$`)
+	noteMarker   = regexp.MustCompile(`^<!-- preston:note(?: font=(inter|nunito|source-serif|jetbrains-mono|system-sans|system-serif|system-mono))?(?: size=(small|large))? -->$`)
 	// An image's size (auto for "As it is") and its side, if it has one.
 	imageMarker = regexp.MustCompile(`^<!-- preston:image (100|[1-9][0-9]|auto)(?: (left|center|right))? -->`)
-	// A drawing in a page, at a share of the page's width (all of it when none).
+	// A drawing in a note, at a share of the note's width (all of it when none).
 	drawingMarker = regexp.MustCompile(`^<!-- preston:drawing ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?: (25|50|75|100))? -->$`)
 )
 
@@ -67,7 +67,7 @@ func htmlMarkOpen(m Mark) string {
 		font, _ := m.Attrs["font"].(string)
 		size, _ := m.Attrs["size"].(string)
 		var attrs string
-		if slices.Contains(PageFonts, font) {
+		if slices.Contains(NoteFonts, font) {
 			attrs += ` data-font="` + font + `"`
 		}
 		if slices.Contains(WordSizes, size) {
@@ -234,7 +234,7 @@ func matchOf(kids []ast.Node, i int, src []byte) *markerMatch {
 }
 
 // readFormatted reads, from the blocks starting at kids[i], one of the blocks
-// written as markers: columns, a foldable section, a view or a page's style.
+// written as markers: columns, a foldable section, a view or a note's style.
 // It returns the node and how many blocks it took, or nil.
 func readFormatted(kids []ast.Node, i int, src []byte, read func([]ast.Node) []*Node) (*Node, int) {
 	text := blockText(kids[i], src)
@@ -306,8 +306,8 @@ func readFormatted(kids []ast.Node, i int, src []byte, read func([]ast.Node) []*
 		}
 		return drawing, 1
 	}
-	if m := pageMarker.FindStringSubmatch(text); m != nil {
-		style := &Node{Type: "pageStyle", Attrs: map[string]any{"font": nil, "size": nil}}
+	if m := noteMarker.FindStringSubmatch(text); m != nil {
+		style := &Node{Type: "noteStyle", Attrs: map[string]any{"font": nil, "size": nil}}
 		if m[1] != "" {
 			style.Attrs["font"] = m[1]
 		}
@@ -418,20 +418,20 @@ func formatted(n *Node) (string, bool) {
 		name, _ := n.Attr("name").(string)
 		name = strings.TrimSpace(strings.ReplaceAll(name, "\n", " "))
 		return marker + "\n" + inline([]*Node{{Type: "image", Attrs: map[string]any{"src": src, "alt": name, "title": nil}}}, false), true
-	case "pageStyle":
+	case "noteStyle":
 		font, _ := n.Attr("font").(string)
 		size, _ := n.Attr("size").(string)
 		var attrs string
-		if slices.Contains(PageFonts, font) {
+		if slices.Contains(NoteFonts, font) {
 			attrs += " font=" + font
 		}
-		if slices.Contains(PageSizes, size) {
+		if slices.Contains(NoteSizes, size) {
 			attrs += " size=" + size
 		}
 		if attrs == "" {
 			return "", true
 		}
-		return "<!-- preston:page" + attrs + " -->", true
+		return "<!-- preston:note" + attrs + " -->", true
 	}
 	return "", false
 }

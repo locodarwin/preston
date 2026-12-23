@@ -1,16 +1,16 @@
 // The `[[` menu: typing `[[` in a document offers
-// pages to link to, or a new one under this, and
+// notes to link to, or a new one under this, and
 // narrows them as more is typed.
 import type { Editor } from '@tiptap/core';
-import { pageHref, pageTitle, whereIs } from '../pages';
+import { noteHref, noteTitle, whereIs } from '../notes';
 import type { Replica } from '../sync/replica.svelte';
 
-/** A page a link can point at. */
+/** A note a link can point at. */
 export interface LinkChoice {
 	id: string;
 	title: string;
 	href: string;
-	/** Where it is: a project's name, or Unfiled. */
+	/** Where it is: a subnotebook's name, or Unfiled. */
 	where: string;
 }
 
@@ -39,31 +39,31 @@ function rank(title: string, q: string): number | null {
 	return t.includes(q) ? 2 : null;
 }
 
-/** The pages a query finds, best first, a page by its other names too. */
+/** The notes a query finds, best first, a note by its other names too. */
 export function linkChoices(
 	replica: Replica | undefined,
 	query: string,
-	/** The document's own page, which it does not link to. */
+	/** The document's own note, which it does not link to. */
 	except = '',
 	most = 8
 ): LinkChoice[] {
 	if (!replica) return [];
 	const q = query.trim().toLowerCase();
 	return replica
-		.allPages()
-		.filter((page) => page.id !== except)
-		.map((page) => {
-			const title = pageTitle(page);
-			const ranks = [title, ...page.aliases].map((n) => rank(n, q)).filter((r) => r !== null);
-			return { page, title, r: ranks.length ? Math.min(...ranks) : null };
+		.allNotes()
+		.filter((note) => note.id !== except)
+		.map((note) => {
+			const title = noteTitle(note);
+			const ranks = [title, ...note.aliases].map((n) => rank(n, q)).filter((r) => r !== null);
+			return { note, title, r: ranks.length ? Math.min(...ranks) : null };
 		})
 		.filter((x) => x.r !== null)
 		.sort((a, b) => a.r! - b.r! || a.title.localeCompare(b.title))
 		.slice(0, most)
-		.map(({ page, title }) => ({
-			id: page.id,
+		.map(({ note, title }) => ({
+			id: note.id,
 			title,
-			href: pageHref(page),
-			where: whereIs(replica, page)
+			href: noteHref(note),
+			where: whereIs(replica, note)
 		}));
 }

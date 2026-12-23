@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { SEED, STATE, TODAY } from './screens';
 
 // The app's main screens, in every theme, against the baselines in
-// __screenshots__, from the library screens.setup.ts seeds. The theme is the
+// __screenshots__, from the notebook screens.setup.ts seeds. The theme is the
 // one person's preference, so these run one at a time.
 
 test.use({
@@ -16,7 +16,7 @@ test.describe.configure({ mode: 'default' });
 
 interface Seed {
 	ws: string;
-	project: string;
+	subnotebook: string;
 	series: string;
 	section: string;
 	island: string;
@@ -24,18 +24,18 @@ interface Seed {
 const seed = () => JSON.parse(readFileSync(SEED, 'utf8')) as Seed;
 
 const SCREENS: Record<string, (s: Seed) => string> = {
-	library: () => '/',
+	notebook: () => '/',
 	series: (s) => `/series/${s.series}`,
-	project: (s) => `/projects/${s.project}?section=${s.section}`,
-	bible: (s) => `/projects/${s.project}?tab=bible&page=${s.island}`,
-	files: (s) => `/projects/${s.project}?tab=files`,
+	subnotebook: (s) => `/subnotebooks/${s.subnotebook}?section=${s.section}`,
+	bible: (s) => `/subnotebooks/${s.subnotebook}?tab=bible&note=${s.island}`,
+	files: (s) => `/subnotebooks/${s.subnotebook}?tab=files`,
 	appearance: () => '/settings/appearance'
 };
 const PHONE: typeof SCREENS = {
-	library: SCREENS.library!,
+	notebook: SCREENS.notebook!,
 	// A phone shows the contents until a section is chosen.
-	contents: (s) => `/projects/${s.project}`,
-	section: SCREENS.project!,
+	contents: (s) => `/subnotebooks/${s.subnotebook}`,
+	section: SCREENS.subnotebook!,
 	bible: SCREENS.bible!,
 	files: SCREENS.files!
 };
@@ -93,7 +93,7 @@ for (const scheme of ['light', 'dark']) {
 		await wear(page, 'standard', scheme);
 		await shoot(
 			page,
-			SCREENS.project!(seed()),
+			SCREENS.subnotebook!(seed()),
 			`screen-collapsed-${scheme}.png`,
 			'standard',
 			scheme

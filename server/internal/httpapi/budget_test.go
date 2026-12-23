@@ -21,7 +21,7 @@ import (
 )
 
 // The server's budgets, on a generated
-// library of 5,000 pages: the API's 95th percentile under 50 ms, and the
+// notebook of 5,000 notes: the API's 95th percentile under 50 ms, and the
 // server's part of a first sync (the bootstrap) well inside the 2 s the
 // whole first sync may take. They run when PRESTON_BUDGETS is set (`make
 // budgets`, and CI on both databases), since they take a while. Shared
@@ -30,7 +30,7 @@ import (
 const (
 	apiP95Budget    = 50 * time.Millisecond
 	bootstrapBudget = time.Second
-	budgetPages     = 5000
+	budgetNotes     = 5000
 	// Requests per kind, and how many are in flight at once.
 	budgetRounds      = 200
 	budgetConcurrency = 4
@@ -53,12 +53,12 @@ func TestBudgets(t *testing.T) {
 		s := newServerOn(t, d)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, made := owner.do("POST", "/libraries", map[string]string{"name": "Shelf"})
+		_, made := owner.do("POST", "/notebooks", map[string]string{"name": "Workshop"})
 		ws := made["id"].(string)
 		t.Logf("made %d rows", fill(t, owner, ws))
-		// A second library as large, so a query that scans every library's
+		// A second notebook as large, so a query that scans every notebook's
 		// rows rather than one's shows in the REST lists.
-		_, made = owner.do("POST", "/libraries", map[string]string{"name": "Another"})
+		_, made = owner.do("POST", "/notebooks", map[string]string{"name": "Another"})
 		fill(t, owner, made["id"].(string))
 
 		// The bootstrap, as the browser asks for it (gzip, which Go's
@@ -75,7 +75,7 @@ func TestBudgets(t *testing.T) {
 		var times []time.Duration
 		for range 5 {
 			start := time.Now()
-			resp, err := owner.http.Get(owner.base + "/libraries/" + ws + "/sync/bootstrap?" + syncQ)
+			resp, err := owner.http.Get(owner.base + "/notebooks/" + ws + "/sync/bootstrap?" + syncQ)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -97,10 +97,10 @@ func TestBudgets(t *testing.T) {
 			t.Errorf("bootstrap took %v, budget %v", boot, bootstrapBudget)
 		}
 
-		var pages []string
+		var notes []string
 		for _, r := range snap.Rows {
-			if r.Entity == "page" {
-				pages = append(pages, r.ID)
+			if r.Entity == "note" {
+				notes = append(notes, r.ID)
 			}
 		}
 		seq := snap.Seq
@@ -120,42 +120,42 @@ func TestBudgets(t *testing.T) {
 			do   func(i int) (int, string)
 		}{
 			{"auth state", func(int) (int, string) { return owner.get("/auth/state") }},
-			{"libraries", func(int) (int, string) { return owner.get("/libraries") }},
-			{"members", func(int) (int, string) { return owner.get("/libraries/" + ws + "/members") }},
+			{"notebooks", func(int) (int, string) { return owner.get("/notebooks") }},
+			{"members", func(int) (int, string) { return owner.get("/notebooks/" + ws + "/members") }},
 			{"pull, nothing new", func(int) (int, string) {
-				return owner.get(fmt.Sprintf("/libraries/%s/sync/changes?"+syncQ+"&after=%d&epoch=%s", ws, seq, snap.Epoch))
+				return owner.get(fmt.Sprintf("/notebooks/%s/sync/changes?"+syncQ+"&after=%d&epoch=%s", ws, seq, snap.Epoch))
 			}},
 			{"pull, a few changes", func(int) (int, string) {
-				return owner.get(fmt.Sprintf("/libraries/%s/sync/changes?"+syncQ+"&after=%d&epoch=%s", ws, seq-20, snap.Epoch))
+				return owner.get(fmt.Sprintf("/notebooks/%s/sync/changes?"+syncQ+"&after=%d&epoch=%s", ws, seq-20, snap.Epoch))
 			}},
 			{"push, 1 to 5 ops", func(i int) (int, string) {
 				var ops []syncer.Op
 				for j := range 1 + i%5 {
-					page := pages[(i*7+j)%len(pages)]
-					ops = append(ops, syncer.Op{OpID: uuid.NewString(), Entity: "page", ID: page, HLC: hlc(),
+					note := notes[(i*7+j)%len(notes)]
+					ops = append(ops, syncer.Op{OpID: uuid.NewString(), Entity: "note", ID: note, HLC: hlc(),
 						Fields: map[string]json.RawMessage{"title": json.RawMessage(fmt.Sprintf("%q", fmt.Sprintf("Edited %d.%d", i, j)))}})
 				}
-				return owner.send("POST", "/libraries/"+ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": ops})
+				return owner.send("POST", "/notebooks/"+ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": ops})
 			}},
-			{"page versions", func(i int) (int, string) {
-				return owner.get("/libraries/" + ws + "/pages/" + pages[i%len(pages)] + "/versions")
+			{"note versions", func(i int) (int, string) {
+				return owner.get("/notebooks/" + ws + "/notes/" + notes[i%len(notes)] + "/versions")
 			}},
 			{"notifications", func(int) (int, string) { return owner.get("/me/notifications") }},
 			// The REST endpoints a script calls.
-			{"REST list pages", func(i int) (int, string) {
-				return owner.get(fmt.Sprintf("/libraries/%s/pages?limit=100&after=%s", ws, pages[i%len(pages)]))
+			{"REST list notes", func(i int) (int, string) {
+				return owner.get(fmt.Sprintf("/notebooks/%s/notes?limit=100&after=%s", ws, notes[i%len(notes)]))
 			}},
-			{"REST get page", func(i int) (int, string) {
-				return owner.get("/libraries/" + ws + "/pages/" + pages[(i*13)%len(pages)])
+			{"REST get note", func(i int) (int, string) {
+				return owner.get("/notebooks/" + ws + "/notes/" + notes[(i*13)%len(notes)])
 			}},
-			{"REST patch page", func(i int) (int, string) {
-				return owner.send("PATCH", "/libraries/"+ws+"/pages/"+pages[(i*17)%len(pages)], map[string]any{"title": fmt.Sprintf("Patched %d", i)})
+			{"REST patch note", func(i int) (int, string) {
+				return owner.send("PATCH", "/notebooks/"+ws+"/notes/"+notes[(i*17)%len(notes)], map[string]any{"title": fmt.Sprintf("Patched %d", i)})
 			}},
-			{"REST move a page", func(i int) (int, string) {
-				id := pages[(i*19)%len(pages)]
-				return owner.send("POST", "/libraries/"+ws+"/page-moves", map[string]any{"page_ids": []string{id}})
+			{"REST move a note", func(i int) (int, string) {
+				id := notes[(i*19)%len(notes)]
+				return owner.send("POST", "/notebooks/"+ws+"/note-moves", map[string]any{"note_ids": []string{id}})
 			}},
-			{"trash", func(int) (int, string) { return owner.get("/libraries/" + ws + "/trash") }},
+			{"trash", func(int) (int, string) { return owner.get("/notebooks/" + ws + "/trash") }},
 		}
 		var all []time.Duration
 		for _, k := range kinds {
@@ -195,7 +195,7 @@ func TestBudgets(t *testing.T) {
 	})
 }
 
-// fill gives a library projects of 20 pages with 5 under each, budgetPages in all,
+// fill gives a notebook subnotebooks of 20 notes with 5 under each, budgetNotes in all,
 // every fourth lot in the caller's Unfiled, as devices push them; it returns how
 // many rows it made.
 func fill(t *testing.T, c *client, ws string) int {
@@ -217,20 +217,20 @@ func fill(t *testing.T, c *client, ws string) int {
 	}
 	key := func(i int) string { return fmt.Sprintf("a%c%cV", 'A'+i/26, 'A'+i%26) }
 	body := strings.Repeat("The rain does not stop, and nobody says why. ", 5)
-	for made, n := 0, 0; made < budgetPages; n++ {
-		var project, unfiled any = nil, c.userID()
+	for made, n := 0, 0; made < budgetNotes; n++ {
+		var subnotebook, unfiled any = nil, c.userID()
 		if n%4 != 3 {
-			project, unfiled = add("project", map[string]any{"name": fmt.Sprintf("Project %d", n), "sort_key": key(n)}), nil
+			subnotebook, unfiled = add("subnotebook", map[string]any{"name": fmt.Sprintf("Subnotebook %d", n), "sort_key": key(n)}), nil
 		}
-		page := func(parent any, title string, i int) string {
+		note := func(parent any, title string, i int) string {
 			made++
-			return add("page", map[string]any{"project_id": project, "unfiled_by": unfiled, "parent_id": parent, "created_by": c.userID(),
+			return add("note", map[string]any{"subnotebook_id": subnotebook, "unfiled_by": unfiled, "parent_id": parent, "created_by": c.userID(),
 				"title": title, "body": body, "sort_key": key(i)})
 		}
-		for i := 0; i < 20 && made < budgetPages; i++ {
-			top := page(nil, fmt.Sprintf("Page %d", i+1), i)
-			for k := 0; k < 5 && made < budgetPages; k++ {
-				page(top, fmt.Sprintf("Page %d.%d", i+1, k+1), k)
+		for i := 0; i < 20 && made < budgetNotes; i++ {
+			top := note(nil, fmt.Sprintf("Note %d", i+1), i)
+			for k := 0; k < 5 && made < budgetNotes; k++ {
+				note(top, fmt.Sprintf("Note %d.%d", i+1, k+1), k)
 			}
 		}
 	}
@@ -275,7 +275,7 @@ func jsonSize(t *testing.T, c *client, ws string) int64 {
 
 func rawBootstrap(t *testing.T, c *client, ws, encoding string) int64 {
 	t.Helper()
-	req, _ := http.NewRequest("GET", c.base+"/libraries/"+ws+"/sync/bootstrap?"+syncQ, nil)
+	req, _ := http.NewRequest("GET", c.base+"/notebooks/"+ws+"/sync/bootstrap?"+syncQ, nil)
 	req.Header.Set("Accept-Encoding", encoding)
 	resp, err := c.http.Do(req)
 	if err != nil {

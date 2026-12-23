@@ -2,7 +2,7 @@
 	"id": "/",
 	"name": "Preston",
 	"short_name": "Preston",
-	"description": "Write novels, stories, essays and scripts, online or off.",
+	"description": "Notes in notebooks and subnotebooks, online or off.",
 	"start_url": "/",
 	"scope": "/",
 	"display": "standalone",

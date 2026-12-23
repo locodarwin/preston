@@ -6,20 +6,20 @@ import { engine } from './engine.svelte';
 import { wordId } from './workedids';
 
 /**
- * Adds a word to one's own list, a project's or the library's, or takes it off.
- * The project is the page's; a page in Unfiled has none.
+ * Adds a word to one's own list, a subnotebook's or the notebook's, or takes it off.
+ * The subnotebook is the note's; a note in Unfiled has none.
  */
 export function setWord(
 	ws: string,
 	list: ListOf,
-	projectId: string | null,
+	subnotebookId: string | null,
 	word: string,
 	on: boolean
 ): Promise<void> {
 	const text = word.trim();
 	const me = engine.user ?? session.user?.id ?? null;
-	const owner = list === 'mine' ? me : list === 'project' ? projectId : null;
-	if (!text || (list !== 'library' && !owner)) return Promise.resolve();
+	const owner = list === 'mine' ? me : list === 'subnotebook' ? subnotebookId : null;
+	if (!text || (list !== 'notebook' && !owner)) return Promise.resolve();
 	const id = wordId(ws, owner, text);
 	const known = engine.replica(ws)?.get('dictionary_word', id);
 	if (!known && !on) return Promise.resolve();
@@ -29,7 +29,7 @@ export function setWord(
 			: {
 					word: text,
 					user_id: list === 'mine' ? owner : null,
-					project_id: list === 'project' ? owner : null
+					subnotebook_id: list === 'subnotebook' ? owner : null
 				}),
 		...(on ? { ignored: false } : {}),
 		deleted_at: on ? null : new Date().toISOString()

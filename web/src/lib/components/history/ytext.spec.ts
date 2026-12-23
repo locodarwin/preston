@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { random, write } from '../../random';
 import { FRAGMENT } from '../../sync/liveBody';
-import { pageSchema } from './read';
+import { noteSchema } from './read';
 import { hunks, readText } from './ytext';
 
 const make = (lines: string[]) => {
@@ -11,7 +11,7 @@ const make = (lines: string[]) => {
 	return doc;
 };
 const read = (doc: Y.Doc) =>
-	readText(doc.getXmlFragment(FRAGMENT), pageSchema()).map((b) => b.textContent);
+	readText(doc.getXmlFragment(FRAGMENT), noteSchema()).map((b) => b.textContent);
 
 describe('hunks', () => {
 	it('turn one list into the other, by the fewest changes', () => {

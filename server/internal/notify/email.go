@@ -42,11 +42,11 @@ func (s *Service) handleEmail(ctx context.Context, payload []byte) error {
 	if err != nil {
 		return err
 	}
-	// The library may have been set to the app only, or to nothing, since.
-	if !PrefsOf(u).Outside(n.LibraryID) {
+	// The notebook may have been set to the app only, or to nothing, since.
+	if !PrefsOf(u).Outside(n.NotebookID) {
 		return nil
 	}
-	ws, err := s.st.GetLibrary(ctx, n.LibraryID)
+	ws, err := s.st.GetNotebook(ctx, n.NotebookID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -61,7 +61,7 @@ func (s *Service) handleEmail(ctx context.Context, payload []byte) error {
 	if err != nil {
 		return err
 	}
-	m := mail.Message{To: u.Email, Subject: n.Title, Text: s.emailText(n, s.libraryName(ctx, ws, n.UserID), link)}
+	m := mail.Message{To: u.Email, Subject: n.Title, Text: s.emailText(n, s.notebookName(ctx, ws, n.UserID), link)}
 	if err := s.mail.Send(ctx, m); err != nil {
 		return err
 	}
@@ -71,11 +71,11 @@ func (s *Service) handleEmail(ctx context.Context, payload []byte) error {
 
 // emailText is a notification as a plain-text email: what happened, the
 // comment where there is one, and a link to where it was said.
-func (s *Service) emailText(n sqlitedb.Notification, library, link string) string {
+func (s *Service) emailText(n sqlitedb.Notification, notebook, link string) string {
 	var b strings.Builder
 	b.WriteString(n.Title + ".\n\n")
 	switch Kind(n.Kind) {
-	case Mention, PageComment:
+	case Mention, NoteComment:
 		for _, line := range strings.Split(n.Body, "\n") {
 			b.WriteString("> " + line + "\n")
 		}
@@ -85,15 +85,15 @@ func (s *Service) emailText(n sqlitedb.Notification, library, link string) strin
 			b.WriteString(n.Body + "\n\n")
 		}
 	}
-	fmt.Fprintf(&b, "Open %s: %s\n", library, link)
+	fmt.Fprintf(&b, "Open %s: %s\n", notebook, link)
 	b.WriteString(s.footer())
 	return b.String()
 }
 
-// libraryName is what a library is called in an email to someone in it. A
+// notebookName is what a notebook is called in an email to someone in it. A
 // guest is not told what it is.
-func (s *Service) libraryName(ctx context.Context, ws store.Library, userID string) string {
-	m, err := s.st.GetMembership(ctx, sqlitedb.GetMembershipParams{LibraryID: ws.ID, UserID: userID})
+func (s *Service) notebookName(ctx context.Context, ws store.Notebook, userID string) string {
+	m, err := s.st.GetMembership(ctx, sqlitedb.GetMembershipParams{NotebookID: ws.ID, UserID: userID})
 	if err != nil || authz.Role(m.Role) == authz.Guest {
 		return "Preston"
 	}

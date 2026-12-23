@@ -1,6 +1,6 @@
-// What the UI can do to a library's data. Each call is a local edit that
+// What the UI can do to a notebook's data. Each call is a local edit that
 // syncs in the background; calls that make several edits undo as one.
-import { nextColor } from '../projectColor';
+import { nextColor } from '../subnotebookColor';
 import { keyToPlace } from '../reorder';
 import { uuid } from '../uuid';
 import { engine } from './engine.svelte';
@@ -9,7 +9,7 @@ import { keyBetween } from './sortkey';
 
 const now = () => new Date().toISOString();
 
-/** The library's copy here, which has to be loaded. */
+/** The notebook's copy here, which has to be loaded. */
 export function replicaOf(ws: string) {
 	const r = engine.replica(ws);
 	if (!r) throw new Error('This notebook has not loaded yet.');
@@ -28,10 +28,10 @@ export function keyIn(before: string | null, after: string | null): string {
 		: keyBetween(before, after);
 }
 
-// Projects
+// Subnotebooks
 
-/** A project's own fields, as the app names them, which are what the columns are called too. */
-export interface ProjectFields {
+/** A subnotebook's own fields, as the app names them, which are what the columns are called too. */
+export interface SubnotebookFields {
 	name?: string;
 	description?: string;
 	color?: string;
@@ -46,49 +46,51 @@ function columns(fields: object): Values {
 	return out;
 }
 
-/** Makes a project, last in the library. One without a color takes the least used. */
-export async function createProject(
+/** Makes a subnotebook, last in the notebook. One without a color takes the least used. */
+export async function createSubnotebook(
 	ws: string,
-	fields: ProjectFields & { name: string }
+	fields: SubnotebookFields & { name: string }
 ): Promise<string> {
 	const id = uuid();
-	await engine.mutate(ws, 'project', id, (r) => {
+	await engine.mutate(ws, 'subnotebook', id, (r) => {
 		const values = columns(fields);
-		values.color ??= nextColor([...r.projects(), ...r.archivedProjects()].map((p) => p.color));
-		return { ...values, sort_key: keyAfter(r.projects()) };
+		values.color ??= nextColor(
+			[...r.subnotebooks(), ...r.archivedSubnotebooks()].map((p) => p.color)
+		);
+		return { ...values, sort_key: keyAfter(r.subnotebooks()) };
 	});
 	return id;
 }
 
-export function updateProject(ws: string, projectId: string, fields: ProjectFields) {
-	return engine.mutate(ws, 'project', projectId, columns(fields));
+export function updateSubnotebook(ws: string, subnotebookId: string, fields: SubnotebookFields) {
+	return engine.mutate(ws, 'subnotebook', subnotebookId, columns(fields));
 }
 
-export function renameProject(ws: string, projectId: string, name: string) {
-	return updateProject(ws, projectId, { name });
+export function renameSubnotebook(ws: string, subnotebookId: string, name: string) {
+	return updateSubnotebook(ws, subnotebookId, { name });
 }
 
-export function setProjectDeleted(ws: string, projectId: string, deleted: boolean) {
-	return engine.mutate(ws, 'project', projectId, { deleted_at: deleted ? now() : null });
+export function setSubnotebookDeleted(ws: string, subnotebookId: string, deleted: boolean) {
+	return engine.mutate(ws, 'subnotebook', subnotebookId, { deleted_at: deleted ? now() : null });
 }
 
-/** Archiving takes a project out of the library's lists, keeping everything in it. */
-export function setProjectArchived(ws: string, projectId: string, archived: boolean) {
-	return engine.mutate(ws, 'project', projectId, { archived_at: archived ? now() : null });
+/** Archiving takes a subnotebook out of the notebook's lists, keeping everything in it. */
+export function setSubnotebookArchived(ws: string, subnotebookId: string, archived: boolean) {
+	return engine.mutate(ws, 'subnotebook', subnotebookId, { archived_at: archived ? now() : null });
 }
 
 /**
- * Moves a project up or down one place among those in use. The order is
- * the library's, the same for everyone in it.
+ * Moves a subnotebook up or down one place among those in use. The order is
+ * the notebook's, the same for everyone in it.
  */
-export function moveProject(ws: string, projectId: string, by: -1 | 1): Promise<void> {
-	const list = replicaOf(ws).projects();
-	const at = list.findIndex((p) => p.id === projectId);
+export function moveSubnotebook(ws: string, subnotebookId: string, by: -1 | 1): Promise<void> {
+	const list = replicaOf(ws).subnotebooks();
+	const at = list.findIndex((p) => p.id === subnotebookId);
 	const to = at + by;
-	const key = at < 0 || to < 0 || to >= list.length ? null : keyToPlace(list, projectId, to);
+	const key = at < 0 || to < 0 || to >= list.length ? null : keyToPlace(list, subnotebookId, to);
 	return key === null
 		? Promise.resolve()
-		: engine.mutate(ws, 'project', projectId, { sort_key: key });
+		: engine.mutate(ws, 'subnotebook', subnotebookId, { sort_key: key });
 }
 
 /** One write and one undo, however many rows. */

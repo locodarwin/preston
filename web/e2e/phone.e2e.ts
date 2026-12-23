@@ -1,4 +1,4 @@
-// The phone: the tab bar, a project's contents and sections taking the
+// The phone: the tab bar, a subnotebook's contents and sections taking the
 // screen in turn, sheets, and touch target sizes.
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -7,8 +7,8 @@ import {
 	apiCall,
 	hold,
 	make,
-	makePage,
-	makeProject,
+	makeNote,
+	makeSubnotebook,
 	newPerson,
 	OWNER,
 	pngBuffer,
@@ -24,7 +24,7 @@ const row = (page: Page, name: string) =>
 test('the tab bar has Search, and Settings is behind the gear', async ({ page }) => {
 	await page.goto('/');
 	const tabs = page.locator('nav.tabs');
-	await expect(tabs.getByRole('link')).toHaveText(['Library', 'Archive', 'Trash']);
+	await expect(tabs.getByRole('link')).toHaveText(['Notebook', 'Archive', 'Trash']);
 	await tabs.getByRole('button', { name: 'Search' }).click();
 	const palette = page.getByRole('dialog', { name: 'Command palette' });
 	await expect(palette).toBeVisible();
@@ -47,20 +47,20 @@ test('the tab bar has Search, and Settings is behind the gear', async ({ page })
 	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Settings' })).toHaveAttribute(
 		'aria-current',
-		'page'
+		'note'
 	);
 });
 
-test('a project opens on its contents, and a section takes the screen until Back', async ({
+test('a subnotebook opens on its contents, and a section takes the screen until Back', async ({
 	browser
 }) => {
-	const { page, context, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Opal');
-	const { id } = await makeProject(page, library.id, { name: 'Low Water' }, [
+	const { page, context, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Opal');
+	const { id } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' }, [
 		{ title: 'The harbor' },
 		{ title: 'The boat' }
 	]);
-	await page.goto(`/projects/${id}`);
-	const header = page.locator('main header.page').first();
+	await page.goto(`/subnotebooks/${id}`);
+	const header = page.locator('main header.note').first();
 	expect((await header.boundingBox())!.height).toBeLessThanOrEqual(60);
 	await expect(row(page, 'The boat')).toBeVisible();
 	await expect(page.getByLabel('Synopsis')).toHaveCount(0);
@@ -83,12 +83,12 @@ test('a project opens on its contents, and a section takes the screen until Back
 });
 
 test('sections are added, moved and deleted from sheets', async ({ browser }) => {
-	const { page, context, library } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Remy');
-	const { id } = await makeProject(page, library.id, { name: 'Low Water' }, [
+	const { page, context, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Remy');
+	const { id } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' }, [
 		{ title: 'The harbor' },
 		{ title: 'The boat' }
 	]);
-	await page.goto(`/projects/${id}`);
+	await page.goto(`/subnotebooks/${id}`);
 	const act = async (name: string, action: string) => {
 		await hold(row(page, name));
 		await expect(page.locator('.cmenu.sheet')).toBeVisible();
@@ -228,87 +228,92 @@ test('controls are big enough to tap', async ({ page }) => {
 	// Every main screen in turn, so it takes longer than most.
 	test.setTimeout(180_000);
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Targets ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Targets ${Date.now()}` }))
 		.body.id;
 	const series = await make(page, ws, 'series', { name: 'Tideland' });
-	const { id, sections } = await makeProject(
+	const { id, sections } = await makeSubnotebook(
 		page,
 		ws,
 		{ name: 'Low Water', series_id: series, series_number: '1' },
 		[{ title: 'The harbor' }, { title: 'The boat' }]
 	);
-	await makeProject(page, ws, { name: 'On Fences', type: 'essay', sort_key: 'a1' });
+	await makeSubnotebook(page, ws, { name: 'On Fences', type: 'essay', sort_key: 'a1' });
 	const archived_at = new Date().toISOString();
-	await makeProject(page, ws, { name: 'Put away', sort_key: 'a2', archived_at });
-	const harbor = await makePage(page, ws, { title: 'The harbor', project_id: id });
-	// With a file, a page's menu has Attach from Files.
+	await makeSubnotebook(page, ws, { name: 'Put away', sort_key: 'a2', archived_at });
+	const harbor = await makeNote(page, ws, { title: 'The harbor', subnotebook_id: id });
+	// With a file, a note's menu has Attach from Files.
 	await page.evaluate(async (ws) => {
 		const form = new FormData();
 		form.append('file', new Blob(['Tides']), 'tides.txt');
-		await fetch(`/api/v1/libraries/${ws}/file-uploads`, { method: 'POST', body: form });
+		await fetch(`/api/v1/notebooks/${ws}/file-uploads`, { method: 'POST', body: form });
 	}, ws);
-	const url = `/projects/${id}?ws=${ws}`;
-	const bible = `${url}&tab=bible&page=${harbor}`;
+	const url = `/subnotebooks/${id}?ws=${ws}`;
+	const bible = `${url}&tab=bible&note=${harbor}`;
 	const screens: [string, () => Promise<unknown>][] = [
-		['library', () => page.goto(`/?ws=${ws}`)],
-		['library as a list', () => page.getByRole('button', { name: 'List', exact: true }).click()],
+		['notebook', () => page.goto(`/?ws=${ws}`)],
+		['notebook as a list', () => page.getByRole('button', { name: 'List', exact: true }).click()],
 		[
-			'new writing project',
+			'new writing subnotebook',
 			async () => {
 				await page.goto('/');
-				await page.locator('#main').getByRole('button', { name: 'New writing project' }).click();
-				await expect(page.getByRole('dialog', { name: 'New writing project' })).toBeVisible();
+				await page
+					.locator('#main')
+					.getByRole('button', { name: 'New writing subnotebook' })
+					.click();
+				await expect(page.getByRole('dialog', { name: 'New writing subnotebook' })).toBeVisible();
 			}
 		],
 		['series', () => page.goto(`/series/${series}`)],
-		['project', () => page.goto(url)],
+		['subnotebook', () => page.goto(url)],
 		[
-			'project more',
+			'subnotebook more',
 			async () => {
-				await page.getByRole('button', { name: 'More for this project' }).click();
-				await expect(page.getByRole('menu', { name: /project actions$/ })).toBeVisible();
+				await page.getByRole('button', { name: 'More for this subnotebook' }).click();
+				await expect(page.getByRole('menu', { name: /subnotebook actions$/ })).toBeVisible();
 			}
 		],
 		[
-			'writing project details',
+			'writing subnotebook details',
 			async () => {
 				await page.getByRole('menuitem', { name: 'Edit details' }).click();
-				await expect(page.getByRole('dialog', { name: 'Writing project details' })).toBeVisible();
+				await expect(
+					page.getByRole('dialog', { name: 'Writing subnotebook details' })
+				).toBeVisible();
 			}
 		],
 		['section', () => page.goto(`${url}&section=${sections[0]}`)],
 		['archive', () => page.goto('/archive')],
 		['trash', () => page.goto('/trash')],
 		['files', () => page.goto('/files')],
-		['project files', () => page.goto(url + '&tab=files')],
+		['subnotebook files', () => page.goto(url + '&tab=files')],
 		['story bible', () => page.goto(url + '&tab=bible')],
 		['notes', () => page.goto(url + '&tab=notes')],
 		['series bible', () => page.goto(`/series/${series}?tab=bible`)],
-		['page', () => page.goto(bible)],
+		['note', () => page.goto(bible)],
 		[
-			'list of pages',
+			'list of notes',
 			async () => {
-				await page.getByRole('button', { name: 'Show pages' }).click();
+				await page.getByRole('button', { name: 'Show notes' }).click();
 				await expect(page.getByRole('navigation', { name: / pages$/ })).toBeVisible();
 			}
 		],
 		[
-			'page comments',
+			'note comments',
 			async () => {
 				await page.goto(bible);
 				await page.getByRole('button', { name: /^Comments on this page/ }).click();
 				await page
 					.getByRole('dialog', { name: 'Comments' })
-					.getByRole('button', { name: 'Comment on the page' })
+					.getByRole('button', { name: 'Comment on the note' })
 					.click();
-				await expect(page.getByLabel('Your comment on the page')).toBeVisible();
+				await expect(page.getByLabel('Your comment on the note')).toBeVisible();
 			}
 		],
 		[
-			'page editing',
+			'note editing',
 			async () => {
 				await page.goto(bible);
-				await page.getByLabel('Page', { exact: true }).tap();
+				await page.getByLabel('Note', { exact: true }).tap();
 				await expect(page.getByRole('toolbar', { name: 'Format and insert' })).toBeVisible();
 				await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
 			}
@@ -317,7 +322,7 @@ test('controls are big enough to tap', async ({ page }) => {
 			'image picker',
 			async () => {
 				await page.goto(bible);
-				await page.getByLabel('Page', { exact: true }).click();
+				await page.getByLabel('Note', { exact: true }).click();
 				await page.keyboard.type('/ima');
 				await page.keyboard.press('Enter');
 				const picker = page.getByRole('dialog', { name: 'Insert an image' });
@@ -326,11 +331,11 @@ test('controls are big enough to tap', async ({ page }) => {
 			}
 		],
 		[
-			'page more',
+			'note more',
 			async () => {
 				await page.goto(bible);
-				await page.getByRole('button', { name: 'More for this page' }).click();
-				await expect(page.getByRole('menuitem', { name: 'Lock page' })).toBeVisible();
+				await page.getByRole('button', { name: 'More for this note' }).click();
+				await expect(page.getByRole('menuitem', { name: 'Lock note' })).toBeVisible();
 				// The menu scrolls: each choice in it has its full height, wherever it is cut.
 				await expect(page.getByRole('menuitem', { name: 'Attach from Files…' })).toBeVisible();
 				const heights = await page
@@ -343,9 +348,9 @@ test('controls are big enough to tap', async ({ page }) => {
 			}
 		],
 		[
-			'locked page',
+			'locked note',
 			async () => {
-				await page.getByRole('menuitem', { name: 'Lock page' }).click();
+				await page.getByRole('menuitem', { name: 'Lock note' }).click();
 				await expect(page.getByText(/^Locked by /)).toBeVisible();
 			}
 		],
@@ -366,7 +371,7 @@ test('controls are big enough to tap', async ({ page }) => {
 		['notifications', () => page.goto('/settings/notifications')],
 		...['general', 'people', 'themes'].map(
 			(p) =>
-				[`library ${p}`, () => page.goto(`/settings/w/${ws}/${p}`)] as [
+				[`notebook ${p}`, () => page.goto(`/settings/w/${ws}/${p}`)] as [
 					string,
 					() => Promise<unknown>
 				]
@@ -445,9 +450,9 @@ test('controls are big enough to tap', async ({ page }) => {
 				await page.goto('/api/docs');
 				const nav = page.getByRole('navigation', { name: 'Endpoints' });
 				await nav.locator('summary').click();
-				await nav.getByRole('link', { name: /Make a project$/ }).click();
+				await nav.getByRole('link', { name: /Make a subnotebook$/ }).click();
 				await expect(
-					page.locator('#op-createProject').getByRole('button', { name: 'Send POST' })
+					page.locator('#op-createSubnotebook').getByRole('button', { name: 'Send POST' })
 				).toBeVisible();
 			}
 		],

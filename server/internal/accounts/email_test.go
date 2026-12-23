@@ -13,11 +13,11 @@ import (
 	"github.com/locodarwin/preston/server/internal/store"
 )
 
-// member invites someone to a new shared library and has them accept.
+// member invites someone to a new shared notebook and has them accept.
 func (f *fixture) member(t *testing.T, owner store.User, email, name string) store.User {
 	t.Helper()
 	ctx := context.Background()
-	ws, err := f.svc.CreateLibrary(ctx, owner.ID, "Team "+name)
+	ws, err := f.svc.CreateNotebook(ctx, owner.ID, "Team "+name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestInviteNeedsItsSender(t *testing.T) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t).User
-		ws, err := f.svc.CreateLibrary(ctx, owner.ID, "Team")
+		ws, err := f.svc.CreateNotebook(ctx, owner.ID, "Team")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -206,7 +206,7 @@ func TestPendingInviteCap(t *testing.T) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t).User
-		ws, err := f.svc.CreateLibrary(ctx, owner.ID, "Team")
+		ws, err := f.svc.CreateNotebook(ctx, owner.ID, "Team")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -220,13 +220,13 @@ func TestPendingInviteCap(t *testing.T) {
 	})
 }
 
-// What someone was told about a library goes when they leave it.
+// What someone was told about a notebook goes when they leave it.
 func TestRemovalTakesNotifications(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t).User
-		ws, err := f.svc.CreateLibrary(ctx, owner.ID, "Team")
+		ws, err := f.svc.CreateNotebook(ctx, owner.ID, "Team")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -234,10 +234,10 @@ func TestRemovalTakesNotifications(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		q := "INSERT INTO notifications (id, user_id, library_id, kind, title, body, in_app, created_at) VALUES ('n1', ?, ?, 'mention', 'Secret plans', 'the code is 4321', TRUE, ?)"
+		q := "INSERT INTO notifications (id, user_id, notebook_id, kind, title, body, in_app, created_at) VALUES ('n1', ?, ?, 'mention', 'Secret plans', 'the code is 4321', TRUE, ?)"
 		count := "SELECT COUNT(*) FROM notifications WHERE user_id = ?"
 		if d.Dialect == db.Postgres {
-			q = "INSERT INTO notifications (id, user_id, library_id, kind, title, body, in_app, created_at) VALUES ('n1', $1, $2, 'mention', 'Secret plans', 'the code is 4321', TRUE, $3)"
+			q = "INSERT INTO notifications (id, user_id, notebook_id, kind, title, body, in_app, created_at) VALUES ('n1', $1, $2, 'mention', 'Secret plans', 'the code is 4321', TRUE, $3)"
 			count = "SELECT COUNT(*) FROM notifications WHERE user_id = $1"
 		}
 		if _, err := d.ExecContext(ctx, q, in.User.ID, ws.ID, store.Now()); err != nil {

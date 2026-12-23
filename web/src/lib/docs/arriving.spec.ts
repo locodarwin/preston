@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { arriving, untilIn } from './arriving.svelte';
 
-describe('pictures on their way to a page', () => {
-	it('counts each until it is in, for its own page', async () => {
+describe('pictures on their way to a note', () => {
+	it('counts each until it is in, for its own note', async () => {
 		let first = () => {};
 		let second = () => {};
 		const a = untilIn('p1', () => new Promise<void>((done) => (first = done)));

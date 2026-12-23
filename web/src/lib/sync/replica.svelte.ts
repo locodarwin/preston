@@ -1,4 +1,4 @@
-// One library's copy on this device. Every field carries the HLC that
+// One notebook's copy on this device. Every field carries the HLC that
 // last set it; a field from elsewhere replaces the local one only if it is
 // newer. The same rules are modeled in server/internal/syncer/syncer_test.go,
 // whose convergence test is the proof they work.
@@ -17,13 +17,13 @@ import {
 	type FieldKind,
 	type FileVersion,
 	type Folder,
-	type LibraryTheme,
-	type Page,
-	type PageComment,
-	type PageField,
-	type PageTemplate,
-	type PageThread,
-	type Project,
+	type NotebookTheme,
+	type Note,
+	type NoteComment,
+	type NoteField,
+	type NoteTemplate,
+	type NoteThread,
+	type Subnotebook,
 	type StoredFile,
 	type TemplateField,
 	type Values
@@ -39,7 +39,7 @@ const texts = (v: unknown): string[] =>
 const oneOf = <T extends string>(all: readonly T[], v: unknown, or: T): T =>
 	all.includes(v as T) ? (v as T) : or;
 
-function toProject(r: Row): Project {
+function toSubnotebook(r: Row): Subnotebook {
 	const v = r.values;
 	return {
 		id: r.id,
@@ -55,11 +55,11 @@ function toProject(r: Row): Project {
 	};
 }
 
-function toPage(r: Row): Page {
+function toPage(r: Row): Note {
 	const v = r.values;
 	return {
 		id: r.id,
-		projectId: textOrNull(v.project_id),
+		subnotebookId: textOrNull(v.subnotebook_id),
 		unfiledBy: textOrNull(v.unfiled_by),
 		parentId: textOrNull(v.parent_id),
 		createdBy: text(v.created_by),
@@ -93,7 +93,7 @@ function templateFields(v: unknown): TemplateField[] {
 	return out;
 }
 
-function toTemplate(r: Row): PageTemplate {
+function toTemplate(r: Row): NoteTemplate {
 	const v = r.values;
 	return {
 		id: r.id,
@@ -106,11 +106,11 @@ function toTemplate(r: Row): PageTemplate {
 	};
 }
 
-function toPageField(r: Row): PageField {
+function toNoteField(r: Row): NoteField {
 	const v = r.values;
 	return {
 		id: r.id,
-		pageId: text(v.page_id),
+		noteId: text(v.note_id),
 		fieldId: textOrNull(v.field_id),
 		name: text(v.name),
 		kind: oneOf<FieldKind>(FIELD_KINDS, v.kind, 'short_text'),
@@ -124,14 +124,14 @@ function toWord(r: Row): DictionaryWord {
 	return {
 		id: r.id,
 		userId: textOrNull(v.user_id),
-		projectId: textOrNull(v.project_id),
+		subnotebookId: textOrNull(v.subnotebook_id),
 		word: text(v.word),
 		ignored: v.ignored === true
 	};
 }
 
-/** Where pages are: in a project, or, null, in this person's Unfiled. */
-const placeOf = (v: Values) => (typeof v.project_id === 'string' ? v.project_id : '');
+/** Where notes are: in a subnotebook, or, null, in this person's Unfiled. */
+const placeOf = (v: Values) => (typeof v.subnotebook_id === 'string' ? v.subnotebook_id : '');
 
 const byId = (a: Row, b: Row) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const byName = (a: { name: string; id: string }, b: { name: string; id: string }) =>
@@ -165,7 +165,7 @@ export interface OpResult {
 	status: 'applied' | 'duplicate' | 'rejected';
 	message?: string;
 	/**
-	 * Tells some refusals apart: page_locked for a change to a locked page,
+	 * Tells some refusals apart: note_locked for a change to a locked note,
 	 * doc_full and doc_refused for a row of a document. The app treats them
 	 * alike: what was written goes to Recovered text. Only placed_elsewhere is
 	 * apart: what the edit held is saved, in another row that the next pull
@@ -177,9 +177,9 @@ export interface OpResult {
 
 export const rowKey = (entity: string, id: string) => `${entity}/${id}`;
 
-/** The entities whose rows hang off a page, by their page_id. */
-export const PAGE_ROWS = (Object.keys(DEFAULTS) as Entity[]).filter(
-	(e) => 'page_id' in DEFAULTS[e]
+/** The entities whose rows hang off a note, by their note_id. */
+export const NOTE_ROWS = (Object.keys(DEFAULTS) as Entity[]).filter(
+	(e) => 'note_id' in DEFAULTS[e]
 );
 
 /** Rows grouped under a key, for the indexes below. */
@@ -203,7 +203,7 @@ export class Replica {
 	/** The server's sync epoch these came with: another once it was restored from a backup. */
 	epoch = '';
 	/**
-	 * The pages taken off this device since it opened, as they last were: moved
+	 * The notes taken off this device since it opened, as they last were: moved
 	 * where this person can't see them, or deleted for good. An edit still made to
 	 * one goes to Recovered text (engine.svelte.ts).
 	 */
@@ -211,19 +211,19 @@ export class Replica {
 	readonly gone = new Map<string, Row>();
 
 	// Indexes over the rows, so a query reads only the rows it is about
-	// rather than the whole library: by entity, pages by their project (or
-	// Unfiled), and the rows that hang off a page by entity and page.
+	// rather than the whole notebook: by entity, notes by their subnotebook (or
+	// Unfiled), and the rows that hang off a note by entity and note.
 	// They are plain maps kept in step with every change; #version, bumped by
 	// every change, is what makes the queries reactive.
 	#version = $state(0);
 	/* eslint-disable svelte/prefer-svelte-reactivity -- plain on purpose, as above */
 	#byEntity: Index = new Map();
-	#byPage: Index = new Map();
+	#byNote: Index = new Map();
 	#byPlace: Index = new Map();
-	// Pages by what their text links to (links.ts).
+	// Notes by what their text links to (links.ts).
 	#linksTo: Index = new Map();
 	// Files: folders by the folder they are in and files by theirs (the
-	// top of a project's or the library's files is top:<project or ''>),
+	// top of a subnotebook's or the notebook's files is top:<subnotebook or ''>),
 	// and a file's versions and links by the file.
 	#inFolder: Index = new Map();
 	#byFile: Index = new Map();
@@ -232,15 +232,15 @@ export class Replica {
 	#index(row: Row, add: boolean) {
 		const v = row.values;
 		index(this.#byEntity, row.entity, row, add);
-		if (typeof v.page_id === 'string') index(this.#byPage, `${row.entity}/${v.page_id}`, row, add);
-		if (row.entity === 'page') index(this.#byPlace, placeOf(v), row, add);
+		if (typeof v.note_id === 'string') index(this.#byNote, `${row.entity}/${v.note_id}`, row, add);
+		if (row.entity === 'note') index(this.#byPlace, placeOf(v), row, add);
 		if (row.entity === 'folder' || row.entity === 'file') {
 			const up = (row.entity === 'folder' ? v.parent_id : v.folder_id) as string | null | undefined;
-			const key = up ? up : `top:${(v.project_id as string | null | undefined) ?? ''}`;
+			const key = up ? up : `top:${(v.subnotebook_id as string | null | undefined) ?? ''}`;
 			index(this.#inFolder, `${row.entity}/${key}`, row, add);
 		}
 		if (typeof v.file_id === 'string') index(this.#byFile, `${row.entity}/${v.file_id}`, row, add);
-		const body = row.entity === 'page' ? v.body : null;
+		const body = row.entity === 'note' ? v.body : null;
 		if (typeof body === 'string' && body.includes(']('))
 			for (const target of linksIn(body)) index(this.#linksTo, target, row, add);
 	}
@@ -277,7 +277,7 @@ export class Replica {
 	}
 
 	constructor(
-		readonly libraryId: string,
+		readonly notebookId: string,
 		readonly clock: Clock
 	) {}
 
@@ -346,7 +346,7 @@ export class Replica {
 		if (!changed) return undefined;
 		const row = { entity, id, values, clocks: merged };
 		this.#set(row);
-		if (entity === 'page') this.gone.delete(id);
+		if (entity === 'note') this.gone.delete(id);
 		return row;
 	}
 
@@ -388,14 +388,14 @@ export class Replica {
 	}
 
 	/**
-	 * Takes a page and everything on it out, and says which rows went. The pages
+	 * Takes a note and everything on it out, and says which rows went. The notes
 	 * under it stay: the server says of each by itself.
 	 */
-	takeAway(pageId: string): Row[] {
-		const page = this.get('page', pageId);
-		const rows = [...(page ? [page] : []), ...this.rowsOnPage(pageId)];
+	takeAway(noteId: string): Row[] {
+		const note = this.get('note', noteId);
+		const rows = [...(note ? [note] : []), ...this.rowsOnNote(noteId)];
 		for (const r of rows) this.#delete(r.entity, r.id);
-		if (page) this.gone.set(pageId, page);
+		if (note) this.gone.set(noteId, note);
 		return rows;
 	}
 
@@ -404,7 +404,7 @@ export class Replica {
 		this.rows.clear();
 		for (const map of [
 			this.#byEntity,
-			this.#byPage,
+			this.#byNote,
 			this.#byPlace,
 			this.#linksTo,
 			this.#inFolder,
@@ -425,121 +425,123 @@ export class Replica {
 		return this.#liveIn(this.#byEntity, entity);
 	}
 
-	#projects(archived: boolean): Project[] {
-		return this.#live('project')
+	#subnotebooks(archived: boolean): Subnotebook[] {
+		return this.#live('subnotebook')
 			.filter((r) => (r.values.archived_at != null) === archived)
-			.map(toProject)
+			.map(toSubnotebook)
 			.sort(bySortKey);
 	}
 
-	/** The projects in use, in order; archived ones are left out. */
-	projects(): Project[] {
-		return this.#projects(false);
+	/** The subnotebooks in use, in order; archived ones are left out. */
+	subnotebooks(): Subnotebook[] {
+		return this.#subnotebooks(false);
 	}
 
-	archivedProjects(): Project[] {
-		return this.#projects(true);
+	archivedSubnotebooks(): Subnotebook[] {
+		return this.#subnotebooks(true);
 	}
 
-	/** A project that is not in the trash, archived or not. */
-	project(id: string): Project | undefined {
-		const r = this.get('project', id);
-		return r && r.values.deleted_at == null ? toProject(r) : undefined;
+	/** A subnotebook that is not in the trash, archived or not. */
+	subnotebook(id: string): Subnotebook | undefined {
+		const r = this.get('subnotebook', id);
+		return r && r.values.deleted_at == null ? toSubnotebook(r) : undefined;
 	}
 
-	/** A project, in the trash or not: its own page still says where it went. */
-	anyProject(id: string): Project | undefined {
-		const r = this.get('project', id);
-		return r && toProject(r);
+	/** A subnotebook, in the trash or not: its own note still says where it went. */
+	anySubnotebook(id: string): Subnotebook | undefined {
+		const r = this.get('subnotebook', id);
+		return r && toSubnotebook(r);
 	}
 
-	/** The rows of a page's live document, oldest first. */
-	pageUpdates(pageId: string): Row[] {
-		return this.#liveIn(this.#byPage, `page_update/${pageId}`).sort(byId);
+	/** The rows of a note's live document, oldest first. */
+	noteUpdates(noteId: string): Row[] {
+		return this.#liveIn(this.#byNote, `note_update/${noteId}`).sort(byId);
 	}
 
-	/** The live pages of a project, or, null, of this person's Unfiled, in order. */
-	pages(projectId: string | null): Page[] {
-		return this.#liveIn(this.#byPlace, projectId ?? '')
+	/** The live notes of a subnotebook, or, null, of this person's Unfiled, in order. */
+	notes(subnotebookId: string | null): Note[] {
+		return this.#liveIn(this.#byPlace, subnotebookId ?? '')
 			.map(toPage)
 			.sort(bySortKey);
 	}
 
-	/** Every page of a place, deleted ones too: for bringing one back and for moving. */
-	everyPage(projectId: string | null): Page[] {
+	/** Every note of a place, deleted ones too: for bringing one back and for moving. */
+	everyNote(subnotebookId: string | null): Note[] {
 		void this.#version;
-		return [...(this.#byPlace.get(projectId ?? '')?.values() ?? [])].map(toPage).sort(bySortKey);
+		return [...(this.#byPlace.get(subnotebookId ?? '')?.values() ?? [])]
+			.map(toPage)
+			.sort(bySortKey);
 	}
 
-	/** This person's live unfiled pages, the newest first. */
-	unfiled(): Page[] {
-		return this.pages(null).sort(
+	/** This person's live unfiled notes, the newest first. */
+	unfiled(): Note[] {
+		return this.notes(null).sort(
 			(a, b) =>
 				(a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0) || bySortKey(b, a)
 		);
 	}
 
-	/** How many live pages a place has. */
-	pageCount(projectId: string | null): number {
-		return this.#liveIn(this.#byPlace, projectId ?? '').length;
+	/** How many live notes a place has. */
+	noteCount(subnotebookId: string | null): number {
+		return this.#liveIn(this.#byPlace, subnotebookId ?? '').length;
 	}
 
-	/** Every row that hangs off a page, deleted ones too. */
-	rowsOnPage(pageId: string): Row[] {
-		return PAGE_ROWS.flatMap((e) => [...(this.#byPage.get(`${e}/${pageId}`)?.values() ?? [])]);
+	/** Every row that hangs off a note, deleted ones too. */
+	rowsOnNote(noteId: string): Row[] {
+		return NOTE_ROWS.flatMap((e) => [...(this.#byNote.get(`${e}/${noteId}`)?.values() ?? [])]);
 	}
 
-	/** When a page was last changed, as an ISO time: its own fields, or what was typed in it. */
-	pageEdited(pageId: string): string {
+	/** When a note was last changed, as an ISO time: its own fields, or what was typed in it. */
+	noteEdited(noteId: string): string {
 		let newest = '';
 		const take = (r: Row | undefined) => {
 			for (const c of Object.values(r?.clocks ?? {})) if (c > newest) newest = c;
 		};
-		take(this.get('page', pageId));
-		for (const entity of ['page_update', 'page_field'])
-			for (const r of this.#liveIn(this.#byPage, `${entity}/${pageId}`)) take(r);
+		take(this.get('note', noteId));
+		for (const entity of ['note_update', 'note_field'])
+			for (const r of this.#liveIn(this.#byNote, `${entity}/${noteId}`)) take(r);
 		return hlcTime(newest);
 	}
 
-	/** The library's page templates, in order. Always empty for a guest. */
-	templates(): PageTemplate[] {
-		return this.#live('page_template').map(toTemplate).sort(bySortKey);
+	/** The notebook's note templates, in order. Always empty for a guest. */
+	templates(): NoteTemplate[] {
+		return this.#live('note_template').map(toTemplate).sort(bySortKey);
 	}
 
 	/** A template that is not in the trash. */
-	template(id: string | null): PageTemplate | undefined {
-		const r = id ? this.get('page_template', id) : undefined;
+	template(id: string | null): NoteTemplate | undefined {
+		const r = id ? this.get('note_template', id) : undefined;
 		return r && r.values.deleted_at == null ? toTemplate(r) : undefined;
 	}
 
-	/** A page's fields, in order. */
-	pageFields(pageId: string): PageField[] {
-		return this.#liveIn(this.#byPage, `page_field/${pageId}`).map(toPageField).sort(bySortKey);
+	/** A note's fields, in order. */
+	noteFields(noteId: string): NoteField[] {
+		return this.#liveIn(this.#byNote, `note_field/${noteId}`).map(toNoteField).sort(bySortKey);
 	}
 
-	/** A page, deleted or not. */
-	page(id: string): Page | undefined {
-		const r = this.get('page', id);
+	/** A note, deleted or not. */
+	note(id: string): Note | undefined {
+		const r = this.get('note', id);
 		return r ? toPage(r) : undefined;
 	}
 
-	/** The live pages whose text links to a page. */
-	linkedFrom(id: string): Page[] {
+	/** The live notes whose text links to a note. */
+	linkedFrom(id: string): Note[] {
 		return this.#liveIn(this.#linksTo, id)
 			.filter((r) => r.id !== id)
 			.map(toPage);
 	}
 
-	/** Every live page the device holds, wherever it is: for search. */
-	allPages(): Page[] {
-		return this.#live('page').map(toPage);
+	/** Every live note the device holds, wherever it is: for search. */
+	allNotes(): Note[] {
+		return this.#live('note').map(toPage);
 	}
 
-	/** A page's files. */
-	pageAttachments(pageId: string): Attachment[] {
-		return this.#liveIn(this.#byPage, `page_attachment/${pageId}`).map((r): Attachment => ({
+	/** A note's files. */
+	noteAttachments(noteId: string): Attachment[] {
+		return this.#liveIn(this.#byNote, `note_attachment/${noteId}`).map((r): Attachment => ({
 			id: r.id,
-			pageId,
+			noteId,
 			filename: r.values.filename as string,
 			mime: r.values.mime as string,
 			size: Number(r.values.size),
@@ -548,13 +550,13 @@ export class Replica {
 	}
 
 	// Files (lib/files.ts). A folder or file is in its folder, or at the top
-	// of its project's files or Library Files (projectId null).
+	// of its subnotebook's files or Notebook Files (subnotebookId null).
 
 	#folder(r: Row): Folder {
 		const v = r.values;
 		return {
 			id: r.id,
-			projectId: (v.project_id as string | null | undefined) ?? null,
+			subnotebookId: (v.subnotebook_id as string | null | undefined) ?? null,
 			parentId: (v.parent_id as string | null | undefined) ?? null,
 			name: (v.name as string | undefined) ?? '',
 			madeBy: (v.made_by as string | undefined) ?? '',
@@ -579,7 +581,7 @@ export class Replica {
 		const v = r.values;
 		return {
 			id: r.id,
-			projectId: (v.project_id as string | null | undefined) ?? null,
+			subnotebookId: (v.subnotebook_id as string | null | undefined) ?? null,
 			folderId: (v.folder_id as string | null | undefined) ?? null,
 			name: (v.name as string | undefined) ?? '',
 			uploadedBy: (v.uploaded_by as string | undefined) ?? '',
@@ -596,17 +598,17 @@ export class Replica {
 		return r && this.#folder(r);
 	}
 
-	/** The live folders in a folder, or at the top of a project's files (or, null, Library Files). */
-	folders(projectId: string | null, folderId: string | null): Folder[] {
-		const key = folderId ?? `top:${projectId ?? ''}`;
+	/** The live folders in a folder, or at the top of a subnotebook's files (or, null, Notebook Files). */
+	folders(subnotebookId: string | null, folderId: string | null): Folder[] {
+		const key = folderId ?? `top:${subnotebookId ?? ''}`;
 		return this.#liveIn(this.#inFolder, `folder/${key}`)
 			.map((r) => this.#folder(r))
 			.sort(byName);
 	}
 
 	/** The live files in a folder, or at the top, as folders(). */
-	files(projectId: string | null, folderId: string | null): StoredFile[] {
-		const key = folderId ?? `top:${projectId ?? ''}`;
+	files(subnotebookId: string | null, folderId: string | null): StoredFile[] {
+		const key = folderId ?? `top:${subnotebookId ?? ''}`;
 		return this.#liveIn(this.#inFolder, `file/${key}`)
 			.map((r) => this.#file(r))
 			.sort(byName);
@@ -618,7 +620,7 @@ export class Replica {
 		return r && this.#file(r);
 	}
 
-	/** Every live folder and file of the library, for search and moving. */
+	/** Every live folder and file of the notebook, for search and moving. */
 	allFolders(): Folder[] {
 		return this.#live('folder').map((r) => this.#folder(r));
 	}
@@ -634,45 +636,45 @@ export class Replica {
 			.sort((a, b) => b.number - a.number || (a.at < b.at ? 1 : -1));
 	}
 
-	/** The pages that link to a file and are not deleted. */
+	/** The notes that link to a file and are not deleted. */
 	fileLinks(fileId: string): { id: string; linkId: string }[] {
 		const out: { id: string; linkId: string }[] = [];
-		for (const r of this.#liveIn(this.#byFile, `page_file/${fileId}`)) {
-			const id = r.values.page_id as string;
-			const page = this.page(id);
-			if (page && !page.deletedAt) out.push({ id, linkId: r.id });
+		for (const r of this.#liveIn(this.#byFile, `note_file/${fileId}`)) {
+			const id = r.values.note_id as string;
+			const note = this.note(id);
+			if (note && !note.deletedAt) out.push({ id, linkId: r.id });
 		}
 		return out;
 	}
 
-	/** The files a page links to, by name; a file deleted is left out. */
-	linkedFiles(pageId: string): StoredFile[] {
+	/** The files a note links to, by name; a file deleted is left out. */
+	linkedFiles(noteId: string): StoredFile[] {
 		const out: StoredFile[] = [];
-		for (const r of this.#liveIn(this.#byPage, `page_file/${pageId}`)) {
+		for (const r of this.#liveIn(this.#byNote, `note_file/${noteId}`)) {
 			const f = this.file(r.values.file_id as string);
 			if (f && !f.deletedAt) out.push(f);
 		}
 		return out.sort(byName);
 	}
 
-	/** How many live drawings a page has. */
-	drawingCount(pageId: string): number {
-		return this.#liveIn(this.#byPage, `page_drawing/${pageId}`).length;
+	/** How many live drawings a note has. */
+	drawingCount(noteId: string): number {
+		return this.#liveIn(this.#byNote, `note_drawing/${noteId}`).length;
 	}
 
 	/** A drawing's live shapes as rows (drawing.ts reads them, loaded only with a drawing). */
-	drawingRows(pageId: string, drawingId: string): Row[] {
-		return this.#liveIn(this.#byPage, `drawing_shape/${pageId}`).filter(
+	drawingRows(noteId: string, drawingId: string): Row[] {
+		return this.#liveIn(this.#byNote, `drawing_shape/${noteId}`).filter(
 			(r) => r.values.drawing_id === drawingId
 		);
 	}
 
-	/** A page's comment threads, oldest first. */
-	pageThreads(pageId: string): PageThread[] {
-		return this.#liveIn(this.#byPage, `page_thread/${pageId}`)
-			.map((r): PageThread => ({
+	/** A note's comment threads, oldest first. */
+	noteThreads(noteId: string): NoteThread[] {
+		return this.#liveIn(this.#byNote, `note_thread/${noteId}`)
+			.map((r): NoteThread => ({
 				id: r.id,
-				pageId,
+				noteId,
 				createdBy: r.values.created_by as string,
 				quote: r.values.quote as string,
 				anchor: (r.values.anchor as string | undefined) ?? '',
@@ -682,10 +684,10 @@ export class Replica {
 			.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
 	}
 
-	/** The comments on a page's threads, oldest first. */
-	pageComments(pageId: string): PageComment[] {
-		return this.#liveIn(this.#byPage, `page_comment/${pageId}`)
-			.map((r): PageComment => ({
+	/** The comments on a note's threads, oldest first. */
+	noteComments(noteId: string): NoteComment[] {
+		return this.#liveIn(this.#byNote, `note_comment/${noteId}`)
+			.map((r): NoteComment => ({
 				id: r.id,
 				threadId: r.values.thread_id as string,
 				authorId: r.values.author_id as string,
@@ -701,19 +703,19 @@ export class Replica {
 		return this.#live('dictionary_word').map(toWord);
 	}
 
-	/** The themes the library offers, in their order. */
-	libraryThemes(): LibraryTheme[] {
-		return this.#live('library_theme').map(toLibraryTheme).sort(bySortKey);
+	/** The themes the notebook offers, in their order. */
+	notebookThemes(): NotebookTheme[] {
+		return this.#live('notebook_theme').map(toNotebookTheme).sort(bySortKey);
 	}
 
-	/** One theme the library offers, unless it was unpublished. */
-	libraryTheme(id: string): LibraryTheme | undefined {
-		const r = this.get('library_theme', id);
-		return r && !r.values.deleted_at ? toLibraryTheme(r) : undefined;
+	/** One theme the notebook offers, unless it was unpublished. */
+	notebookTheme(id: string): NotebookTheme | undefined {
+		const r = this.get('notebook_theme', id);
+		return r && !r.values.deleted_at ? toNotebookTheme(r) : undefined;
 	}
 }
 
-function toLibraryTheme(r: Row): LibraryTheme {
+function toNotebookTheme(r: Row): NotebookTheme {
 	const v = r.values;
 	return {
 		id: r.id,

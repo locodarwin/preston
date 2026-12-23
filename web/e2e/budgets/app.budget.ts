@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUDGET_DATA, BUDGET_SERVER } from '../../playwright.budgets.config';
 
-// The browser's budgets, on a made-up library of 5,000 sections in 42 novels
+// The browser's budgets, on a made-up notebook of 5,000 sections in 42 novels
 // (playwright.budgets.config.ts):
 //
 // - first sync: a first visit, signed in on a device with nothing stored,
 //   is ready (the preston:ready mark, see web/src/lib/perf.ts) in < 2 s;
 // - warm start: opening the app again on that device is ready in < 500 ms;
-// - interactions: going between pages, showing the library as covers or a
-//   list, opening a project, and folding and choosing sections in its
+// - interactions: going between pages, showing the notebook as covers or a
+//   list, opening a subnotebook, and folding and choosing sections in its
 //   contents show their result within 50 ms of the input (the median of five
 //   tries is held to the budget; every try is reported);
 // - dragging a section through the contents holds 60 fps: the 95th percentile
@@ -33,9 +33,9 @@ const LONG_FRAME = 50 * SCALE;
 const root = join(import.meta.dirname, '../..');
 const data = join(root, BUDGET_DATA);
 // Its ID, once fill.setup.ts has filled it.
-let library = '';
+let notebook = '';
 
-/** Signs the library's owner in to a context, through a one-time link. */
+/** Signs the notebook's owner in to a context, through a one-time link. */
 async function signIn(context: BrowserContext) {
 	const link = execFileSync(
 		join(root, '../bin/preston'),
@@ -56,8 +56,8 @@ async function signIn(context: BrowserContext) {
 		headers: { Origin: BUDGET_SERVER }
 	});
 	expect(res.ok()).toBe(true);
-	// Open the filled library rather than the owner's personal one.
-	await context.addInitScript((ws) => localStorage.setItem('preston.library', ws), library);
+	// Open the filled notebook rather than the owner's personal one.
+	await context.addInitScript((ws) => localStorage.setItem('preston.notebook', ws), notebook);
 }
 
 /** Milliseconds from the start of this page load to a user-timing mark. */
@@ -151,8 +151,8 @@ test.describe('budgets', () => {
 	const results: string[] = [];
 
 	test.beforeAll(async ({ browser }) => {
-		library = readFileSync(join(data, 'library'), 'utf8');
-		expect(library, 'the filled library').not.toBe('');
+		notebook = readFileSync(join(data, 'notebook'), 'utf8');
+		expect(notebook, 'the filled notebook').not.toBe('');
 		context = await browser.newContext();
 		await signIn(context);
 		page = await context.newPage();
@@ -208,7 +208,7 @@ test.describe('budgets', () => {
 				performance
 					.getEntriesByName('preston:synced')
 					.find((m) => (m as PerformanceMark).detail?.ws === ws)?.startTime ?? -1,
-			library
+			notebook
 		);
 		await expect(page.locator('#main .covers a').first()).toBeVisible();
 		results.push(`first sync: synced at ${synced.toFixed(0)} ms, ready at ${ready.toFixed(0)} ms`);
@@ -230,10 +230,10 @@ test.describe('budgets', () => {
 		expect(median(times), 'warm start ready (ms)').toBeLessThan(WARM_START);
 	});
 
-	test('going between the library and the archive', async () => {
+	test('going between the notebook and the archive', async () => {
 		await open('/');
 		await interaction(5, async (record) => {
-			for (const name of ['Archive', 'Library'])
+			for (const name of ['Archive', 'Notebook'])
 				record(
 					`to ${name}`,
 					await timeTo(page, () => nav().getByRole('link', { name, exact: true }).click(), {
@@ -244,7 +244,7 @@ test.describe('budgets', () => {
 		});
 	});
 
-	test('showing the library as a list and as covers', async () => {
+	test('showing the notebook as a list and as covers', async () => {
 		await open('/');
 		const show = page.getByRole('group', { name: 'Show as' });
 		await interaction(5, async (record) => {
@@ -265,7 +265,7 @@ test.describe('budgets', () => {
 		});
 	});
 
-	/** Opens a novel of 120 sections from the library, once its text is there. */
+	/** Opens a novel of 120 sections from the notebook, once its text is there. */
 	async function openNovel(name: string) {
 		await open('/');
 		await page
@@ -276,15 +276,15 @@ test.describe('budgets', () => {
 		await expect(page.locator('.ProseMirror').first()).toBeVisible();
 	}
 
-	test('opening a project', async () => {
+	test('opening a subnotebook', async () => {
 		// Its parts load on the first visit.
 		await openNovel('Book 1');
 		await interaction(5, async (record) => {
-			await nav().getByRole('link', { name: 'Library', exact: true }).click();
+			await nav().getByRole('link', { name: 'Notebook', exact: true }).click();
 			const link = page.locator('#main .covers').getByRole('link', { name: /Book 2\b/ });
 			await expect(link).toBeVisible();
 			record(
-				'opening a project',
+				'opening a subnotebook',
 				await timeTo(page, () => link.click(), { selector: '[data-section-row]', min: 120 })
 			);
 		});

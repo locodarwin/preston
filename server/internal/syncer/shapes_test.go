@@ -18,11 +18,11 @@ import (
 func TestJSONShapes(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		page := w.mainPage(w.project("Garden"))
-		drawing := w.mustWrite("owner", syncer.Write{Entity: "page_drawing", Mode: syncer.Create, Fields: fields(map[string]any{"page_id": page})})
+		note := w.mainNote(w.subnotebook("Garden"))
+		drawing := w.mustWrite("owner", syncer.Write{Entity: "note_drawing", Mode: syncer.Create, Fields: fields(map[string]any{"note_id": note})})
 		shape := w.mustWrite("owner", syncer.Write{Entity: "drawing_shape", Mode: syncer.Create,
-			Fields: fields(map[string]any{"page_id": page, "drawing_id": drawing.ID, "kind": "line", "box": map[string]any{"x": 0, "y": 0, "w": 1, "h": 1}})})
-		theme := w.mustWrite("owner", syncer.Write{Entity: "library_theme", Mode: syncer.Create, Fields: fields(themeRow("Harbor", themeBody("Harbor")))})
+			Fields: fields(map[string]any{"note_id": note, "drawing_id": drawing.ID, "kind": "line", "box": map[string]any{"x": 0, "y": 0, "w": 1, "h": 1}})})
+		theme := w.mustWrite("owner", syncer.Write{Entity: "notebook_theme", Mode: syncer.Create, Fields: fields(themeRow("Harbor", themeBody("Harbor")))})
 
 		for _, c := range []struct{ entity, id, field, raw, want string }{
 			{"drawing_shape", shape.ID, "box", `"x"`, "box"},
@@ -33,8 +33,8 @@ func TestJSONShapes(t *testing.T) {
 			{"drawing_shape", shape.ID, "style", `[]`, "style"},
 			{"drawing_shape", shape.ID, "style", `{"size":"xl"}`, "style"},
 			{"drawing_shape", shape.ID, "style", `{"bold":"yes"}`, "style"},
-			{"library_theme", theme.ID, "body", `[]`, "theme"},
-			{"library_theme", theme.ID, "body", `null`, "body"},
+			{"notebook_theme", theme.ID, "body", `[]`, "theme"},
+			{"notebook_theme", theme.ID, "body", `null`, "body"},
 		} {
 			_, _, err := w.write("owner", syncer.Write{Entity: c.entity, ID: c.id, Mode: syncer.Update,
 				Fields: map[string]json.RawMessage{c.field: json.RawMessage(c.raw)}})
@@ -63,8 +63,8 @@ func TestJSONShapes(t *testing.T) {
 func TestJSONLimitIsCompact(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		page := w.mainPage(w.project("Garden"))
-		drawing := w.mustWrite("owner", syncer.Write{Entity: "page_drawing", Mode: syncer.Create, Fields: fields(map[string]any{"page_id": page})})
+		note := w.mainNote(w.subnotebook("Garden"))
+		drawing := w.mustWrite("owner", syncer.Write{Entity: "note_drawing", Mode: syncer.Create, Fields: fields(map[string]any{"note_id": note})})
 		points := func(n int) [][2]float64 {
 			out := make([][2]float64, n)
 			for i := range out {
@@ -74,7 +74,7 @@ func TestJSONLimitIsCompact(t *testing.T) {
 		}
 		const limit = 200_000
 		write := func(raw []byte) error {
-			f := fields(map[string]any{"page_id": page, "drawing_id": drawing.ID, "kind": "pen", "box": map[string]any{"x": 0, "y": 0, "w": 1, "h": 1}})
+			f := fields(map[string]any{"note_id": note, "drawing_id": drawing.ID, "kind": "pen", "box": map[string]any{"x": 0, "y": 0, "w": 1, "h": 1}})
 			f["points"] = raw
 			_, _, err := w.write("owner", syncer.Write{Entity: "drawing_shape", Mode: syncer.Create, Fields: f})
 			return err
@@ -98,27 +98,27 @@ func TestJSONLimitIsCompact(t *testing.T) {
 }
 
 // TestMovingAFolderLeavesWhatItHoldsEditable: a folder moved to another
-// project by REST, the folder in it can still be renamed where it is, and
+// subnotebook by REST, the folder in it can still be renamed where it is, and
 // then moved after it.
 func TestMovingAFolderLeavesWhatItHoldsEditable(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		home, work, third := w.project("Home"), w.project("Work"), w.project("Third")
-		folder := func(name, project string, parent any) *syncer.Record {
+		home, work, third := w.subnotebook("Home"), w.subnotebook("Work"), w.subnotebook("Third")
+		folder := func(name, subnotebook string, parent any) *syncer.Record {
 			return w.mustWrite("owner", syncer.Write{Entity: "folder", Mode: syncer.Create,
-				Fields: fields(map[string]any{"name": name, "project_id": project, "parent_id": parent})})
+				Fields: fields(map[string]any{"name": name, "subnotebook_id": subnotebook, "parent_id": parent})})
 		}
 		parent := folder("Research", home, nil)
 		sub := folder("Maps", home, parent.ID)
-		w.mustWrite("owner", syncer.Write{Entity: "folder", ID: parent.ID, Mode: syncer.Update, Fields: fields(map[string]any{"project_id": work})})
+		w.mustWrite("owner", syncer.Write{Entity: "folder", ID: parent.ID, Mode: syncer.Update, Fields: fields(map[string]any{"subnotebook_id": work})})
 		// The app renames the folder in it where it is.
 		wantStatus(t, w.push("member", op("folder", sub.ID, later(10), map[string]any{"name": "Old maps"}))[0], "applied")
 		// Moving it elsewhere than its parent is still refused...
-		_, _, err := w.write("owner", syncer.Write{Entity: "folder", ID: sub.ID, Mode: syncer.Update, Fields: fields(map[string]any{"project_id": third})})
+		_, _, err := w.write("owner", syncer.Write{Entity: "folder", ID: sub.ID, Mode: syncer.Update, Fields: fields(map[string]any{"subnotebook_id": third})})
 		wantKind(t, err, apperr.Invalid)
 		// ...and moving it after its parent is taken.
-		w.mustWrite("owner", syncer.Write{Entity: "folder", ID: sub.ID, Mode: syncer.Update, Fields: fields(map[string]any{"project_id": work})})
-		// A new parent in another project is refused.
+		w.mustWrite("owner", syncer.Write{Entity: "folder", ID: sub.ID, Mode: syncer.Update, Fields: fields(map[string]any{"subnotebook_id": work})})
+		// A new parent in another subnotebook is refused.
 		_, _, err = w.write("owner", syncer.Write{Entity: "folder", ID: sub.ID, Mode: syncer.Update, Fields: fields(map[string]any{"parent_id": folder("Elsewhere", home, nil).ID})})
 		wantKind(t, err, apperr.Invalid)
 	})

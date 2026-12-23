@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { settingsLibrary } from '#lib/settingsLibrary.svelte.js';
-	// The library's themes load apart, so Settings stays small for everyone else.
-	const ws = $derived(settingsLibrary());
+	import { settingsNotebook } from '#lib/settingsNotebook.svelte.js';
+	// The notebook's themes load apart, so Settings stays small for everyone else.
+	const ws = $derived(settingsNotebook());
 </script>
 
 <svelte:head><title>Notebook themes · Preston</title></svelte:head>
@@ -15,7 +15,7 @@
 		</p>
 	</section>
 {:else if ws}
-	{#await import('#lib/components/themes/LibraryThemes.svelte') then { default: LibraryThemes }}
-		<LibraryThemes ws={ws.id} />
+	{#await import('#lib/components/themes/NotebookThemes.svelte') then { default: NotebookThemes }}
+		<NotebookThemes ws={ws.id} />
 	{/await}
 {/if}

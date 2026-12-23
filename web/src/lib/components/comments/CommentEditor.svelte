@@ -1,9 +1,9 @@
 <script lang="ts">
 	// A comment's box: the notes' editor with what a comment may hold
 	// (docs/comments.ts), and the notes' formatting bar and menus (DocTools),
-	// where `@` mentions someone and `/note` refers to a page. What is typed as Markdown (**bold**, "- ", "1. ", "[ ] ", "> ",
+	// where `@` mentions someone and `/note` refers to a note. What is typed as Markdown (**bold**, "- ", "1. ", "[ ] ", "> ",
 	// "```") turns into what it makes, as in the notes. A pasted or dropped
-	// image goes into the page's files and shows in the comment
+	// image goes into the note's files and shows in the comment
 	// (docs/imageInput.ts). Loaded only when shown.
 	import type { Editor } from '@tiptap/core';
 	import { untrack, type Component } from 'svelte';
@@ -16,8 +16,8 @@
 
 	interface Props {
 		ws: string;
-		/** The page the comment is on. */
-		pageId: string;
+		/** The note the comment is on. */
+		noteId: string;
 		/** The Markdown to start from: the comment being edited. */
 		initial?: string;
 		/** The box's name for screen readers: "New comment", "Edit comment". */
@@ -27,10 +27,10 @@
 		people: Person[];
 		/** What `/note` finds. */
 		references: ReferenceSource;
-		/** A page's title now, if this person can open it: what a reference shows. */
+		/** A note's title now, if this person can open it: what a reference shows. */
 		titleOf?: (target: LinkTarget) => string | undefined;
-		/** A page's heading now, by the slug a link to it ends with. */
-		sectionOf?: (pageId: string, slug: string) => string | undefined;
+		/** A note's heading now, by the slug a link to it ends with. */
+		sectionOf?: (noteId: string, slug: string) => string | undefined;
 		autofocus?: boolean;
 		/** Whether the box holds nothing, once it has drawn. */
 		empty?: boolean;
@@ -42,7 +42,7 @@
 
 	let {
 		ws,
-		pageId,
+		noteId,
 		initial = '',
 		label,
 		placeholder = '',
@@ -136,7 +136,7 @@
 						comments.parseComment(untrack(() => initial)),
 						imageShows(
 							ws,
-							untrack(() => pageId)
+							untrack(() => noteId)
 						)
 					),
 					(target, href, words) =>
@@ -153,8 +153,8 @@
 					extensions: [
 						...comments.commentExtensions({ image: imageView }),
 						Markdown.configure({ marked: comments.commentMarked() }),
-						// Pasted or dropped images go to the page's files.
-						ImageInput.configure({ ws, pageId: untrack(() => pageId) }),
+						// Pasted or dropped images go to the note's files.
+						ImageInput.configure({ ws, noteId: untrack(() => noteId) }),
 						Placeholder.configure({ placeholder: untrack(() => placeholder) }),
 						FreshCursor
 					],
@@ -210,7 +210,7 @@
 		<Tools
 			bind:this={tools}
 			{ws}
-			{pageId}
+			{noteId}
 			editor={shownEditor}
 			{version}
 			{focused}

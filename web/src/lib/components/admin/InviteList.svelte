@@ -31,7 +31,7 @@
 				<span class="grow">
 					{inv.email}
 					<span class="sub">
-						{inv.role} in {inv.libraryName} · invited by {inv.invitedByName}
+						{inv.role} in {inv.notebookName} · invited by {inv.invitedByName}
 						{relative(inv.createdAt)} · expires {relative(inv.expiresAt)}
 					</span>
 				</span>

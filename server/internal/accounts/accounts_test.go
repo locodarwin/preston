@@ -113,9 +113,9 @@ func TestSetup(t *testing.T) {
 		if in.User.Email != "shawn@example.com" || !in.User.IsInstanceAdmin {
 			t.Errorf("owner = %+v", in.User)
 		}
-		ws, err := f.svc.Libraries(ctx, in.User.ID)
+		ws, err := f.svc.Notebooks(ctx, in.User.ID)
 		if err != nil || len(ws) != 1 || !ws[0].IsPersonal || ws[0].Name != "My Notebook" || ws[0].Role != "owner" {
-			t.Errorf("personal library = %+v, %v", ws, err)
+			t.Errorf("personal notebook = %+v, %v", ws, err)
 		}
 		if link, err := f.svc.SetupLink(ctx); err != nil || link != "" {
 			t.Errorf("SetupLink after setup = %q, %v", link, err)
@@ -259,43 +259,43 @@ func TestMagicLinkRateLimit(t *testing.T) {
 	})
 }
 
-func TestLibraries(t *testing.T) {
+func TestNotebooks(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t)
 
-		ws, err := f.svc.CreateLibrary(ctx, owner.User.ID, "  Home   Projects ")
-		if err != nil || ws.Name != "Home Projects" || ws.IsPersonal {
-			t.Fatalf("CreateLibrary = %+v, %v", ws, err)
+		ws, err := f.svc.CreateNotebook(ctx, owner.User.ID, "  Home   Subnotebooks ")
+		if err != nil || ws.Name != "Home Subnotebooks" || ws.IsPersonal {
+			t.Fatalf("CreateNotebook = %+v, %v", ws, err)
 		}
-		if !strings.HasPrefix(ws.Slug, "home-projects-") {
+		if !strings.HasPrefix(ws.Slug, "home-subnotebooks-") {
 			t.Errorf("slug = %q", ws.Slug)
 		}
-		if err := f.svc.RenameLibrary(ctx, owner.User.ID, ws.ID, "Home"); err != nil {
+		if err := f.svc.RenameNotebook(ctx, owner.User.ID, ws.ID, "Home"); err != nil {
 			t.Fatal(err)
 		}
-		list, _ := f.svc.Libraries(ctx, owner.User.ID)
+		list, _ := f.svc.Notebooks(ctx, owner.User.ID)
 		if len(list) != 2 || list[1].Name != "Home" {
-			t.Errorf("libraries = %+v", list)
+			t.Errorf("notebooks = %+v", list)
 		}
 		personal := list[0]
-		wantKind(t, f.svc.DeleteLibrary(ctx, owner.User.ID, personal.ID), accounts.Invalid)
-		wantKind(t, f.svc.RenameLibrary(ctx, owner.User.ID, "no-such-id", "x"), accounts.NotFound)
-		if err := f.svc.DeleteLibrary(ctx, owner.User.ID, ws.ID); err != nil {
+		wantKind(t, f.svc.DeleteNotebook(ctx, owner.User.ID, personal.ID), accounts.Invalid)
+		wantKind(t, f.svc.RenameNotebook(ctx, owner.User.ID, "no-such-id", "x"), accounts.NotFound)
+		if err := f.svc.DeleteNotebook(ctx, owner.User.ID, ws.ID); err != nil {
 			t.Fatal(err)
 		}
-		list, _ = f.svc.Libraries(ctx, owner.User.ID)
+		list, _ = f.svc.Notebooks(ctx, owner.User.ID)
 		if len(list) != 1 {
-			t.Errorf("deleted library still listed: %+v", list)
+			t.Errorf("deleted notebook still listed: %+v", list)
 		}
 	})
 }
 
 // invite sends an invitation and returns its link token.
-func (f *fixture) invite(t *testing.T, from store.User, libraryID, email string, role authz.Role) string {
+func (f *fixture) invite(t *testing.T, from store.User, notebookID, email string, role authz.Role) string {
 	t.Helper()
-	if _, err := f.svc.Invite(context.Background(), from, libraryID, email, role); err != nil {
+	if _, err := f.svc.Invite(context.Background(), from, notebookID, email, role); err != nil {
 		t.Fatal(err)
 	}
 	return f.mail.lastToken(t)
@@ -306,11 +306,11 @@ func TestInviteNewPerson(t *testing.T) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t)
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 
 		token := f.invite(t, owner.User, ws.ID, "dana@example.com", authz.Member)
 		preview, err := f.svc.PreviewInvite(ctx, token)
-		if err != nil || preview.LibraryName != "Team" || preview.InvitedByName != "Shawn" || preview.Email != "dana@example.com" {
+		if err != nil || preview.NotebookName != "Team" || preview.InvitedByName != "Shawn" || preview.Email != "dana@example.com" {
 			t.Fatalf("preview = %+v, %v", preview, err)
 		}
 		_, _, err = f.svc.AcceptInvite(ctx, token, nil, "", accounts.Client{})
@@ -324,9 +324,9 @@ func TestInviteNewPerson(t *testing.T) {
 		if len(members) != 2 || members[1].Role != "member" {
 			t.Errorf("members = %+v", members)
 		}
-		list, _ := f.svc.Libraries(ctx, in.User.ID)
+		list, _ := f.svc.Notebooks(ctx, in.User.ID)
 		if len(list) != 2 {
-			t.Errorf("Dana's libraries = %+v", list)
+			t.Errorf("Dana's notebooks = %+v", list)
 		}
 		_, _, err = f.svc.AcceptInvite(ctx, token, nil, "Dana", accounts.Client{})
 		wantKind(t, err, accounts.NotFound)
@@ -338,11 +338,11 @@ func TestInviteRules(t *testing.T) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t)
-		list, _ := f.svc.Libraries(ctx, owner.User.ID)
+		list, _ := f.svc.Notebooks(ctx, owner.User.ID)
 		_, err := f.svc.Invite(ctx, owner.User, list[0].ID, "x@example.com", authz.Member)
-		wantKind(t, err, accounts.Forbidden) // personal library
+		wantKind(t, err, accounts.Forbidden) // personal notebook
 
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		_, err = f.svc.Invite(ctx, owner.User, ws.ID, "shawn@example.com", authz.Member)
 		wantKind(t, err, accounts.Conflict)
 		_, err = f.svc.Invite(ctx, owner.User, ws.ID, "x@example.com", authz.Role("boss"))
@@ -379,8 +379,8 @@ func TestSignedInUserAcceptsAsThemselves(t *testing.T) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t)
-		team, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
-		other, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Other")
+		team, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
+		other, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Other")
 		dana, _, _ := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, team.ID, "dana@example.com", authz.Member), nil, "Dana", accounts.Client{})
 
 		token := f.invite(t, owner.User, other.ID, "dana.work@example.com", authz.Guest)
@@ -396,7 +396,7 @@ func TestLastOwnerStays(t *testing.T) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t)
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 
 		wantKind(t, f.svc.ChangeRole(ctx, owner.User.ID, ws.ID, owner.User.ID, authz.Admin), accounts.Conflict)
 		wantKind(t, f.svc.RemoveMember(ctx, owner.User.ID, ws.ID, owner.User.ID), accounts.Conflict)
@@ -422,13 +422,13 @@ func TestMembersCannotManage(t *testing.T) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		owner := f.setup(t)
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		m, _, _ := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, ws.ID, "m@example.com", authz.Member), nil, "Mo", accounts.Client{})
 		g, _, _ := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, ws.ID, "g@example.com", authz.Guest), nil, "Gus", accounts.Client{})
 
 		wantKind(t, f.svc.ChangeRole(ctx, m.User.ID, ws.ID, g.User.ID, authz.Member), accounts.Forbidden)
 		wantKind(t, f.svc.RemoveMember(ctx, m.User.ID, ws.ID, g.User.ID), accounts.Forbidden)
-		wantKind(t, f.svc.RenameLibrary(ctx, m.User.ID, ws.ID, "Mine"), accounts.Forbidden)
+		wantKind(t, f.svc.RenameNotebook(ctx, m.User.ID, ws.ID, "Mine"), accounts.Forbidden)
 		_, err := f.svc.Members(ctx, g.User.ID, ws.ID)
 		wantKind(t, err, accounts.Forbidden)
 		// Anyone can leave.
@@ -533,7 +533,7 @@ func TestSignInMailAfterAnswering(t *testing.T) {
 	}
 }
 
-// join has someone new accept an invitation to a library with a role.
+// join has someone new accept an invitation to a notebook with a role.
 func (f *fixture) join(t *testing.T, from store.User, ws, email, name string, role authz.Role) store.User {
 	t.Helper()
 	in, _, err := f.svc.AcceptInvite(context.Background(), f.invite(t, from, ws, email, role), nil, name, accounts.Client{})

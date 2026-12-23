@@ -3,11 +3,11 @@
 	// the formatting bar over selected text (and in a table, the table's
 	// actions), which Alt+F10 reaches from the keyboard; the `/` menu at
 	// the start of a line and the `[[` menu of links; and the image picker. DocEditor passes key
-	// presses in the text through keydown() first. A wiki page's toolbar
+	// presses in the text through keydown() first. A note's toolbar
 	// (DocToolbar) puts blocks in and starts links through insert(),
 	// startLink() and linkTo(). In a comment's box (CommentEditor) the bar has
 	// the lists and code blocks a comment may hold instead of fonts and sizes, `@`
-	// mentions someone, and `/note` refers to a page.
+	// mentions someone, and `/note` refers to a note.
 	import ALargeSmall from '@lucide/svelte/icons/a-large-small';
 	import Bold from '@lucide/svelte/icons/bold';
 	import Captions from '@lucide/svelte/icons/captions';
@@ -60,9 +60,9 @@
 	import Avatar from '../Avatar.svelte';
 	import type { ReferenceChoice, ReferenceSource } from '../comments/commentSources';
 	import { engine } from '../../sync/engine.svelte';
-	import { createPage } from '../../sync/pages';
+	import { createNote } from '../../sync/notes';
 	import { toasts } from '../../toasts.svelte';
-	import { pageHref } from '../../pages';
+	import { noteHref } from '../../notes';
 	import ImagePicker from './ImagePicker.svelte';
 	import DiagramPicker from './DiagramPicker.svelte';
 	import DrawingPicker from '../drawing/DrawingPicker.svelte';
@@ -74,7 +74,7 @@
 		HIGHLIGHT_COLORS,
 		IMAGE_SIDES,
 		IMAGE_SIZES,
-		PAGE_FONTS,
+		NOTE_FONTS,
 		WORD_SIZES
 	} from '../../docs/formatting';
 	import { stepSize, typedSize } from '../../docs/imageResize';
@@ -83,8 +83,8 @@
 
 	interface Props {
 		ws: string;
-		/** The page it is the text of, or that the comment is on. */
-		pageId: string;
+		/** The note it is the text of, or that the comment is on. */
+		noteId: string;
 		editor: Editor;
 		/** Changes with every change to the editor's state, so what is shown follows it. */
 		version: number;
@@ -92,21 +92,21 @@
 		focused: boolean;
 		/** The box the bar and menu are placed in. */
 		frame: HTMLElement;
-		/** Begins a comment on the selected words: a page's. */
+		/** Begins a comment on the selected words: a note's. */
 		oncomment?: () => void;
-		/** Moves focus to the page's toolbar, when it has one showing: false when not. */
+		/** Moves focus to the note's toolbar, when it has one showing: false when not. */
 		ontoolbar?: () => boolean;
 		/** A comment's box: who `@` can mention, and what `/` can refer to. */
 		comment?: { people: Person[]; references: ReferenceSource };
 	}
 
-	let { ws, pageId, editor, version, focused, frame, oncomment, ontoolbar, comment }: Props =
+	let { ws, noteId, editor, version, focused, frame, oncomment, ontoolbar, comment }: Props =
 		$props();
 	const uid = $props.id();
 
 	// The menus in the text: `/` at the start of a line inserts a block,
-	// `[[` links to a page. Each stays open until Escape. In a comment, `@` names
-	// someone, and `/note` (at the start or after a space) refers to a page.
+	// `[[` links to a note. Each stays open until Escape. In a comment, `@` names
+	// someone, and `/note` (at the start or after a space) refers to a note.
 	type Item = {
 		id: string;
 		label: string;
@@ -115,7 +115,7 @@
 		choose: () => void;
 	};
 	type Typed = {
-		kind: 'people' | 'commands' | 'pages';
+		kind: 'people' | 'commands' | 'notes';
 		from: number;
 		to: number;
 		query: string;
@@ -148,19 +148,19 @@
 		const s = activeSlash(before, before.length);
 		if (!s) return null;
 		return {
-			kind: s.query === null ? 'commands' : 'pages',
+			kind: s.query === null ? 'commands' : 'notes',
 			from: base + s.start,
 			to: here.pos,
 			query: s.query ?? s.word,
 			lineStart: s.start === 0 && here.parent.type.name === 'paragraph'
 		};
 	});
-	// A page picked with `/note` that has headings to choose from.
-	let forPage = $state<ReferenceChoice | null>(null);
+	// A note picked with `/note` that has headings to choose from.
+	let forNote = $state<ReferenceChoice | null>(null);
 	const typedKey = $derived(typed ? `${typed.kind}\n${typed.from}\n${typed.query}` : '');
 	$effect(() => {
 		void typedKey;
-		forPage = null;
+		forNote = null;
 	});
 	const slash = $derived.by(() => {
 		void version;
@@ -171,7 +171,7 @@
 		return focused && !slash && !typed ? linkAt(editor) : null;
 	});
 	const at = $derived(typed ?? slash ?? mention);
-	const kind = $derived(typed ? (forPage ? 'headings' : typed.kind) : slash ? 'blocks' : 'links');
+	const kind = $derived(typed ? (forNote ? 'headings' : typed.kind) : slash ? 'blocks' : 'links');
 	const replica = $derived(engine.replica(ws));
 	let dismissed = $state<number | null>(null);
 	const items = $derived.by((): Item[] => {
@@ -188,19 +188,19 @@
 					}))
 			);
 		if (!mention || !replica) return [];
-		const found = linkChoices(replica, mention.query, pageId).map((c): Item => ({
-			id: `page-${c.id}`,
+		const found = linkChoices(replica, mention.query, noteId).map((c): Item => ({
+			id: `note-${c.id}`,
 			label: c.title,
 			detail: `In ${c.where}`,
 			choose: () => insertLink(c.title, c.href)
 		}));
 		const title = mention.query.trim();
-		if (title && !comment && replica.page(pageId))
+		if (title && !comment && replica.note(noteId))
 			found.push({
-				id: 'new-page',
+				id: 'new-note',
 				label: `New note “${title}”`,
 				detail: 'Under this note',
-				choose: () => void linkNewPage(title)
+				choose: () => void linkNewNote(title)
 			});
 		return found;
 	});
@@ -223,7 +223,7 @@
 		links: 'Link to a note',
 		people: 'People to mention',
 		commands: 'Commands',
-		pages: 'Notes',
+		notes: 'Notes',
 		headings: 'Headings'
 	};
 	const menuName = $derived(MENU_NAMES[kind]);
@@ -231,28 +231,28 @@
 	/** What a comment's `@` and `/` offer. */
 	function commentItems(t: Typed, c: NonNullable<typeof comment>): Item[] {
 		const refer = (choice: ReferenceChoice): Item => ({
-			id: `page-${choice.id}`,
+			id: `note-${choice.id}`,
 			label: choice.title,
 			detail: choice.where,
 			choose: () => {
 				if (c.references.headings(choice.id).length) {
-					forPage = choice;
+					forNote = choice;
 					announce('Choose a heading, or the whole note');
 				} else insertLink(choice.title, choice.href);
 			}
 		});
-		if (forPage) {
-			const page = forPage;
+		if (forNote) {
+			const note = forNote;
 			return [
 				{
 					id: 'whole',
 					label: 'The whole note',
-					choose: () => insertLink(page.title, page.href)
+					choose: () => insertLink(note.title, note.href)
 				},
-				...c.references.headings(page.id).map((h, i): Item => ({
+				...c.references.headings(note.id).map((h, i): Item => ({
 					id: `heading-${i}`,
 					label: h,
-					choose: () => insertLink(page.title + SECTION_MARK + h, `${page.href}#${slugOf(h)}`)
+					choose: () => insertLink(note.title + SECTION_MARK + h, `${note.href}#${slugOf(h)}`)
 				}))
 			];
 		}
@@ -275,8 +275,8 @@
 						.filter((b) => COMMENT_BLOCKS.has(b.id))
 						.map((b): Item => ({ id: b.id, label: b.label, choose: () => insertBlock(b) }))
 				];
-			case 'pages':
-				return c.references.pages(t.query).map(refer);
+			case 'notes':
+				return c.references.notes(t.query).map(refer);
 		}
 	}
 
@@ -310,12 +310,12 @@
 
 	// What a comment's menu says when it finds nothing.
 	const none = $derived.by(() => {
-		if (!typed || !comment || forPage || (at && at.from === dismissed) || items.length) return '';
+		if (!typed || !comment || forNote || (at && at.from === dismissed) || items.length) return '';
 		if (typed.kind === 'people')
 			return comment.people.length
 				? 'Nobody with access to this has that name.'
 				: 'Nobody else has access to this.';
-		if (typed.kind === 'pages' && typed.query.trim()) return 'Nothing found by that name.';
+		if (typed.kind === 'notes' && typed.query.trim()) return 'Nothing found by that name.';
 		return '';
 	});
 	// A comment's box says what its list holds in a status of its own, as the box did
@@ -323,7 +323,7 @@
 	const COUNTED: Partial<Record<typeof kind, [string, string]>> = {
 		people: ['person to mention', 'people to mention'],
 		commands: ['command', 'commands'],
-		pages: ['note', 'notes'],
+		notes: ['note', 'notes'],
 		headings: ['heading', 'headings'],
 		links: ['note to link', 'notes to link']
 	};
@@ -396,7 +396,7 @@
 		insertBlock(block);
 	}
 
-	/** Opens the `[[` menu at the caret, to link to a page. */
+	/** Opens the `[[` menu at the caret, to link to a note. */
 	export function linkTo() {
 		const here = editor.state.selection.$from;
 		const before = here.parent.textBetween(0, here.parentOffset, undefined, '￼');
@@ -419,10 +419,10 @@
 			.run();
 		announce(`Linked to ${title}`);
 	}
-	/** Makes a page under this one and links to it. */
-	async function linkNewPage(title: string) {
-		const id = await createPage(ws, { projectId: null, title, parentId: pageId });
-		insertLink(title, pageHref({ id }));
+	/** Makes a note under this one and links to it. */
+	async function linkNewNote(title: string) {
+		const id = await createNote(ws, { subnotebookId: null, title, parentId: noteId });
+		insertLink(title, noteHref({ id }));
 	}
 
 	/** Puts the images chosen in where the caret is, each with a line after it, the caret on the last. */
@@ -440,7 +440,7 @@
 	let pickingDrawing = $state(false);
 	async function insertDrawing(starter: DrawingStarter) {
 		const me = session.user?.id ?? '';
-		if ((engine.replica(ws)?.drawingCount(pageId) ?? 0) >= MAX_DRAWINGS) {
+		if ((engine.replica(ws)?.drawingCount(noteId) ?? 0) >= MAX_DRAWINGS) {
 			toasts.error(`A note holds ${MAX_DRAWINGS} drawings at most.`);
 			return;
 		}
@@ -448,7 +448,7 @@
 		const { openWhenDrawn } = await import('../../docs/nodeviews.svelte');
 		let id: string;
 		try {
-			id = await makeDrawing(ws, pageId, me, starter);
+			id = await makeDrawing(ws, noteId, me, starter);
 		} catch {
 			toasts.error('The drawing could not be made.');
 			return;
@@ -560,8 +560,8 @@
 		return barShown ? placeAt(sel.from, true, barHeight, comment ? barWidth : 280) : null;
 	});
 	// The menu at the caret: under it, or over it where there is more room,
-	// in what can be seen of the page (a comment's box is at the bottom of the
-	// page's panel), its items scrolling inside it when there are more than fit.
+	// in what can be seen of the note (a comment's box is at the bottom of the
+	// note's panel), its items scrolling inside it when there are more than fit.
 	let menuEl = $state<HTMLElement>();
 	let noneEl = $state<HTMLElement>();
 	let menuSize = $state({ width: 200, height: 0 });
@@ -739,7 +739,7 @@
 						pressed: !word().font,
 						run: pick(() => setStyle({ font: null }))
 					},
-					...PAGE_FONTS.map((f) => ({
+					...NOTE_FONTS.map((f) => ({
 						id: f,
 						label: FONT_NAMES[f],
 						style: `font-family: ${FONT_STACKS[f]}`,
@@ -854,7 +854,7 @@
 		const on = [...(buttons ?? [])].findIndex((b) => b.getAttribute('aria-pressed') === 'true');
 		buttons?.[Math.max(0, on)]?.focus();
 	}
-	// A comment's lists, quote and code block, which a page has in its toolbar and the `/` menu.
+	// A comment's lists, quote and code block, which a note has in its toolbar and the `/` menu.
 	const LISTS: Tool[] = [
 		{
 			id: 'bullets',
@@ -1117,7 +1117,7 @@
 			} else putBarAway();
 			return;
 		}
-		// Select all on a button would select the whole page; a field keeps its own.
+		// Select all on a button would select the whole note; a field keeps its own.
 		if (
 			(e.ctrlKey || e.metaKey) &&
 			!e.altKey &&
@@ -1200,7 +1200,7 @@
 		if (e.key === 'F10' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
 			e.preventDefault();
 			// The bar over selected words, or in a table or a fold's title, where
-			// it holds their tools; else the page's toolbar.
+			// it holds their tools; else the note's toolbar.
 			putAway = null;
 			if (barShown || sel.inTable || sel.inFoldTitle || !ontoolbar?.()) void focusBar();
 			return true;
@@ -1393,7 +1393,7 @@
 {/if}
 
 {#if picking}
-	<ImagePicker {ws} {pageId} bind:open={picking} onpick={insertImages} />
+	<ImagePicker {ws} {noteId} bind:open={picking} onpick={insertImages} />
 {/if}
 {#if pickingDiagram}
 	<DiagramPicker bind:open={pickingDiagram} onpick={insertStarter} />
@@ -1498,7 +1498,7 @@
 		position: absolute;
 		z-index: 5;
 		/* As wide as its longest line wherever the caret is: left to itself, it
-		   is squeezed into what is left of the page beside the caret. */
+		   is squeezed into what is left of the note beside the caret. */
 		width: max-content;
 		min-width: 200px;
 		max-width: min(480px, 100%);

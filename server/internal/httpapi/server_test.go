@@ -80,7 +80,7 @@ func TestAPI(t *testing.T) {
 
 func TestSPA(t *testing.T) {
 	h := newTest(t, Deps{})
-	for _, p := range []string{"/", "/dev/ui", "/projects/123"} {
+	for _, p := range []string{"/", "/dev/ui", "/subnotebooks/123"} {
 		rec := get(h, p)
 		if rec.Code != 200 || !strings.Contains(rec.Body.String(), `id="app"`) {
 			t.Errorf("%s = %d, want the app", p, rec.Code)

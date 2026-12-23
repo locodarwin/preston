@@ -4,32 +4,32 @@ import { apiCall, newPerson, OWNER, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 
-// Settings in three sections, with a library picker in the Library
-// heading that chooses what the library pages are about. On a phone
+// Settings in three sections, with a notebook picker in the Notebook
+// heading that chooses what the notebook pages are about. On a phone
 // the rail, and so the picker, is the list's alone.
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Settings' });
-const switcher = (page: Page) => page.getByRole('button', { name: /^Switch library/ });
+const switcher = (page: Page) => page.getByRole('button', { name: /^Switch notebook/ });
 
-test('the picker chooses the library Settings is about, and leaves the app where it was', async ({
+test('the picker chooses the notebook Settings is about, and leaves the app where it was', async ({
 	browser,
 	isMobile
 }) => {
-	const { page, library: team } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pat');
-	const all = (await apiCall(page, 'GET', '/libraries')).body as {
+	const { page, notebook: team } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pat');
+	const all = (await apiCall(page, 'GET', '/notebooks')).body as {
 		id: string;
 		name: string;
 		isPersonal: boolean;
 	}[];
 	const personal = all.find((w) => w.isPersonal)!;
 
-	// An old address, naming its library, goes to that library's page.
-	await page.goto(`/settings/library?ws=${team.id}`);
+	// An old address, naming its notebook, goes to that notebook's page.
+	await page.goto(`/settings/notebook?ws=${team.id}`);
 	await expect(page).toHaveURL(new RegExp(`/settings/w/${team.id}/general$`));
 	await expect(page.getByRole('heading', { level: 2, name: team.name })).toBeVisible();
-	const picker = page.getByLabel('Library', { exact: true });
+	const picker = page.getByLabel('Notebook', { exact: true });
 	if (isMobile) {
-		// The page names its library under the heading; the list has the picker.
+		// The page names its notebook under the heading; the list has the picker.
 		await expect(page.getByText(`General, ${team.name}`)).toBeVisible();
 		await page.getByRole('link', { name: 'Back to Settings' }).click();
 	}
@@ -38,33 +38,33 @@ test('the picker chooses the library Settings is about, and leaves the app where
 	await expect(rail(page).getByRole('link', { name: 'People' })).toBeVisible();
 
 	// Picking another keeps to the same page, there (on a phone, the list's
-	// pages are the new library's).
+	// pages are the new notebook's).
 	await picker.selectOption(personal.id);
 	if (isMobile) await rail(page).getByRole('link', { name: 'General' }).click();
 	await expect(page).toHaveURL(new RegExp(`/settings/w/${personal.id}/general$`));
 	await expect(page.getByRole('heading', { level: 2, name: personal.name })).toBeVisible();
 	if (!isMobile) {
-		// A personal library has nobody to list.
+		// A personal notebook has nobody to list.
 		await expect(rail(page).getByRole('link', { name: 'People' })).toHaveCount(0);
 		await expect(rail(page).getByRole('link', { name: 'Profile' })).toBeVisible();
 	}
 
-	// The app is still in the library it was in.
+	// The app is still in the notebook it was in.
 	await page.goto('/');
 	if (!isMobile) await expect(switcher(page)).toContainText(team.name);
 
-	// A library this person is not in says so.
+	// A notebook this person is not in says so.
 	await page.goto('/settings/w/00000000-0000-4000-8000-000000000000/general');
-	await expect(page.getByRole('heading', { name: 'Not one of your libraries' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Not one of your notebooks' })).toBeVisible();
 	await page.context().close();
 });
 
-test('Settings starts on the library open in the app, and says when a page is about another', async ({
+test('Settings starts on the notebook open in the app, and says when a page is about another', async ({
 	browser,
 	isMobile
 }) => {
-	const { page, library: team } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Robin');
-	const all = (await apiCall(page, 'GET', '/libraries')).body as {
+	const { page, notebook: team } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Robin');
+	const all = (await apiCall(page, 'GET', '/notebooks')).body as {
 		id: string;
 		name: string;
 		isPersonal: boolean;
@@ -73,7 +73,7 @@ test('Settings starts on the library open in the app, and says when a page is ab
 	// Robin works in the team.
 	await page.goto(`/?ws=${team.id}`);
 	await expect(page).not.toHaveURL(/ws=/);
-	const picker = page.getByLabel('Library', { exact: true });
+	const picker = page.getByLabel('Notebook', { exact: true });
 	// Settings from the sidebar: the account name, or a phone's gear.
 	const enter = async () => {
 		if (isMobile) await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
@@ -81,7 +81,7 @@ test('Settings starts on the library open in the app, and says when a page is ab
 		if (!isMobile) await expect(page).toHaveURL(/\/settings\/profile$/);
 	};
 
-	// Robin picks the personal library in Settings, then leaves.
+	// Robin picks the personal notebook in Settings, then leaves.
 	await enter();
 	await expect(picker).toHaveValue(team.id);
 	await picker.selectOption(personal.id);
@@ -93,19 +93,19 @@ test('Settings starts on the library open in the app, and says when a page is ab
 		await expect(picker).toHaveValue(personal.id);
 	}
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Notebook' })).toBeVisible();
 
-	// Back again, Settings is about the library open in the app.
+	// Back again, Settings is about the notebook open in the app.
 	await enter();
 	await expect(picker).toHaveValue(team.id);
 	await expect(rail(page).getByRole('list', { name: team.name, exact: true })).toBeVisible();
 
-	// A library page names its library, and says nothing more when it is the one open.
+	// A notebook page names its notebook, and says nothing more when it is the one open.
 	await page.goto(`/settings/w/${team.id}/general`);
 	await expect(page.getByText(`General, ${team.name}`)).toBeVisible();
 	await expect(page.getByText(/^This is /)).toHaveCount(0);
 
-	// Another library's page says so, and its button shows the same page for the one open.
+	// Another notebook's page says so, and its button shows the same page for the one open.
 	await page.goto(`/settings/w/${personal.id}/general`);
 	await expect(page.getByText(`General, ${personal.name}`)).toBeVisible();
 	await expect(
@@ -119,7 +119,7 @@ test('Settings starts on the library open in the app, and says when a page is ab
 	// The app stays where it was all along.
 	await page.goto('/');
 	if (!isMobile)
-		await expect(page.getByRole('button', { name: /^Switch library/ })).toContainText(team.name);
+		await expect(page.getByRole('button', { name: /^Switch notebook/ })).toContainText(team.name);
 	await page.context().close();
 });
 
@@ -147,7 +147,7 @@ test('on a wide screen Settings opens on Profile', async ({ page, isMobile }) =>
 	await expect(page).toHaveURL(/\/settings\/profile$/);
 	await expect(rail(page).getByRole('link', { name: 'Profile' })).toHaveAttribute(
 		'aria-current',
-		'page'
+		'note'
 	);
 });
 

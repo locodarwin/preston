@@ -1,5 +1,5 @@
-// The wiki page's formatting toolbar (DocToolbar.svelte): the groups that
-// fold away when the page's bar is short of room and the order they go in,
+// The note's formatting toolbar (DocToolbar.svelte): the groups that
+// fold away when the note's bar is short of room and the order they go in,
 // the Insert menu (the `/` menu's blocks, grouped), and making room on a line
 // of its own for a block put in from the toolbar. Loaded with the editor.
 import type { Editor } from '@tiptap/core';
@@ -14,11 +14,11 @@ export interface DocToolsApi {
 	insert(id: string): void;
 	/** Asks for a link's address. */
 	startLink(): Promise<void>;
-	/** Opens the `[[` menu, to link to a page or a heading in one. */
+	/** Opens the `[[` menu, to link to a note or a heading in one. */
 	linkTo(): void;
 }
 
-/** What DocEditor hands the wiki for a page's toolbar (DocEditor's toolbar()). */
+/** What DocEditor hands NoteView for a note's toolbar (DocEditor's toolbar()). */
 export interface ToolbarParts {
 	Toolbar: Component<Record<string, unknown>>;
 	editor: Editor;

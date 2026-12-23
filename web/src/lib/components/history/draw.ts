@@ -1,4 +1,4 @@
-// Draws blocks of a page's text to read, without an editor: as they are, or
+// Draws blocks of a note's text to read, without an editor: as they are, or
 // with the words that changed marked. What is in a version may have come from
 // an import, so nothing in it is loaded or can be followed from here: only
 // this server's own pictures show, and a link is its words.

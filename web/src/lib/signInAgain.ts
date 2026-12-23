@@ -1,5 +1,5 @@
 // Adding or removing a passkey, changing the email address, deleting the
-// account, and a library's roles, removals and deletion need a sign-in
+// account, and a notebook's roles, removals and deletion need a sign-in
 // from the last 10 minutes (the server's sign_in_again).
 // A failure that asks for one offers to sign in again and come back.
 

@@ -9,14 +9,14 @@
 		name: 'Frost dates',
 		kind: 'note actions',
 		items: [
-			{ id: 'open', label: 'Open', command: 'page.open' },
-			{ id: 'rename', label: 'Rename', command: 'page.rename' },
+			{ id: 'open', label: 'Open', command: 'note.open' },
+			{ id: 'rename', label: 'Rename', command: 'note.rename' },
 			{ id: 'copy', label: 'Copy', sub: () => [] },
 			'separator',
-			{ id: 'up', label: 'Move up', command: 'page.move-up' },
-			{ id: 'down', label: 'Move down', command: 'page.move-down' },
+			{ id: 'up', label: 'Move up', command: 'note.move-up' },
+			{ id: 'down', label: 'Move down', command: 'note.move-down' },
 			'separator',
-			{ id: 'delete', label: 'Delete', command: 'page.delete', danger: true }
+			{ id: 'delete', label: 'Delete', command: 'note.delete', danger: true }
 		]
 	};
 	const colors: MenuSpec = {

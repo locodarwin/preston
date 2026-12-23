@@ -6,13 +6,13 @@ import type { Op } from './replica.svelte';
 
 const op: Op = {
 	opId: 'op1',
-	entity: 'page',
+	entity: 'note',
 	id: 'p1',
 	hlc: '0000000001000-0000-me',
 	fields: { title: 'Old shape' }
 };
 
-// A pretend version 2 that renamed a page's title to name.
+// A pretend version 2 that renamed a note's title to name.
 const steps = {
 	1: (o: Op): Op => {
 		const { title, ...rest } = o.fields;
@@ -73,7 +73,7 @@ describe('one push', () => {
 		expect(onePush([third, third, third])).toHaveLength(1);
 	});
 
-	it('holds one library alone', () => {
+	it('holds one notebook alone', () => {
 		expect(onePush([edit('a', 1), edit('a', 1), edit('b', 1), edit('a', 1)])).toHaveLength(2);
 	});
 });

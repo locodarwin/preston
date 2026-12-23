@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { addProject, newPerson, SIGNED_OUT } from './helpers';
+import { addSubnotebook, newPerson, SIGNED_OUT } from './helpers';
 
 /** A window as the app's: its bridge gives the sign-in's code and secret, once. */
 async function appWindow(
@@ -138,11 +138,11 @@ test.describe('signing in to the desktop app', () => {
 		await person.page.goto('/');
 		await expect(person.page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 		// The app has one window, so its menus offer no new tab.
-		await person.page.getByRole('button', { name: 'New writing project' }).first().click();
-		const dialog = person.page.getByRole('dialog', { name: 'New writing project' });
+		await person.page.getByRole('button', { name: 'New writing subnotebook' }).first().click();
+		const dialog = person.page.getByRole('dialog', { name: 'New writing subnotebook' });
 		await dialog.getByLabel('Title').fill('Low Water');
-		await dialog.getByRole('button', { name: 'Create project' }).click();
-		await person.page.getByRole('button', { name: 'More for this project' }).click();
+		await dialog.getByRole('button', { name: 'Create subnotebook' }).click();
+		await person.page.getByRole('button', { name: 'More for this subnotebook' }).click();
 		await expect(person.page.getByRole('menuitem', { name: 'Edit details' })).toBeVisible();
 		await expect(person.page.getByRole('menuitem', { name: 'Open in a new tab' })).toHaveCount(0);
 		await person.page.keyboard.press('Escape');
@@ -291,9 +291,9 @@ const held = (page: Page) =>
 			})
 	);
 
-/** A project of the person's, sent, so the copy holds something and nothing waits. */
+/** A subnotebook of the person's, sent, so the copy holds something and nothing waits. */
 async function copied(page: Page) {
-	await addProject(page, 'Kept on this device');
+	await addSubnotebook(page, 'Kept on this device');
 	await expect
 		.poll(async () => {
 			const { rows, outbox } = await held(page);
@@ -325,8 +325,8 @@ test.describe("clearing the app's copy of a server", () => {
 
 	test('it asks about changes not sent yet, and Cancel changes nothing', async ({ browser }) => {
 		const { page, context } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ivo');
-		await context.route('**/api/v1/libraries/*/sync/push', (route) => route.abort());
-		await addProject(page, 'Ivo wrote this');
+		await context.route('**/api/v1/notebooks/*/sync/push', (route) => route.abort());
+		await addSubnotebook(page, 'Ivo wrote this');
 		await expect.poll(async () => (await held(page)).outbox).toBeGreaterThan(0);
 		const { outbox } = await held(page);
 		await forgetWindow(context, true);

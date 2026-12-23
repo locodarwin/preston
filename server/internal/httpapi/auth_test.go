@@ -290,15 +290,15 @@ func TestCrossOriginRequestsAreRefused(t *testing.T) {
 	s.setup(t, c)
 
 	c.origin = "https://evil.example"
-	if resp, body := c.do("POST", "/libraries", map[string]string{"name": "Pwned"}); resp.StatusCode != 403 || body["error"] != "bad_origin" {
+	if resp, body := c.do("POST", "/notebooks", map[string]string{"name": "Pwned"}); resp.StatusCode != 403 || body["error"] != "bad_origin" {
 		t.Fatalf("cross-origin POST = %d %v", resp.StatusCode, body)
 	}
 	c.origin = "" // a cookie with no Origin is not a browser we trust
-	if resp, _ := c.do("POST", "/libraries", map[string]string{"name": "Pwned"}); resp.StatusCode != 403 {
+	if resp, _ := c.do("POST", "/notebooks", map[string]string{"name": "Pwned"}); resp.StatusCode != 403 {
 		t.Fatalf("origin-less POST with cookie = %d", resp.StatusCode)
 	}
 	c.origin = s.URL
-	if resp, _ := c.do("POST", "/libraries", map[string]string{"name": "Fine"}); resp.StatusCode != 201 {
+	if resp, _ := c.do("POST", "/notebooks", map[string]string{"name": "Fine"}); resp.StatusCode != 201 {
 		t.Fatalf("same-origin POST = %d", resp.StatusCode)
 	}
 	// Reads are not affected.
@@ -313,20 +313,20 @@ func TestMagicLinkAndInviteOverHTTP(t *testing.T) {
 	owner := s.browser(t)
 	s.setup(t, owner)
 
-	_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+	_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 	wsID := ws["id"].(string)
-	if resp, body := owner.do("POST", "/libraries/"+wsID+"/invites", map[string]string{"email": "dana@example.com", "role": "member"}); resp.StatusCode != 201 {
+	if resp, body := owner.do("POST", "/notebooks/"+wsID+"/invites", map[string]string{"email": "dana@example.com", "role": "member"}); resp.StatusCode != 201 {
 		t.Fatalf("invite = %d %v", resp.StatusCode, body)
 	}
 	token := s.mail.token(t)
 
 	dana := s.browser(t)
 	_, preview := dana.do("POST", "/invites/preview", map[string]string{"token": token})
-	if preview["libraryName"] != "Team" || preview["invitedByName"] != "Shawn" {
+	if preview["notebookName"] != "Team" || preview["invitedByName"] != "Shawn" {
 		t.Fatalf("preview = %v", preview)
 	}
 	_, accepted := dana.do("POST", "/invites/accept", map[string]string{"token": token, "name": "Dana"})
-	if accepted["signedIn"] != true || accepted["libraryId"] != wsID {
+	if accepted["signedIn"] != true || accepted["notebookId"] != wsID {
 		t.Fatalf("accept = %v", accepted)
 	}
 	_, me := dana.do("GET", "/me", nil)
@@ -348,7 +348,7 @@ func TestMagicLinkAndInviteOverHTTP(t *testing.T) {
 	}
 
 	// Members cannot list invites; the error message is meant for people.
-	resp, body := dana.do("GET", "/libraries/"+wsID+"/invites", nil)
+	resp, body := dana.do("GET", "/notebooks/"+wsID+"/invites", nil)
 	if resp.StatusCode != 403 || body["error"] != "forbidden" || body["message"] == "" {
 		t.Fatalf("member listing invites = %d %v", resp.StatusCode, body)
 	}

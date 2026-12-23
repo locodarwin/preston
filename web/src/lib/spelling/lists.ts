@@ -1,19 +1,19 @@
-// The words this app's rows say are right on a page: the person's own, the
-// project's the page is in, and the library's.
+// The words this app's rows say are right on a note: the person's own, the
+// subnotebook's the note is in, and the notebook's.
 import type { DictionaryWord } from '../sync/entities';
 import type { WordList } from './wordLists';
 
-/** Whose list a word goes on: one's own, the project's or the library's. */
-export type ListOf = 'mine' | 'project' | 'library';
+/** Whose list a word goes on: one's own, the subnotebook's or the notebook's. */
+export type ListOf = 'mine' | 'subnotebook' | 'notebook';
 
 /**
- * The lists that count on a page of a project, or in Unfiled when it is null.
- * Another project's words, and another person's, are no help here.
+ * The lists that count on a note of a subnotebook, or in Unfiled when it is null.
+ * Another subnotebook's words, and another person's, are no help here.
  */
 export function listsFor(
 	words: readonly DictionaryWord[],
 	me: string,
-	projectId: string | null
+	subnotebookId: string | null
 ): WordList[] {
 	const lists = new Map<string, string[]>();
 	for (const w of words) {
@@ -21,11 +21,11 @@ export function listsFor(
 			? w.userId === me
 				? 'mine'
 				: null
-			: w.projectId
-				? w.projectId === projectId
-					? 'project'
+			: w.subnotebookId
+				? w.subnotebookId === subnotebookId
+					? 'subnotebook'
 					: null
-				: 'library';
+				: 'notebook';
 		if (!of) continue;
 		const id = w.ignored ? `${of}-ignored` : of;
 		const list = lists.get(id);

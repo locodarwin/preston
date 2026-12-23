@@ -36,10 +36,10 @@ func TestFirstMigrationGoesBothWays(t *testing.T) {
 	})
 }
 
-// What the database itself holds a page and a word to: a page is in a project
+// What the database itself holds a note and a word to: a note is in a subnotebook
 // or in one person's Unfiled, never both and never neither, and a word is in
 // one list.
-func TestPlacesOfPagesAndWords(t *testing.T) {
+func TestPlacesOfNotesAndWords(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		exec := func(query string) error {
@@ -48,33 +48,33 @@ func TestPlacesOfPagesAndWords(t *testing.T) {
 		}
 		for _, query := range []string{
 			"INSERT INTO users (id, email, name, created_at, updated_at) VALUES ('u', 'u@example.com', 'U', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-			"INSERT INTO libraries (id, name, slug, is_personal, created_at, updated_at) VALUES ('l', 'L', 'l', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
-			"INSERT INTO projects (id, library_id, name, sort_key, clocks, created_at, updated_at) VALUES ('p', 'l', 'P', 'a0', '{}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+			"INSERT INTO notebooks (id, name, slug, is_personal, created_at, updated_at) VALUES ('l', 'L', 'l', FALSE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+			"INSERT INTO subnotebooks (id, notebook_id, name, sort_key, clocks, created_at, updated_at) VALUES ('p', 'l', 'P', 'a0', '{}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
 		} {
 			if err := exec(query); err != nil {
 				t.Fatal(err)
 			}
 		}
-		page := func(id, project, unfiled string) error {
-			return exec("INSERT INTO pages (id, library_id, project_id, unfiled_by, created_by, sort_key, clocks, created_at, updated_at) VALUES ('" +
-				id + "', 'l', " + project + ", " + unfiled + ", 'u', 'a0', '{}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+		note := func(id, subnotebook, unfiled string) error {
+			return exec("INSERT INTO notes (id, notebook_id, subnotebook_id, unfiled_by, created_by, sort_key, clocks, created_at, updated_at) VALUES ('" +
+				id + "', 'l', " + subnotebook + ", " + unfiled + ", 'u', 'a0', '{}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
 		}
-		word := func(id, user, project string) error {
-			return exec("INSERT INTO dictionary_words (id, library_id, user_id, project_id, word, clocks, created_at, updated_at) VALUES ('" +
-				id + "', 'l', " + user + ", " + project + ", 'w', '{}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+		word := func(id, user, subnotebook string) error {
+			return exec("INSERT INTO dictionary_words (id, notebook_id, user_id, subnotebook_id, word, clocks, created_at, updated_at) VALUES ('" +
+				id + "', 'l', " + user + ", " + subnotebook + ", 'w', '{}', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
 		}
 		for _, c := range []struct {
 			what string
 			err  error
 			ok   bool
 		}{
-			{"a filed page", page("filed", "'p'", "NULL"), true},
-			{"an unfiled page", page("unfiled", "NULL", "'u'"), true},
-			{"a page in both", page("both", "'p'", "'u'"), false},
-			{"a page in neither", page("neither", "NULL", "NULL"), false},
+			{"a filed note", note("filed", "'p'", "NULL"), true},
+			{"an unfiled note", note("unfiled", "NULL", "'u'"), true},
+			{"a note in both", note("both", "'p'", "'u'"), false},
+			{"a note in neither", note("neither", "NULL", "NULL"), false},
 			{"a person's word", word("mine", "'u'", "NULL"), true},
-			{"a project's word", word("project", "NULL", "'p'"), true},
-			{"the library's word", word("library", "NULL", "NULL"), true},
+			{"a subnotebook's word", word("subnotebook", "NULL", "'p'"), true},
+			{"the notebook's word", word("notebook", "NULL", "NULL"), true},
 			{"a word in two lists", word("two", "'u'", "'p'"), false},
 		} {
 			if (c.err == nil) != c.ok {

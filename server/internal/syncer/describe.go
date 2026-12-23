@@ -9,16 +9,16 @@ import (
 // registry (httpapi/restgen: the REST endpoints in shared/openapi.yaml)
 // and for tests.
 type EntityInfo struct {
-	Name string // "page_thread"
-	// Type is the Go and schema name ("PageThread"); Collection is the
-	// path segment ("page-threads") and Plural its Go form
-	// ("PageThreads").
+	Name string // "note_thread"
+	// Type is the Go and schema name ("NoteThread"); Collection is the
+	// path segment ("note-threads") and Plural its Go form
+	// ("NoteThreads").
 	Type, Collection, Plural string
 	// Doc says what the entity is, for the API reference.
 	Doc    string
 	Fields []FieldInfo
 	// Worked are what a row says besides its fields, worked out as the API
-	// answers: read only, and never synced (a page's name).
+	// answers: read only, and never synced (a note's name).
 	Worked []FieldInfo
 	// MadeFrom says what a row's ID is worked out from (workedids.go), for
 	// people; a POST then makes the row or brings it back. MayBeDrawn says
@@ -34,8 +34,8 @@ type EntityInfo struct {
 	Parent string
 	// InTrash rows are listed in the trash while they are deleted.
 	InTrash bool
-	// LibraryWide rows are seen by every member.
-	LibraryWide bool
+	// NotebookWide rows are seen by every member.
+	NotebookWide bool
 	// Owner names the field holding who alone may change the row.
 	Owner string
 }
@@ -66,38 +66,38 @@ var kindNames = map[kind]string{
 
 // collections are the entities' REST path segments.
 var collections = map[string]string{
-	"project": "projects", "page_template": "page-templates", "page": "pages", "page_field": "page-fields",
-	"page_thread": "page-threads", "page_comment": "page-comments", "page_attachment": "page-attachments",
-	"page_drawing": "page-drawings", "drawing_shape": "drawing-shapes",
-	"folder": "folders", "file": "files", "file_version": "file-versions", "page_file": "page-files",
-	"dictionary_word": "dictionary-words", "library_theme": "library-themes",
+	"subnotebook": "subnotebooks", "note_template": "note-templates", "note": "notes", "note_field": "note-fields",
+	"note_thread": "note-threads", "note_comment": "note-comments", "note_attachment": "note-attachments",
+	"note_drawing": "note-drawings", "drawing_shape": "drawing-shapes",
+	"folder": "folders", "file": "files", "file_version": "file-versions", "note_file": "note-files",
+	"dictionary_word": "dictionary-words", "notebook_theme": "notebook-themes",
 }
 
-// linksDoc says what a link between pages is, for a body.
-const linksDoc = "A link whose address in the app has ?page=<id> refers to that page; when it is renamed, links whose words were its old name take the new one."
+// linksDoc says what a link between notes is, for a body.
+const linksDoc = "A link whose address in the app has ?note=<id> refers to that note; when it is renamed, links whose words were its old name take the new one."
 
 // entityDocs say what each entity is, for the API reference.
 var entityDocs = map[string]string{
-	"project":       "A project: what pages and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../projects/{projectId}/owner and .../private. In a project that is not private the library's members are editors, and its owners and admins can do what the project's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../projects/{projectId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist.",
-	"page_template": "What a new page can start from, such as a meeting or a recipe: fields and text. A page keeps its own copy of both, so changing or deleting a template changes no page. Every library starts with five; a library holds 200 at most. For members; guests don't see them.",
-	"page": "A page: in a project, for whoever is in that project, or in your own Unfiled (project_id null), which nobody else sees. A page with a parent_id is under that page, in the same place; without one it is at the top. Moving a page takes everything under it and on it along, its history too, and changes who sees all of it. A page someone else has in their Unfiled is answered as one that does not exist. Deleting a page does not delete its subpages: delete them too.\n\n" +
-		"body is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). " + linksDoc + " An image of a file attached to the page is ![name](/api/v1/libraries/<libraryId>/attachments/<attachmentId>/file).",
-	"library_theme":   "A theme the library offers everyone in it, guests too, as the app's Settings, Library themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a library offers 10 at most.",
-	"page_thread":     "Comments pinned to some words of a page, or to the whole page. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the project's owner can delete one that holds other people's comments.",
-	"page_comment":    "A comment in a thread on a page. Only its author changes it; the project's owner may delete it.",
-	"page_field":      "A field on a page and what it says, a row each, so that two people filling in different ones both keep their words. One of a template's has its field_id, and an ID made from the page and that; one of the page's own has none, and any ID. It has its own name and kind, and stays as it is when the template changes. A page holds 200 at most.",
-	"dictionary_word": "A word the spell checker accepts: in your own list, which nobody else sees; in a project's, for whoever is in it; or in the library's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted.",
-	"page_drawing":    "A drawing in a page, which the page's body names with <!-- preston:drawing <id> --> and a picture of it. Its shapes are drawing_shape rows. A page holds 50 drawings at most.",
+	"subnotebook":   "A subnotebook: what notes and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../subnotebooks/{subnotebookId}/owner and .../private. In a subnotebook that is not private the notebook's members are editors, and its owners and admins can do what the subnotebook's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../subnotebooks/{subnotebookId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist.",
+	"note_template": "What a new note can start from, such as a meeting or a recipe: fields and text. A note keeps its own copy of both, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them.",
+	"note": "A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.\n\n" +
+		"body is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the note's history (GET .../notes/{noteId}/versions). " + linksDoc + " An image of a file attached to the note is ![name](/api/v1/notebooks/<notebookId>/attachments/<attachmentId>/file).",
+	"notebook_theme":  "A theme the notebook offers everyone in it, guests too, as the app's Settings, Notebook themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a notebook offers 10 at most.",
+	"note_thread":     "Comments pinned to some words of a note, or to the whole note. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the subnotebook's owner can delete one that holds other people's comments.",
+	"note_comment":    "A comment in a thread on a note. Only its author changes it; the subnotebook's owner may delete it.",
+	"note_field":      "A field on a note and what it says, a row each, so that two people filling in different ones both keep their words. One of a template's has its field_id, and an ID made from the note and that; one of the note's own has none, and any ID. It has its own name and kind, and stays as it is when the template changes. A note holds 200 at most.",
+	"dictionary_word": "A word the spell checker accepts: in your own list, which nobody else sees; in a subnotebook's, for whoever is in it; or in the notebook's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted.",
+	"note_drawing":    "A drawing in a note, which the note's body names with <!-- preston:drawing <id> --> and a picture of it. Its shapes are drawing_shape rows. A note holds 50 drawings at most.",
 	"drawing_shape":   "A shape of a drawing: a box, ellipse, diamond, cylinder, text, sticky note, line, arrow, pen stroke or picture, with its place, words and look. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order. A drawing holds 2,000 shapes at most.",
-	"folder":          "A folder in Files: with project_id, in that project's files (its Files tab), for whoever is in the project; without, in Library Files, which guests do not see. A project's editors change them. Deleting a folder does not delete what it holds: delete that too.",
-	"file":            "A file in Files, for whoever is in its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. A project's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in.",
-	"file_version":    "One upload of a file's bytes. Fetch them from /libraries/{libraryId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.",
-	"page_file":       "A file in Files that a page links to; the page shows the file's newest version, to those who see the file. The link goes along when the page moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row.",
-	"page_attachment": "A file on a page. Upload one with POST /libraries/{libraryId}/pages/{pageId}/attachments, and fetch its bytes from /libraries/{libraryId}/attachments/{attachmentId}/file.",
+	"folder":          "A folder in Files: with subnotebook_id, in that subnotebook's files (its Files tab), for whoever is in the subnotebook; without, in Notebook Files, which guests do not see. A subnotebook's editors change them. Deleting a folder does not delete what it holds: delete that too.",
+	"file":            "A file in Files, for whoever is in its subnotebook, or in Notebook Files for the notebook's members, in a folder or at the top of a subnotebook's files or Notebook Files. A subnotebook's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /notebooks/{notebookId}/file-uploads and a new version with POST /notebooks/{notebookId}/files/{fileId}/versions; rename, move or delete it here. To move it to another subnotebook's files, set subnotebook_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /notebooks/{notebookId}/files/{fileId}/check-out and /check-in.",
+	"file_version":    "One upload of a file's bytes. Fetch them from /notebooks/{notebookId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.",
+	"note_file":       "A file in Files that a note links to; the note shows the file's newest version, to those who see the file. The link goes along when the note moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row.",
+	"note_attachment": "A file on a note. Upload one with POST /notebooks/{notebookId}/notes/{noteId}/attachments, and fetch its bytes from /notebooks/{notebookId}/attachments/{attachmentId}/file.",
 }
 
-// camel turns "page-threads" or "page_thread" into "PageThreads" or
-// "PageThread".
+// camel turns "note-threads" or "note_thread" into "NoteThreads" or
+// "NoteThread".
 func camel(s string) string {
 	var b strings.Builder
 	for _, part := range strings.FieldsFunc(s, func(r rune) bool { return r == '_' || r == '-' }) {
@@ -117,7 +117,7 @@ func Describe() []EntityInfo {
 		info := EntityInfo{
 			Name: name, Type: camel(name), Collection: collections[name], Plural: camel(collections[name]), Doc: entityDocs[name],
 			ServerCreated: e.serverCreated, Parent: e.parent, Owner: e.owner,
-			LibraryWide: e.libraryWide, InTrash: slices.Contains(inTrash, name),
+			NotebookWide: e.notebookWide, InTrash: slices.Contains(inTrash, name),
 		}
 		if w, ok := workedIDs[name]; ok {
 			info.MadeFrom, info.MayBeDrawn = w.from, w.mayBeDrawn

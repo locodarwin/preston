@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
 import {
 	apiCall,
-	makePage,
-	makeProject,
+	makeNote,
+	makeSubnotebook,
 	pageAt,
 	newMember,
 	newOwner,
@@ -69,16 +69,16 @@ test('a picture is cropped with the keyboard, and shows to others at once', asyn
 	const {
 		context,
 		page: pia,
-		library
+		notebook
 	} = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Pia');
-	const ws = library.id;
+	const ws = notebook.id;
 
 	// Pia commented on a page, which the owner has open.
-	const id = await makePage(page, ws, { title: `Roses ${Date.now()}` });
+	const id = await makeNote(page, ws, { title: `Roses ${Date.now()}` });
 	await startThread(pia, ws, id, 'On it.');
 	await page.goto(pageAt(ws, id));
 	await page.getByRole('button', { name: /^Comments on this page/ }).click();
-	const comments = page.getByRole('article', { name: 'Comments on the page' }).getByRole('list');
+	const comments = page.getByRole('article', { name: 'Comments on the note' }).getByRole('list');
 	await expect(comments).toContainText('On it.');
 	await expect(comments.locator('img')).toHaveCount(0);
 
@@ -208,11 +208,11 @@ test('someone made a guest keeps names and pictures, and no addresses', async ({
 	const {
 		context,
 		page: mel,
-		library
+		notebook
 	} = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Mel');
-	const ws = library.id;
+	const ws = notebook.id;
 	const melId = (await apiCall(mel, 'GET', '/me')).body.id as string;
-	// The members the device keeps for this library, or null.
+	// The members the device keeps for this notebook, or null.
 	const kept = () =>
 		mel.evaluate(
 			(ws) => JSON.parse(localStorage.getItem('preston.people') ?? 'null')?.members?.[ws] ?? null,
@@ -237,8 +237,8 @@ test('someone made a guest keeps names and pictures, and no addresses', async ({
 
 	// A guest knows of the people in the books they are in: here the owner's,
 	// which Mel is in themselves.
-	const { id: book } = await makeProject(page, ws, { name: 'Low Water' });
-	const hidden = await apiCall(page, 'PUT', `/libraries/${ws}/projects/${book}/private`, {
+	const { id: book } = await makeSubnotebook(page, ws, { name: 'Low Water' });
+	const hidden = await apiCall(page, 'PUT', `/notebooks/${ws}/subnotebooks/${book}/private`, {
 		private: true,
 		keep: [melId]
 	});
@@ -246,13 +246,13 @@ test('someone made a guest keeps names and pictures, and no addresses', async ({
 
 	// Made a guest, Mel's open app drops the addresses it kept, and a reload does
 	// not bring them back, but the names stay for comments and mentions.
-	const changed = await apiCall(page, 'PATCH', `/libraries/${ws}/members/${melId}`, {
+	const changed = await apiCall(page, 'PATCH', `/notebooks/${ws}/members/${melId}`, {
 		role: 'guest'
 	});
 	expect(changed.status).toBe(204);
 	await expect.poll(addresses).toBe(0);
 	await mel.reload();
-	await expect(mel.getByRole('button', { name: /^Switch library/ })).toBeVisible();
+	await expect(mel.getByRole('button', { name: /^Switch notebook/ })).toBeVisible();
 	await expect.poll(async () => (await kept())?.length ?? 0).toBeGreaterThan(1);
 	expect(await addresses()).toBe(0);
 	await context.close();

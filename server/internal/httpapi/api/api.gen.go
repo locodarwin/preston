@@ -700,39 +700,366 @@ func (e DrawingShapePatchStyleToSide) Valid() bool {
 	}
 }
 
-// Defines values for GivenProjectRole.
+// Defines values for GivenSubnotebookRole.
 const (
-	GivenProjectRoleCommenter GivenProjectRole = "commenter"
-	GivenProjectRoleEditor    GivenProjectRole = "editor"
-	GivenProjectRoleReader    GivenProjectRole = "reader"
+	GivenSubnotebookRoleCommenter GivenSubnotebookRole = "commenter"
+	GivenSubnotebookRoleEditor    GivenSubnotebookRole = "editor"
+	GivenSubnotebookRoleReader    GivenSubnotebookRole = "reader"
 )
 
-// Valid indicates whether the value is a known member of the GivenProjectRole enum.
-func (e GivenProjectRole) Valid() bool {
+// Valid indicates whether the value is a known member of the GivenSubnotebookRole enum.
+func (e GivenSubnotebookRole) Valid() bool {
 	switch e {
-	case GivenProjectRoleCommenter:
+	case GivenSubnotebookRoleCommenter:
 		return true
-	case GivenProjectRoleEditor:
+	case GivenSubnotebookRoleEditor:
 		return true
-	case GivenProjectRoleReader:
+	case GivenSubnotebookRoleReader:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for LibraryNotifications.
+// Defines values for NoteFieldKind.
 const (
-	LibraryNotificationsApp LibraryNotifications = "app"
-	LibraryNotificationsOff LibraryNotifications = "off"
+	NoteFieldKindChoice    NoteFieldKind = "choice"
+	NoteFieldKindDate      NoteFieldKind = "date"
+	NoteFieldKindLink      NoteFieldKind = "link"
+	NoteFieldKindLongText  NoteFieldKind = "long_text"
+	NoteFieldKindNumber    NoteFieldKind = "number"
+	NoteFieldKindPicture   NoteFieldKind = "picture"
+	NoteFieldKindShortText NoteFieldKind = "short_text"
 )
 
-// Valid indicates whether the value is a known member of the LibraryNotifications enum.
-func (e LibraryNotifications) Valid() bool {
+// Valid indicates whether the value is a known member of the NoteFieldKind enum.
+func (e NoteFieldKind) Valid() bool {
 	switch e {
-	case LibraryNotificationsApp:
+	case NoteFieldKindChoice:
 		return true
-	case LibraryNotificationsOff:
+	case NoteFieldKindDate:
+		return true
+	case NoteFieldKindLink:
+		return true
+	case NoteFieldKindLongText:
+		return true
+	case NoteFieldKindNumber:
+		return true
+	case NoteFieldKindPicture:
+		return true
+	case NoteFieldKindShortText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteFieldCreateKind.
+const (
+	NoteFieldCreateKindChoice    NoteFieldCreateKind = "choice"
+	NoteFieldCreateKindDate      NoteFieldCreateKind = "date"
+	NoteFieldCreateKindLink      NoteFieldCreateKind = "link"
+	NoteFieldCreateKindLongText  NoteFieldCreateKind = "long_text"
+	NoteFieldCreateKindNumber    NoteFieldCreateKind = "number"
+	NoteFieldCreateKindPicture   NoteFieldCreateKind = "picture"
+	NoteFieldCreateKindShortText NoteFieldCreateKind = "short_text"
+)
+
+// Valid indicates whether the value is a known member of the NoteFieldCreateKind enum.
+func (e NoteFieldCreateKind) Valid() bool {
+	switch e {
+	case NoteFieldCreateKindChoice:
+		return true
+	case NoteFieldCreateKindDate:
+		return true
+	case NoteFieldCreateKindLink:
+		return true
+	case NoteFieldCreateKindLongText:
+		return true
+	case NoteFieldCreateKindNumber:
+		return true
+	case NoteFieldCreateKindPicture:
+		return true
+	case NoteFieldCreateKindShortText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteTemplateColor.
+const (
+	NoteTemplateColorAmber  NoteTemplateColor = "amber"
+	NoteTemplateColorBlue   NoteTemplateColor = "blue"
+	NoteTemplateColorCyan   NoteTemplateColor = "cyan"
+	NoteTemplateColorGreen  NoteTemplateColor = "green"
+	NoteTemplateColorIndigo NoteTemplateColor = "indigo"
+	NoteTemplateColorLime   NoteTemplateColor = "lime"
+	NoteTemplateColorOrange NoteTemplateColor = "orange"
+	NoteTemplateColorPink   NoteTemplateColor = "pink"
+	NoteTemplateColorPurple NoteTemplateColor = "purple"
+	NoteTemplateColorRed    NoteTemplateColor = "red"
+	NoteTemplateColorTeal   NoteTemplateColor = "teal"
+	NoteTemplateColorYellow NoteTemplateColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the NoteTemplateColor enum.
+func (e NoteTemplateColor) Valid() bool {
+	switch e {
+	case NoteTemplateColorAmber:
+		return true
+	case NoteTemplateColorBlue:
+		return true
+	case NoteTemplateColorCyan:
+		return true
+	case NoteTemplateColorGreen:
+		return true
+	case NoteTemplateColorIndigo:
+		return true
+	case NoteTemplateColorLime:
+		return true
+	case NoteTemplateColorOrange:
+		return true
+	case NoteTemplateColorPink:
+		return true
+	case NoteTemplateColorPurple:
+		return true
+	case NoteTemplateColorRed:
+		return true
+	case NoteTemplateColorTeal:
+		return true
+	case NoteTemplateColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteTemplateFieldsKind.
+const (
+	NoteTemplateFieldsKindChoice    NoteTemplateFieldsKind = "choice"
+	NoteTemplateFieldsKindDate      NoteTemplateFieldsKind = "date"
+	NoteTemplateFieldsKindLink      NoteTemplateFieldsKind = "link"
+	NoteTemplateFieldsKindLongText  NoteTemplateFieldsKind = "long_text"
+	NoteTemplateFieldsKindNumber    NoteTemplateFieldsKind = "number"
+	NoteTemplateFieldsKindPicture   NoteTemplateFieldsKind = "picture"
+	NoteTemplateFieldsKindShortText NoteTemplateFieldsKind = "short_text"
+)
+
+// Valid indicates whether the value is a known member of the NoteTemplateFieldsKind enum.
+func (e NoteTemplateFieldsKind) Valid() bool {
+	switch e {
+	case NoteTemplateFieldsKindChoice:
+		return true
+	case NoteTemplateFieldsKindDate:
+		return true
+	case NoteTemplateFieldsKindLink:
+		return true
+	case NoteTemplateFieldsKindLongText:
+		return true
+	case NoteTemplateFieldsKindNumber:
+		return true
+	case NoteTemplateFieldsKindPicture:
+		return true
+	case NoteTemplateFieldsKindShortText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteTemplateCreateColor.
+const (
+	NoteTemplateCreateColorAmber  NoteTemplateCreateColor = "amber"
+	NoteTemplateCreateColorBlue   NoteTemplateCreateColor = "blue"
+	NoteTemplateCreateColorCyan   NoteTemplateCreateColor = "cyan"
+	NoteTemplateCreateColorGreen  NoteTemplateCreateColor = "green"
+	NoteTemplateCreateColorIndigo NoteTemplateCreateColor = "indigo"
+	NoteTemplateCreateColorLime   NoteTemplateCreateColor = "lime"
+	NoteTemplateCreateColorOrange NoteTemplateCreateColor = "orange"
+	NoteTemplateCreateColorPink   NoteTemplateCreateColor = "pink"
+	NoteTemplateCreateColorPurple NoteTemplateCreateColor = "purple"
+	NoteTemplateCreateColorRed    NoteTemplateCreateColor = "red"
+	NoteTemplateCreateColorTeal   NoteTemplateCreateColor = "teal"
+	NoteTemplateCreateColorYellow NoteTemplateCreateColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the NoteTemplateCreateColor enum.
+func (e NoteTemplateCreateColor) Valid() bool {
+	switch e {
+	case NoteTemplateCreateColorAmber:
+		return true
+	case NoteTemplateCreateColorBlue:
+		return true
+	case NoteTemplateCreateColorCyan:
+		return true
+	case NoteTemplateCreateColorGreen:
+		return true
+	case NoteTemplateCreateColorIndigo:
+		return true
+	case NoteTemplateCreateColorLime:
+		return true
+	case NoteTemplateCreateColorOrange:
+		return true
+	case NoteTemplateCreateColorPink:
+		return true
+	case NoteTemplateCreateColorPurple:
+		return true
+	case NoteTemplateCreateColorRed:
+		return true
+	case NoteTemplateCreateColorTeal:
+		return true
+	case NoteTemplateCreateColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteTemplateCreateFieldsKind.
+const (
+	NoteTemplateCreateFieldsKindChoice    NoteTemplateCreateFieldsKind = "choice"
+	NoteTemplateCreateFieldsKindDate      NoteTemplateCreateFieldsKind = "date"
+	NoteTemplateCreateFieldsKindLink      NoteTemplateCreateFieldsKind = "link"
+	NoteTemplateCreateFieldsKindLongText  NoteTemplateCreateFieldsKind = "long_text"
+	NoteTemplateCreateFieldsKindNumber    NoteTemplateCreateFieldsKind = "number"
+	NoteTemplateCreateFieldsKindPicture   NoteTemplateCreateFieldsKind = "picture"
+	NoteTemplateCreateFieldsKindShortText NoteTemplateCreateFieldsKind = "short_text"
+)
+
+// Valid indicates whether the value is a known member of the NoteTemplateCreateFieldsKind enum.
+func (e NoteTemplateCreateFieldsKind) Valid() bool {
+	switch e {
+	case NoteTemplateCreateFieldsKindChoice:
+		return true
+	case NoteTemplateCreateFieldsKindDate:
+		return true
+	case NoteTemplateCreateFieldsKindLink:
+		return true
+	case NoteTemplateCreateFieldsKindLongText:
+		return true
+	case NoteTemplateCreateFieldsKindNumber:
+		return true
+	case NoteTemplateCreateFieldsKindPicture:
+		return true
+	case NoteTemplateCreateFieldsKindShortText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteTemplatePatchColor.
+const (
+	NoteTemplatePatchColorAmber  NoteTemplatePatchColor = "amber"
+	NoteTemplatePatchColorBlue   NoteTemplatePatchColor = "blue"
+	NoteTemplatePatchColorCyan   NoteTemplatePatchColor = "cyan"
+	NoteTemplatePatchColorGreen  NoteTemplatePatchColor = "green"
+	NoteTemplatePatchColorIndigo NoteTemplatePatchColor = "indigo"
+	NoteTemplatePatchColorLime   NoteTemplatePatchColor = "lime"
+	NoteTemplatePatchColorOrange NoteTemplatePatchColor = "orange"
+	NoteTemplatePatchColorPink   NoteTemplatePatchColor = "pink"
+	NoteTemplatePatchColorPurple NoteTemplatePatchColor = "purple"
+	NoteTemplatePatchColorRed    NoteTemplatePatchColor = "red"
+	NoteTemplatePatchColorTeal   NoteTemplatePatchColor = "teal"
+	NoteTemplatePatchColorYellow NoteTemplatePatchColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the NoteTemplatePatchColor enum.
+func (e NoteTemplatePatchColor) Valid() bool {
+	switch e {
+	case NoteTemplatePatchColorAmber:
+		return true
+	case NoteTemplatePatchColorBlue:
+		return true
+	case NoteTemplatePatchColorCyan:
+		return true
+	case NoteTemplatePatchColorGreen:
+		return true
+	case NoteTemplatePatchColorIndigo:
+		return true
+	case NoteTemplatePatchColorLime:
+		return true
+	case NoteTemplatePatchColorOrange:
+		return true
+	case NoteTemplatePatchColorPink:
+		return true
+	case NoteTemplatePatchColorPurple:
+		return true
+	case NoteTemplatePatchColorRed:
+		return true
+	case NoteTemplatePatchColorTeal:
+		return true
+	case NoteTemplatePatchColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteTemplatePatchFieldsKind.
+const (
+	NoteTemplatePatchFieldsKindChoice    NoteTemplatePatchFieldsKind = "choice"
+	NoteTemplatePatchFieldsKindDate      NoteTemplatePatchFieldsKind = "date"
+	NoteTemplatePatchFieldsKindLink      NoteTemplatePatchFieldsKind = "link"
+	NoteTemplatePatchFieldsKindLongText  NoteTemplatePatchFieldsKind = "long_text"
+	NoteTemplatePatchFieldsKindNumber    NoteTemplatePatchFieldsKind = "number"
+	NoteTemplatePatchFieldsKindPicture   NoteTemplatePatchFieldsKind = "picture"
+	NoteTemplatePatchFieldsKindShortText NoteTemplatePatchFieldsKind = "short_text"
+)
+
+// Valid indicates whether the value is a known member of the NoteTemplatePatchFieldsKind enum.
+func (e NoteTemplatePatchFieldsKind) Valid() bool {
+	switch e {
+	case NoteTemplatePatchFieldsKindChoice:
+		return true
+	case NoteTemplatePatchFieldsKindDate:
+		return true
+	case NoteTemplatePatchFieldsKindLink:
+		return true
+	case NoteTemplatePatchFieldsKindLongText:
+		return true
+	case NoteTemplatePatchFieldsKindNumber:
+		return true
+	case NoteTemplatePatchFieldsKindPicture:
+		return true
+	case NoteTemplatePatchFieldsKindShortText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoteVersionEvent.
+const (
+	Locked   NoteVersionEvent = "locked"
+	Unlocked NoteVersionEvent = "unlocked"
+)
+
+// Valid indicates whether the value is a known member of the NoteVersionEvent enum.
+func (e NoteVersionEvent) Valid() bool {
+	switch e {
+	case Locked:
+		return true
+	case Unlocked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotebookNotifications.
+const (
+	NotebookNotificationsApp NotebookNotifications = "app"
+	NotebookNotificationsOff NotebookNotifications = "off"
+)
+
+// Valid indicates whether the value is a known member of the NotebookNotifications enum.
+func (e NotebookNotifications) Valid() bool {
+	switch e {
+	case NotebookNotificationsApp:
+		return true
+	case NotebookNotificationsOff:
 		return true
 	default:
 		return false
@@ -741,11 +1068,11 @@ func (e LibraryNotifications) Valid() bool {
 
 // Defines values for NotificationKind.
 const (
-	NotificationKindFileCheckout   NotificationKind = "file_checkout"
-	NotificationKindInviteAccepted NotificationKind = "invite_accepted"
-	NotificationKindMention        NotificationKind = "mention"
-	NotificationKindPageComment    NotificationKind = "page_comment"
-	NotificationKindProjectOwner   NotificationKind = "project_owner"
+	NotificationKindFileCheckout     NotificationKind = "file_checkout"
+	NotificationKindInviteAccepted   NotificationKind = "invite_accepted"
+	NotificationKindMention          NotificationKind = "mention"
+	NotificationKindNoteComment      NotificationKind = "note_comment"
+	NotificationKindSubnotebookOwner NotificationKind = "subnotebook_owner"
 )
 
 // Valid indicates whether the value is a known member of the NotificationKind enum.
@@ -757,9 +1084,9 @@ func (e NotificationKind) Valid() bool {
 		return true
 	case NotificationKindMention:
 		return true
-	case NotificationKindPageComment:
+	case NotificationKindNoteComment:
 		return true
-	case NotificationKindProjectOwner:
+	case NotificationKindSubnotebookOwner:
 		return true
 	default:
 		return false
@@ -814,333 +1141,6 @@ func (e OrgSignInSettingsProvider) Valid() bool {
 	case OrgSignInSettingsProviderOkta:
 		return true
 	case OrgSignInSettingsProviderOther:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PageFieldKind.
-const (
-	PageFieldKindChoice    PageFieldKind = "choice"
-	PageFieldKindDate      PageFieldKind = "date"
-	PageFieldKindLink      PageFieldKind = "link"
-	PageFieldKindLongText  PageFieldKind = "long_text"
-	PageFieldKindNumber    PageFieldKind = "number"
-	PageFieldKindPicture   PageFieldKind = "picture"
-	PageFieldKindShortText PageFieldKind = "short_text"
-)
-
-// Valid indicates whether the value is a known member of the PageFieldKind enum.
-func (e PageFieldKind) Valid() bool {
-	switch e {
-	case PageFieldKindChoice:
-		return true
-	case PageFieldKindDate:
-		return true
-	case PageFieldKindLink:
-		return true
-	case PageFieldKindLongText:
-		return true
-	case PageFieldKindNumber:
-		return true
-	case PageFieldKindPicture:
-		return true
-	case PageFieldKindShortText:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PageFieldCreateKind.
-const (
-	PageFieldCreateKindChoice    PageFieldCreateKind = "choice"
-	PageFieldCreateKindDate      PageFieldCreateKind = "date"
-	PageFieldCreateKindLink      PageFieldCreateKind = "link"
-	PageFieldCreateKindLongText  PageFieldCreateKind = "long_text"
-	PageFieldCreateKindNumber    PageFieldCreateKind = "number"
-	PageFieldCreateKindPicture   PageFieldCreateKind = "picture"
-	PageFieldCreateKindShortText PageFieldCreateKind = "short_text"
-)
-
-// Valid indicates whether the value is a known member of the PageFieldCreateKind enum.
-func (e PageFieldCreateKind) Valid() bool {
-	switch e {
-	case PageFieldCreateKindChoice:
-		return true
-	case PageFieldCreateKindDate:
-		return true
-	case PageFieldCreateKindLink:
-		return true
-	case PageFieldCreateKindLongText:
-		return true
-	case PageFieldCreateKindNumber:
-		return true
-	case PageFieldCreateKindPicture:
-		return true
-	case PageFieldCreateKindShortText:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PageTemplateColor.
-const (
-	PageTemplateColorAmber  PageTemplateColor = "amber"
-	PageTemplateColorBlue   PageTemplateColor = "blue"
-	PageTemplateColorCyan   PageTemplateColor = "cyan"
-	PageTemplateColorGreen  PageTemplateColor = "green"
-	PageTemplateColorIndigo PageTemplateColor = "indigo"
-	PageTemplateColorLime   PageTemplateColor = "lime"
-	PageTemplateColorOrange PageTemplateColor = "orange"
-	PageTemplateColorPink   PageTemplateColor = "pink"
-	PageTemplateColorPurple PageTemplateColor = "purple"
-	PageTemplateColorRed    PageTemplateColor = "red"
-	PageTemplateColorTeal   PageTemplateColor = "teal"
-	PageTemplateColorYellow PageTemplateColor = "yellow"
-)
-
-// Valid indicates whether the value is a known member of the PageTemplateColor enum.
-func (e PageTemplateColor) Valid() bool {
-	switch e {
-	case PageTemplateColorAmber:
-		return true
-	case PageTemplateColorBlue:
-		return true
-	case PageTemplateColorCyan:
-		return true
-	case PageTemplateColorGreen:
-		return true
-	case PageTemplateColorIndigo:
-		return true
-	case PageTemplateColorLime:
-		return true
-	case PageTemplateColorOrange:
-		return true
-	case PageTemplateColorPink:
-		return true
-	case PageTemplateColorPurple:
-		return true
-	case PageTemplateColorRed:
-		return true
-	case PageTemplateColorTeal:
-		return true
-	case PageTemplateColorYellow:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PageTemplateFieldsKind.
-const (
-	PageTemplateFieldsKindChoice    PageTemplateFieldsKind = "choice"
-	PageTemplateFieldsKindDate      PageTemplateFieldsKind = "date"
-	PageTemplateFieldsKindLink      PageTemplateFieldsKind = "link"
-	PageTemplateFieldsKindLongText  PageTemplateFieldsKind = "long_text"
-	PageTemplateFieldsKindNumber    PageTemplateFieldsKind = "number"
-	PageTemplateFieldsKindPicture   PageTemplateFieldsKind = "picture"
-	PageTemplateFieldsKindShortText PageTemplateFieldsKind = "short_text"
-)
-
-// Valid indicates whether the value is a known member of the PageTemplateFieldsKind enum.
-func (e PageTemplateFieldsKind) Valid() bool {
-	switch e {
-	case PageTemplateFieldsKindChoice:
-		return true
-	case PageTemplateFieldsKindDate:
-		return true
-	case PageTemplateFieldsKindLink:
-		return true
-	case PageTemplateFieldsKindLongText:
-		return true
-	case PageTemplateFieldsKindNumber:
-		return true
-	case PageTemplateFieldsKindPicture:
-		return true
-	case PageTemplateFieldsKindShortText:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PageTemplateCreateColor.
-const (
-	PageTemplateCreateColorAmber  PageTemplateCreateColor = "amber"
-	PageTemplateCreateColorBlue   PageTemplateCreateColor = "blue"
-	PageTemplateCreateColorCyan   PageTemplateCreateColor = "cyan"
-	PageTemplateCreateColorGreen  PageTemplateCreateColor = "green"
-	PageTemplateCreateColorIndigo PageTemplateCreateColor = "indigo"
-	PageTemplateCreateColorLime   PageTemplateCreateColor = "lime"
-	PageTemplateCreateColorOrange PageTemplateCreateColor = "orange"
-	PageTemplateCreateColorPink   PageTemplateCreateColor = "pink"
-	PageTemplateCreateColorPurple PageTemplateCreateColor = "purple"
-	PageTemplateCreateColorRed    PageTemplateCreateColor = "red"
-	PageTemplateCreateColorTeal   PageTemplateCreateColor = "teal"
-	PageTemplateCreateColorYellow PageTemplateCreateColor = "yellow"
-)
-
-// Valid indicates whether the value is a known member of the PageTemplateCreateColor enum.
-func (e PageTemplateCreateColor) Valid() bool {
-	switch e {
-	case PageTemplateCreateColorAmber:
-		return true
-	case PageTemplateCreateColorBlue:
-		return true
-	case PageTemplateCreateColorCyan:
-		return true
-	case PageTemplateCreateColorGreen:
-		return true
-	case PageTemplateCreateColorIndigo:
-		return true
-	case PageTemplateCreateColorLime:
-		return true
-	case PageTemplateCreateColorOrange:
-		return true
-	case PageTemplateCreateColorPink:
-		return true
-	case PageTemplateCreateColorPurple:
-		return true
-	case PageTemplateCreateColorRed:
-		return true
-	case PageTemplateCreateColorTeal:
-		return true
-	case PageTemplateCreateColorYellow:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PageTemplateCreateFieldsKind.
-const (
-	PageTemplateCreateFieldsKindChoice    PageTemplateCreateFieldsKind = "choice"
-	PageTemplateCreateFieldsKindDate      PageTemplateCreateFieldsKind = "date"
-	PageTemplateCreateFieldsKindLink      PageTemplateCreateFieldsKind = "link"
-	PageTemplateCreateFieldsKindLongText  PageTemplateCreateFieldsKind = "long_text"
-	PageTemplateCreateFieldsKindNumber    PageTemplateCreateFieldsKind = "number"
-	PageTemplateCreateFieldsKindPicture   PageTemplateCreateFieldsKind = "picture"
-	PageTemplateCreateFieldsKindShortText PageTemplateCreateFieldsKind = "short_text"
-)
-
-// Valid indicates whether the value is a known member of the PageTemplateCreateFieldsKind enum.
-func (e PageTemplateCreateFieldsKind) Valid() bool {
-	switch e {
-	case PageTemplateCreateFieldsKindChoice:
-		return true
-	case PageTemplateCreateFieldsKindDate:
-		return true
-	case PageTemplateCreateFieldsKindLink:
-		return true
-	case PageTemplateCreateFieldsKindLongText:
-		return true
-	case PageTemplateCreateFieldsKindNumber:
-		return true
-	case PageTemplateCreateFieldsKindPicture:
-		return true
-	case PageTemplateCreateFieldsKindShortText:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PageTemplatePatchColor.
-const (
-	PageTemplatePatchColorAmber  PageTemplatePatchColor = "amber"
-	PageTemplatePatchColorBlue   PageTemplatePatchColor = "blue"
-	PageTemplatePatchColorCyan   PageTemplatePatchColor = "cyan"
-	PageTemplatePatchColorGreen  PageTemplatePatchColor = "green"
-	PageTemplatePatchColorIndigo PageTemplatePatchColor = "indigo"
-	PageTemplatePatchColorLime   PageTemplatePatchColor = "lime"
-	PageTemplatePatchColorOrange PageTemplatePatchColor = "orange"
-	PageTemplatePatchColorPink   PageTemplatePatchColor = "pink"
-	PageTemplatePatchColorPurple PageTemplatePatchColor = "purple"
-	PageTemplatePatchColorRed    PageTemplatePatchColor = "red"
-	PageTemplatePatchColorTeal   PageTemplatePatchColor = "teal"
-	PageTemplatePatchColorYellow PageTemplatePatchColor = "yellow"
-)
-
-// Valid indicates whether the value is a known member of the PageTemplatePatchColor enum.
-func (e PageTemplatePatchColor) Valid() bool {
-	switch e {
-	case PageTemplatePatchColorAmber:
-		return true
-	case PageTemplatePatchColorBlue:
-		return true
-	case PageTemplatePatchColorCyan:
-		return true
-	case PageTemplatePatchColorGreen:
-		return true
-	case PageTemplatePatchColorIndigo:
-		return true
-	case PageTemplatePatchColorLime:
-		return true
-	case PageTemplatePatchColorOrange:
-		return true
-	case PageTemplatePatchColorPink:
-		return true
-	case PageTemplatePatchColorPurple:
-		return true
-	case PageTemplatePatchColorRed:
-		return true
-	case PageTemplatePatchColorTeal:
-		return true
-	case PageTemplatePatchColorYellow:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PageTemplatePatchFieldsKind.
-const (
-	PageTemplatePatchFieldsKindChoice    PageTemplatePatchFieldsKind = "choice"
-	PageTemplatePatchFieldsKindDate      PageTemplatePatchFieldsKind = "date"
-	PageTemplatePatchFieldsKindLink      PageTemplatePatchFieldsKind = "link"
-	PageTemplatePatchFieldsKindLongText  PageTemplatePatchFieldsKind = "long_text"
-	PageTemplatePatchFieldsKindNumber    PageTemplatePatchFieldsKind = "number"
-	PageTemplatePatchFieldsKindPicture   PageTemplatePatchFieldsKind = "picture"
-	PageTemplatePatchFieldsKindShortText PageTemplatePatchFieldsKind = "short_text"
-)
-
-// Valid indicates whether the value is a known member of the PageTemplatePatchFieldsKind enum.
-func (e PageTemplatePatchFieldsKind) Valid() bool {
-	switch e {
-	case PageTemplatePatchFieldsKindChoice:
-		return true
-	case PageTemplatePatchFieldsKindDate:
-		return true
-	case PageTemplatePatchFieldsKindLink:
-		return true
-	case PageTemplatePatchFieldsKindLongText:
-		return true
-	case PageTemplatePatchFieldsKindNumber:
-		return true
-	case PageTemplatePatchFieldsKindPicture:
-		return true
-	case PageTemplatePatchFieldsKindShortText:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PageVersionEvent.
-const (
-	Locked   PageVersionEvent = "locked"
-	Unlocked PageVersionEvent = "unlocked"
-)
-
-// Valid indicates whether the value is a known member of the PageVersionEvent enum.
-func (e PageVersionEvent) Valid() bool {
-	switch e {
-	case Locked:
-		return true
-	case Unlocked:
 		return true
 	default:
 		return false
@@ -1465,174 +1465,6 @@ func (e PreferencesPatchWeekStart) Valid() bool {
 	}
 }
 
-// Defines values for ProjectColor.
-const (
-	ProjectColorAmber  ProjectColor = "amber"
-	ProjectColorBlue   ProjectColor = "blue"
-	ProjectColorCyan   ProjectColor = "cyan"
-	ProjectColorGreen  ProjectColor = "green"
-	ProjectColorIndigo ProjectColor = "indigo"
-	ProjectColorLime   ProjectColor = "lime"
-	ProjectColorOrange ProjectColor = "orange"
-	ProjectColorPink   ProjectColor = "pink"
-	ProjectColorPurple ProjectColor = "purple"
-	ProjectColorRed    ProjectColor = "red"
-	ProjectColorTeal   ProjectColor = "teal"
-	ProjectColorYellow ProjectColor = "yellow"
-)
-
-// Valid indicates whether the value is a known member of the ProjectColor enum.
-func (e ProjectColor) Valid() bool {
-	switch e {
-	case ProjectColorAmber:
-		return true
-	case ProjectColorBlue:
-		return true
-	case ProjectColorCyan:
-		return true
-	case ProjectColorGreen:
-		return true
-	case ProjectColorIndigo:
-		return true
-	case ProjectColorLime:
-		return true
-	case ProjectColorOrange:
-		return true
-	case ProjectColorPink:
-		return true
-	case ProjectColorPurple:
-		return true
-	case ProjectColorRed:
-		return true
-	case ProjectColorTeal:
-		return true
-	case ProjectColorYellow:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ProjectCreateColor.
-const (
-	ProjectCreateColorAmber  ProjectCreateColor = "amber"
-	ProjectCreateColorBlue   ProjectCreateColor = "blue"
-	ProjectCreateColorCyan   ProjectCreateColor = "cyan"
-	ProjectCreateColorGreen  ProjectCreateColor = "green"
-	ProjectCreateColorIndigo ProjectCreateColor = "indigo"
-	ProjectCreateColorLime   ProjectCreateColor = "lime"
-	ProjectCreateColorOrange ProjectCreateColor = "orange"
-	ProjectCreateColorPink   ProjectCreateColor = "pink"
-	ProjectCreateColorPurple ProjectCreateColor = "purple"
-	ProjectCreateColorRed    ProjectCreateColor = "red"
-	ProjectCreateColorTeal   ProjectCreateColor = "teal"
-	ProjectCreateColorYellow ProjectCreateColor = "yellow"
-)
-
-// Valid indicates whether the value is a known member of the ProjectCreateColor enum.
-func (e ProjectCreateColor) Valid() bool {
-	switch e {
-	case ProjectCreateColorAmber:
-		return true
-	case ProjectCreateColorBlue:
-		return true
-	case ProjectCreateColorCyan:
-		return true
-	case ProjectCreateColorGreen:
-		return true
-	case ProjectCreateColorIndigo:
-		return true
-	case ProjectCreateColorLime:
-		return true
-	case ProjectCreateColorOrange:
-		return true
-	case ProjectCreateColorPink:
-		return true
-	case ProjectCreateColorPurple:
-		return true
-	case ProjectCreateColorRed:
-		return true
-	case ProjectCreateColorTeal:
-		return true
-	case ProjectCreateColorYellow:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ProjectPatchColor.
-const (
-	ProjectPatchColorAmber  ProjectPatchColor = "amber"
-	ProjectPatchColorBlue   ProjectPatchColor = "blue"
-	ProjectPatchColorCyan   ProjectPatchColor = "cyan"
-	ProjectPatchColorGreen  ProjectPatchColor = "green"
-	ProjectPatchColorIndigo ProjectPatchColor = "indigo"
-	ProjectPatchColorLime   ProjectPatchColor = "lime"
-	ProjectPatchColorOrange ProjectPatchColor = "orange"
-	ProjectPatchColorPink   ProjectPatchColor = "pink"
-	ProjectPatchColorPurple ProjectPatchColor = "purple"
-	ProjectPatchColorRed    ProjectPatchColor = "red"
-	ProjectPatchColorTeal   ProjectPatchColor = "teal"
-	ProjectPatchColorYellow ProjectPatchColor = "yellow"
-)
-
-// Valid indicates whether the value is a known member of the ProjectPatchColor enum.
-func (e ProjectPatchColor) Valid() bool {
-	switch e {
-	case ProjectPatchColorAmber:
-		return true
-	case ProjectPatchColorBlue:
-		return true
-	case ProjectPatchColorCyan:
-		return true
-	case ProjectPatchColorGreen:
-		return true
-	case ProjectPatchColorIndigo:
-		return true
-	case ProjectPatchColorLime:
-		return true
-	case ProjectPatchColorOrange:
-		return true
-	case ProjectPatchColorPink:
-		return true
-	case ProjectPatchColorPurple:
-		return true
-	case ProjectPatchColorRed:
-		return true
-	case ProjectPatchColorTeal:
-		return true
-	case ProjectPatchColorYellow:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ProjectRole.
-const (
-	ProjectRoleCommenter ProjectRole = "commenter"
-	ProjectRoleEditor    ProjectRole = "editor"
-	ProjectRoleOwner     ProjectRole = "owner"
-	ProjectRoleReader    ProjectRole = "reader"
-)
-
-// Valid indicates whether the value is a known member of the ProjectRole enum.
-func (e ProjectRole) Valid() bool {
-	switch e {
-	case ProjectRoleCommenter:
-		return true
-	case ProjectRoleEditor:
-		return true
-	case ProjectRoleOwner:
-		return true
-	case ProjectRoleReader:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for Role.
 const (
 	RoleAdmin  Role = "admin"
@@ -1813,6 +1645,174 @@ func (e SecurityEventKind) Valid() bool {
 	}
 }
 
+// Defines values for SubnotebookColor.
+const (
+	SubnotebookColorAmber  SubnotebookColor = "amber"
+	SubnotebookColorBlue   SubnotebookColor = "blue"
+	SubnotebookColorCyan   SubnotebookColor = "cyan"
+	SubnotebookColorGreen  SubnotebookColor = "green"
+	SubnotebookColorIndigo SubnotebookColor = "indigo"
+	SubnotebookColorLime   SubnotebookColor = "lime"
+	SubnotebookColorOrange SubnotebookColor = "orange"
+	SubnotebookColorPink   SubnotebookColor = "pink"
+	SubnotebookColorPurple SubnotebookColor = "purple"
+	SubnotebookColorRed    SubnotebookColor = "red"
+	SubnotebookColorTeal   SubnotebookColor = "teal"
+	SubnotebookColorYellow SubnotebookColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the SubnotebookColor enum.
+func (e SubnotebookColor) Valid() bool {
+	switch e {
+	case SubnotebookColorAmber:
+		return true
+	case SubnotebookColorBlue:
+		return true
+	case SubnotebookColorCyan:
+		return true
+	case SubnotebookColorGreen:
+		return true
+	case SubnotebookColorIndigo:
+		return true
+	case SubnotebookColorLime:
+		return true
+	case SubnotebookColorOrange:
+		return true
+	case SubnotebookColorPink:
+		return true
+	case SubnotebookColorPurple:
+		return true
+	case SubnotebookColorRed:
+		return true
+	case SubnotebookColorTeal:
+		return true
+	case SubnotebookColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubnotebookCreateColor.
+const (
+	SubnotebookCreateColorAmber  SubnotebookCreateColor = "amber"
+	SubnotebookCreateColorBlue   SubnotebookCreateColor = "blue"
+	SubnotebookCreateColorCyan   SubnotebookCreateColor = "cyan"
+	SubnotebookCreateColorGreen  SubnotebookCreateColor = "green"
+	SubnotebookCreateColorIndigo SubnotebookCreateColor = "indigo"
+	SubnotebookCreateColorLime   SubnotebookCreateColor = "lime"
+	SubnotebookCreateColorOrange SubnotebookCreateColor = "orange"
+	SubnotebookCreateColorPink   SubnotebookCreateColor = "pink"
+	SubnotebookCreateColorPurple SubnotebookCreateColor = "purple"
+	SubnotebookCreateColorRed    SubnotebookCreateColor = "red"
+	SubnotebookCreateColorTeal   SubnotebookCreateColor = "teal"
+	SubnotebookCreateColorYellow SubnotebookCreateColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the SubnotebookCreateColor enum.
+func (e SubnotebookCreateColor) Valid() bool {
+	switch e {
+	case SubnotebookCreateColorAmber:
+		return true
+	case SubnotebookCreateColorBlue:
+		return true
+	case SubnotebookCreateColorCyan:
+		return true
+	case SubnotebookCreateColorGreen:
+		return true
+	case SubnotebookCreateColorIndigo:
+		return true
+	case SubnotebookCreateColorLime:
+		return true
+	case SubnotebookCreateColorOrange:
+		return true
+	case SubnotebookCreateColorPink:
+		return true
+	case SubnotebookCreateColorPurple:
+		return true
+	case SubnotebookCreateColorRed:
+		return true
+	case SubnotebookCreateColorTeal:
+		return true
+	case SubnotebookCreateColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubnotebookPatchColor.
+const (
+	SubnotebookPatchColorAmber  SubnotebookPatchColor = "amber"
+	SubnotebookPatchColorBlue   SubnotebookPatchColor = "blue"
+	SubnotebookPatchColorCyan   SubnotebookPatchColor = "cyan"
+	SubnotebookPatchColorGreen  SubnotebookPatchColor = "green"
+	SubnotebookPatchColorIndigo SubnotebookPatchColor = "indigo"
+	SubnotebookPatchColorLime   SubnotebookPatchColor = "lime"
+	SubnotebookPatchColorOrange SubnotebookPatchColor = "orange"
+	SubnotebookPatchColorPink   SubnotebookPatchColor = "pink"
+	SubnotebookPatchColorPurple SubnotebookPatchColor = "purple"
+	SubnotebookPatchColorRed    SubnotebookPatchColor = "red"
+	SubnotebookPatchColorTeal   SubnotebookPatchColor = "teal"
+	SubnotebookPatchColorYellow SubnotebookPatchColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the SubnotebookPatchColor enum.
+func (e SubnotebookPatchColor) Valid() bool {
+	switch e {
+	case SubnotebookPatchColorAmber:
+		return true
+	case SubnotebookPatchColorBlue:
+		return true
+	case SubnotebookPatchColorCyan:
+		return true
+	case SubnotebookPatchColorGreen:
+		return true
+	case SubnotebookPatchColorIndigo:
+		return true
+	case SubnotebookPatchColorLime:
+		return true
+	case SubnotebookPatchColorOrange:
+		return true
+	case SubnotebookPatchColorPink:
+		return true
+	case SubnotebookPatchColorPurple:
+		return true
+	case SubnotebookPatchColorRed:
+		return true
+	case SubnotebookPatchColorTeal:
+		return true
+	case SubnotebookPatchColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubnotebookRole.
+const (
+	SubnotebookRoleCommenter SubnotebookRole = "commenter"
+	SubnotebookRoleEditor    SubnotebookRole = "editor"
+	SubnotebookRoleOwner     SubnotebookRole = "owner"
+	SubnotebookRoleReader    SubnotebookRole = "reader"
+)
+
+// Valid indicates whether the value is a known member of the SubnotebookRole enum.
+func (e SubnotebookRole) Valid() bool {
+	switch e {
+	case SubnotebookRoleCommenter:
+		return true
+	case SubnotebookRoleEditor:
+		return true
+	case SubnotebookRoleOwner:
+		return true
+	case SubnotebookRoleReader:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SyncChangeEntity.
 const (
 	SyncChangeEntityDictionaryWord SyncChangeEntity = "dictionary_word"
@@ -1820,17 +1820,17 @@ const (
 	SyncChangeEntityFile           SyncChangeEntity = "file"
 	SyncChangeEntityFileVersion    SyncChangeEntity = "file_version"
 	SyncChangeEntityFolder         SyncChangeEntity = "folder"
-	SyncChangeEntityLibraryTheme   SyncChangeEntity = "library_theme"
-	SyncChangeEntityPage           SyncChangeEntity = "page"
-	SyncChangeEntityPageAttachment SyncChangeEntity = "page_attachment"
-	SyncChangeEntityPageComment    SyncChangeEntity = "page_comment"
-	SyncChangeEntityPageDrawing    SyncChangeEntity = "page_drawing"
-	SyncChangeEntityPageField      SyncChangeEntity = "page_field"
-	SyncChangeEntityPageFile       SyncChangeEntity = "page_file"
-	SyncChangeEntityPageTemplate   SyncChangeEntity = "page_template"
-	SyncChangeEntityPageThread     SyncChangeEntity = "page_thread"
-	SyncChangeEntityPageUpdate     SyncChangeEntity = "page_update"
-	SyncChangeEntityProject        SyncChangeEntity = "project"
+	SyncChangeEntityNote           SyncChangeEntity = "note"
+	SyncChangeEntityNoteAttachment SyncChangeEntity = "note_attachment"
+	SyncChangeEntityNoteComment    SyncChangeEntity = "note_comment"
+	SyncChangeEntityNoteDrawing    SyncChangeEntity = "note_drawing"
+	SyncChangeEntityNoteField      SyncChangeEntity = "note_field"
+	SyncChangeEntityNoteFile       SyncChangeEntity = "note_file"
+	SyncChangeEntityNoteTemplate   SyncChangeEntity = "note_template"
+	SyncChangeEntityNoteThread     SyncChangeEntity = "note_thread"
+	SyncChangeEntityNoteUpdate     SyncChangeEntity = "note_update"
+	SyncChangeEntityNotebookTheme  SyncChangeEntity = "notebook_theme"
+	SyncChangeEntitySubnotebook    SyncChangeEntity = "subnotebook"
 )
 
 // Valid indicates whether the value is a known member of the SyncChangeEntity enum.
@@ -1846,27 +1846,27 @@ func (e SyncChangeEntity) Valid() bool {
 		return true
 	case SyncChangeEntityFolder:
 		return true
-	case SyncChangeEntityLibraryTheme:
+	case SyncChangeEntityNote:
 		return true
-	case SyncChangeEntityPage:
+	case SyncChangeEntityNoteAttachment:
 		return true
-	case SyncChangeEntityPageAttachment:
+	case SyncChangeEntityNoteComment:
 		return true
-	case SyncChangeEntityPageComment:
+	case SyncChangeEntityNoteDrawing:
 		return true
-	case SyncChangeEntityPageDrawing:
+	case SyncChangeEntityNoteField:
 		return true
-	case SyncChangeEntityPageField:
+	case SyncChangeEntityNoteFile:
 		return true
-	case SyncChangeEntityPageFile:
+	case SyncChangeEntityNoteTemplate:
 		return true
-	case SyncChangeEntityPageTemplate:
+	case SyncChangeEntityNoteThread:
 		return true
-	case SyncChangeEntityPageThread:
+	case SyncChangeEntityNoteUpdate:
 		return true
-	case SyncChangeEntityPageUpdate:
+	case SyncChangeEntityNotebookTheme:
 		return true
-	case SyncChangeEntityProject:
+	case SyncChangeEntitySubnotebook:
 		return true
 	default:
 		return false
@@ -1901,17 +1901,17 @@ const (
 	SyncRowEntityFile           SyncRowEntity = "file"
 	SyncRowEntityFileVersion    SyncRowEntity = "file_version"
 	SyncRowEntityFolder         SyncRowEntity = "folder"
-	SyncRowEntityLibraryTheme   SyncRowEntity = "library_theme"
-	SyncRowEntityPage           SyncRowEntity = "page"
-	SyncRowEntityPageAttachment SyncRowEntity = "page_attachment"
-	SyncRowEntityPageComment    SyncRowEntity = "page_comment"
-	SyncRowEntityPageDrawing    SyncRowEntity = "page_drawing"
-	SyncRowEntityPageField      SyncRowEntity = "page_field"
-	SyncRowEntityPageFile       SyncRowEntity = "page_file"
-	SyncRowEntityPageTemplate   SyncRowEntity = "page_template"
-	SyncRowEntityPageThread     SyncRowEntity = "page_thread"
-	SyncRowEntityPageUpdate     SyncRowEntity = "page_update"
-	SyncRowEntityProject        SyncRowEntity = "project"
+	SyncRowEntityNote           SyncRowEntity = "note"
+	SyncRowEntityNoteAttachment SyncRowEntity = "note_attachment"
+	SyncRowEntityNoteComment    SyncRowEntity = "note_comment"
+	SyncRowEntityNoteDrawing    SyncRowEntity = "note_drawing"
+	SyncRowEntityNoteField      SyncRowEntity = "note_field"
+	SyncRowEntityNoteFile       SyncRowEntity = "note_file"
+	SyncRowEntityNoteTemplate   SyncRowEntity = "note_template"
+	SyncRowEntityNoteThread     SyncRowEntity = "note_thread"
+	SyncRowEntityNoteUpdate     SyncRowEntity = "note_update"
+	SyncRowEntityNotebookTheme  SyncRowEntity = "notebook_theme"
+	SyncRowEntitySubnotebook    SyncRowEntity = "subnotebook"
 )
 
 // Valid indicates whether the value is a known member of the SyncRowEntity enum.
@@ -1927,27 +1927,27 @@ func (e SyncRowEntity) Valid() bool {
 		return true
 	case SyncRowEntityFolder:
 		return true
-	case SyncRowEntityLibraryTheme:
+	case SyncRowEntityNote:
 		return true
-	case SyncRowEntityPage:
+	case SyncRowEntityNoteAttachment:
 		return true
-	case SyncRowEntityPageAttachment:
+	case SyncRowEntityNoteComment:
 		return true
-	case SyncRowEntityPageComment:
+	case SyncRowEntityNoteDrawing:
 		return true
-	case SyncRowEntityPageDrawing:
+	case SyncRowEntityNoteField:
 		return true
-	case SyncRowEntityPageField:
+	case SyncRowEntityNoteFile:
 		return true
-	case SyncRowEntityPageFile:
+	case SyncRowEntityNoteTemplate:
 		return true
-	case SyncRowEntityPageTemplate:
+	case SyncRowEntityNoteThread:
 		return true
-	case SyncRowEntityPageThread:
+	case SyncRowEntityNoteUpdate:
 		return true
-	case SyncRowEntityPageUpdate:
+	case SyncRowEntityNotebookTheme:
 		return true
-	case SyncRowEntityProject:
+	case SyncRowEntitySubnotebook:
 		return true
 	default:
 		return false
@@ -2073,12 +2073,12 @@ func (e SetTimezoneJSONBodyDateOrder) Valid() bool {
 
 // ActivityEvent defines model for ActivityEvent.
 type ActivityEvent struct {
-	// ActorId Who did it; empty for someone the viewer may not name (to a guest, another guest they share no project with), whose actorName is Someone.
+	// ActorId Who did it; empty for someone the viewer may not name (to a guest, another guest they share no subnotebook with), whose actorName is Someone.
 	ActorId   string    `json:"actorId"`
 	ActorName string    `json:"actorName"`
 	At        time.Time `json:"at"`
 
-	// Fields For handed_over, the IDs of whose the project was (from) and whose it is (to); empty for the rest.
+	// Fields For handed_over, the IDs of whose the subnotebook was (from) and whose it is (to); empty for the rest.
 	Fields map[string]interface{} `json:"fields"`
 	Id     string                 `json:"id"`
 	Kind   ActivityEventKind      `json:"kind"`
@@ -2094,8 +2094,8 @@ type AdminInvite struct {
 	ExpiresAt     time.Time `json:"expiresAt"`
 	Id            string    `json:"id"`
 	InvitedByName string    `json:"invitedByName"`
-	LibraryId     string    `json:"libraryId"`
-	LibraryName   string    `json:"libraryName"`
+	NotebookId    string    `json:"notebookId"`
+	NotebookName  string    `json:"notebookName"`
 	Role          Role      `json:"role"`
 }
 
@@ -2190,13 +2190,13 @@ type ApiToken struct {
 
 	// LastUsedAt When it was last used
 	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	Name       string     `json:"name"`
 
-	// LibraryId The library it reaches, when it reaches exactly one; see libraryIds.
-	LibraryId *string `json:"libraryId,omitempty"`
+	// NotebookId The notebook it reaches, when it reaches exactly one; see notebookIds.
+	NotebookId *string `json:"notebookId,omitempty"`
 
-	// LibraryIds The libraries it reaches. Left out, all its person's, now and later.
-	LibraryIds *[]string `json:"libraryIds,omitempty"`
-	Name       string    `json:"name"`
+	// NotebookIds The notebooks it reaches. Left out, all its person's, now and later.
+	NotebookIds *[]string `json:"notebookIds,omitempty"`
 }
 
 // AuthState defines model for AuthState.
@@ -2333,17 +2333,17 @@ type CustomThemeTarget string
 
 // DeletionPreview defines model for DeletionPreview.
 type DeletionPreview struct {
-	// PrivateProjects The caller's private projects in libraries they share.
-	PrivateProjects []struct {
-		LibraryId string `json:"libraryId"`
-		Name      string `json:"name"`
+	// PrivateSubnotebooks The caller's private subnotebooks in notebooks they share.
+	PrivateSubnotebooks []struct {
+		Name       string `json:"name"`
+		NotebookId string `json:"notebookId"`
 
-		// PassesOn Whether an editor who is a member of the library takes it over. If not, it is deleted with the account.
-		PassesOn  bool   `json:"passesOn"`
-		ProjectId string `json:"projectId"`
-	} `json:"privateProjects"`
+		// PassesOn Whether an editor who is a member of the notebook takes it over. If not, it is deleted with the account.
+		PassesOn      bool   `json:"passesOn"`
+		SubnotebookId string `json:"subnotebookId"`
+	} `json:"privateSubnotebooks"`
 
-	// Unfiled How many pages are in the caller's Unfiled in libraries they share, which are deleted with the account.
+	// Unfiled How many notes are in the caller's Unfiled in notebooks they share, which are deleted with the account.
 	Unfiled int64 `json:"unfiled"`
 }
 
@@ -2352,7 +2352,7 @@ type DesktopCode struct {
 	Code string `json:"code"`
 }
 
-// DictionaryWord A word the spell checker accepts: in your own list, which nobody else sees; in a project's, for whoever is in it; or in the library's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted.
+// DictionaryWord A word the spell checker accepts: in your own list, which nobody else sees; in a subnotebook's, for whoever is in it; or in the notebook's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted.
 type DictionaryWord struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at"`
@@ -2361,11 +2361,11 @@ type DictionaryWord struct {
 	// Ignored true for a word to pass over everywhere rather than one to learn: its plural and possessive are not accepted with it.
 	Ignored bool `json:"ignored"`
 
-	// ProjectId The project whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes.
-	ProjectId *string    `json:"project_id"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	// SubnotebookId The subnotebook whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes.
+	SubnotebookId *string    `json:"subnotebook_id"`
+	UpdatedAt     *time.Time `json:"updated_at,omitempty"`
 
-	// UserId You, for a word in your own list, which nobody else sees; or null. With this and project_id both null the word is in the library's list, for its members. Set when the row is made; it never changes.
+	// UserId You, for a word in your own list, which nobody else sees; or null. With this and subnotebook_id both null the word is in the notebook's list, for its members. Set when the row is made; it never changes.
 	UserId *string `json:"user_id"`
 
 	// Word The word, exactly as it is accepted: Mara and mara are two words. Set when the row is made; it never changes.
@@ -2376,16 +2376,16 @@ type DictionaryWord struct {
 type DictionaryWordCreate struct {
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 
-	// Id Made from the library, the list (user_id, project_id, or neither for the library's own) and the word; leave it out.
+	// Id Made from the notebook, the list (user_id, subnotebook_id, or neither for the notebook's own) and the word; leave it out.
 	Id *string `json:"id,omitempty"`
 
 	// Ignored true for a word to pass over everywhere rather than one to learn: its plural and possessive are not accepted with it.
 	Ignored *bool `json:"ignored,omitempty"`
 
-	// ProjectId The project whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes.
-	ProjectId *string `json:"project_id,omitempty"`
+	// SubnotebookId The subnotebook whose list it is in, or null. A word has this or user_id or neither, never both. Set when the row is made; it never changes.
+	SubnotebookId *string `json:"subnotebook_id,omitempty"`
 
-	// UserId You, for a word in your own list, which nobody else sees; or null. With this and project_id both null the word is in the library's list, for its members. Set when the row is made; it never changes.
+	// UserId You, for a word in your own list, which nobody else sees; or null. With this and subnotebook_id both null the word is in the notebook's list, for its members. Set when the row is made; it never changes.
 	UserId *string `json:"user_id,omitempty"`
 
 	// Word The word, exactly as it is accepted: Mara and mara are two words. Set when the row is made; it never changes.
@@ -2420,21 +2420,21 @@ type DrawingShape struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at"`
 
-	// DrawingId The ID of a page drawing in this library. Set when the row is made; it never changes.
+	// DrawingId The ID of a note drawing in this notebook. Set when the row is made; it never changes.
 	DrawingId string `json:"drawing_id"`
 
 	// FromId The shape a line or arrow starts on, which it follows.
 	FromId *string `json:"from_id"`
 	Id     *string `json:"id,omitempty"`
 
-	// ImageId The page's file a picture shows.
+	// ImageId The note's file a picture shows.
 	ImageId *string `json:"image_id"`
 
 	// Kind Set when the row is made; it never changes.
 	Kind DrawingShapeKind `json:"kind"`
 
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId string `json:"page_id"`
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId string `json:"note_id"`
 
 	// Points A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON.
 	Points *[][]float32 `json:"points"`
@@ -2499,7 +2499,7 @@ type DrawingShapeCreate struct {
 	} `json:"box"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 
-	// DrawingId The ID of a page drawing in this library. Set when the row is made; it never changes.
+	// DrawingId The ID of a note drawing in this notebook. Set when the row is made; it never changes.
 	DrawingId string `json:"drawing_id"`
 
 	// FromId The shape a line or arrow starts on, which it follows.
@@ -2508,14 +2508,14 @@ type DrawingShapeCreate struct {
 	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
 	Id *string `json:"id,omitempty"`
 
-	// ImageId The page's file a picture shows.
+	// ImageId The note's file a picture shows.
 	ImageId *string `json:"image_id,omitempty"`
 
 	// Kind Set when the row is made; it never changes.
 	Kind DrawingShapeCreateKind `json:"kind"`
 
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId string `json:"page_id"`
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId string `json:"note_id"`
 
 	// Points A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON.
 	Points *[][]float32 `json:"points,omitempty"`
@@ -2590,7 +2590,7 @@ type DrawingShapePatch struct {
 	// FromId The shape a line or arrow starts on, which it follows.
 	FromId *string `json:"from_id,omitempty"`
 
-	// ImageId The page's file a picture shows.
+	// ImageId The note's file a picture shows.
 	ImageId *string `json:"image_id,omitempty"`
 
 	// Points A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON.
@@ -2651,24 +2651,24 @@ type Error struct {
 	Message string  `json:"message"`
 }
 
-// File A file in Files, for whoever is in its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. A project's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in.
+// File A file in Files, for whoever is in its subnotebook, or in Notebook Files for the notebook's members, in a folder or at the top of a subnotebook's files or Notebook Files. A subnotebook's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /notebooks/{notebookId}/file-uploads and a new version with POST /notebooks/{notebookId}/files/{fileId}/versions; rename, move or delete it here. To move it to another subnotebook's files, set subnotebook_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /notebooks/{notebookId}/files/{fileId}/check-out and /check-in.
 type File struct {
 	// CheckedOutAt When the file was checked out, or null while it is not. It goes with checked_out_by; a write that gives checked_out_by alone fills it in.
 	CheckedOutAt *time.Time `json:"checked_out_at"`
 
-	// CheckedOutBy Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in do the same.
+	// CheckedOutBy Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. POST /notebooks/{notebookId}/files/{fileId}/check-out and /check-in do the same.
 	CheckedOutBy *string    `json:"checked_out_by"`
 	CreatedAt    *time.Time `json:"created_at,omitempty"`
 	DeletedAt    *time.Time `json:"deleted_at"`
 
-	// FolderId The folder it is in, in the same project, or null for the top.
+	// FolderId The folder it is in, in the same subnotebook, or null for the top.
 	FolderId *string `json:"folder_id"`
 	Id       *string `json:"id,omitempty"`
 	Name     string  `json:"name"`
 
-	// ProjectId The project whose Files tab holds the file, or null for Library Files.
-	ProjectId *string    `json:"project_id"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	// SubnotebookId The subnotebook whose Files tab holds the file, or null for Notebook Files.
+	SubnotebookId *string    `json:"subnotebook_id"`
+	UpdatedAt     *time.Time `json:"updated_at,omitempty"`
 
 	// UploadedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
 	UploadedBy string `json:"uploaded_by"`
@@ -2679,8 +2679,8 @@ type FileLimits struct {
 	// File The largest one file may be, in bytes; 0 is no limit.
 	File int64 `json:"file"`
 
-	// Library What one library's Files may hold in all, in bytes; 0 is no limit.
-	Library int64 `json:"library"`
+	// Notebook What one notebook's Files may hold in all, in bytes; 0 is no limit.
+	Notebook int64 `json:"notebook"`
 }
 
 // FilePage defines model for FilePage.
@@ -2696,16 +2696,16 @@ type FilePatch struct {
 	// CheckedOutAt When the file was checked out, or null while it is not. It goes with checked_out_by; a write that gives checked_out_by alone fills it in.
 	CheckedOutAt *time.Time `json:"checked_out_at,omitempty"`
 
-	// CheckedOutBy Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in do the same.
+	// CheckedOutBy Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. POST /notebooks/{notebookId}/files/{fileId}/check-out and /check-in do the same.
 	CheckedOutBy *string    `json:"checked_out_by,omitempty"`
 	DeletedAt    *time.Time `json:"deleted_at,omitempty"`
 
-	// FolderId The folder it is in, in the same project, or null for the top.
+	// FolderId The folder it is in, in the same subnotebook, or null for the top.
 	FolderId *string `json:"folder_id,omitempty"`
 	Name     *string `json:"name,omitempty"`
 
-	// ProjectId The project whose Files tab holds the file, or null for Library Files.
-	ProjectId *string `json:"project_id,omitempty"`
+	// SubnotebookId The subnotebook whose Files tab holds the file, or null for Notebook Files.
+	SubnotebookId *string `json:"subnotebook_id,omitempty"`
 }
 
 // FileUpload defines model for FileUpload.
@@ -2714,12 +2714,12 @@ type FileUpload struct {
 	Version SyncRow `json:"version"`
 }
 
-// FileVersion One upload of a file's bytes. Fetch them from /libraries/{libraryId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.
+// FileVersion One upload of a file's bytes. Fetch them from /notebooks/{notebookId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.
 type FileVersion struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at"`
 
-	// FileId The ID of a file in this library. Set when the row is made; it never changes.
+	// FileId The ID of a file in this notebook. Set when the row is made; it never changes.
 	FileId string  `json:"file_id"`
 	Id     *string `json:"id,omitempty"`
 	Mime   *string `json:"mime,omitempty"`
@@ -2752,14 +2752,14 @@ type FilesUsage struct {
 	// FileLimit The largest one file may be; 0 is no limit.
 	FileLimit int64 `json:"file_limit"`
 
-	// LibraryLimit What they may hold in all; 0 is no limit.
-	LibraryLimit int64 `json:"library_limit"`
+	// NotebookLimit What they may hold in all; 0 is no limit.
+	NotebookLimit int64 `json:"notebook_limit"`
 
-	// Used Bytes the library's Files hold.
+	// Used Bytes the notebook's Files hold.
 	Used int64 `json:"used"`
 }
 
-// Folder A folder in Files: with project_id, in that project's files (its Files tab), for whoever is in the project; without, in Library Files, which guests do not see. A project's editors change them. Deleting a folder does not delete what it holds: delete that too.
+// Folder A folder in Files: with subnotebook_id, in that subnotebook's files (its Files tab), for whoever is in the subnotebook; without, in Notebook Files, which guests do not see. A subnotebook's editors change them. Deleting a folder does not delete what it holds: delete that too.
 type Folder struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at"`
@@ -2769,12 +2769,12 @@ type Folder struct {
 	MadeBy string `json:"made_by"`
 	Name   string `json:"name"`
 
-	// ParentId The folder it is in, in the same project, or null for the top of its project's files or of Library Files.
+	// ParentId The folder it is in, in the same subnotebook, or null for the top of its subnotebook's files or of Notebook Files.
 	ParentId *string `json:"parent_id"`
 
-	// ProjectId The project whose Files tab holds the folder, or null for Library Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first.
-	ProjectId *string    `json:"project_id"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	// SubnotebookId The subnotebook whose Files tab holds the folder, or null for Notebook Files. Moving a folder to another subnotebook moves what it holds too: set theirs as well, the folder first.
+	SubnotebookId *string    `json:"subnotebook_id"`
+	UpdatedAt     *time.Time `json:"updated_at,omitempty"`
 }
 
 // FolderCreate defines model for FolderCreate.
@@ -2788,11 +2788,11 @@ type FolderCreate struct {
 	MadeBy *string `json:"made_by,omitempty"`
 	Name   string  `json:"name"`
 
-	// ParentId The folder it is in, in the same project, or null for the top of its project's files or of Library Files.
+	// ParentId The folder it is in, in the same subnotebook, or null for the top of its subnotebook's files or of Notebook Files.
 	ParentId *string `json:"parent_id,omitempty"`
 
-	// ProjectId The project whose Files tab holds the folder, or null for Library Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first.
-	ProjectId *string `json:"project_id,omitempty"`
+	// SubnotebookId The subnotebook whose Files tab holds the folder, or null for Notebook Files. Moving a folder to another subnotebook moves what it holds too: set theirs as well, the folder first.
+	SubnotebookId *string `json:"subnotebook_id,omitempty"`
 }
 
 // FolderPage defines model for FolderPage.
@@ -2808,11 +2808,11 @@ type FolderPatch struct {
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	Name      *string    `json:"name,omitempty"`
 
-	// ParentId The folder it is in, in the same project, or null for the top of its project's files or of Library Files.
+	// ParentId The folder it is in, in the same subnotebook, or null for the top of its subnotebook's files or of Notebook Files.
 	ParentId *string `json:"parent_id,omitempty"`
 
-	// ProjectId The project whose Files tab holds the folder, or null for Library Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first.
-	ProjectId *string `json:"project_id,omitempty"`
+	// SubnotebookId The subnotebook whose Files tab holds the folder, or null for Notebook Files. Moving a folder to another subnotebook moves what it holds too: set theirs as well, the folder first.
+	SubnotebookId *string `json:"subnotebook_id,omitempty"`
 }
 
 // FormerMember defines model for FormerMember.
@@ -2823,15 +2823,15 @@ type FormerMember struct {
 	UserId  string `json:"userId"`
 }
 
-// GivenProjectRole A role someone can be given in a project.
-type GivenProjectRole string
+// GivenSubnotebookRole A role someone can be given in a subnotebook.
+type GivenSubnotebookRole string
 
 // HeldFile A file after its check-out changed, and the version it shows, its newest one not deleted.
 type HeldFile struct {
-	// File A file in Files, for whoever is in its project, or in Library Files for the library's members, in a folder or at the top of a project's files or Library Files. A project's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /libraries/{libraryId}/file-uploads and a new version with POST /libraries/{libraryId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /libraries/{libraryId}/files/{fileId}/check-out and /check-in.
+	// File A file in Files, for whoever is in its subnotebook, or in Notebook Files for the notebook's members, in a folder or at the top of a subnotebook's files or Notebook Files. A subnotebook's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /notebooks/{notebookId}/file-uploads and a new version with POST /notebooks/{notebookId}/files/{fileId}/versions; rename, move or delete it here. To move it to another subnotebook's files, set subnotebook_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /notebooks/{notebookId}/files/{fileId}/check-out and /check-in.
 	File File `json:"file"`
 
-	// Version One upload of a file's bytes. Fetch them from /libraries/{libraryId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.
+	// Version One upload of a file's bytes. Fetch them from /notebooks/{notebookId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.
 	Version *FileVersion `json:"version,omitempty"`
 }
 
@@ -2847,13 +2847,13 @@ type Invite struct {
 	Email     string    `json:"email"`
 	ExpiresAt time.Time `json:"expiresAt"`
 	Id        string    `json:"id"`
+	Role      Role      `json:"role"`
 
-	// ProjectId The project it is to, if it is to one.
-	ProjectId *string `json:"projectId,omitempty"`
+	// SubnotebookId The subnotebook it is to, if it is to one.
+	SubnotebookId *string `json:"subnotebookId,omitempty"`
 
-	// ProjectRole What someone may do in a project. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another library, and decides who is in it.
-	ProjectRole *ProjectRole `json:"projectRole,omitempty"`
-	Role        Role         `json:"role"`
+	// SubnotebookRole What someone may do in a subnotebook. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another notebook, and decides who is in it.
+	SubnotebookRole *SubnotebookRole `json:"subnotebookRole,omitempty"`
 }
 
 // InvitePreview defines model for InvitePreview.
@@ -2861,140 +2861,18 @@ type InvitePreview struct {
 	Email         string `json:"email"`
 	InvitedByName string `json:"invitedByName"`
 
-	// LibraryId So the page can say when whoever is signed in is in the library already.
-	LibraryId string `json:"libraryId"`
+	// NotebookId So the page can say when whoever is signed in is in the notebook already.
+	NotebookId string `json:"notebookId"`
 
-	// LibraryName Empty for an invitation to a project.
-	LibraryName string `json:"libraryName"`
+	// NotebookName Empty for an invitation to a subnotebook.
+	NotebookName string `json:"notebookName"`
+	Role         Role   `json:"role"`
 
-	// ProjectName The project it is to, if it is to one.
-	ProjectName *string `json:"projectName,omitempty"`
+	// SubnotebookName The subnotebook it is to, if it is to one.
+	SubnotebookName *string `json:"subnotebookName,omitempty"`
 
-	// ProjectRole What someone may do in a project. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another library, and decides who is in it.
-	ProjectRole *ProjectRole `json:"projectRole,omitempty"`
-	Role        Role         `json:"role"`
-}
-
-// Library defines model for Library.
-type Library struct {
-	Id string `json:"id"`
-
-	// IsPersonal Whether it is the caller's own personal library.
-	IsPersonal bool `json:"isPersonal"`
-
-	// Name What the library is called; to a guest, who shares with them there.
-	Name string `json:"name"`
-
-	// Notifications The caller's notifications from it, when set to other than Everything (see NotificationLibraries).
-	Notifications *LibraryNotifications `json:"notifications,omitempty"`
-	Role          Role                  `json:"role"`
-
-	// Slug The library's short name; to a guest, its ID.
-	Slug string `json:"slug"`
-}
-
-// LibraryNotifications The caller's notifications from it, when set to other than Everything (see NotificationLibraries).
-type LibraryNotifications string
-
-// LibraryPerson defines model for LibraryPerson.
-type LibraryPerson struct {
-	// Avatar The address of their picture.
-	Avatar *string `json:"avatar"`
-	Guest  bool    `json:"guest"`
-	Name   string  `json:"name"`
-
-	// Projects The projects a guest is given, as far as the asker may know. Empty for a member, who reaches them all.
-	Projects []string `json:"projects"`
-	UserId   string   `json:"userId"`
-}
-
-// LibraryTheme A theme the library offers everyone in it, guests too, as the app's Settings, Library themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a library offers 10 at most.
-type LibraryTheme struct {
-	// Body The theme document, as GET /me/themes gives a person's own: a built-in base and the tokens it changes. It is checked as strictly as a person's own theme is; its id and name are the app's to replace with the row's. At most 16,384 bytes as compact JSON.
-	Body      map[string]interface{} `json:"body"`
-	CreatedAt *time.Time             `json:"created_at,omitempty"`
-
-	// DeletedAt When it was unpublished.
-	DeletedAt *time.Time `json:"deleted_at"`
-	Id        *string    `json:"id,omitempty"`
-	Name      string     `json:"name"`
-
-	// PublishedAt When it was published, or updated, last.
-	PublishedAt *time.Time `json:"published_at"`
-
-	// PublishedBy Who published it, or updated it, last.
-	PublishedBy *string `json:"published_by"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey string `json:"sort_key"`
-
-	// SourceId The id of the publisher's own theme this is a copy of (GET /me/themes), for updating it from that theme again; null when it has none.
-	SourceId *string `json:"source_id"`
-
-	// SuggestedAt When it was suggested to everyone. The library suggests one theme at a time: the one suggested last. Null when it is not suggested.
-	SuggestedAt *time.Time `json:"suggested_at"`
-	UpdatedAt   *time.Time `json:"updated_at,omitempty"`
-}
-
-// LibraryThemeCreate defines model for LibraryThemeCreate.
-type LibraryThemeCreate struct {
-	// Body The theme document, as GET /me/themes gives a person's own: a built-in base and the tokens it changes. It is checked as strictly as a person's own theme is; its id and name are the app's to replace with the row's. At most 16,384 bytes as compact JSON.
-	Body map[string]interface{} `json:"body"`
-
-	// DeletedAt When it was unpublished.
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
-	Id   *string `json:"id,omitempty"`
-	Name string  `json:"name"`
-
-	// PublishedAt When it was published, or updated, last.
-	PublishedAt *time.Time `json:"published_at,omitempty"`
-
-	// PublishedBy Who published it, or updated it, last.
-	PublishedBy *string `json:"published_by,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-
-	// SourceId The id of the publisher's own theme this is a copy of (GET /me/themes), for updating it from that theme again; null when it has none.
-	SourceId *string `json:"source_id,omitempty"`
-
-	// SuggestedAt When it was suggested to everyone. The library suggests one theme at a time: the one suggested last. Null when it is not suggested.
-	SuggestedAt *time.Time `json:"suggested_at,omitempty"`
-}
-
-// LibraryThemePage defines model for LibraryThemePage.
-type LibraryThemePage struct {
-	Items []LibraryTheme `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// LibraryThemePatch defines model for LibraryThemePatch.
-type LibraryThemePatch struct {
-	// Body The theme document, as GET /me/themes gives a person's own: a built-in base and the tokens it changes. It is checked as strictly as a person's own theme is; its id and name are the app's to replace with the row's. At most 16,384 bytes as compact JSON.
-	Body *map[string]interface{} `json:"body,omitempty"`
-
-	// DeletedAt When it was unpublished.
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-	Name      *string    `json:"name,omitempty"`
-
-	// PublishedAt When it was published, or updated, last.
-	PublishedAt *time.Time `json:"published_at,omitempty"`
-
-	// PublishedBy Who published it, or updated it, last.
-	PublishedBy *string `json:"published_by,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-
-	// SourceId The id of the publisher's own theme this is a copy of (GET /me/themes), for updating it from that theme again; null when it has none.
-	SourceId *string `json:"source_id,omitempty"`
-
-	// SuggestedAt When it was suggested to everyone. The library suggests one theme at a time: the one suggested last. Null when it is not suggested.
-	SuggestedAt *time.Time `json:"suggested_at,omitempty"`
+	// SubnotebookRole What someone may do in a subnotebook. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another notebook, and decides who is in it.
+	SubnotebookRole *SubnotebookRole `json:"subnotebookRole,omitempty"`
 }
 
 // LinkedImage defines model for LinkedImage.
@@ -3026,6 +2904,727 @@ type NewApiToken struct {
 	Token  ApiToken `json:"token"`
 }
 
+// Note A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.
+//
+// body is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the note's history (GET .../notes/{noteId}/versions). A link whose address in the app has ?note=<id> refers to that note; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the note is ![name](/api/v1/notebooks/<notebookId>/attachments/<attachmentId>/file).
+type Note struct {
+	// Aliases Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
+	Aliases []string `json:"aliases"`
+
+	// Body The note as Markdown. The note itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
+	Body      string     `json:"body"`
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+
+	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	CreatedBy string     `json:"created_by"`
+	DeletedAt *time.Time `json:"deleted_at"`
+	Id        *string    `json:"id,omitempty"`
+
+	// LockedAt When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
+	LockedAt *time.Time `json:"locked_at"`
+
+	// LockedBy Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null).
+	LockedBy *string `json:"locked_by"`
+
+	// Name What the note is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either.
+	Name *string `json:"name,omitempty"`
+
+	// ParentId The note it is under, in the same place, or null at the top. Notes go 64 deep at most.
+	ParentId *string `json:"parent_id"`
+
+	// PictureId Its picture, one of the note's own files, or null.
+	PictureId *string `json:"picture_id"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey string `json:"sort_key"`
+
+	// SubnotebookId The subnotebook it is in, or null while it is unfiled. A note under another is always in the same place as that note: to move a note under another set parent_id, and to the top of a subnotebook set subnotebook_id with parent_id null. Everything under it and on it goes along. To take a note out of a subnotebook you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /notebooks/{notebookId}/note-moves.
+	SubnotebookId *string `json:"subnotebook_id"`
+
+	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the note.
+	TemplateId *string `json:"template_id"`
+
+	// Title The title it was given, or empty. name says what it is called without one.
+	Title string `json:"title"`
+
+	// UnfiledBy Whose Unfiled it is in, which is you, or null while it is in a subnotebook. Nobody else sees a note there, or can tell that it exists. The server works it out from subnotebook_id, so it can be left out.
+	UnfiledBy *string    `json:"unfiled_by"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// NoteAttachment A file on a note. Upload one with POST /notebooks/{notebookId}/notes/{noteId}/attachments, and fetch its bytes from /notebooks/{notebookId}/attachments/{attachmentId}/file.
+type NoteAttachment struct {
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+	Filename  string     `json:"filename"`
+	Id        *string    `json:"id,omitempty"`
+	Mime      *string    `json:"mime,omitempty"`
+
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId     string     `json:"note_id"`
+	Size       *int64     `json:"size,omitempty"`
+	StorageKey *string    `json:"storage_key,omitempty"`
+	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
+
+	// UploadedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	UploadedBy string `json:"uploaded_by"`
+}
+
+// NoteAttachmentPage defines model for NoteAttachmentPage.
+type NoteAttachmentPage struct {
+	Items []NoteAttachment `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// NoteAttachmentPatch defines model for NoteAttachmentPatch.
+type NoteAttachmentPatch struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	Filename  *string    `json:"filename,omitempty"`
+}
+
+// NoteComment A comment in a thread on a note. Only its author changes it; the subnotebook's owner may delete it.
+type NoteComment struct {
+	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	AuthorId string `json:"author_id"`
+
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?note=<note ID> refers to that note. The app writes note as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the note's own files, ![words](/api/v1/notebooks/<notebook ID>/attachments/<attachment ID>/file); any other stays as the words written.
+	Body      string     `json:"body"`
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+	EditedAt  *time.Time `json:"edited_at"`
+	Id        *string    `json:"id,omitempty"`
+
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId string `json:"note_id"`
+
+	// ThreadId The ID of a note thread in this notebook. Set when the row is made; it never changes.
+	ThreadId  string     `json:"thread_id"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// NoteCommentCreate defines model for NoteCommentCreate.
+type NoteCommentCreate struct {
+	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	AuthorId *string `json:"author_id,omitempty"`
+
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?note=<note ID> refers to that note. The app writes note as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the note's own files, ![words](/api/v1/notebooks/<notebook ID>/attachments/<attachment ID>/file); any other stays as the words written.
+	Body      string     `json:"body"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	EditedAt  *time.Time `json:"edited_at,omitempty"`
+
+	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
+	Id *string `json:"id,omitempty"`
+
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId string `json:"note_id"`
+
+	// ThreadId The ID of a note thread in this notebook. Set when the row is made; it never changes.
+	ThreadId string `json:"thread_id"`
+}
+
+// NoteCommentPage defines model for NoteCommentPage.
+type NoteCommentPage struct {
+	Items []NoteComment `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// NoteCommentPatch defines model for NoteCommentPatch.
+type NoteCommentPatch struct {
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?note=<note ID> refers to that note. The app writes note as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the note's own files, ![words](/api/v1/notebooks/<notebook ID>/attachments/<attachment ID>/file); any other stays as the words written.
+	Body      *string    `json:"body,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	EditedAt  *time.Time `json:"edited_at,omitempty"`
+}
+
+// NoteCreate defines model for NoteCreate.
+type NoteCreate struct {
+	// Aliases Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
+	Aliases *[]string `json:"aliases,omitempty"`
+
+	// Body The note as Markdown. The note itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
+	Body *string `json:"body,omitempty"`
+
+	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	CreatedBy *string    `json:"created_by,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
+	Id *string `json:"id,omitempty"`
+
+	// LockedAt When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
+	LockedAt *time.Time `json:"locked_at,omitempty"`
+
+	// LockedBy Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null).
+	LockedBy *string `json:"locked_by,omitempty"`
+
+	// ParentId The note it is under, in the same place, or null at the top. Notes go 64 deep at most.
+	ParentId *string `json:"parent_id,omitempty"`
+
+	// PictureId Its picture, one of the note's own files, or null.
+	PictureId *string `json:"picture_id,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+
+	// SubnotebookId The subnotebook it is in, or null while it is unfiled. A note under another is always in the same place as that note: to move a note under another set parent_id, and to the top of a subnotebook set subnotebook_id with parent_id null. Everything under it and on it goes along. To take a note out of a subnotebook you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /notebooks/{notebookId}/note-moves.
+	SubnotebookId *string `json:"subnotebook_id,omitempty"`
+
+	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the note.
+	TemplateId *string `json:"template_id,omitempty"`
+
+	// Title The title it was given, or empty. name says what it is called without one.
+	Title *string `json:"title,omitempty"`
+
+	// UnfiledBy Whose Unfiled it is in, which is you, or null while it is in a subnotebook. Nobody else sees a note there, or can tell that it exists. The server works it out from subnotebook_id, so it can be left out.
+	UnfiledBy *string `json:"unfiled_by,omitempty"`
+}
+
+// NoteDrawing A drawing in a note, which the note's body names with <!-- preston:drawing <id> --> and a picture of it. Its shapes are drawing_shape rows. A note holds 50 drawings at most.
+type NoteDrawing struct {
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+
+	// Grid Whether the editor shows its dot grid.
+	Grid bool    `json:"grid"`
+	Id   *string `json:"id,omitempty"`
+
+	// MadeBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	MadeBy string `json:"made_by"`
+	Name   string `json:"name"`
+
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId string `json:"note_id"`
+
+	// Snap Whether shapes snap to the grid and to each other as they move.
+	Snap      bool       `json:"snap"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// NoteDrawingCreate defines model for NoteDrawingCreate.
+type NoteDrawingCreate struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Grid Whether the editor shows its dot grid.
+	Grid *bool `json:"grid,omitempty"`
+
+	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
+	Id *string `json:"id,omitempty"`
+
+	// MadeBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	MadeBy *string `json:"made_by,omitempty"`
+	Name   *string `json:"name,omitempty"`
+
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId string `json:"note_id"`
+
+	// Snap Whether shapes snap to the grid and to each other as they move.
+	Snap *bool `json:"snap,omitempty"`
+}
+
+// NoteDrawingPage defines model for NoteDrawingPage.
+type NoteDrawingPage struct {
+	Items []NoteDrawing `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// NoteDrawingPatch defines model for NoteDrawingPatch.
+type NoteDrawingPatch struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Grid Whether the editor shows its dot grid.
+	Grid *bool   `json:"grid,omitempty"`
+	Name *string `json:"name,omitempty"`
+
+	// Snap Whether shapes snap to the grid and to each other as they move.
+	Snap *bool `json:"snap,omitempty"`
+}
+
+// NoteField A field on a note and what it says, a row each, so that two people filling in different ones both keep their words. One of a template's has its field_id, and an ID made from the note and that; one of the note's own has none, and any ID. It has its own name and kind, and stays as it is when the template changes. A note holds 200 at most.
+type NoteField struct {
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+
+	// FieldId The id of the template's field it is, or null for a field of the note's own. Set when the row is made; it never changes.
+	FieldId *string `json:"field_id"`
+	Id      *string `json:"id,omitempty"`
+
+	// Kind What it holds. Set when the row is made; it never changes.
+	Kind NoteFieldKind `json:"kind"`
+
+	// Name What it is called, as the template called it when the note got it.
+	Name string `json:"name"`
+
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId string `json:"note_id"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey   string     `json:"sort_key"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+
+	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a note you can see, whose title is never part of it; picture is the ID of one of the note's own files.
+	Value string `json:"value"`
+}
+
+// NoteFieldKind What it holds. Set when the row is made; it never changes.
+type NoteFieldKind string
+
+// NoteFieldCreate defines model for NoteFieldCreate.
+type NoteFieldCreate struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// FieldId The id of the template's field it is, or null for a field of the note's own. Set when the row is made; it never changes.
+	FieldId *string `json:"field_id,omitempty"`
+
+	// Id Made from note_id and field_id, for a template's field; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
+	Id *string `json:"id,omitempty"`
+
+	// Kind What it holds. Set when the row is made; it never changes.
+	Kind NoteFieldCreateKind `json:"kind"`
+
+	// Name What it is called, as the template called it when the note got it.
+	Name string `json:"name"`
+
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId string `json:"note_id"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+
+	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a note you can see, whose title is never part of it; picture is the ID of one of the note's own files.
+	Value *string `json:"value,omitempty"`
+}
+
+// NoteFieldCreateKind What it holds. Set when the row is made; it never changes.
+type NoteFieldCreateKind string
+
+// NoteFieldPage defines model for NoteFieldPage.
+type NoteFieldPage struct {
+	Items []NoteField `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// NoteFieldPatch defines model for NoteFieldPatch.
+type NoteFieldPatch struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Name What it is called, as the template called it when the note got it.
+	Name *string `json:"name,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+
+	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a note you can see, whose title is never part of it; picture is the ID of one of the note's own files.
+	Value *string `json:"value,omitempty"`
+}
+
+// NoteFile A file in Files that a note links to; the note shows the file's newest version, to those who see the file. The link goes along when the note moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row.
+type NoteFile struct {
+	// AddedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	AddedBy   string     `json:"added_by"`
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+
+	// FileId The ID of a file in this notebook. Set when the row is made; it never changes.
+	FileId string  `json:"file_id"`
+	Id     *string `json:"id,omitempty"`
+
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId    string     `json:"note_id"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// NoteFileCreate defines model for NoteFileCreate.
+type NoteFileCreate struct {
+	// AddedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	AddedBy   *string    `json:"added_by,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// FileId The ID of a file in this notebook. Set when the row is made; it never changes.
+	FileId string `json:"file_id"`
+
+	// Id Made from note_id and file_id; leave it out.
+	Id *string `json:"id,omitempty"`
+
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId string `json:"note_id"`
+}
+
+// NoteFilePage defines model for NoteFilePage.
+type NoteFilePage struct {
+	Items []NoteFile `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// NoteMove defines model for NoteMove.
+type NoteMove struct {
+	// NoteIds The notes to move, in the order they are to have there. They go after what is there already.
+	NoteIds []string `json:"note_ids"`
+
+	// ParentId The note to move them under, which decides the place: with it, subnotebook_id may be left out, and is refused if it names another. Null or left out, the top.
+	ParentId *string `json:"parent_id,omitempty"`
+
+	// SubnotebookId The subnotebook to move them into. Null or left out, your own Unfiled.
+	SubnotebookId *string `json:"subnotebook_id,omitempty"`
+}
+
+// NotePage defines model for NotePage.
+type NotePage struct {
+	Items []Note `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// NotePatch defines model for NotePatch.
+type NotePatch struct {
+	// Aliases Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
+	Aliases *[]string `json:"aliases,omitempty"`
+
+	// Body The note as Markdown. The note itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
+	Body      *string    `json:"body,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// LockedAt When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
+	LockedAt *time.Time `json:"locked_at,omitempty"`
+
+	// LockedBy Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null).
+	LockedBy *string `json:"locked_by,omitempty"`
+
+	// ParentId The note it is under, in the same place, or null at the top. Notes go 64 deep at most.
+	ParentId *string `json:"parent_id,omitempty"`
+
+	// PictureId Its picture, one of the note's own files, or null.
+	PictureId *string `json:"picture_id,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+
+	// SubnotebookId The subnotebook it is in, or null while it is unfiled. A note under another is always in the same place as that note: to move a note under another set parent_id, and to the top of a subnotebook set subnotebook_id with parent_id null. Everything under it and on it goes along. To take a note out of a subnotebook you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /notebooks/{notebookId}/note-moves.
+	SubnotebookId *string `json:"subnotebook_id,omitempty"`
+
+	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the note.
+	TemplateId *string `json:"template_id,omitempty"`
+
+	// Title The title it was given, or empty. name says what it is called without one.
+	Title *string `json:"title,omitempty"`
+
+	// UnfiledBy Whose Unfiled it is in, which is you, or null while it is in a subnotebook. Nobody else sees a note there, or can tell that it exists. The server works it out from subnotebook_id, so it can be left out.
+	UnfiledBy *string `json:"unfiled_by,omitempty"`
+}
+
+// NoteTemplate What a new note can start from, such as a meeting or a recipe: fields and text. A note keeps its own copy of both, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them.
+type NoteTemplate struct {
+	// Body The Markdown a note made from it starts with.
+	Body      string            `json:"body"`
+	Color     NoteTemplateColor `json:"color"`
+	CreatedAt *time.Time        `json:"created_at,omitempty"`
+	DeletedAt *time.Time        `json:"deleted_at"`
+
+	// Fields The fields a note made from it starts with, in order. At most 100,000 bytes as compact JSON.
+	Fields []struct {
+		// Choices What a choice offers, in order.
+		Choices *[]string `json:"choices,omitempty"`
+
+		// Id The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another.
+		Id string `json:"id"`
+
+		// Kind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.
+		Kind NoteTemplateFieldsKind `json:"kind"`
+		Name string                 `json:"name"`
+	} `json:"fields"`
+	Id   *string `json:"id,omitempty"`
+	Name string  `json:"name"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey   string     `json:"sort_key"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// NoteTemplateColor defines model for NoteTemplate.Color.
+type NoteTemplateColor string
+
+// NoteTemplateFieldsKind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.
+type NoteTemplateFieldsKind string
+
+// NoteTemplateCreate defines model for NoteTemplateCreate.
+type NoteTemplateCreate struct {
+	// Body The Markdown a note made from it starts with.
+	Body      *string                  `json:"body,omitempty"`
+	Color     *NoteTemplateCreateColor `json:"color,omitempty"`
+	DeletedAt *time.Time               `json:"deleted_at,omitempty"`
+
+	// Fields The fields a note made from it starts with, in order. At most 100,000 bytes as compact JSON.
+	Fields *[]struct {
+		// Choices What a choice offers, in order.
+		Choices *[]string `json:"choices,omitempty"`
+
+		// Id The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another.
+		Id string `json:"id"`
+
+		// Kind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.
+		Kind NoteTemplateCreateFieldsKind `json:"kind"`
+		Name string                       `json:"name"`
+	} `json:"fields,omitempty"`
+
+	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
+	Id   *string `json:"id,omitempty"`
+	Name string  `json:"name"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+}
+
+// NoteTemplateCreateColor defines model for NoteTemplateCreate.Color.
+type NoteTemplateCreateColor string
+
+// NoteTemplateCreateFieldsKind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.
+type NoteTemplateCreateFieldsKind string
+
+// NoteTemplatePage defines model for NoteTemplatePage.
+type NoteTemplatePage struct {
+	Items []NoteTemplate `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// NoteTemplatePatch defines model for NoteTemplatePatch.
+type NoteTemplatePatch struct {
+	// Body The Markdown a note made from it starts with.
+	Body      *string                 `json:"body,omitempty"`
+	Color     *NoteTemplatePatchColor `json:"color,omitempty"`
+	DeletedAt *time.Time              `json:"deleted_at,omitempty"`
+
+	// Fields The fields a note made from it starts with, in order. At most 100,000 bytes as compact JSON.
+	Fields *[]struct {
+		// Choices What a choice offers, in order.
+		Choices *[]string `json:"choices,omitempty"`
+
+		// Id The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another.
+		Id string `json:"id"`
+
+		// Kind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.
+		Kind NoteTemplatePatchFieldsKind `json:"kind"`
+		Name string                      `json:"name"`
+	} `json:"fields,omitempty"`
+	Name *string `json:"name,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+}
+
+// NoteTemplatePatchColor defines model for NoteTemplatePatch.Color.
+type NoteTemplatePatchColor string
+
+// NoteTemplatePatchFieldsKind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.
+type NoteTemplatePatchFieldsKind string
+
+// NoteThread Comments pinned to some words of a note, or to the whole note. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the subnotebook's owner can delete one that holds other people's comments.
+type NoteThread struct {
+	// Anchor Where the thread is pinned: positions in the note's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes.
+	Anchor    string     `json:"anchor"`
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+
+	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	CreatedBy string     `json:"created_by"`
+	DeletedAt *time.Time `json:"deleted_at"`
+	Id        *string    `json:"id,omitempty"`
+
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId string `json:"note_id"`
+
+	// Quote The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the note as a whole, pinned to no words. Set when the row is made; it never changes.
+	Quote      string     `json:"quote"`
+	ResolvedAt *time.Time `json:"resolved_at"`
+	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
+}
+
+// NoteThreadCreate defines model for NoteThreadCreate.
+type NoteThreadCreate struct {
+	// Anchor Where the thread is pinned: positions in the note's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes.
+	Anchor *string `json:"anchor,omitempty"`
+
+	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	CreatedBy *string    `json:"created_by,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
+	Id *string `json:"id,omitempty"`
+
+	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
+	NoteId string `json:"note_id"`
+
+	// Quote The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the note as a whole, pinned to no words. Set when the row is made; it never changes.
+	Quote      string     `json:"quote"`
+	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
+}
+
+// NoteThreadPage defines model for NoteThreadPage.
+type NoteThreadPage struct {
+	Items []NoteThread `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// NoteThreadPatch defines model for NoteThreadPatch.
+type NoteThreadPatch struct {
+	DeletedAt  *time.Time `json:"deleted_at,omitempty"`
+	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
+}
+
+// NoteVersion defines model for NoteVersion.
+type NoteVersion struct {
+	// ActorId Who left the text so; empty for the body it had before its history began.
+	ActorId   string `json:"actorId"`
+	ActorName string `json:"actorName"`
+
+	// At When the editing session ended
+	At time.Time `json:"at"`
+
+	// Body The body as Markdown; empty for a lock or unlock.
+	Body string `json:"body"`
+
+	// Event Set for a lock or unlock of the note, by who and when, rather than a version of its body.
+	Event *NoteVersionEvent `json:"event,omitempty"`
+	Id    string            `json:"id"`
+}
+
+// NoteVersionEvent Set for a lock or unlock of the note, by who and when, rather than a version of its body.
+type NoteVersionEvent string
+
+// Notebook defines model for Notebook.
+type Notebook struct {
+	Id string `json:"id"`
+
+	// IsPersonal Whether it is the caller's own personal notebook.
+	IsPersonal bool `json:"isPersonal"`
+
+	// Name What the notebook is called; to a guest, who shares with them there.
+	Name string `json:"name"`
+
+	// Notifications The caller's notifications from it, when set to other than Everything (see NotificationNotebooks).
+	Notifications *NotebookNotifications `json:"notifications,omitempty"`
+	Role          Role                   `json:"role"`
+
+	// Slug The notebook's short name; to a guest, its ID.
+	Slug string `json:"slug"`
+}
+
+// NotebookNotifications The caller's notifications from it, when set to other than Everything (see NotificationNotebooks).
+type NotebookNotifications string
+
+// NotebookPerson defines model for NotebookPerson.
+type NotebookPerson struct {
+	// Avatar The address of their picture.
+	Avatar *string `json:"avatar"`
+	Guest  bool    `json:"guest"`
+	Name   string  `json:"name"`
+
+	// Subnotebooks The subnotebooks a guest is given, as far as the asker may know. Empty for a member, who reaches them all.
+	Subnotebooks []string `json:"subnotebooks"`
+	UserId       string   `json:"userId"`
+}
+
+// NotebookTheme A theme the notebook offers everyone in it, guests too, as the app's Settings, Notebook themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a notebook offers 10 at most.
+type NotebookTheme struct {
+	// Body The theme document, as GET /me/themes gives a person's own: a built-in base and the tokens it changes. It is checked as strictly as a person's own theme is; its id and name are the app's to replace with the row's. At most 16,384 bytes as compact JSON.
+	Body      map[string]interface{} `json:"body"`
+	CreatedAt *time.Time             `json:"created_at,omitempty"`
+
+	// DeletedAt When it was unpublished.
+	DeletedAt *time.Time `json:"deleted_at"`
+	Id        *string    `json:"id,omitempty"`
+	Name      string     `json:"name"`
+
+	// PublishedAt When it was published, or updated, last.
+	PublishedAt *time.Time `json:"published_at"`
+
+	// PublishedBy Who published it, or updated it, last.
+	PublishedBy *string `json:"published_by"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey string `json:"sort_key"`
+
+	// SourceId The id of the publisher's own theme this is a copy of (GET /me/themes), for updating it from that theme again; null when it has none.
+	SourceId *string `json:"source_id"`
+
+	// SuggestedAt When it was suggested to everyone. The notebook suggests one theme at a time: the one suggested last. Null when it is not suggested.
+	SuggestedAt *time.Time `json:"suggested_at"`
+	UpdatedAt   *time.Time `json:"updated_at,omitempty"`
+}
+
+// NotebookThemeCreate defines model for NotebookThemeCreate.
+type NotebookThemeCreate struct {
+	// Body The theme document, as GET /me/themes gives a person's own: a built-in base and the tokens it changes. It is checked as strictly as a person's own theme is; its id and name are the app's to replace with the row's. At most 16,384 bytes as compact JSON.
+	Body map[string]interface{} `json:"body"`
+
+	// DeletedAt When it was unpublished.
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
+	Id   *string `json:"id,omitempty"`
+	Name string  `json:"name"`
+
+	// PublishedAt When it was published, or updated, last.
+	PublishedAt *time.Time `json:"published_at,omitempty"`
+
+	// PublishedBy Who published it, or updated it, last.
+	PublishedBy *string `json:"published_by,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+
+	// SourceId The id of the publisher's own theme this is a copy of (GET /me/themes), for updating it from that theme again; null when it has none.
+	SourceId *string `json:"source_id,omitempty"`
+
+	// SuggestedAt When it was suggested to everyone. The notebook suggests one theme at a time: the one suggested last. Null when it is not suggested.
+	SuggestedAt *time.Time `json:"suggested_at,omitempty"`
+}
+
+// NotebookThemePage defines model for NotebookThemePage.
+type NotebookThemePage struct {
+	Items []NotebookTheme `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// NotebookThemePatch defines model for NotebookThemePatch.
+type NotebookThemePatch struct {
+	// Body The theme document, as GET /me/themes gives a person's own: a built-in base and the tokens it changes. It is checked as strictly as a person's own theme is; its id and name are the app's to replace with the row's. At most 16,384 bytes as compact JSON.
+	Body *map[string]interface{} `json:"body,omitempty"`
+
+	// DeletedAt When it was unpublished.
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	Name      *string    `json:"name,omitempty"`
+
+	// PublishedAt When it was published, or updated, last.
+	PublishedAt *time.Time `json:"published_at,omitempty"`
+
+	// PublishedBy Who published it, or updated it, last.
+	PublishedBy *string `json:"published_by,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+
+	// SourceId The id of the publisher's own theme this is a copy of (GET /me/themes), for updating it from that theme again; null when it has none.
+	SourceId *string `json:"source_id,omitempty"`
+
+	// SuggestedAt When it was suggested to everyone. The notebook suggests one theme at a time: the one suggested last. Null when it is not suggested.
+	SuggestedAt *time.Time `json:"suggested_at,omitempty"`
+}
+
 // Notification defines model for Notification.
 type Notification struct {
 	// ActorAvatar The actor's picture's path, /api/v1/avatars/<key>, or null to show initials.
@@ -3036,11 +3635,11 @@ type Notification struct {
 	CreatedAt   time.Time        `json:"createdAt"`
 	Id          string           `json:"id"`
 	Kind        NotificationKind `json:"kind"`
-	LibraryId   string           `json:"libraryId"`
+	NotebookId  string           `json:"notebookId"`
 	ReadAt      *time.Time       `json:"readAt,omitempty"`
 	Title       string           `json:"title"`
 
-	// Url Where it leads in the app: a page's address with "&thread=<id>" for a comment on it, or a file's place in Files with "file=<id>" for a check-out.
+	// Url Where it leads in the app: a note's address with "&thread=<id>" for a comment on it, or a file's place in Files with "file=<id>" for a check-out.
 	Url string `json:"url"`
 }
 
@@ -3053,8 +3652,8 @@ type NotificationChannels struct {
 // NotificationKind defines model for NotificationKind.
 type NotificationKind string
 
-// NotificationLibraries The caller's choice for each library that is not Everything, by library ID. app: notifications stay in the app's list, never by email. off: nothing from the library. Always in answers; a body without it leaves them as they were, and one with it keeps only the libraries the caller is in. Security emails never change.
-type NotificationLibraries map[string]string
+// NotificationNotebooks The caller's choice for each notebook that is not Everything, by notebook ID. app: notifications stay in the app's list, never by email. off: nothing from the notebook. Always in answers; a body without it leaves them as they were, and one with it keeps only the notebooks the caller is in. Security emails never change.
+type NotificationNotebooks map[string]string
 
 // NotificationPage defines model for NotificationPage.
 type NotificationPage struct {
@@ -3070,11 +3669,11 @@ type NotificationPreferences struct {
 	Kinds struct {
 		InviteAccepted NotificationChannels `json:"invite_accepted"`
 		Mention        NotificationChannels `json:"mention"`
-		PageComment    NotificationChannels `json:"page_comment"`
+		NoteComment    NotificationChannels `json:"note_comment"`
 	} `json:"kinds"`
 
-	// Libraries The caller's choice for each library that is not Everything, by library ID. app: notifications stay in the app's list, never by email. off: nothing from the library. Always in answers; a body without it leaves them as they were, and one with it keeps only the libraries the caller is in. Security emails never change.
-	Libraries *NotificationLibraries `json:"libraries,omitempty"`
+	// Notebooks The caller's choice for each notebook that is not Everything, by notebook ID. app: notifications stay in the app's list, never by email. off: nothing from the notebook. Always in answers; a body without it leaves them as they were, and one with it keeps only the notebooks the caller is in. Security emails never change.
+	Notebooks *NotificationNotebooks `json:"notebooks,omitempty"`
 }
 
 // NotificationSettings defines model for NotificationSettings.
@@ -3084,11 +3683,11 @@ type NotificationSettings struct {
 	Kinds struct {
 		InviteAccepted NotificationChannels `json:"invite_accepted"`
 		Mention        NotificationChannels `json:"mention"`
-		PageComment    NotificationChannels `json:"page_comment"`
+		NoteComment    NotificationChannels `json:"note_comment"`
 	} `json:"kinds"`
 
-	// Libraries The caller's choice for each library that is not Everything, by library ID. app: notifications stay in the app's list, never by email. off: nothing from the library. Always in answers; a body without it leaves them as they were, and one with it keeps only the libraries the caller is in. Security emails never change.
-	Libraries *NotificationLibraries `json:"libraries,omitempty"`
+	// Notebooks The caller's choice for each notebook that is not Everything, by notebook ID. app: notifications stay in the app's list, never by email. off: nothing from the notebook. Always in answers; a body without it leaves them as they were, and one with it keeps only the notebooks the caller is in. Security emails never change.
+	Notebooks *NotificationNotebooks `json:"notebooks,omitempty"`
 
 	// Timezone The time zone their emails give times in.
 	Timezone string `json:"timezone"`
@@ -3175,605 +3774,6 @@ type OrgSignInSettings struct {
 // OrgSignInSettingsProvider defines model for OrgSignInSettings.Provider.
 type OrgSignInSettingsProvider string
 
-// Page A page: in a project, for whoever is in that project, or in your own Unfiled (project_id null), which nobody else sees. A page with a parent_id is under that page, in the same place; without one it is at the top. Moving a page takes everything under it and on it along, its history too, and changes who sees all of it. A page someone else has in their Unfiled is answered as one that does not exist. Deleting a page does not delete its subpages: delete them too.
-//
-// body is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). A link whose address in the app has ?page=<id> refers to that page; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the page is ![name](/api/v1/libraries/<libraryId>/attachments/<attachmentId>/file).
-type Page struct {
-	// Aliases Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
-	Aliases []string `json:"aliases"`
-
-	// Body The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
-	Body      string     `json:"body"`
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-
-	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	CreatedBy string     `json:"created_by"`
-	DeletedAt *time.Time `json:"deleted_at"`
-	Id        *string    `json:"id,omitempty"`
-
-	// LockedAt When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
-	LockedAt *time.Time `json:"locked_at"`
-
-	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).
-	LockedBy *string `json:"locked_by"`
-
-	// Name What the page is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either.
-	Name *string `json:"name,omitempty"`
-
-	// ParentId The page it is under, in the same place, or null at the top. Pages go 64 deep at most.
-	ParentId *string `json:"parent_id"`
-
-	// PictureId Its picture, one of the page's own files, or null.
-	PictureId *string `json:"picture_id"`
-
-	// ProjectId The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves.
-	ProjectId *string `json:"project_id"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey string `json:"sort_key"`
-
-	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the page.
-	TemplateId *string `json:"template_id"`
-
-	// Title The title it was given, or empty. name says what it is called without one.
-	Title string `json:"title"`
-
-	// UnfiledBy Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out.
-	UnfiledBy *string    `json:"unfiled_by"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-}
-
-// PageAttachment A file on a page. Upload one with POST /libraries/{libraryId}/pages/{pageId}/attachments, and fetch its bytes from /libraries/{libraryId}/attachments/{attachmentId}/file.
-type PageAttachment struct {
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at"`
-	Filename  string     `json:"filename"`
-	Id        *string    `json:"id,omitempty"`
-	Mime      *string    `json:"mime,omitempty"`
-
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId     string     `json:"page_id"`
-	Size       *int64     `json:"size,omitempty"`
-	StorageKey *string    `json:"storage_key,omitempty"`
-	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
-
-	// UploadedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	UploadedBy string `json:"uploaded_by"`
-}
-
-// PageAttachmentPage defines model for PageAttachmentPage.
-type PageAttachmentPage struct {
-	Items []PageAttachment `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// PageAttachmentPatch defines model for PageAttachmentPatch.
-type PageAttachmentPatch struct {
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-	Filename  *string    `json:"filename,omitempty"`
-}
-
-// PageComment A comment in a thread on a page. Only its author changes it; the project's owner may delete it.
-type PageComment struct {
-	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	AuthorId string `json:"author_id"`
-
-	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written.
-	Body      string     `json:"body"`
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at"`
-	EditedAt  *time.Time `json:"edited_at"`
-	Id        *string    `json:"id,omitempty"`
-
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId string `json:"page_id"`
-
-	// ThreadId The ID of a page thread in this library. Set when the row is made; it never changes.
-	ThreadId  string     `json:"thread_id"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-}
-
-// PageCommentCreate defines model for PageCommentCreate.
-type PageCommentCreate struct {
-	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	AuthorId *string `json:"author_id,omitempty"`
-
-	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written.
-	Body      string     `json:"body"`
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-	EditedAt  *time.Time `json:"edited_at,omitempty"`
-
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
-	Id *string `json:"id,omitempty"`
-
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId string `json:"page_id"`
-
-	// ThreadId The ID of a page thread in this library. Set when the row is made; it never changes.
-	ThreadId string `json:"thread_id"`
-}
-
-// PageCommentPage defines model for PageCommentPage.
-type PageCommentPage struct {
-	Items []PageComment `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// PageCommentPatch defines model for PageCommentPatch.
-type PageCommentPatch struct {
-	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?page=<page ID> refers to that page. The app writes page as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the page's own files, ![words](/api/v1/libraries/<library ID>/attachments/<attachment ID>/file); any other stays as the words written.
-	Body      *string    `json:"body,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-	EditedAt  *time.Time `json:"edited_at,omitempty"`
-}
-
-// PageCreate defines model for PageCreate.
-type PageCreate struct {
-	// Aliases Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
-	Aliases *[]string `json:"aliases,omitempty"`
-
-	// Body The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
-	Body *string `json:"body,omitempty"`
-
-	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	CreatedBy *string    `json:"created_by,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
-	Id *string `json:"id,omitempty"`
-
-	// LockedAt When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
-	LockedAt *time.Time `json:"locked_at,omitempty"`
-
-	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).
-	LockedBy *string `json:"locked_by,omitempty"`
-
-	// ParentId The page it is under, in the same place, or null at the top. Pages go 64 deep at most.
-	ParentId *string `json:"parent_id,omitempty"`
-
-	// PictureId Its picture, one of the page's own files, or null.
-	PictureId *string `json:"picture_id,omitempty"`
-
-	// ProjectId The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves.
-	ProjectId *string `json:"project_id,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-
-	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the page.
-	TemplateId *string `json:"template_id,omitempty"`
-
-	// Title The title it was given, or empty. name says what it is called without one.
-	Title *string `json:"title,omitempty"`
-
-	// UnfiledBy Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out.
-	UnfiledBy *string `json:"unfiled_by,omitempty"`
-}
-
-// PageDrawing A drawing in a page, which the page's body names with <!-- preston:drawing <id> --> and a picture of it. Its shapes are drawing_shape rows. A page holds 50 drawings at most.
-type PageDrawing struct {
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at"`
-
-	// Grid Whether the editor shows its dot grid.
-	Grid bool    `json:"grid"`
-	Id   *string `json:"id,omitempty"`
-
-	// MadeBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	MadeBy string `json:"made_by"`
-	Name   string `json:"name"`
-
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId string `json:"page_id"`
-
-	// Snap Whether shapes snap to the grid and to each other as they move.
-	Snap      bool       `json:"snap"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-}
-
-// PageDrawingCreate defines model for PageDrawingCreate.
-type PageDrawingCreate struct {
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// Grid Whether the editor shows its dot grid.
-	Grid *bool `json:"grid,omitempty"`
-
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
-	Id *string `json:"id,omitempty"`
-
-	// MadeBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	MadeBy *string `json:"made_by,omitempty"`
-	Name   *string `json:"name,omitempty"`
-
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId string `json:"page_id"`
-
-	// Snap Whether shapes snap to the grid and to each other as they move.
-	Snap *bool `json:"snap,omitempty"`
-}
-
-// PageDrawingPage defines model for PageDrawingPage.
-type PageDrawingPage struct {
-	Items []PageDrawing `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// PageDrawingPatch defines model for PageDrawingPatch.
-type PageDrawingPatch struct {
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// Grid Whether the editor shows its dot grid.
-	Grid *bool   `json:"grid,omitempty"`
-	Name *string `json:"name,omitempty"`
-
-	// Snap Whether shapes snap to the grid and to each other as they move.
-	Snap *bool `json:"snap,omitempty"`
-}
-
-// PageField A field on a page and what it says, a row each, so that two people filling in different ones both keep their words. One of a template's has its field_id, and an ID made from the page and that; one of the page's own has none, and any ID. It has its own name and kind, and stays as it is when the template changes. A page holds 200 at most.
-type PageField struct {
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at"`
-
-	// FieldId The id of the template's field it is, or null for a field of the page's own. Set when the row is made; it never changes.
-	FieldId *string `json:"field_id"`
-	Id      *string `json:"id,omitempty"`
-
-	// Kind What it holds. Set when the row is made; it never changes.
-	Kind PageFieldKind `json:"kind"`
-
-	// Name What it is called, as the template called it when the page got it.
-	Name string `json:"name"`
-
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId string `json:"page_id"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey   string     `json:"sort_key"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-
-	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
-	Value string `json:"value"`
-}
-
-// PageFieldKind What it holds. Set when the row is made; it never changes.
-type PageFieldKind string
-
-// PageFieldCreate defines model for PageFieldCreate.
-type PageFieldCreate struct {
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// FieldId The id of the template's field it is, or null for a field of the page's own. Set when the row is made; it never changes.
-	FieldId *string `json:"field_id,omitempty"`
-
-	// Id Made from page_id and field_id, for a template's field; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
-	Id *string `json:"id,omitempty"`
-
-	// Kind What it holds. Set when the row is made; it never changes.
-	Kind PageFieldCreateKind `json:"kind"`
-
-	// Name What it is called, as the template called it when the page got it.
-	Name string `json:"name"`
-
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId string `json:"page_id"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-
-	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
-	Value *string `json:"value,omitempty"`
-}
-
-// PageFieldCreateKind What it holds. Set when the row is made; it never changes.
-type PageFieldCreateKind string
-
-// PageFieldPage defines model for PageFieldPage.
-type PageFieldPage struct {
-	Items []PageField `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// PageFieldPatch defines model for PageFieldPatch.
-type PageFieldPatch struct {
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// Name What it is called, as the template called it when the page got it.
-	Name *string `json:"name,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-
-	// Value What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a page you can see, whose title is never part of it; picture is the ID of one of the page's own files.
-	Value *string `json:"value,omitempty"`
-}
-
-// PageFile A file in Files that a page links to; the page shows the file's newest version, to those who see the file. The link goes along when the page moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row.
-type PageFile struct {
-	// AddedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	AddedBy   string     `json:"added_by"`
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at"`
-
-	// FileId The ID of a file in this library. Set when the row is made; it never changes.
-	FileId string  `json:"file_id"`
-	Id     *string `json:"id,omitempty"`
-
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId    string     `json:"page_id"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-}
-
-// PageFileCreate defines model for PageFileCreate.
-type PageFileCreate struct {
-	// AddedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	AddedBy   *string    `json:"added_by,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// FileId The ID of a file in this library. Set when the row is made; it never changes.
-	FileId string `json:"file_id"`
-
-	// Id Made from page_id and file_id; leave it out.
-	Id *string `json:"id,omitempty"`
-
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId string `json:"page_id"`
-}
-
-// PageFilePage defines model for PageFilePage.
-type PageFilePage struct {
-	Items []PageFile `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// PageMove defines model for PageMove.
-type PageMove struct {
-	// PageIds The pages to move, in the order they are to have there. They go after what is there already.
-	PageIds []string `json:"page_ids"`
-
-	// ParentId The page to move them under, which decides the place: with it, project_id may be left out, and is refused if it names another. Null or left out, the top.
-	ParentId *string `json:"parent_id,omitempty"`
-
-	// ProjectId The project to move them into. Null or left out, your own Unfiled.
-	ProjectId *string `json:"project_id,omitempty"`
-}
-
-// PagePage defines model for PagePage.
-type PagePage struct {
-	Items []Page `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// PagePatch defines model for PagePatch.
-type PagePatch struct {
-	// Aliases Other names for what the page is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
-	Aliases *[]string `json:"aliases,omitempty"`
-
-	// Body The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
-	Body      *string    `json:"body,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// LockedAt When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
-	LockedAt *time.Time `json:"locked_at,omitempty"`
-
-	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).
-	LockedBy *string `json:"locked_by,omitempty"`
-
-	// ParentId The page it is under, in the same place, or null at the top. Pages go 64 deep at most.
-	ParentId *string `json:"parent_id,omitempty"`
-
-	// PictureId Its picture, one of the page's own files, or null.
-	PictureId *string `json:"picture_id,omitempty"`
-
-	// ProjectId The project it is in, or null while it is unfiled. A page under another is always in the same place as that page: to move a page under another set parent_id, and to the top of a project set project_id with parent_id null. Everything under it and on it goes along. To take a page out of a project you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /libraries/{libraryId}/page-moves.
-	ProjectId *string `json:"project_id,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-
-	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the page.
-	TemplateId *string `json:"template_id,omitempty"`
-
-	// Title The title it was given, or empty. name says what it is called without one.
-	Title *string `json:"title,omitempty"`
-
-	// UnfiledBy Whose Unfiled it is in, which is you, or null while it is in a project. Nobody else sees a page there, or can tell that it exists. The server works it out from project_id, so it can be left out.
-	UnfiledBy *string `json:"unfiled_by,omitempty"`
-}
-
-// PageTemplate What a new page can start from, such as a meeting or a recipe: fields and text. A page keeps its own copy of both, so changing or deleting a template changes no page. Every library starts with five; a library holds 200 at most. For members; guests don't see them.
-type PageTemplate struct {
-	// Body The Markdown a page made from it starts with.
-	Body      string            `json:"body"`
-	Color     PageTemplateColor `json:"color"`
-	CreatedAt *time.Time        `json:"created_at,omitempty"`
-	DeletedAt *time.Time        `json:"deleted_at"`
-
-	// Fields The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON.
-	Fields []struct {
-		// Choices What a choice offers, in order.
-		Choices *[]string `json:"choices,omitempty"`
-
-		// Id The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another.
-		Id string `json:"id"`
-
-		// Kind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
-		Kind PageTemplateFieldsKind `json:"kind"`
-		Name string                 `json:"name"`
-	} `json:"fields"`
-	Id   *string `json:"id,omitempty"`
-	Name string  `json:"name"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey   string     `json:"sort_key"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-}
-
-// PageTemplateColor defines model for PageTemplate.Color.
-type PageTemplateColor string
-
-// PageTemplateFieldsKind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
-type PageTemplateFieldsKind string
-
-// PageTemplateCreate defines model for PageTemplateCreate.
-type PageTemplateCreate struct {
-	// Body The Markdown a page made from it starts with.
-	Body      *string                  `json:"body,omitempty"`
-	Color     *PageTemplateCreateColor `json:"color,omitempty"`
-	DeletedAt *time.Time               `json:"deleted_at,omitempty"`
-
-	// Fields The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON.
-	Fields *[]struct {
-		// Choices What a choice offers, in order.
-		Choices *[]string `json:"choices,omitempty"`
-
-		// Id The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another.
-		Id string `json:"id"`
-
-		// Kind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
-		Kind PageTemplateCreateFieldsKind `json:"kind"`
-		Name string                       `json:"name"`
-	} `json:"fields,omitempty"`
-
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
-	Id   *string `json:"id,omitempty"`
-	Name string  `json:"name"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-}
-
-// PageTemplateCreateColor defines model for PageTemplateCreate.Color.
-type PageTemplateCreateColor string
-
-// PageTemplateCreateFieldsKind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
-type PageTemplateCreateFieldsKind string
-
-// PageTemplatePage defines model for PageTemplatePage.
-type PageTemplatePage struct {
-	Items []PageTemplate `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// PageTemplatePatch defines model for PageTemplatePatch.
-type PageTemplatePatch struct {
-	// Body The Markdown a page made from it starts with.
-	Body      *string                 `json:"body,omitempty"`
-	Color     *PageTemplatePatchColor `json:"color,omitempty"`
-	DeletedAt *time.Time              `json:"deleted_at,omitempty"`
-
-	// Fields The fields a page made from it starts with, in order. At most 100,000 bytes as compact JSON.
-	Fields *[]struct {
-		// Choices What a choice offers, in order.
-		Choices *[]string `json:"choices,omitempty"`
-
-		// Id The field's own ID, which the pages' values name in field_id: drawn when it is added, and never used for another.
-		Id string `json:"id"`
-
-		// Kind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
-		Kind PageTemplatePatchFieldsKind `json:"kind"`
-		Name string                      `json:"name"`
-	} `json:"fields,omitempty"`
-	Name *string `json:"name,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-}
-
-// PageTemplatePatchColor defines model for PageTemplatePatch.Color.
-type PageTemplatePatchColor string
-
-// PageTemplatePatchFieldsKind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a page, or one of the page's own pictures. It never changes for an id.
-type PageTemplatePatchFieldsKind string
-
-// PageThread Comments pinned to some words of a page, or to the whole page. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the project's owner can delete one that holds other people's comments.
-type PageThread struct {
-	// Anchor Where the thread is pinned: positions in the page's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes.
-	Anchor    string     `json:"anchor"`
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-
-	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	CreatedBy string     `json:"created_by"`
-	DeletedAt *time.Time `json:"deleted_at"`
-	Id        *string    `json:"id,omitempty"`
-
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId string `json:"page_id"`
-
-	// Quote The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the page as a whole, pinned to no words. Set when the row is made; it never changes.
-	Quote      string     `json:"quote"`
-	ResolvedAt *time.Time `json:"resolved_at"`
-	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
-}
-
-// PageThreadCreate defines model for PageThreadCreate.
-type PageThreadCreate struct {
-	// Anchor Where the thread is pinned: positions in the page's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes.
-	Anchor *string `json:"anchor,omitempty"`
-
-	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	CreatedBy *string    `json:"created_by,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
-
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
-	Id *string `json:"id,omitempty"`
-
-	// PageId The ID of a page in this library. Set when the row is made; it never changes.
-	PageId string `json:"page_id"`
-
-	// Quote The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the page as a whole, pinned to no words. Set when the row is made; it never changes.
-	Quote      string     `json:"quote"`
-	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
-}
-
-// PageThreadPage defines model for PageThreadPage.
-type PageThreadPage struct {
-	Items []PageThread `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// PageThreadPatch defines model for PageThreadPatch.
-type PageThreadPatch struct {
-	DeletedAt  *time.Time `json:"deleted_at,omitempty"`
-	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
-}
-
-// PageVersion defines model for PageVersion.
-type PageVersion struct {
-	// ActorId Who left the text so; empty for the body it had before its history began.
-	ActorId   string `json:"actorId"`
-	ActorName string `json:"actorName"`
-
-	// At When the editing session ended
-	At time.Time `json:"at"`
-
-	// Body The body as Markdown; empty for a lock or unlock.
-	Body string `json:"body"`
-
-	// Event Set for a lock or unlock of the page, by who and when, rather than a version of its body.
-	Event *PageVersionEvent `json:"event,omitempty"`
-	Id    string            `json:"id"`
-}
-
-// PageVersionEvent Set for a lock or unlock of the page, by who and when, rather than a version of its body.
-type PageVersionEvent string
-
 // Passkey defines model for Passkey.
 type Passkey struct {
 	CreatedAt  time.Time  `json:"createdAt"`
@@ -3790,7 +3790,7 @@ type Preferences struct {
 	// Clock 12- or 24-hour times; auto follows the device.
 	Clock PreferencesClock `json:"clock"`
 
-	// CustomTheme One of your own themes (GET /me/themes), or a theme one of your libraries offers (its library_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
+	// CustomTheme One of your own themes (GET /me/themes), or a theme one of your notebooks offers (its notebook_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
 	CustomTheme *openapi_types.UUID `json:"customTheme"`
 
 	// DateFormat "Nov 3", "3 Nov" or "2026-11-03"; auto follows the device.
@@ -3799,8 +3799,11 @@ type Preferences struct {
 	FontSize   PreferencesFontSize   `json:"fontSize"`
 
 	// HideRead Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again.
-	HideRead bool              `json:"hideRead"`
-	Scheme   PreferencesScheme `json:"scheme"`
+	HideRead bool `json:"hideRead"`
+
+	// NoteToolbar Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone).
+	NoteToolbar bool              `json:"noteToolbar"`
+	Scheme      PreferencesScheme `json:"scheme"`
 
 	// Shortcuts The keys the person changed, by command id ("quick-note": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i".
 	Shortcuts map[string][]string `json:"shortcuts"`
@@ -3809,14 +3812,11 @@ type Preferences struct {
 	SingleKeyShortcuts bool             `json:"singleKeyShortcuts"`
 	Theme              PreferencesTheme `json:"theme"`
 
-	// ThemeAnswers The library themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100.
+	// ThemeAnswers The notebook themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100.
 	ThemeAnswers []openapi_types.UUID `json:"themeAnswers"`
 
 	// WeekStart The first day of the week; auto follows the device's region.
 	WeekStart PreferencesWeekStart `json:"weekStart"`
-
-	// WikiToolbar Whether pages show the formatting toolbar in the page's bar (and above the keyboard on a phone).
-	WikiToolbar bool `json:"wikiToolbar"`
 }
 
 // PreferencesClock 12- or 24-hour times; auto follows the device.
@@ -3848,7 +3848,7 @@ type PreferencesPatch struct {
 	// Clock 12- or 24-hour times; auto follows the device.
 	Clock *PreferencesPatchClock `json:"clock,omitempty"`
 
-	// CustomTheme One of your own themes (GET /me/themes), or a theme one of your libraries offers (its library_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
+	// CustomTheme One of your own themes (GET /me/themes), or a theme one of your notebooks offers (its notebook_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
 	CustomTheme *openapi_types.UUID `json:"customTheme,omitempty"`
 
 	// DateFormat "Nov 3", "3 Nov" or "2026-11-03"; auto follows the device.
@@ -3857,8 +3857,11 @@ type PreferencesPatch struct {
 	FontSize   *PreferencesPatchFontSize   `json:"fontSize,omitempty"`
 
 	// HideRead Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again.
-	HideRead *bool                   `json:"hideRead,omitempty"`
-	Scheme   *PreferencesPatchScheme `json:"scheme,omitempty"`
+	HideRead *bool `json:"hideRead,omitempty"`
+
+	// NoteToolbar Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone).
+	NoteToolbar *bool                   `json:"noteToolbar,omitempty"`
+	Scheme      *PreferencesPatchScheme `json:"scheme,omitempty"`
 
 	// Shortcuts The keys the person changed, by command id ("quick-note": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i".
 	Shortcuts *map[string][]string `json:"shortcuts,omitempty"`
@@ -3867,14 +3870,11 @@ type PreferencesPatch struct {
 	SingleKeyShortcuts *bool                  `json:"singleKeyShortcuts,omitempty"`
 	Theme              *PreferencesPatchTheme `json:"theme,omitempty"`
 
-	// ThemeAnswers The library themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100.
+	// ThemeAnswers The notebook themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100.
 	ThemeAnswers *[]openapi_types.UUID `json:"themeAnswers,omitempty"`
 
 	// WeekStart The first day of the week; auto follows the device's region.
 	WeekStart *PreferencesPatchWeekStart `json:"weekStart,omitempty"`
-
-	// WikiToolbar Whether pages show the formatting toolbar in the page's bar (and above the keyboard on a phone).
-	WikiToolbar *bool `json:"wikiToolbar,omitempty"`
 }
 
 // PreferencesPatchClock 12- or 24-hour times; auto follows the device.
@@ -3898,124 +3898,19 @@ type PreferencesPatchTheme string
 // PreferencesPatchWeekStart The first day of the week; auto follows the device's region.
 type PreferencesPatchWeekStart string
 
-// PrivateProjectLoser defines model for PrivateProjectLoser.
-type PrivateProjectLoser struct {
+// PrivateSubnotebookLoser defines model for PrivateSubnotebookLoser.
+type PrivateSubnotebookLoser struct {
 	UserId string `json:"userId"`
 
-	// Worked Whether they wrote or did anything in the project, to start them off as kept.
+	// Worked Whether they wrote or did anything in the subnotebook, to start them off as kept.
 	Worked bool `json:"worked"`
 }
 
-// PrivateProjectsUse defines model for PrivateProjectsUse.
-type PrivateProjectsUse struct {
-	Bytes    int64 `json:"bytes"`
-	Projects int64 `json:"projects"`
+// PrivateSubnotebooksUse defines model for PrivateSubnotebooksUse.
+type PrivateSubnotebooksUse struct {
+	Bytes        int64 `json:"bytes"`
+	Subnotebooks int64 `json:"subnotebooks"`
 }
-
-// Project A project: what pages and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../projects/{projectId}/owner and .../private. In a project that is not private the library's members are editors, and its owners and admins can do what the project's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../projects/{projectId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist.
-type Project struct {
-	ArchivedAt  *time.Time   `json:"archived_at"`
-	Color       ProjectColor `json:"color"`
-	CreatedAt   *time.Time   `json:"created_at,omitempty"`
-	DeletedAt   *time.Time   `json:"deleted_at"`
-	Description string       `json:"description"`
-	Id          *string      `json:"id,omitempty"`
-
-	// Language The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
-	Language string `json:"language"`
-	Name     string `json:"name"`
-
-	// OwnerId Whose it is: whoever made it, until they hand it to someone else (PUT /libraries/{libraryId}/projects/{projectId}/owner). In a project that is not private, the library's owners and admins can do what its owner can.
-	OwnerId *string `json:"owner_id,omitempty"`
-
-	// Private Whether it is hidden from everyone in the library who is not in it themselves.
-	Private *bool `json:"private,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey   string     `json:"sort_key"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
-}
-
-// ProjectColor defines model for Project.Color.
-type ProjectColor string
-
-// ProjectCreate defines model for ProjectCreate.
-type ProjectCreate struct {
-	ArchivedAt  *time.Time          `json:"archived_at,omitempty"`
-	Color       *ProjectCreateColor `json:"color,omitempty"`
-	DeletedAt   *time.Time          `json:"deleted_at,omitempty"`
-	Description *string             `json:"description,omitempty"`
-
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
-	Id *string `json:"id,omitempty"`
-
-	// Language The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
-	Language *string `json:"language,omitempty"`
-	Name     string  `json:"name"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-}
-
-// ProjectCreateColor defines model for ProjectCreate.Color.
-type ProjectCreateColor string
-
-// ProjectGuest defines model for ProjectGuest.
-type ProjectGuest struct {
-	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
-	Avatar   *string    `json:"avatar"`
-	Email    string     `json:"email"`
-	Name     string     `json:"name"`
-	Shared   bool       `json:"shared"`
-	SharedAt *time.Time `json:"sharedAt,omitempty"`
-	UserId   string     `json:"userId"`
-}
-
-// ProjectPage defines model for ProjectPage.
-type ProjectPage struct {
-	Items []Project `json:"items"`
-
-	// Next Pass as after for the next page; absent when this page came back short.
-	Next *string `json:"next,omitempty"`
-}
-
-// ProjectPatch defines model for ProjectPatch.
-type ProjectPatch struct {
-	ArchivedAt  *time.Time         `json:"archived_at,omitempty"`
-	Color       *ProjectPatchColor `json:"color,omitempty"`
-	DeletedAt   *time.Time         `json:"deleted_at,omitempty"`
-	Description *string            `json:"description,omitempty"`
-
-	// Language The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
-	Language *string `json:"language,omitempty"`
-	Name     *string `json:"name,omitempty"`
-
-	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey *string `json:"sort_key,omitempty"`
-}
-
-// ProjectPatchColor defines model for ProjectPatch.Color.
-type ProjectPatchColor string
-
-// ProjectPerson defines model for ProjectPerson.
-type ProjectPerson struct {
-	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
-	Avatar *string `json:"avatar"`
-
-	// Email Only for whoever manages the project's people.
-	Email *string `json:"email,omitempty"`
-	Name  string  `json:"name"`
-
-	// Role What someone may do in a project. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another library, and decides who is in it.
-	Role ProjectRole `json:"role"`
-
-	// ThroughLibrary True for someone there because of their role in the library, which is not the project's to change.
-	ThroughLibrary bool   `json:"throughLibrary"`
-	UserId         string `json:"userId"`
-}
-
-// ProjectRole What someone may do in a project. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another library, and decides who is in it.
-type ProjectRole string
 
 // RecoveryCodes defines model for RecoveryCodes.
 type RecoveryCodes struct {
@@ -4086,7 +3981,7 @@ type SecondStepStatus struct {
 type SecurityEvent struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Detail The library joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address.
+	// Detail The notebook joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address.
 	Detail string `json:"detail"`
 	Id     string `json:"id"`
 
@@ -4136,6 +4031,111 @@ type SetupRequest struct {
 	Token string `json:"token"`
 }
 
+// Subnotebook A subnotebook: what notes and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../subnotebooks/{subnotebookId}/owner and .../private. In a subnotebook that is not private the notebook's members are editors, and its owners and admins can do what the subnotebook's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../subnotebooks/{subnotebookId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist.
+type Subnotebook struct {
+	ArchivedAt  *time.Time       `json:"archived_at"`
+	Color       SubnotebookColor `json:"color"`
+	CreatedAt   *time.Time       `json:"created_at,omitempty"`
+	DeletedAt   *time.Time       `json:"deleted_at"`
+	Description string           `json:"description"`
+	Id          *string          `json:"id,omitempty"`
+
+	// Language The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
+	Language string `json:"language"`
+	Name     string `json:"name"`
+
+	// OwnerId Whose it is: whoever made it, until they hand it to someone else (PUT /notebooks/{notebookId}/subnotebooks/{subnotebookId}/owner). In a subnotebook that is not private, the notebook's owners and admins can do what its owner can.
+	OwnerId *string `json:"owner_id,omitempty"`
+
+	// Private Whether it is hidden from everyone in the notebook who is not in it themselves.
+	Private *bool `json:"private,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey   string     `json:"sort_key"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// SubnotebookColor defines model for Subnotebook.Color.
+type SubnotebookColor string
+
+// SubnotebookCreate defines model for SubnotebookCreate.
+type SubnotebookCreate struct {
+	ArchivedAt  *time.Time              `json:"archived_at,omitempty"`
+	Color       *SubnotebookCreateColor `json:"color,omitempty"`
+	DeletedAt   *time.Time              `json:"deleted_at,omitempty"`
+	Description *string                 `json:"description,omitempty"`
+
+	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
+	Id *string `json:"id,omitempty"`
+
+	// Language The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
+	Language *string `json:"language,omitempty"`
+	Name     string  `json:"name"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+}
+
+// SubnotebookCreateColor defines model for SubnotebookCreate.Color.
+type SubnotebookCreateColor string
+
+// SubnotebookGuest defines model for SubnotebookGuest.
+type SubnotebookGuest struct {
+	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
+	Avatar   *string    `json:"avatar"`
+	Email    string     `json:"email"`
+	Name     string     `json:"name"`
+	Shared   bool       `json:"shared"`
+	SharedAt *time.Time `json:"sharedAt,omitempty"`
+	UserId   string     `json:"userId"`
+}
+
+// SubnotebookPage defines model for SubnotebookPage.
+type SubnotebookPage struct {
+	Items []Subnotebook `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// SubnotebookPatch defines model for SubnotebookPatch.
+type SubnotebookPatch struct {
+	ArchivedAt  *time.Time             `json:"archived_at,omitempty"`
+	Color       *SubnotebookPatchColor `json:"color,omitempty"`
+	DeletedAt   *time.Time             `json:"deleted_at,omitempty"`
+	Description *string                `json:"description,omitempty"`
+
+	// Language The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
+	Language *string `json:"language,omitempty"`
+	Name     *string `json:"name,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+}
+
+// SubnotebookPatchColor defines model for SubnotebookPatch.Color.
+type SubnotebookPatchColor string
+
+// SubnotebookPerson defines model for SubnotebookPerson.
+type SubnotebookPerson struct {
+	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
+	Avatar *string `json:"avatar"`
+
+	// Email Only for whoever manages the subnotebook's people.
+	Email *string `json:"email,omitempty"`
+	Name  string  `json:"name"`
+
+	// Role What someone may do in a subnotebook. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another notebook, and decides who is in it.
+	Role SubnotebookRole `json:"role"`
+
+	// ThroughNotebook True for someone there because of their role in the notebook, which is not the subnotebook's to change.
+	ThroughNotebook bool   `json:"throughNotebook"`
+	UserId          string `json:"userId"`
+}
+
+// SubnotebookRole What someone may do in a subnotebook. An owner and an editor change anything in it and read its history; a commenter reads and comments; a reader reads. An owner also deletes it, moves it to another notebook, and decides who is in it.
+type SubnotebookRole string
+
 // SyncChange defines model for SyncChange.
 type SyncChange struct {
 	// Clocks The HLC that last set each field.
@@ -4143,7 +4143,7 @@ type SyncChange struct {
 	Entity SyncChangeEntity       `json:"entity"`
 	Fields map[string]interface{} `json:"fields"`
 
-	// Gone True for a page the caller does not see any more, because it was moved out of their sight; fields and clocks are empty. The device lets go of the page and of every row with its page_id, and keeps what was typed on it and not sent as recovered text. A page that comes into sight comes as ordinary changes, the page first and then every row on it, whatever the device had of it before.
+	// Gone True for a note the caller does not see any more, because it was moved out of their sight; fields and clocks are empty. The device lets go of the note and of every row with its note_id, and keeps what was typed on it and not sent as recovered text. A note that comes into sight comes as ordinary changes, the note first and then every row on it, whatever the device had of it before.
 	Gone *bool  `json:"gone,omitempty"`
 	Id   string `json:"id"`
 	Seq  int64  `json:"seq"`
@@ -4174,13 +4174,13 @@ type SyncOp struct {
 	Id   string `json:"id"`
 	OpId string `json:"opId"`
 
-	// Restore True for a row of a document (page_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written.
+	// Restore True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written.
 	Restore *bool `json:"restore,omitempty"`
 }
 
 // SyncResult defines model for SyncResult.
 type SyncResult struct {
-	// Code Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; page_locked is a change to a locked page; doc_full is a row of a document (a page) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows.
+	// Code Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; note_locked is a change to a locked note; doc_full is a row of a document (a note) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows.
 	Code    *string          `json:"code,omitempty"`
 	Message *string          `json:"message,omitempty"`
 	OpId    string           `json:"opId"`
@@ -4209,12 +4209,12 @@ type SyncRowEntity string
 // SyncSnapshot defines model for SyncSnapshot.
 type SyncSnapshot struct {
 	// Epoch The instance's sync epoch, sent back with every pull. It changes when the database is restored from a backup.
-	Epoch string `json:"epoch"`
+	Epoch string    `json:"epoch"`
+	Rows  []SyncRow `json:"rows"`
+	Seq   int64     `json:"seq"`
 
-	// Projects The role the caller was given in each project they were given one in, by project ID. With the project's owner_id and private and the caller's role in the library, it says what they may do there.
-	Projects map[string]ProjectRole `json:"projects"`
-	Rows     []SyncRow              `json:"rows"`
-	Seq      int64                  `json:"seq"`
+	// Subnotebooks The role the caller was given in each subnotebook they were given one in, by subnotebook ID. With the subnotebook's owner_id and private and the caller's role in the notebook, it says what they may do there.
+	Subnotebooks map[string]SubnotebookRole `json:"subnotebooks"`
 }
 
 // ThemeList defines model for ThemeList.
@@ -4224,7 +4224,7 @@ type ThemeList struct {
 
 // ThemeUse defines model for ThemeUse.
 type ThemeUse struct {
-	// Counts Each theme the library offers, by id, and how many members use it.
+	// Counts Each theme the notebook offers, by id, and how many members use it.
 	Counts map[string]int `json:"counts"`
 }
 
@@ -4308,8 +4308,8 @@ type ThemeValue9 struct {
 
 // TokenReach defines model for TokenReach.
 type TokenReach struct {
-	// LibraryIds The libraries it is to reach, each one its person is in. Empty for all of them, now and later.
-	LibraryIds []string `json:"libraryIds"`
+	// NotebookIds The notebooks it is to reach, each one its person is in. Empty for all of them, now and later.
+	NotebookIds []string `json:"notebookIds"`
 }
 
 // TokenRequest defines model for TokenRequest.
@@ -4380,53 +4380,53 @@ type IncludeDeleted = bool
 // InviteId defines model for InviteId.
 type InviteId = string
 
-// LibraryId defines model for LibraryId.
-type LibraryId = string
-
-// LibraryThemeId defines model for LibraryThemeId.
-type LibraryThemeId = string
-
 // ListAfter defines model for ListAfter.
 type ListAfter = string
 
 // ListLimit defines model for ListLimit.
 type ListLimit = int
 
+// NoteAttachmentId defines model for NoteAttachmentId.
+type NoteAttachmentId = string
+
+// NoteCommentId defines model for NoteCommentId.
+type NoteCommentId = string
+
+// NoteDrawingId defines model for NoteDrawingId.
+type NoteDrawingId = string
+
+// NoteFieldId defines model for NoteFieldId.
+type NoteFieldId = string
+
+// NoteFileId defines model for NoteFileId.
+type NoteFileId = string
+
+// NoteId defines model for NoteId.
+type NoteId = string
+
+// NoteTemplateId defines model for NoteTemplateId.
+type NoteTemplateId = string
+
+// NoteThreadId defines model for NoteThreadId.
+type NoteThreadId = string
+
+// NotebookId defines model for NotebookId.
+type NotebookId = string
+
+// NotebookThemeId defines model for NotebookThemeId.
+type NotebookThemeId = string
+
 // NotificationId defines model for NotificationId.
 type NotificationId = string
-
-// PageAttachmentId defines model for PageAttachmentId.
-type PageAttachmentId = string
-
-// PageCommentId defines model for PageCommentId.
-type PageCommentId = string
-
-// PageDrawingId defines model for PageDrawingId.
-type PageDrawingId = string
-
-// PageFieldId defines model for PageFieldId.
-type PageFieldId = string
-
-// PageFileId defines model for PageFileId.
-type PageFileId = string
-
-// PageId defines model for PageId.
-type PageId = string
-
-// PageTemplateId defines model for PageTemplateId.
-type PageTemplateId = string
-
-// PageThreadId defines model for PageThreadId.
-type PageThreadId = string
 
 // PasskeyId defines model for PasskeyId.
 type PasskeyId = string
 
-// ProjectId defines model for ProjectId.
-type ProjectId = string
-
 // SessionId defines model for SessionId.
 type SessionId = string
+
+// SubnotebookId defines model for SubnotebookId.
+type SubnotebookId = string
 
 // SyncSchema defines model for SyncSchema.
 type SyncSchema = int
@@ -4512,6 +4512,114 @@ type AcceptInviteJSONBody struct {
 	Token string  `json:"token"`
 }
 
+// SetAvatarMultipartBody defines parameters for SetAvatar.
+type SetAvatarMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
+// DeleteAccountJSONBody defines parameters for DeleteAccount.
+type DeleteAccountJSONBody struct {
+	// Email The caller's email address
+	Email string `json:"email"`
+}
+
+// RequestEmailChangeJSONBody defines parameters for RequestEmailChange.
+type RequestEmailChangeJSONBody struct {
+	// Email The new address.
+	Email string `json:"email"`
+}
+
+// ListNotificationsParams defines parameters for ListNotifications.
+type ListNotificationsParams struct {
+	// Before The next cursor from the previous note.
+	Before *string `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ClearNotificationsJSONBody defines parameters for ClearNotifications.
+type ClearNotificationsJSONBody struct {
+	// Through The ID of the newest notification they have seen.
+	Through string `json:"through"`
+}
+
+// MarkAllNotificationsReadJSONBody defines parameters for MarkAllNotificationsRead.
+type MarkAllNotificationsReadJSONBody struct {
+	// Through The ID of the newest notification the caller has loaded.
+	Through string `json:"through"`
+}
+
+// FinishPasskeyRegistrationJSONBody defines parameters for FinishPasskeyRegistration.
+type FinishPasskeyRegistrationJSONBody struct {
+	CeremonyId string `json:"ceremonyId"`
+
+	// Credential The browser's PublicKeyCredential, as JSON.
+	Credential map[string]interface{} `json:"credential"`
+	Name       *string                `json:"name,omitempty"`
+}
+
+// FinishAuthenticatorSetupJSONBody defines parameters for FinishAuthenticatorSetup.
+type FinishAuthenticatorSetupJSONBody struct {
+	Code string `json:"code"`
+
+	// Name Its name; "Authenticator app" when empty.
+	Name *string `json:"name,omitempty"`
+}
+
+// FinishSecurityKeyRegistrationJSONBody defines parameters for FinishSecurityKeyRegistration.
+type FinishSecurityKeyRegistrationJSONBody struct {
+	CeremonyId string `json:"ceremonyId"`
+
+	// Credential The browser's PublicKeyCredential, as JSON.
+	Credential map[string]interface{} `json:"credential"`
+
+	// Name Its name; "Security key" when empty.
+	Name *string `json:"name,omitempty"`
+}
+
+// ListSecurityEventsParams defines parameters for ListSecurityEvents.
+type ListSecurityEventsParams struct {
+	// Before The ID of the last event of the note before; omitted for the newest.
+	Before *string `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// SetTimezoneJSONBody defines parameters for SetTimezone.
+type SetTimezoneJSONBody struct {
+	// Clock How the device writes times, which is what an "auto" clock preference means in emails and notifications.
+	Clock *SetTimezoneJSONBodyClock `json:"clock,omitempty"`
+
+	// DateOrder How the device writes dates, for an "auto" date format preference.
+	DateOrder *SetTimezoneJSONBodyDateOrder `json:"dateOrder,omitempty"`
+
+	// Timezone An IANA name, such as "America/Chicago".
+	Timezone string `json:"timezone"`
+
+	// WeekStart The device's first day of the week, 0 for Sunday to 6 for Saturday, for an "auto" week start. Left out, the one reported before stays.
+	WeekStart *int `json:"weekStart,omitempty"`
+}
+
+// SetTimezoneJSONBodyClock defines parameters for SetTimezone.
+type SetTimezoneJSONBodyClock string
+
+// SetTimezoneJSONBodyDateOrder defines parameters for SetTimezone.
+type SetTimezoneJSONBodyDateOrder string
+
+// CreateApiTokenJSONBody defines parameters for CreateApiToken.
+type CreateApiTokenJSONBody struct {
+	// CanWrite False for read only.
+	CanWrite bool `json:"canWrite"`
+
+	// ExpiresInDays Left out, it never expires.
+	ExpiresInDays *int   `json:"expiresInDays,omitempty"`
+	Name          string `json:"name"`
+
+	// NotebookId One notebook it reaches, as notebookIds with one. Kept for scripts from before notebookIds.
+	NotebookId *string `json:"notebookId,omitempty"`
+
+	// NotebookIds The notebooks it reaches. Left out (with notebookId), every notebook the person is in, now and later. They can be changed later without a new secret.
+	NotebookIds *[]string `json:"notebookIds,omitempty"`
+}
+
 // ListDictionaryWordsParams defines parameters for ListDictionaryWords.
 type ListDictionaryWordsParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
@@ -4526,8 +4634,8 @@ type ListDictionaryWordsParams struct {
 	// UserId Only rows whose user_id is this; empty for none.
 	UserId *string `form:"user_id,omitempty" json:"user_id,omitempty"`
 
-	// ProjectId Only rows whose project_id is this; empty for none.
-	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+	// SubnotebookId Only rows whose subnotebook_id is this; empty for none.
+	SubnotebookId *string `form:"subnotebook_id,omitempty" json:"subnotebook_id,omitempty"`
 
 	// Ignored Only rows whose ignored is this.
 	Ignored *string `form:"ignored,omitempty" json:"ignored,omitempty"`
@@ -4568,8 +4676,8 @@ type ListDrawingShapesParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// PageId Only rows whose page_id is this.
-	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
+	// NoteId Only rows whose note_id is this.
+	NoteId *string `form:"note_id,omitempty" json:"note_id,omitempty"`
 
 	// DrawingId Only rows whose drawing_id is this.
 	DrawingId *string `form:"drawing_id,omitempty" json:"drawing_id,omitempty"`
@@ -4613,9 +4721,9 @@ type UpdateDrawingShapeParams struct {
 
 // SaveToFilesJSONBody defines parameters for SaveToFiles.
 type SaveToFilesJSONBody struct {
-	AttachmentId string  `json:"attachment_id"`
-	FolderId     *string `json:"folder_id,omitempty"`
-	ProjectId    *string `json:"project_id,omitempty"`
+	AttachmentId  string  `json:"attachment_id"`
+	FolderId      *string `json:"folder_id,omitempty"`
+	SubnotebookId *string `json:"subnotebook_id,omitempty"`
 }
 
 // UploadFileMultipartBody defines parameters for UploadFile.
@@ -4624,10 +4732,10 @@ type UploadFileMultipartBody struct {
 	File openapi_types.File `json:"file"`
 
 	// FileId An ID for the file, such as a random UUID, given with version_id.
-	FileId    *string `json:"file_id,omitempty"`
-	FolderId  *string `json:"folder_id,omitempty"`
-	Path      *string `json:"path,omitempty"`
-	ProjectId *string `json:"project_id,omitempty"`
+	FileId        *string `json:"file_id,omitempty"`
+	FolderId      *string `json:"folder_id,omitempty"`
+	Path          *string `json:"path,omitempty"`
+	SubnotebookId *string `json:"subnotebook_id,omitempty"`
 
 	// VersionId An ID for its first version, given with file_id.
 	VersionId *string `json:"version_id,omitempty"`
@@ -4685,8 +4793,8 @@ type ListFilesParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// ProjectId Only rows whose project_id is this; empty for none.
-	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+	// SubnotebookId Only rows whose subnotebook_id is this; empty for none.
+	SubnotebookId *string `form:"subnotebook_id,omitempty" json:"subnotebook_id,omitempty"`
 
 	// FolderId Only rows whose folder_id is this; empty for none.
 	FolderId *string `form:"folder_id,omitempty" json:"folder_id,omitempty"`
@@ -4740,8 +4848,8 @@ type ListFoldersParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// ProjectId Only rows whose project_id is this; empty for none.
-	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+	// SubnotebookId Only rows whose subnotebook_id is this; empty for none.
+	SubnotebookId *string `form:"subnotebook_id,omitempty" json:"subnotebook_id,omitempty"`
 
 	// ParentId Only rows whose parent_id is this; empty for none.
 	ParentId *string `form:"parent_id,omitempty" json:"parent_id,omitempty"`
@@ -4780,52 +4888,13 @@ type CreateInviteJSONBody struct {
 	Role  Role   `json:"role"`
 }
 
-// ListLibraryThemesParams defines parameters for ListLibraryThemes.
-type ListLibraryThemesParams struct {
-	// After The ID of the last row of the page before; the next field of that page.
-	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
-
-	// Limit How many rows, from 1 to 500.
-	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// IncludeDeleted true to list deleted rows too, which the trash still holds.
-	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
-
-	// PublishedBy Only rows whose published_by is this; empty for none.
-	PublishedBy *string `form:"published_by,omitempty" json:"published_by,omitempty"`
-}
-
-// CreateLibraryThemeParams defines parameters for CreateLibraryTheme.
-type CreateLibraryThemeParams struct {
-	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
-	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
-// DeleteLibraryThemeParams defines parameters for DeleteLibraryTheme.
-type DeleteLibraryThemeParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
-// GetLibraryThemeParams defines parameters for GetLibraryTheme.
-type GetLibraryThemeParams struct {
-	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
-	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
-}
-
-// UpdateLibraryThemeParams defines parameters for UpdateLibraryTheme.
-type UpdateLibraryThemeParams struct {
-	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
-	IfMatch *IfMatch `json:"If-Match,omitempty"`
-}
-
 // ChangeMemberRoleJSONBody defines parameters for ChangeMemberRole.
 type ChangeMemberRoleJSONBody struct {
 	Role Role `json:"role"`
 }
 
-// ListPageAttachmentsParams defines parameters for ListPageAttachments.
-type ListPageAttachmentsParams struct {
+// ListNoteAttachmentsParams defines parameters for ListNoteAttachments.
+type ListNoteAttachmentsParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
 	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
 
@@ -4835,33 +4904,33 @@ type ListPageAttachmentsParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// PageId Only rows whose page_id is this.
-	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
+	// NoteId Only rows whose note_id is this.
+	NoteId *string `form:"note_id,omitempty" json:"note_id,omitempty"`
 
 	// UploadedBy Only rows whose uploaded_by is this.
 	UploadedBy *string `form:"uploaded_by,omitempty" json:"uploaded_by,omitempty"`
 }
 
-// DeletePageAttachmentParams defines parameters for DeletePageAttachment.
-type DeletePageAttachmentParams struct {
+// DeleteNoteAttachmentParams defines parameters for DeleteNoteAttachment.
+type DeleteNoteAttachmentParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// GetPageAttachmentParams defines parameters for GetPageAttachment.
-type GetPageAttachmentParams struct {
+// GetNoteAttachmentParams defines parameters for GetNoteAttachment.
+type GetNoteAttachmentParams struct {
 	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// UpdatePageAttachmentParams defines parameters for UpdatePageAttachment.
-type UpdatePageAttachmentParams struct {
+// UpdateNoteAttachmentParams defines parameters for UpdateNoteAttachment.
+type UpdateNoteAttachmentParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// ListPageCommentsParams defines parameters for ListPageComments.
-type ListPageCommentsParams struct {
+// ListNoteCommentsParams defines parameters for ListNoteComments.
+type ListNoteCommentsParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
 	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
 
@@ -4871,8 +4940,8 @@ type ListPageCommentsParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// PageId Only rows whose page_id is this.
-	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
+	// NoteId Only rows whose note_id is this.
+	NoteId *string `form:"note_id,omitempty" json:"note_id,omitempty"`
 
 	// ThreadId Only rows whose thread_id is this.
 	ThreadId *string `form:"thread_id,omitempty" json:"thread_id,omitempty"`
@@ -4881,32 +4950,32 @@ type ListPageCommentsParams struct {
 	AuthorId *string `form:"author_id,omitempty" json:"author_id,omitempty"`
 }
 
-// CreatePageCommentParams defines parameters for CreatePageComment.
-type CreatePageCommentParams struct {
+// CreateNoteCommentParams defines parameters for CreateNoteComment.
+type CreateNoteCommentParams struct {
 	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
-// DeletePageCommentParams defines parameters for DeletePageComment.
-type DeletePageCommentParams struct {
+// DeleteNoteCommentParams defines parameters for DeleteNoteComment.
+type DeleteNoteCommentParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// GetPageCommentParams defines parameters for GetPageComment.
-type GetPageCommentParams struct {
+// GetNoteCommentParams defines parameters for GetNoteComment.
+type GetNoteCommentParams struct {
 	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// UpdatePageCommentParams defines parameters for UpdatePageComment.
-type UpdatePageCommentParams struct {
+// UpdateNoteCommentParams defines parameters for UpdateNoteComment.
+type UpdateNoteCommentParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// ListPageDrawingsParams defines parameters for ListPageDrawings.
-type ListPageDrawingsParams struct {
+// ListNoteDrawingsParams defines parameters for ListNoteDrawings.
+type ListNoteDrawingsParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
 	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
 
@@ -4916,8 +4985,8 @@ type ListPageDrawingsParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// PageId Only rows whose page_id is this.
-	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
+	// NoteId Only rows whose note_id is this.
+	NoteId *string `form:"note_id,omitempty" json:"note_id,omitempty"`
 
 	// Grid Only rows whose grid is this.
 	Grid *string `form:"grid,omitempty" json:"grid,omitempty"`
@@ -4929,32 +4998,32 @@ type ListPageDrawingsParams struct {
 	MadeBy *string `form:"made_by,omitempty" json:"made_by,omitempty"`
 }
 
-// CreatePageDrawingParams defines parameters for CreatePageDrawing.
-type CreatePageDrawingParams struct {
+// CreateNoteDrawingParams defines parameters for CreateNoteDrawing.
+type CreateNoteDrawingParams struct {
 	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
-// DeletePageDrawingParams defines parameters for DeletePageDrawing.
-type DeletePageDrawingParams struct {
+// DeleteNoteDrawingParams defines parameters for DeleteNoteDrawing.
+type DeleteNoteDrawingParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// GetPageDrawingParams defines parameters for GetPageDrawing.
-type GetPageDrawingParams struct {
+// GetNoteDrawingParams defines parameters for GetNoteDrawing.
+type GetNoteDrawingParams struct {
 	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// UpdatePageDrawingParams defines parameters for UpdatePageDrawing.
-type UpdatePageDrawingParams struct {
+// UpdateNoteDrawingParams defines parameters for UpdateNoteDrawing.
+type UpdateNoteDrawingParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// ListPageFieldsParams defines parameters for ListPageFields.
-type ListPageFieldsParams struct {
+// ListNoteFieldsParams defines parameters for ListNoteFields.
+type ListNoteFieldsParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
 	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
 
@@ -4964,39 +5033,39 @@ type ListPageFieldsParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// PageId Only rows whose page_id is this.
-	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
+	// NoteId Only rows whose note_id is this.
+	NoteId *string `form:"note_id,omitempty" json:"note_id,omitempty"`
 
 	// Kind Only rows whose kind is this.
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
-// CreatePageFieldParams defines parameters for CreatePageField.
-type CreatePageFieldParams struct {
+// CreateNoteFieldParams defines parameters for CreateNoteField.
+type CreateNoteFieldParams struct {
 	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
-// DeletePageFieldParams defines parameters for DeletePageField.
-type DeletePageFieldParams struct {
+// DeleteNoteFieldParams defines parameters for DeleteNoteField.
+type DeleteNoteFieldParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// GetPageFieldParams defines parameters for GetPageField.
-type GetPageFieldParams struct {
+// GetNoteFieldParams defines parameters for GetNoteField.
+type GetNoteFieldParams struct {
 	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// UpdatePageFieldParams defines parameters for UpdatePageField.
-type UpdatePageFieldParams struct {
+// UpdateNoteFieldParams defines parameters for UpdateNoteField.
+type UpdateNoteFieldParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// ListPageFilesParams defines parameters for ListPageFiles.
-type ListPageFilesParams struct {
+// ListNoteFilesParams defines parameters for ListNoteFiles.
+type ListNoteFilesParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
 	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
 
@@ -5006,8 +5075,8 @@ type ListPageFilesParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// PageId Only rows whose page_id is this.
-	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
+	// NoteId Only rows whose note_id is this.
+	NoteId *string `form:"note_id,omitempty" json:"note_id,omitempty"`
 
 	// FileId Only rows whose file_id is this.
 	FileId *string `form:"file_id,omitempty" json:"file_id,omitempty"`
@@ -5016,26 +5085,26 @@ type ListPageFilesParams struct {
 	AddedBy *string `form:"added_by,omitempty" json:"added_by,omitempty"`
 }
 
-// CreatePageFileParams defines parameters for CreatePageFile.
-type CreatePageFileParams struct {
+// CreateNoteFileParams defines parameters for CreateNoteFile.
+type CreateNoteFileParams struct {
 	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
-// DeletePageFileParams defines parameters for DeletePageFile.
-type DeletePageFileParams struct {
+// DeleteNoteFileParams defines parameters for DeleteNoteFile.
+type DeleteNoteFileParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// GetPageFileParams defines parameters for GetPageFile.
-type GetPageFileParams struct {
+// GetNoteFileParams defines parameters for GetNoteFile.
+type GetNoteFileParams struct {
 	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// ListPageTemplatesParams defines parameters for ListPageTemplates.
-type ListPageTemplatesParams struct {
+// ListNoteTemplatesParams defines parameters for ListNoteTemplates.
+type ListNoteTemplatesParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
 	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
 
@@ -5049,32 +5118,32 @@ type ListPageTemplatesParams struct {
 	Color *string `form:"color,omitempty" json:"color,omitempty"`
 }
 
-// CreatePageTemplateParams defines parameters for CreatePageTemplate.
-type CreatePageTemplateParams struct {
+// CreateNoteTemplateParams defines parameters for CreateNoteTemplate.
+type CreateNoteTemplateParams struct {
 	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
-// DeletePageTemplateParams defines parameters for DeletePageTemplate.
-type DeletePageTemplateParams struct {
+// DeleteNoteTemplateParams defines parameters for DeleteNoteTemplate.
+type DeleteNoteTemplateParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// GetPageTemplateParams defines parameters for GetPageTemplate.
-type GetPageTemplateParams struct {
+// GetNoteTemplateParams defines parameters for GetNoteTemplate.
+type GetNoteTemplateParams struct {
 	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// UpdatePageTemplateParams defines parameters for UpdatePageTemplate.
-type UpdatePageTemplateParams struct {
+// UpdateNoteTemplateParams defines parameters for UpdateNoteTemplate.
+type UpdateNoteTemplateParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// ListPageThreadsParams defines parameters for ListPageThreads.
-type ListPageThreadsParams struct {
+// ListNoteThreadsParams defines parameters for ListNoteThreads.
+type ListNoteThreadsParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
 	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
 
@@ -5084,39 +5153,39 @@ type ListPageThreadsParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// PageId Only rows whose page_id is this.
-	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
+	// NoteId Only rows whose note_id is this.
+	NoteId *string `form:"note_id,omitempty" json:"note_id,omitempty"`
 
 	// CreatedBy Only rows whose created_by is this.
 	CreatedBy *string `form:"created_by,omitempty" json:"created_by,omitempty"`
 }
 
-// CreatePageThreadParams defines parameters for CreatePageThread.
-type CreatePageThreadParams struct {
+// CreateNoteThreadParams defines parameters for CreateNoteThread.
+type CreateNoteThreadParams struct {
 	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
-// DeletePageThreadParams defines parameters for DeletePageThread.
-type DeletePageThreadParams struct {
+// DeleteNoteThreadParams defines parameters for DeleteNoteThread.
+type DeleteNoteThreadParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// GetPageThreadParams defines parameters for GetPageThread.
-type GetPageThreadParams struct {
+// GetNoteThreadParams defines parameters for GetNoteThread.
+type GetNoteThreadParams struct {
 	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// UpdatePageThreadParams defines parameters for UpdatePageThread.
-type UpdatePageThreadParams struct {
+// UpdateNoteThreadParams defines parameters for UpdateNoteThread.
+type UpdateNoteThreadParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// ListPagesParams defines parameters for ListPages.
-type ListPagesParams struct {
+// ListNotebookThemesParams defines parameters for ListNotebookThemes.
+type ListNotebookThemesParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
 	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
 
@@ -5126,8 +5195,47 @@ type ListPagesParams struct {
 	// IncludeDeleted true to list deleted rows too, which the trash still holds.
 	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 
-	// ProjectId Only rows whose project_id is this; empty for none.
-	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+	// PublishedBy Only rows whose published_by is this; empty for none.
+	PublishedBy *string `form:"published_by,omitempty" json:"published_by,omitempty"`
+}
+
+// CreateNotebookThemeParams defines parameters for CreateNotebookTheme.
+type CreateNotebookThemeParams struct {
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeleteNotebookThemeParams defines parameters for DeleteNotebookTheme.
+type DeleteNotebookThemeParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// GetNotebookThemeParams defines parameters for GetNotebookTheme.
+type GetNotebookThemeParams struct {
+	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// UpdateNotebookThemeParams defines parameters for UpdateNotebookTheme.
+type UpdateNotebookThemeParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListNotesParams defines parameters for ListNotes.
+type ListNotesParams struct {
+	// After The ID of the last row of the page before; the next field of that page.
+	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
+
+	// Limit How many rows, from 1 to 500.
+	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// IncludeDeleted true to list deleted rows too, which the trash still holds.
+	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
+
+	// SubnotebookId Only rows whose subnotebook_id is this; empty for none.
+	SubnotebookId *string `form:"subnotebook_id,omitempty" json:"subnotebook_id,omitempty"`
 
 	// UnfiledBy Only rows whose unfiled_by is this; empty for none.
 	UnfiledBy *string `form:"unfiled_by,omitempty" json:"unfiled_by,omitempty"`
@@ -5148,32 +5256,32 @@ type ListPagesParams struct {
 	LockedBy *string `form:"locked_by,omitempty" json:"locked_by,omitempty"`
 }
 
-// CreatePageParams defines parameters for CreatePage.
-type CreatePageParams struct {
+// CreateNoteParams defines parameters for CreateNote.
+type CreateNoteParams struct {
 	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
-// DeletePageParams defines parameters for DeletePage.
-type DeletePageParams struct {
+// DeleteNoteParams defines parameters for DeleteNote.
+type DeleteNoteParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// GetPageParams defines parameters for GetPage.
-type GetPageParams struct {
+// GetNoteParams defines parameters for GetNote.
+type GetNoteParams struct {
 	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// UpdatePageParams defines parameters for UpdatePage.
-type UpdatePageParams struct {
+// UpdateNoteParams defines parameters for UpdateNote.
+type UpdateNoteParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// UploadPageAttachmentMultipartBody defines parameters for UploadPageAttachment.
-type UploadPageAttachmentMultipartBody struct {
+// UploadNoteAttachmentMultipartBody defines parameters for UploadNoteAttachment.
+type UploadNoteAttachmentMultipartBody struct {
 	// AttachmentId An ID for the attachment, such as a random UUID.
 	AttachmentId *string `json:"attachment_id,omitempty"`
 
@@ -5181,8 +5289,8 @@ type UploadPageAttachmentMultipartBody struct {
 	File openapi_types.File `json:"file"`
 }
 
-// ListProjectsParams defines parameters for ListProjects.
-type ListProjectsParams struct {
+// ListSubnotebooksParams defines parameters for ListSubnotebooks.
+type ListSubnotebooksParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
 	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
 
@@ -5199,60 +5307,60 @@ type ListProjectsParams struct {
 	Private *string `form:"private,omitempty" json:"private,omitempty"`
 }
 
-// CreateProjectParams defines parameters for CreateProject.
-type CreateProjectParams struct {
+// CreateSubnotebookParams defines parameters for CreateSubnotebook.
+type CreateSubnotebookParams struct {
 	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
-// DeleteProjectParams defines parameters for DeleteProject.
-type DeleteProjectParams struct {
+// DeleteSubnotebookParams defines parameters for DeleteSubnotebook.
+type DeleteSubnotebookParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// GetProjectParams defines parameters for GetProject.
-type GetProjectParams struct {
+// GetSubnotebookParams defines parameters for GetSubnotebook.
+type GetSubnotebookParams struct {
 	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// UpdateProjectParams defines parameters for UpdateProject.
-type UpdateProjectParams struct {
+// UpdateSubnotebookParams defines parameters for UpdateSubnotebook.
+type UpdateSubnotebookParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
-// CreateProjectInviteJSONBody defines parameters for CreateProjectInvite.
-type CreateProjectInviteJSONBody struct {
+// CreateSubnotebookInviteJSONBody defines parameters for CreateSubnotebookInvite.
+type CreateSubnotebookInviteJSONBody struct {
 	Email string `json:"email"`
 
-	// Role A role someone can be given in a project.
-	Role GivenProjectRole `json:"role"`
+	// Role A role someone can be given in a subnotebook.
+	Role GivenSubnotebookRole `json:"role"`
 }
 
-// MoveProjectJSONBody defines parameters for MoveProject.
-type MoveProjectJSONBody struct {
-	// LibraryId The library to move it to. The one it is in is refused (400).
-	LibraryId string `json:"libraryId"`
+// MoveSubnotebookJSONBody defines parameters for MoveSubnotebook.
+type MoveSubnotebookJSONBody struct {
+	// NotebookId The notebook to move it to. The one it is in is refused (400).
+	NotebookId string `json:"notebookId"`
 
-	// Private Whether it is private there. Left out, it stays as it is. In a personal library it never is.
+	// Private Whether it is private there. Left out, it stays as it is. In a personal notebook it never is.
 	Private *bool `json:"private,omitempty"`
 }
 
-// HandOverProjectJSONBody defines parameters for HandOverProject.
-type HandOverProjectJSONBody struct {
+// HandOverSubnotebookJSONBody defines parameters for HandOverSubnotebook.
+type HandOverSubnotebookJSONBody struct {
 	UserId string `json:"userId"`
 }
 
-// SetProjectRoleJSONBody defines parameters for SetProjectRole.
-type SetProjectRoleJSONBody struct {
-	// Role A role someone can be given in a project.
-	Role GivenProjectRole `json:"role"`
+// SetSubnotebookRoleJSONBody defines parameters for SetSubnotebookRole.
+type SetSubnotebookRoleJSONBody struct {
+	// Role A role someone can be given in a subnotebook.
+	Role GivenSubnotebookRole `json:"role"`
 }
 
-// SetProjectPrivateJSONBody defines parameters for SetProjectPrivate.
-type SetProjectPrivateJSONBody struct {
+// SetSubnotebookPrivateJSONBody defines parameters for SetSubnotebookPrivate.
+type SetSubnotebookPrivateJSONBody struct {
 	// Keep The members to keep in it when making it private.
 	Keep    *[]string `json:"keep,omitempty"`
 	Private bool      `json:"private"`
@@ -5281,119 +5389,11 @@ type SyncPushJSONBody struct {
 	// Schema The app's version of the synced entities (SYNC_SCHEMA).
 	Schema int `json:"schema"`
 
-	// Seq What the sender's copy of the library is up to: the seq of its last snapshot or changes. Left out, the push is not checked against a change of access.
+	// Seq What the sender's copy of the notebook is up to: the seq of its last snapshot or changes. Left out, the push is not checked against a change of access.
 	Seq *int64 `json:"seq,omitempty"`
 
 	// User The ID of the person the operations were made as, when the sender knows it; left out, the session's.
 	User *string `json:"user,omitempty"`
-}
-
-// SetAvatarMultipartBody defines parameters for SetAvatar.
-type SetAvatarMultipartBody struct {
-	File openapi_types.File `json:"file"`
-}
-
-// DeleteAccountJSONBody defines parameters for DeleteAccount.
-type DeleteAccountJSONBody struct {
-	// Email The caller's email address
-	Email string `json:"email"`
-}
-
-// RequestEmailChangeJSONBody defines parameters for RequestEmailChange.
-type RequestEmailChangeJSONBody struct {
-	// Email The new address.
-	Email string `json:"email"`
-}
-
-// ListNotificationsParams defines parameters for ListNotifications.
-type ListNotificationsParams struct {
-	// Before The next cursor from the previous page.
-	Before *string `form:"before,omitempty" json:"before,omitempty"`
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ClearNotificationsJSONBody defines parameters for ClearNotifications.
-type ClearNotificationsJSONBody struct {
-	// Through The ID of the newest notification they have seen.
-	Through string `json:"through"`
-}
-
-// MarkAllNotificationsReadJSONBody defines parameters for MarkAllNotificationsRead.
-type MarkAllNotificationsReadJSONBody struct {
-	// Through The ID of the newest notification the caller has loaded.
-	Through string `json:"through"`
-}
-
-// FinishPasskeyRegistrationJSONBody defines parameters for FinishPasskeyRegistration.
-type FinishPasskeyRegistrationJSONBody struct {
-	CeremonyId string `json:"ceremonyId"`
-
-	// Credential The browser's PublicKeyCredential, as JSON.
-	Credential map[string]interface{} `json:"credential"`
-	Name       *string                `json:"name,omitempty"`
-}
-
-// FinishAuthenticatorSetupJSONBody defines parameters for FinishAuthenticatorSetup.
-type FinishAuthenticatorSetupJSONBody struct {
-	Code string `json:"code"`
-
-	// Name Its name; "Authenticator app" when empty.
-	Name *string `json:"name,omitempty"`
-}
-
-// FinishSecurityKeyRegistrationJSONBody defines parameters for FinishSecurityKeyRegistration.
-type FinishSecurityKeyRegistrationJSONBody struct {
-	CeremonyId string `json:"ceremonyId"`
-
-	// Credential The browser's PublicKeyCredential, as JSON.
-	Credential map[string]interface{} `json:"credential"`
-
-	// Name Its name; "Security key" when empty.
-	Name *string `json:"name,omitempty"`
-}
-
-// ListSecurityEventsParams defines parameters for ListSecurityEvents.
-type ListSecurityEventsParams struct {
-	// Before The ID of the last event of the page before; omitted for the newest.
-	Before *string `form:"before,omitempty" json:"before,omitempty"`
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// SetTimezoneJSONBody defines parameters for SetTimezone.
-type SetTimezoneJSONBody struct {
-	// Clock How the device writes times, which is what an "auto" clock preference means in emails and notifications.
-	Clock *SetTimezoneJSONBodyClock `json:"clock,omitempty"`
-
-	// DateOrder How the device writes dates, for an "auto" date format preference.
-	DateOrder *SetTimezoneJSONBodyDateOrder `json:"dateOrder,omitempty"`
-
-	// Timezone An IANA name, such as "America/Chicago".
-	Timezone string `json:"timezone"`
-
-	// WeekStart The device's first day of the week, 0 for Sunday to 6 for Saturday, for an "auto" week start. Left out, the one reported before stays.
-	WeekStart *int `json:"weekStart,omitempty"`
-}
-
-// SetTimezoneJSONBodyClock defines parameters for SetTimezone.
-type SetTimezoneJSONBodyClock string
-
-// SetTimezoneJSONBodyDateOrder defines parameters for SetTimezone.
-type SetTimezoneJSONBodyDateOrder string
-
-// CreateApiTokenJSONBody defines parameters for CreateApiToken.
-type CreateApiTokenJSONBody struct {
-	// CanWrite False for read only.
-	CanWrite bool `json:"canWrite"`
-
-	// ExpiresInDays Left out, it never expires.
-	ExpiresInDays *int `json:"expiresInDays,omitempty"`
-
-	// LibraryId One library it reaches, as libraryIds with one. Kept for scripts from before libraryIds.
-	LibraryId *string `json:"libraryId,omitempty"`
-
-	// LibraryIds The libraries it reaches. Left out (with libraryId), every library the person is in, now and later. They can be changed later without a new secret.
-	LibraryIds *[]string `json:"libraryIds,omitempty"`
-	Name       string    `json:"name"`
 }
 
 // SetFileLimitsJSONRequestBody defines body for SetFileLimits for application/json ContentType.
@@ -5465,135 +5465,6 @@ type AcceptInviteJSONRequestBody AcceptInviteJSONBody
 // PreviewInviteJSONRequestBody defines body for PreviewInvite for application/json ContentType.
 type PreviewInviteJSONRequestBody = TokenRequest
 
-// CreateLibraryJSONRequestBody defines body for CreateLibrary for application/json ContentType.
-type CreateLibraryJSONRequestBody = NameRequest
-
-// RenameLibraryJSONRequestBody defines body for RenameLibrary for application/json ContentType.
-type RenameLibraryJSONRequestBody = NameRequest
-
-// CreateDictionaryWordJSONRequestBody defines body for CreateDictionaryWord for application/json ContentType.
-type CreateDictionaryWordJSONRequestBody = DictionaryWordCreate
-
-// UpdateDictionaryWordJSONRequestBody defines body for UpdateDictionaryWord for application/json ContentType.
-type UpdateDictionaryWordJSONRequestBody = DictionaryWordPatch
-
-// CreateDrawingShapeJSONRequestBody defines body for CreateDrawingShape for application/json ContentType.
-type CreateDrawingShapeJSONRequestBody = DrawingShapeCreate
-
-// UpdateDrawingShapeJSONRequestBody defines body for UpdateDrawingShape for application/json ContentType.
-type UpdateDrawingShapeJSONRequestBody = DrawingShapePatch
-
-// SaveToFilesJSONRequestBody defines body for SaveToFiles for application/json ContentType.
-type SaveToFilesJSONRequestBody SaveToFilesJSONBody
-
-// UploadFileMultipartRequestBody defines body for UploadFile for multipart/form-data ContentType.
-type UploadFileMultipartRequestBody UploadFileMultipartBody
-
-// UpdateFileVersionJSONRequestBody defines body for UpdateFileVersion for application/json ContentType.
-type UpdateFileVersionJSONRequestBody = FileVersionPatch
-
-// UpdateFileJSONRequestBody defines body for UpdateFile for application/json ContentType.
-type UpdateFileJSONRequestBody = FilePatch
-
-// CheckInFileJSONRequestBody defines body for CheckInFile for application/json ContentType.
-type CheckInFileJSONRequestBody CheckInFileJSONBody
-
-// UploadFileVersionMultipartRequestBody defines body for UploadFileVersion for multipart/form-data ContentType.
-type UploadFileVersionMultipartRequestBody UploadFileVersionMultipartBody
-
-// CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
-type CreateFolderJSONRequestBody = FolderCreate
-
-// UpdateFolderJSONRequestBody defines body for UpdateFolder for application/json ContentType.
-type UpdateFolderJSONRequestBody = FolderPatch
-
-// CreateInviteJSONRequestBody defines body for CreateInvite for application/json ContentType.
-type CreateInviteJSONRequestBody CreateInviteJSONBody
-
-// CreateLibraryThemeJSONRequestBody defines body for CreateLibraryTheme for application/json ContentType.
-type CreateLibraryThemeJSONRequestBody = LibraryThemeCreate
-
-// UpdateLibraryThemeJSONRequestBody defines body for UpdateLibraryTheme for application/json ContentType.
-type UpdateLibraryThemeJSONRequestBody = LibraryThemePatch
-
-// ChangeMemberRoleJSONRequestBody defines body for ChangeMemberRole for application/json ContentType.
-type ChangeMemberRoleJSONRequestBody ChangeMemberRoleJSONBody
-
-// UpdatePageAttachmentJSONRequestBody defines body for UpdatePageAttachment for application/json ContentType.
-type UpdatePageAttachmentJSONRequestBody = PageAttachmentPatch
-
-// CreatePageCommentJSONRequestBody defines body for CreatePageComment for application/json ContentType.
-type CreatePageCommentJSONRequestBody = PageCommentCreate
-
-// UpdatePageCommentJSONRequestBody defines body for UpdatePageComment for application/json ContentType.
-type UpdatePageCommentJSONRequestBody = PageCommentPatch
-
-// CreatePageDrawingJSONRequestBody defines body for CreatePageDrawing for application/json ContentType.
-type CreatePageDrawingJSONRequestBody = PageDrawingCreate
-
-// UpdatePageDrawingJSONRequestBody defines body for UpdatePageDrawing for application/json ContentType.
-type UpdatePageDrawingJSONRequestBody = PageDrawingPatch
-
-// CreatePageFieldJSONRequestBody defines body for CreatePageField for application/json ContentType.
-type CreatePageFieldJSONRequestBody = PageFieldCreate
-
-// UpdatePageFieldJSONRequestBody defines body for UpdatePageField for application/json ContentType.
-type UpdatePageFieldJSONRequestBody = PageFieldPatch
-
-// CreatePageFileJSONRequestBody defines body for CreatePageFile for application/json ContentType.
-type CreatePageFileJSONRequestBody = PageFileCreate
-
-// MovePagesJSONRequestBody defines body for MovePages for application/json ContentType.
-type MovePagesJSONRequestBody = PageMove
-
-// CreatePageTemplateJSONRequestBody defines body for CreatePageTemplate for application/json ContentType.
-type CreatePageTemplateJSONRequestBody = PageTemplateCreate
-
-// UpdatePageTemplateJSONRequestBody defines body for UpdatePageTemplate for application/json ContentType.
-type UpdatePageTemplateJSONRequestBody = PageTemplatePatch
-
-// CreatePageThreadJSONRequestBody defines body for CreatePageThread for application/json ContentType.
-type CreatePageThreadJSONRequestBody = PageThreadCreate
-
-// UpdatePageThreadJSONRequestBody defines body for UpdatePageThread for application/json ContentType.
-type UpdatePageThreadJSONRequestBody = PageThreadPatch
-
-// CreatePageJSONRequestBody defines body for CreatePage for application/json ContentType.
-type CreatePageJSONRequestBody = PageCreate
-
-// UpdatePageJSONRequestBody defines body for UpdatePage for application/json ContentType.
-type UpdatePageJSONRequestBody = PagePatch
-
-// UploadPageAttachmentMultipartRequestBody defines body for UploadPageAttachment for multipart/form-data ContentType.
-type UploadPageAttachmentMultipartRequestBody UploadPageAttachmentMultipartBody
-
-// FetchPageLinkedImageJSONRequestBody defines body for FetchPageLinkedImage for application/json ContentType.
-type FetchPageLinkedImageJSONRequestBody = LinkedImage
-
-// CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
-type CreateProjectJSONRequestBody = ProjectCreate
-
-// UpdateProjectJSONRequestBody defines body for UpdateProject for application/json ContentType.
-type UpdateProjectJSONRequestBody = ProjectPatch
-
-// CreateProjectInviteJSONRequestBody defines body for CreateProjectInvite for application/json ContentType.
-type CreateProjectInviteJSONRequestBody CreateProjectInviteJSONBody
-
-// MoveProjectJSONRequestBody defines body for MoveProject for application/json ContentType.
-type MoveProjectJSONRequestBody MoveProjectJSONBody
-
-// HandOverProjectJSONRequestBody defines body for HandOverProject for application/json ContentType.
-type HandOverProjectJSONRequestBody HandOverProjectJSONBody
-
-// SetProjectRoleJSONRequestBody defines body for SetProjectRole for application/json ContentType.
-type SetProjectRoleJSONRequestBody SetProjectRoleJSONBody
-
-// SetProjectPrivateJSONRequestBody defines body for SetProjectPrivate for application/json ContentType.
-type SetProjectPrivateJSONRequestBody SetProjectPrivateJSONBody
-
-// SyncPushJSONRequestBody defines body for SyncPush for application/json ContentType.
-type SyncPushJSONRequestBody SyncPushJSONBody
-
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = NameRequest
 
@@ -5644,6 +5515,135 @@ type CreateApiTokenJSONRequestBody CreateApiTokenJSONBody
 
 // SetApiTokenReachJSONRequestBody defines body for SetApiTokenReach for application/json ContentType.
 type SetApiTokenReachJSONRequestBody = TokenReach
+
+// CreateNotebookJSONRequestBody defines body for CreateNotebook for application/json ContentType.
+type CreateNotebookJSONRequestBody = NameRequest
+
+// RenameNotebookJSONRequestBody defines body for RenameNotebook for application/json ContentType.
+type RenameNotebookJSONRequestBody = NameRequest
+
+// CreateDictionaryWordJSONRequestBody defines body for CreateDictionaryWord for application/json ContentType.
+type CreateDictionaryWordJSONRequestBody = DictionaryWordCreate
+
+// UpdateDictionaryWordJSONRequestBody defines body for UpdateDictionaryWord for application/json ContentType.
+type UpdateDictionaryWordJSONRequestBody = DictionaryWordPatch
+
+// CreateDrawingShapeJSONRequestBody defines body for CreateDrawingShape for application/json ContentType.
+type CreateDrawingShapeJSONRequestBody = DrawingShapeCreate
+
+// UpdateDrawingShapeJSONRequestBody defines body for UpdateDrawingShape for application/json ContentType.
+type UpdateDrawingShapeJSONRequestBody = DrawingShapePatch
+
+// SaveToFilesJSONRequestBody defines body for SaveToFiles for application/json ContentType.
+type SaveToFilesJSONRequestBody SaveToFilesJSONBody
+
+// UploadFileMultipartRequestBody defines body for UploadFile for multipart/form-data ContentType.
+type UploadFileMultipartRequestBody UploadFileMultipartBody
+
+// UpdateFileVersionJSONRequestBody defines body for UpdateFileVersion for application/json ContentType.
+type UpdateFileVersionJSONRequestBody = FileVersionPatch
+
+// UpdateFileJSONRequestBody defines body for UpdateFile for application/json ContentType.
+type UpdateFileJSONRequestBody = FilePatch
+
+// CheckInFileJSONRequestBody defines body for CheckInFile for application/json ContentType.
+type CheckInFileJSONRequestBody CheckInFileJSONBody
+
+// UploadFileVersionMultipartRequestBody defines body for UploadFileVersion for multipart/form-data ContentType.
+type UploadFileVersionMultipartRequestBody UploadFileVersionMultipartBody
+
+// CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
+type CreateFolderJSONRequestBody = FolderCreate
+
+// UpdateFolderJSONRequestBody defines body for UpdateFolder for application/json ContentType.
+type UpdateFolderJSONRequestBody = FolderPatch
+
+// CreateInviteJSONRequestBody defines body for CreateInvite for application/json ContentType.
+type CreateInviteJSONRequestBody CreateInviteJSONBody
+
+// ChangeMemberRoleJSONRequestBody defines body for ChangeMemberRole for application/json ContentType.
+type ChangeMemberRoleJSONRequestBody ChangeMemberRoleJSONBody
+
+// UpdateNoteAttachmentJSONRequestBody defines body for UpdateNoteAttachment for application/json ContentType.
+type UpdateNoteAttachmentJSONRequestBody = NoteAttachmentPatch
+
+// CreateNoteCommentJSONRequestBody defines body for CreateNoteComment for application/json ContentType.
+type CreateNoteCommentJSONRequestBody = NoteCommentCreate
+
+// UpdateNoteCommentJSONRequestBody defines body for UpdateNoteComment for application/json ContentType.
+type UpdateNoteCommentJSONRequestBody = NoteCommentPatch
+
+// CreateNoteDrawingJSONRequestBody defines body for CreateNoteDrawing for application/json ContentType.
+type CreateNoteDrawingJSONRequestBody = NoteDrawingCreate
+
+// UpdateNoteDrawingJSONRequestBody defines body for UpdateNoteDrawing for application/json ContentType.
+type UpdateNoteDrawingJSONRequestBody = NoteDrawingPatch
+
+// CreateNoteFieldJSONRequestBody defines body for CreateNoteField for application/json ContentType.
+type CreateNoteFieldJSONRequestBody = NoteFieldCreate
+
+// UpdateNoteFieldJSONRequestBody defines body for UpdateNoteField for application/json ContentType.
+type UpdateNoteFieldJSONRequestBody = NoteFieldPatch
+
+// CreateNoteFileJSONRequestBody defines body for CreateNoteFile for application/json ContentType.
+type CreateNoteFileJSONRequestBody = NoteFileCreate
+
+// MoveNotesJSONRequestBody defines body for MoveNotes for application/json ContentType.
+type MoveNotesJSONRequestBody = NoteMove
+
+// CreateNoteTemplateJSONRequestBody defines body for CreateNoteTemplate for application/json ContentType.
+type CreateNoteTemplateJSONRequestBody = NoteTemplateCreate
+
+// UpdateNoteTemplateJSONRequestBody defines body for UpdateNoteTemplate for application/json ContentType.
+type UpdateNoteTemplateJSONRequestBody = NoteTemplatePatch
+
+// CreateNoteThreadJSONRequestBody defines body for CreateNoteThread for application/json ContentType.
+type CreateNoteThreadJSONRequestBody = NoteThreadCreate
+
+// UpdateNoteThreadJSONRequestBody defines body for UpdateNoteThread for application/json ContentType.
+type UpdateNoteThreadJSONRequestBody = NoteThreadPatch
+
+// CreateNotebookThemeJSONRequestBody defines body for CreateNotebookTheme for application/json ContentType.
+type CreateNotebookThemeJSONRequestBody = NotebookThemeCreate
+
+// UpdateNotebookThemeJSONRequestBody defines body for UpdateNotebookTheme for application/json ContentType.
+type UpdateNotebookThemeJSONRequestBody = NotebookThemePatch
+
+// CreateNoteJSONRequestBody defines body for CreateNote for application/json ContentType.
+type CreateNoteJSONRequestBody = NoteCreate
+
+// UpdateNoteJSONRequestBody defines body for UpdateNote for application/json ContentType.
+type UpdateNoteJSONRequestBody = NotePatch
+
+// UploadNoteAttachmentMultipartRequestBody defines body for UploadNoteAttachment for multipart/form-data ContentType.
+type UploadNoteAttachmentMultipartRequestBody UploadNoteAttachmentMultipartBody
+
+// FetchNoteLinkedImageJSONRequestBody defines body for FetchNoteLinkedImage for application/json ContentType.
+type FetchNoteLinkedImageJSONRequestBody = LinkedImage
+
+// CreateSubnotebookJSONRequestBody defines body for CreateSubnotebook for application/json ContentType.
+type CreateSubnotebookJSONRequestBody = SubnotebookCreate
+
+// UpdateSubnotebookJSONRequestBody defines body for UpdateSubnotebook for application/json ContentType.
+type UpdateSubnotebookJSONRequestBody = SubnotebookPatch
+
+// CreateSubnotebookInviteJSONRequestBody defines body for CreateSubnotebookInvite for application/json ContentType.
+type CreateSubnotebookInviteJSONRequestBody CreateSubnotebookInviteJSONBody
+
+// MoveSubnotebookJSONRequestBody defines body for MoveSubnotebook for application/json ContentType.
+type MoveSubnotebookJSONRequestBody MoveSubnotebookJSONBody
+
+// HandOverSubnotebookJSONRequestBody defines body for HandOverSubnotebook for application/json ContentType.
+type HandOverSubnotebookJSONRequestBody HandOverSubnotebookJSONBody
+
+// SetSubnotebookRoleJSONRequestBody defines body for SetSubnotebookRole for application/json ContentType.
+type SetSubnotebookRoleJSONRequestBody SetSubnotebookRoleJSONBody
+
+// SetSubnotebookPrivateJSONRequestBody defines body for SetSubnotebookPrivate for application/json ContentType.
+type SetSubnotebookPrivateJSONRequestBody SetSubnotebookPrivateJSONBody
+
+// SyncPushJSONRequestBody defines body for SyncPush for application/json ContentType.
+type SyncPushJSONRequestBody SyncPushJSONBody
 
 // AsThemeValue0 returns the union data inside the ThemeValue as a ThemeValue0
 func (t ThemeValue) AsThemeValue0() (ThemeValue0, error) {
@@ -6050,348 +6050,6 @@ type ServerInterface interface {
 	// (POST /invites/preview)
 	PreviewInvite(w http.ResponseWriter, r *http.Request)
 
-	// (GET /libraries)
-	ListLibraries(w http.ResponseWriter, r *http.Request)
-
-	// (POST /libraries)
-	CreateLibrary(w http.ResponseWriter, r *http.Request)
-
-	// (DELETE /libraries/{libraryId})
-	DeleteLibrary(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-
-	// (PATCH /libraries/{libraryId})
-	RenameLibrary(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-
-	// (GET /libraries/{libraryId}/attachments/{attachmentId}/file)
-	DownloadAttachment(w http.ResponseWriter, r *http.Request, libraryId LibraryId, attachmentId AttachmentId)
-	// ListDictionaryWords List dictionary words
-	// (GET /libraries/{libraryId}/dictionary-words)
-	ListDictionaryWords(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListDictionaryWordsParams)
-	// CreateDictionaryWord Make a dictionary word
-	// (POST /libraries/{libraryId}/dictionary-words)
-	CreateDictionaryWord(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreateDictionaryWordParams)
-	// DeleteDictionaryWord Delete a dictionary word
-	// (DELETE /libraries/{libraryId}/dictionary-words/{dictionaryWordId})
-	DeleteDictionaryWord(w http.ResponseWriter, r *http.Request, libraryId LibraryId, dictionaryWordId DictionaryWordId, params DeleteDictionaryWordParams)
-	// GetDictionaryWord Get a dictionary word
-	// (GET /libraries/{libraryId}/dictionary-words/{dictionaryWordId})
-	GetDictionaryWord(w http.ResponseWriter, r *http.Request, libraryId LibraryId, dictionaryWordId DictionaryWordId, params GetDictionaryWordParams)
-	// UpdateDictionaryWord Change a dictionary word
-	// (PATCH /libraries/{libraryId}/dictionary-words/{dictionaryWordId})
-	UpdateDictionaryWord(w http.ResponseWriter, r *http.Request, libraryId LibraryId, dictionaryWordId DictionaryWordId, params UpdateDictionaryWordParams)
-	// ListDrawingShapes List drawing shapes
-	// (GET /libraries/{libraryId}/drawing-shapes)
-	ListDrawingShapes(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListDrawingShapesParams)
-	// CreateDrawingShape Make a drawing shape
-	// (POST /libraries/{libraryId}/drawing-shapes)
-	CreateDrawingShape(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreateDrawingShapeParams)
-	// DeleteDrawingShape Delete a drawing shape
-	// (DELETE /libraries/{libraryId}/drawing-shapes/{drawingShapeId})
-	DeleteDrawingShape(w http.ResponseWriter, r *http.Request, libraryId LibraryId, drawingShapeId DrawingShapeId, params DeleteDrawingShapeParams)
-	// GetDrawingShape Get a drawing shape
-	// (GET /libraries/{libraryId}/drawing-shapes/{drawingShapeId})
-	GetDrawingShape(w http.ResponseWriter, r *http.Request, libraryId LibraryId, drawingShapeId DrawingShapeId, params GetDrawingShapeParams)
-	// UpdateDrawingShape Change a drawing shape
-	// (PATCH /libraries/{libraryId}/drawing-shapes/{drawingShapeId})
-	UpdateDrawingShape(w http.ResponseWriter, r *http.Request, libraryId LibraryId, drawingShapeId DrawingShapeId, params UpdateDrawingShapeParams)
-
-	// (POST /libraries/{libraryId}/file-saves)
-	SaveToFiles(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-
-	// (POST /libraries/{libraryId}/file-uploads)
-	UploadFile(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-	// ListFileVersions List file versions
-	// (GET /libraries/{libraryId}/file-versions)
-	ListFileVersions(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListFileVersionsParams)
-	// DeleteFileVersion Delete a file version
-	// (DELETE /libraries/{libraryId}/file-versions/{fileVersionId})
-	DeleteFileVersion(w http.ResponseWriter, r *http.Request, libraryId LibraryId, fileVersionId FileVersionId, params DeleteFileVersionParams)
-	// GetFileVersion Get a file version
-	// (GET /libraries/{libraryId}/file-versions/{fileVersionId})
-	GetFileVersion(w http.ResponseWriter, r *http.Request, libraryId LibraryId, fileVersionId FileVersionId, params GetFileVersionParams)
-	// UpdateFileVersion Change a file version
-	// (PATCH /libraries/{libraryId}/file-versions/{fileVersionId})
-	UpdateFileVersion(w http.ResponseWriter, r *http.Request, libraryId LibraryId, fileVersionId FileVersionId, params UpdateFileVersionParams)
-
-	// (GET /libraries/{libraryId}/file-versions/{fileVersionId}/file)
-	DownloadFileVersion(w http.ResponseWriter, r *http.Request, libraryId LibraryId, fileVersionId FileVersionId, params DownloadFileVersionParams)
-	// ListFiles List files
-	// (GET /libraries/{libraryId}/files)
-	ListFiles(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListFilesParams)
-
-	// (GET /libraries/{libraryId}/files-usage)
-	GetFilesUsage(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-	// DeleteFile Delete a file
-	// (DELETE /libraries/{libraryId}/files/{fileId})
-	DeleteFile(w http.ResponseWriter, r *http.Request, libraryId LibraryId, fileId FileId, params DeleteFileParams)
-	// GetFile Get a file
-	// (GET /libraries/{libraryId}/files/{fileId})
-	GetFile(w http.ResponseWriter, r *http.Request, libraryId LibraryId, fileId FileId, params GetFileParams)
-	// UpdateFile Change a file
-	// (PATCH /libraries/{libraryId}/files/{fileId})
-	UpdateFile(w http.ResponseWriter, r *http.Request, libraryId LibraryId, fileId FileId, params UpdateFileParams)
-
-	// (POST /libraries/{libraryId}/files/{fileId}/check-in)
-	CheckInFile(w http.ResponseWriter, r *http.Request, libraryId LibraryId, fileId FileId)
-
-	// (POST /libraries/{libraryId}/files/{fileId}/check-out)
-	CheckOutFile(w http.ResponseWriter, r *http.Request, libraryId LibraryId, fileId FileId)
-
-	// (POST /libraries/{libraryId}/files/{fileId}/versions)
-	UploadFileVersion(w http.ResponseWriter, r *http.Request, libraryId LibraryId, fileId FileId)
-	// ListFolders List folders
-	// (GET /libraries/{libraryId}/folders)
-	ListFolders(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListFoldersParams)
-	// CreateFolder Make a folder
-	// (POST /libraries/{libraryId}/folders)
-	CreateFolder(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreateFolderParams)
-	// DeleteFolder Delete a folder
-	// (DELETE /libraries/{libraryId}/folders/{folderId})
-	DeleteFolder(w http.ResponseWriter, r *http.Request, libraryId LibraryId, folderId FolderId, params DeleteFolderParams)
-	// GetFolder Get a folder
-	// (GET /libraries/{libraryId}/folders/{folderId})
-	GetFolder(w http.ResponseWriter, r *http.Request, libraryId LibraryId, folderId FolderId, params GetFolderParams)
-	// UpdateFolder Change a folder
-	// (PATCH /libraries/{libraryId}/folders/{folderId})
-	UpdateFolder(w http.ResponseWriter, r *http.Request, libraryId LibraryId, folderId FolderId, params UpdateFolderParams)
-
-	// (GET /libraries/{libraryId}/former-members)
-	ListFormerMembers(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-
-	// (GET /libraries/{libraryId}/invites)
-	ListInvites(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-
-	// (POST /libraries/{libraryId}/invites)
-	CreateInvite(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-
-	// (DELETE /libraries/{libraryId}/invites/{inviteId})
-	RevokeInvite(w http.ResponseWriter, r *http.Request, libraryId LibraryId, inviteId InviteId)
-	// ListLibraryThemes List library themes
-	// (GET /libraries/{libraryId}/library-themes)
-	ListLibraryThemes(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListLibraryThemesParams)
-	// CreateLibraryTheme Make a library theme
-	// (POST /libraries/{libraryId}/library-themes)
-	CreateLibraryTheme(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreateLibraryThemeParams)
-	// DeleteLibraryTheme Delete a library theme
-	// (DELETE /libraries/{libraryId}/library-themes/{libraryThemeId})
-	DeleteLibraryTheme(w http.ResponseWriter, r *http.Request, libraryId LibraryId, libraryThemeId LibraryThemeId, params DeleteLibraryThemeParams)
-	// GetLibraryTheme Get a library theme
-	// (GET /libraries/{libraryId}/library-themes/{libraryThemeId})
-	GetLibraryTheme(w http.ResponseWriter, r *http.Request, libraryId LibraryId, libraryThemeId LibraryThemeId, params GetLibraryThemeParams)
-	// UpdateLibraryTheme Change a library theme
-	// (PATCH /libraries/{libraryId}/library-themes/{libraryThemeId})
-	UpdateLibraryTheme(w http.ResponseWriter, r *http.Request, libraryId LibraryId, libraryThemeId LibraryThemeId, params UpdateLibraryThemeParams)
-
-	// (GET /libraries/{libraryId}/members)
-	ListMembers(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-
-	// (DELETE /libraries/{libraryId}/members/{userId})
-	RemoveMember(w http.ResponseWriter, r *http.Request, libraryId LibraryId, userId UserId)
-
-	// (PATCH /libraries/{libraryId}/members/{userId})
-	ChangeMemberRole(w http.ResponseWriter, r *http.Request, libraryId LibraryId, userId UserId)
-	// ListPageAttachments List page attachments
-	// (GET /libraries/{libraryId}/page-attachments)
-	ListPageAttachments(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListPageAttachmentsParams)
-	// DeletePageAttachment Delete a page attachment
-	// (DELETE /libraries/{libraryId}/page-attachments/{pageAttachmentId})
-	DeletePageAttachment(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageAttachmentId PageAttachmentId, params DeletePageAttachmentParams)
-	// GetPageAttachment Get a page attachment
-	// (GET /libraries/{libraryId}/page-attachments/{pageAttachmentId})
-	GetPageAttachment(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageAttachmentId PageAttachmentId, params GetPageAttachmentParams)
-	// UpdatePageAttachment Change a page attachment
-	// (PATCH /libraries/{libraryId}/page-attachments/{pageAttachmentId})
-	UpdatePageAttachment(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageAttachmentId PageAttachmentId, params UpdatePageAttachmentParams)
-	// ListPageComments List page comments
-	// (GET /libraries/{libraryId}/page-comments)
-	ListPageComments(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListPageCommentsParams)
-	// CreatePageComment Make a page comment
-	// (POST /libraries/{libraryId}/page-comments)
-	CreatePageComment(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreatePageCommentParams)
-	// DeletePageComment Delete a page comment
-	// (DELETE /libraries/{libraryId}/page-comments/{pageCommentId})
-	DeletePageComment(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageCommentId PageCommentId, params DeletePageCommentParams)
-	// GetPageComment Get a page comment
-	// (GET /libraries/{libraryId}/page-comments/{pageCommentId})
-	GetPageComment(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageCommentId PageCommentId, params GetPageCommentParams)
-	// UpdatePageComment Change a page comment
-	// (PATCH /libraries/{libraryId}/page-comments/{pageCommentId})
-	UpdatePageComment(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageCommentId PageCommentId, params UpdatePageCommentParams)
-	// ListPageDrawings List page drawings
-	// (GET /libraries/{libraryId}/page-drawings)
-	ListPageDrawings(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListPageDrawingsParams)
-	// CreatePageDrawing Make a page drawing
-	// (POST /libraries/{libraryId}/page-drawings)
-	CreatePageDrawing(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreatePageDrawingParams)
-	// DeletePageDrawing Delete a page drawing
-	// (DELETE /libraries/{libraryId}/page-drawings/{pageDrawingId})
-	DeletePageDrawing(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageDrawingId PageDrawingId, params DeletePageDrawingParams)
-	// GetPageDrawing Get a page drawing
-	// (GET /libraries/{libraryId}/page-drawings/{pageDrawingId})
-	GetPageDrawing(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageDrawingId PageDrawingId, params GetPageDrawingParams)
-	// UpdatePageDrawing Change a page drawing
-	// (PATCH /libraries/{libraryId}/page-drawings/{pageDrawingId})
-	UpdatePageDrawing(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageDrawingId PageDrawingId, params UpdatePageDrawingParams)
-	// ListPageFields List page fields
-	// (GET /libraries/{libraryId}/page-fields)
-	ListPageFields(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListPageFieldsParams)
-	// CreatePageField Make a page field
-	// (POST /libraries/{libraryId}/page-fields)
-	CreatePageField(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreatePageFieldParams)
-	// DeletePageField Delete a page field
-	// (DELETE /libraries/{libraryId}/page-fields/{pageFieldId})
-	DeletePageField(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageFieldId PageFieldId, params DeletePageFieldParams)
-	// GetPageField Get a page field
-	// (GET /libraries/{libraryId}/page-fields/{pageFieldId})
-	GetPageField(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageFieldId PageFieldId, params GetPageFieldParams)
-	// UpdatePageField Change a page field
-	// (PATCH /libraries/{libraryId}/page-fields/{pageFieldId})
-	UpdatePageField(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageFieldId PageFieldId, params UpdatePageFieldParams)
-	// ListPageFiles List page files
-	// (GET /libraries/{libraryId}/page-files)
-	ListPageFiles(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListPageFilesParams)
-	// CreatePageFile Make a page file
-	// (POST /libraries/{libraryId}/page-files)
-	CreatePageFile(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreatePageFileParams)
-	// DeletePageFile Delete a page file
-	// (DELETE /libraries/{libraryId}/page-files/{pageFileId})
-	DeletePageFile(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageFileId PageFileId, params DeletePageFileParams)
-	// GetPageFile Get a page file
-	// (GET /libraries/{libraryId}/page-files/{pageFileId})
-	GetPageFile(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageFileId PageFileId, params GetPageFileParams)
-
-	// (POST /libraries/{libraryId}/page-moves)
-	MovePages(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-	// ListPageTemplates List page templates
-	// (GET /libraries/{libraryId}/page-templates)
-	ListPageTemplates(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListPageTemplatesParams)
-	// CreatePageTemplate Make a page template
-	// (POST /libraries/{libraryId}/page-templates)
-	CreatePageTemplate(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreatePageTemplateParams)
-	// DeletePageTemplate Delete a page template
-	// (DELETE /libraries/{libraryId}/page-templates/{pageTemplateId})
-	DeletePageTemplate(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageTemplateId PageTemplateId, params DeletePageTemplateParams)
-	// GetPageTemplate Get a page template
-	// (GET /libraries/{libraryId}/page-templates/{pageTemplateId})
-	GetPageTemplate(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageTemplateId PageTemplateId, params GetPageTemplateParams)
-	// UpdatePageTemplate Change a page template
-	// (PATCH /libraries/{libraryId}/page-templates/{pageTemplateId})
-	UpdatePageTemplate(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageTemplateId PageTemplateId, params UpdatePageTemplateParams)
-	// ListPageThreads List page threads
-	// (GET /libraries/{libraryId}/page-threads)
-	ListPageThreads(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListPageThreadsParams)
-	// CreatePageThread Make a page thread
-	// (POST /libraries/{libraryId}/page-threads)
-	CreatePageThread(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreatePageThreadParams)
-	// DeletePageThread Delete a page thread
-	// (DELETE /libraries/{libraryId}/page-threads/{pageThreadId})
-	DeletePageThread(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageThreadId PageThreadId, params DeletePageThreadParams)
-	// GetPageThread Get a page thread
-	// (GET /libraries/{libraryId}/page-threads/{pageThreadId})
-	GetPageThread(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageThreadId PageThreadId, params GetPageThreadParams)
-	// UpdatePageThread Change a page thread
-	// (PATCH /libraries/{libraryId}/page-threads/{pageThreadId})
-	UpdatePageThread(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageThreadId PageThreadId, params UpdatePageThreadParams)
-	// ListPages List pages
-	// (GET /libraries/{libraryId}/pages)
-	ListPages(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListPagesParams)
-	// CreatePage Make a page
-	// (POST /libraries/{libraryId}/pages)
-	CreatePage(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreatePageParams)
-	// DeletePage Delete a page
-	// (DELETE /libraries/{libraryId}/pages/{pageId})
-	DeletePage(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageId PageId, params DeletePageParams)
-	// GetPage Get a page
-	// (GET /libraries/{libraryId}/pages/{pageId})
-	GetPage(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageId PageId, params GetPageParams)
-	// UpdatePage Change a page
-	// (PATCH /libraries/{libraryId}/pages/{pageId})
-	UpdatePage(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageId PageId, params UpdatePageParams)
-
-	// (POST /libraries/{libraryId}/pages/{pageId}/attachments)
-	UploadPageAttachment(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageId PageId)
-
-	// (POST /libraries/{libraryId}/pages/{pageId}/linked-images)
-	FetchPageLinkedImage(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageId PageId)
-
-	// (GET /libraries/{libraryId}/pages/{pageId}/versions)
-	ListPageVersions(w http.ResponseWriter, r *http.Request, libraryId LibraryId, pageId PageId)
-
-	// (GET /libraries/{libraryId}/people)
-	ListLibraryPeople(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-
-	// (GET /libraries/{libraryId}/private-projects)
-	GetPrivateProjectsUse(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-	// ListProjects List projects
-	// (GET /libraries/{libraryId}/projects)
-	ListProjects(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params ListProjectsParams)
-	// CreateProject Make a project
-	// (POST /libraries/{libraryId}/projects)
-	CreateProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params CreateProjectParams)
-	// DeleteProject Delete a project
-	// (DELETE /libraries/{libraryId}/projects/{projectId})
-	DeleteProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, params DeleteProjectParams)
-	// GetProject Get a project
-	// (GET /libraries/{libraryId}/projects/{projectId})
-	GetProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, params GetProjectParams)
-	// UpdateProject Change a project
-	// (PATCH /libraries/{libraryId}/projects/{projectId})
-	UpdateProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, params UpdateProjectParams)
-
-	// (GET /libraries/{libraryId}/projects/{projectId}/activity)
-	ListProjectActivity(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-
-	// (GET /libraries/{libraryId}/projects/{projectId}/guests)
-	ListProjectGuests(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-
-	// (DELETE /libraries/{libraryId}/projects/{projectId}/guests/{userId})
-	UnshareProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, userId UserId)
-
-	// (PUT /libraries/{libraryId}/projects/{projectId}/guests/{userId})
-	ShareProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, userId UserId)
-
-	// (GET /libraries/{libraryId}/projects/{projectId}/invites)
-	ListProjectInvites(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-
-	// (POST /libraries/{libraryId}/projects/{projectId}/invites)
-	CreateProjectInvite(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-
-	// (PUT /libraries/{libraryId}/projects/{projectId}/library)
-	MoveProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-
-	// (PUT /libraries/{libraryId}/projects/{projectId}/owner)
-	HandOverProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-
-	// (GET /libraries/{libraryId}/projects/{projectId}/people)
-	ListProjectPeople(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-
-	// (DELETE /libraries/{libraryId}/projects/{projectId}/people/{userId})
-	LeaveProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, userId UserId)
-
-	// (PUT /libraries/{libraryId}/projects/{projectId}/people/{userId})
-	SetProjectRole(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId, userId UserId)
-
-	// (GET /libraries/{libraryId}/projects/{projectId}/private)
-	PreviewPrivateProject(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-
-	// (PUT /libraries/{libraryId}/projects/{projectId}/private)
-	SetProjectPrivate(w http.ResponseWriter, r *http.Request, libraryId LibraryId, projectId ProjectId)
-
-	// (GET /libraries/{libraryId}/sync/bootstrap)
-	SyncBootstrap(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params SyncBootstrapParams)
-
-	// (GET /libraries/{libraryId}/sync/changes)
-	SyncChanges(w http.ResponseWriter, r *http.Request, libraryId LibraryId, params SyncChangesParams)
-
-	// (POST /libraries/{libraryId}/sync/push)
-	SyncPush(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-
-	// (GET /libraries/{libraryId}/theme-use)
-	GetThemeUse(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-
-	// (GET /libraries/{libraryId}/trash)
-	ListTrash(w http.ResponseWriter, r *http.Request, libraryId LibraryId)
-
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
 
@@ -6514,6 +6172,348 @@ type ServerInterface interface {
 
 	// (PATCH /me/tokens/{tokenId})
 	SetApiTokenReach(w http.ResponseWriter, r *http.Request, tokenId string)
+
+	// (GET /notebooks)
+	ListNotebooks(w http.ResponseWriter, r *http.Request)
+
+	// (POST /notebooks)
+	CreateNotebook(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /notebooks/{notebookId})
+	DeleteNotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (PATCH /notebooks/{notebookId})
+	RenameNotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (GET /notebooks/{notebookId}/attachments/{attachmentId}/file)
+	DownloadAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, attachmentId AttachmentId)
+	// ListDictionaryWords List dictionary words
+	// (GET /notebooks/{notebookId}/dictionary-words)
+	ListDictionaryWords(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListDictionaryWordsParams)
+	// CreateDictionaryWord Make a dictionary word
+	// (POST /notebooks/{notebookId}/dictionary-words)
+	CreateDictionaryWord(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateDictionaryWordParams)
+	// DeleteDictionaryWord Delete a dictionary word
+	// (DELETE /notebooks/{notebookId}/dictionary-words/{dictionaryWordId})
+	DeleteDictionaryWord(w http.ResponseWriter, r *http.Request, notebookId NotebookId, dictionaryWordId DictionaryWordId, params DeleteDictionaryWordParams)
+	// GetDictionaryWord Get a dictionary word
+	// (GET /notebooks/{notebookId}/dictionary-words/{dictionaryWordId})
+	GetDictionaryWord(w http.ResponseWriter, r *http.Request, notebookId NotebookId, dictionaryWordId DictionaryWordId, params GetDictionaryWordParams)
+	// UpdateDictionaryWord Change a dictionary word
+	// (PATCH /notebooks/{notebookId}/dictionary-words/{dictionaryWordId})
+	UpdateDictionaryWord(w http.ResponseWriter, r *http.Request, notebookId NotebookId, dictionaryWordId DictionaryWordId, params UpdateDictionaryWordParams)
+	// ListDrawingShapes List drawing shapes
+	// (GET /notebooks/{notebookId}/drawing-shapes)
+	ListDrawingShapes(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListDrawingShapesParams)
+	// CreateDrawingShape Make a drawing shape
+	// (POST /notebooks/{notebookId}/drawing-shapes)
+	CreateDrawingShape(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateDrawingShapeParams)
+	// DeleteDrawingShape Delete a drawing shape
+	// (DELETE /notebooks/{notebookId}/drawing-shapes/{drawingShapeId})
+	DeleteDrawingShape(w http.ResponseWriter, r *http.Request, notebookId NotebookId, drawingShapeId DrawingShapeId, params DeleteDrawingShapeParams)
+	// GetDrawingShape Get a drawing shape
+	// (GET /notebooks/{notebookId}/drawing-shapes/{drawingShapeId})
+	GetDrawingShape(w http.ResponseWriter, r *http.Request, notebookId NotebookId, drawingShapeId DrawingShapeId, params GetDrawingShapeParams)
+	// UpdateDrawingShape Change a drawing shape
+	// (PATCH /notebooks/{notebookId}/drawing-shapes/{drawingShapeId})
+	UpdateDrawingShape(w http.ResponseWriter, r *http.Request, notebookId NotebookId, drawingShapeId DrawingShapeId, params UpdateDrawingShapeParams)
+
+	// (POST /notebooks/{notebookId}/file-saves)
+	SaveToFiles(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (POST /notebooks/{notebookId}/file-uploads)
+	UploadFile(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+	// ListFileVersions List file versions
+	// (GET /notebooks/{notebookId}/file-versions)
+	ListFileVersions(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListFileVersionsParams)
+	// DeleteFileVersion Delete a file version
+	// (DELETE /notebooks/{notebookId}/file-versions/{fileVersionId})
+	DeleteFileVersion(w http.ResponseWriter, r *http.Request, notebookId NotebookId, fileVersionId FileVersionId, params DeleteFileVersionParams)
+	// GetFileVersion Get a file version
+	// (GET /notebooks/{notebookId}/file-versions/{fileVersionId})
+	GetFileVersion(w http.ResponseWriter, r *http.Request, notebookId NotebookId, fileVersionId FileVersionId, params GetFileVersionParams)
+	// UpdateFileVersion Change a file version
+	// (PATCH /notebooks/{notebookId}/file-versions/{fileVersionId})
+	UpdateFileVersion(w http.ResponseWriter, r *http.Request, notebookId NotebookId, fileVersionId FileVersionId, params UpdateFileVersionParams)
+
+	// (GET /notebooks/{notebookId}/file-versions/{fileVersionId}/file)
+	DownloadFileVersion(w http.ResponseWriter, r *http.Request, notebookId NotebookId, fileVersionId FileVersionId, params DownloadFileVersionParams)
+	// ListFiles List files
+	// (GET /notebooks/{notebookId}/files)
+	ListFiles(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListFilesParams)
+
+	// (GET /notebooks/{notebookId}/files-usage)
+	GetFilesUsage(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+	// DeleteFile Delete a file
+	// (DELETE /notebooks/{notebookId}/files/{fileId})
+	DeleteFile(w http.ResponseWriter, r *http.Request, notebookId NotebookId, fileId FileId, params DeleteFileParams)
+	// GetFile Get a file
+	// (GET /notebooks/{notebookId}/files/{fileId})
+	GetFile(w http.ResponseWriter, r *http.Request, notebookId NotebookId, fileId FileId, params GetFileParams)
+	// UpdateFile Change a file
+	// (PATCH /notebooks/{notebookId}/files/{fileId})
+	UpdateFile(w http.ResponseWriter, r *http.Request, notebookId NotebookId, fileId FileId, params UpdateFileParams)
+
+	// (POST /notebooks/{notebookId}/files/{fileId}/check-in)
+	CheckInFile(w http.ResponseWriter, r *http.Request, notebookId NotebookId, fileId FileId)
+
+	// (POST /notebooks/{notebookId}/files/{fileId}/check-out)
+	CheckOutFile(w http.ResponseWriter, r *http.Request, notebookId NotebookId, fileId FileId)
+
+	// (POST /notebooks/{notebookId}/files/{fileId}/versions)
+	UploadFileVersion(w http.ResponseWriter, r *http.Request, notebookId NotebookId, fileId FileId)
+	// ListFolders List folders
+	// (GET /notebooks/{notebookId}/folders)
+	ListFolders(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListFoldersParams)
+	// CreateFolder Make a folder
+	// (POST /notebooks/{notebookId}/folders)
+	CreateFolder(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateFolderParams)
+	// DeleteFolder Delete a folder
+	// (DELETE /notebooks/{notebookId}/folders/{folderId})
+	DeleteFolder(w http.ResponseWriter, r *http.Request, notebookId NotebookId, folderId FolderId, params DeleteFolderParams)
+	// GetFolder Get a folder
+	// (GET /notebooks/{notebookId}/folders/{folderId})
+	GetFolder(w http.ResponseWriter, r *http.Request, notebookId NotebookId, folderId FolderId, params GetFolderParams)
+	// UpdateFolder Change a folder
+	// (PATCH /notebooks/{notebookId}/folders/{folderId})
+	UpdateFolder(w http.ResponseWriter, r *http.Request, notebookId NotebookId, folderId FolderId, params UpdateFolderParams)
+
+	// (GET /notebooks/{notebookId}/former-members)
+	ListFormerMembers(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (GET /notebooks/{notebookId}/invites)
+	ListInvites(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (POST /notebooks/{notebookId}/invites)
+	CreateInvite(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (DELETE /notebooks/{notebookId}/invites/{inviteId})
+	RevokeInvite(w http.ResponseWriter, r *http.Request, notebookId NotebookId, inviteId InviteId)
+
+	// (GET /notebooks/{notebookId}/members)
+	ListMembers(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (DELETE /notebooks/{notebookId}/members/{userId})
+	RemoveMember(w http.ResponseWriter, r *http.Request, notebookId NotebookId, userId UserId)
+
+	// (PATCH /notebooks/{notebookId}/members/{userId})
+	ChangeMemberRole(w http.ResponseWriter, r *http.Request, notebookId NotebookId, userId UserId)
+	// ListNoteAttachments List note attachments
+	// (GET /notebooks/{notebookId}/note-attachments)
+	ListNoteAttachments(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListNoteAttachmentsParams)
+	// DeleteNoteAttachment Delete a note attachment
+	// (DELETE /notebooks/{notebookId}/note-attachments/{noteAttachmentId})
+	DeleteNoteAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteAttachmentId NoteAttachmentId, params DeleteNoteAttachmentParams)
+	// GetNoteAttachment Get a note attachment
+	// (GET /notebooks/{notebookId}/note-attachments/{noteAttachmentId})
+	GetNoteAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteAttachmentId NoteAttachmentId, params GetNoteAttachmentParams)
+	// UpdateNoteAttachment Change a note attachment
+	// (PATCH /notebooks/{notebookId}/note-attachments/{noteAttachmentId})
+	UpdateNoteAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteAttachmentId NoteAttachmentId, params UpdateNoteAttachmentParams)
+	// ListNoteComments List note comments
+	// (GET /notebooks/{notebookId}/note-comments)
+	ListNoteComments(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListNoteCommentsParams)
+	// CreateNoteComment Make a note comment
+	// (POST /notebooks/{notebookId}/note-comments)
+	CreateNoteComment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateNoteCommentParams)
+	// DeleteNoteComment Delete a note comment
+	// (DELETE /notebooks/{notebookId}/note-comments/{noteCommentId})
+	DeleteNoteComment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteCommentId NoteCommentId, params DeleteNoteCommentParams)
+	// GetNoteComment Get a note comment
+	// (GET /notebooks/{notebookId}/note-comments/{noteCommentId})
+	GetNoteComment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteCommentId NoteCommentId, params GetNoteCommentParams)
+	// UpdateNoteComment Change a note comment
+	// (PATCH /notebooks/{notebookId}/note-comments/{noteCommentId})
+	UpdateNoteComment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteCommentId NoteCommentId, params UpdateNoteCommentParams)
+	// ListNoteDrawings List note drawings
+	// (GET /notebooks/{notebookId}/note-drawings)
+	ListNoteDrawings(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListNoteDrawingsParams)
+	// CreateNoteDrawing Make a note drawing
+	// (POST /notebooks/{notebookId}/note-drawings)
+	CreateNoteDrawing(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateNoteDrawingParams)
+	// DeleteNoteDrawing Delete a note drawing
+	// (DELETE /notebooks/{notebookId}/note-drawings/{noteDrawingId})
+	DeleteNoteDrawing(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteDrawingId NoteDrawingId, params DeleteNoteDrawingParams)
+	// GetNoteDrawing Get a note drawing
+	// (GET /notebooks/{notebookId}/note-drawings/{noteDrawingId})
+	GetNoteDrawing(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteDrawingId NoteDrawingId, params GetNoteDrawingParams)
+	// UpdateNoteDrawing Change a note drawing
+	// (PATCH /notebooks/{notebookId}/note-drawings/{noteDrawingId})
+	UpdateNoteDrawing(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteDrawingId NoteDrawingId, params UpdateNoteDrawingParams)
+	// ListNoteFields List note fields
+	// (GET /notebooks/{notebookId}/note-fields)
+	ListNoteFields(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListNoteFieldsParams)
+	// CreateNoteField Make a note field
+	// (POST /notebooks/{notebookId}/note-fields)
+	CreateNoteField(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateNoteFieldParams)
+	// DeleteNoteField Delete a note field
+	// (DELETE /notebooks/{notebookId}/note-fields/{noteFieldId})
+	DeleteNoteField(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteFieldId NoteFieldId, params DeleteNoteFieldParams)
+	// GetNoteField Get a note field
+	// (GET /notebooks/{notebookId}/note-fields/{noteFieldId})
+	GetNoteField(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteFieldId NoteFieldId, params GetNoteFieldParams)
+	// UpdateNoteField Change a note field
+	// (PATCH /notebooks/{notebookId}/note-fields/{noteFieldId})
+	UpdateNoteField(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteFieldId NoteFieldId, params UpdateNoteFieldParams)
+	// ListNoteFiles List note files
+	// (GET /notebooks/{notebookId}/note-files)
+	ListNoteFiles(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListNoteFilesParams)
+	// CreateNoteFile Make a note file
+	// (POST /notebooks/{notebookId}/note-files)
+	CreateNoteFile(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateNoteFileParams)
+	// DeleteNoteFile Delete a note file
+	// (DELETE /notebooks/{notebookId}/note-files/{noteFileId})
+	DeleteNoteFile(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteFileId NoteFileId, params DeleteNoteFileParams)
+	// GetNoteFile Get a note file
+	// (GET /notebooks/{notebookId}/note-files/{noteFileId})
+	GetNoteFile(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteFileId NoteFileId, params GetNoteFileParams)
+
+	// (POST /notebooks/{notebookId}/note-moves)
+	MoveNotes(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+	// ListNoteTemplates List note templates
+	// (GET /notebooks/{notebookId}/note-templates)
+	ListNoteTemplates(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListNoteTemplatesParams)
+	// CreateNoteTemplate Make a note template
+	// (POST /notebooks/{notebookId}/note-templates)
+	CreateNoteTemplate(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateNoteTemplateParams)
+	// DeleteNoteTemplate Delete a note template
+	// (DELETE /notebooks/{notebookId}/note-templates/{noteTemplateId})
+	DeleteNoteTemplate(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteTemplateId NoteTemplateId, params DeleteNoteTemplateParams)
+	// GetNoteTemplate Get a note template
+	// (GET /notebooks/{notebookId}/note-templates/{noteTemplateId})
+	GetNoteTemplate(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteTemplateId NoteTemplateId, params GetNoteTemplateParams)
+	// UpdateNoteTemplate Change a note template
+	// (PATCH /notebooks/{notebookId}/note-templates/{noteTemplateId})
+	UpdateNoteTemplate(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteTemplateId NoteTemplateId, params UpdateNoteTemplateParams)
+	// ListNoteThreads List note threads
+	// (GET /notebooks/{notebookId}/note-threads)
+	ListNoteThreads(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListNoteThreadsParams)
+	// CreateNoteThread Make a note thread
+	// (POST /notebooks/{notebookId}/note-threads)
+	CreateNoteThread(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateNoteThreadParams)
+	// DeleteNoteThread Delete a note thread
+	// (DELETE /notebooks/{notebookId}/note-threads/{noteThreadId})
+	DeleteNoteThread(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteThreadId NoteThreadId, params DeleteNoteThreadParams)
+	// GetNoteThread Get a note thread
+	// (GET /notebooks/{notebookId}/note-threads/{noteThreadId})
+	GetNoteThread(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteThreadId NoteThreadId, params GetNoteThreadParams)
+	// UpdateNoteThread Change a note thread
+	// (PATCH /notebooks/{notebookId}/note-threads/{noteThreadId})
+	UpdateNoteThread(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteThreadId NoteThreadId, params UpdateNoteThreadParams)
+	// ListNotebookThemes List notebook themes
+	// (GET /notebooks/{notebookId}/notebook-themes)
+	ListNotebookThemes(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListNotebookThemesParams)
+	// CreateNotebookTheme Make a notebook theme
+	// (POST /notebooks/{notebookId}/notebook-themes)
+	CreateNotebookTheme(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateNotebookThemeParams)
+	// DeleteNotebookTheme Delete a notebook theme
+	// (DELETE /notebooks/{notebookId}/notebook-themes/{notebookThemeId})
+	DeleteNotebookTheme(w http.ResponseWriter, r *http.Request, notebookId NotebookId, notebookThemeId NotebookThemeId, params DeleteNotebookThemeParams)
+	// GetNotebookTheme Get a notebook theme
+	// (GET /notebooks/{notebookId}/notebook-themes/{notebookThemeId})
+	GetNotebookTheme(w http.ResponseWriter, r *http.Request, notebookId NotebookId, notebookThemeId NotebookThemeId, params GetNotebookThemeParams)
+	// UpdateNotebookTheme Change a notebook theme
+	// (PATCH /notebooks/{notebookId}/notebook-themes/{notebookThemeId})
+	UpdateNotebookTheme(w http.ResponseWriter, r *http.Request, notebookId NotebookId, notebookThemeId NotebookThemeId, params UpdateNotebookThemeParams)
+	// ListNotes List notes
+	// (GET /notebooks/{notebookId}/notes)
+	ListNotes(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListNotesParams)
+	// CreateNote Make a note
+	// (POST /notebooks/{notebookId}/notes)
+	CreateNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateNoteParams)
+	// DeleteNote Delete a note
+	// (DELETE /notebooks/{notebookId}/notes/{noteId})
+	DeleteNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, params DeleteNoteParams)
+	// GetNote Get a note
+	// (GET /notebooks/{notebookId}/notes/{noteId})
+	GetNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, params GetNoteParams)
+	// UpdateNote Change a note
+	// (PATCH /notebooks/{notebookId}/notes/{noteId})
+	UpdateNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, params UpdateNoteParams)
+
+	// (POST /notebooks/{notebookId}/notes/{noteId}/attachments)
+	UploadNoteAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+
+	// (POST /notebooks/{notebookId}/notes/{noteId}/linked-images)
+	FetchNoteLinkedImage(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+
+	// (GET /notebooks/{notebookId}/notes/{noteId}/versions)
+	ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+
+	// (GET /notebooks/{notebookId}/people)
+	ListNotebookPeople(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (GET /notebooks/{notebookId}/private-subnotebooks)
+	GetPrivateSubnotebooksUse(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+	// ListSubnotebooks List subnotebooks
+	// (GET /notebooks/{notebookId}/subnotebooks)
+	ListSubnotebooks(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListSubnotebooksParams)
+	// CreateSubnotebook Make a subnotebook
+	// (POST /notebooks/{notebookId}/subnotebooks)
+	CreateSubnotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateSubnotebookParams)
+	// DeleteSubnotebook Delete a subnotebook
+	// (DELETE /notebooks/{notebookId}/subnotebooks/{subnotebookId})
+	DeleteSubnotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId, params DeleteSubnotebookParams)
+	// GetSubnotebook Get a subnotebook
+	// (GET /notebooks/{notebookId}/subnotebooks/{subnotebookId})
+	GetSubnotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId, params GetSubnotebookParams)
+	// UpdateSubnotebook Change a subnotebook
+	// (PATCH /notebooks/{notebookId}/subnotebooks/{subnotebookId})
+	UpdateSubnotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId, params UpdateSubnotebookParams)
+
+	// (GET /notebooks/{notebookId}/subnotebooks/{subnotebookId}/activity)
+	ListSubnotebookActivity(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId)
+
+	// (GET /notebooks/{notebookId}/subnotebooks/{subnotebookId}/guests)
+	ListSubnotebookGuests(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId)
+
+	// (DELETE /notebooks/{notebookId}/subnotebooks/{subnotebookId}/guests/{userId})
+	UnshareSubnotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId, userId UserId)
+
+	// (PUT /notebooks/{notebookId}/subnotebooks/{subnotebookId}/guests/{userId})
+	ShareSubnotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId, userId UserId)
+
+	// (GET /notebooks/{notebookId}/subnotebooks/{subnotebookId}/invites)
+	ListSubnotebookInvites(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId)
+
+	// (POST /notebooks/{notebookId}/subnotebooks/{subnotebookId}/invites)
+	CreateSubnotebookInvite(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId)
+
+	// (PUT /notebooks/{notebookId}/subnotebooks/{subnotebookId}/notebook)
+	MoveSubnotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId)
+
+	// (PUT /notebooks/{notebookId}/subnotebooks/{subnotebookId}/owner)
+	HandOverSubnotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId)
+
+	// (GET /notebooks/{notebookId}/subnotebooks/{subnotebookId}/people)
+	ListSubnotebookPeople(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId)
+
+	// (DELETE /notebooks/{notebookId}/subnotebooks/{subnotebookId}/people/{userId})
+	LeaveSubnotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId, userId UserId)
+
+	// (PUT /notebooks/{notebookId}/subnotebooks/{subnotebookId}/people/{userId})
+	SetSubnotebookRole(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId, userId UserId)
+
+	// (GET /notebooks/{notebookId}/subnotebooks/{subnotebookId}/private)
+	PreviewPrivateSubnotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId)
+
+	// (PUT /notebooks/{notebookId}/subnotebooks/{subnotebookId}/private)
+	SetSubnotebookPrivate(w http.ResponseWriter, r *http.Request, notebookId NotebookId, subnotebookId SubnotebookId)
+
+	// (GET /notebooks/{notebookId}/sync/bootstrap)
+	SyncBootstrap(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params SyncBootstrapParams)
+
+	// (GET /notebooks/{notebookId}/sync/changes)
+	SyncChanges(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params SyncChangesParams)
+
+	// (POST /notebooks/{notebookId}/sync/push)
+	SyncPush(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (GET /notebooks/{notebookId}/theme-use)
+	GetThemeUse(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (GET /notebooks/{notebookId}/trash)
+	ListTrash(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
 
 	// (GET /openapi.json)
 	GetOpenApi(w http.ResponseWriter, r *http.Request)
@@ -7288,6227 +7288,6 @@ func (siw *ServerInterfaceWrapper) PreviewInvite(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PreviewInvite(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListLibraries operation middleware
-func (siw *ServerInterfaceWrapper) ListLibraries(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListLibraries(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateLibrary operation middleware
-func (siw *ServerInterfaceWrapper) CreateLibrary(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateLibrary(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteLibrary operation middleware
-func (siw *ServerInterfaceWrapper) DeleteLibrary(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteLibrary(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RenameLibrary operation middleware
-func (siw *ServerInterfaceWrapper) RenameLibrary(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RenameLibrary(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DownloadAttachment operation middleware
-func (siw *ServerInterfaceWrapper) DownloadAttachment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "attachmentId" -------------
-	var attachmentId AttachmentId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "attachmentId", r.PathValue("attachmentId"), &attachmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attachmentId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DownloadAttachment(w, r, libraryId, attachmentId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListDictionaryWords operation middleware
-func (siw *ServerInterfaceWrapper) ListDictionaryWords(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListDictionaryWordsParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "user_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "user_id", r.URL.Query(), &params.UserId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "user_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "project_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "ignored" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "ignored", r.URL.Query(), &params.Ignored, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ignored"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ignored", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDictionaryWords(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateDictionaryWord operation middleware
-func (siw *ServerInterfaceWrapper) CreateDictionaryWord(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateDictionaryWordParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateDictionaryWord(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteDictionaryWord operation middleware
-func (siw *ServerInterfaceWrapper) DeleteDictionaryWord(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "dictionaryWordId" -------------
-	var dictionaryWordId DictionaryWordId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "dictionaryWordId", r.PathValue("dictionaryWordId"), &dictionaryWordId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dictionaryWordId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteDictionaryWordParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteDictionaryWord(w, r, libraryId, dictionaryWordId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetDictionaryWord operation middleware
-func (siw *ServerInterfaceWrapper) GetDictionaryWord(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "dictionaryWordId" -------------
-	var dictionaryWordId DictionaryWordId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "dictionaryWordId", r.PathValue("dictionaryWordId"), &dictionaryWordId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dictionaryWordId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetDictionaryWordParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetDictionaryWord(w, r, libraryId, dictionaryWordId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateDictionaryWord operation middleware
-func (siw *ServerInterfaceWrapper) UpdateDictionaryWord(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "dictionaryWordId" -------------
-	var dictionaryWordId DictionaryWordId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "dictionaryWordId", r.PathValue("dictionaryWordId"), &dictionaryWordId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dictionaryWordId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateDictionaryWordParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateDictionaryWord(w, r, libraryId, dictionaryWordId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListDrawingShapes operation middleware
-func (siw *ServerInterfaceWrapper) ListDrawingShapes(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListDrawingShapesParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "page_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_id", r.URL.Query(), &params.PageId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "drawing_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "drawing_id", r.URL.Query(), &params.DrawingId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "drawing_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "drawing_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "kind" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "from_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "from_id", r.URL.Query(), &params.FromId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "to_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "to_id", r.URL.Query(), &params.ToId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "image_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "image_id", r.URL.Query(), &params.ImageId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "image_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "image_id", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDrawingShapes(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateDrawingShape operation middleware
-func (siw *ServerInterfaceWrapper) CreateDrawingShape(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateDrawingShapeParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateDrawingShape(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteDrawingShape operation middleware
-func (siw *ServerInterfaceWrapper) DeleteDrawingShape(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "drawingShapeId" -------------
-	var drawingShapeId DrawingShapeId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "drawingShapeId", r.PathValue("drawingShapeId"), &drawingShapeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "drawingShapeId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteDrawingShapeParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteDrawingShape(w, r, libraryId, drawingShapeId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetDrawingShape operation middleware
-func (siw *ServerInterfaceWrapper) GetDrawingShape(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "drawingShapeId" -------------
-	var drawingShapeId DrawingShapeId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "drawingShapeId", r.PathValue("drawingShapeId"), &drawingShapeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "drawingShapeId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetDrawingShapeParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetDrawingShape(w, r, libraryId, drawingShapeId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateDrawingShape operation middleware
-func (siw *ServerInterfaceWrapper) UpdateDrawingShape(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "drawingShapeId" -------------
-	var drawingShapeId DrawingShapeId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "drawingShapeId", r.PathValue("drawingShapeId"), &drawingShapeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "drawingShapeId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateDrawingShapeParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateDrawingShape(w, r, libraryId, drawingShapeId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SaveToFiles operation middleware
-func (siw *ServerInterfaceWrapper) SaveToFiles(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SaveToFiles(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UploadFile operation middleware
-func (siw *ServerInterfaceWrapper) UploadFile(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UploadFile(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListFileVersions operation middleware
-func (siw *ServerInterfaceWrapper) ListFileVersions(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListFileVersionsParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "file_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "file_id", r.URL.Query(), &params.FileId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "file_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "uploaded_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "uploaded_by", r.URL.Query(), &params.UploadedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "uploaded_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploaded_by", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListFileVersions(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteFileVersion operation middleware
-func (siw *ServerInterfaceWrapper) DeleteFileVersion(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fileVersionId" -------------
-	var fileVersionId FileVersionId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteFileVersionParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteFileVersion(w, r, libraryId, fileVersionId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetFileVersion operation middleware
-func (siw *ServerInterfaceWrapper) GetFileVersion(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fileVersionId" -------------
-	var fileVersionId FileVersionId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetFileVersionParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetFileVersion(w, r, libraryId, fileVersionId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateFileVersion operation middleware
-func (siw *ServerInterfaceWrapper) UpdateFileVersion(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fileVersionId" -------------
-	var fileVersionId FileVersionId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateFileVersionParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateFileVersion(w, r, libraryId, fileVersionId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DownloadFileVersion operation middleware
-func (siw *ServerInterfaceWrapper) DownloadFileVersion(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fileVersionId" -------------
-	var fileVersionId FileVersionId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DownloadFileVersionParams
-
-	// ------------- Optional query parameter "download" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "download", r.URL.Query(), &params.Download, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "download"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "download", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DownloadFileVersion(w, r, libraryId, fileVersionId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListFiles operation middleware
-func (siw *ServerInterfaceWrapper) ListFiles(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListFilesParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "project_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "folder_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "folder_id", r.URL.Query(), &params.FolderId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "folder_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folder_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "uploaded_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "uploaded_by", r.URL.Query(), &params.UploadedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "uploaded_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploaded_by", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "checked_out_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "checked_out_by", r.URL.Query(), &params.CheckedOutBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "checked_out_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "checked_out_by", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListFiles(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetFilesUsage operation middleware
-func (siw *ServerInterfaceWrapper) GetFilesUsage(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetFilesUsage(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteFile operation middleware
-func (siw *ServerInterfaceWrapper) DeleteFile(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fileId" -------------
-	var fileId FileId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteFileParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteFile(w, r, libraryId, fileId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetFile operation middleware
-func (siw *ServerInterfaceWrapper) GetFile(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fileId" -------------
-	var fileId FileId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetFileParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetFile(w, r, libraryId, fileId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateFile operation middleware
-func (siw *ServerInterfaceWrapper) UpdateFile(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fileId" -------------
-	var fileId FileId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateFileParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateFile(w, r, libraryId, fileId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CheckInFile operation middleware
-func (siw *ServerInterfaceWrapper) CheckInFile(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fileId" -------------
-	var fileId FileId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CheckInFile(w, r, libraryId, fileId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CheckOutFile operation middleware
-func (siw *ServerInterfaceWrapper) CheckOutFile(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fileId" -------------
-	var fileId FileId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CheckOutFile(w, r, libraryId, fileId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UploadFileVersion operation middleware
-func (siw *ServerInterfaceWrapper) UploadFileVersion(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "fileId" -------------
-	var fileId FileId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UploadFileVersion(w, r, libraryId, fileId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListFolders operation middleware
-func (siw *ServerInterfaceWrapper) ListFolders(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListFoldersParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "project_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "parent_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "parent_id", r.URL.Query(), &params.ParentId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parent_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parent_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "made_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "made_by", r.URL.Query(), &params.MadeBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "made_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "made_by", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListFolders(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateFolder operation middleware
-func (siw *ServerInterfaceWrapper) CreateFolder(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateFolderParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateFolder(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteFolder operation middleware
-func (siw *ServerInterfaceWrapper) DeleteFolder(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "folderId" -------------
-	var folderId FolderId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "folderId", r.PathValue("folderId"), &folderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folderId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteFolderParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteFolder(w, r, libraryId, folderId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetFolder operation middleware
-func (siw *ServerInterfaceWrapper) GetFolder(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "folderId" -------------
-	var folderId FolderId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "folderId", r.PathValue("folderId"), &folderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folderId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetFolderParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetFolder(w, r, libraryId, folderId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateFolder operation middleware
-func (siw *ServerInterfaceWrapper) UpdateFolder(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "folderId" -------------
-	var folderId FolderId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "folderId", r.PathValue("folderId"), &folderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folderId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateFolderParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateFolder(w, r, libraryId, folderId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListFormerMembers operation middleware
-func (siw *ServerInterfaceWrapper) ListFormerMembers(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListFormerMembers(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListInvites operation middleware
-func (siw *ServerInterfaceWrapper) ListInvites(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListInvites(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateInvite operation middleware
-func (siw *ServerInterfaceWrapper) CreateInvite(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateInvite(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RevokeInvite operation middleware
-func (siw *ServerInterfaceWrapper) RevokeInvite(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "inviteId" -------------
-	var inviteId InviteId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "inviteId", r.PathValue("inviteId"), &inviteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "inviteId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RevokeInvite(w, r, libraryId, inviteId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListLibraryThemes operation middleware
-func (siw *ServerInterfaceWrapper) ListLibraryThemes(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListLibraryThemesParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "published_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "published_by", r.URL.Query(), &params.PublishedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "published_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "published_by", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListLibraryThemes(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateLibraryTheme operation middleware
-func (siw *ServerInterfaceWrapper) CreateLibraryTheme(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateLibraryThemeParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateLibraryTheme(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteLibraryTheme operation middleware
-func (siw *ServerInterfaceWrapper) DeleteLibraryTheme(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "libraryThemeId" -------------
-	var libraryThemeId LibraryThemeId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryThemeId", r.PathValue("libraryThemeId"), &libraryThemeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryThemeId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteLibraryThemeParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteLibraryTheme(w, r, libraryId, libraryThemeId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetLibraryTheme operation middleware
-func (siw *ServerInterfaceWrapper) GetLibraryTheme(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "libraryThemeId" -------------
-	var libraryThemeId LibraryThemeId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryThemeId", r.PathValue("libraryThemeId"), &libraryThemeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryThemeId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetLibraryThemeParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetLibraryTheme(w, r, libraryId, libraryThemeId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateLibraryTheme operation middleware
-func (siw *ServerInterfaceWrapper) UpdateLibraryTheme(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "libraryThemeId" -------------
-	var libraryThemeId LibraryThemeId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryThemeId", r.PathValue("libraryThemeId"), &libraryThemeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryThemeId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateLibraryThemeParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateLibraryTheme(w, r, libraryId, libraryThemeId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListMembers operation middleware
-func (siw *ServerInterfaceWrapper) ListMembers(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListMembers(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RemoveMember operation middleware
-func (siw *ServerInterfaceWrapper) RemoveMember(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RemoveMember(w, r, libraryId, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ChangeMemberRole operation middleware
-func (siw *ServerInterfaceWrapper) ChangeMemberRole(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ChangeMemberRole(w, r, libraryId, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListPageAttachments operation middleware
-func (siw *ServerInterfaceWrapper) ListPageAttachments(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPageAttachmentsParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "page_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_id", r.URL.Query(), &params.PageId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "uploaded_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "uploaded_by", r.URL.Query(), &params.UploadedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "uploaded_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploaded_by", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPageAttachments(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeletePageAttachment operation middleware
-func (siw *ServerInterfaceWrapper) DeletePageAttachment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageAttachmentId" -------------
-	var pageAttachmentId PageAttachmentId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageAttachmentId", r.PathValue("pageAttachmentId"), &pageAttachmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageAttachmentId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeletePageAttachmentParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeletePageAttachment(w, r, libraryId, pageAttachmentId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetPageAttachment operation middleware
-func (siw *ServerInterfaceWrapper) GetPageAttachment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageAttachmentId" -------------
-	var pageAttachmentId PageAttachmentId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageAttachmentId", r.PathValue("pageAttachmentId"), &pageAttachmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageAttachmentId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetPageAttachmentParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPageAttachment(w, r, libraryId, pageAttachmentId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdatePageAttachment operation middleware
-func (siw *ServerInterfaceWrapper) UpdatePageAttachment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageAttachmentId" -------------
-	var pageAttachmentId PageAttachmentId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageAttachmentId", r.PathValue("pageAttachmentId"), &pageAttachmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageAttachmentId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdatePageAttachmentParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdatePageAttachment(w, r, libraryId, pageAttachmentId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListPageComments operation middleware
-func (siw *ServerInterfaceWrapper) ListPageComments(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPageCommentsParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "page_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_id", r.URL.Query(), &params.PageId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "thread_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "thread_id", r.URL.Query(), &params.ThreadId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "thread_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "thread_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "author_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "author_id", r.URL.Query(), &params.AuthorId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "author_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "author_id", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPageComments(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreatePageComment operation middleware
-func (siw *ServerInterfaceWrapper) CreatePageComment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreatePageCommentParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreatePageComment(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeletePageComment operation middleware
-func (siw *ServerInterfaceWrapper) DeletePageComment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageCommentId" -------------
-	var pageCommentId PageCommentId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageCommentId", r.PathValue("pageCommentId"), &pageCommentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageCommentId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeletePageCommentParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeletePageComment(w, r, libraryId, pageCommentId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetPageComment operation middleware
-func (siw *ServerInterfaceWrapper) GetPageComment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageCommentId" -------------
-	var pageCommentId PageCommentId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageCommentId", r.PathValue("pageCommentId"), &pageCommentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageCommentId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetPageCommentParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPageComment(w, r, libraryId, pageCommentId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdatePageComment operation middleware
-func (siw *ServerInterfaceWrapper) UpdatePageComment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageCommentId" -------------
-	var pageCommentId PageCommentId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageCommentId", r.PathValue("pageCommentId"), &pageCommentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageCommentId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdatePageCommentParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdatePageComment(w, r, libraryId, pageCommentId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListPageDrawings operation middleware
-func (siw *ServerInterfaceWrapper) ListPageDrawings(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPageDrawingsParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "page_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_id", r.URL.Query(), &params.PageId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "grid" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "grid", r.URL.Query(), &params.Grid, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "grid"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "grid", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "snap" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "snap", r.URL.Query(), &params.Snap, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "snap"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "snap", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "made_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "made_by", r.URL.Query(), &params.MadeBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "made_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "made_by", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPageDrawings(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreatePageDrawing operation middleware
-func (siw *ServerInterfaceWrapper) CreatePageDrawing(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreatePageDrawingParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreatePageDrawing(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeletePageDrawing operation middleware
-func (siw *ServerInterfaceWrapper) DeletePageDrawing(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageDrawingId" -------------
-	var pageDrawingId PageDrawingId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageDrawingId", r.PathValue("pageDrawingId"), &pageDrawingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageDrawingId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeletePageDrawingParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeletePageDrawing(w, r, libraryId, pageDrawingId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetPageDrawing operation middleware
-func (siw *ServerInterfaceWrapper) GetPageDrawing(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageDrawingId" -------------
-	var pageDrawingId PageDrawingId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageDrawingId", r.PathValue("pageDrawingId"), &pageDrawingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageDrawingId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetPageDrawingParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPageDrawing(w, r, libraryId, pageDrawingId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdatePageDrawing operation middleware
-func (siw *ServerInterfaceWrapper) UpdatePageDrawing(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageDrawingId" -------------
-	var pageDrawingId PageDrawingId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageDrawingId", r.PathValue("pageDrawingId"), &pageDrawingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageDrawingId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdatePageDrawingParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdatePageDrawing(w, r, libraryId, pageDrawingId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListPageFields operation middleware
-func (siw *ServerInterfaceWrapper) ListPageFields(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPageFieldsParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "page_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_id", r.URL.Query(), &params.PageId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "kind" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPageFields(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreatePageField operation middleware
-func (siw *ServerInterfaceWrapper) CreatePageField(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreatePageFieldParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreatePageField(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeletePageField operation middleware
-func (siw *ServerInterfaceWrapper) DeletePageField(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageFieldId" -------------
-	var pageFieldId PageFieldId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageFieldId", r.PathValue("pageFieldId"), &pageFieldId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageFieldId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeletePageFieldParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeletePageField(w, r, libraryId, pageFieldId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetPageField operation middleware
-func (siw *ServerInterfaceWrapper) GetPageField(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageFieldId" -------------
-	var pageFieldId PageFieldId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageFieldId", r.PathValue("pageFieldId"), &pageFieldId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageFieldId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetPageFieldParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPageField(w, r, libraryId, pageFieldId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdatePageField operation middleware
-func (siw *ServerInterfaceWrapper) UpdatePageField(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageFieldId" -------------
-	var pageFieldId PageFieldId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageFieldId", r.PathValue("pageFieldId"), &pageFieldId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageFieldId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdatePageFieldParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdatePageField(w, r, libraryId, pageFieldId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListPageFiles operation middleware
-func (siw *ServerInterfaceWrapper) ListPageFiles(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPageFilesParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "page_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_id", r.URL.Query(), &params.PageId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "file_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "file_id", r.URL.Query(), &params.FileId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "file_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "added_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "added_by", r.URL.Query(), &params.AddedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "added_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "added_by", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPageFiles(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreatePageFile operation middleware
-func (siw *ServerInterfaceWrapper) CreatePageFile(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreatePageFileParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreatePageFile(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeletePageFile operation middleware
-func (siw *ServerInterfaceWrapper) DeletePageFile(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageFileId" -------------
-	var pageFileId PageFileId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageFileId", r.PathValue("pageFileId"), &pageFileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageFileId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeletePageFileParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeletePageFile(w, r, libraryId, pageFileId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetPageFile operation middleware
-func (siw *ServerInterfaceWrapper) GetPageFile(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageFileId" -------------
-	var pageFileId PageFileId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageFileId", r.PathValue("pageFileId"), &pageFileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageFileId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetPageFileParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPageFile(w, r, libraryId, pageFileId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// MovePages operation middleware
-func (siw *ServerInterfaceWrapper) MovePages(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.MovePages(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListPageTemplates operation middleware
-func (siw *ServerInterfaceWrapper) ListPageTemplates(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPageTemplatesParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "color" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "color", r.URL.Query(), &params.Color, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "color"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "color", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPageTemplates(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreatePageTemplate operation middleware
-func (siw *ServerInterfaceWrapper) CreatePageTemplate(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreatePageTemplateParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreatePageTemplate(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeletePageTemplate operation middleware
-func (siw *ServerInterfaceWrapper) DeletePageTemplate(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageTemplateId" -------------
-	var pageTemplateId PageTemplateId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageTemplateId", r.PathValue("pageTemplateId"), &pageTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageTemplateId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeletePageTemplateParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeletePageTemplate(w, r, libraryId, pageTemplateId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetPageTemplate operation middleware
-func (siw *ServerInterfaceWrapper) GetPageTemplate(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageTemplateId" -------------
-	var pageTemplateId PageTemplateId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageTemplateId", r.PathValue("pageTemplateId"), &pageTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageTemplateId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetPageTemplateParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPageTemplate(w, r, libraryId, pageTemplateId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdatePageTemplate operation middleware
-func (siw *ServerInterfaceWrapper) UpdatePageTemplate(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageTemplateId" -------------
-	var pageTemplateId PageTemplateId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageTemplateId", r.PathValue("pageTemplateId"), &pageTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageTemplateId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdatePageTemplateParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdatePageTemplate(w, r, libraryId, pageTemplateId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListPageThreads operation middleware
-func (siw *ServerInterfaceWrapper) ListPageThreads(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPageThreadsParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "page_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_id", r.URL.Query(), &params.PageId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "created_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "created_by", r.URL.Query(), &params.CreatedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created_by", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPageThreads(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreatePageThread operation middleware
-func (siw *ServerInterfaceWrapper) CreatePageThread(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreatePageThreadParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreatePageThread(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeletePageThread operation middleware
-func (siw *ServerInterfaceWrapper) DeletePageThread(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageThreadId" -------------
-	var pageThreadId PageThreadId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageThreadId", r.PathValue("pageThreadId"), &pageThreadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageThreadId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeletePageThreadParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeletePageThread(w, r, libraryId, pageThreadId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetPageThread operation middleware
-func (siw *ServerInterfaceWrapper) GetPageThread(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageThreadId" -------------
-	var pageThreadId PageThreadId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageThreadId", r.PathValue("pageThreadId"), &pageThreadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageThreadId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetPageThreadParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPageThread(w, r, libraryId, pageThreadId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdatePageThread operation middleware
-func (siw *ServerInterfaceWrapper) UpdatePageThread(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageThreadId" -------------
-	var pageThreadId PageThreadId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageThreadId", r.PathValue("pageThreadId"), &pageThreadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageThreadId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdatePageThreadParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdatePageThread(w, r, libraryId, pageThreadId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListPages operation middleware
-func (siw *ServerInterfaceWrapper) ListPages(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPagesParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "project_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "unfiled_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "unfiled_by", r.URL.Query(), &params.UnfiledBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unfiled_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unfiled_by", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "parent_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "parent_id", r.URL.Query(), &params.ParentId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parent_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parent_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "created_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "created_by", r.URL.Query(), &params.CreatedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created_by", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "template_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "template_id", r.URL.Query(), &params.TemplateId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "template_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "template_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "picture_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "picture_id", r.URL.Query(), &params.PictureId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "picture_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "picture_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "locked_by" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "locked_by", r.URL.Query(), &params.LockedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locked_by"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locked_by", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPages(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreatePage operation middleware
-func (siw *ServerInterfaceWrapper) CreatePage(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreatePageParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreatePage(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeletePage operation middleware
-func (siw *ServerInterfaceWrapper) DeletePage(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageId" -------------
-	var pageId PageId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeletePageParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeletePage(w, r, libraryId, pageId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetPage operation middleware
-func (siw *ServerInterfaceWrapper) GetPage(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageId" -------------
-	var pageId PageId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetPageParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPage(w, r, libraryId, pageId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdatePage operation middleware
-func (siw *ServerInterfaceWrapper) UpdatePage(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageId" -------------
-	var pageId PageId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdatePageParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdatePage(w, r, libraryId, pageId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UploadPageAttachment operation middleware
-func (siw *ServerInterfaceWrapper) UploadPageAttachment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageId" -------------
-	var pageId PageId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UploadPageAttachment(w, r, libraryId, pageId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// FetchPageLinkedImage operation middleware
-func (siw *ServerInterfaceWrapper) FetchPageLinkedImage(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageId" -------------
-	var pageId PageId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.FetchPageLinkedImage(w, r, libraryId, pageId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListPageVersions operation middleware
-func (siw *ServerInterfaceWrapper) ListPageVersions(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "pageId" -------------
-	var pageId PageId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPageVersions(w, r, libraryId, pageId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListLibraryPeople operation middleware
-func (siw *ServerInterfaceWrapper) ListLibraryPeople(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListLibraryPeople(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetPrivateProjectsUse operation middleware
-func (siw *ServerInterfaceWrapper) GetPrivateProjectsUse(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPrivateProjectsUse(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListProjects operation middleware
-func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListProjectsParams
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "include_deleted" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "color" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "color", r.URL.Query(), &params.Color, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "color"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "color", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "private" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "private", r.URL.Query(), &params.Private, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "private"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "private", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListProjects(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateProject operation middleware
-func (siw *ServerInterfaceWrapper) CreateProject(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateProjectParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateProject(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteProject operation middleware
-func (siw *ServerInterfaceWrapper) DeleteProject(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteProjectParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteProject(w, r, libraryId, projectId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetProject operation middleware
-func (siw *ServerInterfaceWrapper) GetProject(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetProjectParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetProject(w, r, libraryId, projectId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateProject operation middleware
-func (siw *ServerInterfaceWrapper) UpdateProject(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateProjectParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
-		var IfMatch IfMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
-			return
-		}
-
-		params.IfMatch = &IfMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateProject(w, r, libraryId, projectId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListProjectActivity operation middleware
-func (siw *ServerInterfaceWrapper) ListProjectActivity(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListProjectActivity(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListProjectGuests operation middleware
-func (siw *ServerInterfaceWrapper) ListProjectGuests(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListProjectGuests(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UnshareProject operation middleware
-func (siw *ServerInterfaceWrapper) UnshareProject(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UnshareProject(w, r, libraryId, projectId, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ShareProject operation middleware
-func (siw *ServerInterfaceWrapper) ShareProject(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ShareProject(w, r, libraryId, projectId, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListProjectInvites operation middleware
-func (siw *ServerInterfaceWrapper) ListProjectInvites(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListProjectInvites(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateProjectInvite operation middleware
-func (siw *ServerInterfaceWrapper) CreateProjectInvite(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateProjectInvite(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// MoveProject operation middleware
-func (siw *ServerInterfaceWrapper) MoveProject(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.MoveProject(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// HandOverProject operation middleware
-func (siw *ServerInterfaceWrapper) HandOverProject(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.HandOverProject(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListProjectPeople operation middleware
-func (siw *ServerInterfaceWrapper) ListProjectPeople(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListProjectPeople(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// LeaveProject operation middleware
-func (siw *ServerInterfaceWrapper) LeaveProject(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.LeaveProject(w, r, libraryId, projectId, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SetProjectRole operation middleware
-func (siw *ServerInterfaceWrapper) SetProjectRole(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "userId" -------------
-	var userId UserId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetProjectRole(w, r, libraryId, projectId, userId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PreviewPrivateProject operation middleware
-func (siw *ServerInterfaceWrapper) PreviewPrivateProject(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PreviewPrivateProject(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SetProjectPrivate operation middleware
-func (siw *ServerInterfaceWrapper) SetProjectPrivate(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetProjectPrivate(w, r, libraryId, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SyncBootstrap operation middleware
-func (siw *ServerInterfaceWrapper) SyncBootstrap(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params SyncBootstrapParams
-
-	// ------------- Optional query parameter "schema" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "schema", r.URL.Query(), &params.Schema, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "schema"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "schema", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SyncBootstrap(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SyncChanges operation middleware
-func (siw *ServerInterfaceWrapper) SyncChanges(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params SyncChangesParams
-
-	// ------------- Optional query parameter "schema" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "schema", r.URL.Query(), &params.Schema, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "schema"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "schema", Err: err})
-		}
-		return
-	}
-
-	// ------------- Required query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "epoch" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "epoch", r.URL.Query(), &params.Epoch, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "epoch"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "epoch", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SyncChanges(w, r, libraryId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SyncPush operation middleware
-func (siw *ServerInterfaceWrapper) SyncPush(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SyncPush(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetThemeUse operation middleware
-func (siw *ServerInterfaceWrapper) GetThemeUse(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetThemeUse(w, r, libraryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListTrash operation middleware
-func (siw *ServerInterfaceWrapper) ListTrash(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "libraryId" -------------
-	var libraryId LibraryId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "libraryId", r.PathValue("libraryId"), &libraryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListTrash(w, r, libraryId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14312,6 +8091,6227 @@ func (siw *ServerInterfaceWrapper) SetApiTokenReach(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListNotebooks operation middleware
+func (siw *ServerInterfaceWrapper) ListNotebooks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotebooks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNotebook operation middleware
+func (siw *ServerInterfaceWrapper) CreateNotebook(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNotebook(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNotebook operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNotebook(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenameNotebook operation middleware
+func (siw *ServerInterfaceWrapper) RenameNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenameNotebook(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadAttachment operation middleware
+func (siw *ServerInterfaceWrapper) DownloadAttachment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attachmentId" -------------
+	var attachmentId AttachmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attachmentId", r.PathValue("attachmentId"), &attachmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attachmentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadAttachment(w, r, notebookId, attachmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDictionaryWords operation middleware
+func (siw *ServerInterfaceWrapper) ListDictionaryWords(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDictionaryWordsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "user_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "user_id", r.URL.Query(), &params.UserId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "user_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "subnotebook_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "subnotebook_id", r.URL.Query(), &params.SubnotebookId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subnotebook_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebook_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ignored" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ignored", r.URL.Query(), &params.Ignored, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ignored"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ignored", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDictionaryWords(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDictionaryWord operation middleware
+func (siw *ServerInterfaceWrapper) CreateDictionaryWord(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateDictionaryWordParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDictionaryWord(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDictionaryWord operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDictionaryWord(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "dictionaryWordId" -------------
+	var dictionaryWordId DictionaryWordId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dictionaryWordId", r.PathValue("dictionaryWordId"), &dictionaryWordId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dictionaryWordId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteDictionaryWordParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDictionaryWord(w, r, notebookId, dictionaryWordId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDictionaryWord operation middleware
+func (siw *ServerInterfaceWrapper) GetDictionaryWord(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "dictionaryWordId" -------------
+	var dictionaryWordId DictionaryWordId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dictionaryWordId", r.PathValue("dictionaryWordId"), &dictionaryWordId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dictionaryWordId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDictionaryWordParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDictionaryWord(w, r, notebookId, dictionaryWordId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDictionaryWord operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDictionaryWord(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "dictionaryWordId" -------------
+	var dictionaryWordId DictionaryWordId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dictionaryWordId", r.PathValue("dictionaryWordId"), &dictionaryWordId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dictionaryWordId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateDictionaryWordParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDictionaryWord(w, r, notebookId, dictionaryWordId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDrawingShapes operation middleware
+func (siw *ServerInterfaceWrapper) ListDrawingShapes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDrawingShapesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "note_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "note_id", r.URL.Query(), &params.NoteId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "note_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "note_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "drawing_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "drawing_id", r.URL.Query(), &params.DrawingId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "drawing_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "drawing_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from_id", r.URL.Query(), &params.FromId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to_id", r.URL.Query(), &params.ToId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "image_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "image_id", r.URL.Query(), &params.ImageId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "image_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "image_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDrawingShapes(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDrawingShape operation middleware
+func (siw *ServerInterfaceWrapper) CreateDrawingShape(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateDrawingShapeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDrawingShape(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDrawingShape operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDrawingShape(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "drawingShapeId" -------------
+	var drawingShapeId DrawingShapeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "drawingShapeId", r.PathValue("drawingShapeId"), &drawingShapeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "drawingShapeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteDrawingShapeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDrawingShape(w, r, notebookId, drawingShapeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDrawingShape operation middleware
+func (siw *ServerInterfaceWrapper) GetDrawingShape(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "drawingShapeId" -------------
+	var drawingShapeId DrawingShapeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "drawingShapeId", r.PathValue("drawingShapeId"), &drawingShapeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "drawingShapeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDrawingShapeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDrawingShape(w, r, notebookId, drawingShapeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDrawingShape operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDrawingShape(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "drawingShapeId" -------------
+	var drawingShapeId DrawingShapeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "drawingShapeId", r.PathValue("drawingShapeId"), &drawingShapeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "drawingShapeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateDrawingShapeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDrawingShape(w, r, notebookId, drawingShapeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveToFiles operation middleware
+func (siw *ServerInterfaceWrapper) SaveToFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveToFiles(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadFile operation middleware
+func (siw *ServerInterfaceWrapper) UploadFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadFile(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFileVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListFileVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFileVersionsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "file_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "file_id", r.URL.Query(), &params.FileId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "file_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "uploaded_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "uploaded_by", r.URL.Query(), &params.UploadedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "uploaded_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploaded_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFileVersions(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteFileVersion operation middleware
+func (siw *ServerInterfaceWrapper) DeleteFileVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileVersionId" -------------
+	var fileVersionId FileVersionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteFileVersionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteFileVersion(w, r, notebookId, fileVersionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFileVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetFileVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileVersionId" -------------
+	var fileVersionId FileVersionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFileVersionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFileVersion(w, r, notebookId, fileVersionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFileVersion operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFileVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileVersionId" -------------
+	var fileVersionId FileVersionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateFileVersionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFileVersion(w, r, notebookId, fileVersionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadFileVersion operation middleware
+func (siw *ServerInterfaceWrapper) DownloadFileVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileVersionId" -------------
+	var fileVersionId FileVersionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DownloadFileVersionParams
+
+	// ------------- Optional query parameter "download" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "download", r.URL.Query(), &params.Download, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "download"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "download", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadFileVersion(w, r, notebookId, fileVersionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFilesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "subnotebook_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "subnotebook_id", r.URL.Query(), &params.SubnotebookId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subnotebook_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebook_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "folder_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "folder_id", r.URL.Query(), &params.FolderId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "folder_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folder_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "uploaded_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "uploaded_by", r.URL.Query(), &params.UploadedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "uploaded_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploaded_by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "checked_out_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "checked_out_by", r.URL.Query(), &params.CheckedOutBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "checked_out_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "checked_out_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFiles(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFilesUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetFilesUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFilesUsage(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteFile operation middleware
+func (siw *ServerInterfaceWrapper) DeleteFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteFile(w, r, notebookId, fileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFile operation middleware
+func (siw *ServerInterfaceWrapper) GetFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFile(w, r, notebookId, fileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFile operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFile(w, r, notebookId, fileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckInFile operation middleware
+func (siw *ServerInterfaceWrapper) CheckInFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckInFile(w, r, notebookId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckOutFile operation middleware
+func (siw *ServerInterfaceWrapper) CheckOutFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckOutFile(w, r, notebookId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadFileVersion operation middleware
+func (siw *ServerInterfaceWrapper) UploadFileVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadFileVersion(w, r, notebookId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFolders operation middleware
+func (siw *ServerInterfaceWrapper) ListFolders(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFoldersParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "subnotebook_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "subnotebook_id", r.URL.Query(), &params.SubnotebookId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subnotebook_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebook_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "parent_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "parent_id", r.URL.Query(), &params.ParentId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parent_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parent_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "made_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "made_by", r.URL.Query(), &params.MadeBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "made_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "made_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFolders(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateFolder operation middleware
+func (siw *ServerInterfaceWrapper) CreateFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateFolderParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateFolder(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteFolder operation middleware
+func (siw *ServerInterfaceWrapper) DeleteFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "folderId" -------------
+	var folderId FolderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "folderId", r.PathValue("folderId"), &folderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folderId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteFolderParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteFolder(w, r, notebookId, folderId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFolder operation middleware
+func (siw *ServerInterfaceWrapper) GetFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "folderId" -------------
+	var folderId FolderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "folderId", r.PathValue("folderId"), &folderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folderId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFolderParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFolder(w, r, notebookId, folderId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFolder operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "folderId" -------------
+	var folderId FolderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "folderId", r.PathValue("folderId"), &folderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folderId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateFolderParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFolder(w, r, notebookId, folderId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFormerMembers operation middleware
+func (siw *ServerInterfaceWrapper) ListFormerMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFormerMembers(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInvites operation middleware
+func (siw *ServerInterfaceWrapper) ListInvites(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInvites(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateInvite operation middleware
+func (siw *ServerInterfaceWrapper) CreateInvite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateInvite(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeInvite operation middleware
+func (siw *ServerInterfaceWrapper) RevokeInvite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "inviteId" -------------
+	var inviteId InviteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "inviteId", r.PathValue("inviteId"), &inviteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "inviteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeInvite(w, r, notebookId, inviteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMembers operation middleware
+func (siw *ServerInterfaceWrapper) ListMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMembers(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveMember operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveMember(w, r, notebookId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeMemberRole operation middleware
+func (siw *ServerInterfaceWrapper) ChangeMemberRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeMemberRole(w, r, notebookId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNoteAttachments operation middleware
+func (siw *ServerInterfaceWrapper) ListNoteAttachments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNoteAttachmentsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "note_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "note_id", r.URL.Query(), &params.NoteId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "note_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "note_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "uploaded_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "uploaded_by", r.URL.Query(), &params.UploadedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "uploaded_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploaded_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNoteAttachments(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNoteAttachment operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNoteAttachment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteAttachmentId" -------------
+	var noteAttachmentId NoteAttachmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteAttachmentId", r.PathValue("noteAttachmentId"), &noteAttachmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteAttachmentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNoteAttachmentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNoteAttachment(w, r, notebookId, noteAttachmentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNoteAttachment operation middleware
+func (siw *ServerInterfaceWrapper) GetNoteAttachment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteAttachmentId" -------------
+	var noteAttachmentId NoteAttachmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteAttachmentId", r.PathValue("noteAttachmentId"), &noteAttachmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteAttachmentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNoteAttachmentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNoteAttachment(w, r, notebookId, noteAttachmentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNoteAttachment operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNoteAttachment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteAttachmentId" -------------
+	var noteAttachmentId NoteAttachmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteAttachmentId", r.PathValue("noteAttachmentId"), &noteAttachmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteAttachmentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateNoteAttachmentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNoteAttachment(w, r, notebookId, noteAttachmentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNoteComments operation middleware
+func (siw *ServerInterfaceWrapper) ListNoteComments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNoteCommentsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "note_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "note_id", r.URL.Query(), &params.NoteId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "note_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "note_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "thread_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "thread_id", r.URL.Query(), &params.ThreadId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "thread_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "thread_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "author_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "author_id", r.URL.Query(), &params.AuthorId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "author_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "author_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNoteComments(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNoteComment operation middleware
+func (siw *ServerInterfaceWrapper) CreateNoteComment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateNoteCommentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNoteComment(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNoteComment operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNoteComment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteCommentId" -------------
+	var noteCommentId NoteCommentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteCommentId", r.PathValue("noteCommentId"), &noteCommentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteCommentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNoteCommentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNoteComment(w, r, notebookId, noteCommentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNoteComment operation middleware
+func (siw *ServerInterfaceWrapper) GetNoteComment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteCommentId" -------------
+	var noteCommentId NoteCommentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteCommentId", r.PathValue("noteCommentId"), &noteCommentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteCommentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNoteCommentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNoteComment(w, r, notebookId, noteCommentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNoteComment operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNoteComment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteCommentId" -------------
+	var noteCommentId NoteCommentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteCommentId", r.PathValue("noteCommentId"), &noteCommentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteCommentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateNoteCommentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNoteComment(w, r, notebookId, noteCommentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNoteDrawings operation middleware
+func (siw *ServerInterfaceWrapper) ListNoteDrawings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNoteDrawingsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "note_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "note_id", r.URL.Query(), &params.NoteId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "note_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "note_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "grid" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "grid", r.URL.Query(), &params.Grid, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "grid"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "grid", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "snap" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "snap", r.URL.Query(), &params.Snap, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "snap"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "snap", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "made_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "made_by", r.URL.Query(), &params.MadeBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "made_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "made_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNoteDrawings(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNoteDrawing operation middleware
+func (siw *ServerInterfaceWrapper) CreateNoteDrawing(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateNoteDrawingParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNoteDrawing(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNoteDrawing operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNoteDrawing(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteDrawingId" -------------
+	var noteDrawingId NoteDrawingId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteDrawingId", r.PathValue("noteDrawingId"), &noteDrawingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteDrawingId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNoteDrawingParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNoteDrawing(w, r, notebookId, noteDrawingId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNoteDrawing operation middleware
+func (siw *ServerInterfaceWrapper) GetNoteDrawing(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteDrawingId" -------------
+	var noteDrawingId NoteDrawingId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteDrawingId", r.PathValue("noteDrawingId"), &noteDrawingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteDrawingId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNoteDrawingParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNoteDrawing(w, r, notebookId, noteDrawingId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNoteDrawing operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNoteDrawing(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteDrawingId" -------------
+	var noteDrawingId NoteDrawingId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteDrawingId", r.PathValue("noteDrawingId"), &noteDrawingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteDrawingId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateNoteDrawingParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNoteDrawing(w, r, notebookId, noteDrawingId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNoteFields operation middleware
+func (siw *ServerInterfaceWrapper) ListNoteFields(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNoteFieldsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "note_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "note_id", r.URL.Query(), &params.NoteId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "note_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "note_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNoteFields(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNoteField operation middleware
+func (siw *ServerInterfaceWrapper) CreateNoteField(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateNoteFieldParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNoteField(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNoteField operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNoteField(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteFieldId" -------------
+	var noteFieldId NoteFieldId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteFieldId", r.PathValue("noteFieldId"), &noteFieldId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteFieldId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNoteFieldParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNoteField(w, r, notebookId, noteFieldId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNoteField operation middleware
+func (siw *ServerInterfaceWrapper) GetNoteField(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteFieldId" -------------
+	var noteFieldId NoteFieldId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteFieldId", r.PathValue("noteFieldId"), &noteFieldId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteFieldId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNoteFieldParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNoteField(w, r, notebookId, noteFieldId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNoteField operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNoteField(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteFieldId" -------------
+	var noteFieldId NoteFieldId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteFieldId", r.PathValue("noteFieldId"), &noteFieldId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteFieldId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateNoteFieldParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNoteField(w, r, notebookId, noteFieldId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNoteFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListNoteFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNoteFilesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "note_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "note_id", r.URL.Query(), &params.NoteId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "note_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "note_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "file_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "file_id", r.URL.Query(), &params.FileId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "file_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "added_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "added_by", r.URL.Query(), &params.AddedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "added_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "added_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNoteFiles(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNoteFile operation middleware
+func (siw *ServerInterfaceWrapper) CreateNoteFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateNoteFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNoteFile(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNoteFile operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNoteFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteFileId" -------------
+	var noteFileId NoteFileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteFileId", r.PathValue("noteFileId"), &noteFileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteFileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNoteFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNoteFile(w, r, notebookId, noteFileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNoteFile operation middleware
+func (siw *ServerInterfaceWrapper) GetNoteFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteFileId" -------------
+	var noteFileId NoteFileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteFileId", r.PathValue("noteFileId"), &noteFileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteFileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNoteFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNoteFile(w, r, notebookId, noteFileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveNotes operation middleware
+func (siw *ServerInterfaceWrapper) MoveNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveNotes(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNoteTemplates operation middleware
+func (siw *ServerInterfaceWrapper) ListNoteTemplates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNoteTemplatesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "color" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "color", r.URL.Query(), &params.Color, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "color"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "color", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNoteTemplates(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNoteTemplate operation middleware
+func (siw *ServerInterfaceWrapper) CreateNoteTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateNoteTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNoteTemplate(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNoteTemplate operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNoteTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteTemplateId" -------------
+	var noteTemplateId NoteTemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteTemplateId", r.PathValue("noteTemplateId"), &noteTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteTemplateId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNoteTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNoteTemplate(w, r, notebookId, noteTemplateId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNoteTemplate operation middleware
+func (siw *ServerInterfaceWrapper) GetNoteTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteTemplateId" -------------
+	var noteTemplateId NoteTemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteTemplateId", r.PathValue("noteTemplateId"), &noteTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteTemplateId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNoteTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNoteTemplate(w, r, notebookId, noteTemplateId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNoteTemplate operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNoteTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteTemplateId" -------------
+	var noteTemplateId NoteTemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteTemplateId", r.PathValue("noteTemplateId"), &noteTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteTemplateId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateNoteTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNoteTemplate(w, r, notebookId, noteTemplateId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNoteThreads operation middleware
+func (siw *ServerInterfaceWrapper) ListNoteThreads(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNoteThreadsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "note_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "note_id", r.URL.Query(), &params.NoteId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "note_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "note_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "created_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "created_by", r.URL.Query(), &params.CreatedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNoteThreads(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNoteThread operation middleware
+func (siw *ServerInterfaceWrapper) CreateNoteThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateNoteThreadParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNoteThread(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNoteThread operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNoteThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteThreadId" -------------
+	var noteThreadId NoteThreadId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteThreadId", r.PathValue("noteThreadId"), &noteThreadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteThreadId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNoteThreadParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNoteThread(w, r, notebookId, noteThreadId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNoteThread operation middleware
+func (siw *ServerInterfaceWrapper) GetNoteThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteThreadId" -------------
+	var noteThreadId NoteThreadId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteThreadId", r.PathValue("noteThreadId"), &noteThreadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteThreadId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNoteThreadParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNoteThread(w, r, notebookId, noteThreadId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNoteThread operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNoteThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteThreadId" -------------
+	var noteThreadId NoteThreadId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteThreadId", r.PathValue("noteThreadId"), &noteThreadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteThreadId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateNoteThreadParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNoteThread(w, r, notebookId, noteThreadId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotebookThemes operation middleware
+func (siw *ServerInterfaceWrapper) ListNotebookThemes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNotebookThemesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "published_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "published_by", r.URL.Query(), &params.PublishedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "published_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "published_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotebookThemes(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNotebookTheme operation middleware
+func (siw *ServerInterfaceWrapper) CreateNotebookTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateNotebookThemeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNotebookTheme(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNotebookTheme operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNotebookTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "notebookThemeId" -------------
+	var notebookThemeId NotebookThemeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookThemeId", r.PathValue("notebookThemeId"), &notebookThemeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookThemeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNotebookThemeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNotebookTheme(w, r, notebookId, notebookThemeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNotebookTheme operation middleware
+func (siw *ServerInterfaceWrapper) GetNotebookTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "notebookThemeId" -------------
+	var notebookThemeId NotebookThemeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookThemeId", r.PathValue("notebookThemeId"), &notebookThemeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookThemeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNotebookThemeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotebookTheme(w, r, notebookId, notebookThemeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNotebookTheme operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNotebookTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "notebookThemeId" -------------
+	var notebookThemeId NotebookThemeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookThemeId", r.PathValue("notebookThemeId"), &notebookThemeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookThemeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateNotebookThemeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNotebookTheme(w, r, notebookId, notebookThemeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotes operation middleware
+func (siw *ServerInterfaceWrapper) ListNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNotesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "subnotebook_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "subnotebook_id", r.URL.Query(), &params.SubnotebookId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subnotebook_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebook_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "unfiled_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unfiled_by", r.URL.Query(), &params.UnfiledBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unfiled_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unfiled_by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "parent_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "parent_id", r.URL.Query(), &params.ParentId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parent_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parent_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "created_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "created_by", r.URL.Query(), &params.CreatedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created_by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "template_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "template_id", r.URL.Query(), &params.TemplateId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "template_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "template_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "picture_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "picture_id", r.URL.Query(), &params.PictureId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "picture_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "picture_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "locked_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locked_by", r.URL.Query(), &params.LockedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locked_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locked_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotes(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateNote operation middleware
+func (siw *ServerInterfaceWrapper) CreateNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateNoteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNote(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteNote operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNoteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNote(w, r, notebookId, noteId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNote operation middleware
+func (siw *ServerInterfaceWrapper) GetNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNoteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNote(w, r, notebookId, noteId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNote operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateNoteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNote(w, r, notebookId, noteId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadNoteAttachment operation middleware
+func (siw *ServerInterfaceWrapper) UploadNoteAttachment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadNoteAttachment(w, r, notebookId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FetchNoteLinkedImage operation middleware
+func (siw *ServerInterfaceWrapper) FetchNoteLinkedImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FetchNoteLinkedImage(w, r, notebookId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNoteVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListNoteVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNoteVersions(w, r, notebookId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotebookPeople operation middleware
+func (siw *ServerInterfaceWrapper) ListNotebookPeople(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotebookPeople(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPrivateSubnotebooksUse operation middleware
+func (siw *ServerInterfaceWrapper) GetPrivateSubnotebooksUse(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPrivateSubnotebooksUse(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSubnotebooks operation middleware
+func (siw *ServerInterfaceWrapper) ListSubnotebooks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSubnotebooksParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "color" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "color", r.URL.Query(), &params.Color, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "color"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "color", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "private" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "private", r.URL.Query(), &params.Private, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "private"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "private", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSubnotebooks(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSubnotebook operation middleware
+func (siw *ServerInterfaceWrapper) CreateSubnotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateSubnotebookParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSubnotebook(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSubnotebook operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSubnotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteSubnotebookParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSubnotebook(w, r, notebookId, subnotebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSubnotebook operation middleware
+func (siw *ServerInterfaceWrapper) GetSubnotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSubnotebookParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSubnotebook(w, r, notebookId, subnotebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSubnotebook operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSubnotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateSubnotebookParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSubnotebook(w, r, notebookId, subnotebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSubnotebookActivity operation middleware
+func (siw *ServerInterfaceWrapper) ListSubnotebookActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSubnotebookActivity(w, r, notebookId, subnotebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSubnotebookGuests operation middleware
+func (siw *ServerInterfaceWrapper) ListSubnotebookGuests(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSubnotebookGuests(w, r, notebookId, subnotebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnshareSubnotebook operation middleware
+func (siw *ServerInterfaceWrapper) UnshareSubnotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnshareSubnotebook(w, r, notebookId, subnotebookId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ShareSubnotebook operation middleware
+func (siw *ServerInterfaceWrapper) ShareSubnotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ShareSubnotebook(w, r, notebookId, subnotebookId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSubnotebookInvites operation middleware
+func (siw *ServerInterfaceWrapper) ListSubnotebookInvites(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSubnotebookInvites(w, r, notebookId, subnotebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSubnotebookInvite operation middleware
+func (siw *ServerInterfaceWrapper) CreateSubnotebookInvite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSubnotebookInvite(w, r, notebookId, subnotebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveSubnotebook operation middleware
+func (siw *ServerInterfaceWrapper) MoveSubnotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveSubnotebook(w, r, notebookId, subnotebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HandOverSubnotebook operation middleware
+func (siw *ServerInterfaceWrapper) HandOverSubnotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HandOverSubnotebook(w, r, notebookId, subnotebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSubnotebookPeople operation middleware
+func (siw *ServerInterfaceWrapper) ListSubnotebookPeople(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSubnotebookPeople(w, r, notebookId, subnotebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LeaveSubnotebook operation middleware
+func (siw *ServerInterfaceWrapper) LeaveSubnotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LeaveSubnotebook(w, r, notebookId, subnotebookId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSubnotebookRole operation middleware
+func (siw *ServerInterfaceWrapper) SetSubnotebookRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSubnotebookRole(w, r, notebookId, subnotebookId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewPrivateSubnotebook operation middleware
+func (siw *ServerInterfaceWrapper) PreviewPrivateSubnotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewPrivateSubnotebook(w, r, notebookId, subnotebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSubnotebookPrivate operation middleware
+func (siw *ServerInterfaceWrapper) SetSubnotebookPrivate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subnotebookId" -------------
+	var subnotebookId SubnotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subnotebookId", r.PathValue("subnotebookId"), &subnotebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSubnotebookPrivate(w, r, notebookId, subnotebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SyncBootstrap operation middleware
+func (siw *ServerInterfaceWrapper) SyncBootstrap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SyncBootstrapParams
+
+	// ------------- Optional query parameter "schema" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "schema", r.URL.Query(), &params.Schema, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "schema"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "schema", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SyncBootstrap(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SyncChanges operation middleware
+func (siw *ServerInterfaceWrapper) SyncChanges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SyncChangesParams
+
+	// ------------- Optional query parameter "schema" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "schema", r.URL.Query(), &params.Schema, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "schema"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "schema", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "epoch" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "epoch", r.URL.Query(), &params.Epoch, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "epoch"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "epoch", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SyncChanges(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SyncPush operation middleware
+func (siw *ServerInterfaceWrapper) SyncPush(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SyncPush(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetThemeUse operation middleware
+func (siw *ServerInterfaceWrapper) GetThemeUse(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThemeUse(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTrash operation middleware
+func (siw *ServerInterfaceWrapper) ListTrash(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTrash(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOpenApi operation middleware
 func (siw *ServerInterfaceWrapper) GetOpenApi(w http.ResponseWriter, r *http.Request) {
 
@@ -14507,49 +14507,49 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/second-step/steps/{stepId}", wrapper.DeleteSecondStep)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/second-step/steps/{stepId}", wrapper.RenameSecondStep)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-step/recovery-codes", wrapper.MakeRecoveryCodes)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries", wrapper.ListLibraries)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries", wrapper.CreateLibrary)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}", wrapper.DeleteLibrary)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}", wrapper.RenameLibrary)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/members", wrapper.ListMembers)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/people", wrapper.ListLibraryPeople)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/former-members", wrapper.ListFormerMembers)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/theme-use", wrapper.GetThemeUse)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/guests", wrapper.ListProjectGuests)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/guests/{userId}", wrapper.UnshareProject)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/guests/{userId}", wrapper.ShareProject)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/people", wrapper.ListProjectPeople)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/people/{userId}", wrapper.LeaveProject)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/people/{userId}", wrapper.SetProjectRole)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/owner", wrapper.HandOverProject)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/private", wrapper.PreviewPrivateProject)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/private", wrapper.SetProjectPrivate)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/library", wrapper.MoveProject)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/activity", wrapper.ListProjectActivity)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/invites", wrapper.ListProjectInvites)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}/invites", wrapper.CreateProjectInvite)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/private-projects", wrapper.GetPrivateProjectsUse)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/members/{userId}", wrapper.RemoveMember)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/members/{userId}", wrapper.ChangeMemberRole)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/invites", wrapper.ListInvites)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/invites", wrapper.CreateInvite)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/invites/{inviteId}", wrapper.RevokeInvite)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/sync/bootstrap", wrapper.SyncBootstrap)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/sync/changes", wrapper.SyncChanges)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/sync/push", wrapper.SyncPush)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/page-moves", wrapper.MovePages)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/trash", wrapper.ListTrash)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/pages/{pageId}/versions", wrapper.ListPageVersions)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/pages/{pageId}/attachments", wrapper.UploadPageAttachment)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/pages/{pageId}/linked-images", wrapper.FetchPageLinkedImage)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/attachments/{attachmentId}/file", wrapper.DownloadAttachment)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/file-uploads", wrapper.UploadFile)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/files/{fileId}/versions", wrapper.UploadFileVersion)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/files/{fileId}/check-out", wrapper.CheckOutFile)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/files/{fileId}/check-in", wrapper.CheckInFile)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/file-versions/{fileVersionId}/file", wrapper.DownloadFileVersion)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/file-saves", wrapper.SaveToFiles)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/files-usage", wrapper.GetFilesUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks", wrapper.ListNotebooks)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks", wrapper.CreateNotebook)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}", wrapper.DeleteNotebook)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}", wrapper.RenameNotebook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/members", wrapper.ListMembers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/people", wrapper.ListNotebookPeople)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/former-members", wrapper.ListFormerMembers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/theme-use", wrapper.GetThemeUse)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/guests", wrapper.ListSubnotebookGuests)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/guests/{userId}", wrapper.UnshareSubnotebook)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/guests/{userId}", wrapper.ShareSubnotebook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/people", wrapper.ListSubnotebookPeople)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/people/{userId}", wrapper.LeaveSubnotebook)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/people/{userId}", wrapper.SetSubnotebookRole)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/owner", wrapper.HandOverSubnotebook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/private", wrapper.PreviewPrivateSubnotebook)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/private", wrapper.SetSubnotebookPrivate)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/notebook", wrapper.MoveSubnotebook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/activity", wrapper.ListSubnotebookActivity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/invites", wrapper.ListSubnotebookInvites)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}/invites", wrapper.CreateSubnotebookInvite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/private-subnotebooks", wrapper.GetPrivateSubnotebooksUse)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/members/{userId}", wrapper.RemoveMember)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/members/{userId}", wrapper.ChangeMemberRole)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/invites", wrapper.ListInvites)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/invites", wrapper.CreateInvite)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/invites/{inviteId}", wrapper.RevokeInvite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/sync/bootstrap", wrapper.SyncBootstrap)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/sync/changes", wrapper.SyncChanges)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/sync/push", wrapper.SyncPush)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/note-moves", wrapper.MoveNotes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/trash", wrapper.ListTrash)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/versions", wrapper.ListNoteVersions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/attachments", wrapper.UploadNoteAttachment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/linked-images", wrapper.FetchNoteLinkedImage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/attachments/{attachmentId}/file", wrapper.DownloadAttachment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/file-uploads", wrapper.UploadFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/files/{fileId}/versions", wrapper.UploadFileVersion)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/files/{fileId}/check-out", wrapper.CheckOutFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/files/{fileId}/check-in", wrapper.CheckInFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/file-versions/{fileVersionId}/file", wrapper.DownloadFileVersion)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/file-saves", wrapper.SaveToFiles)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/files-usage", wrapper.GetFilesUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/tokens", wrapper.ListApiTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/tokens", wrapper.CreateApiToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/tokens/{tokenId}", wrapper.RevokeApiToken)
@@ -14575,77 +14575,77 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/users/{userId}/avatar", wrapper.AdminRemoveAvatar)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/invites", wrapper.ListAdminInvites)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/invites/{inviteId}", wrapper.CancelAdminInvite)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects", wrapper.ListProjects)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/projects", wrapper.CreateProject)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}", wrapper.DeleteProject)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}", wrapper.GetProject)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/projects/{projectId}", wrapper.UpdateProject)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-templates", wrapper.ListPageTemplates)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/page-templates", wrapper.CreatePageTemplate)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/page-templates/{pageTemplateId}", wrapper.DeletePageTemplate)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-templates/{pageTemplateId}", wrapper.GetPageTemplate)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/page-templates/{pageTemplateId}", wrapper.UpdatePageTemplate)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/pages", wrapper.ListPages)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/pages", wrapper.CreatePage)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/pages/{pageId}", wrapper.DeletePage)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/pages/{pageId}", wrapper.GetPage)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/pages/{pageId}", wrapper.UpdatePage)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-threads", wrapper.ListPageThreads)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/page-threads", wrapper.CreatePageThread)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/page-threads/{pageThreadId}", wrapper.DeletePageThread)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-threads/{pageThreadId}", wrapper.GetPageThread)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/page-threads/{pageThreadId}", wrapper.UpdatePageThread)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-comments", wrapper.ListPageComments)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/page-comments", wrapper.CreatePageComment)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/page-comments/{pageCommentId}", wrapper.DeletePageComment)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-comments/{pageCommentId}", wrapper.GetPageComment)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/page-comments/{pageCommentId}", wrapper.UpdatePageComment)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-attachments", wrapper.ListPageAttachments)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/page-attachments/{pageAttachmentId}", wrapper.DeletePageAttachment)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-attachments/{pageAttachmentId}", wrapper.GetPageAttachment)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/page-attachments/{pageAttachmentId}", wrapper.UpdatePageAttachment)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-fields", wrapper.ListPageFields)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/page-fields", wrapper.CreatePageField)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/page-fields/{pageFieldId}", wrapper.DeletePageField)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-fields/{pageFieldId}", wrapper.GetPageField)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/page-fields/{pageFieldId}", wrapper.UpdatePageField)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-drawings", wrapper.ListPageDrawings)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/page-drawings", wrapper.CreatePageDrawing)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/page-drawings/{pageDrawingId}", wrapper.DeletePageDrawing)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-drawings/{pageDrawingId}", wrapper.GetPageDrawing)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/page-drawings/{pageDrawingId}", wrapper.UpdatePageDrawing)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/drawing-shapes", wrapper.ListDrawingShapes)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/drawing-shapes", wrapper.CreateDrawingShape)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/drawing-shapes/{drawingShapeId}", wrapper.DeleteDrawingShape)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/drawing-shapes/{drawingShapeId}", wrapper.GetDrawingShape)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/drawing-shapes/{drawingShapeId}", wrapper.UpdateDrawingShape)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/folders", wrapper.ListFolders)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/folders", wrapper.CreateFolder)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/folders/{folderId}", wrapper.DeleteFolder)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/folders/{folderId}", wrapper.GetFolder)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/folders/{folderId}", wrapper.UpdateFolder)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/files", wrapper.ListFiles)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/files/{fileId}", wrapper.DeleteFile)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/files/{fileId}", wrapper.GetFile)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/files/{fileId}", wrapper.UpdateFile)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/file-versions", wrapper.ListFileVersions)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/file-versions/{fileVersionId}", wrapper.DeleteFileVersion)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/file-versions/{fileVersionId}", wrapper.GetFileVersion)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/file-versions/{fileVersionId}", wrapper.UpdateFileVersion)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-files", wrapper.ListPageFiles)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/page-files", wrapper.CreatePageFile)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/page-files/{pageFileId}", wrapper.DeletePageFile)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/page-files/{pageFileId}", wrapper.GetPageFile)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/dictionary-words", wrapper.ListDictionaryWords)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/dictionary-words", wrapper.CreateDictionaryWord)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/dictionary-words/{dictionaryWordId}", wrapper.DeleteDictionaryWord)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/dictionary-words/{dictionaryWordId}", wrapper.GetDictionaryWord)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/dictionary-words/{dictionaryWordId}", wrapper.UpdateDictionaryWord)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/library-themes", wrapper.ListLibraryThemes)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/libraries/{libraryId}/library-themes", wrapper.CreateLibraryTheme)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/libraries/{libraryId}/library-themes/{libraryThemeId}", wrapper.DeleteLibraryTheme)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/libraries/{libraryId}/library-themes/{libraryThemeId}", wrapper.GetLibraryTheme)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/libraries/{libraryId}/library-themes/{libraryThemeId}", wrapper.UpdateLibraryTheme)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks", wrapper.ListSubnotebooks)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks", wrapper.CreateSubnotebook)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}", wrapper.DeleteSubnotebook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}", wrapper.GetSubnotebook)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/subnotebooks/{subnotebookId}", wrapper.UpdateSubnotebook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-templates", wrapper.ListNoteTemplates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/note-templates", wrapper.CreateNoteTemplate)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/note-templates/{noteTemplateId}", wrapper.DeleteNoteTemplate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-templates/{noteTemplateId}", wrapper.GetNoteTemplate)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/note-templates/{noteTemplateId}", wrapper.UpdateNoteTemplate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notes", wrapper.ListNotes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes", wrapper.CreateNote)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}", wrapper.DeleteNote)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}", wrapper.GetNote)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}", wrapper.UpdateNote)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-threads", wrapper.ListNoteThreads)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/note-threads", wrapper.CreateNoteThread)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/note-threads/{noteThreadId}", wrapper.DeleteNoteThread)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-threads/{noteThreadId}", wrapper.GetNoteThread)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/note-threads/{noteThreadId}", wrapper.UpdateNoteThread)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-comments", wrapper.ListNoteComments)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/note-comments", wrapper.CreateNoteComment)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/note-comments/{noteCommentId}", wrapper.DeleteNoteComment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-comments/{noteCommentId}", wrapper.GetNoteComment)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/note-comments/{noteCommentId}", wrapper.UpdateNoteComment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-attachments", wrapper.ListNoteAttachments)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/note-attachments/{noteAttachmentId}", wrapper.DeleteNoteAttachment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-attachments/{noteAttachmentId}", wrapper.GetNoteAttachment)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/note-attachments/{noteAttachmentId}", wrapper.UpdateNoteAttachment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-fields", wrapper.ListNoteFields)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/note-fields", wrapper.CreateNoteField)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/note-fields/{noteFieldId}", wrapper.DeleteNoteField)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-fields/{noteFieldId}", wrapper.GetNoteField)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/note-fields/{noteFieldId}", wrapper.UpdateNoteField)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-drawings", wrapper.ListNoteDrawings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/note-drawings", wrapper.CreateNoteDrawing)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/note-drawings/{noteDrawingId}", wrapper.DeleteNoteDrawing)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-drawings/{noteDrawingId}", wrapper.GetNoteDrawing)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/note-drawings/{noteDrawingId}", wrapper.UpdateNoteDrawing)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/drawing-shapes", wrapper.ListDrawingShapes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/drawing-shapes", wrapper.CreateDrawingShape)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/drawing-shapes/{drawingShapeId}", wrapper.DeleteDrawingShape)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/drawing-shapes/{drawingShapeId}", wrapper.GetDrawingShape)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/drawing-shapes/{drawingShapeId}", wrapper.UpdateDrawingShape)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/folders", wrapper.ListFolders)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/folders", wrapper.CreateFolder)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/folders/{folderId}", wrapper.DeleteFolder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/folders/{folderId}", wrapper.GetFolder)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/folders/{folderId}", wrapper.UpdateFolder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/files", wrapper.ListFiles)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/files/{fileId}", wrapper.DeleteFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/files/{fileId}", wrapper.GetFile)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/files/{fileId}", wrapper.UpdateFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/file-versions", wrapper.ListFileVersions)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/file-versions/{fileVersionId}", wrapper.DeleteFileVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/file-versions/{fileVersionId}", wrapper.GetFileVersion)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/file-versions/{fileVersionId}", wrapper.UpdateFileVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-files", wrapper.ListNoteFiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/note-files", wrapper.CreateNoteFile)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/note-files/{noteFileId}", wrapper.DeleteNoteFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/note-files/{noteFileId}", wrapper.GetNoteFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/dictionary-words", wrapper.ListDictionaryWords)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/dictionary-words", wrapper.CreateDictionaryWord)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/dictionary-words/{dictionaryWordId}", wrapper.DeleteDictionaryWord)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/dictionary-words/{dictionaryWordId}", wrapper.GetDictionaryWord)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/dictionary-words/{dictionaryWordId}", wrapper.UpdateDictionaryWord)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notebook-themes", wrapper.ListNotebookThemes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notebook-themes", wrapper.CreateNotebookTheme)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/notebook-themes/{notebookThemeId}", wrapper.DeleteNotebookTheme)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notebook-themes/{notebookThemeId}", wrapper.GetNotebookTheme)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/notebook-themes/{notebookThemeId}", wrapper.UpdateNotebookTheme)
 
 	return m
 }

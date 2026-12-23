@@ -4,18 +4,18 @@
 // the page keeps it as a fenced code block.
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, openPage, OWNER } from './helpers';
+import { apiCall, openNote, OWNER } from './helpers';
 
 test.use({ storageState: OWNER });
 
 async function seed(page: Page) {
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name: `Diagrams ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Diagrams ${Date.now()}` }))
 		.body.id;
 	return { ws };
 }
 
-const body = (page: Page) => page.getByLabel('Page', { exact: true });
+const body = (page: Page) => page.getByLabel('Note', { exact: true });
 
 test.describe('diagrams', () => {
 	test('a flowchart from the / menu, edited in place and kept as Markdown', async ({
@@ -23,7 +23,7 @@ test.describe('diagrams', () => {
 		isMobile
 	}) => {
 		const { ws } = await seed(page);
-		await openPage(page, ws);
+		await openNote(page, ws);
 		await body(page).click();
 		await page.keyboard.type('Before it.');
 		await page.keyboard.press('Enter');
@@ -84,10 +84,10 @@ test.describe('diagrams', () => {
 
 		// The page keeps it as a fenced code block. A phone has Markdown in More.
 		if (isMobile) {
-			await page.getByRole('button', { name: 'More for this page' }).click();
+			await page.getByRole('button', { name: 'More for this note' }).click();
 			await page.getByRole('menuitem', { name: 'Edit as Markdown' }).click();
 		} else await page.getByRole('button', { name: 'Markdown' }).click();
-		const md = page.getByLabel('Page as Markdown');
+		const md = page.getByLabel('Note as Markdown');
 		await expect(md).toHaveValue(
 			/Before it\.\n\n```mermaid\nflowchart LR\n {2}accTitle: Request flow\n/
 		);
@@ -96,7 +96,7 @@ test.describe('diagrams', () => {
 
 	test('the Diagram block asks which kind', async ({ page }) => {
 		const { ws } = await seed(page);
-		await openPage(page, ws);
+		await openNote(page, ws);
 		await body(page).click();
 		await page.keyboard.type('/diagram');
 		await page.getByRole('option', { name: 'Diagram', exact: true }).click();

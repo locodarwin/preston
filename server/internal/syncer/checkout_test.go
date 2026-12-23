@@ -18,11 +18,11 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// checkoutWorld is a project shared with the guest, holding a folder with
+// checkoutWorld is a subnotebook shared with the guest, holding a folder with
 // a file of two versions, and an admin beside the owner, member and guest.
 type checkoutWorld struct {
 	*world
-	project, folder, file, v1, v2 string
+	subnotebook, folder, file, v1, v2 string
 }
 
 func newCheckoutWorld(t *testing.T, d *db.DB) checkoutWorld {
@@ -31,14 +31,14 @@ func newCheckoutWorld(t *testing.T, d *db.DB) checkoutWorld {
 	w := newWorld(t, d)
 	admin := uuid.NewString()
 	must(t, w.st.CreateUser(ctx, sqlitedb.CreateUserParams{ID: admin, Email: "admin-" + admin[:8] + "@example.com", Name: "admin", Now: store.Now()}))
-	must(t, w.st.CreateMembership(ctx, sqlitedb.CreateMembershipParams{LibraryID: w.ws, UserID: admin, Role: "admin", Now: store.Now()}))
+	must(t, w.st.CreateMembership(ctx, sqlitedb.CreateMembershipParams{NotebookID: w.ws, UserID: admin, Role: "admin", Now: store.Now()}))
 	w.users["admin"] = admin
-	c := checkoutWorld{world: w, project: uuid.NewString(), folder: uuid.NewString()}
-	wantStatus(t, w.push("owner", op("project", c.project, later(0), newProject("Proposals")))[0], "applied")
+	c := checkoutWorld{world: w, subnotebook: uuid.NewString(), folder: uuid.NewString()}
+	wantStatus(t, w.push("owner", op("subnotebook", c.subnotebook, later(0), newSubnotebook("Proposals")))[0], "applied")
 	wantStatus(t, w.push("owner", op("folder", c.folder, later(1), map[string]any{
-		"project_id": c.project, "parent_id": nil, "name": "Plans", "made_by": w.users["owner"]}))[0], "applied")
-	w.share(c.project, true)
-	up, err := w.svc.CreateFile(ctx, w.users["member"], w.ws, syncer.NewFile{ProjectID: c.project, FolderID: c.folder, Name: "Proposal.docx", Mime: "application/octet-stream", StorageKey: "k1", Size: 10}, syncer.Limits{})
+		"subnotebook_id": c.subnotebook, "parent_id": nil, "name": "Plans", "made_by": w.users["owner"]}))[0], "applied")
+	w.share(c.subnotebook, true)
+	up, err := w.svc.CreateFile(ctx, w.users["member"], w.ws, syncer.NewFile{SubnotebookID: c.subnotebook, FolderID: c.folder, Name: "Proposal.docx", Mime: "application/octet-stream", StorageKey: "k1", Size: 10}, syncer.Limits{})
 	must(t, err)
 	c.file, c.v1 = up.File.ID, up.Version.ID
 	up, err = w.svc.AddFileVersion(ctx, w.users["member"], w.ws, c.file, "application/octet-stream", "k2", 12, syncer.Limits{}, false)
@@ -109,12 +109,12 @@ func TestACheckedOutFileHoldsItsVersions(t *testing.T) {
 		wantCheckedOutErr(t, "a REST delete of a version", err)
 
 		// Renaming, moving and linking it go through.
-		page := topPage(c.project)
+		note := topNote(c.subnotebook)
 		for _, res := range c.push("owner",
 			op("file", c.file, later(13), map[string]any{"name": "Proposal v2.docx"}),
 			op("file", c.file, later(14), map[string]any{"folder_id": nil}),
-			op("page", page, later(15), newPage(c.project, nil, "Send it")),
-			op("page_file", ids.Pair(page, c.file), later(16), map[string]any{"page_id": page, "file_id": c.file, "added_by": owner})) {
+			op("note", note, later(15), newNote(c.subnotebook, nil, "Send it")),
+			op("note_file", ids.Pair(note, c.file), later(16), map[string]any{"note_id": note, "file_id": c.file, "added_by": owner})) {
 			wantStatus(t, res, "applied")
 		}
 
@@ -140,7 +140,7 @@ func TestACheckedOutFileHoldsItsVersions(t *testing.T) {
 
 // The holder checks a file in; owners and admins may release someone
 // else's check-out, members may not; a guest checks out the files of the
-// projects shared with them.
+// subnotebooks shared with them.
 func TestWhoChecksFilesInAndOut(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()

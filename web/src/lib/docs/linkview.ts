@@ -1,5 +1,5 @@
 // How links show and behave in the editor: a
-// click follows a link, and a link to a page in the app is
+// click follows a link, and a link to a note in the app is
 // followed by a short note when it no longer leads anywhere, such as
 // "In the trash". Only the view: the document holds the links as they are.
 import { Extension } from '@tiptap/core';
@@ -87,7 +87,7 @@ export const LinkView = Extension.create<LinkViewOptions>({
 						return true;
 					},
 					handleDOMEvents: {
-						// On a phone, focus in a page's text gives it the whole screen, which
+						// On a phone, focus in a note's text gives it the whole screen, which
 						// moves the link out from under the finger before it is lifted. So a
 						// tap on a link leaves the focus where it was, and is followed below.
 						mousedown(view, event) {

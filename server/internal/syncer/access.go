@@ -1,6 +1,6 @@
 package syncer
 
-// Who may write a row. What they may do in a project is authz's
+// Who may write a row. What they may do in a subnotebook is authz's
 // table; here is what each kind of row needs of it, and the refusals.
 
 import (
@@ -12,13 +12,13 @@ import (
 )
 
 // NotAllowedCode marks an op refused because its sender may not write there:
-// their role in the project does not allow it, or as far as they are told there
+// their role in the subnotebook does not allow it, or as far as they are told there
 // is no such place. The app sets the words in it aside for them.
 const NotAllowedCode = "not_allowed"
 
-// libraryOnly names, for a refusal, the rows a guest can never write.
-var libraryOnly = map[string]string{"project": "subnotebooks", "library_theme": "notebook themes",
-	"page_template": "templates"}
+// notebookOnly names, for a refusal, the rows a guest can never write.
+var notebookOnly = map[string]string{"subnotebook": "subnotebooks", "notebook_theme": "notebook themes",
+	"note_template": "templates"}
 
 // guestRule is what a guest may do, for a refusal.
 const guestRule = "Guests can only change what is in the subnotebooks shared with them."
@@ -39,13 +39,13 @@ func goneRefusal() error {
 // own request decides it: the kind of row. Anything else gets the general
 // rule, which says nothing of rows they cannot see.
 func guestRefusal(e *entity) error {
-	if what, ok := libraryOnly[e.name]; ok {
+	if what, ok := notebookOnly[e.name]; ok {
 		return notAllowed("Guests can't make or change %s; they work in the subnotebooks shared with them.", what)
 	}
 	return notAllowed(guestRule)
 }
 
-// roleRefusal says what a role in a project does not allow.
+// roleRefusal says what a role in a subnotebook does not allow.
 func roleRefusal(what string) error {
 	return notAllowed("Your role in this subnotebook does not allow %s.", what)
 }
@@ -61,7 +61,7 @@ func changesTo(r *row, previous map[string]any, accepted []string) []string {
 	return out
 }
 
-// needs is how much someone must be allowed to do in a project to write one of
+// needs is how much someone must be allowed to do in a subnotebook to write one of
 // an entity's rows there.
 func (e *entity) needs() authz.Level {
 	if e.level != authz.Nothing {
@@ -81,7 +81,7 @@ func (v *viewer) mayWrite(e *entity, r *row, previous map[string]any, before, af
 	if e.adminsOnly && !authz.Can(v.role, authz.ManageMembers) {
 		return notAllowed("Only owners and admins can change the notebook's themes.")
 	}
-	if e.name == "project" && !r.exists && !v.inLibrary() {
+	if e.name == "subnotebook" && !r.exists && !v.inNotebook() {
 		return guestRefusal(e)
 	}
 	need := e.needs()
@@ -93,31 +93,31 @@ func (v *viewer) mayWrite(e *entity, r *row, previous map[string]any, before, af
 			return err
 		}
 	}
-	if r.exists && e.name == "project" {
-		return v.mayChangeProject(r, changesTo(r, previous, accepted))
+	if r.exists && e.name == "subnotebook" {
+		return v.mayChangeSubnotebook(r, changesTo(r, previous, accepted))
 	}
 	return nil
 }
 
 // mayWriteIn is mayWrite for one scope.
 func (v *viewer) mayWriteIn(e *entity, in scope, need authz.Level, hidden *field) error {
-	project, ok := in.project()
+	subnotebook, ok := in.subnotebook()
 	switch {
 	case in == members, in == everyone:
-		if !v.inLibrary() {
+		if !v.inNotebook() {
 			return guestRefusal(e)
 		}
 	case !v.sees(in):
 		// Naming a row they are not told of is answered as naming one that
 		// never was is: for a guest here, for a member by checkRefs.
 		switch {
-		case hidden != nil && !v.inLibrary():
+		case hidden != nil && !v.inNotebook():
 			return guestRefusal(e)
 		case hidden != nil:
 			return missingRef(e, hidden)
 		}
 		return goneRefusal()
-	case ok && v.level(project) < need:
+	case ok && v.level(subnotebook) < need:
 		return roleRefusal("this change")
 	}
 	return nil
@@ -134,7 +134,7 @@ func missingRef(e *entity, f *field) error {
 
 // namesHidden is the first of the accepted fields that points at a row the
 // viewer cannot see, if one does.
-func (s *Service) namesHidden(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, r *row, accepted []string, libraryID string) (*field, error) {
+func (s *Service) namesHidden(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, r *row, accepted []string, notebookID string) (*field, error) {
 	if v.all {
 		return nil, nil
 	}
@@ -144,7 +144,7 @@ func (s *Service) namesHidden(ctx context.Context, tx *sql.Tx, v *viewer, e *ent
 		if f.kind != kRef || id == "" {
 			continue
 		}
-		target, err := s.visibleRow(ctx, tx, v, entities[f.ref], id, libraryID)
+		target, err := s.visibleRow(ctx, tx, v, entities[f.ref], id, notebookID)
 		if err != nil || target == nil {
 			return f, err
 		}
@@ -152,18 +152,18 @@ func (s *Service) namesHidden(ctx context.Context, tx *sql.Tx, v *viewer, e *ent
 	return nil, nil
 }
 
-// mayChangeProject holds a change to a project's own row to what its fields
+// mayChangeSubnotebook holds a change to a subnotebook's own row to what its fields
 // mean: putting it away or deleting it is more than editing it.
-func (v *viewer) mayChangeProject(r *row, names []string) error {
+func (v *viewer) mayChangeSubnotebook(r *row, names []string) error {
 	role := v.in(r.id)
 	for _, name := range names {
 		switch name {
 		case "archived_at":
-			if !authz.CanInProject(role, authz.ArchiveProject) {
+			if !authz.CanInSubnotebook(role, authz.ArchiveSubnotebook) {
 				return roleRefusal("archiving it")
 			}
 		case "deleted_at":
-			if !authz.CanInProject(role, authz.DeleteProject) {
+			if !authz.CanInSubnotebook(role, authz.DeleteSubnotebook) {
 				return notAllowed("Only the subnotebook's owner, or the notebook's owners and admins, can delete it or bring it back.")
 			}
 		}
@@ -173,8 +173,8 @@ func (v *viewer) mayChangeProject(r *row, names []string) error {
 
 // mayRelease is whether the viewer may end someone else's check-out of a file.
 func (v *viewer) mayRelease(file *row) bool {
-	if project, _ := file.values["project_id"].(string); project != "" {
-		return authz.CanInProject(v.in(project), authz.ReleaseFile)
+	if subnotebook, _ := file.values["subnotebook_id"].(string); subnotebook != "" {
+		return authz.CanInSubnotebook(v.in(subnotebook), authz.ReleaseFile)
 	}
 	return authz.Can(v.role, authz.ReleaseCheckout)
 }
@@ -182,40 +182,40 @@ func (v *viewer) mayRelease(file *row) bool {
 // mayDeleteOthers is whether the viewer may delete what others wrote about
 // what is in a scope. In their own Unfiled they have all that an owner has.
 func (v *viewer) mayDeleteOthers(in scope) bool {
-	if project, ok := in.project(); ok {
-		return authz.CanInProject(v.in(project), authz.DeleteComments)
+	if subnotebook, ok := in.subnotebook(); ok {
+		return authz.CanInSubnotebook(v.in(subnotebook), authz.DeleteComments)
 	}
 	return in != members && in != everyone && v.sees(in) || authz.Can(v.role, authz.ManageMembers)
 }
 
 // mayReadHistory refuses someone who sees a text the history of it.
 func (v *viewer) mayReadHistory(in scope) error {
-	if project, ok := in.project(); ok && !authz.CanInProject(v.in(project), authz.ReadHistory) {
+	if subnotebook, ok := in.subnotebook(); ok && !authz.CanInSubnotebook(v.in(subnotebook), authz.ReadHistory) {
 		return apperr.New(apperr.Forbidden, "Your role in this subnotebook does not allow reading its history.")
 	}
 	return nil
 }
 
-// ownNew gives a new project its owner, whoever makes it.
+// ownNew gives a new subnotebook its owner, whoever makes it.
 func (v *viewer) ownNew(r *row, op Op, accepted, news *[]string) {
 	if r.exists {
 		return
 	}
-	v.projects.Own(r.id)
+	v.subnotebooks.Own(r.id)
 	r.values["owner_id"], r.clocks["owner_id"] = v.userID, op.HLC
 	*accepted, *news = append(*accepted, "owner_id"), append(*news, "owner_id")
 }
 
-// knownProjects are the projects of a library whose privacy the viewer's
+// knownSubnotebooks are the subnotebooks of a notebook whose privacy the viewer's
 // access was read with.
-func (s *Service) knownProjects(ctx context.Context, v *viewer, libraryID string) (map[string]bool, error) {
-	projects, err := s.st.ListProjects(ctx, libraryID)
+func (s *Service) knownSubnotebooks(ctx context.Context, v *viewer, notebookID string) (map[string]bool, error) {
+	subnotebooks, err := s.st.ListSubnotebooks(ctx, notebookID)
 	if err != nil {
 		return nil, err
 	}
-	known := make(map[string]bool, len(projects))
-	for _, p := range projects {
-		if !p.Private || v.all || v.projects.Knows(p.ID) {
+	known := make(map[string]bool, len(subnotebooks))
+	for _, p := range subnotebooks {
+		if !p.Private || v.all || v.subnotebooks.Knows(p.ID) {
 			known[p.ID] = true
 		}
 	}

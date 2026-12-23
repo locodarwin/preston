@@ -49,10 +49,10 @@ func TestAPITokens(t *testing.T) {
 		s := newServerOn(t, d)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
-		_, other := owner.do("POST", "/libraries", map[string]string{"name": "Other"})
+		_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
+		_, other := owner.do("POST", "/notebooks", map[string]string{"name": "Other"})
 		wsID, otherID := ws["id"].(string), other["id"].(string)
-		projects := "/libraries/" + wsID + "/projects"
+		subnotebooks := "/notebooks/" + wsID + "/subnotebooks"
 
 		make := func(body map[string]any) string {
 			t.Helper()
@@ -67,7 +67,7 @@ func TestAPITokens(t *testing.T) {
 			return secret
 		}
 		reader := make(map[string]any{"name": "Reader", "canWrite": false})
-		writer := make(map[string]any{"name": "Zapier", "canWrite": true, "libraryId": wsID, "expiresInDays": 90})
+		writer := make(map[string]any{"name": "Zapier", "canWrite": true, "notebookId": wsID, "expiresInDays": 90})
 
 		// The list never holds the secret.
 		resp, list := owner.doList("GET", "/me/tokens")
@@ -91,26 +91,26 @@ func TestAPITokens(t *testing.T) {
 		}
 
 		// Reads and writes, as far as it may.
-		if code, body := asToken(t, s, reader, "GET", projects, ""); code != 200 {
+		if code, body := asToken(t, s, reader, "GET", subnotebooks, ""); code != 200 {
 			t.Fatalf("read = %d %s", code, body)
 		}
-		if code, body := asToken(t, s, reader, "POST", projects, `{"name":"No"}`); code != 403 || !strings.Contains(body, "read only") {
+		if code, body := asToken(t, s, reader, "POST", subnotebooks, `{"name":"No"}`); code != 403 || !strings.Contains(body, "read only") {
 			t.Fatalf("write with read only = %d %s", code, body)
 		}
-		code, body := asToken(t, s, writer, "POST", projects, `{"name":"From a script"}`)
+		code, body := asToken(t, s, writer, "POST", subnotebooks, `{"name":"From a script"}`)
 		if code != 201 {
 			t.Fatalf("write = %d %s", code, body)
 		}
 
-		// One library means that one.
-		if code, _ := asToken(t, s, writer, "GET", "/libraries/"+otherID+"/projects", ""); code != 403 {
-			t.Fatalf("other library = %d", code)
+		// One notebook means that one.
+		if code, _ := asToken(t, s, writer, "GET", "/notebooks/"+otherID+"/subnotebooks", ""); code != 403 {
+			t.Fatalf("other notebook = %d", code)
 		}
-		if code, body := asToken(t, s, writer, "GET", "/libraries", ""); code != 200 || strings.Contains(body, otherID) || !strings.Contains(body, wsID) {
-			t.Fatalf("libraries = %d %s", code, body)
+		if code, body := asToken(t, s, writer, "GET", "/notebooks", ""); code != 200 || strings.Contains(body, otherID) || !strings.Contains(body, wsID) {
+			t.Fatalf("notebooks = %d %s", code, body)
 		}
-		if code, body := asToken(t, s, reader, "GET", "/libraries", ""); code != 200 || !strings.Contains(body, otherID) {
-			t.Fatalf("every library = %d %s", code, body)
+		if code, body := asToken(t, s, reader, "GET", "/notebooks", ""); code != 200 || !strings.Contains(body, otherID) {
+			t.Fatalf("every notebook = %d %s", code, body)
 		}
 
 		// What needs the person, even with the strongest token.
@@ -120,15 +120,15 @@ func TestAPITokens(t *testing.T) {
 			{"GET", "/me/sessions"}, {"GET", "/me/passkeys"}, {"POST", "/me/delete"}, {"POST", "/me/email"},
 			{"GET", "/me/security-events"}, {"PATCH", "/me/settings/preferences"}, {"POST", "/auth/sign-out"},
 			{"GET", "/admin/users"}, {"GET", "/admin/status"}, {"POST", "/admin/backups"},
-			{"GET", "/libraries/" + wsID + "/sync/bootstrap?" + syncQ}, {"POST", "/libraries/" + wsID + "/sync/push"},
-			{"POST", "/libraries/" + wsID + "/invites"}, {"PATCH", "/libraries/" + wsID + "/members/" + owner.userID()},
-			{"DELETE", "/libraries/" + wsID}, {"PATCH", "/libraries/" + wsID},
-			{"POST", "/libraries"},
-			{"GET", "/libraries/" + wsID + "/projects/" + uuid.NewString() + "/guests"},
-			{"PUT", "/libraries/" + wsID + "/projects/" + uuid.NewString() + "/guests/" + owner.userID()},
-			{"DELETE", "/libraries/" + wsID + "/projects/" + uuid.NewString() + "/guests/" + owner.userID()},
-			{"GET", "/libraries/" + wsID + "/pages/" + uuid.NewString() + "/anything"},
-			{"GET", "/libraries/" + wsID + "/pages/" + uuid.NewString() + "/versions/more"},
+			{"GET", "/notebooks/" + wsID + "/sync/bootstrap?" + syncQ}, {"POST", "/notebooks/" + wsID + "/sync/push"},
+			{"POST", "/notebooks/" + wsID + "/invites"}, {"PATCH", "/notebooks/" + wsID + "/members/" + owner.userID()},
+			{"DELETE", "/notebooks/" + wsID}, {"PATCH", "/notebooks/" + wsID},
+			{"POST", "/notebooks"},
+			{"GET", "/notebooks/" + wsID + "/subnotebooks/" + uuid.NewString() + "/guests"},
+			{"PUT", "/notebooks/" + wsID + "/subnotebooks/" + uuid.NewString() + "/guests/" + owner.userID()},
+			{"DELETE", "/notebooks/" + wsID + "/subnotebooks/" + uuid.NewString() + "/guests/" + owner.userID()},
+			{"GET", "/notebooks/" + wsID + "/notes/" + uuid.NewString() + "/anything"},
+			{"GET", "/notebooks/" + wsID + "/notes/" + uuid.NewString() + "/versions/more"},
 		} {
 			if code, body := asToken(t, s, strong, c.method, c.path, ""); code != 403 || !strings.Contains(body, "token_not_allowed") {
 				t.Errorf("%s %s = %d %s", c.method, c.path, code, body)
@@ -136,7 +136,7 @@ func TestAPITokens(t *testing.T) {
 		}
 		// A token that is no good says so, with no fallback to anything else.
 		for _, bad := range []string{"preston_nonsense", "nonsense", ""} {
-			req, _ := http.NewRequest("GET", s.URL+"/api/v1"+projects, nil)
+			req, _ := http.NewRequest("GET", s.URL+"/api/v1"+subnotebooks, nil)
 			req.Header.Set("Authorization", "Bearer "+bad)
 			r, err := http.DefaultClient.Do(req)
 			if err != nil {
@@ -158,7 +158,7 @@ func TestAPITokens(t *testing.T) {
 		if _, err := d.ExecContext(t.Context(), update, sql.NullTime{Time: past, Valid: true}); err != nil {
 			t.Fatal(err)
 		}
-		if code, _ := asToken(t, s, expiring, "GET", projects, ""); code != 401 {
+		if code, _ := asToken(t, s, expiring, "GET", subnotebooks, ""); code != 401 {
 			t.Errorf("expired = %d", code)
 		}
 
@@ -176,7 +176,7 @@ func TestAPITokens(t *testing.T) {
 		if resp, _ := owner.do("DELETE", "/me/tokens/"+readerID, nil); resp.StatusCode != 204 {
 			t.Fatalf("revoke = %d", resp.StatusCode)
 		}
-		if code, _ := asToken(t, s, reader, "GET", projects, ""); code != 401 {
+		if code, _ := asToken(t, s, reader, "GET", subnotebooks, ""); code != 401 {
 			t.Errorf("revoked = %d", code)
 		}
 		if resp, _ := s.browser(t).do("GET", "/me/tokens", nil); resp.StatusCode != 401 {
@@ -190,46 +190,46 @@ func TestATokenHasOnlyItsOwnersRights(t *testing.T) {
 		s := newServerOn(t, d)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+		_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 		wsID := ws["id"].(string)
 		member := s.join(t, owner, wsID, "dana@example.com", "Dana", "member")
 		_, made := member.do("POST", "/me/tokens", map[string]any{"name": "Dana's", "canWrite": true})
 		secret := made["secret"].(string)
-		_, scoped := member.do("POST", "/me/tokens", map[string]any{"name": "Dana's team", "canWrite": true, "libraryId": wsID})
-		projects := "/libraries/" + wsID + "/projects"
+		_, scoped := member.do("POST", "/me/tokens", map[string]any{"name": "Dana's team", "canWrite": true, "notebookId": wsID})
+		subnotebooks := "/notebooks/" + wsID + "/subnotebooks"
 
 		// A change is the person's.
-		code, body := asToken(t, s, secret, "POST", "/libraries/"+wsID+"/pages", `{"title":"Scripted","body":"By hand.","project_id":"`+member.project(wsID, "Garden")+`"}`)
+		code, body := asToken(t, s, secret, "POST", "/notebooks/"+wsID+"/notes", `{"title":"Scripted","body":"By hand.","subnotebook_id":"`+member.subnotebook(wsID, "Garden")+`"}`)
 		if code != 201 {
 			t.Fatalf("write = %d %s", code, body)
 		}
 		id := body[strings.Index(body, `"id":"`)+6:]
 		id = id[:strings.Index(id, `"`)]
-		_, events := owner.doList("GET", "/libraries/"+wsID+"/pages/"+id+"/versions")
+		_, events := owner.doList("GET", "/notebooks/"+wsID+"/notes/"+id+"/versions")
 		if len(events) == 0 || events[0]["actorName"] != "Dana" {
 			t.Fatalf("versions = %v", events)
 		}
 
-		// Nothing another library of someone else's.
-		_, private := owner.do("POST", "/libraries", map[string]string{"name": "Mine alone"})
-		if code, _ := asToken(t, s, secret, "GET", "/libraries/"+private["id"].(string)+"/projects", ""); code != 404 && code != 403 {
+		// Nothing another notebook of someone else's.
+		_, private := owner.do("POST", "/notebooks", map[string]string{"name": "Mine alone"})
+		if code, _ := asToken(t, s, secret, "GET", "/notebooks/"+private["id"].(string)+"/subnotebooks", ""); code != 404 && code != 403 {
 			t.Fatalf("not theirs = %d", code)
 		}
-		// A library someone can't reach can't have a token.
-		if resp, _ := member.do("POST", "/me/tokens", map[string]any{"name": "No", "canWrite": false, "libraryId": private["id"]}); resp.StatusCode != 404 {
+		// A notebook someone can't reach can't have a token.
+		if resp, _ := member.do("POST", "/me/tokens", map[string]any{"name": "No", "canWrite": false, "notebookId": private["id"]}); resp.StatusCode != 404 {
 			t.Fatalf("token for not theirs = %d", resp.StatusCode)
 		}
 
-		// Removed from the library, they are cut off at once, for good for one
+		// Removed from the notebook, they are cut off at once, for good for one
 		// made for it alone.
-		if resp, _ := owner.do("DELETE", "/libraries/"+wsID+"/members/"+member.userID(), nil); resp.StatusCode >= 300 {
+		if resp, _ := owner.do("DELETE", "/notebooks/"+wsID+"/members/"+member.userID(), nil); resp.StatusCode >= 300 {
 			t.Fatalf("remove = %d", resp.StatusCode)
 		}
-		if code, _ := asToken(t, s, secret, "GET", projects, ""); code != 404 && code != 403 {
+		if code, _ := asToken(t, s, secret, "GET", subnotebooks, ""); code != 404 && code != 403 {
 			t.Fatalf("removed = %d", code)
 		}
-		if code, _ := asToken(t, s, scoped["secret"].(string), "GET", projects, ""); code != 401 {
-			t.Fatalf("one for that library = %d", code)
+		if code, _ := asToken(t, s, scoped["secret"].(string), "GET", subnotebooks, ""); code != 401 {
+			t.Fatalf("one for that notebook = %d", code)
 		}
 
 		// An admin signing them out everywhere ends the rest.
@@ -247,30 +247,30 @@ func TestAHiddenGuestsTokenStaysHidden(t *testing.T) {
 		s := newServerOn(t, d)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+		_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 		wsID := ws["id"].(string)
-		root := "/libraries/" + wsID
-		pid := owner.project(wsID, "Shared")
-		page := root + "/pages/" + owner.note(wsID, pid, "Shared page")
+		root := "/notebooks/" + wsID
+		pid := owner.subnotebook(wsID, "Shared")
+		note := root + "/notes/" + owner.note(wsID, pid, "Shared note")
 
 		ann := s.join(t, owner, wsID, "ann@example.com", "Ann", "guest")
 		ben := s.join(t, owner, wsID, "ben@example.com", "Ben", "guest")
-		share := root + "/projects/" + pid + "/guests/"
+		share := root + "/subnotebooks/" + pid + "/guests/"
 		if resp, _ := owner.do("PUT", share+ann.userID(), nil); resp.StatusCode >= 300 {
 			t.Fatalf("share = %d", resp.StatusCode)
 		}
-		_, made := ann.do("POST", "/me/tokens", map[string]any{"name": "Ann's secret project", "canWrite": true})
-		if code, body := asToken(t, s, made["secret"].(string), "PATCH", page, `{"title":"Changed","body":"By a script."}`); code != 200 {
+		_, made := ann.do("POST", "/me/tokens", map[string]any{"name": "Ann's secret subnotebook", "canWrite": true})
+		if code, body := asToken(t, s, made["secret"].(string), "PATCH", note, `{"title":"Changed","body":"By a script."}`); code != 200 {
 			t.Fatalf("write = %d %s", code, body)
 		}
-		// Ann loses the project, and Ben, who shares nothing with her, gets it.
+		// Ann loses the subnotebook, and Ben, who shares nothing with her, gets it.
 		owner.do("DELETE", share+ann.userID(), nil)
 		owner.do("PUT", share+ben.userID(), nil)
-		_, events := ben.doList("GET", page+"/versions")
+		_, events := ben.doList("GET", note+"/versions")
 		if len(events) == 0 || strings.Contains(fmt.Sprint(events), "Ann") {
 			t.Fatalf("a hidden guest shows: %v", events)
 		}
-		_, seen := owner.doList("GET", page+"/versions")
+		_, seen := owner.doList("GET", note+"/versions")
 		if !strings.Contains(fmt.Sprint(seen), "Ann") {
 			t.Fatalf("a member should see it: %v", seen)
 		}

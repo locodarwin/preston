@@ -25,7 +25,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	shortcuts: {},
 	customTheme: null,
 	themeAnswers: [],
-	wikiToolbar: true,
+	noteToolbar: true,
 	hideRead: false
 };
 
@@ -58,7 +58,7 @@ function valid(key: Key, v: unknown): boolean {
 				v.every((x) => typeof x === 'string' && THEME_ID.test(x))
 			);
 		case 'singleKeyShortcuts':
-		case 'wikiToolbar':
+		case 'noteToolbar':
 		case 'hideRead':
 			return typeof v === 'boolean';
 		case 'shortcuts':
@@ -68,7 +68,7 @@ function valid(key: Key, v: unknown): boolean {
 	return false;
 }
 
-// The suggested library themes answered, kept (accounts/preferences.go).
+// The suggested notebook themes answered, kept (accounts/preferences.go).
 const MAX_ANSWERS = 100;
 
 const THEME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

@@ -25,7 +25,7 @@ describe('DEFAULTS', () => {
 		for (const entity of Object.keys(DEFAULTS) as Entity[]) {
 			// A document's rows are not offered by the REST API, which reads
 			// and writes the document as Markdown, through the body.
-			if (entity === 'page_update') continue;
+			if (entity === 'note_update') continue;
 			const row = schemas[typeName(entity)];
 			expect(row, entity).toBeDefined();
 			// Attachments are made only by an upload, so there is no create.
@@ -67,20 +67,20 @@ describe("the server's registry", () => {
 
 	it('has the same kinds of field', () => {
 		const kindOf = (entity: string) => spec.components.schemas[entity].properties.kind.enum;
-		expect(FIELD_KINDS).toEqual(kindOf('PageField'));
+		expect(FIELD_KINDS).toEqual(kindOf('NoteField'));
 	});
 });
 
 describe('pairId', () => {
-	const page = '0190a4c2-6f1e-7b3a-9c4d-2e5f6a7b8c9d';
+	const note = '0190a4c2-6f1e-7b3a-9c4d-2e5f6a7b8c9d';
 	const file = '4f8e2a1c-3b5d-4e6f-8a9b-0c1d2e3f4a5b';
 
 	it("makes the server's IDs (server/internal/ids/ids_test.go)", () => {
-		expect(pairId(page, file)).toBe('5ed720da-10d3-843a-a10e-001833259355');
+		expect(pairId(note, file)).toBe('5ed720da-10d3-843a-a10e-001833259355');
 	});
 
 	it('depends on the order of the pair, and is empty without one', () => {
-		expect(pairId(file, page)).not.toBe(pairId(page, file));
-		expect(pairId(page, '')).toBe('');
+		expect(pairId(file, note)).not.toBe(pairId(note, file));
+		expect(pairId(note, '')).toBe('');
 	});
 });

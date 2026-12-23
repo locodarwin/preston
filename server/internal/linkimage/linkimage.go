@@ -1,9 +1,9 @@
 // Package linkimage fetches an image from another site's address, once, so
-// that Preston can keep it as an attachment and serve it itself. Pages never
+// that Preston can keep it as an attachment and serve it itself. Notes never
 // load an image from another site (the CSP allows only Preston's own), since
-// that would tell the site who reads the page and when.
+// that would tell the site who reads the note and when.
 //
-// Anyone who can write to a page can make the server fetch an
+// Anyone who can write to a note can make the server fetch an
 // address, so the fetch is kept to web servers on the public internet
 // (internal/publicnet): ports 80 and 443 only, never
 // one of this server's own addresses; every address a name answers with is

@@ -21,7 +21,7 @@ export const DICTIONARIES = '/dictionaries/';
 // Where English follows American spelling. Elsewhere it is nearer to British.
 const AMERICAN = new Set(['', 'US', 'CA', 'PH', 'PR', 'LR']);
 
-/** The dictionary to use for a project's language, or null when there is none. */
+/** The dictionary to use for a subnotebook's language, or null when there is none. */
 export function languageFor(languages: readonly Language[], tag: string): Language | null {
 	const wanted = tag.trim().replaceAll('_', '-').toLowerCase();
 	const exact = languages.find((language) => language.tag.toLowerCase() === wanted);

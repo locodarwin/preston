@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { given, openZip, type SourceFile } from './archive';
-import { checkPages, hrefs, lostWords } from './checking';
+import { checkNotes, hrefs, lostWords } from './checking';
 import { ImportError } from './common';
 import { decodeText, detectEncoding } from './encoding';
 import { readFrontMatter } from './frontMatter';
-import { importMarkdownPages } from './markdown';
+import { importMarkdownNotes } from './markdown';
 import { plain } from './nodes';
 import { zip } from './zipFixture';
 
@@ -18,15 +18,15 @@ const files = (all: Record<string, string | Uint8Array>): SourceFile[] =>
 		}))
 	);
 
-async function pages(all: Record<string, string | Uint8Array>) {
-	const out = await importMarkdownPages(files(all));
-	checkPages(out);
+async function notes(all: Record<string, string | Uint8Array>) {
+	const out = await importMarkdownNotes(files(all));
+	checkNotes(out);
 	return out;
 }
-/** One page of one file. */
-async function page(text: string, path = 'a.md') {
-	const out = await pages({ [path]: text });
-	return { ...out, page: out.pages[0], content: out.pages[0].body.content! };
+/** One note of one file. */
+async function note(text: string, path = 'a.md') {
+	const out = await notes({ [path]: text });
+	return { ...out, note: out.notes[0], content: out.notes[0].body.content! };
 }
 
 describe('text of unknown encoding', () => {
@@ -59,26 +59,26 @@ describe('text of unknown encoding', () => {
 });
 
 describe('one Markdown file', () => {
-	it('is a page, with its front matter and its first heading read', async () => {
-		const out = await page(
+	it('is a note, with its front matter and its first heading read', async () => {
+		const out = await note(
 			'---\ntitle: "The Salt: Road"\nplace: Harbor\n---\n\n# Fog\n\nIt *began*.\n\n***\n\n- a\n- b\n'
 		);
-		expect(out.page.title).toBe('The Salt: Road');
-		expect(out.page.details?.fields).toEqual([{ name: 'place', value: 'Harbor' }]);
+		expect(out.note.title).toBe('The Salt: Road');
+		expect(out.note.details?.fields).toEqual([{ name: 'place', value: 'Harbor' }]);
 		expect(out.content.map((b) => [b.type, plain(b)])).toEqual([
 			['heading', 'Fog'],
 			['paragraph', 'It began.'],
 			['horizontalRule', ''],
 			['bulletList', 'ab']
 		]);
-		const named = await page('# The Salt Road\n\n## Fog\n\nx\n');
-		expect(named.page.title).toBe('The Salt Road');
+		const named = await note('# The Salt Road\n\n## Fog\n\nx\n');
+		expect(named.note.title).toBe('The Salt Road');
 		expect(named.content.map(plain)).toEqual(['Fog', 'x']);
-		expect((await page('x', '03-the_oar.md')).page.title).toBe('The oar');
+		expect((await note('x', '03-the_oar.md')).note.title).toBe('The oar');
 	});
 
 	it('keeps footnotes at its end, and code as it was', async () => {
-		const out = await page(
+		const out = await note(
 			'One[^a] and `[^a]`.\n\nTwo[^b].\n\n[^a]: First *note*.\n[^b]: Second\n    goes on.\n[^c]: Nobody calls this.\n'
 		);
 		expect(out.content.map(plain)).toEqual([
@@ -95,7 +95,7 @@ describe('one Markdown file', () => {
 	});
 
 	it('is never read as HTML', async () => {
-		const out = await page(
+		const out = await note(
 			'<script>steal()</script>\n\n<div onclick="x()">\nIn a <b>box</b>\n</div>\n\nA <i>slanted</i> <span style="x">word</span><br>next, H<sub>2</sub>, <a href="javascript:x">press</a> <a href="https://example.com">go</a>, <Merrow> and <!-- hush --> 3 < 4.\n\n<img src="https://example.com/t.gif" onerror="x()">'
 		);
 		const { content } = out;
@@ -114,7 +114,7 @@ describe('one Markdown file', () => {
 	});
 
 	it('keeps words that look like link definitions but are not', async () => {
-		const out = await page(
+		const out = await note(
 			'[Mara]: Hello.\n\n[tide]: https://example.com/tide\n\nSee [tide] and [the bell][bell].\n\n[bell]: https://example.com/bell "Bell"'
 		);
 		expect(out.content.map(plain)).toEqual(['[Mara]: Hello.', 'See tide and the bell.']);
@@ -130,20 +130,20 @@ describe('plain text', () => {
 		const long =
 			'The harbor kept its own hours and nobody on the quay had ever thought to ask it why.';
 		const broken = `The harbor kept its own hours and nobody on the quay\nhad ever thought to ask it why, or not so far as\nanybody said.\n\nShe left.\n\n\n\nShe came back again before the bell had rung for four\nand found it gone.\n\nEnd *of it*.\n`;
-		expect((await page(broken, 'a.txt')).content.map(plain)).toEqual([
+		expect((await note(broken, 'a.txt')).content.map(plain)).toEqual([
 			'The harbor kept its own hours and nobody on the quay had ever thought to ask it why, or not so far as anybody said.',
 			'She left.',
 			'She came back again before the bell had rung for four and found it gone.',
 			'End *of it*.'
 		]);
 		const lines = `${`${long}\n`.repeat(6)}\n${long}\n`;
-		expect((await page(lines, 'a.txt')).content).toHaveLength(7);
+		expect((await note(lines, 'a.txt')).content).toHaveLength(7);
 	});
 });
 
 describe('a folder of files', () => {
 	it('brings its pictures, and says what could not come', async () => {
-		const out = await pages({
+		const out = await notes({
 			'Salt Road/10-the-bell.md': 'ten',
 			'Salt Road/Part One/2 - Rope.md':
 				'# The Rope\n\n![A knot](../img/knot.png)\n\n![](https://example.com/x.png)\n\n![gone](no.png)',
@@ -151,7 +151,7 @@ describe('a folder of files', () => {
 			'Salt Road/img/knot.png': PNG,
 			'Salt Road/notes.docx': 'x'
 		});
-		expect(out.pages.map((p) => [p.path, p.parent, p.title])).toEqual([
+		expect(out.notes.map((p) => [p.path, p.parent, p.title])).toEqual([
 			['10-the-bell', null, 'The bell'],
 			['Part One', null, 'Part One'],
 			['Part One/1', 'Part One', '1'],
@@ -161,8 +161,8 @@ describe('a folder of files', () => {
 		expect(out.notices.map((n) => n.kind).sort()).toEqual(['changed', 'left-out', 'missing']);
 	});
 
-	it('is pages under their folders, with links between them', async () => {
-		const out = await pages({
+	it('is notes under their folders, with links between them', async () => {
+		const out = await notes({
 			'wiki/index.md':
 				'# Home\n\n[Mara](people/mara%20vell.md#Early%20life) and [[Tomas]] and [[Odile|her]] and [map](files/map.pdf)',
 			'wiki/people/mara vell.md':
@@ -172,37 +172,37 @@ describe('a folder of files', () => {
 			'wiki/files/map.pdf': '%PDF',
 			'wiki/pics/knot.png': PNG
 		});
-		expect(out.pages.map((p) => [p.path, p.parent, p.title])).toEqual([
+		expect(out.notes.map((p) => [p.path, p.parent, p.title])).toEqual([
 			['index', null, 'Home'],
 			['people/people', null, 'People'],
 			['people/crew', 'people/people', 'Crew'],
 			['people/crew/tomas', 'people/crew', 'Tomas'],
 			['people/mara vell', 'people/people', 'Mara Vell']
 		]);
-		expect(hrefs(out.pages[0].body)).toEqual([
-			'import-page:people/mara vell#early-life',
-			'import-page:people/crew/tomas',
-			'import-page:Odile',
+		expect(hrefs(out.notes[0].body)).toEqual([
+			'import-note:people/mara vell#early-life',
+			'import-note:people/crew/tomas',
+			'import-note:Odile',
 			'import:map.pdf'
 		]);
-		expect(hrefs(out.pages[3].body)).toEqual([
+		expect(hrefs(out.notes[3].body)).toEqual([
 			'import:knot.png',
-			'import-page:people/mara vell#life'
+			'import-note:people/mara vell#life'
 		]);
 		expect(out.planned).toEqual(['Odile', 'The Merrow', 'ships/merrow']);
-		expect(out.pages.map((p) => !!p.details)).toEqual([false, false, false, false, true]);
-		expect(out.pages[4].details).toEqual({
+		expect(out.notes.map((p) => !!p.details)).toEqual([false, false, false, false, true]);
+		expect(out.notes[4].details).toEqual({
 			aliases: ['The clerk', 'Mar'],
 			template: 'Person',
 			fields: [
 				{ name: 'age', value: '41' },
 				{ name: 'boss', value: 'tomas', link: 'people/crew/tomas' },
-				// Nobody has written that page, so it stays as words.
+				// Nobody has written that note, so it stays as words.
 				{ name: 'ship', value: '[[The Merrow]]' },
 				{ name: 'tags', value: 'clerk\nharbor, low' }
 			]
 		});
-		const mara = out.pages[4].body.content!;
+		const mara = out.notes[4].body.content!;
 		expect(mara.map((b) => [b.type, plain(b)])).toEqual([
 			['paragraph', 'See the ship and home[1].'],
 			['horizontalRule', ''],
@@ -245,7 +245,7 @@ describe('files that mean harm', () => {
 		];
 		for (const bit of bits) {
 			const from = performance.now();
-			await pages({
+			await notes({
 				'a.md': `${bit.repeat(4000)}x`,
 				'b.md': `${bit}x\n\n`.repeat(1000),
 				'c.md': `${bit}x\n`.repeat(1000)
@@ -258,9 +258,9 @@ describe('files that mean harm', () => {
 		expect(() => given([{ path: '../a.md', bytes: PNG }])).toThrow(ImportError);
 		expect(() => given([{ path: 'C:\\a.md', bytes: PNG }])).toThrow(ImportError);
 		expect(() => openZip(zip({ '/etc/a.md': 'x' }))).toThrow(/outside/);
-		await expect(pages({ 'a.png': PNG })).rejects.toThrow(/no Markdown/);
-		await expect(pages({ 'a.md': new Uint8Array(100) })).rejects.toThrow(/no text/);
-		const out = await page(
+		await expect(notes({ 'a.png': PNG })).rejects.toThrow(/no Markdown/);
+		await expect(notes({ 'a.md': new Uint8Array(100) })).rejects.toThrow(/no text/);
+		const out = await note(
 			'![x](data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9IngoKSI+PC9zdmc+) ![y](data:image/png;base64,iVBORw0KGgoBAgM=) ![z](../../../etc/passwd)'
 		);
 		expect(out.files.map((f) => [f.name, f.mime])).toEqual([['image-1.png', 'image/png']]);
@@ -289,9 +289,9 @@ describe('a long file', () => {
 			i % 400 ? p : `# Part ${i / 400 + 1}`
 		).join('\n\n');
 		const from = performance.now();
-		const out = await page(text);
+		const out = await note(text);
 		expect(performance.now() - from).toBeLessThan(8000);
-		// The first heading is the page's title.
+		// The first heading is the note's title.
 		expect(out.content).toHaveLength(12_499);
 	}, 30_000);
 });
@@ -368,7 +368,7 @@ describe('no word is lost', () => {
 			src += ' end';
 			const at = JSON.stringify(src);
 			const wanted = src.match(/w\d+x/g) ?? [];
-			const made = JSON.stringify(await pages({ 'low/a.md': src }));
+			const made = JSON.stringify(await notes({ 'low/a.md': src }));
 			const missing = wanted.filter((w) => !made.includes(w));
 			if (missing.length) lost.push(`${i}: ${missing} of ${at}`);
 		}

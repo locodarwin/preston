@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import {
-	addProject,
+	addSubnotebook,
 	apiCall,
 	linkFromEmail,
 	newPerson,
@@ -16,7 +16,7 @@ import {
 
 test.use({ storageState: OWNER });
 
-const PUSH = '**/api/v1/libraries/*/sync/push';
+const PUSH = '**/api/v1/notebooks/*/sync/push';
 
 /**
  * Someone new, with a copy on the device: rows, a file kept offline, and and
@@ -24,7 +24,7 @@ const PUSH = '**/api/v1/libraries/*/sync/push';
  */
 async function withCopy(newContext: () => Promise<BrowserContext>, name: string) {
 	const person = await newPerson(newContext, name);
-	const { page, context, library } = person;
+	const { page, context, notebook } = person;
 	await page.evaluate(() => navigator.serviceWorker.ready);
 	await page.reload(); // let the service worker take control
 	await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -33,18 +33,18 @@ async function withCopy(newContext: () => Promise<BrowserContext>, name: string)
 			const cache = await caches.open('preston-files');
 			await cache.put(url, new Response('kept on this device'));
 		},
-		new URL(`/api/v1/libraries/${library.id}/attachments/held/file`, page.url()).href
+		new URL(`/api/v1/notebooks/${notebook.id}/attachments/held/file`, page.url()).href
 	);
-	await expect.poll(() => copyOf(page, library.id)).toMatchObject({ synced: true });
+	await expect.poll(() => copyOf(page, notebook.id)).toMatchObject({ synced: true });
 	// Edits that cannot go before the page closes: a novel, its first chapter and scene.
 	await context.route(PUSH, (route) => route.abort());
-	await addProject(page, `${name} wrote this`);
-	await expect.poll(() => copyOf(page, library.id)).toMatchObject({ outbox: 3 });
+	await addSubnotebook(page, `${name} wrote this`);
+	await expect.poll(() => copyOf(page, notebook.id)).toMatchObject({ outbox: 3 });
 	const me = (await apiCall(page, 'GET', '/me')).body as { id: string };
 	return { ...person, origin: new URL(page.url()).origin, me };
 }
 
-/** What the device holds: of a library in IndexedDB, in the files cache, and Preston's keys. */
+/** What the device holds: of a notebook in IndexedDB, in the files cache, and Preston's keys. */
 function copyOf(page: Page, ws: string) {
 	return page.evaluate(async (ws) => {
 		const db = await new Promise<IDBDatabase>((ok, fail) => {
@@ -95,7 +95,7 @@ for (const opening of ['/archive', '/login']) {
 	test(`a session that ended while the app was closed takes its copy, at ${opening}`, async ({
 		browser
 	}) => {
-		const { page, context, library, origin, me, email } = await withCopy(
+		const { page, context, notebook, origin, me, email } = await withCopy(
 			() => browser.newContext(SIGNED_OUT),
 			'Pia'
 		);
@@ -111,18 +111,18 @@ for (const opening of ['/archive', '/login']) {
 			back.getByRole('alert').filter({ hasText: 'Sign in again to send 3 changes' })
 		).toBeVisible();
 		await expect
-			.poll(() => copyOf(back, library.id))
+			.poll(() => copyOf(back, notebook.id))
 			.toEqual({
 				synced: false,
 				rows: 0,
 				outbox: 0,
 				files: false,
-				// The edits not sent wait for Pia, and the library she was in.
+				// The edits not sent wait for Pia, and the notebook she was in.
 				keys: expect.arrayContaining(['preston.unsent'])
 			});
 		// Besides those, only the look the sign-in page draws with.
-		const kept = (await copyOf(back, library.id)).keys;
-		const others = ['preston.unsent', 'preston.library', 'preston.appearance'];
+		const kept = (await copyOf(back, notebook.id)).keys;
+		const others = ['preston.unsent', 'preston.notebook', 'preston.appearance'];
 		expect(kept.filter((k) => !others.includes(k))).toEqual([]);
 		expect(
 			await back.evaluate(() => JSON.parse(localStorage.getItem('preston.unsent')!).user)
@@ -141,11 +141,11 @@ for (const opening of ['/archive', '/login']) {
 		await expect(back.getByRole('heading', { name: 'Archive', exact: true })).toBeVisible();
 		await expect
 			.poll(async () => {
-				const projects = await apiCall(back, 'GET', `/libraries/${library.id}/projects`);
-				return JSON.stringify(projects.body).includes('Pia wrote this');
+				const subnotebooks = await apiCall(back, 'GET', `/notebooks/${notebook.id}/subnotebooks`);
+				return JSON.stringify(subnotebooks.body).includes('Pia wrote this');
 			})
 			.toBe(true);
-		await expect.poll(() => copyOf(back, library.id)).toMatchObject({ synced: true });
+		await expect.poll(() => copyOf(back, notebook.id)).toMatchObject({ synced: true });
 		expect(await back.evaluate(() => localStorage.getItem('preston.owner'))).toBe(me.id);
 		await context.close();
 	});
@@ -154,7 +154,7 @@ for (const opening of ['/archive', '/login']) {
 test('a session that ended keeps its copy while the server cannot be asked', async ({
 	browser
 }) => {
-	const { page, context, library, origin, me } = await withCopy(
+	const { page, context, notebook, origin, me } = await withCopy(
 		() => browser.newContext(SIGNED_OUT),
 		'Quin'
 	);
@@ -171,7 +171,7 @@ test('a session that ended keeps its copy while the server cannot be asked', asy
 	// Offline, the app opens from its copy as it always has.
 	await expect(before.getByRole('heading', { name: 'Archive', exact: true })).toBeVisible();
 	await expect(before).not.toHaveURL(/\/login/);
-	const offline = await copyOf(before, library.id);
+	const offline = await copyOf(before, notebook.id);
 	expect(offline).toMatchObject({ synced: true, outbox: 3, files: true });
 	expect(offline.rows).toBeGreaterThan(0);
 	expect(offline.keys).toContain('preston.owner');
@@ -185,8 +185,8 @@ test('a session that ended keeps its copy while the server cannot be asked', asy
 	const down = await context.newPage();
 	await down.goto(origin + '/archive');
 	await expect(down).not.toHaveURL(/\/login/);
-	await expect.poll(() => copyOf(down, library.id)).toMatchObject({ synced: true, outbox: 3 });
-	expect((await copyOf(down, library.id)).files).toBe(true);
+	await expect.poll(() => copyOf(down, notebook.id)).toMatchObject({ synced: true, outbox: 3 });
+	expect((await copyOf(down, notebook.id)).files).toBe(true);
 	await down.close();
 
 	// Once the server answers, the copy goes.
@@ -195,7 +195,7 @@ test('a session that ended keeps its copy while the server cannot be asked', asy
 	await back.goto(origin + '/archive');
 	await expect(back).toHaveURL(/\/login/);
 	await expect
-		.poll(() => copyOf(back, library.id))
+		.poll(() => copyOf(back, notebook.id))
 		.toMatchObject({ synced: false, rows: 0, outbox: 0, files: false });
 	await context.close();
 });
@@ -203,7 +203,7 @@ test('a session that ended keeps its copy while the server cannot be asked', asy
 test("a proxy's refusal leaves the open app's copy, and it syncs once let through", async ({
 	browser
 }) => {
-	const { page, context, library } = await withCopy(() => browser.newContext(SIGNED_OUT), 'Pia');
+	const { page, context, notebook } = await withCopy(() => browser.newContext(SIGNED_OUT), 'Pia');
 	// A proxy in front of Preston asks for its own sign-in: every call, the
 	// check of the session included, is refused with its page, not Preston's.
 	let asked = 0;
@@ -220,12 +220,12 @@ test("a proxy's refusal leaves the open app's copy, and it syncs once let throug
 	// The edits kept go again, are refused, and the app asks twice.
 	await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
 	await expect(page).not.toHaveURL(/\/login/);
-	expect(await copyOf(page, library.id)).toMatchObject({ synced: true, outbox: 3, files: true });
+	expect(await copyOf(page, notebook.id)).toMatchObject({ synced: true, outbox: 3, files: true });
 
 	// Let through, the app sends what it kept.
 	await context.unroute('**/api/v1/**');
 	await expect
-		.poll(() => copyOf(page, library.id), { timeout: 40_000 })
+		.poll(() => copyOf(page, notebook.id), { timeout: 40_000 })
 		.toMatchObject({ synced: true, outbox: 0 });
 	await expect(page.getByRole('heading', { level: 1, name: 'Pia wrote this' })).toBeVisible();
 	await context.close();
@@ -234,10 +234,10 @@ test("a proxy's refusal leaves the open app's copy, and it syncs once let throug
 test('a sign-in page opened while signed in, or never signed in, forgets nothing', async ({
 	browser
 }) => {
-	const { page, context, library } = await withCopy(() => browser.newContext(SIGNED_OUT), 'Rae');
+	const { page, context, notebook } = await withCopy(() => browser.newContext(SIGNED_OUT), 'Rae');
 	await page.goto('/login?again=1');
 	await expect(page.getByLabel(/email/i)).toHaveValue(/rae-/);
-	expect(await copyOf(page, library.id)).toMatchObject({ synced: true, outbox: 3, files: true });
+	expect(await copyOf(page, notebook.id)).toMatchObject({ synced: true, outbox: 3, files: true });
 	await context.close();
 
 	const fresh = await browser.newContext(SIGNED_OUT);

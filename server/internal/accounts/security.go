@@ -30,7 +30,7 @@ const (
 	// EventSignIn is a sign-in; method says how, and new_device marks a
 	// browser the account had not signed in from before.
 	EventSignIn = "sign_in"
-	// EventInviteAccepted is joining a library; detail is its name.
+	// EventInviteAccepted is joining a notebook; detail is its name.
 	EventInviteAccepted = "invite_accepted"
 	// EventPasskeyAdded and EventPasskeyRemoved name the passkey.
 	EventPasskeyAdded   = "passkey_added"
@@ -68,7 +68,7 @@ const (
 	// person's name and address.
 	EventOrgUnlinked   = "org_unlinked"
 	EventUnlinkedOrgOf = "unlinked_org_of"
-	// EventTokenReachChanged is the libraries one of the person's tokens
+	// EventTokenReachChanged is the notebooks one of the person's tokens
 	// reaches changed; detail names the token.
 	EventTokenReachChanged = "token_reach_changed"
 )

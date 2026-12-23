@@ -159,10 +159,10 @@ func TestUploadsShareTheRoom(t *testing.T) {
 		s, fs, dir := nearlyFull(t, d, room)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, team := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+		_, team := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 		ws := team["id"].(string)
 		dana := s.join(t, owner, ws, "dana@example.com", "Dana", "member")
-		path := "/libraries/" + ws + "/file-uploads"
+		path := "/notebooks/" + ws + "/file-uploads"
 
 		// Shawn's 2 MB is on its way, a quarter sent.
 		a := owner.startUpload(path, "a.bin", 2*mb, true)
@@ -173,10 +173,10 @@ func TestUploadsShareTheRoom(t *testing.T) {
 		}
 
 		// Dana's 3 MB would fit in what the disk has free, not beside it: a
-		// page's file is refused before a byte is read, and one to Files,
+		// note's file is refused before a byte is read, and one to Files,
 		// which is told the room, is too large for it.
-		page := owner.note(ws, "", "With files")
-		b := dana.startUpload("/libraries/"+ws+"/pages/"+page+"/attachments", "b.bin", 3*mb, true)
+		note := owner.note(ws, "", "With files")
+		b := dana.startUpload("/notebooks/"+ws+"/notes/"+note+"/attachments", "b.bin", 3*mb, true)
 		if code, out := b.result(); code != 503 || !strings.Contains(out["message"].(string), "almost out of disk space") {
 			t.Fatalf("b beside a = %d %v", code, out)
 		}
@@ -224,7 +224,7 @@ func TestUploadsShareTheRoom(t *testing.T) {
 	})
 }
 
-// An upload refused once its bytes are saved, by the library's limit
+// An upload refused once its bytes are saved, by the notebook's limit
 // that another passed first, leaves none of them behind.
 func TestRefusedUploadLeavesNoBytes(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
@@ -232,12 +232,12 @@ func TestRefusedUploadLeavesNoBytes(t *testing.T) {
 		s, fs, dir := nearlyFull(t, d, room)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, list := owner.doList("GET", "/libraries")
+		_, list := owner.doList("GET", "/notebooks")
 		ws := list[0]["id"].(string)
-		if resp, raw := owner.request("PUT", "/admin/files", map[string]any{"library": mb, "file": 0}); resp.StatusCode != 200 {
+		if resp, raw := owner.request("PUT", "/admin/files", map[string]any{"notebook": mb, "file": 0}); resp.StatusCode != 200 {
 			t.Fatalf("PUT /admin/files = %d %s", resp.StatusCode, raw)
 		}
-		path := "/libraries/" + ws + "/file-uploads"
+		path := "/notebooks/" + ws + "/file-uploads"
 		// Both start within the limit; together they are past it.
 		a := owner.startUpload(path, "a.bin", 700<<10, true)
 		b := owner.startUpload(path, "b.bin", 700<<10, true)
@@ -265,12 +265,12 @@ func TestUploadsAtOnce(t *testing.T) {
 		s, _, dir := nearlyFull(t, d, room)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, team := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+		_, team := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 		ws := team["id"].(string)
 		dana := s.join(t, owner, ws, "dana@example.com", "Dana", "member")
-		page := owner.note(ws, "", "With files")
-		path := "/libraries/" + ws + "/file-uploads"
-		attach := "/libraries/" + ws + "/pages/" + page + "/attachments"
+		note := owner.note(ws, "", "With files")
+		path := "/notebooks/" + ws + "/file-uploads"
+		attach := "/notebooks/" + ws + "/notes/" + note + "/attachments"
 		var open []*sending
 		for i := range 8 {
 			to := path

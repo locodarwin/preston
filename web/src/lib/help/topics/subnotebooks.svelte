@@ -21,7 +21,7 @@
 <h2 id="notebook" tabindex="-1">The notebook page</h2>
 <p>
 	The notebook's page lists its subnotebooks, with how many notes each one holds<Keys
-		id="go.library"
+		id="go.notebook"
 		lead=". "
 		trail=" goes there"
 	/>. The order is the same for everyone in the notebook. Move up and Move down, in a subnotebook's

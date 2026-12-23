@@ -106,7 +106,7 @@ func blocks(nodes []*Node) []string {
 	out := make([]string, 0, len(nodes))
 	alt := false
 	for i, n := range nodes {
-		// A block that writes nothing (a page style with nothing set, a view
+		// A block that writes nothing (a note style with nothing set, a view
 		// with no ID) takes no place, or it would read as empty paragraphs.
 		if s, ok := formatted(n); ok {
 			if s != "" {

@@ -28,9 +28,9 @@ beforeEach(() => {
 
 describe('the default keys', () => {
 	it.each([
-		['anywhere', press('n'), 'page.quick'],
-		['anywhere', press('N', { shiftKey: true }), 'page.quick'],
-		['anywhere', press('N'), 'page.quick'],
+		['anywhere', press('n'), 'note.quick'],
+		['anywhere', press('N', { shiftKey: true }), 'note.quick'],
+		['anywhere', press('N'), 'note.quick'],
 		['anywhere', press('k', { ctrlKey: true }), 'palette'],
 		['anywhere', press('k', { metaKey: true }), 'palette'],
 		['anywhere', press('/'), 'search'],
@@ -40,27 +40,27 @@ describe('the default keys', () => {
 		['anywhere', press('Z', { ctrlKey: true, shiftKey: true }), null],
 		['anywhere', press('k', { ctrlKey: true, shiftKey: true }), null],
 		['anywhere', press('x'), null],
-		['page', press('j'), 'page.next'],
-		['page', press('ArrowDown'), 'page.next'],
-		['page', press('k'), 'page.prev'],
-		['page', press('ArrowUp'), 'page.prev'],
-		['page', press('ArrowLeft'), 'page.fold'],
-		['page', press('Enter'), 'page.open'],
-		['page', press('a'), 'page.new'],
-		['page', press('F2'), 'page.rename'],
-		['page', press('x'), 'page.lock'],
-		['page', press('X', { shiftKey: true }), 'page.lock'],
-		['page', press('ArrowUp', { altKey: true }), 'page.move-up'],
-		['page', press('ArrowDown', { altKey: true }), 'page.move-down'],
-		['page', press('ArrowRight', { altKey: true }), 'page.move-in'],
-		['page', press('ArrowLeft', { altKey: true }), 'page.move-out'],
-		['page', press('ArrowUp', { altKey: true, shiftKey: true }), 'page.move-up'],
-		['page', press('j', { altKey: true }), null],
-		['page', press('j', { ctrlKey: true }), null],
-		['page', press('Delete'), 'page.delete'],
-		['page', press('Backspace'), 'page.delete'],
-		['page', press('Delete', { shiftKey: true }), 'page.delete'],
-		['page', press('n'), null]
+		['note', press('j'), 'note.next'],
+		['note', press('ArrowDown'), 'note.next'],
+		['note', press('k'), 'note.prev'],
+		['note', press('ArrowUp'), 'note.prev'],
+		['note', press('ArrowLeft'), 'note.fold'],
+		['note', press('Enter'), 'note.open'],
+		['note', press('a'), 'note.new'],
+		['note', press('F2'), 'note.rename'],
+		['note', press('x'), 'note.lock'],
+		['note', press('X', { shiftKey: true }), 'note.lock'],
+		['note', press('ArrowUp', { altKey: true }), 'note.move-up'],
+		['note', press('ArrowDown', { altKey: true }), 'note.move-down'],
+		['note', press('ArrowRight', { altKey: true }), 'note.move-in'],
+		['note', press('ArrowLeft', { altKey: true }), 'note.move-out'],
+		['note', press('ArrowUp', { altKey: true, shiftKey: true }), 'note.move-up'],
+		['note', press('j', { altKey: true }), null],
+		['note', press('j', { ctrlKey: true }), null],
+		['note', press('Delete'), 'note.delete'],
+		['note', press('Backspace'), 'note.delete'],
+		['note', press('Delete', { shiftKey: true }), 'note.delete'],
+		['note', press('n'), null]
 	] as const)('%s: %o gives %s', (scope, e, want) => {
 		expect(match(scope, e)).toBe(want);
 	});
@@ -68,7 +68,7 @@ describe('the default keys', () => {
 	it('goes with G then a letter within the window, and not after it', () => {
 		expect(match('anywhere', press('g'))).toBeNull();
 		now += 500;
-		expect(match('anywhere', press('s'))).toBe('go.library');
+		expect(match('anywhere', press('s'))).toBe('go.notebook');
 		expect(match('anywhere', press('g'))).toBeNull();
 		now += SEQUENCE_MS + 100;
 		expect(match('anywhere', press('s'))).toBeNull();
@@ -78,7 +78,7 @@ describe('the default keys', () => {
 			['h', 'go.help'],
 			['f', 'go.files'],
 			['U', 'go.unfiled'],
-			['S', 'go.library']
+			['S', 'go.notebook']
 		]) {
 			match('anywhere', press('g'));
 			expect(match('anywhere', press(k))).toBe(id);
@@ -87,7 +87,7 @@ describe('the default keys', () => {
 
 	it('takes G then N as N: a note, made at once', () => {
 		match('anywhere', press('g'));
-		expect(match('anywhere', press('n'))).toBe('page.quick');
+		expect(match('anywhere', press('n'))).toBe('note.quick');
 	});
 
 	it('lets only the palette through in a field, and nothing a row took', () => {
@@ -101,7 +101,7 @@ describe('the default keys', () => {
 	it('keeps the first key of a sequence while typing, and drops it once a row takes a key', () => {
 		match('anywhere', press('g'));
 		match('anywhere', press('a'), { field: true });
-		expect(match('anywhere', press('s'))).toBe('go.library');
+		expect(match('anywhere', press('s'))).toBe('go.notebook');
 		match('anywhere', press('g'));
 		match('anywhere', press('x'), { handled: true });
 		expect(match('anywhere', press('s'))).toBeNull();
@@ -109,11 +109,11 @@ describe('the default keys', () => {
 
 	it('leaves the second key of a sequence to the window on a row', () => {
 		match('anywhere', press('g'));
-		expect(match('page', press('s'))).toBeNull();
-		expect(match('anywhere', press('s'))).toBe('go.library');
+		expect(match('note', press('s'))).toBeNull();
+		expect(match('anywhere', press('s'))).toBe('go.notebook');
 		// Not part of a sequence: the row's.
 		match('anywhere', press('g'));
-		expect(match('page', press('x'))).toBe('page.lock');
+		expect(match('note', press('x'))).toBe('note.lock');
 	});
 });
 
@@ -140,11 +140,11 @@ describe('single-key shortcuts off', () => {
 	});
 
 	it('leaves keys with a modifier, named keys and focused keys working', () => {
-		expect(match('page', press('x'))).toBe('page.lock');
+		expect(match('note', press('x'))).toBe('note.lock');
 		expect(match('anywhere', press('k', { ctrlKey: true }))).toBe('palette');
-		index = buildIndex(effective({ 'page.quick': ['F2'], 'go.library': ['Alt+s'] }), false);
-		expect(match('anywhere', press('F2'))).toBe('page.quick');
-		expect(match('anywhere', press('s', { altKey: true }))).toBe('go.library');
+		index = buildIndex(effective({ 'note.quick': ['F2'], 'go.notebook': ['Alt+s'] }), false);
+		expect(match('anywhere', press('F2'))).toBe('note.quick');
+		expect(match('anywhere', press('s', { altKey: true }))).toBe('go.notebook');
 	});
 });
 
@@ -156,26 +156,26 @@ describe('held keys', () => {
 		now += 900;
 		expect(match('anywhere', press('g', { repeat: true }))).toBeNull();
 		now += 300;
-		expect(match('anywhere', press('s'))).toBe('go.library');
+		expect(match('anywhere', press('s'))).toBe('go.notebook');
 	});
 
 	it('repeat moves only', () => {
-		expect(match('page', press('x', { repeat: true }))).toBeNull();
-		expect(match('page', press('Delete', { repeat: true }))).toBeNull();
-		expect(match('page', press('a', { repeat: true }))).toBeNull();
-		expect(match('page', press('j', { repeat: true }))).toBe('page.next');
-		expect(match('page', press('ArrowUp', { altKey: true, repeat: true }))).toBe('page.move-up');
+		expect(match('note', press('x', { repeat: true }))).toBeNull();
+		expect(match('note', press('Delete', { repeat: true }))).toBeNull();
+		expect(match('note', press('a', { repeat: true }))).toBeNull();
+		expect(match('note', press('j', { repeat: true }))).toBe('note.next');
+		expect(match('note', press('ArrowUp', { altKey: true, repeat: true }))).toBe('note.move-up');
 		expect(match('anywhere', press('n', { repeat: true }))).toBeNull();
 	});
 });
 
 describe('changed keys', () => {
 	it('match what the person chose', () => {
-		index = buildIndex(effective({ 'page.quick': ['q'], 'go.library': ['g q'] }), true);
+		index = buildIndex(effective({ 'note.quick': ['q'], 'go.notebook': ['g q'] }), true);
 		expect(match('anywhere', press('n'))).toBeNull();
-		expect(match('anywhere', press('q'))).toBe('page.quick');
+		expect(match('anywhere', press('q'))).toBe('note.quick');
 		match('anywhere', press('g'));
-		expect(match('anywhere', press('q'))).toBe('go.library');
+		expect(match('anywhere', press('q'))).toBe('go.notebook');
 	});
 
 	it('let Shift and a sequence start be a key of its own', () => {
@@ -183,7 +183,7 @@ describe('changed keys', () => {
 		expect(match('anywhere', press('G', { shiftKey: true }))).toBe('go.trash');
 		// Plain G still starts the sequences.
 		expect(match('anywhere', press('g'))).toBeNull();
-		expect(match('anywhere', press('s'))).toBe('go.library');
+		expect(match('anywhere', press('s'))).toBe('go.notebook');
 	});
 
 	it('never match a plain key for the palette, whatever the map holds', () => {
@@ -194,13 +194,13 @@ describe('changed keys', () => {
 	});
 
 	it('let the narrower scope win on a row', () => {
-		index = buildIndex(effective({ 'page.lock': ['n'] }), true);
-		expect(match('page', press('n'))).toBe('page.lock');
-		expect(match('anywhere', press('n'))).toBe('page.quick');
+		index = buildIndex(effective({ 'note.lock': ['n'] }), true);
+		expect(match('note', press('n'))).toBe('note.lock');
+		expect(match('anywhere', press('n'))).toBe('note.quick');
 	});
 });
 
-describe("a wiki page's comment key", () => {
+describe("a note's comment key", () => {
 	// It was once left out of the keys matched at all, so it never worked.
 	it('is heard, with either of its keys', () => {
 		expect(match('elsewhere', press('M', { ctrlKey: true, shiftKey: true }), { field: true })).toBe(

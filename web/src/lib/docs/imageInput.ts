@@ -2,7 +2,7 @@
 // pasted (a screenshot, a copied picture, or another site's image address)
 // or dropped as files, and images from other sites written or pasted in
 // (`![](https://...)` in the Markdown view or a comment, a picture copied
-// with a web page). Each goes into the page's files first, so
+// with a web page). Each goes into the note's files first, so
 // the document only ever shows images Preston serves: Preston's server fetches
 // another site's image once (uploads.ts, fetchImage). Each goes in with a
 // line after it (imageLines.ts). Loaded with the editor and the comment box.
@@ -33,11 +33,11 @@ import {
 
 export interface ImageInputOptions {
 	ws: string;
-	/** The page the images go to; none takes no images. */
-	pageId: string | null;
+	/** The note the images go to; none takes no images. */
+	noteId: string | null;
 }
 
-/** Editors taking in what was written in the page's Markdown view, which reaches them as a device's does. */
+/** Editors taking in what was written in the note's Markdown view, which reaches them as a device's does. */
 export const takingMarkdown = new WeakSet<Editor>();
 
 /** A transaction this module made, which it never looks at again. */
@@ -117,10 +117,10 @@ async function putFiles(
 	pos: number,
 	pasted = false
 ) {
-	if (!o.pageId) return;
+	if (!o.noteId) return;
 	const place = follow(editor, pos, pasted);
 	try {
-		const done = await uploadImages(o.ws, o.pageId, files);
+		const done = await uploadImages(o.ws, o.noteId, files);
 		insertAt(
 			editor,
 			place,
@@ -133,10 +133,10 @@ async function putFiles(
 
 /** Fetches another site's image into the target and puts it in at pos, or the address as a link. */
 async function putAddress(editor: Editor, o: ImageInputOptions, address: string, pos: number) {
-	if (!o.pageId) return;
+	if (!o.noteId) return;
 	const place = follow(editor, pos);
 	try {
-		const img = await fetchImage(o.ws, o.pageId, address);
+		const img = await fetchImage(o.ws, o.noteId, address);
 		insertAt(editor, place, [{ src: fileUrl(o.ws, img.id), alt: altOf(img.name) }]);
 	} catch (err) {
 		toasts.error(reason(err));
@@ -203,10 +203,10 @@ function holding(doc: PMNode, src: string): { pos: number; node: PMNode }[] {
 
 /** Fetches another site's image put in, and points the images holding it at Preston's copy. */
 async function fetchOutside(editor: Editor, o: ImageInputOptions, src: string) {
-	if (!o.pageId) return;
+	if (!o.noteId) return;
 	let next: { src: string } | { error: string };
 	try {
-		const img = await fetchImage(o.ws, o.pageId, imageSource(src).href);
+		const img = await fetchImage(o.ws, o.noteId, imageSource(src).href);
 		next = { src: fileUrl(o.ws, img.id) };
 	} catch (err) {
 		next = { error: reason(err) };
@@ -235,7 +235,7 @@ async function fetchOutside(editor: Editor, o: ImageInputOptions, src: string) {
 export const ImageInput = Extension.create<ImageInputOptions>({
 	name: 'imageInput',
 	addOptions() {
-		return { ws: '', pageId: null };
+		return { ws: '', noteId: null };
 	},
 	addProseMirrorPlugins() {
 		const editor = this.editor;
@@ -247,11 +247,11 @@ export const ImageInput = Extension.create<ImageInputOptions>({
 				props: {
 					handlePaste(view, event) {
 						const data = event.clipboardData;
-						if (!data || !o.pageId || !view.editable) return false;
+						if (!data || !o.noteId || !view.editable) return false;
 						if (pastesFiles(data)) {
 							event.preventDefault();
 							const { from } = view.state.selection;
-							void untilIn(o.pageId, () => putFiles(editor, o, filesOf(data), from, true));
+							void untilIn(o.noteId, () => putFiles(editor, o, filesOf(data), from, true));
 							return true;
 						}
 						const address = data.getData('text/html')
@@ -267,17 +267,17 @@ export const ImageInput = Extension.create<ImageInputOptions>({
 						const { from, to } = view.state.selection;
 						if (from !== to) view.dispatch(view.state.tr.deleteSelection());
 						const at = view.state.selection.from;
-						void untilIn(o.pageId, () => putAddress(editor, o, address, at));
+						void untilIn(o.noteId, () => putAddress(editor, o, address, at));
 						return true;
 					},
 					handleDrop(view, event, _slice, moved) {
 						const files = filesOf(event.dataTransfer);
-						if (moved || !files.length || !o.pageId || !view.editable) return false;
+						if (moved || !files.length || !o.noteId || !view.editable) return false;
 						event.preventDefault();
 						const at =
 							view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ??
 							view.state.selection.from;
-						void untilIn(o.pageId, () => putFiles(editor, o, files, at));
+						void untilIn(o.noteId, () => putFiles(editor, o, files, at));
 						return true;
 					}
 				},
@@ -285,7 +285,7 @@ export const ImageInput = Extension.create<ImageInputOptions>({
 				// what the document holds then points at Preston's copy. One that came
 				// from someone else, or was already in the document, is left as it is.
 				appendTransaction(trs, before: EditorState, after: EditorState) {
-					if (!o.pageId || !trs.some((tr) => tr.docChanged)) return null;
+					if (!o.noteId || !trs.some((tr) => tr.docChanged)) return null;
 					if (trs.some((tr) => tr.getMeta(OWN))) return null;
 					if (trs.some((tr) => tr.getMeta(ySyncPluginKey)) && !takingMarkdown.has(editor))
 						return null;

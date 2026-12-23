@@ -9,8 +9,8 @@ export const FILES_CACHE = 'preston-files';
 /** Beyond this, the files held longest go first. */
 export const FILES_LIMIT = 500 * 1024 * 1024;
 
-// A page's attachment, or a version of a file in Files.
-const FILE_PATH = /^\/api\/v1\/libraries\/([^/]+)\/(?:attachments|file-versions)\/[^/]+\/file$/;
+// A note's attachment, or a version of a file in Files.
+const FILE_PATH = /^\/api\/v1\/notebooks\/([^/]+)\/(?:attachments|file-versions)\/[^/]+\/file$/;
 
 export const isFilePath = (path: string) => FILE_PATH.test(path);
 
@@ -26,13 +26,13 @@ export function overLimit<T extends { size: number }>(held: T[], limit = FILES_L
 	return out;
 }
 
-/** Lets go of a library's files, when this device stops holding that library. */
+/** Lets go of a notebook's files, when this device stops holding that notebook. */
 export function forgetFiles(ws: string): Promise<void> {
 	return forgetWhere((path) => FILE_PATH.exec(path)?.[1] === ws);
 }
 
-/** Lets go of the files of pages this person can't see any more, by their attachments. */
-export function forgetPageFiles(ws: string, attachments: string[]): Promise<void> {
+/** Lets go of the files of notes this person can't see any more, by their attachments. */
+export function forgetNoteFiles(ws: string, attachments: string[]): Promise<void> {
 	if (!attachments.length) return Promise.resolve();
 	const paths = new Set(attachments.map((id) => fileUrl(ws, id)));
 	return forgetWhere((path) => paths.has(path));

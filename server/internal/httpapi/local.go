@@ -14,16 +14,16 @@ import (
 
 // localClosed lists what makes no sense for one person with nobody else, no email
 // and no way to sign in again: refusing it is the rule, and hiding it is only
-// manners. Reading a library's people stays, since the app reads its own name there.
+// manners. Reading a notebook's people stays, since the app reads its own name there.
 // API tokens stay open, for a script on this computer.
 var localClosed = regexp.MustCompile(`^/api/v1/(` +
 	`auth/(magic-link|app-code|setup|passkey|desktop|email|sign-out|second-step|oidc)` +
 	`|me/(email|passkeys|delete|deletion|sessions|second-step|settings/notifications/test-email)` +
 	`|invites` +
 	`|admin` +
-	`|libraries/[^/]+/invites` +
-	`|libraries/[^/]+/projects/[^/]+/(guests|owner|private|invites)` +
-	`|libraries/[^/]+/private-projects` +
+	`|notebooks/[^/]+/invites` +
+	`|notebooks/[^/]+/subnotebooks/[^/]+/(guests|owner|private|invites)` +
+	`|notebooks/[^/]+/private-subnotebooks` +
 	`)(/|$)`)
 
 // localOnly guards the desktop app's mode. It answers only to its own address, so
@@ -50,8 +50,8 @@ func localOnly(next http.Handler, origin, key string) http.Handler {
 			writeError(w, http.StatusForbidden, "forbidden", "This isn't available when Preston keeps your work on this computer.")
 			return
 		}
-		// Changing who is in a library or a project: there is nobody else to change.
-		if strings.HasPrefix(r.URL.Path, "/api/v1/libraries/") && (strings.Contains(r.URL.Path, "/members") || strings.Contains(r.URL.Path, "/people")) && r.Method != http.MethodGet {
+		// Changing who is in a notebook or a subnotebook: there is nobody else to change.
+		if strings.HasPrefix(r.URL.Path, "/api/v1/notebooks/") && (strings.Contains(r.URL.Path, "/members") || strings.Contains(r.URL.Path, "/people")) && r.Method != http.MethodGet {
 			writeError(w, http.StatusForbidden, "forbidden", "This isn't available when Preston keeps your work on this computer.")
 			return
 		}

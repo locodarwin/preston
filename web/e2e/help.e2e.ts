@@ -8,7 +8,7 @@ test.use({ storageState: OWNER });
 
 test('the sidebar and the phone bar reach Help', async ({ page, isMobile }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	if (isMobile) await page.getByRole('link', { name: 'Help', exact: true }).click();
 	else
 		await page
@@ -19,7 +19,7 @@ test('the sidebar and the phone bar reach Help', async ({ page, isMobile }) => {
 	await expect(page.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Help', exact: true }).first()).toHaveAttribute(
 		'aria-current',
-		'page'
+		'note'
 	);
 	await expect(page.getByRole('link', { name: 'On a phone' })).toBeVisible();
 });
@@ -47,7 +47,7 @@ test('searching help says how many results, and a result lands on its section', 
 
 test('the palette finds help', async ({ page, isMobile }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	if (isMobile) await page.locator('nav.tabs').getByRole('button', { name: 'Search' }).click();
 	else await page.keyboard.press('Control+k');
 	const palette = page.getByRole('dialog', { name: 'Command palette' });
@@ -79,10 +79,10 @@ test('topics open offline once the app has loaded', async ({ page, context }) =>
 
 test('the shortcut reference shows keys, and finds them by name', async ({ page }) => {
 	await page.goto('/help/shortcuts');
-	await expect(page.getByRole('row', { name: /^New writing project/ })).toContainText('N');
+	await expect(page.getByRole('row', { name: /^New writing subnotebook/ })).toContainText('N');
 	await page.getByLabel('Find a shortcut').fill('include in exports');
 	await expect(page.getByRole('row', { name: /^Include in exports/ })).toContainText('X');
-	await expect(page.getByRole('row', { name: /^New writing project/ })).toBeHidden();
+	await expect(page.getByRole('row', { name: /^New writing subnotebook/ })).toBeHidden();
 	await page.getByLabel('Find a shortcut').fill('nothing is called this');
 	await expect(page.getByText('No shortcut matches.')).toBeVisible();
 });
@@ -101,14 +101,14 @@ test('going to Help again starts a new search', async ({ page, isMobile }) => {
 });
 
 test('a topic reads well with the keys as they are', async ({ page }) => {
-	await page.goto('/help/projects');
+	await page.goto('/help/subnotebooks');
 	await expect(page.locator('article')).toContainText(
-		/Choose New writing project, or press\s+N\s*N?\. Give it a title/
+		/Choose New writing subnotebook, or press\s+N\s*N?\. Give it a title/
 	);
 	await page.goto('/help/shortcuts');
 	// The longer sentence about a command is a row of its own, not part of its name.
 	await expect(
-		page.getByRole('rowheader', { name: 'New writing project', exact: true })
+		page.getByRole('rowheader', { name: 'New writing subnotebook', exact: true })
 	).toBeVisible();
 	await expect(
 		page.getByRole('rowheader', { name: 'Make the selected image bigger', exact: true })
@@ -120,7 +120,7 @@ test('help opens with its topics in groups, and a topic leads on to the next', a
 	isMobile
 }) => {
 	await page.goto('/help');
-	await expect(page.getByRole('heading', { level: 2, name: 'Your library' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2, name: 'Your notebook' })).toBeVisible();
 	await expect(page.getByRole('heading', { level: 2, name: 'Beyond the browser' })).toBeVisible();
 	// A topic about something not in the navigation yet is not offered.
 	await expect(page.locator('#main').getByRole('link', { name: 'Files' })).toHaveCount(0);
@@ -138,7 +138,7 @@ test('help opens with its topics in groups, and a topic leads on to the next', a
 	if (isMobile) {
 		await expect(page.locator('details.toc')).toBeVisible();
 	} else {
-		const list = page.getByRole('navigation', { name: 'On this page' }).filter({ visible: true });
+		const list = page.getByRole('navigation', { name: 'On this note' }).filter({ visible: true });
 		await list.getByRole('link', { name: 'Moving and renaming' }).click();
 		await expect(list.getByRole('link', { name: 'Moving and renaming' })).toHaveAttribute(
 			'aria-current',
@@ -147,7 +147,7 @@ test('help opens with its topics in groups, and a topic leads on to the next', a
 		await expect(page.getByRole('heading', { name: 'Moving and renaming' })).toBeFocused();
 		await page.waitForTimeout(350); // a section just picked holds for a moment
 		await page.evaluate(() => document.getElementById('kinds')?.scrollIntoView());
-		await expect(list.getByRole('link', { name: 'What a project holds' })).toHaveAttribute(
+		await expect(list.getByRole('link', { name: 'What a subnotebook holds' })).toHaveAttribute(
 			'aria-current',
 			'location'
 		);
@@ -162,7 +162,7 @@ test('help opens with its topics in groups, and a topic leads on to the next', a
 	await expect(page).toHaveURL(/\/help\/contents$/);
 
 	// The first topic leads back to Help, and the last has nothing after it.
-	await page.goto('/help/projects');
+	await page.goto('/help/subnotebooks');
 	await pager.getByRole('link', { name: /Previous.*Help/ }).click();
 	await expect(page).toHaveURL(/\/help$/);
 	await page.goto('/help/organization-sign-in');

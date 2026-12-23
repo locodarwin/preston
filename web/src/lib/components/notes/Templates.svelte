@@ -1,11 +1,11 @@
 <script lang="ts">
-	// The library's templates: what a new page can start with. Each opens to
+	// The notebook's templates: what a new note can start with. Each opens to
 	// be changed.
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import type { MenuItem } from '../../contextMenu.svelte';
 	import { engine } from '../../sync/engine.svelte';
-	import type { PageTemplate } from '../../sync/entities';
-	import { createTemplate, deleteTemplate, moveTemplate, pagesByTemplate } from '../../sync/pages';
+	import type { NoteTemplate } from '../../sync/entities';
+	import { createTemplate, deleteTemplate, moveTemplate, notesByTemplate } from '../../sync/notes';
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 	import SheetButton from '../SheetButton.svelte';
@@ -21,14 +21,14 @@
 	let { ws, heading, phone, onopen, onclose }: Props = $props();
 	const replica = $derived(engine.replica(ws));
 	const templates = $derived(replica?.templates() ?? []);
-	const used = $derived(pagesByTemplate(replica?.allPages() ?? []));
+	const used = $derived(notesByTemplate(replica?.allNotes() ?? []));
 	let naming = $state(false);
 
-	const countOf = (t: PageTemplate) => {
+	const countOf = (t: NoteTemplate) => {
 		const n = used.get(t.id)?.length ?? 0;
 		return n === 1 ? '1 note' : `${n} notes`;
 	};
-	function actions(t: PageTemplate, at: number): MenuItem[] {
+	function actions(t: NoteTemplate, at: number): MenuItem[] {
 		return [
 			{ id: 'open', label: 'Edit', run: () => onopen(t.id) },
 			...(at ? [{ id: 'up', label: 'Move up', run: () => moveTemplate(ws, t.id, -1) }] : []),

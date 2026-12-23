@@ -1,6 +1,6 @@
 <script lang="ts">
-	// What stands over a project's pages and over Unfiled: the way back on a
-	// phone, the name, the project's tabs and its menu.
+	// What stands over a subnotebook's notes and over Unfiled: the way back on a
+	// phone, the name, the subnotebook's tabs and its menu.
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import { resolve } from '$app/paths';
 	import type { Snippet } from 'svelte';

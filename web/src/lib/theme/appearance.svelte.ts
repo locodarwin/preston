@@ -16,7 +16,7 @@ import type { ThemeDoc } from './document';
 import { untrack } from 'svelte';
 import { presets } from './presets.svelte';
 import { canonical, themes } from './themes.svelte';
-import { libraryThemes } from './libraryThemes.svelte';
+import { notebookThemes } from './notebookThemes.svelte';
 
 export const CHARACTERS = ['standard', 'calm', 'playful', 'contrast'] as const;
 export const SCHEMES = ['system', 'light', 'dark'] as const;
@@ -173,7 +173,7 @@ class AppearanceState {
 
 	/**
 	 * The custom theme shown, or null for a built-in: the one in use, the
-	 * person's own, a library's or one made from Omarchy's, while this
+	 * person's own, a notebook's or one made from Omarchy's, while this
 	 * device has it (a theme
 	 * deleted, or not loaded yet on a new device, falls back to its base,
 	 * which `theme` holds).
@@ -183,7 +183,7 @@ class AppearanceState {
 		if (p && 'doc' in p) return p.doc ?? null;
 		if (p?.character) return null;
 		const id = this.current.customTheme;
-		return themes.get(id) ?? libraryThemes.get(id) ?? presets.get(id) ?? null;
+		return themes.get(id) ?? notebookThemes.get(id) ?? presets.get(id) ?? null;
 	});
 
 	/**

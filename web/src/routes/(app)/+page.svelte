@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The library's own page: its projects. A phone, which has no sidebar, gets
+	// The notebook's own page: its subnotebooks. A phone, which has no sidebar, gets
 	// the sidebar's rows above them.
 	import Archive from '@lucide/svelte/icons/archive';
 	import Folder from '@lucide/svelte/icons/folder';
@@ -10,26 +10,26 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import ProjectTable from '#lib/components/library/ProjectTable.svelte';
-	import { UNFILED } from '#lib/pages.js';
+	import SubnotebookTable from '#lib/components/notebook/SubnotebookTable.svelte';
+	import { UNFILED } from '#lib/notes.js';
 	import { canOrganize } from '#lib/roles.js';
 	import { session } from '#lib/session.svelte.js';
-	import { moveProject } from '#lib/sync/data.js';
+	import { moveSubnotebook } from '#lib/sync/data.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
 	import { ui } from '#lib/ui.svelte.js';
 
 	const phone = new MediaQuery('max-width: 720px');
-	const ws = $derived(session.library?.id ?? '');
-	const name = $derived(session.library?.name ?? 'Notebook');
+	const ws = $derived(session.notebook?.id ?? '');
+	const name = $derived(session.notebook?.name ?? 'Notebook');
 	const replica = $derived(engine.replica(ws));
-	const projects = $derived(replica?.projects() ?? []);
-	const organize = $derived(!session.library || canOrganize(session.library.role));
+	const subnotebooks = $derived(replica?.subnotebooks() ?? []);
+	const organize = $derived(!session.notebook || canOrganize(session.notebook.role));
 	const places = $derived([
 		{
 			href: resolve('/(app)/unfiled'),
 			label: UNFILED,
 			icon: Inbox,
-			count: replica?.pageCount(null) ?? 0
+			count: replica?.noteCount(null) ?? 0
 		},
 		{ href: resolve('/(app)/files'), label: 'Files', icon: Folder, count: 0 },
 		{ href: resolve('/(app)/archive'), label: 'Archive', icon: Archive, count: 0 },
@@ -40,7 +40,7 @@
 <svelte:head><title>{name} · Preston</title></svelte:head>
 
 {#snippet add()}
-	<Button variant="primary" onclick={() => ui.newProject()}
+	<Button variant="primary" onclick={() => ui.newSubnotebook()}
 		><Plus size={16} />New subnotebook</Button
 	>
 {/snippet}
@@ -65,25 +65,25 @@
 				type="button"
 				aria-label="New subnotebook"
 				title="New subnotebook"
-				onclick={() => ui.newProject()}><Plus size={20} /></button
+				onclick={() => ui.newSubnotebook()}><Plus size={20} /></button
 			>
 		{/if}
 	</div>
 {:else}
 	<header class="page">
 		<h1>{name}</h1>
-		{#if organize && projects.length}<div class="tools">{@render add()}</div>{/if}
+		{#if organize && subnotebooks.length}<div class="tools">{@render add()}</div>{/if}
 	</header>
 {/if}
 
-{#if projects.length}
-	<div class="library">
-		<ProjectTable
+{#if subnotebooks.length}
+	<div class="notebook">
+		<SubnotebookTable
 			{ws}
-			{projects}
+			{subnotebooks}
 			label="Subnotebooks"
-			countIn={(id) => replica?.pageCount(id) ?? 0}
-			onmove={organize ? (id, by) => moveProject(ws, id, by) : undefined}
+			countIn={(id) => replica?.noteCount(id) ?? 0}
+			onmove={organize ? (id, by) => moveSubnotebook(ws, id, by) : undefined}
 		/>
 	</div>
 {:else if phone.current}
@@ -109,7 +109,7 @@
 		justify-content: center;
 		margin-top: -18vh;
 	}
-	.library {
+	.notebook {
 		max-width: 960px;
 		padding: var(--space-3) var(--space-4) var(--space-7);
 	}
@@ -163,7 +163,7 @@
 		color: var(--text-secondary);
 	}
 	@media (max-width: 720px) {
-		.library {
+		.notebook {
 			padding: 0 var(--space-2) var(--space-5);
 		}
 	}

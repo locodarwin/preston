@@ -1,32 +1,32 @@
 import { untrack } from 'svelte';
 
-/** The project dialog: a new one, or the details of one there is. */
-export type ProjectForm = { id: string } | Record<string, never>;
+/** The subnotebook dialog: a new one, or the details of one there is. */
+export type SubnotebookForm = { id: string } | Record<string, never>;
 
 // Which overlay is open: the command palette, the shortcut help, or the dialog
-// for a project or for who it is shared with. One at a time.
+// for a subnotebook or for who it is shared with. One at a time.
 class UI {
-	overlay = $state<null | 'palette' | 'help' | 'project' | 'share'>(null);
-	project = $state.raw<ProjectForm>({});
-	/** The project the share dialog is about. */
+	overlay = $state<null | 'palette' | 'help' | 'subnotebook' | 'share'>(null);
+	subnotebook = $state.raw<SubnotebookForm>({});
+	/** The subnotebook the share dialog is about. */
 	sharing = $state('');
 
 	open(which: 'palette' | 'help') {
 		this.overlay = which;
 	}
 
-	/** Asks for a new project. */
-	newProject() {
-		this.project = {};
-		this.overlay = 'project';
+	/** Asks for a new subnotebook. */
+	newSubnotebook() {
+		this.subnotebook = {};
+		this.overlay = 'subnotebook';
 	}
 
-	editProject(id: string) {
-		this.project = { id };
-		this.overlay = 'project';
+	editSubnotebook(id: string) {
+		this.subnotebook = { id };
+		this.overlay = 'subnotebook';
 	}
 
-	shareProject(id: string) {
+	shareSubnotebook(id: string) {
 		this.sharing = id;
 		this.overlay = 'share';
 	}

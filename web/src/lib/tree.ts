@@ -25,8 +25,8 @@ export function under<T extends InTree>(all: T[], id: string): T[] {
 
 /**
  * The rows by the one they are in, in the order given, null for the top. A row
- * in one that is not in the list is at the top: a page may arrive before the
- * page it is under, or without it.
+ * in one that is not in the list is at the top: a note may arrive before the
+ * note it is under, or without it.
  */
 export function byParent<T extends InTree>(all: T[]): Map<string | null, T[]> {
 	const here = new Set(all.map((x) => x.id));

@@ -215,7 +215,7 @@ func build(txn *crdt.Transaction, parent inserter, index int, content []*Node) {
 
 // maxDiffCells bounds the table shared fills: a write of many blocks in
 // place of many others would otherwise need memory of the two counts
-// multiplied, gigabytes for a long page.
+// multiplied, gigabytes for a long note.
 const maxDiffCells = 1 << 22
 
 type pair struct{ i, j int }

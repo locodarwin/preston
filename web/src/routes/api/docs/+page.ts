@@ -11,6 +11,6 @@ export const load: PageLoad = async ({ fetch }) => {
 	await session.load().catch(() => {
 		// Offline, or the server is down: the page says so.
 	});
-	if (session.user) await session.loadLibraries().catch(() => {});
+	if (session.user) await session.loadNotebooks().catch(() => {});
 	return { spec: await spec };
 };

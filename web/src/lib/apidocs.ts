@@ -101,7 +101,7 @@ export function resolveRef<T extends { $ref?: string }>(spec: Spec, value: T): T
 	return current;
 }
 
-/** The name a schema reference points at: "Project" for #/components/schemas/Project. */
+/** The name a schema reference points at: "Subnotebook" for #/components/schemas/Subnotebook. */
 export function refName(schema: Schema): string | undefined {
 	return schema.$ref?.split('/').pop();
 }

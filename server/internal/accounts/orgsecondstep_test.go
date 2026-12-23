@@ -23,7 +23,7 @@ func TestOrgSignInMarkedWithNoRuleSaved(t *testing.T) {
 		ctx := context.Background()
 		f, p := orgFixture(t, d)
 		owner := f.setup(t)
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		in, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, ws.ID, "dana@acme.test", authz.Member), nil, "Dana", accounts.Client{})
 		if err != nil {
 			t.Fatal(err)
@@ -52,7 +52,7 @@ func TestOrgSignInAndTheSecondStep(t *testing.T) {
 		f, p := orgFixture(t, d)
 		f.svc.StepTries(1000, 1000)
 		owner := f.setup(t)
-		ws, _ := f.svc.CreateLibrary(ctx, owner.User.ID, "Team")
+		ws, _ := f.svc.CreateNotebook(ctx, owner.User.ID, "Team")
 		join := func(email, name string) store.User {
 			t.Helper()
 			in, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, ws.ID, email, authz.Member), nil, name, accounts.Client{})

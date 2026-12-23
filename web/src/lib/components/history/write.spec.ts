@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { random } from '../../random';
 import { FRAGMENT } from '../../sync/liveBody';
-import { pageSchema } from './read';
+import { noteSchema } from './read';
 import { lineEdits, writeText } from './write';
 import { readText } from './ytext';
 
-const schema = pageSchema();
+const schema = noteSchema();
 const {
 	paragraph,
 	heading,
@@ -17,14 +17,14 @@ const {
 	bulletList,
 	listItem,
 	blockquote,
-	doc: page
+	doc: note
 } = schema.nodes;
 const p = (...inside: (string | PNode)[]) =>
 	paragraph.create(
 		null,
 		inside.filter(Boolean).map((x) => (typeof x === 'string' ? schema.text(x) : x))
 	);
-const of = (...blocks: PNode[]) => page.create(null, blocks);
+const of = (...blocks: PNode[]) => note.create(null, blocks);
 
 const docOf = (now: PNode) => {
 	const doc = new Y.Doc();
@@ -52,7 +52,7 @@ const says = (doc: Y.Doc) => {
 };
 
 describe('writing a text', () => {
-	/** A text of anything a page holds, by chance. */
+	/** A text of anything a note holds, by chance. */
 	function chance(r: () => number): PNode {
 		const pick = <T>(list: T[]) => list[Math.floor(r() * list.length)];
 		const marks = (): Mark[] => {
@@ -89,7 +89,7 @@ describe('writing a text', () => {
 		return of(...Array.from({ length: 1 + Math.floor(r() * 5) }, () => block()));
 	}
 
-	it('leaves the document saying what the page does: marks, links, pictures, lists and all', () => {
+	it('leaves the document saying what the note does: marks, links, pictures, lists and all', () => {
 		const r = random(4);
 		for (let i = 0; i < 400; i++) {
 			const doc = docOf(chance(r));

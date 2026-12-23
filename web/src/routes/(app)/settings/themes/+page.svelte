@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Your own themes moved to Appearance; a library's to Library themes.
+	// Your own themes moved to Appearance; a notebook's to Notebook themes.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';

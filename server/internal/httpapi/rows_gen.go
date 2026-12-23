@@ -8,316 +8,316 @@ import (
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
 )
 
-// Projects
+// Subnotebooks
 
-func (h *handlers) ListProjects(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListProjectsParams) {
-	h.listRows(w, r, "project", ws)
+func (h *handlers) ListSubnotebooks(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListSubnotebooksParams) {
+	h.listRows(w, r, "subnotebook", ws)
 }
 
-func (h *handlers) CreateProject(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreateProjectParams) {
-	h.createRow(w, r, "project", ws)
+func (h *handlers) CreateSubnotebook(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateSubnotebookParams) {
+	h.createRow(w, r, "subnotebook", ws)
 }
 
-func (h *handlers) GetProject(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.ProjectId, _ api.GetProjectParams) {
-	h.getRow(w, r, "project", ws, id)
+func (h *handlers) GetSubnotebook(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.SubnotebookId, _ api.GetSubnotebookParams) {
+	h.getRow(w, r, "subnotebook", ws, id)
 }
 
-func (h *handlers) UpdateProject(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.ProjectId, _ api.UpdateProjectParams) {
-	h.patchRow(w, r, "project", ws, id)
+func (h *handlers) UpdateSubnotebook(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.SubnotebookId, _ api.UpdateSubnotebookParams) {
+	h.patchRow(w, r, "subnotebook", ws, id)
 }
 
-func (h *handlers) DeleteProject(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.ProjectId, _ api.DeleteProjectParams) {
-	h.deleteRow(w, r, "project", ws, id)
+func (h *handlers) DeleteSubnotebook(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.SubnotebookId, _ api.DeleteSubnotebookParams) {
+	h.deleteRow(w, r, "subnotebook", ws, id)
 }
 
-// PageTemplates
+// NoteTemplates
 
-func (h *handlers) ListPageTemplates(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListPageTemplatesParams) {
-	h.listRows(w, r, "page_template", ws)
+func (h *handlers) ListNoteTemplates(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListNoteTemplatesParams) {
+	h.listRows(w, r, "note_template", ws)
 }
 
-func (h *handlers) CreatePageTemplate(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreatePageTemplateParams) {
-	h.createRow(w, r, "page_template", ws)
+func (h *handlers) CreateNoteTemplate(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateNoteTemplateParams) {
+	h.createRow(w, r, "note_template", ws)
 }
 
-func (h *handlers) GetPageTemplate(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageTemplateId, _ api.GetPageTemplateParams) {
-	h.getRow(w, r, "page_template", ws, id)
+func (h *handlers) GetNoteTemplate(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteTemplateId, _ api.GetNoteTemplateParams) {
+	h.getRow(w, r, "note_template", ws, id)
 }
 
-func (h *handlers) UpdatePageTemplate(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageTemplateId, _ api.UpdatePageTemplateParams) {
-	h.patchRow(w, r, "page_template", ws, id)
+func (h *handlers) UpdateNoteTemplate(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteTemplateId, _ api.UpdateNoteTemplateParams) {
+	h.patchRow(w, r, "note_template", ws, id)
 }
 
-func (h *handlers) DeletePageTemplate(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageTemplateId, _ api.DeletePageTemplateParams) {
-	h.deleteRow(w, r, "page_template", ws, id)
+func (h *handlers) DeleteNoteTemplate(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteTemplateId, _ api.DeleteNoteTemplateParams) {
+	h.deleteRow(w, r, "note_template", ws, id)
 }
 
-// Pages
+// Notes
 
-func (h *handlers) ListPages(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListPagesParams) {
-	h.listRows(w, r, "page", ws)
+func (h *handlers) ListNotes(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListNotesParams) {
+	h.listRows(w, r, "note", ws)
 }
 
-func (h *handlers) CreatePage(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreatePageParams) {
-	h.createRow(w, r, "page", ws)
+func (h *handlers) CreateNote(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateNoteParams) {
+	h.createRow(w, r, "note", ws)
 }
 
-func (h *handlers) GetPage(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageId, _ api.GetPageParams) {
-	h.getRow(w, r, "page", ws, id)
+func (h *handlers) GetNote(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteId, _ api.GetNoteParams) {
+	h.getRow(w, r, "note", ws, id)
 }
 
-func (h *handlers) UpdatePage(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageId, _ api.UpdatePageParams) {
-	h.patchRow(w, r, "page", ws, id)
+func (h *handlers) UpdateNote(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteId, _ api.UpdateNoteParams) {
+	h.patchRow(w, r, "note", ws, id)
 }
 
-func (h *handlers) DeletePage(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageId, _ api.DeletePageParams) {
-	h.deleteRow(w, r, "page", ws, id)
+func (h *handlers) DeleteNote(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteId, _ api.DeleteNoteParams) {
+	h.deleteRow(w, r, "note", ws, id)
 }
 
-// PageThreads
+// NoteThreads
 
-func (h *handlers) ListPageThreads(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListPageThreadsParams) {
-	h.listRows(w, r, "page_thread", ws)
+func (h *handlers) ListNoteThreads(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListNoteThreadsParams) {
+	h.listRows(w, r, "note_thread", ws)
 }
 
-func (h *handlers) CreatePageThread(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreatePageThreadParams) {
-	h.createRow(w, r, "page_thread", ws)
+func (h *handlers) CreateNoteThread(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateNoteThreadParams) {
+	h.createRow(w, r, "note_thread", ws)
 }
 
-func (h *handlers) GetPageThread(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageThreadId, _ api.GetPageThreadParams) {
-	h.getRow(w, r, "page_thread", ws, id)
+func (h *handlers) GetNoteThread(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteThreadId, _ api.GetNoteThreadParams) {
+	h.getRow(w, r, "note_thread", ws, id)
 }
 
-func (h *handlers) UpdatePageThread(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageThreadId, _ api.UpdatePageThreadParams) {
-	h.patchRow(w, r, "page_thread", ws, id)
+func (h *handlers) UpdateNoteThread(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteThreadId, _ api.UpdateNoteThreadParams) {
+	h.patchRow(w, r, "note_thread", ws, id)
 }
 
-func (h *handlers) DeletePageThread(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageThreadId, _ api.DeletePageThreadParams) {
-	h.deleteRow(w, r, "page_thread", ws, id)
+func (h *handlers) DeleteNoteThread(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteThreadId, _ api.DeleteNoteThreadParams) {
+	h.deleteRow(w, r, "note_thread", ws, id)
 }
 
-// PageComments
+// NoteComments
 
-func (h *handlers) ListPageComments(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListPageCommentsParams) {
-	h.listRows(w, r, "page_comment", ws)
+func (h *handlers) ListNoteComments(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListNoteCommentsParams) {
+	h.listRows(w, r, "note_comment", ws)
 }
 
-func (h *handlers) CreatePageComment(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreatePageCommentParams) {
-	h.createRow(w, r, "page_comment", ws)
+func (h *handlers) CreateNoteComment(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateNoteCommentParams) {
+	h.createRow(w, r, "note_comment", ws)
 }
 
-func (h *handlers) GetPageComment(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageCommentId, _ api.GetPageCommentParams) {
-	h.getRow(w, r, "page_comment", ws, id)
+func (h *handlers) GetNoteComment(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteCommentId, _ api.GetNoteCommentParams) {
+	h.getRow(w, r, "note_comment", ws, id)
 }
 
-func (h *handlers) UpdatePageComment(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageCommentId, _ api.UpdatePageCommentParams) {
-	h.patchRow(w, r, "page_comment", ws, id)
+func (h *handlers) UpdateNoteComment(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteCommentId, _ api.UpdateNoteCommentParams) {
+	h.patchRow(w, r, "note_comment", ws, id)
 }
 
-func (h *handlers) DeletePageComment(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageCommentId, _ api.DeletePageCommentParams) {
-	h.deleteRow(w, r, "page_comment", ws, id)
+func (h *handlers) DeleteNoteComment(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteCommentId, _ api.DeleteNoteCommentParams) {
+	h.deleteRow(w, r, "note_comment", ws, id)
 }
 
-// PageAttachments
+// NoteAttachments
 
-func (h *handlers) ListPageAttachments(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListPageAttachmentsParams) {
-	h.listRows(w, r, "page_attachment", ws)
+func (h *handlers) ListNoteAttachments(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListNoteAttachmentsParams) {
+	h.listRows(w, r, "note_attachment", ws)
 }
 
-func (h *handlers) GetPageAttachment(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageAttachmentId, _ api.GetPageAttachmentParams) {
-	h.getRow(w, r, "page_attachment", ws, id)
+func (h *handlers) GetNoteAttachment(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteAttachmentId, _ api.GetNoteAttachmentParams) {
+	h.getRow(w, r, "note_attachment", ws, id)
 }
 
-func (h *handlers) UpdatePageAttachment(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageAttachmentId, _ api.UpdatePageAttachmentParams) {
-	h.patchRow(w, r, "page_attachment", ws, id)
+func (h *handlers) UpdateNoteAttachment(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteAttachmentId, _ api.UpdateNoteAttachmentParams) {
+	h.patchRow(w, r, "note_attachment", ws, id)
 }
 
-func (h *handlers) DeletePageAttachment(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageAttachmentId, _ api.DeletePageAttachmentParams) {
-	h.deleteRow(w, r, "page_attachment", ws, id)
+func (h *handlers) DeleteNoteAttachment(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteAttachmentId, _ api.DeleteNoteAttachmentParams) {
+	h.deleteRow(w, r, "note_attachment", ws, id)
 }
 
-// PageFields
+// NoteFields
 
-func (h *handlers) ListPageFields(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListPageFieldsParams) {
-	h.listRows(w, r, "page_field", ws)
+func (h *handlers) ListNoteFields(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListNoteFieldsParams) {
+	h.listRows(w, r, "note_field", ws)
 }
 
-func (h *handlers) CreatePageField(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreatePageFieldParams) {
-	h.createRow(w, r, "page_field", ws)
+func (h *handlers) CreateNoteField(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateNoteFieldParams) {
+	h.createRow(w, r, "note_field", ws)
 }
 
-func (h *handlers) GetPageField(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageFieldId, _ api.GetPageFieldParams) {
-	h.getRow(w, r, "page_field", ws, id)
+func (h *handlers) GetNoteField(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteFieldId, _ api.GetNoteFieldParams) {
+	h.getRow(w, r, "note_field", ws, id)
 }
 
-func (h *handlers) UpdatePageField(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageFieldId, _ api.UpdatePageFieldParams) {
-	h.patchRow(w, r, "page_field", ws, id)
+func (h *handlers) UpdateNoteField(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteFieldId, _ api.UpdateNoteFieldParams) {
+	h.patchRow(w, r, "note_field", ws, id)
 }
 
-func (h *handlers) DeletePageField(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageFieldId, _ api.DeletePageFieldParams) {
-	h.deleteRow(w, r, "page_field", ws, id)
+func (h *handlers) DeleteNoteField(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteFieldId, _ api.DeleteNoteFieldParams) {
+	h.deleteRow(w, r, "note_field", ws, id)
 }
 
-// PageDrawings
+// NoteDrawings
 
-func (h *handlers) ListPageDrawings(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListPageDrawingsParams) {
-	h.listRows(w, r, "page_drawing", ws)
+func (h *handlers) ListNoteDrawings(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListNoteDrawingsParams) {
+	h.listRows(w, r, "note_drawing", ws)
 }
 
-func (h *handlers) CreatePageDrawing(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreatePageDrawingParams) {
-	h.createRow(w, r, "page_drawing", ws)
+func (h *handlers) CreateNoteDrawing(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateNoteDrawingParams) {
+	h.createRow(w, r, "note_drawing", ws)
 }
 
-func (h *handlers) GetPageDrawing(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageDrawingId, _ api.GetPageDrawingParams) {
-	h.getRow(w, r, "page_drawing", ws, id)
+func (h *handlers) GetNoteDrawing(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteDrawingId, _ api.GetNoteDrawingParams) {
+	h.getRow(w, r, "note_drawing", ws, id)
 }
 
-func (h *handlers) UpdatePageDrawing(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageDrawingId, _ api.UpdatePageDrawingParams) {
-	h.patchRow(w, r, "page_drawing", ws, id)
+func (h *handlers) UpdateNoteDrawing(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteDrawingId, _ api.UpdateNoteDrawingParams) {
+	h.patchRow(w, r, "note_drawing", ws, id)
 }
 
-func (h *handlers) DeletePageDrawing(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageDrawingId, _ api.DeletePageDrawingParams) {
-	h.deleteRow(w, r, "page_drawing", ws, id)
+func (h *handlers) DeleteNoteDrawing(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteDrawingId, _ api.DeleteNoteDrawingParams) {
+	h.deleteRow(w, r, "note_drawing", ws, id)
 }
 
 // DrawingShapes
 
-func (h *handlers) ListDrawingShapes(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListDrawingShapesParams) {
+func (h *handlers) ListDrawingShapes(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListDrawingShapesParams) {
 	h.listRows(w, r, "drawing_shape", ws)
 }
 
-func (h *handlers) CreateDrawingShape(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreateDrawingShapeParams) {
+func (h *handlers) CreateDrawingShape(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateDrawingShapeParams) {
 	h.createRow(w, r, "drawing_shape", ws)
 }
 
-func (h *handlers) GetDrawingShape(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.DrawingShapeId, _ api.GetDrawingShapeParams) {
+func (h *handlers) GetDrawingShape(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.DrawingShapeId, _ api.GetDrawingShapeParams) {
 	h.getRow(w, r, "drawing_shape", ws, id)
 }
 
-func (h *handlers) UpdateDrawingShape(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.DrawingShapeId, _ api.UpdateDrawingShapeParams) {
+func (h *handlers) UpdateDrawingShape(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.DrawingShapeId, _ api.UpdateDrawingShapeParams) {
 	h.patchRow(w, r, "drawing_shape", ws, id)
 }
 
-func (h *handlers) DeleteDrawingShape(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.DrawingShapeId, _ api.DeleteDrawingShapeParams) {
+func (h *handlers) DeleteDrawingShape(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.DrawingShapeId, _ api.DeleteDrawingShapeParams) {
 	h.deleteRow(w, r, "drawing_shape", ws, id)
 }
 
 // Folders
 
-func (h *handlers) ListFolders(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListFoldersParams) {
+func (h *handlers) ListFolders(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListFoldersParams) {
 	h.listRows(w, r, "folder", ws)
 }
 
-func (h *handlers) CreateFolder(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreateFolderParams) {
+func (h *handlers) CreateFolder(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateFolderParams) {
 	h.createRow(w, r, "folder", ws)
 }
 
-func (h *handlers) GetFolder(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.FolderId, _ api.GetFolderParams) {
+func (h *handlers) GetFolder(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FolderId, _ api.GetFolderParams) {
 	h.getRow(w, r, "folder", ws, id)
 }
 
-func (h *handlers) UpdateFolder(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.FolderId, _ api.UpdateFolderParams) {
+func (h *handlers) UpdateFolder(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FolderId, _ api.UpdateFolderParams) {
 	h.patchRow(w, r, "folder", ws, id)
 }
 
-func (h *handlers) DeleteFolder(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.FolderId, _ api.DeleteFolderParams) {
+func (h *handlers) DeleteFolder(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FolderId, _ api.DeleteFolderParams) {
 	h.deleteRow(w, r, "folder", ws, id)
 }
 
 // Files
 
-func (h *handlers) ListFiles(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListFilesParams) {
+func (h *handlers) ListFiles(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListFilesParams) {
 	h.listRows(w, r, "file", ws)
 }
 
-func (h *handlers) GetFile(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.FileId, _ api.GetFileParams) {
+func (h *handlers) GetFile(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FileId, _ api.GetFileParams) {
 	h.getRow(w, r, "file", ws, id)
 }
 
-func (h *handlers) UpdateFile(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.FileId, _ api.UpdateFileParams) {
+func (h *handlers) UpdateFile(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FileId, _ api.UpdateFileParams) {
 	h.patchRow(w, r, "file", ws, id)
 }
 
-func (h *handlers) DeleteFile(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.FileId, _ api.DeleteFileParams) {
+func (h *handlers) DeleteFile(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FileId, _ api.DeleteFileParams) {
 	h.deleteRow(w, r, "file", ws, id)
 }
 
 // FileVersions
 
-func (h *handlers) ListFileVersions(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListFileVersionsParams) {
+func (h *handlers) ListFileVersions(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListFileVersionsParams) {
 	h.listRows(w, r, "file_version", ws)
 }
 
-func (h *handlers) GetFileVersion(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.FileVersionId, _ api.GetFileVersionParams) {
+func (h *handlers) GetFileVersion(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FileVersionId, _ api.GetFileVersionParams) {
 	h.getRow(w, r, "file_version", ws, id)
 }
 
-func (h *handlers) UpdateFileVersion(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.FileVersionId, _ api.UpdateFileVersionParams) {
+func (h *handlers) UpdateFileVersion(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FileVersionId, _ api.UpdateFileVersionParams) {
 	h.patchRow(w, r, "file_version", ws, id)
 }
 
-func (h *handlers) DeleteFileVersion(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.FileVersionId, _ api.DeleteFileVersionParams) {
+func (h *handlers) DeleteFileVersion(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FileVersionId, _ api.DeleteFileVersionParams) {
 	h.deleteRow(w, r, "file_version", ws, id)
 }
 
-// PageFiles
+// NoteFiles
 
-func (h *handlers) ListPageFiles(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListPageFilesParams) {
-	h.listRows(w, r, "page_file", ws)
+func (h *handlers) ListNoteFiles(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListNoteFilesParams) {
+	h.listRows(w, r, "note_file", ws)
 }
 
-func (h *handlers) CreatePageFile(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreatePageFileParams) {
-	h.createRow(w, r, "page_file", ws)
+func (h *handlers) CreateNoteFile(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateNoteFileParams) {
+	h.createRow(w, r, "note_file", ws)
 }
 
-func (h *handlers) GetPageFile(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageFileId, _ api.GetPageFileParams) {
-	h.getRow(w, r, "page_file", ws, id)
+func (h *handlers) GetNoteFile(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteFileId, _ api.GetNoteFileParams) {
+	h.getRow(w, r, "note_file", ws, id)
 }
 
-func (h *handlers) DeletePageFile(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.PageFileId, _ api.DeletePageFileParams) {
-	h.deleteRow(w, r, "page_file", ws, id)
+func (h *handlers) DeleteNoteFile(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NoteFileId, _ api.DeleteNoteFileParams) {
+	h.deleteRow(w, r, "note_file", ws, id)
 }
 
 // DictionaryWords
 
-func (h *handlers) ListDictionaryWords(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListDictionaryWordsParams) {
+func (h *handlers) ListDictionaryWords(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListDictionaryWordsParams) {
 	h.listRows(w, r, "dictionary_word", ws)
 }
 
-func (h *handlers) CreateDictionaryWord(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreateDictionaryWordParams) {
+func (h *handlers) CreateDictionaryWord(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateDictionaryWordParams) {
 	h.createRow(w, r, "dictionary_word", ws)
 }
 
-func (h *handlers) GetDictionaryWord(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.DictionaryWordId, _ api.GetDictionaryWordParams) {
+func (h *handlers) GetDictionaryWord(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.DictionaryWordId, _ api.GetDictionaryWordParams) {
 	h.getRow(w, r, "dictionary_word", ws, id)
 }
 
-func (h *handlers) UpdateDictionaryWord(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.DictionaryWordId, _ api.UpdateDictionaryWordParams) {
+func (h *handlers) UpdateDictionaryWord(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.DictionaryWordId, _ api.UpdateDictionaryWordParams) {
 	h.patchRow(w, r, "dictionary_word", ws, id)
 }
 
-func (h *handlers) DeleteDictionaryWord(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.DictionaryWordId, _ api.DeleteDictionaryWordParams) {
+func (h *handlers) DeleteDictionaryWord(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.DictionaryWordId, _ api.DeleteDictionaryWordParams) {
 	h.deleteRow(w, r, "dictionary_word", ws, id)
 }
 
-// LibraryThemes
+// NotebookThemes
 
-func (h *handlers) ListLibraryThemes(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.ListLibraryThemesParams) {
-	h.listRows(w, r, "library_theme", ws)
+func (h *handlers) ListNotebookThemes(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListNotebookThemesParams) {
+	h.listRows(w, r, "notebook_theme", ws)
 }
 
-func (h *handlers) CreateLibraryTheme(w http.ResponseWriter, r *http.Request, ws api.LibraryId, _ api.CreateLibraryThemeParams) {
-	h.createRow(w, r, "library_theme", ws)
+func (h *handlers) CreateNotebookTheme(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateNotebookThemeParams) {
+	h.createRow(w, r, "notebook_theme", ws)
 }
 
-func (h *handlers) GetLibraryTheme(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.LibraryThemeId, _ api.GetLibraryThemeParams) {
-	h.getRow(w, r, "library_theme", ws, id)
+func (h *handlers) GetNotebookTheme(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NotebookThemeId, _ api.GetNotebookThemeParams) {
+	h.getRow(w, r, "notebook_theme", ws, id)
 }
 
-func (h *handlers) UpdateLibraryTheme(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.LibraryThemeId, _ api.UpdateLibraryThemeParams) {
-	h.patchRow(w, r, "library_theme", ws, id)
+func (h *handlers) UpdateNotebookTheme(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NotebookThemeId, _ api.UpdateNotebookThemeParams) {
+	h.patchRow(w, r, "notebook_theme", ws, id)
 }
 
-func (h *handlers) DeleteLibraryTheme(w http.ResponseWriter, r *http.Request, ws api.LibraryId, id api.LibraryThemeId, _ api.DeleteLibraryThemeParams) {
-	h.deleteRow(w, r, "library_theme", ws, id)
+func (h *handlers) DeleteNotebookTheme(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.NotebookThemeId, _ api.DeleteNotebookThemeParams) {
+	h.deleteRow(w, r, "notebook_theme", ws, id)
 }

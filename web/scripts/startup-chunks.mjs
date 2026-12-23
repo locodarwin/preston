@@ -10,7 +10,7 @@
 //   base        Preston's own code every page uses
 //   app-vendor  libraries of the app's pages, once signed in
 //   app         the app's frame (sync, the sidebar, preferences), and what the
-//               library and a project's page share with others, such as buttons
+//               notebook and a subnotebook's page share with others, such as buttons
 //   first       the rest of those two: from one, people go to the other
 //   sign-in     what only the sign-in page needs
 //
@@ -41,7 +41,7 @@ const SIGN_IN = [
 /** The two pages the app is opened on. */
 const FIRST = [
 	/\/src\/routes\/\(app\)\/\+page\.svelte$/,
-	/\/src\/routes\/\(app\)\/projects\/\[id\]\/\+page\.svelte$/
+	/\/src\/routes\/\(app\)\/subnotebooks\/\[id\]\/\+page\.svelte$/
 ];
 /** Every other page of Preston; those under dev/ are nobody's first visit. */
 const PAGE = /\/src\/routes\/(?!dev\/).*\+(page|layout)\.svelte$/;

@@ -8,7 +8,7 @@ import {
 	canShare,
 	invitableRoles,
 	isAtLeast,
-	roleInProject
+	roleInSubnotebook
 } from './roles';
 
 // Mirrors server/internal/authz/authz_test.go.
@@ -22,7 +22,7 @@ describe('roles', () => {
 		]).toEqual([true, true, false, false]);
 	});
 
-	it('lets admins and owners publish the library themes', () => {
+	it('lets admins and owners publish the notebook themes', () => {
 		expect(['owner', 'admin', 'member', 'guest'].map((r) => canPublishThemes(r as never))).toEqual([
 			true,
 			true,
@@ -31,7 +31,7 @@ describe('roles', () => {
 		]);
 	});
 
-	it('lets admins and owners share projects with guests', () => {
+	it('lets admins and owners share subnotebooks with guests', () => {
 		expect([canShare('owner'), canShare('admin'), canShare('member'), canShare('guest')]).toEqual([
 			true,
 			true,
@@ -40,7 +40,7 @@ describe('roles', () => {
 		]);
 	});
 
-	it('lets members and above make projects', () => {
+	it('lets members and above make subnotebooks', () => {
 		expect([
 			canOrganize('owner'),
 			canOrganize('admin'),
@@ -66,28 +66,28 @@ describe('roles', () => {
 	});
 });
 
-// Mirrors server/internal/authz/project_test.go.
-describe('roles in a project', () => {
+// Mirrors server/internal/authz/subnotebook_test.go.
+describe('roles in a subnotebook', () => {
 	const open = { ownerId: 'olive', private: false };
 	const hidden = { ownerId: 'olive', private: true };
 	const who = (
 		user: string,
-		library: 'owner' | 'admin' | 'member' | 'guest',
+		notebook: 'owner' | 'admin' | 'member' | 'guest',
 		given: 'reader' | 'commenter' | 'editor' | 'owner' | null = null
-	) => ({ user, library, given });
+	) => ({ user, notebook, given });
 
-	it('come from the library in an open one, and the highest counts', () => {
-		expect(roleInProject(open, who('ada', 'member'))).toBe('editor');
-		expect(roleInProject(open, who('ada', 'admin'))).toBe('owner');
-		expect(roleInProject(open, who('ada', 'member', 'reader'))).toBe('editor');
-		expect(roleInProject(open, who('ada', 'guest'))).toBeNull();
-		expect(roleInProject(open, who('ada', 'guest', 'commenter'))).toBe('commenter');
+	it('come from the notebook in an open one, and the highest counts', () => {
+		expect(roleInSubnotebook(open, who('ada', 'member'))).toBe('editor');
+		expect(roleInSubnotebook(open, who('ada', 'admin'))).toBe('owner');
+		expect(roleInSubnotebook(open, who('ada', 'member', 'reader'))).toBe('editor');
+		expect(roleInSubnotebook(open, who('ada', 'guest'))).toBeNull();
+		expect(roleInSubnotebook(open, who('ada', 'guest', 'commenter'))).toBe('commenter');
 	});
 
 	it('are only what was given in a private one', () => {
-		expect(roleInProject(hidden, who('ada', 'owner'))).toBeNull();
-		expect(roleInProject(hidden, who('ada', 'member', 'reader'))).toBe('reader');
-		expect(roleInProject(hidden, who('olive', 'member'))).toBe('owner');
+		expect(roleInSubnotebook(hidden, who('ada', 'owner'))).toBeNull();
+		expect(roleInSubnotebook(hidden, who('ada', 'member', 'reader'))).toBe('reader');
+		expect(roleInSubnotebook(hidden, who('olive', 'member'))).toBe('owner');
 	});
 
 	it('are in order', () => {

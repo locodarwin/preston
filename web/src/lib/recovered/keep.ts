@@ -9,11 +9,11 @@ import { recoveredDB, type Part, type Recovered, type RecoveredKind } from './st
 
 /** The fields a person writes in, and what each is called. */
 const WRITTEN: Partial<Record<Entity, { kind: RecoveredKind; fields: Record<string, string> }>> = {
-	project: { kind: 'project', fields: { name: 'Name', description: 'Description' } },
-	page: { kind: 'page', fields: { title: 'Title', aliases: 'Other names', body: 'Text' } },
-	page_template: { kind: 'template', fields: { name: 'Name', fields: 'Fields', body: 'Text' } },
+	subnotebook: { kind: 'subnotebook', fields: { name: 'Name', description: 'Description' } },
+	note: { kind: 'note', fields: { title: 'Title', aliases: 'Other names', body: 'Text' } },
+	note_template: { kind: 'template', fields: { name: 'Name', fields: 'Fields', body: 'Text' } },
 	dictionary_word: { kind: 'word', fields: { word: 'Word' } },
-	page_comment: { kind: 'comment', fields: { body: 'Comment' } },
+	note_comment: { kind: 'comment', fields: { body: 'Comment' } },
 	drawing_shape: { kind: 'drawing', fields: { text: 'Text' } }
 };
 
@@ -25,15 +25,15 @@ export interface Refused {
 	why: string;
 }
 
-/** The page an op types in, or null for any other edit. */
+/** The note an op types in, or null for any other edit. */
 export function typingIn(op: Op, replica?: Replica): string | null {
-	return op.entity === 'page_update' ? pageOf(op, replica) : null;
+	return op.entity === 'note_update' ? noteOf(op, replica) : null;
 }
 
-/** The page an edit is to, or to something on. An edit of a row there already does not say, but the row does. */
-export function pageOf(op: Op, replica?: Replica): string | null {
-	if (op.entity === 'page') return op.id;
-	const id = op.fields.page_id ?? replica?.get(op.entity, op.id)?.values.page_id;
+/** The note an edit is to, or to something on. An edit of a row there already does not say, but the row does. */
+export function noteOf(op: Op, replica?: Replica): string | null {
+	if (op.entity === 'note') return op.id;
+	const id = op.fields.note_id ?? replica?.get(op.entity, op.id)?.values.note_id;
 	return typeof id === 'string' && id ? id : null;
 }
 
@@ -52,27 +52,27 @@ const wordsIn = (v: unknown): string =>
 const madeAt = (op: Op) => new Date(Number(op.hlc.slice(0, 13)) || Date.now()).toISOString();
 
 /** What has a name of its own. */
-type Named = 'project' | 'page' | 'template';
+type Named = 'subnotebook' | 'note' | 'template';
 
 /** What things were called and where they were, from the replica or what was kept before. */
 function namesFrom(ws: string, had: Recovered[], refused: Refused[], replica?: Replica) {
 	// What a row held here, or, once its own creation was taken back, what was kept of it.
 	const valuesOf = (entity: Entity, id: string): Values | undefined =>
 		replica?.get(entity, id)?.values ??
-		(entity === 'page' ? replica?.gone.get(id)?.values : undefined) ??
+		(entity === 'note' ? replica?.gone.get(id)?.values : undefined) ??
 		refused.find((r) => r.op.entity === entity && r.op.id === id)?.op.fields;
 	const nameOf = (kind: Named, id: string): string => {
-		const v = valuesOf(kind === 'template' ? 'page_template' : kind, id);
+		const v = valuesOf(kind === 'template' ? 'note_template' : kind, id);
 		if (!v) return had.findLast((r) => r.ws === ws && r.key === `${kind}:${id}`)?.name ?? '';
-		return kind === 'page' ? noteName(str(v.title), str(v.body)) : str(v.name).trim();
+		return kind === 'note' ? noteName(str(v.title), str(v.body)) : str(v.name).trim();
 	};
-	/** The project a page is in, or that it was in this person's Unfiled. */
+	/** The subnotebook a note is in, or that it was in this person's Unfiled. */
 	const whereIs = (kind: RecoveredKind, id: string): string => {
-		if (kind !== 'page') return '';
+		if (kind !== 'note') return '';
 		const v = valuesOf(kind, id);
 		if (!v) return had.findLast((r) => r.ws === ws && r.key === `${kind}:${id}`)?.where ?? '';
-		const project = str(v.project_id);
-		return project ? nameOf('project', project) : v.unfiled_by ? 'Unfiled' : '';
+		const subnotebook = str(v.subnotebook_id);
+		return subnotebook ? nameOf('subnotebook', subnotebook) : v.unfiled_by ? 'Unfiled' : '';
 	};
 	return { valuesOf, nameOf, whereIs };
 }
@@ -124,20 +124,20 @@ export async function keep(
 	for (const r of refused) {
 		const { op } = r;
 		if (known.has(op.opId)) continue;
-		const page = typingIn(op, replica);
-		if (page) {
+		const note = typingIn(op, replica);
+		if (note) {
 			const data = str(op.fields.data);
 			if (!data) continue;
-			const e = entry('page', page, nameOf('page', page), whereIs('page', page), r);
+			const e = entry('note', note, nameOf('note', note), whereIs('note', note), r);
 			e.updates.push(data);
-			e.rows ??= rowsOf(page, replica, refused);
+			e.rows ??= rowsOf(note, replica, refused);
 			continue;
 		}
-		// What is on a page is found by the page.
-		const on = str(valuesOf(op.entity, op.id)?.page_id);
-		if (op.entity === 'page_field') {
+		// What is on a note is found by the note.
+		const on = str(valuesOf(op.entity, op.id)?.note_id);
+		if (op.entity === 'note_field') {
 			const part = fieldPart(op, valuesOf(op.entity, op.id), nameOf);
-			if (part && on) put(entry('page', on, nameOf('page', on), whereIs('page', on), r), [part]);
+			if (part && on) put(entry('note', on, nameOf('note', on), whereIs('note', on), r), [part]);
 			continue;
 		}
 		const written = WRITTEN[op.entity];
@@ -151,7 +151,7 @@ export async function keep(
 		const { kind } = written;
 		const name =
 			kind === 'comment' || kind === 'drawing'
-				? on && nameOf('page', on)
+				? on && nameOf('note', on)
 				: kind === 'word'
 					? ''
 					: nameOf(kind, op.id);
@@ -161,16 +161,16 @@ export async function keep(
 	return made.size;
 }
 
-/** What was written in a field of a page, under the field's name; a link by the page's name. */
+/** What was written in a field of a note, under the field's name; a link by the note's name. */
 function fieldPart(
 	op: Op,
 	field: Values | undefined,
 	nameOf: (kind: Named, id: string) => string
 ): Part | null {
 	const value = str(op.fields.value);
-	// A picture is a file, which is still on the page.
+	// A picture is a file, which is still on the note.
 	if (!value.trim() || field?.kind === 'picture') return null;
-	const text = field?.kind === 'link' ? nameOf('page', value) : value;
+	const text = field?.kind === 'link' ? nameOf('note', value) : value;
 	return text ? { label: str(field?.name) || 'Field', text } : null;
 }
 
@@ -184,9 +184,9 @@ function put(e: Recovered, parts: Part[]) {
 }
 
 /** The rows of a document that were not refused, as this device has them. */
-function rowsOf(page: string, replica?: Replica, refused: Refused[] = []): string[] {
+function rowsOf(note: string, replica?: Replica, refused: Refused[] = []): string[] {
 	const out = new Set(refused.map((r) => r.op.id));
-	return (replica?.pageUpdates(page) ?? [])
+	return (replica?.noteUpdates(note) ?? [])
 		.filter((r) => !out.has(r.id))
 		.map((r) => str(r.values.data));
 }
@@ -195,7 +195,7 @@ function rowsOf(page: string, replica?: Replica, refused: Refused[] = []): strin
 export async function keepTyping(
 	user: string,
 	ws: string,
-	page: string,
+	note: string,
 	data: string,
 	replica?: Replica
 ): Promise<void> {
@@ -204,17 +204,17 @@ export async function keepTyping(
 	await recoveredDB.texts.add({
 		user,
 		ws,
-		key: docKey(page),
-		kind: 'page',
-		name: names.nameOf('page', page),
-		where: names.whereIs('page', page),
+		key: docKey(note),
+		kind: 'note',
+		name: names.nameOf('note', note),
+		where: names.whereIs('note', note),
 		at: new Date().toISOString(),
 		why: '',
 		parts: [],
 		ops: [],
 		updates: [data],
 		fresh: true,
-		rows: rowsOf(page, replica)
+		rows: rowsOf(note, replica)
 	});
 }
 
@@ -226,7 +226,7 @@ export async function keepTyping(
 export async function keepWords(
 	user: string,
 	ws: string,
-	page: string,
+	note: string,
 	words: { id: string; text: string; why: string },
 	replica?: Replica
 ): Promise<void> {
@@ -239,10 +239,10 @@ export async function keepWords(
 		await recoveredDB.texts.add({
 			user,
 			ws,
-			key: docKey(page),
-			kind: 'page',
-			name: names.nameOf('page', page),
-			where: names.whereIs('page', page),
+			key: docKey(note),
+			kind: 'note',
+			name: names.nameOf('note', note),
+			where: names.whereIs('note', note),
 			at: new Date().toISOString(),
 			why: words.why,
 			parts: [{ label: 'Text', text: words.text }],
@@ -254,7 +254,7 @@ export async function keepWords(
 }
 
 /**
- * Keeps the pages whose text here is newer than in the copy of a server that
+ * Keeps the notes whose text here is newer than in the copy of a server that
  * was put back from a backup, before that copy takes the place of this one.
  * Says how many.
  */
@@ -265,13 +265,13 @@ export async function keepNewer(
 	copy: { entity: string; id: string; fields: Values; clocks: Record<string, string> }[],
 	replica: Replica
 ): Promise<number> {
-	const there = new Map(copy.filter((r) => r.entity === 'page').map((r) => [r.id, r]));
+	const there = new Map(copy.filter((r) => r.entity === 'note').map((r) => [r.id, r]));
 	const had = await recoveredDB.texts.where('user').equals(user).toArray();
 	const known = new Set(had.flatMap((r) => r.ops));
 	const names = namesFrom(ws, had, [], replica);
 	const kept: Recovered[] = [];
 	for (const row of replica.rows.values()) {
-		if (row.entity !== 'page' || row.values.deleted_at != null) continue;
+		if (row.entity !== 'note' || row.values.deleted_at != null) continue;
 		const now = there.get(row.id);
 		const parts = [
 			{ field: 'title', label: 'Title' },
@@ -287,9 +287,9 @@ export async function keepNewer(
 			user,
 			ws,
 			key: docKey(row.id),
-			kind: 'page',
-			name: names.nameOf('page', row.id),
-			where: names.whereIs('page', row.id),
+			kind: 'note',
+			name: names.nameOf('note', row.id),
+			where: names.whereIs('note', row.id),
 			at: new Date().toISOString(),
 			why: 'The server was put back to a copy older than this.',
 			parts,

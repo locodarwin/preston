@@ -7,18 +7,18 @@ describe('early', () => {
 		Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 	it('hands over the answer the page asked for, once, shaped for call()', async () => {
-		vi.stubGlobal('window', { prestonEarly: { '/libraries': answer(200, [{ id: 'w1' }]) } });
-		const got = await early('/libraries');
+		vi.stubGlobal('window', { prestonEarly: { '/notebooks': answer(200, [{ id: 'w1' }]) } });
+		const got = await early('/notebooks');
 		expect(got?.data).toEqual([{ id: 'w1' }]);
 		expect(got?.response.status).toBe(200);
-		expect(early('/libraries')).toBeUndefined();
+		expect(early('/notebooks')).toBeUndefined();
 	});
 
 	it('passes a refusal on as an error', async () => {
 		vi.stubGlobal('window', {
-			prestonEarly: { '/libraries': answer(401, { error: 'unauthorized' }) }
+			prestonEarly: { '/notebooks': answer(401, { error: 'unauthorized' }) }
 		});
-		const got = await early('/libraries');
+		const got = await early('/notebooks');
 		expect(got?.data).toBeUndefined();
 		expect(got?.error).toEqual({ error: 'unauthorized' });
 	});
@@ -28,6 +28,6 @@ describe('early', () => {
 		forgetEarly();
 		expect(early('/auth/state')).toBeUndefined();
 		vi.stubGlobal('window', {});
-		expect(early('/libraries')).toBeUndefined();
+		expect(early('/notebooks')).toBeUndefined();
 	});
 });

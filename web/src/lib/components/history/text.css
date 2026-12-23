@@ -1,17 +1,17 @@
-/* A version of a page to read or compare, drawn by draw.ts as the page itself
+/* A version of a note to read or compare, drawn by draw.ts as the note itself
    is: its blocks are styles/doctext.css's. */
 .hist-text {
 	box-sizing: content-box;
 	max-width: 46rem;
-	font-size: calc(var(--type-page) * var(--ui-scale) * 0.94);
-	line-height: var(--leading-page);
+	font-size: calc(var(--type-note) * var(--ui-scale) * 0.94);
+	line-height: var(--leading-note);
 	color: var(--text-primary);
 	overflow-wrap: anywhere;
 }
 .hist-text .hist-row + .hist-row {
 	margin-top: 0.7em;
 }
-/* Only what was written keeps its spaces, not what the page is made of. */
+/* Only what was written keeps its spaces, not what the note is made of. */
 .hist-body {
 	white-space: pre-wrap;
 }

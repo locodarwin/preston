@@ -25,7 +25,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// world is a library with members, on a fresh database.
+// world is a notebook with members, on a fresh database.
 type world struct {
 	t     *testing.T
 	st    *store.Store
@@ -40,11 +40,11 @@ func newWorld(t *testing.T, d *db.DB) *world {
 	st := store.New(d)
 	w := &world{t: t, st: st, svc: syncer.New(st, slog.New(slog.NewTextHandler(io.Discard, nil)), nil), ws: uuid.NewString(), users: map[string]string{}}
 	now := store.Now()
-	must(t, st.CreateLibrary(ctx, sqlitedb.CreateLibraryParams{ID: w.ws, Name: "Team", Slug: "team-" + w.ws[:8], Now: now}))
+	must(t, st.CreateNotebook(ctx, sqlitedb.CreateNotebookParams{ID: w.ws, Name: "Team", Slug: "team-" + w.ws[:8], Now: now}))
 	for _, role := range []string{"owner", "member", "guest"} {
 		id := uuid.NewString()
 		must(t, st.CreateUser(ctx, sqlitedb.CreateUserParams{ID: id, Email: role + "-" + id[:8] + "@example.com", Name: role, Now: now}))
-		must(t, st.CreateMembership(ctx, sqlitedb.CreateMembershipParams{LibraryID: w.ws, UserID: id, Role: role, Now: now}))
+		must(t, st.CreateMembership(ctx, sqlitedb.CreateMembershipParams{NotebookID: w.ws, UserID: id, Role: role, Now: now}))
 		w.users[role] = id
 	}
 	return w
@@ -118,9 +118,9 @@ func TestPushPullBootstrap(t *testing.T) {
 		now := time.Now()
 		p, note := uuid.NewString(), uuid.NewString()
 		res := w.push("owner",
-			op("page_template", uuid.NewString(), hlcAt(now, "a"), map[string]any{"name": "Plant", "sort_key": "a0"}),
-			op("project", p, hlcAt(now, "a"), newProject("Garden")),
-			op("page", note, hlcAt(now, "a"), newPage(p, nil, "Tomatoes")),
+			op("note_template", uuid.NewString(), hlcAt(now, "a"), map[string]any{"name": "Plant", "sort_key": "a0"}),
+			op("subnotebook", p, hlcAt(now, "a"), newSubnotebook("Garden")),
+			op("note", note, hlcAt(now, "a"), newNote(p, nil, "Tomatoes")),
 		)
 		for _, r := range res {
 			wantStatus(t, r, "applied")
@@ -140,7 +140,7 @@ func TestPushPullBootstrap(t *testing.T) {
 		if apperr.KindOf(err) != apperr.Gone {
 			t.Fatalf("pull ahead of the server = %v, want Gone", err)
 		}
-		// No such library, or not a member of it, look the same.
+		// No such notebook, or not a member of it, look the same.
 		for _, c := range []struct{ user, ws string }{{w.users["member"], uuid.NewString()}, {uuid.NewString(), w.ws}} {
 			if _, err := w.svc.Bootstrap(ctx, c.user, c.ws); apperr.KindOf(err) != apperr.NotFound {
 				t.Fatalf("bootstrap of %s by %s = %v, want NotFound", c.ws, c.user, err)
@@ -157,25 +157,25 @@ func TestMergeIsPerFieldLastWriterWins(t *testing.T) {
 		ctx := context.Background()
 		w := newWorld(t, d)
 		now := time.Now()
-		p, note := w.project("Garden"), uuid.NewString()
-		wantStatus(t, w.push("owner", op("page", note, hlcAt(now, "a"), newPage(p, nil, "Seeds")))[0], "applied")
+		p, note := w.subnotebook("Garden"), uuid.NewString()
+		wantStatus(t, w.push("owner", op("note", note, hlcAt(now, "a"), newNote(p, nil, "Seeds")))[0], "applied")
 
 		// Two devices edit different fields: both win.
 		later := now.Add(time.Second)
-		w.push("owner", op("page", note, hlcAt(later, "a"), map[string]any{"title": "From A"}))
-		w.push("member", op("page", note, hlcAt(later, "b"), map[string]any{"body": "From B"}))
+		w.push("owner", op("note", note, hlcAt(later, "a"), map[string]any{"title": "From A"}))
+		w.push("member", op("note", note, hlcAt(later, "b"), map[string]any{"body": "From B"}))
 		// An older edit to the title arrives late and loses, quietly.
-		res := w.push("member", op("page", note, hlcAt(now.Add(500*time.Millisecond), "b"), map[string]any{"title": "Stale"}))
+		res := w.push("member", op("note", note, hlcAt(now.Add(500*time.Millisecond), "b"), map[string]any{"title": "Stale"}))
 		wantStatus(t, res[0], "applied")
 
 		snap, err := w.svc.Bootstrap(ctx, w.users["owner"], w.ws)
 		must(t, err)
-		got := w.rowFields("page", note)
+		got := w.rowFields("note", note)
 		if got["title"] != "From A" || got["body"] != "From B" {
 			t.Fatalf("merged row = %v", got)
 		}
 		// The losing write logged nothing. (The write to the body also
-		// logged a row of the page's document.)
+		// logged a row of the note's document.)
 		if snap.Seq != 5 {
 			t.Fatalf("seq = %d, want 5", snap.Seq)
 		}
@@ -188,7 +188,7 @@ func TestPushesToOneRowAtOnceAllLand(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
-		note := w.chain(w.project("Garden"), 1)[0]
+		note := w.chain(w.subnotebook("Garden"), 1)[0]
 		for round := range 6 {
 			want := map[string]any{"title": fmt.Sprintf("Title %d", round), "locked_by": nil, "template_id": nil, "deleted_at": nil,
 				"sort_key": fmt.Sprintf("a%d", round+1)}
@@ -197,7 +197,7 @@ func TestPushesToOneRowAtOnceAllLand(t *testing.T) {
 			errs := make(chan error, len(want))
 			for name, value := range want {
 				wg.Go(func() {
-					res, _, err := w.svc.Push(ctx, w.users["member"], w.ws, []syncer.Op{op("page", note, h, map[string]any{name: value})})
+					res, _, err := w.svc.Push(ctx, w.users["member"], w.ws, []syncer.Op{op("note", note, h, map[string]any{name: value})})
 					if err == nil && res[0].Status != "applied" {
 						err = fmt.Errorf("%s: %s", name, res[0].Message)
 					}
@@ -209,7 +209,7 @@ func TestPushesToOneRowAtOnceAllLand(t *testing.T) {
 			for err := range errs {
 				must(t, err)
 			}
-			got, err := w.svc.Get(ctx, w.users["owner"], w.ws, "page", note)
+			got, err := w.svc.Get(ctx, w.users["owner"], w.ws, "note", note)
 			must(t, err)
 			for name, value := range want {
 				if got.Fields[name] != value || got.Clocks[name] != h {
@@ -223,7 +223,7 @@ func TestPushesToOneRowAtOnceAllLand(t *testing.T) {
 func TestDuplicatePushChangesNothing(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		o := op("project", uuid.NewString(), hlcAt(time.Now(), "a"), newProject("Once"))
+		o := op("subnotebook", uuid.NewString(), hlcAt(time.Now(), "a"), newSubnotebook("Once"))
 		wantStatus(t, w.push("owner", o)[0], "applied")
 		wantStatus(t, w.push("owner", o)[0], "duplicate")
 	})
@@ -237,36 +237,36 @@ func TestRejections(t *testing.T) {
 		p1, p2, gone := uuid.NewString(), uuid.NewString(), uuid.NewString()
 		note := uuid.NewString()
 		w.all("owner",
-			op("project", p1, h, newProject("One")),
-			op("project", p2, h, newProject("Two")),
-			op("project", gone, h, merge(newProject("Dropped"), map[string]any{"deleted_at": now})),
-			op("page", note, h, newPage(p1, nil, "Ok")),
+			op("subnotebook", p1, h, newSubnotebook("One")),
+			op("subnotebook", p2, h, newSubnotebook("Two")),
+			op("subnotebook", gone, h, merge(newSubnotebook("Dropped"), map[string]any{"deleted_at": now})),
+			op("note", note, h, newNote(p1, nil, "Ok")),
 		)
 		later := hlcAt(now.Add(time.Second), "a")
 
 		cases := map[string]syncer.Op{
-			"unknown entity":         op("spaceship", uuid.NewString(), h, map[string]any{}),
-			"unknown field":          op("page", note, later, map[string]any{"color": "red"}),
-			"a page's name":          op("page", note, later, map[string]any{"name": "Mine"}),
-			"empty name":             op("project", p1, later, map[string]any{"name": ""}),
-			"padded title":           op("page", note, later, map[string]any{"title": " x "}),
-			"title too long":         op("page", note, later, map[string]any{"title": strings.Repeat("x", 201)}),
-			"bad enum":               op("project", p1, later, map[string]any{"color": "mauve"}),
-			"bad language":           op("project", p1, later, map[string]any{"language": "English (US)"}),
-			"bad kind":               op("page_field", uuid.NewString(), later, fieldOn(note, nil, "Mood", "mood", "")),
-			"not a flag":             op("project", p1, later, map[string]any{"private": "yes"}),
-			"private":                op("project", p1, later, map[string]any{"private": true}),
-			"an owner":               op("project", p1, later, map[string]any{"owner_id": w.users["member"]}),
-			"missing required":       op("page", uuid.NewString(), later, map[string]any{"project_id": p1, "created_by": w.users["owner"], "title": "No sort key"}),
-			"dangling ref":           op("page", note, later, map[string]any{"parent_id": uuid.NewString()}),
-			"no such project":        op("page", note, later, map[string]any{"project_id": uuid.NewString()}),
-			"a project in the trash": op("page", note, later, map[string]any{"project_id": gone}),
-			"a page as a project":    op("page", note, later, map[string]any{"project_id": note}),
-			"another's Unfiled":      op("page", note, later, map[string]any{"project_id": nil, "unfiled_by": w.users["member"]}),
-			"clock from future":      op("page", note, hlcAt(now.Add(time.Hour), "a"), map[string]any{"title": "Later"}),
-			"bad clock":              op("page", note, "yesterday", map[string]any{"title": "Later"}),
-			"bad time":               op("project", p1, later, map[string]any{"archived_at": "tuesday"}),
-			"a version from outside": op("file_version", uuid.NewString(), later, map[string]any{"file_id": uuid.NewString()}),
+			"unknown entity":             op("spaceship", uuid.NewString(), h, map[string]any{}),
+			"unknown field":              op("note", note, later, map[string]any{"color": "red"}),
+			"a note's name":              op("note", note, later, map[string]any{"name": "Mine"}),
+			"empty name":                 op("subnotebook", p1, later, map[string]any{"name": ""}),
+			"padded title":               op("note", note, later, map[string]any{"title": " x "}),
+			"title too long":             op("note", note, later, map[string]any{"title": strings.Repeat("x", 201)}),
+			"bad enum":                   op("subnotebook", p1, later, map[string]any{"color": "mauve"}),
+			"bad language":               op("subnotebook", p1, later, map[string]any{"language": "English (US)"}),
+			"bad kind":                   op("note_field", uuid.NewString(), later, fieldOn(note, nil, "Mood", "mood", "")),
+			"not a flag":                 op("subnotebook", p1, later, map[string]any{"private": "yes"}),
+			"private":                    op("subnotebook", p1, later, map[string]any{"private": true}),
+			"an owner":                   op("subnotebook", p1, later, map[string]any{"owner_id": w.users["member"]}),
+			"missing required":           op("note", uuid.NewString(), later, map[string]any{"subnotebook_id": p1, "created_by": w.users["owner"], "title": "No sort key"}),
+			"dangling ref":               op("note", note, later, map[string]any{"parent_id": uuid.NewString()}),
+			"no such subnotebook":        op("note", note, later, map[string]any{"subnotebook_id": uuid.NewString()}),
+			"a subnotebook in the trash": op("note", note, later, map[string]any{"subnotebook_id": gone}),
+			"a note as a subnotebook":    op("note", note, later, map[string]any{"subnotebook_id": note}),
+			"another's Unfiled":          op("note", note, later, map[string]any{"subnotebook_id": nil, "unfiled_by": w.users["member"]}),
+			"clock from future":          op("note", note, hlcAt(now.Add(time.Hour), "a"), map[string]any{"title": "Later"}),
+			"bad clock":                  op("note", note, "yesterday", map[string]any{"title": "Later"}),
+			"bad time":                   op("subnotebook", p1, later, map[string]any{"archived_at": "tuesday"}),
+			"a version from outside":     op("file_version", uuid.NewString(), later, map[string]any{"file_id": uuid.NewString()}),
 		}
 		for name, o := range cases {
 			t.Run(name, func(t *testing.T) {
@@ -277,39 +277,39 @@ func TestRejections(t *testing.T) {
 				}
 			})
 		}
-		wantRefused(t, "another's name on a page", w.push("member", op("page", note, later, map[string]any{"created_by": w.users["member"]}))[0], "cannot be changed")
+		wantRefused(t, "another's name on a note", w.push("member", op("note", note, later, map[string]any{"created_by": w.users["member"]}))[0], "cannot be changed")
 		// A rejected edit comes back with the server's row to revert to.
-		res := w.push("owner", op("page", note, later, map[string]any{"title": "\n"}))[0]
-		if res.Row == nil || res.Row.Fields["title"] != "Ok" || res.Row.Fields["project_id"] != p1 {
+		res := w.push("owner", op("note", note, later, map[string]any{"title": "\n"}))[0]
+		if res.Row == nil || res.Row.Fields["title"] != "Ok" || res.Row.Fields["subnotebook_id"] != p1 {
 			t.Fatalf("rejection row = %+v", res.Row)
 		}
 		// What is right is taken: no language, no title.
-		w.all("owner", op("project", p1, later, map[string]any{"language": ""}), op("page", note, later, map[string]any{"title": ""}))
-		// A project that goes to the trash keeps its pages, and they stay
+		w.all("owner", op("subnotebook", p1, later, map[string]any{"language": ""}), op("note", note, later, map[string]any{"title": ""}))
+		// A subnotebook that goes to the trash keeps its notes, and they stay
 		// editable.
 		last := hlcAt(now.Add(2*time.Second), "a")
-		w.all("owner", op("project", p1, last, map[string]any{"deleted_at": now}), op("page", note, last, map[string]any{"title": "First"}))
-		if got := w.rowFields("page", note); got["project_id"] != p1 || got["title"] != "First" {
-			t.Fatalf("page = %v", got)
+		w.all("owner", op("subnotebook", p1, last, map[string]any{"deleted_at": now}), op("note", note, last, map[string]any{"title": "First"}))
+		if got := w.rowFields("note", note); got["subnotebook_id"] != p1 || got["title"] != "First" {
+			t.Fatalf("note = %v", got)
 		}
 	})
 }
 
-func TestGuestsSeeAndChangeOnlySharedProjects(t *testing.T) {
+func TestGuestsSeeAndChangeOnlySharedSubnotebooks(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
 		h := hlcAt(time.Now(), "a")
 		shared, hidden := uuid.NewString(), uuid.NewString()
 		w.all("owner",
-			op("page_template", uuid.NewString(), h, map[string]any{"name": "Unannounced", "sort_key": "a0"}),
-			op("project", shared, h, newProject("Shared")),
-			op("project", hidden, h, newProject("Hidden")),
-			op("page", uuid.NewString(), h, newPage(shared, nil, "Visible")),
-			op("page", uuid.NewString(), h, newPage(hidden, nil, "Not visible")),
-			op("page", uuid.NewString(), h, newPage(nil, nil, "The owner's own")),
+			op("note_template", uuid.NewString(), h, map[string]any{"name": "Unannounced", "sort_key": "a0"}),
+			op("subnotebook", shared, h, newSubnotebook("Shared")),
+			op("subnotebook", hidden, h, newSubnotebook("Hidden")),
+			op("note", uuid.NewString(), h, newNote(shared, nil, "Visible")),
+			op("note", uuid.NewString(), h, newNote(hidden, nil, "Not visible")),
+			op("note", uuid.NewString(), h, newNote(nil, nil, "The owner's own")),
 		)
-		_, err := d.ExecContext(ctx, rebind(d, "INSERT INTO project_people (project_id, user_id, role, created_at) VALUES (?, ?, 'editor', ?)"), shared, w.users["guest"], store.Now())
+		_, err := d.ExecContext(ctx, rebind(d, "INSERT INTO subnotebook_people (subnotebook_id, user_id, role, created_at) VALUES (?, ?, 'editor', ?)"), shared, w.users["guest"], store.Now())
 		must(t, err)
 
 		snap, err := w.svc.Bootstrap(ctx, w.users["guest"], w.ws)
@@ -317,9 +317,9 @@ func TestGuestsSeeAndChangeOnlySharedProjects(t *testing.T) {
 		var titles []string
 		for _, r := range snap.Rows {
 			switch r.Entity {
-			case "page":
+			case "note":
 				titles = append(titles, r.Fields["title"].(string))
-			case "project":
+			case "subnotebook":
 				titles = append(titles, r.Fields["name"].(string))
 			default:
 				titles = append(titles, r.Entity)
@@ -335,18 +335,18 @@ func TestGuestsSeeAndChangeOnlySharedProjects(t *testing.T) {
 		}
 
 		later := hlcAt(time.Now().Add(time.Second), "g")
-		wantStatus(t, w.push("guest", op("page", uuid.NewString(), later, newPage(shared, nil, "The guest's")))[0], "applied")
-		// One for a project they don't see is kept, as their own.
-		if got := w.takes("guest", op("page", uuid.NewString(), later, newPage(hidden, nil, "Sneaky"))); got["project_id"] != nil || got["unfiled_by"] != w.users["guest"] {
-			t.Fatalf("a guest's page for a hidden project: %v", got)
+		wantStatus(t, w.push("guest", op("note", uuid.NewString(), later, newNote(shared, nil, "The guest's")))[0], "applied")
+		// One for a subnotebook they don't see is kept, as their own.
+		if got := w.takes("guest", op("note", uuid.NewString(), later, newNote(hidden, nil, "Sneaky"))); got["subnotebook_id"] != nil || got["unfiled_by"] != w.users["guest"] {
+			t.Fatalf("a guest's note for a hidden subnotebook: %v", got)
 		}
-		// An editor changes the project itself, but not whether there is one.
-		wantStatus(t, w.push("guest", op("project", shared, later, map[string]any{"name": "Ours"}))[0], "applied")
-		wantStatus(t, w.push("guest", op("project", shared, later, map[string]any{"deleted_at": "2030-01-01T00:00:00Z"}))[0], "rejected")
-		wantStatus(t, w.push("guest", op("project", uuid.NewString(), later, newProject("Mine")))[0], "rejected")
-		// A refused write to a project they can't see says nothing of it.
-		if res := w.push("guest", op("project", hidden, later, map[string]any{"name": "Mine"}))[0]; res.Status != "rejected" || res.Row != nil {
-			t.Fatalf("a guest's write to a hidden project: %s, row %v", res.Status, res.Row)
+		// An editor changes the subnotebook itself, but not whether there is one.
+		wantStatus(t, w.push("guest", op("subnotebook", shared, later, map[string]any{"name": "Ours"}))[0], "applied")
+		wantStatus(t, w.push("guest", op("subnotebook", shared, later, map[string]any{"deleted_at": "2030-01-01T00:00:00Z"}))[0], "rejected")
+		wantStatus(t, w.push("guest", op("subnotebook", uuid.NewString(), later, newSubnotebook("Mine")))[0], "rejected")
+		// A refused write to a subnotebook they can't see says nothing of it.
+		if res := w.push("guest", op("subnotebook", hidden, later, map[string]any{"name": "Mine"}))[0]; res.Status != "rejected" || res.Row != nil {
+			t.Fatalf("a guest's write to a hidden subnotebook: %s, row %v", res.Status, res.Row)
 		}
 	})
 }
@@ -392,19 +392,19 @@ func TestSharedHLCVectors(t *testing.T) {
 	}
 }
 
-// A guest's edit that lost to a newer one, to a page they no longer see,
+// A guest's edit that lost to a newer one, to a note they no longer see,
 // is refused rather than taken as a change that did nothing: their device
 // drops its copy of the edit instead of keeping a row it cannot see.
 func TestGuestStaleEditAfterLosingAccess(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
 		now := time.Now()
-		p, note := w.project("Shared"), uuid.NewString()
-		wantStatus(t, w.push("owner", op("page", note, hlcAt(now, "a"), newPage(p, nil, "Tomatoes")))[0], "applied")
+		p, note := w.subnotebook("Shared"), uuid.NewString()
+		wantStatus(t, w.push("owner", op("note", note, hlcAt(now, "a"), newNote(p, nil, "Tomatoes")))[0], "applied")
 		w.share(p, true)
 		// The guest edits offline; the owner edits the same field later.
-		stale := op("page", note, hlcAt(now.Add(time.Second), "guest"), map[string]any{"title": "Mine"})
-		wantStatus(t, w.push("owner", op("page", note, hlcAt(now.Add(2*time.Second), "a"), map[string]any{"title": "Theirs"}))[0], "applied")
+		stale := op("note", note, hlcAt(now.Add(time.Second), "guest"), map[string]any{"title": "Mine"})
+		wantStatus(t, w.push("owner", op("note", note, hlcAt(now.Add(2*time.Second), "a"), map[string]any{"title": "Theirs"}))[0], "applied")
 		w.share(p, false)
 		res := w.push("guest", stale)[0]
 		if res.Status != "rejected" || res.Row != nil {
@@ -412,12 +412,12 @@ func TestGuestStaleEditAfterLosingAccess(t *testing.T) {
 		}
 		// With access, the same kind of edit is simply outdated.
 		w.share(p, true)
-		late := op("page", note, hlcAt(now.Add(time.Second), "guest"), map[string]any{"title": "Mine again"})
+		late := op("note", note, hlcAt(now.Add(time.Second), "guest"), map[string]any{"title": "Mine again"})
 		wantStatus(t, w.push("guest", late)[0], "applied")
 	})
 }
 
-// A new device gets the trash with everything else, so a page restored
+// A new device gets the trash with everything else, so a note restored
 // later comes back whole, its document with it, rather than as a row
 // holding only deleted_at.
 func TestBootstrapHoldsTheTrash(t *testing.T) {
@@ -425,11 +425,11 @@ func TestBootstrapHoldsTheTrash(t *testing.T) {
 		ctx := context.Background()
 		w := newWorld(t, d)
 		now := time.Now()
-		p, note := w.project("Garden"), uuid.NewString()
+		p, note := w.subnotebook("Garden"), uuid.NewString()
 		w.push("owner",
-			op("page", note, hlcAt(now, "a"), newPage(p, nil, "Tomatoes")),
-			op("page_update", uuid.NewString(), hlcAt(now, "a"), pageRow(note, edit(t, 90, "Dig."))),
-			op("page", note, hlcAt(now.Add(time.Second), "a"), map[string]any{"deleted_at": now.UTC().Format(time.RFC3339Nano)}),
+			op("note", note, hlcAt(now, "a"), newNote(p, nil, "Tomatoes")),
+			op("note_update", uuid.NewString(), hlcAt(now, "a"), noteRow(note, edit(t, 90, "Dig."))),
+			op("note", note, hlcAt(now.Add(time.Second), "a"), map[string]any{"deleted_at": now.UTC().Format(time.RFC3339Nano)}),
 		)
 		snap, err := w.svc.Bootstrap(ctx, w.users["member"], w.ws)
 		must(t, err)
@@ -437,42 +437,42 @@ func TestBootstrapHoldsTheTrash(t *testing.T) {
 		for _, r := range snap.Rows {
 			got[r.Entity] = r.Fields
 		}
-		if got["page"]["title"] != "Tomatoes" || got["page"]["deleted_at"] == nil || got["page_update"]["page_id"] != note {
-			t.Fatalf("bootstrap = %v, want the deleted page and its document", got)
+		if got["note"]["title"] != "Tomatoes" || got["note"]["deleted_at"] == nil || got["note_update"]["note_id"] != note {
+			t.Fatalf("bootstrap = %v, want the deleted note and its document", got)
 		}
 	})
 }
 
-// checkTree holds the library's pages to a tree: each in a project or in
+// checkTree holds the notebook's notes to a tree: each in a subnotebook or in
 // someone's Unfiled, in the same place as its parent, none inside itself, and
 // at most 64 under the first, whatever order the moves came in.
 func checkTree(t *testing.T, w *world) {
 	t.Helper()
 	d := w.st.DB()
-	rows, err := d.QueryContext(context.Background(), rebind(d, "SELECT id, COALESCE(parent_id, ''), COALESCE(project_id, ''), COALESCE(unfiled_by, '') FROM pages WHERE library_id = ?"), w.ws)
+	rows, err := d.QueryContext(context.Background(), rebind(d, "SELECT id, COALESCE(parent_id, ''), COALESCE(subnotebook_id, ''), COALESCE(unfiled_by, '') FROM notes WHERE notebook_id = ?"), w.ws)
 	must(t, err)
 	defer func() { _ = rows.Close() }()
-	type page struct{ parent, project, unfiled string }
-	pages := map[string]page{}
+	type note struct{ parent, subnotebook, unfiled string }
+	notes := map[string]note{}
 	for rows.Next() {
 		var id string
-		var p page
-		must(t, rows.Scan(&id, &p.parent, &p.project, &p.unfiled))
-		pages[id] = p
+		var p note
+		must(t, rows.Scan(&id, &p.parent, &p.subnotebook, &p.unfiled))
+		notes[id] = p
 	}
 	must(t, rows.Err())
-	for id, p := range pages {
-		if (p.project == "") == (p.unfiled == "") {
-			t.Fatalf("page %s is in the project %q and the Unfiled of %q", id, p.project, p.unfiled)
+	for id, p := range notes {
+		if (p.subnotebook == "") == (p.unfiled == "") {
+			t.Fatalf("note %s is in the subnotebook %q and the Unfiled of %q", id, p.subnotebook, p.unfiled)
 		}
 		depth := 0
-		for at := p.parent; at != ""; at = pages[at].parent {
-			above, ok := pages[at]
-			if !ok || above.project != p.project || above.unfiled != p.unfiled {
-				t.Fatalf("page %s is under %s, which is missing or in another place", id, at)
+		for at := p.parent; at != ""; at = notes[at].parent {
+			above, ok := notes[at]
+			if !ok || above.subnotebook != p.subnotebook || above.unfiled != p.unfiled {
+				t.Fatalf("note %s is under %s, which is missing or in another place", id, at)
 			}
 			if depth++; depth > 64 {
-				t.Fatalf("page %s is inside itself, or more than 64 deep", id)
+				t.Fatalf("note %s is inside itself, or more than 64 deep", id)
 			}
 		}
 	}

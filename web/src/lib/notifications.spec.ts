@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api/client';
 import { MORE_PAGES, notifications, type Notification } from './notifications.svelte';
 
-// Each GET answers with the next of `pages`, as the server would page them.
+// Each GET answers with the next of `notes`, as the server would note them.
 vi.mock('./api/client', () => ({
 	api: { GET: vi.fn() },
 	call: (p: Promise<unknown>) => p,
@@ -16,18 +16,18 @@ function note(read: boolean): Notification {
 	return {
 		id: `n${String(made).padStart(4, '0')}`,
 		title: `Notice ${made}`,
-		url: `/wiki?page=p${made}`,
+		url: `/notes?note=p${made}`,
 		createdAt: new Date(2026, 0, 1, 0, made).toISOString(),
 		readAt: read ? new Date(2026, 0, 2).toISOString() : null
 	} as Notification;
 }
 
-/** Serves `pages` in turn, the last with no cursor after it. */
-function serve(pages: Notification[][]) {
+/** Serves `notes` in turn, the last with no cursor after it. */
+function serve(notes: Notification[][]) {
 	const get = vi.mocked(api.GET);
 	get.mockReset();
-	pages.forEach((items, i) => {
-		const next = i < pages.length - 1 ? items.at(-1)!.id : undefined;
+	notes.forEach((items, i) => {
+		const next = i < notes.length - 1 ? items.at(-1)!.id : undefined;
 		get.mockResolvedValueOnce({ items, unread: 1, next } as never);
 	});
 	return get;
@@ -38,21 +38,21 @@ const readPage = () => Array.from({ length: 30 }, () => note(true));
 beforeEach(async () => {
 	notifications.forget();
 	notifications.restore('u1');
-	// The first page: one unread, so the list is not empty.
+	// The first note: one unread, so the list is not empty.
 	serve([[note(false), ...readPage().slice(1)], []]);
 	await notifications.refresh();
 	notifications.next = notifications.items.at(-1)!.id;
 });
 
 describe('more', () => {
-	it('loads one page with read ones shown', async () => {
+	it('loads one note with read ones shown', async () => {
 		const get = serve([readPage(), readPage(), [note(false)]]);
 		expect(await notifications.more(false)).toBe(30);
 		expect(get).toHaveBeenCalledTimes(1);
 		expect(notifications.items).toHaveLength(60);
 	});
 
-	it('goes on past pages of only read ones until one shows', async () => {
+	it('goes on past notes of only read ones until one shows', async () => {
 		const unread = note(false);
 		const get = serve([readPage(), readPage(), [unread, ...readPage()], readPage()]);
 		expect(await notifications.more(true)).toBe(1);
@@ -77,7 +77,7 @@ describe('more', () => {
 		expect(notifications.next).toBeNull();
 	});
 
-	it('passes each page the cursor the one before gave', async () => {
+	it('passes each note the cursor the one before gave', async () => {
 		const first = readPage();
 		const get = serve([first, [note(false)]]);
 		const start = notifications.next;

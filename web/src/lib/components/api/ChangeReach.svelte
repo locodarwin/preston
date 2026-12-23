@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Changing which libraries a token reaches. The
+	// Changing which notebooks a token reaches. The
 	// secret stays, and so does whether it may write.
 	import type { Schemas } from '../../api/client';
 	import Button from '../Button.svelte';
@@ -8,14 +8,14 @@
 
 	interface Props {
 		token: Schemas['ApiToken'];
-		libraries: { id: string; name: string }[];
-		onsave: (libraryIds: string[] | null) => Promise<void>;
+		notebooks: { id: string; name: string }[];
+		onsave: (notebookIds: string[] | null) => Promise<void>;
 		onclose: () => void;
 	}
 
-	let { token, libraries, onsave, onclose }: Props = $props();
+	let { token, notebooks, onsave, onclose }: Props = $props();
 	// svelte-ignore state_referenced_locally
-	let value = $state<string[] | null>(token.libraryIds ? [...token.libraryIds] : null);
+	let value = $state<string[] | null>(token.notebookIds ? [...token.notebookIds] : null);
 	let busy = $state(false);
 
 	async function save() {
@@ -31,7 +31,7 @@
 </script>
 
 <Modal title={`Change what ${token.name} reaches`} {onclose} onsubmit={save}>
-	<TokenReach bind:value {libraries} legend="What it reaches" />
+	<TokenReach bind:value {notebooks} legend="What it reaches" />
 	<p>
 		The secret stays the same. {token.canWrite ? 'Read and write' : 'Read only'} stays as it was made.
 	</p>

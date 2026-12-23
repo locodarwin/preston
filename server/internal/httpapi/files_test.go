@@ -19,9 +19,9 @@ func TestFilesUploads(t *testing.T) {
 		s := newServerOn(t, d)
 		c := s.browser(t)
 		s.setup(t, c)
-		_, list := c.doList("GET", "/libraries")
+		_, list := c.doList("GET", "/notebooks")
 		ws := list[0]["id"].(string)
-		base := "/libraries/" + ws + "/"
+		base := "/notebooks/" + ws + "/"
 
 		// A dropped folder's file: the folder is made, the name is the path's.
 		code, out := s.uploadFile(t, c, base+"file-uploads", map[string]string{"path": "Screens/Board.png"}, "ignored.png", "\x89PNG\r\n\x1a\nhello")
@@ -65,7 +65,7 @@ func TestFilesUploads(t *testing.T) {
 		}
 
 		// Limits, set by an admin of this Preston.
-		if resp, raw := c.request("PUT", "/admin/files", map[string]any{"library": 0, "file": 4}); resp.StatusCode != 200 {
+		if resp, raw := c.request("PUT", "/admin/files", map[string]any{"notebook": 0, "file": 4}); resp.StatusCode != 200 {
 			t.Fatalf("PUT /admin/files = %d %s", resp.StatusCode, raw)
 		}
 		if code, out := s.uploadFile(t, c, base+"file-uploads", nil, "big.txt", "12345"); code != 413 {
@@ -75,16 +75,16 @@ func TestFilesUploads(t *testing.T) {
 			t.Fatalf("within the file limit = %d %v", code, out)
 		}
 		resp, raw = c.request("GET", base+"files-usage", nil)
-		if resp.StatusCode != 200 || string(raw) != `{"file_limit":4,"library_limit":0,"used":22}`+"\n" {
+		if resp.StatusCode != 200 || string(raw) != `{"file_limit":4,"notebook_limit":0,"used":22}`+"\n" {
 			t.Fatalf("usage = %d %s", resp.StatusCode, raw)
 		}
-		if resp, raw := c.request("PUT", "/admin/files", map[string]any{"library": 23, "file": 0}); resp.StatusCode != 200 {
+		if resp, raw := c.request("PUT", "/admin/files", map[string]any{"notebook": 23, "file": 0}); resp.StatusCode != 200 {
 			t.Fatalf("PUT /admin/files = %d %s", resp.StatusCode, raw)
 		}
 		if code, out := s.uploadFile(t, c, base+"file-uploads", nil, "two.txt", "12"); code != 413 {
-			t.Fatalf("past the library's limit = %d %v", code, out)
+			t.Fatalf("past the notebook's limit = %d %v", code, out)
 		}
-		if resp, _ := c.request("PUT", "/admin/files", map[string]any{"library": -1, "file": 0}); resp.StatusCode != 400 {
+		if resp, _ := c.request("PUT", "/admin/files", map[string]any{"notebook": -1, "file": 0}); resp.StatusCode != 400 {
 			t.Fatalf("a negative limit = %d", resp.StatusCode)
 		}
 	})
@@ -98,22 +98,22 @@ func TestAnUploadSentAgain(t *testing.T) {
 		s, _, dir := nearlyFull(t, d, 64*mb)
 		c := s.browser(t)
 		s.setup(t, c)
-		_, team := c.do("POST", "/libraries", map[string]string{"name": "Team"})
-		_, away := c.do("POST", "/libraries", map[string]string{"name": "Away"})
+		_, team := c.do("POST", "/notebooks", map[string]string{"name": "Team"})
+		_, away := c.do("POST", "/notebooks", map[string]string{"name": "Away"})
 		ws, other := team["id"].(string), away["id"].(string)
 		dana := s.join(t, c, ws, "dana@example.com", "Dana", "member")
 		gus := s.join(t, c, ws, "gus@example.com", "Gus", "guest")
-		project, hidden := c.project(ws, "Shared"), c.project(ws, "Hidden")
-		if resp, _ := c.do("PUT", "/libraries/"+ws+"/projects/"+project+"/guests/"+gus.userID(), nil); resp.StatusCode != 204 {
+		subnotebook, hidden := c.subnotebook(ws, "Shared"), c.subnotebook(ws, "Hidden")
+		if resp, _ := c.do("PUT", "/notebooks/"+ws+"/subnotebooks/"+subnotebook+"/guests/"+gus.userID(), nil); resp.StatusCode != 204 {
 			t.Fatalf("share = %d", resp.StatusCode)
 		}
-		path := "/libraries/" + ws + "/file-uploads"
+		path := "/notebooks/" + ws + "/file-uploads"
 		file, version := uuid.NewString(), uuid.NewString()
-		under := func(file, version, project string) map[string]string {
-			return map[string]string{"file_id": file, "version_id": version, "project_id": project}
+		under := func(file, version, subnotebook string) map[string]string {
+			return map[string]string{"file_id": file, "version_id": version, "subnotebook_id": subnotebook}
 		}
 		coast := strings.Repeat("the coast ", 300_000) // past the form's allowance
-		code, first := s.uploadFile(t, c, path, under(file, version, project), "Map.png", coast)
+		code, first := s.uploadFile(t, c, path, under(file, version, subnotebook), "Map.png", coast)
 		if code != 201 || first["file"].(map[string]any)["id"] != file || first["version"].(map[string]any)["id"] != version {
 			t.Fatalf("upload = %d %v", code, first)
 		}
@@ -125,25 +125,25 @@ func TestAnUploadSentAgain(t *testing.T) {
 			}
 			return n
 		}
-		if resp, raw := c.request("PUT", "/admin/files", map[string]any{"library": len(coast), "file": 0}); resp.StatusCode != 200 {
+		if resp, raw := c.request("PUT", "/admin/files", map[string]any{"notebook": len(coast), "file": 0}); resp.StatusCode != 200 {
 			t.Fatalf("PUT /admin/files = %d %s", resp.StatusCode, raw)
 		}
-		code, again := s.uploadFile(t, c, path, under(file, version, project), "Other name.png", coast)
+		code, again := s.uploadFile(t, c, path, under(file, version, subnotebook), "Other name.png", coast)
 		if code != 201 || !reflect.DeepEqual(again, first) {
 			t.Fatalf("sent again = %d %v", code, again)
 		}
-		_, usage := c.do("GET", "/libraries/"+ws+"/files-usage", nil)
+		_, usage := c.do("GET", "/notebooks/"+ws+"/files-usage", nil)
 		if usage["used"] != float64(len(coast)) {
 			t.Errorf("used = %v", usage)
 		}
-		if resp, raw := c.request("PUT", "/admin/files", map[string]any{"library": 0, "file": 0}); resp.StatusCode != 200 {
+		if resp, raw := c.request("PUT", "/admin/files", map[string]any{"notebook": 0, "file": 0}); resp.StatusCode != 200 {
 			t.Fatalf("PUT /admin/files = %d %s", resp.StatusCode, raw)
 		}
 
-		// One in the library's own files, which another library's are not.
+		// One in the notebook's own files, which another notebook's are not.
 		loose, looseVersion := uuid.NewString(), uuid.NewString()
 		if code, out := s.uploadFile(t, c, path, under(loose, looseVersion, ""), "Map.png", "sand"); code != 201 {
-			t.Fatalf("upload to the library = %d %v", code, out)
+			t.Fatalf("upload to the notebook = %d %v", code, out)
 		}
 		kept += 4
 
@@ -154,20 +154,20 @@ func TestAnUploadSentAgain(t *testing.T) {
 			fields map[string]string
 			body   string
 		}{
-			"other bytes":                  {c, ws, under(file, version, project), coast[:len(coast)-1] + "!"},
-			"fewer bytes":                  {c, ws, under(file, version, project), coast[:100]},
-			"more bytes":                   {c, ws, under(file, version, project), coast + "!"},
-			"another person":               {dana, ws, under(file, version, project), coast},
-			"another project":              {c, ws, under(file, version, hidden), coast},
-			"the library's own files":      {c, ws, under(file, version, ""), coast},
-			"another library":              {c, other, under(file, version, ""), coast},
-			"another library's own files":  {c, other, under(loose, looseVersion, ""), "sand"},
-			"another library, one of them": {c, other, under(uuid.NewString(), version, ""), coast},
-			"a new version ID":             {c, ws, under(file, uuid.NewString(), project), coast},
-			"a new file ID":                {c, ws, under(uuid.NewString(), version, project), coast},
-			"a guest, another's":           {gus, ws, under(file, version, project), coast},
+			"other bytes":                   {c, ws, under(file, version, subnotebook), coast[:len(coast)-1] + "!"},
+			"fewer bytes":                   {c, ws, under(file, version, subnotebook), coast[:100]},
+			"more bytes":                    {c, ws, under(file, version, subnotebook), coast + "!"},
+			"another person":                {dana, ws, under(file, version, subnotebook), coast},
+			"another subnotebook":           {c, ws, under(file, version, hidden), coast},
+			"the notebook's own files":      {c, ws, under(file, version, ""), coast},
+			"another notebook":              {c, other, under(file, version, ""), coast},
+			"another notebook's own files":  {c, other, under(loose, looseVersion, ""), "sand"},
+			"another notebook, one of them": {c, other, under(uuid.NewString(), version, ""), coast},
+			"a new version ID":              {c, ws, under(file, uuid.NewString(), subnotebook), coast},
+			"a new file ID":                 {c, ws, under(uuid.NewString(), version, subnotebook), coast},
+			"a guest, another's":            {gus, ws, under(file, version, subnotebook), coast},
 		} {
-			code, out := s.uploadFile(t, u.c, "/libraries/"+u.ws+"/file-uploads", u.fields, "Map.png", u.body)
+			code, out := s.uploadFile(t, u.c, "/notebooks/"+u.ws+"/file-uploads", u.fields, "Map.png", u.body)
 			if code != 409 {
 				t.Errorf("%s = %d %v", what, code, out)
 			}
@@ -177,19 +177,19 @@ func TestAnUploadSentAgain(t *testing.T) {
 			t.Errorf("refused in different words: %v", said)
 		}
 		for what, f := range map[string]map[string]string{
-			"one alone": {"file_id": uuid.NewString()}, "no ID": under("a/b", uuid.NewString(), project),
-			"one Preston works out":           under(ids.Pair(file, version), uuid.NewString(), project),
-			"one worked out, for the version": under(uuid.NewString(), ids.Pair(file, version), project),
+			"one alone": {"file_id": uuid.NewString()}, "no ID": under("a/b", uuid.NewString(), subnotebook),
+			"one Preston works out":           under(ids.Pair(file, version), uuid.NewString(), subnotebook),
+			"one worked out, for the version": under(uuid.NewString(), ids.Pair(file, version), subnotebook),
 		} {
 			if code, out := s.uploadFile(t, c, path, f, "Map.png", "x"); code != 400 {
 				t.Errorf("%s = %d %v", what, code, out)
 			}
 		}
-		// A guest without the project is told that, whatever the IDs.
+		// A guest without the subnotebook is told that, whatever the IDs.
 		_, taken := s.uploadFile(t, gus, path, under(file, version, hidden), "Map.png", "x")
 		code, fresh := s.uploadFile(t, gus, path, under(uuid.NewString(), uuid.NewString(), hidden), "Map.png", "x")
 		if code < 400 || !reflect.DeepEqual(taken, fresh) {
-			t.Errorf("a guest without the project: %d, %v, %v", code, taken, fresh)
+			t.Errorf("a guest without the subnotebook: %d, %v, %v", code, taken, fresh)
 		}
 		if n := rows(); n != 4 {
 			t.Errorf("%d rows of files and versions, want 4", n)
@@ -203,7 +203,7 @@ func TestAnUploadSentAgain(t *testing.T) {
 		var wg sync.WaitGroup
 		codes := make([]int, 2)
 		for i := range codes {
-			wg.Go(func() { codes[i], _ = s.uploadFile(t, c, path, under(file, version, project), "Map.png", "once") })
+			wg.Go(func() { codes[i], _ = s.uploadFile(t, c, path, under(file, version, subnotebook), "Map.png", "once") })
 		}
 		wg.Wait()
 		if codes[0] != 201 || codes[1] != 201 || rows() != 6 {

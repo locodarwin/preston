@@ -25,10 +25,10 @@ setup('create the instance owner', async ({ page, browser }) => {
 	await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeFocused();
 	await axe(page);
 	await page.getByRole('button', { name: 'Skip for now' }).click();
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await page.context().storageState({ path: OWNER });
 
-	// The account behind newPerson's libraries.
+	// The account behind newPerson's notebooks.
 	const { context } = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Inviter');
 	await context.storageState({ path: INVITER });
 	await context.close();

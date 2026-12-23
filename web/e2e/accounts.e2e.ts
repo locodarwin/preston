@@ -1,7 +1,7 @@
 import { expect, request, test, type Page } from '@playwright/test';
 import { axe } from './axe';
 import {
-	addProject,
+	addSubnotebook,
 	apiCall,
 	emailTo,
 	INVITER,
@@ -102,14 +102,14 @@ test('an invited person joins, then signs in again with an email link', async ({
 		context,
 		page: dana,
 		email,
-		library
+		notebook
 	} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
 
-	// Accepting opens the library Dana joined; her own is in the menu.
-	const switcher = dana.getByRole('button', { name: /^Switch library/ });
-	await expect(switcher).toContainText(library.name);
+	// Accepting opens the notebook Dana joined; her own is in the menu.
+	const switcher = dana.getByRole('button', { name: /^Switch notebook/ });
+	await expect(switcher).toContainText(notebook.name);
 	await switcher.click();
-	await expect(dana.getByRole('button', { name: 'My Writing Projects' })).toBeVisible();
+	await expect(dana.getByRole('button', { name: 'My Writing Subnotebooks' })).toBeVisible();
 	await dana.keyboard.press('Escape');
 
 	// Sign out, then back in by email.
@@ -118,7 +118,7 @@ test('an invited person joins, then signs in again with an email link', async ({
 	await dana.getByRole('button', { name: 'Email me a sign-in link' }).click();
 	await expect(dana.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 	await dana.goto(await linkFromEmail(email));
-	await expect(dana.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 
 	// The link works once.
 	const used = await linkFromEmail(email);
@@ -132,7 +132,7 @@ test('an invitation opened while signed in as someone else says so', async ({ br
 	const {
 		context,
 		page: dana,
-		library
+		notebook
 	} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
 	const baseURL = test.info().project.use.baseURL!;
 	const inviter = await request.newContext({
@@ -143,23 +143,23 @@ test('an invitation opened while signed in as someone else says so', async ({ br
 	const invite = async (ws: string, email: string) =>
 		expect(
 			(
-				await inviter.post(`/api/v1/libraries/${ws}/invites`, { data: { email, role: 'member' } })
+				await inviter.post(`/api/v1/notebooks/${ws}/invites`, { data: { email, role: 'member' } })
 			).status()
 		).toBe(201);
 
-	// To the library Dana is in already: it says so, and opens it.
+	// To the notebook Dana is in already: it says so, and opens it.
 	const fay = uniqueEmail('fay');
-	await invite(library.id, fay);
+	await invite(notebook.id, fay);
 	await dana.goto(await linkFromEmail(fay));
 	await expect(dana.getByText(/who is in Dana's team already/)).toBeVisible();
 	await expect(dana.getByText(`To accept it as ${fay}, sign out first.`)).toBeVisible();
 	await expect(dana.getByRole('button', { name: 'Sign out first' })).toBeVisible();
 	await dana.getByRole('button', { name: "Open Dana's team" }).click();
-	await expect(dana.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 
-	// To another library, for another address: Dana can join as herself, or
+	// To another notebook, for another address: Dana can join as herself, or
 	// sign out and let it go to the address it was sent to.
-	const other = await inviter.post('/api/v1/libraries', { data: { name: "Erin's team" } });
+	const other = await inviter.post('/api/v1/notebooks', { data: { name: "Erin's team" } });
 	const erin = uniqueEmail('erin');
 	await invite((await other.json()).id, erin);
 	await dana.goto(await linkFromEmail(erin));
@@ -172,7 +172,7 @@ test('an invitation opened while signed in as someone else says so', async ({ br
 	await dana.getByRole('button', { name: 'Sign out first' }).click();
 	await dana.getByLabel('Your name').fill('Erin');
 	await dana.getByRole('button', { name: "Join Erin's team" }).click();
-	await expect(dana.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	expect((await apiCall(dana, 'GET', '/me')).body.email).toBe(erin);
 	await inviter.dispose();
 	await context.close();
@@ -193,8 +193,8 @@ async function signOut(page: Page) {
 test('owners manage members and invitations', async ({ browser }) => {
 	// An owner signed in just now: changing a role and removing someone ask for that.
 	const { context: ownerContext, page } = await newOwner(browser);
-	const { context, library } = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Ari');
-	await page.goto(`/settings/w/${library.id}/people`);
+	const { context, notebook } = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Ari');
+	await page.goto(`/settings/w/${notebook.id}/people`);
 
 	const members = page.getByRole('list', { name: 'Members' });
 	const ari = members.getByRole('listitem').filter({ hasText: 'Ari' });
@@ -215,23 +215,23 @@ test('owners manage members and invitations', async ({ browser }) => {
 	await ownerContext.close();
 });
 
-test("a library's owner changes offer to sign in again when they ask for that", async ({
+test("a notebook's owner changes offer to sign in again when they ask for that", async ({
 	browser
 }) => {
 	const { context: ownerContext, page } = await newOwner(browser);
-	const { context, library } = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Ira');
+	const { context, notebook } = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Ira');
 	const refuse = (message: string) => ({
 		status: 403,
 		contentType: 'application/json',
 		body: JSON.stringify({ error: 'sign_in_again', message })
 	});
-	await page.route(/\/api\/v1\/libraries\/[^/]+\/members\/[^/]+$/, (route) => {
+	await page.route(/\/api\/v1\/notebooks\/[^/]+\/members\/[^/]+$/, (route) => {
 		const method = route.request().method();
 		if (method === 'PATCH') return route.fulfill(refuse('Sign in again to change a role.'));
 		if (method === 'DELETE') return route.fulfill(refuse('Sign in again to remove someone.'));
 		return route.continue();
 	});
-	await page.goto(`/settings/w/${library.id}/people`);
+	await page.goto(`/settings/w/${notebook.id}/people`);
 	const toast = (text: string) => page.locator('.toast').filter({ hasText: text });
 	const members = page.getByRole('list', { name: 'Members' });
 	const ira = members.getByRole('listitem').filter({ hasText: 'Ira' });
@@ -267,7 +267,7 @@ test('signing out another device ends its session', async ({ browser }) => {
 	// Wait for the email to go out, or the invite sent earlier is the newest.
 	await expect(laptop.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 	await laptop.goto(await linkFromEmail(email));
-	await expect(laptop.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(laptop.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 
 	await bea.goto('/settings/security');
 	const devices = bea.getByRole('list', { name: 'Signed-in devices' });
@@ -371,7 +371,7 @@ test('a sign-in link for another account asks before switching', async ({ browse
 	await expect(dana.getByRole('heading', { name: 'Switch accounts?' })).toBeVisible();
 	await expect(dana.getByText('This link signs in to owner@example.com.')).toBeVisible();
 	await dana.getByRole('link', { name: /^Stay signed in to dana-/ }).click();
-	await expect(dana.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	const me = await apiCall(dana, 'GET', '/me');
 	expect(me.body.name).toBe('Dana');
 	await context.close();
@@ -383,7 +383,7 @@ test('switching accounts by link leaves nothing of the first on the device', asy
 	const {
 		context,
 		page: dana,
-		library
+		notebook
 	} = await newPerson(
 		// No service worker: a page it has come to control sends past Playwright's routes,
 		// and the change below would reach the server.
@@ -393,24 +393,24 @@ test('switching accounts by link leaves nothing of the first on the device', asy
 	const eli = await newPerson(() => browser.newContext(SIGNED_OUT), 'Eli');
 	await eli.context.close();
 	await dana.goto('/');
-	await expect(dana.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	// A novel, its first chapter and scene: three changes that cannot be sent yet.
 	// Every tab of hers shares the edits on the device, so none may send it.
-	await context.route('**/api/v1/libraries/*/sync/push', (route) => route.abort());
-	await addProject(dana, 'Dana alone knows this');
+	await context.route('**/api/v1/notebooks/*/sync/push', (route) => route.abort());
+	await addSubnotebook(dana, 'Dana alone knows this');
 	// A second tab of Dana's, open meanwhile.
 	const other = await context.newPage();
 	await other.goto('/');
-	await expect(other.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(other.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 
 	const res = await apiCall(dana, 'POST', '/auth/magic-link', { email: eli.email });
 	expect(res.status).toBe(204);
 	await dana.goto(await linkFromEmail(eli.email));
 	await expect(dana.getByRole('heading', { name: 'Switch accounts?' })).toBeVisible();
 	await expect(dana.getByText(/3 changes not sent yet included/)).toBeVisible();
-	await context.unroute('**/api/v1/libraries/*/sync/push');
+	await context.unroute('**/api/v1/notebooks/*/sync/push');
 	await dana.getByRole('button', { name: `Sign in to ${eli.email}` }).click();
-	await expect(dana.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	expect((await apiCall(dana, 'GET', '/me')).body.name).toBe('Eli');
 
 	// Nothing of Dana's is left on the device, and her changes went nowhere.
@@ -428,13 +428,13 @@ test('switching accounts by link leaves nothing of the first on the device', asy
 		const n = { rows: await count('rows'), outbox: await count('outbox') };
 		db.close();
 		return n;
-	}, library.id);
+	}, notebook.id);
 	expect(held).toEqual({ rows: 0, outbox: 0 });
-	const projects = await apiCall(dana, 'GET', `/libraries/${library.id}/projects`);
-	expect(projects.status).not.toBe(200);
+	const subnotebooks = await apiCall(dana, 'GET', `/notebooks/${notebook.id}/subnotebooks`);
+	expect(subnotebooks.status).not.toBe(200);
 
 	// The other tab starts again as Eli.
-	await expect(other.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(other.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await expect
 		.poll(() => other.evaluate(() => localStorage.getItem('preston.owner')))
 		.not.toBe(null);
@@ -449,24 +449,24 @@ test('a tab that finds its session ended signs nobody else out', async ({ browse
 	const eli = await newPerson(() => browser.newContext(SIGNED_OUT), 'Eli');
 	await eli.context.close();
 	await dana.goto('/');
-	await expect(dana.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	const other = await context.newPage();
 	await other.goto('/');
-	await expect(other.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(other.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 
 	expect((await apiCall(dana, 'POST', '/auth/magic-link', { email: eli.email })).status).toBe(204);
 	await dana.goto(await linkFromEmail(eli.email));
 	await dana.getByRole('button', { name: `Sign in to ${eli.email}` }).click();
-	await expect(dana.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	// The other tab starts again as Eli.
 	const eliId = await dana.evaluate(() => localStorage.getItem('preston.owner'));
 	await expect.poll(() => other.evaluate(() => localStorage.getItem('preston.owner'))).toBe(eliId);
-	await expect(other.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(other.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 
 	// One push comes back refused, as a request sent with Dana's session
 	// just before it ended does.
 	let stale = true;
-	await other.route('**/api/v1/libraries/*/sync/push', (route) => {
+	await other.route('**/api/v1/notebooks/*/sync/push', (route) => {
 		if (!stale) return route.continue();
 		stale = false;
 		return route.fulfill({ status: 401, json: { error: 'unauthorized', message: 'Sign in.' } });
@@ -474,13 +474,13 @@ test('a tab that finds its session ended signs nobody else out', async ({ browse
 	const refused = other.waitForResponse(
 		(r) => r.url().endsWith('/sync/push') && r.status() === 401
 	);
-	await addProject(other, 'Eli writes this');
+	await addSubnotebook(other, 'Eli writes this');
 	await refused;
 	// The tab either starts again or goes to sign in; wait for whichever.
 	await Promise.race([other.waitForEvent('load'), other.waitForURL(/\/login/)]);
 
 	// Eli's session is not the tab's to end: it starts again, as Eli, with
-	// the project still there.
+	// the subnotebook still there.
 	await expect(other.getByRole('heading', { level: 1, name: 'Eli writes this' })).toBeVisible();
 	await expect(other).not.toHaveURL(/\/login/);
 	expect((await apiCall(dana, 'GET', '/me')).body.name).toBe('Eli');
@@ -502,6 +502,6 @@ test('a sign-in link this browser did not ask for asks before it signs in', asyn
 	expect((await apiCall(page, 'GET', '/me')).status).toBe(401);
 	await page.reload();
 	await page.getByRole('button', { name: `Sign in to ${email}` }).click();
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await elsewhere.close();
 });

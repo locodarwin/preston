@@ -1,8 +1,8 @@
-// Drawings in wiki pages, pure: what a drawing and its shapes hold, their
+// Drawings in notes, pure: what a drawing and its shapes hold, their
 // colors (names of theme tokens), where lines run between shapes, text
 // wrapping, snapping, the starters, and the SVG each shape draws as. The
-// page's view, the editor and the picture saved with the page all draw
-// through shapeSvg, so the three never differ. Rows are page_drawing and
+// note's view, the editor and the picture saved with the note all draw
+// through shapeSvg, so the three never differ. Rows are note_drawing and
 // drawing_shape (server/internal/syncer/entities.go).
 
 export const SHAPE_KINDS = [
@@ -96,7 +96,7 @@ export interface Shape {
 
 export interface Drawing {
 	id: string;
-	pageId: string;
+	noteId: string;
 	name: string;
 	grid: boolean;
 	snap: boolean;
@@ -140,7 +140,7 @@ export function shapeOf(id: string, v: Record<string, unknown>): Shape {
 export function drawingOf(id: string, v: Record<string, unknown>): Drawing {
 	return {
 		id,
-		pageId: String(v.page_id ?? ''),
+		noteId: String(v.note_id ?? ''),
 		name: typeof v.name === 'string' ? v.name : '',
 		grid: v.grid !== false,
 		snap: v.snap !== false,
@@ -508,7 +508,7 @@ export interface Paint {
 	measure: Measure;
 	/** The font text is drawn in. */
 	font: string;
-	/** Where a page's file is, for a picture; or its contents, in a picture of its own. */
+	/** Where a note's file is, for a picture; or its contents, in a picture of its own. */
 	image: (id: string) => string | null;
 }
 

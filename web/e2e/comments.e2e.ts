@@ -3,8 +3,8 @@ import {
 	apiCall,
 	linkFromEmail,
 	make,
-	makePage,
-	makeProject,
+	makeNote,
+	makeSubnotebook,
 	newMember,
 	OWNER,
 	SIGNED_OUT,
@@ -18,9 +18,9 @@ test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => isMobile, 'phone.e2e.ts has the comments of a phone');
 
 /** The box a new thread on the whole page is written in. */
-const box = (page: Page) => page.getByLabel('Your comment on the page');
+const box = (page: Page) => page.getByLabel('Your comment on the note');
 const list = (page: Page, name: string) => page.getByRole('listbox', { name });
-const comments = (page: Page) => page.getByRole('article', { name: 'Comments on the page' });
+const comments = (page: Page) => page.getByRole('article', { name: 'Comments on the note' });
 const send = (page: Page) =>
 	page
 		.getByRole('form', { name: 'New comment' })
@@ -37,73 +37,73 @@ async function show(page: Page) {
 	const button = page.getByRole('button', { name: /^Comments on this page/ });
 	await expect(button).toBeVisible();
 	if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
-	await expect(page.getByRole('button', { name: 'Comment on the page' }).first()).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Comment on the note' }).first()).toBeVisible();
 }
 
 /** Begins a thread on the whole page. */
 async function begin(page: Page) {
-	await page.getByRole('button', { name: 'Comment on the page' }).first().click();
+	await page.getByRole('button', { name: 'Comment on the note' }).first().click();
 	await expect(box(page)).toBeFocused();
 }
 
 const bodies = async (page: Page, ws: string) =>
-	(await apiCall(page, 'GET', `/libraries/${ws}/page-comments`)).body.items.map(
+	(await apiCall(page, 'GET', `/notebooks/${ws}/note-comments`)).body.items.map(
 		(c: { body: string }) => c.body
 	) as string[];
 
 /**
- * A shared library with a member, a guest given the Garden project, and a
- * guest given only another project; and a page of the Garden's.
+ * A shared notebook with a member, a guest given the Garden subnotebook, and a
+ * guest given only another subnotebook; and a page of the Garden's.
  */
 async function team(page: Page, browser: Browser) {
 	const context = () => browser.newContext(SIGNED_OUT);
-	const { page: gus, library } = await newMember(page, context, 'Gus', 'guest');
-	const ws = library.id;
+	const { page: gus, notebook } = await newMember(page, context, 'Gus', 'guest');
+	const ws = notebook.id;
 	const join = async (name: string, role: string) => {
 		const email = `${name.toLowerCase()}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
-		const inv = await apiCall(page, 'POST', `/libraries/${ws}/invites`, { email, role });
+		const inv = await apiCall(page, 'POST', `/notebooks/${ws}/invites`, { email, role });
 		expect(inv.status).toBe(201);
 		const own = await (await context()).newPage();
 		await own.goto(await linkFromEmail(email));
 		await own.getByLabel('Your name').fill(name);
 		await own.getByRole('button', { name: /^Join/ }).click();
 		await expect(
-			own.getByRole('heading', { level: 1, name: 'Library', exact: true })
+			own.getByRole('heading', { level: 1, name: 'Notebook', exact: true })
 		).toBeVisible();
 		return own;
 	};
 	const mo = await join('Mo', 'member');
 	const lou = await join('Lou', 'guest');
-	const { id: project, sections } = await makeProject(page, ws, { name: 'Garden' }, [
+	const { id: subnotebook, sections } = await makeSubnotebook(page, ws, { name: 'Garden' }, [
 		{ title: 'Paint the shed' }
 	]);
-	const { id: other, sections: hidden } = await makeProject(
+	const { id: other, sections: hidden } = await makeSubnotebook(
 		page,
 		ws,
 		{ name: 'Elsewhere', sort_key: 'a1' },
 		[{ title: 'Secret plans' }]
 	);
-	const beds = await makePage(page, ws, { title: 'Beds', project_id: project });
+	const beds = await makeNote(page, ws, { title: 'Beds', subnotebook_id: subnotebook });
 	const share = async (p: string, who: Page) => {
 		const id = (await apiCall(who, 'GET', '/me')).body.id as string;
-		const put = await apiCall(page, 'PUT', `/libraries/${ws}/projects/${p}/guests/${id}`);
+		const put = await apiCall(page, 'PUT', `/notebooks/${ws}/subnotebooks/${p}/guests/${id}`);
 		expect(put.status).toBeLessThan(300);
 	};
-	await share(project, gus);
+	await share(subnotebook, gus);
 	await share(other, lou);
 	return {
 		ws,
-		project,
+		subnotebook,
 		beds,
 		scene: sections[0]!,
-		hidden: `/projects/${other}?section=${hidden[0]}`,
+		hidden: `/subnotebooks/${other}?section=${hidden[0]}`,
 		gus,
 		mo,
-		url: `/projects/${project}?ws=${ws}&tab=bible&page=${beds}`
+		url: `/subnotebooks/${subnotebook}?ws=${ws}&tab=bible&note=${beds}`
 	};
 }
 
-test('a guest sees who commented, and can mention who can reach the page', async ({
+test('a guest sees who commented, and can mention who can reach the note', async ({
 	page,
 	browser
 }) => {
@@ -120,7 +120,7 @@ test('a guest sees who commented, and can mention who can reach the page', async
 	await expect(comments(gus).getByText('Mo', { exact: true })).toBeVisible();
 	await expect(comments(gus).getByText('Someone')).toHaveCount(0);
 
-	// The guest's list holds the members, and not a guest of another project.
+	// The guest's list holds the members, and not a guest of another subnotebook.
 	await begin(gus);
 	await gus.keyboard.type('@');
 	const people = list(gus, 'People to mention');
@@ -145,7 +145,7 @@ test('a guest sees who commented, and can mention who can reach the page', async
 	await expect(mo.getByRole('button', { name: /^Notifications, \d+ unread/ })).toBeVisible();
 });
 
-test('a member can mention a guest the project is shared with, who is told', async ({
+test('a member can mention a guest the subnotebook is shared with, who is told', async ({
 	page,
 	browser
 }) => {
@@ -172,10 +172,10 @@ test('a member can mention a guest the project is shared with, who is told', asy
 
 test('a guest gets no addresses', async ({ page, browser }) => {
 	const { ws, gus } = await team(page, browser);
-	const people = await apiCall(gus, 'GET', `/libraries/${ws}/people`);
+	const people = await apiCall(gus, 'GET', `/notebooks/${ws}/people`);
 	expect(people.status).toBe(200);
 	expect(JSON.stringify(people.body)).not.toContain('@');
-	expect((await apiCall(gus, 'GET', `/libraries/${ws}/members`)).status).toBe(403);
+	expect((await apiCall(gus, 'GET', `/notebooks/${ws}/members`)).status).toBe(403);
 });
 
 test('a pasted address becomes a link, and punctuation stays out of it', async ({
@@ -209,13 +209,13 @@ test('a pasted address becomes a link, and punctuation stays out of it', async (
 });
 
 test('an address of this Preston opens in the app, in the same tab', async ({ page, browser }) => {
-	const { ws, project, url, scene, mo } = await team(page, browser);
-	const plan = await makePage(page, ws, { title: 'The plan', project_id: project });
+	const { ws, subnotebook, url, scene, mo } = await team(page, browser);
+	const plan = await makeNote(page, ws, { title: 'The plan', subnotebook_id: subnotebook });
 	await open(mo, url);
 	// Pasted as it was copied from the address bar.
 	const origin = new URL(mo.url()).origin;
-	const toPage = `${origin}/projects/${project}?tab=bible&page=${plan}`;
-	const toScene = `${origin}/projects/${project}?section=${scene}`;
+	const toPage = `${origin}/subnotebooks/${subnotebook}?tab=bible&note=${plan}`;
+	const toScene = `${origin}/subnotebooks/${subnotebook}?section=${scene}`;
 	await begin(mo);
 	await box(mo).fill(`The plan: ${toPage} then ${toScene}.`);
 	await send(mo);
@@ -225,7 +225,7 @@ test('an address of this Preston opens in the app, in the same tab', async ({ pa
 	await expect(link).not.toHaveAttribute('target');
 	await link.click();
 	await expect(mo).toHaveURL(toPage);
-	await expect(mo.getByLabel('Page title')).toHaveValue('The plan');
+	await expect(mo.getByLabel('Note title')).toHaveValue('The plan');
 
 	await open(mo, url);
 	await comments(mo).getByRole('link', { name: toScene }).click();
@@ -236,14 +236,14 @@ test('an address of this Preston opens in the app, in the same tab', async ({ pa
 });
 
 test('/section refers to a section, follows its title, and opens it', async ({ page, browser }) => {
-	const { ws, project, url, scene, mo } = await team(page, browser);
+	const { ws, subnotebook, url, scene, mo } = await team(page, browser);
 	await open(mo, url);
 	await begin(mo);
 	await mo.keyboard.type('/');
 	// At the start of a line, the blocks a comment may hold come after the two commands.
 	await expect(list(mo, 'Commands').getByRole('option')).toHaveText([
 		'/section: Refer to a section',
-		'/page: Refer to a page',
+		'/page: Refer to a note',
 		'Heading',
 		'Bulleted list',
 		'Numbered list',
@@ -266,14 +266,14 @@ test('/section refers to a section, follows its title, and opens it', async ({ p
 	// box shows it the same way when edited.
 	await expect
 		.poll(() => bodies(mo, ws))
-		.toContain(`[section](/projects/${project}?section=${scene}) comes first`);
+		.toContain(`[section](/subnotebooks/${subnotebook}?section=${scene}) comes first`);
 	await comments(mo).getByRole('button', { name: 'Edit' }).click();
 	const edit = mo.getByLabel('Edit comment');
 	await expect(edit).toHaveText('Paint the shed comes first');
 	await comments(mo).getByRole('button', { name: 'Cancel' }).click();
 
 	// A renamed section shows its new title.
-	const renamed = await apiCall(page, 'PATCH', `/libraries/${ws}/sections/${scene}`, {
+	const renamed = await apiCall(page, 'PATCH', `/notebooks/${ws}/sections/${scene}`, {
 		title: 'Paint the barn'
 	});
 	expect(renamed.status).toBeLessThan(300);
@@ -291,22 +291,22 @@ test('a reference someone cannot open does not show its name', async ({ page, br
 });
 
 test('/page refers to a page or a heading of one, and goes there', async ({ page, browser }) => {
-	const { ws, project, url, mo } = await team(page, browser);
+	const { ws, subnotebook, url, mo } = await team(page, browser);
 	const filler = Array.from({ length: 60 }, (_, i) => `Line ${i}`).join('\n\n');
-	await makePage(page, ws, {
-		project_id: project,
+	await makeNote(page, ws, {
+		subnotebook_id: subnotebook,
 		title: 'Planting guide',
 		body: `# Soil\n\n${filler}\n\n## When to water\n\nMornings.`
 	});
 	await open(mo, url);
 	await begin(mo);
 	await mo.keyboard.type('/page Plant');
-	await list(mo, 'Pages')
+	await list(mo, 'Notes')
 		.getByRole('option', { name: /Planting guide/ })
 		.click();
 	const headings = list(mo, 'Headings');
 	await expect(headings.getByRole('option')).toHaveText([
-		'The whole page',
+		'The whole note',
 		'Soil',
 		'When to water'
 	]);
@@ -340,14 +340,14 @@ test('an admin can delete what someone else wrote, and take that back', async ({
 	await expect(comments(page)).toContainText('Delete me if you must');
 });
 
-/** A page of the owner's own, in a library of its own, its comments open. */
+/** A page of the owner's own, in a notebook of its own, its comments open. */
 async function ownPage(page: Page) {
 	await page.goto('/');
-	const ws = (await apiCall(page, 'POST', '/libraries', { name: `Markdown ${Date.now()}` })).body
+	const ws = (await apiCall(page, 'POST', '/notebooks', { name: `Markdown ${Date.now()}` })).body
 		.id as string;
-	const project = await make(page, ws, 'projects', { type: 'novel', name: 'Kitchen' });
-	const id = await makePage(page, ws, { title: 'Tiles', project_id: project });
-	await open(page, `/projects/${project}?ws=${ws}&tab=bible&page=${id}`);
+	const subnotebook = await make(page, ws, 'subnotebooks', { type: 'novel', name: 'Kitchen' });
+	const id = await makeNote(page, ws, { title: 'Tiles', subnotebook_id: subnotebook });
+	await open(page, `/subnotebooks/${subnotebook}?ws=${ws}&tab=bible&note=${id}`);
 	await begin(page);
 	return { ws };
 }
@@ -420,7 +420,7 @@ test('only who may change a comment ticks its boxes, and old comments show as th
 	const { ws, url, beds, mo } = await team(page, browser);
 	const thread = await startThread(mo, ws, beds, '- [ ] water\n- [x] weed');
 	const plainText = 'Line one\nLine two\n<b>not bold</b> and *this*';
-	await make(mo, ws, 'page-comments', { page_id: beds, thread_id: thread, body: plainText });
+	await make(mo, ws, 'note-comments', { note_id: beds, thread_id: thread, body: plainText });
 	await open(page, url);
 	const rows = (p: Page) => comments(p).getByRole('list').first().locator(':scope > li');
 	// Someone else (an owner, even) sees the boxes, but cannot tick them.
@@ -506,8 +506,8 @@ test("a comment's checklist boxes sit beside their text's first line", async ({ 
 			expect(f.beside).toBe(true);
 		}
 	};
-	await check('[aria-label="Your comment on the page"]');
+	await check('[aria-label="Your comment on the note"]');
 	await send(page);
 	await expect(comments(page).getByRole('checkbox', { name: 'weed' })).toBeVisible();
-	await check('[aria-label="Comments on the page"]');
+	await check('[aria-label="Comments on the note"]');
 });

@@ -3,23 +3,23 @@
 	import { appearance } from '../../theme/appearance.svelte';
 	import { floorsOf } from '../../theme/custom';
 	import type { ThemeNotice } from '../../theme/follow.svelte';
-	import { answer, saveCopy, switchToBase, use } from '../../theme/libraryActions';
-	import { libraryDoc } from '../../theme/libraryThemes.svelte';
+	import { answer, saveCopy, switchToBase, use } from '../../theme/notebookActions';
+	import { notebookDoc } from '../../theme/notebookThemes.svelte';
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 	import ThemeCard from './ThemeCard.svelte';
 	import { BASE_NAMES } from './names';
 
-	// The theme notice, above the page: a library suggesting a theme,
+	// The theme notice, above the page: a notebook suggesting a theme,
 	// asked once (Use it, or No thanks), or the theme in use no longer
-	// offered by its library, which stays until the person saves a copy
+	// offered by its notebook, which stays until the person saves a copy
 	// or goes back to its base. Loaded only while there is one.
 	// With preview (the style guide) the buttons do nothing.
 	let { notice, preview = false }: { notice: ThemeNotice; preview?: boolean } = $props();
 
 	const hue = $derived(appearance.current.accentHue);
 	const scheme = $derived(appearance.scheme);
-	const doc = $derived(notice.kind === 'gone' ? notice.kept.doc : libraryDoc(notice.theme));
+	const doc = $derived(notice.kind === 'gone' ? notice.kept.doc : notebookDoc(notice.theme));
 	// A suggestion this person could not read is not offered to them.
 	const readable = $derived(
 		notice.kind === 'gone' || (!!doc && !floorsOf(doc, { accentHue: hue }))

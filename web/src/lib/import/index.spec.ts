@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkPages } from './checking';
-import { openPicked, readPages } from './index';
+import { checkNotes } from './checking';
+import { openPicked, readNotes } from './index';
 import { zip } from './zipFixture';
 
 const enc = new TextEncoder();
@@ -43,10 +43,10 @@ describe('what somebody picked', () => {
 		] as [Record<string, string | Uint8Array>, string][]) {
 			const seen: number[] = [];
 			const out = structuredClone(
-				await readPages(await pick(files), { onProgress: (f) => seen.push(f) })
+				await readNotes(await pick(files), { onProgress: (f) => seen.push(f) })
 			);
-			checkPages(out);
-			expect(out.pages.map((p) => p.title)).toContain(title);
+			checkNotes(out);
+			expect(out.notes.map((p) => p.title)).toContain(title);
 			expect(seen.at(-1)).toBe(1);
 			expect(seen).toEqual([...seen].sort((a, b) => a - b));
 		}
@@ -54,7 +54,7 @@ describe('what somebody picked', () => {
 
 	it('stops when it is told to', async () => {
 		const stop = new AbortController();
-		const reading = readPages(await pick({ 'a.md': 'word *more*\n\n'.repeat(20_000) }), {
+		const reading = readNotes(await pick({ 'a.md': 'word *more*\n\n'.repeat(20_000) }), {
 			signal: stop.signal
 		});
 		stop.abort(new Error('stopped'));

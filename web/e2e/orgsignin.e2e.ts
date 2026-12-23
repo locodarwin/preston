@@ -30,7 +30,7 @@ test.afterAll(async () => {
 	await provider.close();
 });
 
-/** The page's own error (the toasts have an alert region of their own). */
+/** The note's own error (the toasts have an alert region of their own). */
 const said = (page: Page) => page.locator('p[role="alert"]');
 
 /** A fresh browser, at the sign-in page. */
@@ -53,10 +53,10 @@ async function joinAtOrganization(browser: Browser, name: string, email: string)
 		storageState: INVITER,
 		extraHTTPHeaders: { Origin: baseURL }
 	});
-	const ws = await api.post('/api/v1/libraries', { data: { name: `${name}'s team` } });
+	const ws = await api.post('/api/v1/notebooks', { data: { name: `${name}'s team` } });
 	expect(ws.status()).toBe(201);
 	const { id } = (await ws.json()) as { id: string };
-	const inv = await api.post(`/api/v1/libraries/${id}/invites`, {
+	const inv = await api.post(`/api/v1/notebooks/${id}/invites`, {
 		data: { email, role: 'member' }
 	});
 	expect(inv.status()).toBe(201);
@@ -107,7 +107,7 @@ test('an admin sets it up, trying it before saving', async ({ browser }) => {
 	// A try with a wrong secret says why, in its tab.
 	await page.getByLabel('Client secret').fill('wrong');
 	let [tab] = await Promise.all([
-		page.context().waitForEvent('page'),
+		page.context().waitForEvent('note'),
 		page.getByRole('button', { name: 'Try signing in' }).click()
 	]);
 	await expect(tab.getByRole('heading', { name: "Signing in didn't work" })).toBeVisible();
@@ -119,7 +119,7 @@ test('an admin sets it up, trying it before saving', async ({ browser }) => {
 	await page.getByLabel('Client secret').fill(provider.clientSecret);
 	provider.as({ email: 'owner@example.com', name: 'Shawn at Acme' });
 	[tab] = await Promise.all([
-		page.context().waitForEvent('page'),
+		page.context().waitForEvent('note'),
 		page.getByRole('button', { name: 'Try signing in' }).click()
 	]);
 	await expect(tab.getByRole('heading', { name: 'The try worked' })).toBeVisible();
@@ -154,7 +154,7 @@ test('someone at the organization joins, and signs in with its button', async ({
 	await axe(page);
 	provider.as({ email: email.toUpperCase(), name: 'Dana D' });
 	await button.click();
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 
 	// The security log names the way in.
 	await page.goto('/settings/security');
@@ -172,7 +172,7 @@ test('another account at the provider with the address is refused until an admin
 	const page = await joinAtOrganization(browser, 'Uma', email);
 	provider.as({ email });
 	await page.getByRole('button', { name: BUTTON }).click();
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await page.context().close();
 
 	// Another account there, given her address, is turned away.
@@ -204,7 +204,7 @@ test('another account at the provider with the address is refused until an admin
 	// The next sign-in links it again, to the account that signed in.
 	await refused.getByRole('link', { name: 'Back to sign in' }).click();
 	await refused.getByRole('button', { name: BUTTON }).click();
-	await expect(refused.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(refused.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await refused.goto('/settings/security');
 	const log = refused.getByRole('list', { name: 'Recent activity' });
 	await expect(log.getByText('Unlinked from your account at your organization by')).toBeVisible();
@@ -256,7 +256,7 @@ test('a passkey at the organization is refused, pointing to its button', async (
 	});
 	provider.as({ email });
 	await page.getByRole('button', { name: BUTTON }).click();
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await page.goto('/settings/security');
 	await page.getByRole('button', { name: 'Add a passkey' }).click();
 	await expect(page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem')).toHaveCount(1);
@@ -319,7 +319,7 @@ test('a state Preston never gave, or one used already, does nothing', async ({ b
 		if (r.url().includes('/auth/oidc/callback?')) returned = r.url();
 	});
 	await page.getByRole('button', { name: BUTTON }).click();
-	await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
 	await page.goto(returned);
 	await expect(said(page)).toContainText('expired or was already used');
 	await page.context().close();

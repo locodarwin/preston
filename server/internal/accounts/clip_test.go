@@ -7,7 +7,7 @@ import (
 )
 
 // A name cut to fit the security log stays valid UTF-8, which Postgres
-// needs: a library's name of 98 emoji, cut by bytes, once failed the
+// needs: a notebook's name of 98 emoji, cut by bytes, once failed the
 // insert and the action with it.
 func TestClipCutsOnACharactersEdge(t *testing.T) {
 	name := "aa" + strings.Repeat("😀", 98)
@@ -76,7 +76,7 @@ func TestCleanNameDropsInvisibleCharacters(t *testing.T) {
 
 // A slug is ASCII letters, digits and dashes, cut on a character's edge,
 // whatever the name: a non-ASCII digit at the cut once made it invalid
-// UTF-8, which Postgres refuses, failing sign-up, a new library or an
+// UTF-8, which Postgres refuses, failing sign-up, a new notebook or an
 // import with such a name.
 func TestSlugIsASCII(t *testing.T) {
 	for _, name := range []string{

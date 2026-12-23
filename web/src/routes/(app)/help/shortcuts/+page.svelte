@@ -84,12 +84,12 @@
 		</p>
 		<ul>
 			<li>
-				{@render defaults('go.library')} and the other Go to keys, {@render defaults('help', 0)} for this
-				list and {@render defaults('search')} to search: Gmail and GitHub.
+				{@render defaults('go.notebook')} and the other Go to keys, {@render defaults('help', 0)} for
+				this list and {@render defaults('search')} to search: Gmail and GitHub.
 			</li>
 			<li>{@render defaults('help', 1)} for this list: Slack and Google Docs.</li>
 			<li>{@render defaults('palette')} for the command palette: Linear and Slack.</li>
-			<li>{@render defaults('page.rename')} to rename: Windows and most file managers.</li>
+			<li>{@render defaults('note.rename')} to rename: Windows and most file managers.</li>
 		</ul>
 	</section>
 </div>

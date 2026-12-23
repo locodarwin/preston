@@ -92,9 +92,9 @@ export function noteName(title: string, body: string): string {
 	return '';
 }
 
-/** What a page is shown as: its name, or UNTITLED when there is nothing to call it by. */
-export function shownName(page: { title: string; body: string }): string {
-	return noteName(page.title, page.body) || UNTITLED;
+/** What a note is shown as: its name, or UNTITLED when there is nothing to call it by. */
+export function shownName(note: { title: string; body: string }): string {
+	return noteName(note.title, note.body) || UNTITLED;
 }
 
 /**

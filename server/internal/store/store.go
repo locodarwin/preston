@@ -25,11 +25,11 @@ type Queries = sqlitedb.Querier
 
 // Row and parameter types, named once for callers.
 type (
-	User    = sqlitedb.User
-	Passkey = sqlitedb.Passkey
-	Session = sqlitedb.Session
-	Library = sqlitedb.Library
-	Invite  = sqlitedb.Invite
+	User     = sqlitedb.User
+	Passkey  = sqlitedb.Passkey
+	Session  = sqlitedb.Session
+	Notebook = sqlitedb.Notebook
+	Invite   = sqlitedb.Invite
 )
 
 // SyncEpochKey is the instance setting holding the sync epoch: a value
@@ -38,7 +38,7 @@ type (
 // numbers the restored database may hand out a second time.
 const SyncEpochKey = "sync_epoch"
 
-// PrivatePrefix begins the scope, in the change log's project_id, of a row
+// PrivatePrefix begins the scope, in the change log's subnotebook_id, of a row
 // one person alone sees, whatever anyone else's role. No ID holds a colon,
 // so none is mistaken for one.
 const PrivatePrefix = "user:"
@@ -85,7 +85,7 @@ const (
 // InTx runs fn in a transaction, committing if it returns nil.
 //
 // Postgres may end a transaction to break a deadlock with another: one
-// person renames a page while someone types in another that links to it.
+// person renames a note while someone types in another that links to it.
 // It is then run again, a few times at most, so fn must begin by resetting
 // whatever it changes outside the transaction.
 func (s *Store) InTx(ctx context.Context, fn func(q Queries) error) error {
@@ -155,17 +155,17 @@ func (s *Store) InitInstanceSetting(ctx context.Context, key, value string) (str
 	return s.GetInstanceSetting(ctx, key)
 }
 
-// ResetMember makes a member's devices load a library afresh, after
-// their access to its projects changed: what they pulled before may hold
+// ResetMember makes a member's devices load a notebook afresh, after
+// their access to its subnotebooks changed: what they pulled before may hold
 // rows they no longer see, and rows they now see were never sent. It
-// raises the library's change number and records it for the member, so
+// raises the notebook's change number and records it for the member, so
 // a pull from before it answers 410 and the device bootstraps again, even
 // one that was offline when it happened. Run it in the transaction that
 // changes the access.
-func ResetMember(ctx context.Context, q Queries, libraryID, userID string) error {
-	seq, err := q.BumpChangeSeq(ctx, libraryID)
+func ResetMember(ctx context.Context, q Queries, notebookID, userID string) error {
+	seq, err := q.BumpChangeSeq(ctx, notebookID)
 	if err != nil {
 		return err
 	}
-	return q.SetMemberResetSeq(ctx, sqlitedb.SetMemberResetSeqParams{LibraryID: libraryID, UserID: userID, ResetSeq: seq})
+	return q.SetMemberResetSeq(ctx, sqlitedb.SetMemberResetSeqParams{NotebookID: notebookID, UserID: userID, ResetSeq: seq})
 }

@@ -1,6 +1,6 @@
 // How the editor draws an image: at the size and on the side it was given,
 // with its caption under it, and while it is selected in an editor that can
-// be changed, handles to drag it to any size. Pages and the
+// be changed, handles to drag it to any size. Notes and the
 // comment box all draw images with this. Loaded with the editor.
 import type { Editor, NodeViewRenderer } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
@@ -69,7 +69,7 @@ export const imageView: NodeViewRenderer = ({ node, editor, getPos }) => {
 	const caption = document.createElement('span');
 	caption.className = 'doc-image-caption';
 	// Another site's image is never loaded (it would tell the site who reads the
-	// page): it shows as a link with its words, until Preston keeps a copy.
+	// note): it shows as a link with its words, until Preston keeps a copy.
 	const link = document.createElement('a');
 	link.className = 'doc-image-link';
 	link.target = '_blank';

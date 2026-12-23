@@ -27,15 +27,15 @@
 		!!me && !!preview && me.email.toLowerCase() === preview.email.toLowerCase()
 	);
 	const alreadyIn = $derived(
-		!!me && !!preview && session.libraries.some((w) => w.id === preview?.libraryId)
+		!!me && !!preview && session.notebooks.some((w) => w.id === preview?.notebookId)
 	);
 	const onlyThem = $derived(!!preview && preview.role !== 'member' && preview.role !== 'guest');
 
 	$effect(() => {
-		// The libraries too, to know whether whoever is signed in is in this one.
+		// The notebooks too, to know whether whoever is signed in is in this one.
 		const signedIn = session
 			.load()
-			.then(() => (session.user ? session.loadLibraries().catch(() => {}) : undefined));
+			.then(() => (session.user ? session.loadNotebooks().catch(() => {}) : undefined));
 		Promise.all([signedIn, call(api.POST('/invites/preview', { body: { token } }))])
 			.then(([, p]) => (preview = p))
 			.catch((err) => (error = messageOf(err)));
@@ -49,7 +49,7 @@
 			const result = await call(
 				api.POST('/invites/accept', { body: { token, name: name || undefined } })
 			);
-			session.select(result.libraryId);
+			session.select(result.notebookId);
 			if (result.signedIn) await goto(resolve('/(app)'), { replaceState: true });
 			else {
 				orgButton = result.organizationButton ?? '';
@@ -64,7 +64,7 @@
 
 	async function open() {
 		if (!preview) return;
-		session.select(preview.libraryId);
+		session.select(preview.notebookId);
 		await goto(resolve('/(app)'), { replaceState: true });
 	}
 
@@ -106,37 +106,37 @@
 		<h1 tabindex="-1" {@attach focusNow}>You're in</h1>
 		{#if orgButton}
 			<p class="lead">
-				You joined {preview?.libraryName}. Addresses at your organization sign in with it: choose
+				You joined {preview?.notebookName}. Addresses at your organization sign in with it: choose
 				{orgButton} on the sign-in page to get started.
 			</p>
 			<a class="link" href={resolve('/(auth)/login')}>{orgButton}</a>
 		{:else}
 			<p class="lead">
-				You joined {preview?.libraryName}. Sign in as {preview?.email} to get started.
+				You joined {preview?.notebookName}. Sign in as {preview?.email} to get started.
 			</p>
 			<a class="link" href={resolve('/(auth)/login')}>Sign in</a>
 		{/if}
 	</div>
 {:else if preview}
-	<h1>Join {preview.libraryName}</h1>
+	<h1>Join {preview.notebookName}</h1>
 	<p class="lead">
 		{preview.invitedByName} invited {preview.email} to the notebook
-		<strong>{preview.libraryName}</strong> as {preview.role === 'admin' ? 'an' : 'a'}
+		<strong>{preview.notebookName}</strong> as {preview.role === 'admin' ? 'an' : 'a'}
 		{preview.role}.
 	</p>
 	{#if me && alreadyIn}
 		<div class="stack">
 			{#if sameAddress}
-				<p class="lead">You're in {preview.libraryName} already.</p>
-				<Button variant="primary" onclick={open}>Open {preview.libraryName}</Button>
+				<p class="lead">You're in {preview.notebookName} already.</p>
+				<Button variant="primary" onclick={open}>Open {preview.notebookName}</Button>
 			{:else}
 				<p class="lead">
-					You're signed in as {me.name} ({me.email}), who is in {preview.libraryName} already. To accept
+					You're signed in as {me.name} ({me.email}), who is in {preview.notebookName} already. To accept
 					it as {preview.email}, sign out first.
 				</p>
 				<div class="row">
 					<Button variant="primary" disabled={busy} onclick={signOutToJoin}>Sign out first</Button>
-					<Button onclick={open}>Open {preview.libraryName}</Button>
+					<Button onclick={open}>Open {preview.notebookName}</Button>
 				</div>
 			{/if}
 		</div>
@@ -144,7 +144,7 @@
 		<div class="stack">
 			<p class="lead">
 				This invitation was sent to {preview.email}{onlyThem
-					? `, to help run ${preview.libraryName}, so only ${preview.email} can accept it`
+					? `, to help run ${preview.notebookName}, so only ${preview.email} can accept it`
 					: ''}. You're signed in as {me.name} ({me.email}). To accept it as {preview.email}, sign
 				out first{onlyThem ? '' : `, or join as ${me.name}`}.
 			</p>
@@ -167,7 +167,7 @@
 					placeholder="If you are new to Preston"
 				/>
 			{/if}
-			<Button type="submit" variant="primary" disabled={busy}>Join {preview.libraryName}</Button>
+			<Button type="submit" variant="primary" disabled={busy}>Join {preview.notebookName}</Button>
 		</form>
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}

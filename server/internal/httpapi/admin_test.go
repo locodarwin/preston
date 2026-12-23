@@ -13,11 +13,11 @@ import (
 	"github.com/locodarwin/preston/server/internal/dbtest"
 )
 
-// join invites someone into a library as role and accepts in a new
+// join invites someone into a notebook as role and accepts in a new
 // browser, signed in.
 func (s *testServer) join(t *testing.T, owner *client, wsID, email, name, role string) *client {
 	t.Helper()
-	if resp, body := owner.do("POST", "/libraries/"+wsID+"/invites", map[string]string{"email": email, "role": role}); resp.StatusCode != 201 {
+	if resp, body := owner.do("POST", "/notebooks/"+wsID+"/invites", map[string]string{"email": email, "role": role}); resp.StatusCode != 201 {
 		t.Fatalf("invite = %d %v", resp.StatusCode, body)
 	}
 	c := s.browser(t)
@@ -31,13 +31,13 @@ func TestAdminOverHTTP(t *testing.T) {
 	s := newAuthServer(t)
 	owner := s.browser(t)
 	s.setup(t, owner)
-	_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+	_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 	wsID := ws["id"].(string)
-	// Dana owns a library of her own, but is no admin of the instance.
+	// Dana owns a notebook of her own, but is no admin of the instance.
 	dana := s.join(t, owner, wsID, "dana@example.com", "Dana", "owner")
 	_, me := dana.do("GET", "/me", nil)
 	danaID := me["id"].(string)
-	if resp, _ := owner.do("POST", "/libraries/"+wsID+"/invites", map[string]string{"email": "eli@example.com", "role": "member"}); resp.StatusCode != 201 {
+	if resp, _ := owner.do("POST", "/notebooks/"+wsID+"/invites", map[string]string{"email": "eli@example.com", "role": "member"}); resp.StatusCode != 201 {
 		t.Fatal("invite Eli")
 	}
 
@@ -119,7 +119,7 @@ func TestAdminOverHTTP(t *testing.T) {
 	}
 
 	_, invites := owner.doList("GET", "/admin/invites")
-	if len(invites) != 1 || invites[0]["email"] != "eli@example.com" || invites[0]["libraryName"] != "Team" {
+	if len(invites) != 1 || invites[0]["email"] != "eli@example.com" || invites[0]["notebookName"] != "Team" {
 		t.Fatalf("invites = %v", invites)
 	}
 	if resp, _ := owner.do("DELETE", "/admin/invites/"+invites[0]["id"].(string), nil); resp.StatusCode != 204 {
@@ -139,7 +139,7 @@ func TestAdminUserChangesNeedRecentSignIn(t *testing.T) {
 		s := newServerOn(t, d)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+		_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 		dana := s.join(t, owner, ws["id"].(string), "dana@example.com", "Dana", "member")
 		danaID, ownerID := dana.userID(), owner.userID()
 		admin := func() bool {
@@ -247,30 +247,30 @@ func TestSecurityLogOverHTTP(t *testing.T) {
 	}
 }
 
-func TestShareProjectOverHTTP(t *testing.T) {
+func TestShareSubnotebookOverHTTP(t *testing.T) {
 	s := newAuthServer(t)
 	owner := s.browser(t)
 	s.setup(t, owner)
-	_, ws := owner.do("POST", "/libraries", map[string]string{"name": "Team"})
+	_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 	wsID := ws["id"].(string)
 	guest := s.join(t, owner, wsID, "gus@example.com", "Gus", "guest")
 	_, me := guest.do("GET", "/me", nil)
 	gusID := me["id"].(string)
 
-	project := owner.project(wsID, "Garden")
-	owner.note(wsID, project, "Plant beans")
+	subnotebook := owner.subnotebook(wsID, "Garden")
+	owner.note(wsID, subnotebook, "Plant beans")
 	rows := func() int {
-		_, snap := guest.do("GET", "/libraries/"+wsID+"/sync/bootstrap?"+syncQ, nil)
+		_, snap := guest.do("GET", "/notebooks/"+wsID+"/sync/bootstrap?"+syncQ, nil)
 		return len(snap["rows"].([]any))
 	}
 	if n := rows(); n != 0 {
 		t.Fatalf("the guest sees %d rows before sharing", n)
 	}
-	_, snap := guest.do("GET", "/libraries/"+wsID+"/sync/bootstrap?"+syncQ, nil)
+	_, snap := guest.do("GET", "/notebooks/"+wsID+"/sync/bootstrap?"+syncQ, nil)
 	seq := snap["seq"].(float64)
 
-	path := "/libraries/" + wsID + "/projects/" + project + "/guests"
-	// To a guest who is not in it there is no such project.
+	path := "/notebooks/" + wsID + "/subnotebooks/" + subnotebook + "/guests"
+	// To a guest who is not in it there is no such subnotebook.
 	if resp, _ := guest.do("PUT", path+"/"+gusID, nil); resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("a guest sharing = %d", resp.StatusCode)
 	}
@@ -282,7 +282,7 @@ func TestShareProjectOverHTTP(t *testing.T) {
 		t.Fatalf("share = %d", resp.StatusCode)
 	}
 	// The guest's copy from before is no good now: the pull says so.
-	if resp, _ := guest.do("GET", "/libraries/"+wsID+"/sync/changes?"+syncQ+"&after="+strconv.FormatInt(int64(seq), 10)+"&epoch="+snap["epoch"].(string), nil); resp.StatusCode != http.StatusGone {
+	if resp, _ := guest.do("GET", "/notebooks/"+wsID+"/sync/changes?"+syncQ+"&after="+strconv.FormatInt(int64(seq), 10)+"&epoch="+snap["epoch"].(string), nil); resp.StatusCode != http.StatusGone {
 		t.Fatalf("pull after sharing = %d", resp.StatusCode)
 	}
 	if n := rows(); n != 2 {
@@ -293,7 +293,7 @@ func TestShareProjectOverHTTP(t *testing.T) {
 		t.Fatalf("guests after sharing = %v", guests)
 	}
 	if resp, _ := guest.do("GET", path, nil); resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("a guest listing the guests of a project of theirs = %d", resp.StatusCode)
+		t.Fatalf("a guest listing the guests of a subnotebook of theirs = %d", resp.StatusCode)
 	}
 	if resp, _ := owner.do("DELETE", path+"/"+gusID, nil); resp.StatusCode != 204 {
 		t.Fatalf("unshare = %d", resp.StatusCode)
@@ -303,27 +303,27 @@ func TestShareProjectOverHTTP(t *testing.T) {
 	}
 
 	// A member removed and invited back as a guest: a device of theirs
-	// that missed the removal holds every project, so its pull from then
+	// that missed the removal holds every subnotebook, so its pull from then
 	// says to load afresh.
 	mo := s.join(t, owner, wsID, "mo@example.com", "Mo", "member")
-	_, snap = mo.do("GET", "/libraries/"+wsID+"/sync/bootstrap?"+syncQ, nil)
+	_, snap = mo.do("GET", "/notebooks/"+wsID+"/sync/bootstrap?"+syncQ, nil)
 	if n := len(besidesTemplates(snap)); n != 2 {
 		t.Fatalf("the member sees %d rows", n)
 	}
 	moSeq := strconv.FormatInt(int64(snap["seq"].(float64)), 10)
-	if resp, _ := owner.do("DELETE", "/libraries/"+wsID+"/members/"+mo.userID(), nil); resp.StatusCode != 204 {
+	if resp, _ := owner.do("DELETE", "/notebooks/"+wsID+"/members/"+mo.userID(), nil); resp.StatusCode != 204 {
 		t.Fatalf("remove = %d", resp.StatusCode)
 	}
-	if resp, _ := owner.do("POST", "/libraries/"+wsID+"/invites", map[string]string{"email": "mo@example.com", "role": "guest"}); resp.StatusCode != 201 {
+	if resp, _ := owner.do("POST", "/notebooks/"+wsID+"/invites", map[string]string{"email": "mo@example.com", "role": "guest"}); resp.StatusCode != 201 {
 		t.Fatalf("invite again = %d", resp.StatusCode)
 	}
 	if resp, body := mo.do("POST", "/invites/accept", map[string]string{"token": s.mail.token(t)}); resp.StatusCode != 200 {
 		t.Fatalf("accept again = %d %v", resp.StatusCode, body)
 	}
-	if resp, _ := mo.do("GET", "/libraries/"+wsID+"/sync/changes?"+syncQ+"&after="+moSeq+"&epoch="+snap["epoch"].(string), nil); resp.StatusCode != http.StatusGone {
+	if resp, _ := mo.do("GET", "/notebooks/"+wsID+"/sync/changes?"+syncQ+"&after="+moSeq+"&epoch="+snap["epoch"].(string), nil); resp.StatusCode != http.StatusGone {
 		t.Fatalf("pull from before leaving = %d", resp.StatusCode)
 	}
-	if _, snap := mo.do("GET", "/libraries/"+wsID+"/sync/bootstrap?"+syncQ, nil); len(snap["rows"].([]any)) != 0 {
+	if _, snap := mo.do("GET", "/notebooks/"+wsID+"/sync/bootstrap?"+syncQ, nil); len(snap["rows"].([]any)) != 0 {
 		t.Fatalf("back as a guest, Mo sees %v", snap["rows"])
 	}
 }

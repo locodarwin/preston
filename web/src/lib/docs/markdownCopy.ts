@@ -1,9 +1,9 @@
 // A document's own copy for its Markdown view. The view writes a whole
 // document at a time, from the text as it was when it was last read. Written
-// straight into the page, that would take out whatever came in since: what
+// straight into the note, that would take out whatever came in since: what
 // someone else typed, or this person in another window. So it is written into a
 // copy as old as that text, as another device would have it, and only what
-// changed there goes to the page, which puts the two together as it does what
+// changed there goes to the note, which puts the two together as it does what
 // any two devices send.
 import {
 	initProseMirrorDoc,
@@ -20,34 +20,34 @@ import { FRAGMENT } from '../sync/liveBody';
 export class MarkdownCopy {
 	#copy = new Y.Doc();
 
-	/** A copy of the page as it is now. */
+	/** A copy of the note as it is now. */
 	constructor(
-		readonly page: Y.Doc,
+		readonly note: Y.Doc,
 		readonly schema: Schema
 	) {
 		this.catchUp();
 	}
 
-	/** Takes in what the page has gained: only with the view's text read again too. */
+	/** Takes in what the note has gained: only with the view's text read again too. */
 	catchUp() {
-		Y.applyUpdate(this.#copy, Y.encodeStateAsUpdate(this.page, Y.encodeStateVector(this.#copy)));
+		Y.applyUpdate(this.#copy, Y.encodeStateAsUpdate(this.note, Y.encodeStateVector(this.#copy)));
 	}
 
-	/** Makes the copy say this, and sends the page what that changed, as an edit of this person's. */
+	/** Makes the copy say this, and sends the note what that changed, as an edit of this person's. */
 	write(json: JSONContent) {
 		const { schema } = this;
 		const before = Y.encodeStateVector(this.#copy);
 		const fragment = this.#copy.getXmlFragment(FRAGMENT);
 		const { doc: was, meta } = initProseMirrorDoc(fragment, schema);
-		// Put in as the editor puts in a whole text, which fits it to what a page can hold.
-		const page = was.content.size ? was : schema.topNodeType.createAndFill()!;
+		// Put in as the editor puts in a whole text, which fits it to what a note can hold.
+		const note = was.content.size ? was : schema.topNodeType.createAndFill()!;
 		const said = json.content?.length
 			? schema.nodeFromJSON(json)
 			: schema.topNodeType.createAndFill()!;
-		const { doc } = new Transform(page).replaceWith(0, page.content.size, said.content);
+		const { doc } = new Transform(note).replaceWith(0, note.content.size, said.content);
 		this.#copy.transact(() => updateYFragment(this.#copy, fragment, doc, meta));
 		// The origin the editor's own typing has, so that Undo takes it back.
-		Y.applyUpdate(this.page, Y.encodeStateAsUpdate(this.#copy, before), ySyncPluginKey);
+		Y.applyUpdate(this.note, Y.encodeStateAsUpdate(this.#copy, before), ySyncPluginKey);
 	}
 
 	destroy() {

@@ -64,22 +64,22 @@ func (p *poker) Notify(ids ...string) {
 	p.called++
 }
 
-// world is a library with an owner, a member and a guest, a project
+// world is a notebook with an owner, a member and a guest, a subnotebook
 // shared with the guest, and notifications wired to sync.
 type world struct {
-	t       *testing.T
-	ctx     context.Context
-	st      *store.Store
-	sync    *syncer.Service
-	runner  *jobs.Runner
-	svc     *notify.Service
-	mail    *outbox
-	poker   *poker
-	clock   time.Time
-	ws      string
-	project string
-	users   map[string]string
-	names   map[string]string
+	t           *testing.T
+	ctx         context.Context
+	st          *store.Store
+	sync        *syncer.Service
+	runner      *jobs.Runner
+	svc         *notify.Service
+	mail        *outbox
+	poker       *poker
+	clock       time.Time
+	ws          string
+	subnotebook string
+	users       map[string]string
+	names       map[string]string
 }
 
 const base = "https://preston.example.com"
@@ -97,17 +97,17 @@ func newWorld(t *testing.T, d *db.DB) *world {
 	w.sync.SetWatcher(w.svc)
 
 	now := store.Now()
-	must(t, st.CreateLibrary(ctx, sqlitedb.CreateLibraryParams{ID: w.ws, Name: "Team", Slug: "team-" + w.ws[:8], Now: now}))
+	must(t, st.CreateNotebook(ctx, sqlitedb.CreateNotebookParams{ID: w.ws, Name: "Team", Slug: "team-" + w.ws[:8], Now: now}))
 	for _, role := range []string{"owner", "member", "guest"} {
 		id := uuid.NewString()
 		name := map[string]string{"owner": "Shawn", "member": "Dana", "guest": "Lee"}[role]
 		must(t, st.CreateUser(ctx, sqlitedb.CreateUserParams{ID: id, Email: role + "-" + id[:8] + "@example.com", Name: name, Now: now}))
-		must(t, st.CreateMembership(ctx, sqlitedb.CreateMembershipParams{LibraryID: w.ws, UserID: id, Role: role, Now: now}))
+		must(t, st.CreateMembership(ctx, sqlitedb.CreateMembershipParams{NotebookID: w.ws, UserID: id, Role: role, Now: now}))
 		w.users[role], w.names[role] = id, name
 	}
-	w.project = uuid.NewString()
-	w.push("owner", "project", w.project, map[string]any{"name": "Home", "sort_key": "a0"})
-	w.share(w.project, "guest")
+	w.subnotebook = uuid.NewString()
+	w.push("owner", "subnotebook", w.subnotebook, map[string]any{"name": "Home", "sort_key": "a0"})
+	w.share(w.subnotebook, "guest")
 	return w
 }
 
@@ -142,26 +142,26 @@ func (w *world) pushAt(role string, at time.Time, entity, id string, fields map[
 	}
 }
 
-func (w *world) share(project, role string) {
+func (w *world) share(subnotebook, role string) {
 	d := w.st.DB()
-	q := "INSERT INTO project_people (project_id, user_id, role, created_at) VALUES (?, ?, 'editor', ?)"
+	q := "INSERT INTO subnotebook_people (subnotebook_id, user_id, role, created_at) VALUES (?, ?, 'editor', ?)"
 	if d.Dialect == db.Postgres {
-		q = "INSERT INTO project_people (project_id, user_id, role, created_at) VALUES ($1, $2, 'editor', $3)"
+		q = "INSERT INTO subnotebook_people (subnotebook_id, user_id, role, created_at) VALUES ($1, $2, 'editor', $3)"
 	}
-	_, err := d.ExecContext(w.ctx, q, project, w.users[role], store.Now())
+	_, err := d.ExecContext(w.ctx, q, subnotebook, w.users[role], store.Now())
 	must(w.t, err)
 }
 
-// talk is a thread on a page of the shared project, which role starts.
-type talk struct{ page, id string }
+// talk is a thread on a note of the shared subnotebook, which role starts.
+type talk struct{ note, id string }
 
 func (w *world) talk(role, title string) talk {
-	page := w.page(role, w.project, title)
-	return talk{page: page, id: w.thread(role, page)}
+	note := w.note(role, w.subnotebook, title)
+	return talk{note: note, id: w.thread(role, note)}
 }
 
 func (w *world) comment(role string, in talk, body string) string {
-	return w.threadComment(role, in.page, in.id, body)
+	return w.threadComment(role, in.note, in.id, body)
 }
 
 func (w *world) mention(role string) string {
@@ -231,7 +231,7 @@ func TestCommentsAndMentions(t *testing.T) {
 		// The owner answers: whoever wrote in the thread hears of it.
 		w.comment("owner", in, "The keeper")
 		w.run()
-		want(t, w.inbox("member"), "page_comment: Shawn commented on The lighthouse")
+		want(t, w.inbox("member"), "note_comment: Shawn commented on The lighthouse")
 		want(t, w.inbox("owner"))
 		if !slices.Contains(w.poker.poked, w.users["member"]) {
 			t.Fatal("the member's open apps were not told")
@@ -248,7 +248,7 @@ func TestCommentsAndMentions(t *testing.T) {
 		c := w.comment("guest", in, "**Ask** "+w.mention("owner")+" and "+w.mention("member")+", not "+stranger+". "+w.mention("guest"))
 		w.run()
 		want(t, w.inbox("owner"), "mention: Lee mentioned you in The lighthouse")
-		want(t, w.inbox("member"), "mention: Lee mentioned you in The lighthouse", "page_comment: Shawn commented on The lighthouse")
+		want(t, w.inbox("member"), "mention: Lee mentioned you in The lighthouse", "note_comment: Shawn commented on The lighthouse")
 		want(t, w.inbox("guest"))
 		page, _ := w.svc.List(w.ctx, w.users["owner"], "", 1)
 		if body := page.Items[0].Body; body != "Ask @Shawn and @Dana, not @Eve. @Lee" {
@@ -263,7 +263,7 @@ func TestCommentsAndMentions(t *testing.T) {
 		m := sent[0]
 		if m.Subject != "Lee mentioned you in The lighthouse" ||
 			!strings.Contains(m.Text, "> Ask @Shawn and @Dana") ||
-			!strings.Contains(m.Text, "Open Team: "+base+"/projects/"+w.project+"?page="+in.page+"&thread="+in.id+"&ws="+w.ws+"&n=") ||
+			!strings.Contains(m.Text, "Open Team: "+base+"/subnotebooks/"+w.subnotebook+"?note="+in.note+"&thread="+in.id+"&ws="+w.ws+"&n=") ||
 			!strings.Contains(m.Text, base+"/settings/notifications") {
 			t.Fatalf("email:\n%s\n%s", m.Subject, m.Text)
 		}
@@ -275,13 +275,13 @@ func TestCommentsAndMentions(t *testing.T) {
 		}
 
 		// Editing a comment mentions only who is new in it.
-		w.push("guest", "page_comment", c, map[string]any{"body": "Ask " + w.mention("owner") + " and " + w.mention("member") + ", fixed"})
+		w.push("guest", "note_comment", c, map[string]any{"body": "Ask " + w.mention("owner") + " and " + w.mention("member") + ", fixed"})
 		w.run()
 		if got := w.inbox("owner"); len(got) != 1 {
 			t.Fatalf("an edit re-mentioned: %q", got)
 		}
-		w.push("guest", "page_comment", c, map[string]any{"body": w.mention("owner") + " only"})
-		w.push("guest", "page_comment", c, map[string]any{"body": w.mention("owner") + " " + w.mention("member")})
+		w.push("guest", "note_comment", c, map[string]any{"body": w.mention("owner") + " only"})
+		w.push("guest", "note_comment", c, map[string]any{"body": w.mention("owner") + " " + w.mention("member")})
 		w.run()
 		if got := w.inbox("member"); len(got) != 3 || !strings.HasPrefix(got[0], "mention:") {
 			t.Fatalf("a mention added back by an edit: %q", got)
@@ -294,18 +294,18 @@ func TestPreferences(t *testing.T) {
 		w := newWorld(t, d)
 		p, _, err := w.svc.Prefs(w.ctx, w.users["member"])
 		must(t, err)
-		if p.Kinds[notify.Mention] != (notify.Channels{App: true, Email: true}) || p.Kinds[notify.PageComment] != (notify.Channels{App: true}) {
+		if p.Kinds[notify.Mention] != (notify.Channels{App: true, Email: true}) || p.Kinds[notify.NoteComment] != (notify.Channels{App: true}) {
 			t.Fatalf("defaults = %+v", p)
 		}
 		// Mentions cannot leave the app; comments can, and email instead.
 		p, _, err = w.svc.SavePrefs(w.ctx, w.users["member"], notify.Prefs{
 			Kinds: map[notify.Kind]notify.Channels{
 				notify.Mention:     {App: false, Email: false},
-				notify.PageComment: {App: false, Email: true},
+				notify.NoteComment: {App: false, Email: true},
 			},
 		})
 		must(t, err)
-		if p.Kinds[notify.Mention] != (notify.Channels{App: true}) || p.Kinds[notify.PageComment] != (notify.Channels{Email: true}) ||
+		if p.Kinds[notify.Mention] != (notify.Channels{App: true}) || p.Kinds[notify.NoteComment] != (notify.Channels{Email: true}) ||
 			p.Kinds[notify.InviteAccepted] != (notify.Channels{App: true, Email: true}) {
 			t.Fatalf("saved = %+v", p)
 		}
@@ -318,7 +318,7 @@ func TestPreferences(t *testing.T) {
 			return nil
 		})
 		must(t, err)
-		if !notify.PrefsOf(u).Kinds[notify.PageComment].Email || accounts.Timezone(u) != "Europe/Berlin" {
+		if !notify.PrefsOf(u).Kinds[notify.NoteComment].Email || accounts.Timezone(u) != "Europe/Berlin" {
 			t.Fatalf("settings = %s", u.Settings)
 		}
 
@@ -332,7 +332,7 @@ func TestPreferences(t *testing.T) {
 			t.Fatalf("emailed %v", sent)
 		}
 		// Off everywhere means no row at all.
-		_, _, err = w.svc.SavePrefs(w.ctx, w.users["member"], notify.Prefs{Kinds: map[notify.Kind]notify.Channels{notify.PageComment: {}}})
+		_, _, err = w.svc.SavePrefs(w.ctx, w.users["member"], notify.Prefs{Kinds: map[notify.Kind]notify.Channels{notify.NoteComment: {}}})
 		must(t, err)
 		rows := w.stored("member")
 		w.comment("owner", in, "Hello?")
@@ -460,15 +460,15 @@ func TestLostAccess(t *testing.T) {
 		want(t, w.inbox("guest"), "mention: Shawn mentioned you in The porch")
 		want(t, w.inbox("member"), "mention: Shawn mentioned you in The porch")
 
-		// The guest loses the project and Dana leaves the library before
+		// The guest loses the subnotebook and Dana leaves the notebook before
 		// the mail server comes back.
-		q := "DELETE FROM project_people WHERE project_id = ? AND user_id = ?"
+		q := "DELETE FROM subnotebook_people WHERE subnotebook_id = ? AND user_id = ?"
 		if d.Dialect == db.Postgres {
-			q = "DELETE FROM project_people WHERE project_id = $1 AND user_id = $2"
+			q = "DELETE FROM subnotebook_people WHERE subnotebook_id = $1 AND user_id = $2"
 		}
-		_, err := d.ExecContext(w.ctx, q, w.project, w.users["guest"])
+		_, err := d.ExecContext(w.ctx, q, w.subnotebook, w.users["guest"])
 		must(t, err)
-		must(t, w.st.DeleteMembership(w.ctx, sqlitedb.DeleteMembershipParams{LibraryID: w.ws, UserID: w.users["member"]}))
+		must(t, w.st.DeleteMembership(w.ctx, sqlitedb.DeleteMembershipParams{NotebookID: w.ws, UserID: w.users["member"]}))
 		w.mail.down = false
 		w.clock = w.clock.Add(time.Hour)
 		w.run()
@@ -483,7 +483,7 @@ func TestLostAccess(t *testing.T) {
 		}
 
 		// Shared again, the guest sees it again.
-		w.share(w.project, "guest")
+		w.share(w.subnotebook, "guest")
 		want(t, w.inbox("guest"), "mention: Shawn mentioned you in The porch")
 	})
 }
@@ -531,7 +531,7 @@ func TestRemovedThings(t *testing.T) {
 		hidden(false)
 
 		// Each thing it depends on, removed and then restored.
-		for _, gone := range []struct{ entity, id string }{{"project", w.project}, {"page", in.page}} {
+		for _, gone := range []struct{ entity, id string }{{"subnotebook", w.subnotebook}, {"note", in.note}} {
 			w.push("owner", gone.entity, gone.id, map[string]any{"deleted_at": store.Now().Format(time.RFC3339Nano)})
 			poked()
 			hidden(true)
@@ -540,7 +540,7 @@ func TestRemovedThings(t *testing.T) {
 			hidden(false)
 		}
 
-		must(t, w.st.DeleteLibrary(w.ctx, sqlitedb.DeleteLibraryParams{ID: w.ws, Now: store.NullNow()}))
+		must(t, w.st.DeleteNotebook(w.ctx, sqlitedb.DeleteNotebookParams{ID: w.ws, Now: store.NullNow()}))
 		hidden(true)
 	})
 }
@@ -556,7 +556,7 @@ func TestInviteAccepted(t *testing.T) {
 			t.Fatalf("emailed %v", sent)
 		}
 		// An inviter who has left hears nothing.
-		must(t, w.st.DeleteMembership(w.ctx, sqlitedb.DeleteMembershipParams{LibraryID: w.ws, UserID: w.users["guest"]}))
+		must(t, w.st.DeleteMembership(w.ctx, sqlitedb.DeleteMembershipParams{NotebookID: w.ws, UserID: w.users["guest"]}))
 		w.svc.InviteAccepted(w.ctx, w.ws, "", w.users["guest"], w.users["member"])
 		w.run()
 		if w.stored("guest") != 0 {
@@ -586,11 +586,11 @@ func TestExcerptAndMentions(t *testing.T) {
 	if got := notify.Excerpt("one\n\n  two   three", 100); got != "one two three" {
 		t.Fatalf("Excerpt = %q", got)
 	}
-	if got := notify.Excerpt("See [Paint the shed](/?shelf=abc) and @[Ana](user:1)", 100); got != "See Paint the shed and @Ana" {
-		t.Fatalf("Excerpt with a path that is no page = %q", got)
+	if got := notify.Excerpt("See [Paint the shed](/?place=abc) and @[Ana](user:1)", 100); got != "See Paint the shed and @Ana" {
+		t.Fatalf("Excerpt with a path that is no note = %q", got)
 	}
-	// Excerpt alone names no page: who may see a title is for the service.
-	ref := "[The shed](/projects/0192f0a0-0000-7000-8000-000000000003?page=0192f0a0-0000-7000-8000-000000000001) and [page](/projects/0192f0a0-0000-7000-8000-000000000004?page=0192f0a0-0000-7000-8000-000000000002#soil)"
+	// Excerpt alone names no note: who may see a title is for the service.
+	ref := "[The shed](/subnotebooks/0192f0a0-0000-7000-8000-000000000003?note=0192f0a0-0000-7000-8000-000000000001) and [note](/subnotebooks/0192f0a0-0000-7000-8000-000000000004?note=0192f0a0-0000-7000-8000-000000000002#soil)"
 	if got := notify.Excerpt(ref, 100); got != "a note and a note" {
 		t.Fatalf("Excerpt with references = %q", got)
 	}
@@ -618,13 +618,13 @@ func TestExcerptOfMarkdown(t *testing.T) {
 		{"one  \ntwo\n\n&nbsp;\n\nthree", "one two three"},
 		{"a \\* b, 1 &lt; 2 &amp;&amp; \\[x\\]", "a * b, 1 < 2 && [x]"},
 		{"Above\n\n---\n\nbelow", "Above below"},
-		{"- [ ] ask @[Ana](user:1) about [Beds](/?shelf=abc)", "☐ ask @Ana about Beds"},
+		{"- [ ] ask @[Ana](user:1) about [Beds](/?place=abc)", "☐ ask @Ana about Beds"},
 		// An image says it is one, with its words.
-		{"See ![the beds](/api/v1/libraries/w/attachments/a/file) and ![](/api/v1/libraries/w/attachments/b/file)", "See (image: the beds) and (image)"},
+		{"See ![the beds](/api/v1/notebooks/w/attachments/a/file) and ![](/api/v1/notebooks/w/attachments/b/file)", "See (image: the beds) and (image)"},
 		{"![x](https://example.com/a.png) [y](https://example.com)", "(image: x) y (https://example.com)"},
-		{"![b](/api/v1/libraries/w/attachments/a/file)<!-- preston:image 40 center --> here", "(image: b) here"},
-		{"![b](/api/v1/libraries/w/attachments/a/file)<!-- preston:image 40 --> here", "(image: b) here"},
-		{"![b](/api/v1/libraries/w/attachments/a/file)<!-- preston:image auto left --> here", "(image: b) here"},
+		{"![b](/api/v1/notebooks/w/attachments/a/file)<!-- preston:image 40 center --> here", "(image: b) here"},
+		{"![b](/api/v1/notebooks/w/attachments/a/file)<!-- preston:image 40 --> here", "(image: b) here"},
+		{"![b](/api/v1/notebooks/w/attachments/a/file)<!-- preston:image auto left --> here", "(image: b) here"},
 		{"Text <!-- preston:image 40 center --> here", "Text <!-- preston:image 40 center --> here"},
 	} {
 		if got := notify.Excerpt(c.body, 200); got != c.want {
@@ -641,23 +641,23 @@ func TestExcerptTitlesFollowWhoSees(t *testing.T) {
 		in := w.talk("member", "The porch")
 		w.comment("member", in, "What do we know?")
 		w.comment("guest", in, "Little")
-		shared := w.page("member", w.project, "The gate")
+		shared := w.note("member", w.subnotebook, "The gate")
 		private := uuid.NewString()
-		w.push("owner", "project", private, map[string]any{"name": "Private", "sort_key": "a1"})
-		secret := w.page("owner", private, "Secret plans")
+		w.push("owner", "subnotebook", private, map[string]any{"name": "Private", "sort_key": "a1"})
+		secret := w.note("owner", private, "Secret plans")
 		gone := uuid.NewString()
 		w.run()
 		w.mail.take()
 
-		at := func(project, page string) string { return "/projects/" + project + "?page=" + page }
-		w.comment("owner", in, "See [Old title]("+at(w.project, shared)+"), [page]("+at(private, secret)+") and [Secret plans](/projects/0192f0a0-0000-7000-8000-000000000004?page="+gone+")")
+		at := func(subnotebook, note string) string { return "/subnotebooks/" + subnotebook + "?note=" + note }
+		w.comment("owner", in, "See [Old title]("+at(w.subnotebook, shared)+"), [note]("+at(private, secret)+") and [Secret plans](/subnotebooks/0192f0a0-0000-7000-8000-000000000004?note="+gone+")")
 		w.run()
 		bodies := func(role string) []string {
 			page, err := w.svc.List(w.ctx, w.users[role], "", 100)
 			must(t, err)
 			var out []string
 			for _, n := range page.Items {
-				if n.Kind == string(notify.PageComment) && n.ActorID.String == w.users["owner"] {
+				if n.Kind == string(notify.NoteComment) && n.ActorID.String == w.users["owner"] {
 					out = append(out, n.Body)
 				}
 			}

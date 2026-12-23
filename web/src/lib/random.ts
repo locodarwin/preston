@@ -47,7 +47,7 @@ export function prose(r: () => number, words: number): string[] {
 	return out;
 }
 
-/** Writes paragraphs at the end of a page's document. *Words* between asterisks are italic. */
+/** Writes paragraphs at the end of a note's document. *Words* between asterisks are italic. */
 export function write(doc: Y.Doc, paragraphs: string[]) {
 	doc.transact(() => {
 		const frag = doc.getXmlFragment(FRAGMENT);

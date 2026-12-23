@@ -84,22 +84,22 @@
 
 	interface Props {
 		ws: string;
-		pageId: string;
+		noteId: string;
 		id: string;
 		readonly?: boolean;
 		onclose: (changed: boolean) => void;
 	}
 
-	let { ws, pageId, id, readonly = false, onclose }: Props = $props();
+	let { ws, noteId, id, readonly = false, onclose }: Props = $props();
 
 	let dialog = $state<HTMLDialogElement>();
 	let stage = $state<HTMLDivElement>();
 	const replica = $derived(engine.replica(ws));
 	const drawing = $derived.by(() => {
-		const row = replica?.get('page_drawing', id);
+		const row = replica?.get('note_drawing', id);
 		return row ? drawingOf(id, row.values) : null;
 	});
-	const stored = $derived(replica ? shapesOf(ws, pageId, id) : []);
+	const stored = $derived(replica ? shapesOf(ws, noteId, id) : []);
 	/** Shapes a gesture is changing, drawn in place of their rows until it ends. */
 	let draft = $state<Map<string, Shape> | null>(null);
 	/** A shape being drawn, before it is made. */
@@ -111,7 +111,7 @@
 	const byId = $derived(new Map(shapes.map((s) => [s.id, s])));
 	const selection = new SvelteSet<string>();
 	const picked = $derived(shapes.filter((s) => selection.has(s.id)));
-	// The editor is made for one library and closed before another.
+	// The editor is made for one notebook and closed before another.
 	// svelte-ignore state_referenced_locally
 	const history = new DrawingHistory(ws);
 
@@ -161,7 +161,7 @@
 	onMount(() => {
 		dialog?.showModal();
 		if (stage)
-			font = getComputedStyle(stage).getPropertyValue('--font-page').trim() || 'sans-serif';
+			font = getComputedStyle(stage).getPropertyValue('--font-note').trim() || 'sans-serif';
 		// The canvas, not the name, so a phone's keyboard stays down.
 		stage?.focus();
 		void tick().then(fit);
@@ -207,7 +207,7 @@
 			toasts.error(`A drawing holds ${MAX_SHAPES.toLocaleString('en-US')} shapes at most.`);
 			return;
 		}
-		await history.apply([{ id: shape.id, before: null, after: rowOf(shape, pageId) }]);
+		await history.apply([{ id: shape.id, before: null, after: rowOf(shape, noteId) }]);
 		selection.clear();
 		selection.add(shape.id);
 		announce(`Added ${shapeLabel(shape, byId).toLowerCase()}`);
@@ -217,7 +217,7 @@
 		const changes = after
 			.map((a) => {
 				const b = before.find((x) => x.id === a.id);
-				return b ? diff(b, a, pageId) : null;
+				return b ? diff(b, a, noteId) : null;
 			})
 			.filter((c): c is Change => !!c);
 		await history.apply(changes);
@@ -731,7 +731,7 @@
 			toasts.error(`A drawing holds ${MAX_SHAPES.toLocaleString('en-US')} shapes at most.`);
 			return;
 		}
-		await history.apply(copies.map((c) => ({ id: c.id, before: null, after: rowOf(c, pageId) })));
+		await history.apply(copies.map((c) => ({ id: c.id, before: null, after: rowOf(c, noteId) })));
 		selection.clear();
 		for (const c of copies) selection.add(c.id);
 		announce(`Duplicated ${copies.length} ${copies.length === 1 ? 'shape' : 'shapes'}`);
@@ -795,7 +795,7 @@
 	let spaceDown = false;
 	async function onkeydown(e: KeyboardEvent) {
 		const t = e.target as HTMLElement;
-		// The editor sits inside the page's editable text, which is not a field of its own.
+		// The editor sits inside the note's editable text, which is not a field of its own.
 		const own = t.closest('input, textarea, select, [contenteditable="true"]');
 		if (own && dialog?.contains(own)) return;
 		const mod = e.ctrlKey || e.metaKey;
@@ -873,7 +873,7 @@
 		}
 	}
 
-	// A picture from the page's files, or a new one.
+	// A picture from the note's files, or a new one.
 	let choosingPicture = $state(false);
 	let pictureAt: Point = [0, 0];
 	let Picker = $state<Component<Record<string, unknown>> | null>(null);
@@ -1497,7 +1497,7 @@
 	{#if choosingPicture && Picker}
 		<Picker
 			{ws}
-			target={{ kind: 'page', id: pageId }}
+			target={{ kind: 'note', id: noteId }}
 			bind:open={choosingPicture}
 			onpick={(images: { src: string }[]) => images.forEach((i) => placePicture(i.src))}
 		/>
@@ -1709,7 +1709,7 @@
 		border-radius: var(--radius-sm);
 		background: var(--input-bg);
 		color: var(--diagram-text);
-		font-family: var(--font-page);
+		font-family: var(--font-note);
 		line-height: 1.3;
 		text-align: center;
 		resize: none;

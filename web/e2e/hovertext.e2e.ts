@@ -5,9 +5,9 @@ import {
 	OWNER,
 	pngBuffer,
 	SIGNED_OUT,
-	LIBRARY_SETTINGS,
-	makePage,
-	makeProject
+	NOTEBOOK_SETTINGS,
+	makeNote,
+	makeSubnotebook
 } from './helpers';
 
 test.use({ storageState: OWNER });
@@ -37,27 +37,27 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 	test.slow();
 	await page.goto('/');
 	const name = `Hover ${Date.now()}`;
-	const ws: string = (await apiCall(page, 'POST', '/libraries', { name })).body.id;
-	const series = (await apiCall(page, 'POST', `/libraries/${ws}/series`, { name: 'Tides' })).body
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name })).body.id;
+	const series = (await apiCall(page, 'POST', `/notebooks/${ws}/series`, { name: 'Tides' })).body
 		.id as string;
-	const { id: project, sections } = await makeProject(
+	const { id: subnotebook, sections } = await makeSubnotebook(
 		page,
 		ws,
 		{ name: 'Porch', series_id: series },
 		[{ title: 'Repaint', kind: 'chapter' }, { title: 'The door' }]
 	);
-	const colors = await makePage(page, ws, { title: 'Paint colors', project_id: project });
-	const bible = `/projects/${project}?tab=bible&page=${colors}`;
+	const colors = await makeNote(page, ws, { title: 'Paint colors', subnotebook_id: subnotebook });
+	const bible = `/subnotebooks/${subnotebook}?tab=bible&note=${colors}`;
 	await page.goto(`/?ws=${ws}`);
 	await expect(page.locator('#main').getByRole('link', { name: /Porch/ }).first()).toBeVisible();
 
 	const screens = [
 		'/',
-		`/projects/${project}?section=${sections[0]}`,
-		// The project's pages and files are reached by links to them.
+		`/subnotebooks/${subnotebook}?section=${sections[0]}`,
+		// The subnotebook's pages and files are reached by links to them.
 		bible,
-		`/projects/${project}?tab=notes`,
-		`/projects/${project}?tab=files`,
+		`/subnotebooks/${subnotebook}?tab=notes`,
+		`/subnotebooks/${subnotebook}?tab=files`,
 		`/series/${series}`,
 		'/files',
 		'/archive',
@@ -77,7 +77,7 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		'/settings/tokens',
 		'/settings/admin',
 		'/settings/admin/sign-in',
-		...LIBRARY_SETTINGS.map((p) => `/settings/w/${ws}/${p}`)
+		...NOTEBOOK_SETTINGS.map((p) => `/settings/w/${ws}/${p}`)
 	];
 	const found: Record<string, string[]> = {};
 	for (const screen of screens) {
@@ -88,31 +88,31 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		if (quiet.length) found[screen] = quiet;
 	}
 
-	// The library as a list, then with its New writing project dialog open.
+	// The notebook as a list, then with its New writing subnotebook dialog open.
 	await page.goto('/');
 	await page.getByRole('button', { name: 'List', exact: true }).click();
 	await expect(page.getByRole('table').first()).toBeVisible();
 	let quiet = await silent(page);
-	if (quiet.length) found['the library as a list'] = quiet;
+	if (quiet.length) found['the notebook as a list'] = quiet;
 	await page
 		.locator('#main')
-		.getByRole('button', { name: 'New writing project', exact: true })
+		.getByRole('button', { name: 'New writing subnotebook', exact: true })
 		.click();
 	await expect(
-		page.getByRole('dialog', { name: 'New writing project', exact: true })
+		page.getByRole('dialog', { name: 'New writing subnotebook', exact: true })
 	).toBeVisible();
 	quiet = await silent(page);
-	if (quiet.length) found['a new project'] = quiet;
+	if (quiet.length) found['a new subnotebook'] = quiet;
 
-	// A page's comments, with a thread on the whole page begun, and Insert
+	// A note's comments, with a thread on the whole page begun, and Insert
 	// an image with its Files.
 	await page.goto(bible);
 	await page.getByRole('button', { name: /^Comments on this page/ }).click();
-	await page.getByRole('button', { name: 'Comment on the page' }).first().click();
-	await expect(page.getByLabel('Your comment on the page')).toBeVisible();
+	await page.getByRole('button', { name: 'Comment on the note' }).first().click();
+	await expect(page.getByLabel('Your comment on the note')).toBeVisible();
 	quiet = await silent(page);
-	if (quiet.length) found['page comments'] = quiet;
-	await page.getByLabel('Page', { exact: true }).click();
+	if (quiet.length) found['note comments'] = quiet;
+	await page.getByLabel('Note', { exact: true }).click();
 	await page.keyboard.type('/ima');
 	await page.keyboard.press('Enter');
 	const picker = page.getByRole('dialog', { name: 'Insert an image' });
@@ -122,13 +122,13 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 	if (quiet.length) found['insert an image'] = quiet;
 	await page.keyboard.press('Escape');
 	// An image put in and selected, with its handles, and its sizes with the Size field.
-	await page.getByLabel('Page', { exact: true }).click();
+	await page.getByLabel('Note', { exact: true }).click();
 	await page.keyboard.type('/ima');
 	await page.keyboard.press('Enter');
 	await picker
 		.getByLabel('Upload an image')
 		.setInputFiles({ name: 'porch.png', mimeType: 'image/png', buffer: pngBuffer(60, 40) });
-	const image = page.getByLabel('Page', { exact: true }).getByRole('img', { name: 'porch' });
+	const image = page.getByLabel('Note', { exact: true }).getByRole('img', { name: 'porch' });
 	await image.click();
 	const formatting = page.getByRole('toolbar', { name: 'Formatting' });
 	await formatting.getByRole('button', { name: 'Image size' }).click();
@@ -143,33 +143,33 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 
 	// A locked page, with its comments and its tree's lock.
 	await page.goto(bible);
-	await page.getByRole('button', { name: 'Lock this page' }).click();
+	await page.getByRole('button', { name: 'Lock this note' }).click();
 	await expect(page.getByText(/^Locked by /)).toBeVisible();
 	quiet = await silent(page);
-	if (quiet.length) found['a locked page'] = quiet;
-	await page.getByRole('button', { name: 'Lock this page' }).click();
+	if (quiet.length) found['a locked note'] = quiet;
+	await page.getByRole('button', { name: 'Lock this note' }).click();
 	await expect(page.getByText(/^Locked by /)).toHaveCount(0);
 
 	// A file checked out, open, then its Check in dialog.
 	const file = await page.evaluate(
-		async ({ ws, project }) => {
+		async ({ ws, subnotebook }) => {
 			const form = new FormData();
-			form.append('project_id', project);
+			form.append('subnotebook_id', subnotebook);
 			form.append('file', new Blob(['PK']), 'Porch plan.docx');
-			const res = await fetch(`/api/v1/libraries/${ws}/file-uploads`, {
+			const res = await fetch(`/api/v1/notebooks/${ws}/file-uploads`, {
 				method: 'POST',
 				body: form
 			});
 			return (await res.json()).file.id as string;
 		},
-		{ ws, project }
+		{ ws, subnotebook }
 	);
-	expect((await apiCall(page, 'POST', `/libraries/${ws}/files/${file}/check-out`)).status).toBe(
+	expect((await apiCall(page, 'POST', `/notebooks/${ws}/files/${file}/check-out`)).status).toBe(
 		200
 	);
-	await page.goto(`/projects/${project}?tab=files`);
+	await page.goto(`/subnotebooks/${subnotebook}?tab=files`);
 	await expect(page.getByTitle(/^You have this checked out since /)).toBeVisible();
-	await page.goto(`/projects/${project}?tab=files&file=${file}`);
+	await page.goto(`/subnotebooks/${subnotebook}?tab=files&file=${file}`);
 	await expect(page.getByText('You have this checked out')).toBeVisible();
 	quiet = await silent(page);
 	if (quiet.length) found['a file checked out'] = quiet;
@@ -225,7 +225,7 @@ test('a name shows on hover, and a title of its own stays', async ({ page }) => 
 	await expect(palette).toHaveAttribute('title', /^Collapse sidebar/);
 
 	await page.goto('/settings');
-	const picker = page.getByLabel('Library', { exact: true });
+	const picker = page.getByLabel('Notebook', { exact: true });
 	await picker.hover();
-	await expect(picker).toHaveAttribute('title', 'The library whose settings show under it');
+	await expect(picker).toHaveAttribute('title', 'The notebook whose settings show under it');
 });

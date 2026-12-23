@@ -12,14 +12,14 @@
 
 	interface Props {
 		tokens: Token[];
-		/** A library's name by its ID. */
-		libraryName: (id: string) => string;
+		/** A notebook's name by its ID. */
+		notebookName: (id: string) => string;
 		onrevoke: (token: Token) => void;
-		/** Changes which libraries a token reaches. */
+		/** Changes which notebooks a token reaches. */
 		onreach?: (token: Token) => void;
 	}
 
-	let { tokens, libraryName, onrevoke, onreach }: Props = $props();
+	let { tokens, notebookName, onrevoke, onreach }: Props = $props();
 	let confirming = $state<string | null>(null);
 
 	function revoke(t: Token) {
@@ -40,7 +40,7 @@
 {#if tokens.length}
 	<ul class="rows" aria-label="API tokens">
 		{#each tokens as t (t.id)}
-			{@const reach = reachOf(t.libraryIds, libraryName)}
+			{@const reach = reachOf(t.notebookIds, notebookName)}
 			<li>
 				<KeyRound size={16} />
 				<span class="grow">
