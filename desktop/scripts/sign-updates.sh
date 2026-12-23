@@ -1,13 +1,13 @@
 #!/bin/bash
-# Signs a release's AppImage and Windows installer for the app's own updates, and writes
-# latest.json, which installed apps read to find them. For the Release workflow, in a job
-# that builds nothing, so that no build script ever runs beside the key.
+# Signs an AppImage and a Windows installer for the app's own updates, and writes
+# latest.json, which installed apps read to find them. No workflow runs it: a person does,
+# with the key at hand, when there is a release to make.
 #
 #   desktop/scripts/sign-updates.sh <folder with the installers> <version, such as 1.2.0>
 #
 # The key is TAURI_SIGNING_PRIVATE_KEY and its password TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
-# docs/hosting.md, Releasing, says how they are made. PRESTON_DOWNLOADS is where the files
-# will be, for a test; a release leaves it out.
+# docs/hosting.md, The app's own updates, says how they are made. PRESTON_DOWNLOADS is
+# where the files will be, for a test; a release leaves it out.
 set -euo pipefail
 folder=$(cd "${1:?the folder with the installers}" && pwd)
 version=${2:?the version}

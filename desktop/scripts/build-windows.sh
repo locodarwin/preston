@@ -1,8 +1,9 @@
 #!/bin/bash
-# Builds the Windows app on Linux, for CI (https://v2.tauri.app/distribute/windows-installer/):
-# the installer, with NSIS, and the portable zip. cargo-xwin fetches Microsoft's own C
-# runtime and Windows SDK, under Microsoft's license for them, to link the app with. The
-# Preston it runs on the computer is already in src-tauri/binaries (build-sidecar.sh).
+# Builds the Windows app on Linux (https://v2.tauri.app/distribute/windows-installer/):
+# the installer, with NSIS, and the portable zip. `make desktop-windows` runs it in
+# desktop/scripts/Containerfile. cargo-xwin fetches Microsoft's own C runtime and Windows
+# SDK, under Microsoft's license for them, to link the app with. The Preston it runs on
+# the computer is already in src-tauri/binaries (build-sidecar.sh).
 # Nothing here can start the app: that takes Windows.
 #   APP_VERSION=1.2.3 desktop/scripts/build-windows.sh <folder for the installer and zip>
 set -euo pipefail

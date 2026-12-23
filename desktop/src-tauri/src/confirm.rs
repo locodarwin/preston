@@ -7,15 +7,15 @@ use tauri::AppHandle;
 /// Whether the person says yes to deleting a place's work, in the system's own dialog.
 /// No, or no dialog to ask in, is no.
 pub async fn delete_work(app: &AppHandle, title: &str) -> bool {
-    let question = format!("Delete the work in “{title}” for good?");
-    let detail = "Its libraries, projects, pages and files on this computer are deleted, and this can't be undone.";
-    ask(app, question, detail.to_string(), "Delete its work", "Choose OK to delete it.").await
+    let question = format!("Delete the notes in “{title}” for good?");
+    let detail = "Its notebooks, notes and files on this computer are deleted, and this can't be undone.";
+    ask(app, question, detail.to_string(), "Delete its notes", "Choose OK to delete it.").await
 }
 
 /// Whether the person says yes to updating now, which closes the app and opens it again.
 pub async fn update_now(app: &AppHandle, version: &str) -> bool {
     let question = format!("Update to Preston {version} now?");
-    let detail = "Preston closes, installs the update and opens again. Your work is saved.";
+    let detail = "Preston closes, installs the update and opens again. Your notes are saved.";
     ask(app, question, detail.to_string(), "Update now", "Choose OK to update now.").await
 }
 

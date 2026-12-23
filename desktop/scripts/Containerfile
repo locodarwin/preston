@@ -1,21 +1,42 @@
-# What the Linux app is built on, and tried on with no screen: Ubuntu 22.04, for its
-# older glibc, the oldest with WebKitGTK 4.1 (https://v2.tauri.app/distribute/appimage/).
-# `make desktop` runs it, and the CI runner's image holds a copy (deploy/runner).
-FROM docker.io/library/ubuntu:22.04
+# What the desktop app is built in: `make desktop` and `make desktop-windows` run these.
 ARG NODE_VERSION=24.24.0
 ARG NODE_SHA256=e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
 ARG RUSTUP_VERSION=1.29.4
 ARG RUSTUP_SHA256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
-RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-    curl ca-certificates build-essential pkg-config file xz-utils libwebkit2gtk-4.1-dev libssl-dev libgtk-3-dev \
-    libayatana-appindicator3-dev librsvg2-dev libxdo-dev xdg-utils xvfb dbus-x11 imagemagick x11-apps \
- && rm -rf /var/lib/apt/lists/* \
+ARG XWIN_VERSION=0.25.0
+ARG XWIN_SHA256=0f09f9df77889309550cf868f38172b3adc103f6509078c1130c145fc3016a85
+
+# Node, the Rust installer and cargo-xwin, checked, for both.
+FROM docker.io/library/ubuntu:24.04 AS tools
+ARG NODE_VERSION NODE_SHA256 RUSTUP_VERSION RUSTUP_SHA256 XWIN_VERSION XWIN_SHA256
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates xz-utils \
+ && mkdir -p /tools/bin \
  && curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
  && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
- && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --no-same-owner \
- && curl -fsSL -o /usr/local/bin/rustup-init "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init" \
- && echo "${RUSTUP_SHA256}  /usr/local/bin/rustup-init" | sha256sum -c - \
- && chmod 0755 /usr/local/bin/rustup-init \
- && rm -f /tmp/node.tar.xz \
- && mkdir /app /cargo /target /smoke
-ENV CARGO_HOME=/cargo RUSTUP_HOME=/cargo/rustup PATH=/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ && tar -xJf /tmp/node.tar.xz -C /tools --strip-components=1 --no-same-owner \
+ && curl -fsSL -o /tools/bin/rustup-init "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init" \
+ && echo "${RUSTUP_SHA256}  /tools/bin/rustup-init" | sha256sum -c - \
+ && curl -fsSL -o /tmp/xwin.tar.gz "https://github.com/rust-cross/cargo-xwin/releases/download/v${XWIN_VERSION}/cargo-xwin-v${XWIN_VERSION}.x86_64-unknown-linux-musl.tar.gz" \
+ && echo "${XWIN_SHA256}  /tmp/xwin.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/xwin.tar.gz -C /tools/bin --no-same-owner cargo-xwin \
+ && chmod 0755 /tools/bin/rustup-init /tools/bin/cargo-xwin
+
+# The Linux app, which is also tried here with no screen: Ubuntu 22.04, for its older
+# glibc, the oldest with WebKitGTK 4.1 (https://v2.tauri.app/distribute/appimage/).
+FROM docker.io/library/ubuntu:22.04 AS linux
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+    curl ca-certificates build-essential pkg-config file xz-utils libwebkit2gtk-4.1-dev libssl-dev libgtk-3-dev \
+    libayatana-appindicator3-dev librsvg2-dev libxdo-dev xdg-utils xvfb dbus-x11 imagemagick librsvg2-bin x11-apps \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=tools /tools/ /usr/local/
+ENV CARGO_HOME=/cargo RUSTUP_HOME=/cargo/rustup CARGO_TARGET_DIR=/target PATH=/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+WORKDIR /app
+
+# The Windows app, built on Linux: clang and lld link it, and NSIS makes the installer.
+FROM docker.io/library/ubuntu:24.04 AS windows
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+    ca-certificates curl build-essential clang lld llvm nsis file zip \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=tools /tools/ /usr/local/
+ENV CARGO_HOME=/cargo RUSTUP_HOME=/cargo/rustup CARGO_TARGET_DIR=/target XWIN_CACHE_DIR=/cargo/xwin PATH=/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+WORKDIR /app

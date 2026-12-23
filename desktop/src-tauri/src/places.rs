@@ -372,7 +372,7 @@ mod tests {
                 {"id":"local-../../.."},
                 {"id":"local-a/b"},
                 {"id":"local-"},
-                {"id":"local-ab12","name":"Side\nproject","port":0},
+                {"id":"local-ab12","name":"Side\nnotes","port":0},
                 {"id":"javascript:alert(1)"},
                 {"id":"http://preston.example.com"},
                 {"id":"https://user:pass@preston.example.com"},
@@ -384,7 +384,7 @@ mod tests {
         .unwrap();
         let places = load(&home);
         assert_eq!(places.list.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["local-ab12", "https://preston.example.com", LOCAL]);
-        assert_eq!(places.list[0].name.as_deref(), Some("Sideproject"));
+        assert_eq!(places.list[0].name.as_deref(), Some("Sidenotes"));
         assert_eq!(places.list[0].port, None, "no place is at port 0");
         assert_eq!(places.last, None, "only a place on the list is the last");
         std::fs::remove_dir_all(home).unwrap();
@@ -404,7 +404,7 @@ mod tests {
     fn places_are_named_by_the_person_or_their_address() {
         assert_eq!(Place::server("https://preston.example.com").title(), "preston.example.com");
         assert_eq!(Place { id: LOCAL.into(), name: None, port: None, opened: None }.title(), "On this computer");
-        assert_eq!(Place { id: "local-ab".into(), name: Some("  Side project ".into()), port: None, opened: None }.title(), "Side project");
+        assert_eq!(Place { id: "local-ab".into(), name: Some("  Side notes ".into()), port: None, opened: None }.title(), "Side notes");
         assert_eq!(tidy_name("  Work\n "), Some("Work".into()));
         assert_eq!(tidy_name("   "), None);
         assert_eq!(tidy_name(&"x".repeat(100)).unwrap().len(), 60);
@@ -420,6 +420,18 @@ mod tests {
         places.list.push(Place { id: LOCAL.into(), name: None, port: None, opened: None });
         let next = new_local_id(&places);
         assert!(next.starts_with("local-") && next.len() > 6 && !next.contains(['/', '.']), "{next}");
+    }
+
+    #[test]
+    fn everything_the_app_goes_by_on_a_computer_is_its_own() {
+        // The system tells apps apart by these: their folders, their one running copy, their
+        // notifications and where their updates come from. One of another app's would mix them.
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"], "com.locodarwin.preston");
+        assert_eq!(conf["productName"], "Preston");
+        assert_eq!(conf["bundle"]["externalBin"], serde_json::json!(["binaries/preston"]));
+        assert_eq!(conf["plugins"]["updater"]["endpoints"], serde_json::json!(["https://github.com/locodarwin/preston/releases/latest/download/latest.json"]));
+        assert_eq!(data_home().file_name().unwrap(), if cfg!(windows) { "Preston Data" } else { "preston" });
     }
 
     #[test]
@@ -447,7 +459,7 @@ mod tests {
     fn only_a_places_own_pages_stay_in_the_window() {
         let origin = "https://preston.example.com";
         let same = |u: &str| same_origin(&url::Url::parse(u).unwrap(), origin);
-        assert!(same("https://preston.example.com/projects?x=1"));
+        assert!(same("https://preston.example.com/unfiled?x=1"));
         assert!(!same("https://preston.example.com.evil.example/"));
         assert!(!same("http://preston.example.com/"));
         assert!(!same("https://example.org/"));

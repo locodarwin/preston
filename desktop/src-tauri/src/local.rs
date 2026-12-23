@@ -130,7 +130,7 @@ mod tests {
         for name in ["PRESTON_SMTP_URL", "Preston_Base_URL", "preston_smtp_url", "PRESTON_"] {
             assert!(is_prestons(std::ffi::OsStr::new(name)), "{name}");
         }
-        for name in ["PATH", "PRESTONX", "DAPH", "HOME", "MILA_OAUTH", "XPRESTON_X", "ÉPRESTON_X", "DAPHNÉ_X"] {
+        for name in ["PATH", "PRESTONX", "HOME", "OTHER_SMTP_URL", "XPRESTON_X", "ÉPRESTON_X", "PRESTÓN_X"] {
             assert!(!is_prestons(std::ffi::OsStr::new(name)), "{name}");
         }
     }

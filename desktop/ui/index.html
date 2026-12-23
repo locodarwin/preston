@@ -12,7 +12,7 @@
 			<img src="icon.png" alt="" width="36" height="36">
 			<div>
 				<h1>Choose a place</h1>
-				<p class="muted">Each place keeps its own libraries. Open one, or add another.</p>
+				<p class="muted">Each place keeps its own notebooks. Open one, or add another.</p>
 			</div>
 		</header>
 		<ul id="list" class="list" aria-label="Places"></ul>
@@ -30,13 +30,13 @@
 		<header class="brand">
 			<img src="icon.png" alt="" width="36" height="36">
 			<div>
-				<h1>Where should your writing be kept?</h1>
+				<h1>Where should your notes be kept?</h1>
 				<p class="muted">You can have both, and add more places any time.</p>
 			</div>
 		</header>
 		<div class="choices">
-			<button type="button" class="choice" id="first-server"><b>Connect to a server</b><span>Your libraries as they are, shared with others and in step on all your devices. You sign in through your browser.</span></button>
-			<button type="button" class="choice" id="first-local"><b>Keep it on this computer</b><span>Just you, with no server and no account. Your writing stays on this computer.</span></button>
+			<button type="button" class="choice" id="first-server"><b>Connect to a server</b><span>Your notebooks as they are, shared with others and in step on all your devices. You sign in through your browser.</span></button>
+			<button type="button" class="choice" id="first-local"><b>Keep it on this computer</b><span>Just you, with no server and no account. Your notes stay on this computer.</span></button>
 		</div>
 	</section>
 	<section id="server" hidden>
@@ -53,13 +53,13 @@
 		<form id="local-form">
 			<label for="local-name">Its name</label>
 			<input id="local-name" maxlength="60" spellcheck="false" placeholder="On this computer">
-			<p class="muted">Just you, with no server and no account. Its work is kept in a folder of its own on this computer.</p>
+			<p class="muted">Just you, with no server and no account. Its notes are kept in a folder of its own on this computer.</p>
 			<div class="row"><button type="submit" class="primary">Make it</button><button type="button" class="back">Back</button></div>
 		</form>
 	</section>
 	<section id="waiting" hidden>
 		<h1>Waiting for your browser</h1>
-		<p class="muted">Sign in there. When it says you can close its tab, this window opens your libraries.</p>
+		<p class="muted">Sign in there. When it says you can close its tab, this window opens your notebooks.</p>
 		<div class="row"><button type="button" id="cancel">Cancel</button></div>
 	</section>
 	<section id="starting" hidden>
@@ -76,7 +76,7 @@
 		<h2 id="remove-title"></h2>
 		<p id="remove-says" class="muted"></p>
 		<div id="remove-local" hidden>
-			<label class="check"><input type="checkbox" id="remove-delete"> Also delete its work</label>
+			<label class="check"><input type="checkbox" id="remove-delete"> Also delete its notes</label>
 			<div id="remove-confirm" hidden>
 				<label for="remove-typed" id="remove-typed-label"></label>
 				<input id="remove-typed" autocomplete="off" spellcheck="false">

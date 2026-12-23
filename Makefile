@@ -4,14 +4,15 @@
 #   make dev        Go server with live reload plus the Vite dev server
 #   make test       Go tests, unit tests, browser tests
 #   make test-pg    Go tests against a throwaway Postgres in podman/docker
-#   make lint       gofmt, go vet, prettier, eslint, svelte-check, the workflows' runner
+#   make lint       gofmt, go vet, prettier, eslint, svelte-check, the scripts and workflows
 #   make generate   regenerate query code, the API server and the API types
 #   make budgets    the performance budgets
 #   make visual     the screenshots against their baselines, in the pinned
 #                   Playwright image (visual-update remakes them)
 #   make desktop    the Linux desktop app, built and tried in a container
-#   make release-bins, release-packages  what a release offers for servers on
-#                   Linux and Windows
+#   make desktop-windows  the Windows desktop app, built in a container
+#   make release-bins, release-packages  the server program for Linux and Windows,
+#                   packed to install
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -30,7 +31,7 @@ SQLC       := github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 
 .PHONY: build web server dev test test-go test-local test-pg test-web test-e2e lint generate clean \
 	budgets budgets-size budgets-go budgets-memory budgets-browser lighthouse visual visual-update \
-	desktop release-bins release-packages
+	lint-scripts desktop desktop-windows release-bins release-packages
 
 build: web server
 
@@ -46,10 +47,10 @@ web/node_modules: web/package-lock.json
 server:
 	cd server && CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o ../bin/preston ./cmd/preston
 
-# The server program for each system a release offers, in bin/release: a tar.gz for
-# Linux and a zip for Windows, each holding the program, and for Linux the systemd unit
-# and its drop-in for Preston's own HTTPS; and the install script for Linux beside them.
-# Version tags only: the names carry it.
+# The server program for each system, in bin/release: a tar.gz for Linux and a zip for
+# Windows, each holding the program, and for Linux the systemd unit and its drop-in for
+# Preston's own HTTPS; the install script for Linux beside them; and their checksums.
+# The names carry the version, so give one: make release-bins VERSION=v0.1.0
 # The version and commit (a tag's name, which may hold any character) reach the shell
 # through the environment, never as text in the recipe, and must look like versions.
 RELEASE_SYSTEMS := linux/amd64 linux/arm64 windows/amd64
@@ -75,6 +76,7 @@ release-bins: web
 		rm -rf $$dir; \
 	done
 	cp deploy/install.sh bin/release/install.sh
+	cd bin/release && sha256sum * >SHA256SUMS
 	command ls -l bin/release
 
 # The .deb and .rpm of each Linux program in bin/release (make release-bins first),
@@ -86,6 +88,7 @@ release-packages:
 		sh deploy/package/build.sh bin/release/$$n/preston $$arch $$v bin/release; \
 		rm -rf bin/release/$$n; \
 	done
+	cd bin/release && rm -f SHA256SUMS && sha256sum * >SHA256SUMS
 	command ls -l bin/release
 
 dev: web/node_modules
@@ -169,7 +172,7 @@ lighthouse: web/node_modules
 	cd web && node scripts/lighthouse.mjs
 
 # Screenshots differ between machines, so they are taken only in the
-# Playwright image whose version @playwright/test pins (CI uses it too).
+# Playwright image whose version @playwright/test pins.
 VISUAL = $(CONTAINER) run --rm --ipc=host --security-opt label=disable \
 	-v $(CURDIR):/w -w /w/web $(PW_IMAGE) npx playwright test -c playwright.visual.config.ts
 
@@ -186,23 +189,46 @@ lint: web/node_modules
 	@test -z "$$(gofmt -l server)" || (gofmt -l server; echo "gofmt: files above need formatting"; exit 1)
 	cd server && go vet ./...
 	cd web && npm run lint && npm run check
+	$(MAKE) lint-scripts
+
+# The shell scripts and the workflows. shellcheck looks at them too where it is installed.
+lint-scripts:
+	set -e; for f in $$(git ls-files '*.sh'); do \
+		case $$(head -n 1 $$f) in *bash*) bash -n $$f ;; *) sh -n $$f ;; esac; done
+	! command -v shellcheck >/dev/null || shellcheck -S warning $$(git ls-files '*.sh')
 	scripts/check-workflows.sh
+	scripts/check-workflows.test.sh
 
 generate: web/node_modules
 	cd server/internal/store && go generate
 	cd server/internal/httpapi/api && go generate
 	cd web && npm run generate
 
-# The desktop app, built and tried with no screen in a container of Ubuntu 22.04, so
-# nothing need be installed here. The Windows app is built by the Release workflow
-# (Actions, Release, Run workflow), which can't start it.
+# The desktop app for Linux, built and tried with no screen in a container of Ubuntu
+# 22.04, so nothing need be installed here. It goes to bin/desktop, as APP_VERSION=1.2.3
+# or with no version.
+DESKTOP_DIR := $(CURDIR)/tmp/desktop
+APP_VERSION ?=
 desktop: build
-	mkdir -p tmp/desktop/cargo tmp/desktop/target tmp/desktop/smoke
-	cd server && CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o ../desktop/src-tauri/binaries/preston-x86_64-unknown-linux-gnu ./cmd/preston
-	$(CONTAINER) build -q -t preston-desktop-build -f desktop/scripts/Containerfile desktop/scripts
+	mkdir -p $(DESKTOP_DIR)/cargo $(DESKTOP_DIR)/linux $(DESKTOP_DIR)/smoke bin/desktop
+	SKIP_WEB=1 TARGET=x86_64-unknown-linux-gnu PRESTON_VERSION='$(VERSION)' PRESTON_COMMIT='$(COMMIT)' sh desktop/scripts/build-sidecar.sh
+	$(CONTAINER) build -q -t preston-desktop-linux --target linux -f desktop/scripts/Containerfile desktop/scripts
 	$(CONTAINER) run --rm --network=host --security-opt label=disable \
-		-v "$$PWD/desktop:/app" -v "$$PWD/tmp/desktop/cargo:/cargo" -v "$$PWD/tmp/desktop/target:/target" -v "$$PWD/tmp/desktop/smoke:/smoke" \
-		-e CARGO_TARGET_DIR=/target -w /app preston-desktop-build bash scripts/in-container.sh
+		-v "$(CURDIR)/desktop:/app" -v "$(DESKTOP_DIR)/cargo:/cargo" -v "$(DESKTOP_DIR)/linux:/target" \
+		-v "$(DESKTOP_DIR)/smoke:/smoke" -v "$(CURDIR)/bin/desktop:/out" \
+		-e APP_VERSION='$(APP_VERSION)' preston-desktop-linux bash scripts/in-container.sh
+
+# The desktop app for Windows, built on Linux: the installer and the portable zip, in
+# bin/desktop. Nothing here can start it. The build downloads Microsoft's C runtime and
+# Windows SDK, under Microsoft's license for them.
+desktop-windows: build
+	mkdir -p $(DESKTOP_DIR)/cargo $(DESKTOP_DIR)/windows bin/desktop
+	SKIP_WEB=1 TARGET=x86_64-pc-windows-msvc PRESTON_VERSION='$(VERSION)' PRESTON_COMMIT='$(COMMIT)' sh desktop/scripts/build-sidecar.sh
+	$(CONTAINER) build -q -t preston-desktop-windows --target windows -f desktop/scripts/Containerfile desktop/scripts
+	$(CONTAINER) run --rm --security-opt label=disable \
+		-v "$(CURDIR)/desktop:/app" -v "$(DESKTOP_DIR)/cargo:/cargo" -v "$(DESKTOP_DIR)/windows:/target" \
+		-v "$(CURDIR)/bin/desktop:/out" \
+		-e APP_VERSION='$(APP_VERSION)' preston-desktop-windows bash scripts/build-windows.sh /out
 
 clean:
 	rm -rf bin web/build web/.svelte-kit

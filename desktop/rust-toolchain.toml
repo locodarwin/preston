@@ -1,5 +1,5 @@
-# The Rust that builds the desktop app and its release installers, here and
-# in the Desktop workflow: one version, which Renovate moves.
+# The Rust that builds the desktop app, here and in the Packages workflow: one version,
+# which Renovate moves.
 [toolchain]
 channel = "1.100.1"
 profile = "minimal"

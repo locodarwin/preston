@@ -7,9 +7,9 @@ out=${2:-/tmp/preston-smoke}
 mkdir -p "$out"
 export PRESTON_DESKTOP_SMOKE=1 PRESTON_DESKTOP_HOME="$out/home" HOME="$out/user"
 mkdir -p "$HOME" "$PRESTON_DESKTOP_HOME"
-Xvfb :77 -screen 0 1280x800x24 >/dev/null 2>&1 &
+Xvfb :94 -screen 0 1280x800x24 >/dev/null 2>&1 &
 xvfb=$!
-export DISPLAY=:77
+export DISPLAY=:94
 sleep 1
 dbus-launch --exit-with-session "$app" > "$out/output.txt" 2>&1 &
 pid=$!

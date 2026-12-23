@@ -18,7 +18,7 @@
     "category": "Productivity",
     "license": "MIT",
     "copyright": "Copyright (c) 2026 locodarwin",
-    "shortDescription": "Write books, on this computer or your own server",
+    "shortDescription": "Take notes, on this computer or your own server",
     "windows": { "nsis": { "installMode": "currentUser" } }
   },
   "plugins": {

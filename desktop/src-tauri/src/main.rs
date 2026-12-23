@@ -97,7 +97,7 @@ struct App {
     updates: updates::Updates,
 }
 
-/// A place whose window storage (its copy of the libraries, files kept offline, held
+/// A place whose window storage (its copy of the notebooks, files kept offline, held
 /// edits) is to be cleared by its own page, as a sign-out there does, before it is signed
 /// out or removed here.
 #[derive(Clone, Debug)]
@@ -586,7 +586,7 @@ struct StatusView {
     status: &'static str,
     /// Who the window is signed in as there.
     who: Option<String>,
-    libraries: Option<u64>,
+    notebooks: Option<u64>,
     /// Whether the server is newer than this app.
     newer: bool,
 }
@@ -602,7 +602,7 @@ fn cookies_for(app: &AppHandle, origin: &str) -> Option<String> {
 
 fn server_status(app: &AppHandle, origin: &str) -> StatusView {
     let Ok(instance) = instance_of(origin) else {
-        return StatusView { status: "offline", who: None, libraries: None, newer: false };
+        return StatusView { status: "offline", who: None, notebooks: None, newer: false };
     };
     let newer = instance["version"].as_str().is_some_and(|v| places::is_newer(v, version()));
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).build();
@@ -612,13 +612,13 @@ fn server_status(app: &AppHandle, origin: &str) -> StatusView {
     let signed_in = cookies_for(app, origin).and_then(|cookie| {
         let state = ask("/auth/state", &cookie)?;
         let name = state["user"]["name"].as_str()?.to_string();
-        let spaces = ask("/libraries", &cookie);
-        let count = spaces.as_ref().and_then(|w| w.as_array().or_else(|| w["items"].as_array())).map(|a| a.len() as u64);
+        let listed = ask("/notebooks", &cookie);
+        let count = listed.as_ref().and_then(|w| w.as_array().or_else(|| w["items"].as_array())).map(|a| a.len() as u64);
         Some((name, count))
     });
     match signed_in {
-        Some((who, libraries)) => StatusView { status: "ready", who: Some(who), libraries, newer },
-        None => StatusView { status: "signin", who: None, libraries: None, newer },
+        Some((who, notebooks)) => StatusView { status: "ready", who: Some(who), notebooks, newer },
+        None => StatusView { status: "signin", who: None, notebooks: None, newer },
     }
 }
 
@@ -631,7 +631,7 @@ async fn place_status(handle: AppHandle, id: String) -> Result<StatusView, Strin
     let view = tauri::async_runtime::spawn_blocking(move || {
         if places::is_local(&asked) {
             let running = inner.state::<App>().local.lock().unwrap().contains_key(&asked);
-            StatusView { status: if running { "ready" } else { "stopped" }, who: None, libraries: None, newer: false }
+            StatusView { status: if running { "ready" } else { "stopped" }, who: None, notebooks: None, newer: false }
         } else {
             server_status(&inner, &asked)
         }
@@ -778,7 +778,7 @@ async fn forget_place(handle: AppHandle, id: String, delete: bool, typed: Option
     on_places_screen(&handle.state::<App>().current)?;
     let title = handle.state::<App>().places.lock().unwrap().list.iter().find(|p| p.id == id).map(Place::title).ok_or("The app doesn't know that place.")?;
     if delete && (!places::is_local(&id) || typed.as_deref().map(str::trim) != Some(title.as_str())) {
-        return Err(format!("Type {title} to delete its work."));
+        return Err(format!("Type {title} to delete its notes."));
     }
     if delete && !confirm::delete_work(&handle, &title).await {
         return Err("You said no, so nothing was removed or deleted.".into());
@@ -942,14 +942,14 @@ fn finish_forget(app: &AppHandle, forget: Forget, cleared: Cleared) {
         (_, true, false) => Some(format!(
             "Removed {title}, but what this computer keeps of it couldn't be cleared: it couldn't be reached, or is older than this app. To clear it, connect to it again once it can be reached, and sign out."
         )),
-        (_, true, true) => Some(format!("Deleted the work of {title}, but what this window kept of it couldn't be cleared.")),
+        (_, true, true) => Some(format!("Deleted the notes of {title}, but what this window kept of it couldn't be cleared.")),
     };
     if forget.remove {
         // Stopped before its folder goes: it may be writing.
         drop(state.local.lock().unwrap().remove(&forget.id));
         if forget.delete {
             if let Err(e) = places::delete_local(&state.home, &forget.id) {
-                notice = Some(format!("Could not delete the work of {title}: {e}"));
+                notice = Some(format!("Could not delete the notes of {title}: {e}"));
             }
         }
         unlist(app, &forget.id);
@@ -961,7 +961,7 @@ fn finish_forget(app: &AppHandle, forget: Forget, cleared: Cleared) {
     refresh_menu_soon(app);
     if state.smoke.is_some() {
         let gone = !places::local_dir(&state.home, &forget.id).join("data").exists();
-        smoke_say(&state.home, &format!("forget: {cleared:?}, work deleted: {gone}"));
+        smoke_say(&state.home, &format!("forget: {cleared:?}, notes deleted: {gone}"));
         finish_smoke(app, cleared_here && gone);
     }
 }
@@ -1492,7 +1492,7 @@ mod tests {
         assert_eq!(going(&at("tauri://localhost/#server"), None, &pending), Going::Stay);
         assert_eq!(going(&at("tauri://localhost/"), None, &pending), Going::Refused, "only once");
         // The place's own pages stay, and anywhere else goes to the browser.
-        assert_eq!(going(&at("https://preston.example.com/projects"), place, &pending), Going::Stay);
+        assert_eq!(going(&at("https://preston.example.com/unfiled"), place, &pending), Going::Stay);
         assert_eq!(going(&at("https://elsewhere.example/"), place, &pending), Going::Outside);
         assert_eq!(going(&at("about:blank"), place, &pending), Going::Stay);
     }
@@ -1601,8 +1601,8 @@ mod tests {
 
     #[test]
     fn a_notification_shows_a_files_name_on_one_line() {
-        assert_eq!(clipped("Saved a\r\n\tb\u{2028}c\u{0}d.epub".into(), NOTICE_TITLE), "Saved a b c d.epub");
-        assert_eq!(clipped("\u{202E}bupe.a\u{202C}\u{FEFF}".into(), NOTICE_TITLE), "bupe.a");
+        assert_eq!(clipped("Saved a\r\n\tb\u{2028}c\u{0}d.pdf".into(), NOTICE_TITLE), "Saved a b c d.pdf");
+        assert_eq!(clipped("\u{202E}fdp.a\u{202C}\u{FEFF}".into(), NOTICE_TITLE), "fdp.a");
         assert_eq!(clipped("x".repeat(500), NOTICE_TITLE).len(), NOTICE_TITLE);
         // Names in other scripts stay as they are.
         assert_eq!(clipped("Fällig 今日.docx".into(), NOTICE_TITLE), "Fällig 今日.docx");

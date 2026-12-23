@@ -123,7 +123,7 @@ async function check(p) {
 	r.meta.querySelectorAll('.extra').forEach((n) => n.remove());
 	const extra = [];
 	if (s.who) extra.push(s.who);
-	if (s.libraries != null) extra.push(`${s.libraries} ${s.libraries === 1 ? 'library' : 'libraries'}`);
+	if (s.notebooks != null) extra.push(`${s.notebooks} ${s.notebooks === 1 ? 'notebook' : 'notebooks'}`);
 	if (s.status === 'offline') extra.push('works from its saved copy');
 	if (s.newer) extra.push('the server is newer than this app');
 	r.status.after(...extra.map((t) => el('span', { class: 'extra' }, t)));
@@ -160,8 +160,8 @@ function toggleMenu(button, p) {
 		{ role: 'menu', 'aria-label': `More for ${p.title}` },
 		item('Rename…', () => rename(p)),
 		p.local ? item('Show its folder', () => invoke('show_folder', { id: p.id }).catch((e) => fail(String(e))), p.address) : null,
-		!p.local ? item('Sign out', () => signOut(p), "Clears this computer's copy; your work stays on the server") : null,
-		item('Remove from this app…', () => askRemove(p), p.local ? 'You choose whether its work stays' : "Signs out and clears this computer's copy", 'danger')
+		!p.local ? item('Sign out', () => signOut(p), "Clears this computer's copy; your notes stay on the server") : null,
+		item('Remove from this app…', () => askRemove(p), p.local ? 'You choose whether its notes stay' : "Signs out and clears this computer's copy", 'danger')
 	);
 	button.after(menu);
 	button.setAttribute('aria-expanded', 'true');
@@ -235,13 +235,13 @@ function askRemove(p) {
 	removing = p;
 	$('remove-title').textContent = `Remove ${p.title} from this app?`;
 	$('remove-says').textContent = p.local
-		? 'It stops, and leaves the list. Its work stays in its folder unless you choose to delete it.'
-		: "It leaves the list, and the app signs you out there and clears this computer's copy of your libraries. Your work stays on the server, and you can connect to it again any time.";
+		? 'It stops, and leaves the list. Its notes stay in its folder unless you choose to delete them.'
+		: "It leaves the list, and the app signs you out there and clears this computer's copy of your notebooks. Your notes stay on the server, and you can connect to it again any time.";
 	$('remove-local').hidden = !p.local;
 	$('remove-delete').checked = false;
 	$('remove-confirm').hidden = true;
 	$('remove-typed').value = '';
-	$('remove-typed-label').textContent = `Type ${p.title} to delete its work for good`;
+	$('remove-typed-label').textContent = `Type ${p.title} to delete its notes for good`;
 	$('remove-error').hidden = true;
 	$('remove-go').textContent = 'Remove';
 	$('remove').showModal();
@@ -250,7 +250,7 @@ function askRemove(p) {
 $('remove-delete').addEventListener('change', () => {
 	const deleting = $('remove-delete').checked;
 	$('remove-confirm').hidden = !deleting;
-	$('remove-go').textContent = deleting ? 'Remove and delete its work' : 'Remove';
+	$('remove-go').textContent = deleting ? 'Remove and delete its notes' : 'Remove';
 	if (deleting) $('remove-typed').focus();
 });
 $('remove-cancel').addEventListener('click', () => $('remove').close());
@@ -259,7 +259,7 @@ $('remove-form').addEventListener('submit', async (e) => {
 	const p = removing;
 	const remove = $('remove-delete').checked;
 	if (remove && $('remove-typed').value.trim() !== p.title) {
-		$('remove-error').textContent = `Type ${p.title} exactly, or untick Also delete its work.`;
+		$('remove-error').textContent = `Type ${p.title} exactly, or untick Also delete its notes.`;
 		$('remove-error').hidden = false;
 		$('remove-typed').focus();
 		return;
@@ -276,7 +276,7 @@ $('remove-form').addEventListener('submit', async (e) => {
 	}
 	$('remove').close();
 	if (clearing) {
-		$('clearing-title').textContent = p.local ? 'Deleting its work…' : `Removing ${p.title}…`;
+		$('clearing-title').textContent = p.local ? 'Deleting its notes…' : `Removing ${p.title}…`;
 		return show('clearing');
 	}
 	places = places.filter((x) => x.id !== p.id);
@@ -296,7 +296,7 @@ function toLocal() {
 	fail('');
 	show('local');
 	$('local-name').value = '';
-	$('local-name').placeholder = places.some((p) => p.local) ? 'Second library' : 'On this computer';
+	$('local-name').placeholder = places.some((p) => p.local) ? 'Another place' : 'On this computer';
 	$('local-name').focus();
 }
 
