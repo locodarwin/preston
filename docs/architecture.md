@@ -150,6 +150,10 @@ A note sent whole is not sent again in the same answer. An answer is about 4 MB 
 
 All of that happens under the same lock as sending, so a change is either sent or recovered. A push that was on its way is refused by the server, and what it held goes to Recovered text by the same path as every refused change. A change that is in both is recovered once, by its ID.
 
+### When a device can't write
+
+What the server sent is taken in on the page first, and then written to IndexedDB in one transaction with the change number it goes to. If that write fails, for want of room or because the browser cut it off, the number stays where it was. The page has the rows already, though, or has let go of them, so the next answer alone would not make up for it. What is still to be written is therefore remembered (`#owed` in `sync/engine.svelte.ts`): rows, which are written as they are by then or taken out, and edits that are done with, which are not sent again. All of it goes with the next write, and the number moves only with that.
+
 ### Hard cases
 
 **Filing while others are offline.** Their devices get the note whole on the next pull, however long after, up to the 30 days the log is kept. After that they load the notebook, with the note in it.

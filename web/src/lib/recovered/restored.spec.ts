@@ -801,6 +801,27 @@ describe('when something is in the way', () => {
 		expect(engine.notKept).toBe(false);
 	});
 
+	it('with no room for the new copy, it is kept once though more is written and the app opened again', async () => {
+		theirs('subnotebook', 'attic', { name: 'Attic', sort_key: 'a1', private: true });
+		const backup = backUp();
+		theirs('note', 'hose', { subnotebook_id: 'attic' });
+		await pull();
+		offline = true;
+		await engine.mutate(ws, 'note', 'hose', { title: 'Between us' });
+		offline = false;
+		restore(backup);
+		const put = vi.spyOn(local.meta, 'put').mockRejectedValue(new Error('Full.'));
+		await engine.pull(ws);
+		await engine.flush();
+		expect(await local.outbox.count()).toBe(1);
+		put.mockRestore();
+		engine.stop();
+		await engine.start([ws]);
+		await pull();
+		expect((await kept()).map(textOf)).toEqual(['Between us']);
+		expect(await local.outbox.count()).toBe(0);
+	});
+
 	it('going offline halfway leaves everything for the next time', async () => {
 		restore(await newer());
 		asked = (path) => void (offline = path.endsWith('/held'));

@@ -524,6 +524,191 @@ describe('an answer that is not all of it', () => {
 	});
 });
 
+describe('a device that could not write for a moment', () => {
+	const full = () => Promise.reject(new Error('No room.')) as never;
+	/** What the app has once it is closed and opened again, with no server to ask. */
+	async function reopened() {
+		offline = true;
+		engine.stop();
+		await engine.start([ws]);
+		return lib();
+	}
+	const tap = () =>
+		tell({ entity: 'note', id: 'tap', fields: { title: 'Tap', subnotebook_id: 'house' } });
+
+	it('writes what came then with what comes next, before it says it has it', async () => {
+		tell(...whole('paint', { title: 'Paint' }));
+		vi.spyOn(local.rows, 'bulkPut').mockImplementationOnce(full);
+		await engine.pull(ws);
+		expect(lib().note('paint')?.title).toBe('Paint');
+		expect((await local.meta.get(ws))?.seq).toBe(1);
+		tap();
+		await engine.pull(ws);
+		expect((await local.meta.get(ws))?.seq).toBe(3);
+		expect((await heldOf('paint')).map((l) => l.length)).toEqual([4, 4]);
+		const later = await reopened();
+		expect(later.note('paint')?.title).toBe('Paint');
+		expect(later.note('tap')?.title).toBe('Tap');
+	});
+
+	it('writes it when the next pull is on its way already', async () => {
+		tell(...whole('paint', { title: 'Paint' }));
+		vi.spyOn(local.rows, 'bulkPut').mockImplementationOnce(full);
+		await Promise.all([engine.pull(ws), engine.pull(ws)]);
+		expect((await local.meta.get(ws))?.seq).toBe(2);
+		expect((await reopened()).note('paint')?.title).toBe('Paint');
+	});
+
+	it('tries again by itself', async () => {
+		tell(...whole('paint', { title: 'Paint' }));
+		vi.spyOn(local.rows, 'bulkPut').mockImplementationOnce(full);
+		await engine.pull(ws);
+		await vi.waitFor(async () => expect((await local.meta.get(ws))?.seq).toBe(2), 3000);
+		expect((await heldOf('paint')).map((l) => l.length)).toEqual([4, 4]);
+	});
+
+	it('writes it as it is by then', async () => {
+		tell(...whole('paint', { title: 'Paint' }));
+		vi.spyOn(local.rows, 'bulkPut').mockImplementationOnce(full);
+		await engine.pull(ws);
+		offline = true;
+		await new Promise((r) => setTimeout(r, 1001)); // Past the clock of what came.
+		await setNoteTitle(ws, 'paint', 'White paint');
+		offline = false;
+		tap();
+		await engine.pull(ws);
+		expect((await local.rows.get([ws, 'note', 'paint']))?.values.title).toBe('White paint');
+	});
+
+	it('takes out the rows of a document that were merged away', async () => {
+		tell({ entity: 'note_update', id: 'hose-text', fields: { deleted_at: 'now' } });
+		vi.spyOn(local.rows, 'bulkDelete').mockImplementationOnce(full);
+		await engine.pull(ws);
+		tap();
+		await engine.pull(ws);
+		expect(await local.rows.get([ws, 'note_update', 'hose-text'])).toBeUndefined();
+	});
+
+	it('lets go of a note that went, and of what was kept of it, once', async () => {
+		offline = true;
+		await setNoteTitle(ws, 'hose', 'Green hose');
+		await setFieldValue(ws, 'hose-field', 'Twenty feet');
+		offline = false;
+		leave('hose');
+		const files = new Set<string>();
+		vi.stubGlobal('caches', {
+			has: async () => true,
+			open: async () => ({
+				keys: async () => [
+					{ url: `http://localhost/api/v1/notebooks/${ws}/attachments/hose-file/file` }
+				],
+				delete: async (key: { url: string }) => files.add(key.url)
+			})
+		});
+		vi.spyOn(local.meta, 'put').mockImplementationOnce(full);
+		await engine.pull(ws);
+		expect(lib().note('hose')).toBeUndefined();
+		// What is in Recovered text is not sent as well, nor counted as waiting.
+		await engine.flush();
+		expect(pushed).toEqual([]);
+		expect(engine.pending).toBe(0);
+		tap();
+		await engine.pull(ws);
+		expect(await heldOf('hose')).toEqual([[], []]);
+		expect(await local.outbox.count()).toBe(0);
+		await vi.waitFor(() => expect(files.size).toBe(1));
+		expect((await reopened()).note('hose')).toBeUndefined();
+		expect((await kept()).map(textOf)).toEqual(['Title:\nGreen hose\n\nLength:\nTwenty feet']);
+		expect(told).toEqual([{ ids: ['hose'], from: ['house'], said: true }]);
+	});
+
+	it('does not send what was kept of a note that comes back meanwhile', async () => {
+		offline = true;
+		await setNoteTitle(ws, 'hose', 'Green hose');
+		await setFieldValue(ws, 'hose-field', 'Twenty feet');
+		offline = false;
+		leave('hose');
+		vi.spyOn(local.meta, 'put').mockImplementationOnce(full);
+		await engine.pull(ws);
+		tell(...whole('hose', { title: 'Hose again' }));
+		await engine.pull(ws);
+		await engine.flush();
+		expect(pushed).toEqual([]);
+		expect(await local.outbox.count()).toBe(0);
+		expect((await reopened()).note('hose')?.title).toBe('Hose again');
+		expect(lib().noteFields('hose')[0].value).toBe('');
+		expect(await kept()).toHaveLength(1);
+	});
+
+	it('lets go of a note that an edit was refused for, and says where the words are', async () => {
+		answer = (op) => (op.id === 'hose' ? { code: 'not_allowed', message: 'It is gone.' } : null);
+		await setNoteTitle(ws, 'hose', 'Green hose');
+		await engine.unsent();
+		vi.spyOn(local, 'transaction').mockImplementationOnce(full);
+		await engine.flush();
+		expect(await local.outbox.count()).toBe(1);
+		await engine.flush();
+		expect(await heldOf('hose')).toEqual([[], []]);
+		expect(await local.outbox.count()).toBe(0);
+		expect((await kept()).map(textOf)).toEqual(['Green hose']);
+		await vi.waitFor(() =>
+			expect(toasts.items.map((t) => t.message)).toEqual([
+				expect.stringContaining('kept in Recovered text')
+			])
+		);
+	});
+
+	it('says where the words of a refused edit are when the note is there still', async () => {
+		answer = (op) =>
+			op.id === 'hose'
+				? {
+						code: 'note_locked',
+						message: 'It is locked.',
+						row: { entity: 'note', id: 'hose', fields: { title: 'Hose' }, clocks: { title: 'z' } }
+					}
+				: null;
+		await setNoteTitle(ws, 'hose', 'Green hose');
+		await engine.unsent();
+		vi.spyOn(local, 'transaction').mockImplementationOnce(full);
+		await engine.flush();
+		await engine.flush();
+		expect((await local.rows.get([ws, 'note', 'hose']))?.values.title).toBe('Hose');
+		expect((await kept()).map(textOf)).toEqual(['Green hose']);
+		await vi.waitFor(() =>
+			expect(toasts.items.map((t) => t.message)).toContainEqual(
+				expect.stringMatching(/locked.*kept in Recovered text/)
+			)
+		);
+	});
+
+	it('does not bring back a note that went as the whole copy was read', async () => {
+		offline = true;
+		await setNoteTitle(ws, 'hose', 'Green hose');
+		await setFieldValue(ws, 'hose-field', 'Twenty feet');
+		offline = false;
+		copy = [
+			{
+				entity: 'subnotebook',
+				id: 'house',
+				fields: { name: 'House', sort_key: 'a0' },
+				clocks: { name: '1', sort_key: '1' }
+			}
+		];
+		access = true;
+		vi.spyOn(local.meta, 'put').mockImplementationOnce(full);
+		await engine.pull(ws);
+		expect(lib().note('hose')).toBeUndefined();
+		access = true;
+		await engine.pull(ws);
+		expect(lib().note('hose')).toBeUndefined();
+		expect(await heldOf('hose')).toEqual([[], []]);
+		expect(await local.outbox.count()).toBe(0);
+		await engine.flush();
+		expect(pushed).toEqual([]);
+		expect(await kept()).toHaveLength(1);
+	});
+});
+
 describe('a quick note', () => {
 	it('is made, written and filed with no connection, and goes in that order', async () => {
 		offline = true;
