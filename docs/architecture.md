@@ -227,13 +227,13 @@ A session ends when someone signs out here, in another tab or from another devic
 
 1. The page leaves the screen first. Everything open in it is saved as it goes, and nothing more can be typed that would go nowhere.
 2. The edits are read as the copy is deleted, in one step, so what another tab saves at that moment is either among them or still there for that tab to find.
-3. What was not sent waits in this browser (`preston.unsent`) for the same person to sign in again, and is sent then. The sign-in page says so.
+3. What was not sent waits in this browser (`preston.unsent`) for the same person to sign in again, and is sent then. The sign-in page says so. Pictures not sent yet stay where they were, in IndexedDB, for the same.
 
 **Signing out here** sends what it can first. If something is left, or a comment was not posted, Preston says how much and asks. Only what the person was told of is deleted: if more was written since, it asks again.
 
 **Another tab** hears that the device has no owner (`preston.owner`) and does the same with its own last words, after the first tab is done. If the same person is signed in again by then, it only loads again.
 
-**Someone else signs in** before the first person is back. What waited, and what is left in a copy nobody signed out of, goes to the first person's Recovered text. Each edit on the device says who made it, and nobody else's is ever sent.
+**Someone else signs in** before the first person is back. What waited, and what is left in a copy nobody signed out of, goes to the first person's Recovered text. Each edit and each picture on the device says whose it is, and nobody else's is ever sent or shown.
 
 **A comment being written** is in no note until it is posted. The device keeps it as it is typed (`preston.drafts`), and the box shows it again after a reload, a closed tab or signing in again. A comment on something that is gone goes to Recovered text.
 
@@ -249,7 +249,7 @@ A server restored from a backup is older than the devices that use it. What was 
 
 1. It loads the server's rows, and compares them with its copy, field by field. For a note's text it takes the parts of the live document that the server lacks.
 2. It asks what became of the rows the server did not send (`POST /notebooks/{id}/sync/held`, `syncer/held.go`). Such a row was lost with the restore, or it is there and not this person's to see, or it was deleted before the backup was made. The server only answers about rows whose clocks the device names, which shows that it was sent them once.
-3. It puts what is lost in Recovered text: names, titles, texts, fields, comments, templates, words, and drawings with a picture of how they looked.
+3. It puts what is lost in Recovered text: names, titles, texts, fields, comments, templates, words, drawings with a picture of how they looked, and pictures that waited to be sent to a note that is gone.
 4. It keeps the unsent changes that still have a place, and sends them. Those on something that is gone, and typing that builds on text the server lacks, go to Recovered text with the rest.
 5. In one write, the server's copy takes the place of the device's, and what was recovered leaves the outbox. An open editor shows the server's text, with the cursor where it was, and what is typed meanwhile goes on in it.
 
@@ -288,7 +288,26 @@ When nobody else has taken away, moved or written in what a step changed, the st
 
 ### Pictures on their way
 
-A picture goes in the text when its upload ends, where it was asked for: where the caret was at the paste or when Insert an image opened, or where it was dropped. `docs/place.ts` keeps that place while everybody writes on. It goes by the letter before it in the Yjs document, since the editor is handed whole lines anew when somebody else writes in them. Several asked for at one place go in in that order, whichever is here first. A picture that comes when the note is closed stays among the note's images, and the person is told. Closing the dialog doesn't stop one on its way: each opening keeps its own place until nothing more can come.
+A picture in a note's text works with no connection. There is one way for it, with a connection or without (`sync/pictures.ts`), so it shows at once either way:
+
+1. The device checks the kind, by the file's own bytes, and the size, and keeps the file in IndexedDB. If there is no room it goes up now, and with no connection the person is told and the text stays as it was.
+2. The device chooses the attachment's ID, so the address is known and goes in the text. The ID is a UUID that begins with the time.
+3. The file goes up by itself when the server can be reached and its note is there, whatever page is open. One goes at a time, from one tab at a time where the browser has locks. The server takes the same file with the same ID once, however often it is sent.
+
+`shownPicture.svelte.ts` shows a picture wherever it is. For one that waits here it borrows an address from the browser, and gives it back when nothing shows the picture. For one that is not here, others see that it is on its way. The attachment's row tells them it has come, so nobody asks the server for it before that. After an hour, which the ID tells, the words say that it has not come and may still be on the device it was added on.
+
+An SVG that waits is only ever shown as an image, in which nothing runs and nothing is loaded. Opened by itself it is held to the app's own rules (CSP), which let no script of its own run and nothing load from another site.
+
+**When it can't go**, it is not dropped without a word:
+
+- The connection fails: it waits, the sync dot counts it, and it is tried again after half a minute, then less and less often, up to ten minutes. One that fails goes last, so it holds up no other.
+- The notebook is full: it stays on the device, the person is told, and it is tried each hour and at each start.
+- The note is in the trash or locked: it waits for that to end. If another note has the picture in its text by then, it goes there.
+- The note is gone from this device, the notebook was left, or the server refuses it for good: it goes to Recovered text, whole.
+
+**What needs the server first.** A note's own picture, a picture field and a picture in a drawing name a file by its row, and the server refuses one that is not there. Those say that they need a connection. So does an image from a link, which the server fetches.
+
+**Its place in the text.** A picture goes in once it is read and kept, where it was asked for: where the caret was at the paste or when Insert an image opened, or where it was dropped. `docs/place.ts` keeps that place while everybody writes on. It goes by the letter before it in the Yjs document, since the editor is handed whole lines anew when somebody else writes in them. Several asked for at one place go in in that order, whichever is here first. The text is saved as it goes in. A picture that comes when the note is closed stays among the note's images, and the person is told. Closing the dialog doesn't stop one on its way: each opening keeps its own place until nothing more can come.
 
 ## History
 

@@ -181,7 +181,7 @@
 	Choose Image from the <code>/</code> menu to open Insert an image. This note shows the images already
 	in it to pick from, and Upload an image adds a new one. You can also drop image files from your computer
 	on that window, several at once if you like, and they go in in the order you picked them. Images can
-	be PNG, JPEG, GIF, WebP or SVG, up to 25 MB, and adding one needs a connection.
+	be PNG, JPEG, GIF, WebP or SVG, up to 25 MB.
 </p>
 <p>
 	However it goes in, an image arrives at its own size, at the left. Each image gets a line of its
@@ -190,10 +190,18 @@
 </p>
 <p>
 	Paste a picture, such as a screenshot, or drop image files straight into the text, and they go in
-	where the cursor is, or where you dropped them. You can go on typing while a picture uploads, and
-	so can others: it still goes in at that place, and the cursor stays where you put it. If you close
-	the note first, the picture waits in Insert an image. Offline, Preston says so and leaves your
-	text as it was.
+	where the cursor is, or where you dropped them. A large one can take a moment. You can go on
+	typing meanwhile, and so can others: it still goes in at that place, and the cursor stays where
+	you put it. If you close the note first, the picture waits in Insert an image.
+</p>
+<p>
+	This works without a connection too. The picture is kept on your device and sent by itself later,
+	also when the note is closed. Until then, others see that it is on its way. If it can't be sent,
+	Preston says why and keeps it: on this device, or in Recovered text.
+</p>
+<p>
+	A few things do need a connection: an image from a link, the note's own picture, a picture field
+	and a picture in a drawing.
 </p>
 <p>
 	Preston never shows a picture straight from another site, since that would tell the site who reads

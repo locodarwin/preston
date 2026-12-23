@@ -17,18 +17,22 @@
 </p>
 <Tip>Open Preston once on a device while connected, and it starts there offline too.</Tip>
 <p>
-	The trash, invitations, a note's history, adding images to notes, and most settings pages need a
-	connection.
+	Pictures you put in a note's text or in a comment show at once, and are sent when you are
+	connected again. If only pictures are left to send, the dot says how many.
+</p>
+<p>
+	The trash, invitations, a note's history, a note's own picture, picture fields, pictures in
+	drawings, images from a link, and most settings pages need a connection.
 </p>
 <p>
 	A file you have opened stays on the device, up to 500 MB of files in all, with the oldest removed
 	first. Signing out removes your notebooks and files from the device, but not recovered text. If
-	any changes have not been sent yet, or a comment is not posted, Preston asks first.
+	any changes or pictures have not been sent yet, or a comment is not posted, Preston asks first.
 </p>
 <p>
-	If you are signed out from another device or another window, changes that were not sent wait on
-	this device and are sent when you sign in again. If someone else signs in here before you do, they
-	go to your Recovered text.
+	If you are signed out from another device or another window, changes and pictures that were not
+	sent wait on this device and are sent when you sign in again. If someone else signs in here before
+	you do, they go to your Recovered text.
 </p>
 <p>
 	If a message says your changes are waiting, the server is busy or low on disk space. The changes
@@ -64,6 +68,7 @@
 	you wrote is then kept in Recovered text. A message says so, and a link shows under the sync dot,
 	or in the top bar on a phone.
 </p>
+<p>A picture that can't be sent to its note goes there too, and you can save it as a file.</p>
 <p>
 	Each entry shows what you wrote, where it was, when, and why it wasn't saved. You can copy it,
 	save it as a text file or delete it. It stays on this device, even after you sign out, until you
