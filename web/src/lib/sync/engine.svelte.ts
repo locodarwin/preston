@@ -82,6 +82,8 @@ export interface EditOptions {
 	restore?: boolean;
 	ifBlank?: boolean;
 	typing?: boolean;
+	/** For a list: what this is a change to, where it is not what the list holds now (Op.was). */
+	was?: Values;
 }
 
 type Staged = ReturnType<Replica['prepare']>;
@@ -903,7 +905,9 @@ class SyncEngine {
 				ws,
 				() => {
 					for (const s of steps)
-						if (s.ws === ws) void this.mutate(ws, s.entity, s.id, s.before ?? deleted);
+						if (s.ws === ws)
+							// A list may hold what others put in it since, which is not this step's to take out.
+							void this.mutate(ws, s.entity, s.id, s.before ?? deleted, { was: s.after });
 				},
 				{ undoable: false }
 			);
@@ -1003,6 +1007,8 @@ class SyncEngine {
 				return this.#tooLate(ws, staged.op, replica);
 			if (opts.restore) staged.op.restore = true;
 			if (opts.ifBlank) staged.op.ifBlank = true;
+			for (const k of Object.keys(staged.op.was ?? {}))
+				if (opts.was?.[k]) staged.op.was![k] = opts.was[k];
 			const together = this.#gathering?.ws === ws ? this.#gathering : null;
 			if (opts.undoable !== false && together?.undoable !== false) {
 				const before = old

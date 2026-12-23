@@ -35,6 +35,12 @@ export type Entity =
 	| 'notebook_theme';
 export type Values = Record<string, unknown>;
 
+/** Fields that hold a list of which two people may each change their own part (Op.was). */
+export const LISTS: Partial<Record<Entity, string[]>> = {
+	note: ['aliases'],
+	note_template: ['fields']
+};
+
 /** What a new row of each entity holds, parents before what hangs off them. */
 export const DEFAULTS: Record<Entity, Values> = {
 	subnotebook: {

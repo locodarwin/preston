@@ -3452,6 +3452,10 @@ export interface components {
 			fields: {
 				[key: string]: unknown;
 			};
+			/** @description For the fields that hold a list, aliases of a note and fields of a template: what the list was where it was changed. What the operation took out, put in or changed is then done to the list as it is, so that two people who each add a name both keep theirs. Left out, the list is replaced. */
+			was?: {
+				[key: string]: unknown;
+			};
 			/** @description True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written. */
 			restore?: boolean;
 			/** @description True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. */

@@ -56,6 +56,9 @@ type field struct {
 	// API reference, as lines of OpenAPI under the property.
 	shape  func(any) error
 	schema []string
+	// list says that a kJSON field is a list of which two people may change each their
+	// own part while apart (lists.go).
+	list bool
 	// def is the value a REST create fills in when the field is not given,
 	// the same as the migration's DEFAULT and DEFAULTS in entities.ts. A
 	// nullable field's is null without saying so; required fields have
@@ -183,7 +186,7 @@ var entities = map[string]*entity{
 		fields: []field{
 			{name: "name", kind: kString, required: true, min: 1, max: 200},
 			{name: "color", kind: kEnum, enum: palette, def: "blue"},
-			{name: "fields", kind: kJSON, max: 100_000, def: []any{}, shape: templateFieldsShape, schema: templateFieldsSchema,
+			{name: "fields", kind: kJSON, list: true, max: 100_000, def: []any{}, shape: templateFieldsShape, schema: templateFieldsSchema,
 				doc: "The fields a note made from it starts with, in order."},
 			{name: "body", kind: kText, max: 100_000, def: "", doc: "The Markdown a note made from it starts with."},
 			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
@@ -203,7 +206,7 @@ var entities = map[string]*entity{
 			{name: "template_id", kind: kRef, ref: "note_template", nullable: true, doc: "The template it was made from or goes by, or null. Changing it changes nothing else of the note."},
 			{name: "title", kind: kString, max: 200, def: "", doc: "The title it was given, or empty. name says what it is called without one."},
 			{name: "body", kind: kText, max: 1_000_000, def: "", doc: noteBodyDoc},
-			{name: "aliases", kind: kJSON, max: 50_000, def: []any{}, shape: aliasesShape, schema: aliasesSchema, doc: "Other names for what the note is about, found by search and by links as its title is."},
+			{name: "aliases", kind: kJSON, list: true, max: 50_000, def: []any{}, shape: aliasesShape, schema: aliasesSchema, doc: "Other names for what the note is about, found by search and by links as its title is."},
 			{name: "picture_id", kind: kRef, ref: "note_attachment", nullable: true, doc: "Its picture, one of the note's own files, or null."},
 			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
 			{name: "deleted_at", kind: kTime, nullable: true},

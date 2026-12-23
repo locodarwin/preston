@@ -5164,6 +5164,15 @@ components:
         fields:
           type: object
           additionalProperties: true
+        was:
+          type: object
+          additionalProperties: true
+          description: >-
+            For the fields that hold a list, aliases of a note and fields of a
+            template: what the list was where it was changed. What the
+            operation took out, put in or changed is then done to the list as it
+            is, so that two people who each add a name both keep theirs.
+            Left out, the list is replaced.
         restore:
           type: boolean
           description: >-

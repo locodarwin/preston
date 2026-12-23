@@ -11,8 +11,12 @@ export class Draft {
 	#save: (text: string) => void;
 	#closed: (() => void) | undefined;
 
-	constructor(save: (text: string) => void) {
+	#means: (text: string) => string;
+
+	/** With `means`: what is stored of a text, for one that is not stored as it is typed. */
+	constructor(save: (text: string) => void, means = (text: string) => text.trim()) {
 		this.#save = save;
+		this.#means = means;
 	}
 
 	/**
@@ -20,7 +24,7 @@ export class Draft {
 	 * the end of what is: it is stored without, and the next word may be on its way.
 	 */
 	follow(stored: string) {
-		if (!this.#saving.waits && stored.trim() !== this.text.trim()) this.text = stored;
+		if (!this.#saving.waits && this.#means(stored) !== this.#means(this.text)) this.text = stored;
 		this.#saved = stored;
 	}
 

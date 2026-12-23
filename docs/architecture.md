@@ -179,6 +179,18 @@ The newest edit of a field stays, so the clock on an edit matters. A device can'
 
 What the server says when it refuses an edit is shown to a person. A message that names a field, an ID or a format is for scripts, so `Result.ForApp` in `syncer/plain.go` puts it in plain words for the app and the log has the first one.
 
+### Lists that two people change
+
+A note's other names (`aliases`) and a template's `fields` are each one field that holds a list. If the newest edit simply won, one of two people who each add a name while apart would lose theirs. So an edit of a list also says what the list was before it (`was` in the edit), and the server does to the list it has what the edit did to that (`syncer/lists.go`):
+
+- What the edit put in is put in, and what it took out is taken out, also when the list has a newer clock.
+- A template's fields are known by `id`. Of one that both changed, each part (its name, its choices) is changed by whoever changed it, and the choices are a list too. If one takes a field out and the other changes it, it stays, as changed: what someone wrote is not thrown away.
+- The order is the one the server has, unless the edit changed it. What is new goes to the end, or after what it was put after.
+- If what comes of it is not what the edit said, it gets a newer clock than both, so every device takes it with its next pull, the one that sent the edit too.
+- A list that would be too long is refused, and what was added goes to Recovered text.
+
+An undo is such a change: from what the list was after the step to what it was before, so it takes out nothing that others put in since. A write through the API that has no `was` replaces the list.
+
 ### Hard cases
 
 **Filing while others are offline.** Their devices get the note whole on the next pull, however long after, up to the 30 days the log is kept. After that they load the notebook, with the note in it.

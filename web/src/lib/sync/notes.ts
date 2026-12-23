@@ -244,8 +244,8 @@ export function cleanNames(names: string[]): string[] {
 	return out.slice(0, 50);
 }
 
-export function setAliases(ws: string, noteId: string, names: string[]) {
-	return engine.mutate(ws, 'note', noteId, { aliases: cleanNames(names) });
+export function setAliases(ws: string, noteId: string, names: string[], opts?: EditOptions) {
+	return engine.mutate(ws, 'note', noteId, { aliases: cleanNames(names) }, opts);
 }
 
 /** Gives a note one of its own files as its picture, or none. */

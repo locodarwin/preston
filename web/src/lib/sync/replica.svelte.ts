@@ -11,6 +11,7 @@ import { bySortKey } from './sortkey';
 import {
 	DEFAULTS,
 	FIELD_KINDS,
+	LISTS,
 	type Attachment,
 	type DictionaryWord,
 	type Entity,
@@ -163,6 +164,8 @@ export interface Op {
 	fields: Values;
 	/** Kept on the device only: see deviceClock.ts. */
 	made?: Made;
+	/** What the lists among the fields held before: the server does to them what this did. */
+	was?: Values;
 	/** A row of a document that puts back what a text said before, and is no typing. */
 	restore?: true;
 	/** Puts a note in the trash only if the server finds nothing in it. */
@@ -352,12 +355,18 @@ export class Replica {
 		const made = this.clock.mark(after);
 		const values = { ...(old?.values ?? DEFAULTS[entity]) };
 		const clocks = { ...(old?.clocks ?? {}) };
+		const lists = old ? (LISTS[entity] ?? []).filter((name) => name in fields) : [];
+		const was = Object.fromEntries(lists.map((k) => [k, old!.values[k] ?? []]));
 		for (const [name, value] of Object.entries(fields)) {
 			values[name] = value;
 			clocks[name] = hlc;
 		}
 		return {
-			op: { opId: uuid(), entity, id, hlc, fields, ...(made ? { made } : {}) },
+			op: {
+				...{ opId: uuid(), entity, id, hlc, fields },
+				...(lists.length ? { was } : {}),
+				...(made ? { made } : {})
+			},
 			row: { entity, id, values, clocks },
 			part: {
 				...{ entity, id },

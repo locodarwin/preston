@@ -5,7 +5,7 @@
 	import { announce } from '../../announce.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { Note } from '../../sync/entities';
-	import { openText } from '../../sync/openTexts';
+	import { openText, Steady } from '../../sync/openTexts';
 	import { cleanNames, setAliases } from '../../sync/notes';
 
 	interface Props {
@@ -23,8 +23,8 @@
 		if (focus) input?.focus();
 	});
 
-	// What is in the field is saved when it is left. When the page may be going, it is
-	// saved as it stands, and stays in the field: more typed there takes its place.
+	// What is in the field is saved while it is typed, as it stands, and stays in the field:
+	// more typed there takes its place.
 	let kept = $state.raw<string[]>([]);
 	const shown = $derived(note.aliases.filter((n) => !kept.includes(n)));
 	// The note it was opened for: by the time it goes, another may be showing.
@@ -33,18 +33,26 @@
 		const names = cleanNames(typed.split('\n'));
 		if (names.join('\n') === kept.join('\n')) return names;
 		const had = (engine.replica(ws)?.note(id)?.aliases ?? []).filter((n) => !kept.includes(n));
-		void setAliases(ws, id, [...had, ...names]);
+		// It takes the place of what was saved of it before, also where that is not in this list
+		// just now, as one from another device came in its place.
+		void setAliases(ws, id, [...had, ...names], {
+			typing: true,
+			was: { aliases: [...had, ...kept] }
+		});
 		kept = names.filter((n) => !had.includes(n));
 		return names;
 	}
+	const saving = new Steady(() => void save());
 	function add() {
+		saving.save();
 		if (!typed && !kept.length) return;
 		const names = save();
 		typed = '';
 		kept = [];
+		engine.typed();
 		if (names.length) announce(`Added ${names.join(', ')}`);
 	}
-	$effect(() => openText({ save: () => void save(), leaving: true }));
+	$effect(() => openText(saving));
 	$effect(() => () => add());
 	function remove(name: string) {
 		void setAliases(
@@ -68,7 +76,7 @@
 				>{/if}</span
 		>
 	{/each}
-	{#if !locked && note.aliases.length < 50}
+	{#if !locked && shown.length < 50}
 		<input
 			type="text"
 			maxlength="200"
@@ -77,6 +85,7 @@
 			placeholder="Add a name"
 			bind:this={input}
 			bind:value={typed}
+			oninput={() => saving.typed()}
 			onblur={add}
 			onkeydown={(e) => {
 				if (e.key === 'Enter' && !e.isComposing) {

@@ -61,6 +61,8 @@ type Op struct {
 	ID     string                     `json:"id"`
 	HLC    string                     `json:"hlc"`
 	Fields map[string]json.RawMessage `json:"fields"`
+	// Was is what the lists among Fields held where the op was made (lists.go).
+	Was map[string]json.RawMessage `json:"was,omitempty"`
 	// Restore says this row of a document puts back what a text said before,
 	// and is not typing: it does not join the version that someone's typing is
 	// making in the history, which stays as the text was until now.
@@ -917,6 +919,23 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		same := op.rest != nil && r.exists && sameValue(r.values[name], val)
 		if same && f.immutable {
 			continue
+		}
+		if was, given := op.Was[name]; given && f.list && r.exists {
+			merged, err := mergedList(f, r.values[name], val, was)
+			if err != nil {
+				return refuse(apperr.Invalid, name, "%s: %v", name, err)
+			}
+			isNewer := op.HLC > r.clocks[name]
+			if !isNewer && sameList(merged, r.values[name]) {
+				continue
+			}
+			// As the op has it, it is set as any field is, below. Else the device that sent
+			// it is to take what came of it.
+			if !isNewer || !sameList(merged, val) {
+				r.clocks[name] = max(op.HLC, r.clocks[name])
+				correct(r, previous, op, name, merged, &accepted, &news)
+				continue
+			}
 		}
 		switch {
 		case r.exists && f.immutable && r.values[name] != val:

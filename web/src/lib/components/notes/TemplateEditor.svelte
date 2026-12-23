@@ -9,13 +9,13 @@
 	import { announce } from '../../announce.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { FieldKind, NoteTemplate, TemplateField } from '../../sync/entities';
-	import { openText } from '../../sync/openTexts';
 	import { addFieldToNotes, notesByTemplate, updateTemplate } from '../../sync/notes';
 	import { PALETTE } from '../../theme/palette';
 	import { toasts } from '../../toasts.svelte';
 	import { uuid } from '../../uuid';
 	import Button from '../Button.svelte';
 	import { Draft } from './draft.svelte';
+	import DraftInput from './DraftInput.svelte';
 	import { KIND_LABELS } from './fieldKinds';
 
 	interface Props {
@@ -41,27 +41,29 @@
 	$effect(() => () => name.flush());
 
 	const save = (fields: TemplateField[]) => updateTemplate(ws, template.id, { fields });
-	/** Saves the field being typed in, which is otherwise saved when it is left. */
-	let typing: (() => void) | null = null;
-	function left() {
-		typing?.();
-		typing = null;
-	}
-	$effect(() => openText({ save: left, leaving: true }));
-	$effect(() => left);
-	function rename(f: TemplateField, input: HTMLInputElement) {
-		const typed = input.value.trim();
-		if (!typed) input.value = f.name;
-		else if (typed !== f.name)
-			void save(template.fields.map((x) => (x.id === f.id ? { ...x, name: typed } : x)));
-	}
-	function setChoices(f: TemplateField, text: string) {
+	/** The template it was opened for: by the time a field is left, another may be showing. */
+	const id = untrack(() => template.id);
+	/** Changes a field as it is typed in. One that someone took out meanwhile is back with that. */
+	const change = (f: TemplateField, to: Partial<TemplateField>) =>
+		void engine.mutate(
+			ws,
+			'note_template',
+			id,
+			(replica) => {
+				const fields = (replica.get('note_template', id)?.values.fields ?? []) as TemplateField[];
+				return {
+					fields: fields.some((x) => x.id === f.id)
+						? fields.map((x) => (x.id === f.id ? { ...x, ...to } : x))
+						: [...fields, { ...f, ...to }]
+				};
+			},
+			{ typing: true }
+		);
+	function choicesIn(text: string): string[] {
 		const choices: string[] = [];
 		for (const c of text.split(',').map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 100)))
 			if (c && !choices.includes(c)) choices.push(c);
-		void save(
-			template.fields.map((x) => (x.id === f.id ? { ...x, choices: choices.slice(0, 100) } : x))
-		);
+		return choices.slice(0, 100);
 	}
 	async function shift(at: number, by: -1 | 1) {
 		const fields = [...template.fields];
@@ -158,14 +160,12 @@
 			<ol>
 				{#each template.fields as f, i (f.id)}
 					<li>
-						<input
-							type="text"
-							maxlength="100"
-							autocomplete="off"
-							aria-label={`Name of field ${i + 1}`}
+						<DraftInput
+							maxlength={100}
+							label={`Name of field ${i + 1}`}
 							value={f.name}
-							oninput={({ currentTarget }) => (typing = () => rename(f, currentTarget))}
-							onblur={left}
+							needed
+							onsave={(name) => change(f, { name })}
 						/>
 						<span class="kind">{KIND_LABELS[f.kind]}</span>
 						<span class="tools">
@@ -193,13 +193,10 @@
 						{#if f.kind === 'choice'}
 							<label class="choices">
 								<span>Choices, with commas between</span>
-								<input
-									type="text"
-									autocomplete="off"
+								<DraftInput
 									value={(f.choices ?? []).join(', ')}
-									oninput={({ currentTarget }) =>
-										(typing = () => setChoices(f, currentTarget.value))}
-									onblur={left}
+									means={(text) => choicesIn(text).join(', ')}
+									onsave={(text) => change(f, { choices: choicesIn(text) })}
 								/>
 							</label>
 						{/if}
@@ -346,7 +343,8 @@
 		outline: 2px solid var(--accent);
 		outline-offset: 5px;
 	}
-	input[type='text'] {
+	.basics input[type='text'],
+	li :global(input) {
 		width: 100%;
 		min-height: max(var(--tap-min), 34px);
 		padding: 0 var(--space-3);
