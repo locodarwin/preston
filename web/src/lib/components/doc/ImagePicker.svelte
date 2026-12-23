@@ -6,7 +6,7 @@
 	// site's address, which Preston's server fetches once into its files. Loaded
 	// with the editor's tools (DocTools).
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
-	import type { Component } from 'svelte';
+	import { onDestroy, type Component } from 'svelte';
 	import { versionUrl } from '../../files';
 	import { untilIn } from '../../docs/arriving.svelte';
 	import { engine } from '../../sync/engine.svelte';
@@ -32,7 +32,10 @@
 		open: boolean;
 		/** Choosing what something looks like, a note or a field, rather than an image for the text. */
 		picture?: boolean;
-		/** Puts the images chosen in the document, in order: each one's address and alt text. */
+		/**
+		 * Puts the images chosen in the document, in order: each one's address and alt text.
+		 * Closed before they are here, they stay among the note's images and go no further.
+		 */
 		onpick: (images: { src: string; alt: string }[]) => void;
 	}
 
@@ -59,6 +62,19 @@
 		else if (!open && dialog?.open) dialog.close();
 	});
 
+	/** Counts the closings: what was on its way when the dialog closed is not put in. */
+	let closed = 0;
+	onDestroy(() => closed++);
+	/** Hands on what has come, unless the dialog was closed or went to another note meanwhile. */
+	function waitFor() {
+		const [was, to] = [closed, noteId];
+		return (images: { id: string; name: string }[]) => {
+			if (closed !== was || noteId !== to || !images.length) return;
+			open = false;
+			onpick(images.map((f) => ({ src: fileUrl(ws, f.id), alt: altOf(f.name) })));
+		};
+	}
+
 	function pick(id: string, filename: string) {
 		open = false;
 		onpick([{ src: fileUrl(ws, id), alt: altOf(filename) }]);
@@ -68,10 +84,8 @@
 	async function put(files: File[]) {
 		if (busy || !files.length) return;
 		busy = true;
-		const done = await uploadImages(ws, noteId, files).finally(() => (busy = false));
-		if (!done.length) return;
-		open = false;
-		onpick(done.map((f) => ({ src: fileUrl(ws, f.id), alt: altOf(f.name) })));
+		const hand = waitFor();
+		hand(await uploadImages(ws, noteId, files).finally(() => (busy = false)));
 	}
 
 	/** A file in Files: its version as it is now, copied into the note's files. */
@@ -87,13 +101,13 @@
 			return;
 		}
 		busy = true;
+		const hand = waitFor();
 		try {
 			const res = await fetch(versionUrl(ws, v.id));
 			if (!res.ok) throw new Error('That file could not be read.');
 			const file = new File([await res.blob()], f.name, { type: v.mime });
 			const id = await uploadFile(ws, noteId, file);
-			open = false;
-			onpick([{ src: fileUrl(ws, id), alt: altOf(f.name) }]);
+			hand([{ id, name: f.name }]);
 		} catch (err) {
 			toasts.error(
 				err instanceof TypeError
@@ -116,11 +130,11 @@
 		if (busy || !url) return;
 		busy = true;
 		problem = '';
+		const hand = waitFor();
 		try {
 			const img = await fetchImage(ws, noteId, url);
 			address = '';
-			open = false;
-			onpick([{ src: fileUrl(ws, img.id), alt: altOf(img.name) }]);
+			hand([img]);
 		} catch (err) {
 			problem = err instanceof Error ? err.message : 'The image could not be fetched.';
 		} finally {
@@ -168,6 +182,7 @@
 	class="picker"
 	aria-labelledby="image-picker-title"
 	onclose={() => {
+		closed++;
 		open = false;
 		over = 0;
 		problem = '';

@@ -21,6 +21,7 @@ import { imageSource } from '../attachmentUrl';
 import { putImageLines, type NewImage } from './imageLines';
 import { ownUndoStep } from './imageView';
 import { untilIn } from './arriving.svelte';
+import { Place } from './place';
 import {
 	altOf,
 	fetchImage,
@@ -44,49 +45,34 @@ export const takingMarkdown = new WeakSet<Editor>();
 const OWN = 'imageInput';
 
 /**
- * A position that follows the edits made while an upload or fetch runs, and
- * the selection as the paste or drop left it, followed the same way. Both
- * stay before anything typed at them meanwhile.
+ * Puts images in at a place kept since they were asked for, each with a line
+ * after it, as one step to undo. The caret goes to the line after the last one
+ * only if the person left it where it was meanwhile.
  */
-function follow(editor: Editor, pos: number, replaces = false) {
-	let at = pos;
-	let { anchor, head } = editor.state.selection;
-	const moved = ({ transaction }: { transaction: Transaction }) => {
-		const m = transaction.mapping;
-		at = m.map(at, -1);
-		anchor = m.map(anchor, -1);
-		head = m.map(head, -1);
-	};
-	editor.on('transaction', moved);
-	return {
-		at: () => Math.min(at, editor.state.doc.content.size),
-		/** Whether the selection is where the paste or drop left it: nothing typed or clicked since. */
-		untouched: () => {
-			const s = editor.state.selection;
-			return s.anchor === anchor && s.head === head;
-		},
-		/** Whether the images take the place of the selection, when it is untouched. */
-		replaces,
-		stop: () => editor.off('transaction', moved)
-	};
-}
-
-/**
- * Puts images in where a paste or drop was, each with a line after it, as
- * one step to undo. The caret goes to the line after the last one only if
- * the person left it where it was meanwhile.
- */
-function insertAt(editor: Editor, place: ReturnType<typeof follow>, images: NewImage[]) {
-	if (editor.isDestroyed || !editor.isEditable || !images.length) return;
+export function putImages(place: Place, images: NewImage[]) {
+	const { editor } = place;
+	if (!images.length) return;
+	if (editor.isDestroyed || !editor.isEditable) return notPut(images);
 	const tr = editor.state.tr;
-	const untouched = place.untouched();
+	const { untouched } = place;
+	const next = place.next();
 	// Pasted over a selection, they take its place, as pasted words do: only
 	// now that they are here, so a paste that fails leaves the words.
 	if (untouched && place.replaces && !tr.selection.empty) tr.deleteSelection();
-	const caret = putImageLines(tr, tr.mapping.map(place.at(), -1), images);
-	if (caret == null) return;
+	const caret = putImageLines(tr, tr.mapping.map(place.at, -1), images);
+	if (caret == null) return notPut(images);
 	if (untouched) tr.setSelection(TextSelection.create(tr.doc, caret)).scrollIntoView();
 	editor.view.dispatch(ownUndoStep(editor.state, tr));
+	next(caret);
+}
+
+/** Says where images are that came when the text was closed, or could not be changed. */
+function notPut(images: NewImage[]) {
+	toasts.error(
+		images.length > 1
+			? 'The images came too late to go in the text. They are with the note’s images, under Insert an image.'
+			: 'The image came too late to go in the text. It is with the note’s images, under Insert an image.'
+	);
 }
 
 /** The image files among a paste's or drop's, and whether there were any files at all. */
@@ -118,11 +104,10 @@ async function putFiles(
 	pasted = false
 ) {
 	if (!o.noteId) return;
-	const place = follow(editor, pos, pasted);
+	const place = new Place(editor, pos, pasted);
 	try {
 		const done = await uploadImages(o.ws, o.noteId, files);
-		insertAt(
-			editor,
+		putImages(
 			place,
 			done.map((d) => ({ src: fileUrl(o.ws, d.id), alt: altOf(d.name) }))
 		);
@@ -134,16 +119,16 @@ async function putFiles(
 /** Fetches another site's image into the target and puts it in at pos, or the address as a link. */
 async function putAddress(editor: Editor, o: ImageInputOptions, address: string, pos: number) {
 	if (!o.noteId) return;
-	const place = follow(editor, pos);
+	const place = new Place(editor, pos);
 	try {
 		const img = await fetchImage(o.ws, o.noteId, address);
-		insertAt(editor, place, [{ src: fileUrl(o.ws, img.id), alt: altOf(img.name) }]);
+		putImages(place, [{ src: fileUrl(o.ws, img.id), alt: altOf(img.name) }]);
 	} catch (err) {
 		toasts.error(reason(err));
 		if (!editor.isDestroyed)
 			editor
 				.chain()
-				.insertContentAt(place.at(), {
+				.insertContentAt(place.at, {
 					type: 'text',
 					text: address,
 					marks: [{ type: 'link', attrs: { href: address } }]

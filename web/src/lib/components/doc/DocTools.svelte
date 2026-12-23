@@ -21,7 +21,7 @@
 	import Type from '@lucide/svelte/icons/type';
 	import Ungroup from '@lucide/svelte/icons/ungroup';
 	import { Fragment } from '@tiptap/pm/model';
-	import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+	import { NodeSelection } from '@tiptap/pm/state';
 	import BetweenHorizontalEnd from '@lucide/svelte/icons/between-horizontal-end';
 	import BetweenVerticalEnd from '@lucide/svelte/icons/between-vertical-end';
 	import Code from '@lucide/svelte/icons/code';
@@ -45,6 +45,7 @@
 	import { keymap } from '../../keys/keymap.svelte';
 	import { BLOCKS, findBlocks, insertDiagram, slashAt, type Block } from '../../docs/blocks';
 	import { IN_PLACE, openLine } from '../../docs/toolbar';
+	import { Place } from '../../docs/place';
 	import { placeMenu, visibleArea } from '../../docs/placement';
 	import type { Starter } from '../../docs/diagrams';
 	import { linkAt, linkChoices } from '../../docs/mentions';
@@ -78,8 +79,9 @@
 		WORD_SIZES
 	} from '../../docs/formatting';
 	import { stepSize, typedSize } from '../../docs/imageResize';
-	import { putImageLines, type NewImage } from '../../docs/imageLines';
-	import { ownUndoStep, resizeSelected, shownPercent, sizedAttrs } from '../../docs/imageView';
+	import { putImages } from '../../docs/imageInput';
+	import type { NewImage } from '../../docs/imageLines';
+	import { resizeSelected, shownPercent, sizedAttrs } from '../../docs/imageView';
 
 	interface Props {
 		ws: string;
@@ -371,7 +373,7 @@
 	function insertBlock(block: Block) {
 		clearTyped();
 		if (block.insert) block.insert(editor);
-		else if (block.id === 'image') picking = true;
+		else if (block.id === 'image') pickImage();
 		else if (block.id === 'diagram') pickingDiagram = true;
 		else if (block.id === 'drawing') pickingDrawing = true;
 		announce(
@@ -425,17 +427,25 @@
 		insertLink(title, noteHref({ id }));
 	}
 
-	/** Puts the images chosen in where the caret is, each with a line after it, the caret on the last. */
+	/** Where the caret was when Insert an image opened: others may write on while it is open. */
+	let place: Place | null = null;
+	function pickImage() {
+		place?.stop();
+		place = new Place(editor, editor.state.selection.from, true);
+		picking = true;
+	}
+	$effect(() => {
+		if (!picking) return;
+		return () => {
+			place?.stop();
+			place = null;
+		};
+	});
+	/** Puts the images chosen in there, each with a line after it, the caret on the last. */
 	function insertImages(images: NewImage[]) {
-		if (!editor.isEditable) return;
+		if (!place) return;
 		editor.commands.focus();
-		const { state } = editor;
-		const tr = state.tr;
-		if (!tr.selection.empty) tr.deleteSelection();
-		const caret = putImageLines(tr, tr.selection.from, images);
-		if (caret == null) return;
-		tr.setSelection(TextSelection.create(tr.doc, caret)).scrollIntoView();
-		editor.view.dispatch(ownUndoStep(state, tr));
+		putImages(place, images);
 	}
 	let pickingDrawing = $state(false);
 	async function insertDrawing(starter: DrawingStarter) {

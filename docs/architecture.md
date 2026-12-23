@@ -251,6 +251,10 @@ Undo is each person's own and lives with the open note: it takes back and brings
 
 When nobody else has taken away, moved or written in what a step changed, the step goes back exactly. Otherwise it is looked at first (`docs/undoLook.ts`). What it brings back goes beside the words it stood by, wherever those are now. A step that would put words there twice, take away what somebody else wrote, or leave a list or table the editor would clear away is passed over, and undo goes on to the one before.
 
+### Pictures on their way
+
+A picture goes in the text when its upload ends, where it was asked for: where the caret was at the paste or when Insert an image opened, or where it was dropped. `docs/place.ts` keeps that place while everybody writes on. It goes by the letter before it in the Yjs document, since the editor is handed whole lines anew when somebody else writes in them. Several asked for at one place go in in that order, whichever is here first. A picture that comes when the note is closed stays among the note's images, and the person is told. Closing the dialog while it works puts nothing in the text.
+
 ## History
 
 A note's history has a version for each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most) and one for each body written whole. It thins with age. `web/src/lib/components/history` compares two of them (`compare.ts`): paragraphs first, then words within a pair of paragraphs.

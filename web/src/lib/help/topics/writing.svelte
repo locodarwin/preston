@@ -190,8 +190,10 @@
 </p>
 <p>
 	Paste a picture, such as a screenshot, or drop image files straight into the text, and they go in
-	where the cursor is. If you have moved the cursor or typed while a picture uploads, the cursor
-	stays where you put it. Offline, Preston says so and leaves your text as it was.
+	where the cursor is, or where you dropped them. You can go on typing while a picture uploads, and
+	so can others: it still goes in at that place, and the cursor stays where you put it. If you close
+	the note first, the picture waits in Insert an image. Offline, Preston says so and leaves your
+	text as it was.
 </p>
 <p>
 	Preston never shows a picture straight from another site, since that would tell the site who reads
