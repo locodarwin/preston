@@ -4,7 +4,7 @@
 	"build": ["sh scripts/stage-build.sh"],
 	"exclude": [
 		".github/*", ".gitattributes", ".gitignore", ".dockerignore", ".stage.json",
-		"Dockerfile", "Makefile", "README.md",
+		"Dockerfile", "Makefile", "README.md", "CONTRIBUTING.md", "SECURITY.md",
 		"deploy/*", "desktop/*", "docs/*", "scripts/*", "server/*", "shared/*", "web/*"
 	],
 	"entry": "python stage/run.py"

@@ -16,14 +16,13 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 
 ## Things to try
 
-- **Write a book.** Make a project and start typing. Ctrl+Shift+Enter starts a new scene at the cursor, Ctrl+F finds and replaces, and Focus mode is at the bottom right.
-- **Bring in a manuscript.** Import on the library page takes a Word file, Markdown or text. Keep your own copy: this is a test build.
-- **Compendium and notes.** The tabs beside Write. A book's compendium has templates for people and places.
-- **Export it.** In the project's menu, as EPUB, Word, Markdown or one Preston file. The Preston file has the manuscript, not the compendium or notes.
+- **Quick note.** Press N, type, and close it with Escape. The note is in Unfiled, named by its first line.
+- **File it.** Make a subnotebook with the plus in the left pane. In Unfiled, pick a note or a few and press M, or drag them onto the subnotebook.
+- **Notes inside notes.** In a subnotebook, make a note under another, start one from a template, and type `[[` to link to another note.
 - **Write offline.** In the browser's developer tools, set the network to Offline, keep writing, then go back online. The dot at the bottom of the sidebar says what is happening.
 - **Sign in on a second device.** Open Preston in a private window or another browser, ask for an email link, and copy the link boxed in the terminal into that window. Then change things in one window and watch the other.
 - **Passkeys.** Settings, Security, Add a passkey; then sign out and sign in with it.
-- **Invite someone.** Make a shared library, invite an address from Settings, Library, and open the boxed invitation link in a private window.
+- **Invite someone.** Make a second notebook (nobody can be invited to My Notebook), invite an address from its settings, and open the boxed invitation link in a private window. File a note there and see it arrive in the other window. What is in Unfiled must not.
 
 ## Options
 

@@ -8,7 +8,7 @@
     python stage/run.py --fresh      start over with no accounts or data
 
 Needs only Python 3. Data lives outside the install, so pulling a new build
-keeps your test accounts and books: ~/.local/share/preston-test on Linux,
+keeps your test accounts and notes: ~/.local/share/preston-test on Linux,
 %LOCALAPPDATA%\\preston-test on Windows. There is no email: sign-in links and
 invitations are printed here instead, boxed so they are easy to spot.
 """
@@ -153,7 +153,7 @@ def main(after: int | None = None) -> int:
     host = "0.0.0.0" if args.lan else "127.0.0.1"
     remembered = data / "run-port"
     # Another port than the old data had: the browser still keeps that one's
-    # books and sign-in under its address.
+    # notes and sign-in under its address.
     wanted = args.port
     if after is not None and wanted is None:
         wanted = next((p for p in range(after + 1, after + 5000) if bind_error(host, p) is None), None)
