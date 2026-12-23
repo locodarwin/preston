@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CLAIM } from './appCache';
 import { toasts } from './toasts.svelte';
 import { CHECK_MS, UPDATE_MESSAGES, Updates, watchUpdates, type UpdateEnv } from './update.svelte';
 
@@ -36,9 +37,11 @@ describe('the update offer', () => {
 
 function fakeEnv(controller: unknown) {
 	const update = vi.fn(async () => {});
+	const asked = vi.fn();
 	const sw = Object.assign(new EventTarget(), {
 		controller,
-		getRegistration: async () => ({ update })
+		getRegistration: async () => ({ update }),
+		ready: Promise.resolve({ active: { postMessage: asked } })
 	});
 	const win = new EventTarget();
 	let tick = () => {};
@@ -48,7 +51,7 @@ function fakeEnv(controller: unknown) {
 		return () => (stopped = true);
 	});
 	const env: UpdateEnv = { serviceWorker: sw, window: win, every };
-	return { env, sw, win, update, every, tick: () => tick(), stopped: () => stopped };
+	return { env, sw, win, update, asked, every, tick: () => tick(), stopped: () => stopped };
 }
 
 describe('watchUpdates', () => {
@@ -62,6 +65,15 @@ describe('watchUpdates', () => {
 		expect(u.reason).toBe('deployed');
 		stop();
 		expect(f.stopped()).toBe(true);
+	});
+
+	it('has the first service worker take a page it missed, and no other', async () => {
+		const missed = fakeEnv(null);
+		const has = fakeEnv({});
+		const stops = [missed, has].map((f) => watchUpdates(f.env, new Updates()));
+		await vi.waitFor(() => expect(missed.asked).toHaveBeenCalledWith(CLAIM));
+		expect(has.asked).not.toHaveBeenCalled();
+		for (const stop of stops) stop();
 	});
 
 	it('offers one when a part of the app no longer loads', () => {

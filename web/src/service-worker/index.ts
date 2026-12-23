@@ -5,7 +5,7 @@
 // one fetched is kept, so it opens offline.
 import { assets, immutable } from '$app/manifest';
 import { self } from '$app/service-worker';
-import { APP_CACHE as CACHE } from '#lib/appCache.js';
+import { APP_CACHE as CACHE, CLAIM } from '#lib/appCache.js';
 import { FILES_CACHE, isFilePath, overLimit } from '#lib/fileCache.js';
 
 const SHELL = '/';
@@ -42,6 +42,11 @@ self.addEventListener('activate', (event) => {
 			)
 			.then(() => self.clients.claim())
 	);
+});
+
+// A page this worker missed as it started (update.svelte.ts).
+self.addEventListener('message', (event) => {
+	if (event.data === CLAIM) event.waitUntil(self.clients.claim());
 });
 
 self.addEventListener('fetch', (event) => {

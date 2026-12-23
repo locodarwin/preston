@@ -3,3 +3,6 @@
 import { version } from '$app/env';
 
 export const APP_CACHE = `preston-${version}`;
+
+/** What a page without the service worker asks it: to take that page too. */
+export const CLAIM = 'preston:claim';

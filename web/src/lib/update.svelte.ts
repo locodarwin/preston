@@ -7,6 +7,7 @@
 // (update_required): the sync engine stops sending and keeps every edit,
 // and the toast asks for the reload that sends them. Both stay on screen;
 // only the first can be closed, since the second means edits are waiting.
+import { CLAIM } from './appCache';
 import { toasts } from './toasts.svelte';
 
 export type UpdateReason = 'deployed' | 'required';
@@ -50,6 +51,7 @@ export interface UpdateEnv {
 	serviceWorker?: EventTarget & {
 		controller: unknown;
 		getRegistration(): Promise<{ update(): Promise<unknown> } | undefined>;
+		ready: Promise<{ active: { postMessage(message: unknown): void } | null }>;
 	};
 	window: EventTarget;
 	every(fn: () => void, ms: number): () => void;
@@ -88,6 +90,11 @@ export function watchUpdates(env: UpdateEnv = browserEnv(), into: Updates = upda
 			.catch(() => {});
 	};
 	sw?.addEventListener('controllerchange', onController);
+	// A page that was opening just as the first worker started is left out when that
+	// takes the pages there are, and would have no parts to load later offline: it asks.
+	void sw?.ready.then((r) => {
+		if (!sw.controller) r.active?.postMessage(CLAIM);
+	});
 	env.window.addEventListener('vite:preloadError', onChunk);
 	env.window.addEventListener('online', check);
 	const stop = env.every(check, CHECK_MS);
