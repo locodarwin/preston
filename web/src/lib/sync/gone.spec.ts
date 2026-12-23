@@ -563,6 +563,8 @@ describe('a device that could not write for a moment', () => {
 		tell(...whole('paint', { title: 'Paint' }));
 		vi.spyOn(local.rows, 'bulkPut').mockImplementationOnce(full);
 		await engine.pull(ws);
+		// It is no lack of a connection.
+		expect(engine.state).not.toBe('offline');
 		await vi.waitFor(async () => expect((await local.meta.get(ws))?.seq).toBe(2), 3000);
 		expect((await heldOf('paint')).map((l) => l.length)).toEqual([4, 4]);
 	});

@@ -1867,6 +1867,11 @@ class SyncEngine {
 			this.#online = true;
 			return this.#noRoom();
 		}
+		// So it is when this device could not write what the server said: that is tried again.
+		if (!(err instanceof ApiError)) {
+			console.warn('Preston: what the server said is not taken in yet:', err);
+			return this.#reconnect();
+		}
 		this.#online = false;
 		this.#reconnect();
 	}

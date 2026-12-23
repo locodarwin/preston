@@ -3,7 +3,7 @@
 import { expect, test } from './test';
 import { newPerson, noteText, openNote, serverNote, SIGNED_OUT } from './helpers';
 
-test('what can’t be kept is said to be unsaved, and is sent', async ({ browser }) => {
+test('what can’t be kept is said to be unsaved, and is sent', async ({ browser, isMobile }) => {
 	const { page, context, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Jo');
 	const id = await openNote(page, notebook.id, { body: 'Begun.' });
 	await expect(noteText(page)).toContainText('Begun.');
@@ -34,7 +34,8 @@ test('what can’t be kept is said to be unsaved, and is sent', async ({ browser
 	await context.setOffline(true);
 	await page.keyboard.type(' two');
 	await expect(page.getByText('What you write is not being saved.')).toBeVisible();
-	await expect(page.getByText('Not saved, only on this page').first()).toBeVisible();
+	// On a phone the top bar with the dot is away while a note is open.
+	if (!isMobile) await expect(page.getByText('Not saved, only on this page').first()).toBeVisible();
 	await context.setOffline(false);
 	await expect.poll(body, { timeout: 20_000 }).toBe('Begun. one two');
 	await expect(page.getByText('What you write is not being saved.')).toBeHidden();
