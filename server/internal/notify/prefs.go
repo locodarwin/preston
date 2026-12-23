@@ -18,9 +18,9 @@ const (
 	// already in.
 	PageComment    Kind = "page_comment"
 	InviteAccepted Kind = "invite_accepted"
-	// BookOwner is a book going to someone else, told to whose it was and
+	// ProjectOwner is a project going to someone else, told to whose it was and
 	// whose it is. It is not asked about in the preferences.
-	BookOwner Kind = "book_owner"
+	ProjectOwner Kind = "project_owner"
 	// FileCheckout tells someone about their check-out of a file: an owner
 	// or admin released it, or they have had it for days (checkout.go). It
 	// goes to the app's list alone, so it is not in Kinds: there is nothing
@@ -29,8 +29,7 @@ const (
 )
 
 // Kinds lists the kinds people choose channels for, in the order settings
-// show them. A new kind (a comment on a section) needs a line here and one in
-// Defaults.
+// show them. A new kind needs a line here and one in Defaults.
 var Kinds = []Kind{Mention, PageComment, InviteAccepted}
 
 // Channels says where one kind of notification goes.

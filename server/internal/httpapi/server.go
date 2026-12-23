@@ -142,8 +142,8 @@ func New(d Deps) (http.Handler, error) {
 		emailLimit: ratelimit.NewPerHour(5, 5),
 		// By default twenty at once, then two an hour.
 		inviteLimit: ratelimit.NewPerHour(invites, max(20, 10*invites)),
-		// As Files: importing an illustrated book or bible sends every
-		// picture in it. The library's own limit holds behind this.
+		// As Files: a folder of notes brought in sends every
+		// picture in them. The library's own limit holds behind this.
 		uploadLimit: ratelimit.NewPerHour(1000, 300),
 		// Files take whole folders at once: three hundred, then a thousand
 		// an hour, with each library's limit and the disk's room behind it.
@@ -158,7 +158,6 @@ func New(d Deps) (http.Handler, error) {
 		// slowly to hold the disk's room do.
 		uploading:  newUploading(8),
 		writeBytes: ratelimit.NewPerHour(writeBudget, writeBudget),
-		copyBytes:  ratelimit.NewPerHour(copyBudget, copyBudget),
 		backup:     d.Backup,
 		schema:     d.Schema,
 		dialect:    d.Dialect,

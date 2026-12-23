@@ -48,6 +48,9 @@ type Change struct {
 	ID     string            `json:"id"`
 	Fields map[string]any    `json:"fields"`
 	Clocks map[string]string `json:"clocks"`
+	// Gone says to let go of a page and everything on it: it is out of the
+	// person's sight, or gone for good. Fields and Clocks are empty.
+	Gone bool `json:"gone,omitempty"`
 }
 
 // Op sets fields on one row. Creating a row is an op on an ID the server
@@ -72,9 +75,6 @@ type Op struct {
 	// derived ops are the server's own, following a change to a live
 	// document (docs.go): its rendered notes, its merged rows.
 	derived bool
-	// restored ops give a text back what a draft has of it, which shows no
-	// file that its readers did not have (draftrestore.go).
-	restored bool
 	// serverID says the server chose the row's ID (a REST create that
 	// names none), rather than whoever sent the op.
 	serverID bool
@@ -86,7 +86,8 @@ type Result struct {
 	Status string `json:"status"` // applied, duplicate or rejected
 	// Message explains a rejection, and Row is the server's copy of the
 	// row so the client can undo its optimistic change. Row is nil when
-	// the row does not exist on the server.
+	// the row does not exist on the server. An applied op that put a page
+	// somewhere other than it asked for has Row too, saying where.
 	Message string `json:"message,omitempty"`
 	// Code tells some rejections apart: page_locked for a change to a
 	// locked page, doc_full for a row of a document too large to take more,
@@ -97,10 +98,12 @@ type Result struct {
 
 	// reason is the rejection, with its kind, for REST; created says an
 	// applied op made its row; reset names the people whose access it
-	// changed (resetAcross), told once it commits.
+	// changed (resetAcross), and moved the pages it took to another scope,
+	// all told of once it commits.
 	reason  *rejection
 	created bool
 	reset   []string
+	moved   []movedPage
 }
 
 // Snapshot is a library's live rows and the change number they reflect.
@@ -114,11 +117,11 @@ type SnapshotHead struct {
 	Seq int64 `json:"seq"`
 	// Epoch is sent back with every pull; see Service.Epoch.
 	Epoch string `json:"epoch"`
-	// Books is the role the person was given in each project they were given
+	// Projects is the role the person was given in each project they were given
 	// one in. With whose each project is, whether it is private, and their
 	// role in the library, a device works out what they may do in any of them
-	// (authz.InBook). Whoever's role changes loads a new snapshot.
-	Books map[string]authz.BookRole `json:"books"`
+	// (authz.InProject). Whoever's role changes loads a new snapshot.
+	Projects map[string]authz.ProjectRole `json:"projects"`
 }
 
 // Changes is a page of the log after a given change number.
@@ -142,9 +145,10 @@ type accessNotifier interface {
 }
 
 // roomNotifier is a Notifier that is also told when a live document is no
-// longer anyone's to be in (the hub, which empties its room).
+// longer for some people to be in: all but those it is given (the hub, which
+// takes them out of its room).
 type roomNotifier interface {
-	DocClosed(libraryID, doc string)
+	DocClosed(libraryID, doc string, sees map[string]bool)
 }
 
 // tellAccessChanged tells the notifier, after the commit, of the people a
@@ -179,8 +183,11 @@ type Service struct {
 	// stopped (a restore).
 	epochMu sync.Mutex
 	epoch   string
+	// pause is called at the points of a read where a move may come in
+	// between (at), in tests.
+	pause func(step string)
 	// compactHeld holds back compacting a document (docs.go) after a
-	// try that could not be made, by its kind and ID, until the time.
+	// try that could not be made, by its page's ID, until the time.
 	compactMu   sync.Mutex
 	compactHeld map[string]time.Time
 }
@@ -194,8 +201,8 @@ func New(st *store.Store, log *slog.Logger, notify Notifier) *Service {
 type viewer struct {
 	userID string
 	role   authz.Role
-	// books are what they are in its projects.
-	books *access.Person
+	// projects are what they are in its projects.
+	projects *access.Person
 	// resetSeq is the change number at which the member's access last
 	// changed: a copy pulled from before it is wrong for them now.
 	resetSeq int64
@@ -203,7 +210,8 @@ type viewer struct {
 	// as an account is deleted), not someone's access read from their
 	// membership.
 	server bool
-	// all marks one that sees and may do everything, private books too.
+	// all marks one that sees and may do everything, in private projects and
+	// in everyone's Unfiled too.
 	all bool
 }
 
@@ -238,13 +246,13 @@ func (s *Service) viewer(ctx context.Context, q store.Queries, userID, libraryID
 		return nil, err
 	}
 	v := &viewer{userID: userID, role: authz.Role(m.Role), resetSeq: m.ResetSeq}
-	v.books, err = access.Of(ctx, q, libraryID, userID, v.role)
+	v.projects, err = access.Of(ctx, q, libraryID, userID, v.role)
 	return v, err
 }
 
 // Bootstrap returns every row of the library the user may see, the trash
 // included: rows deleted but not yet purged, and the rows hanging off a
-// deleted section or page. A device that bootstrapped without them would turn a later
+// deleted page. A device that bootstrapped without them would turn a later
 // change to one (a restore from the trash, an edit made offline) into a
 // row holding only the fields changed, with no title and no deleted_at.
 func (s *Service) Bootstrap(ctx context.Context, userID, libraryID string) (*Snapshot, error) {
@@ -287,13 +295,13 @@ func (s *Service) StreamBootstrap(ctx context.Context, userID, libraryID string,
 	if err != nil {
 		return err
 	}
-	if err := start(SnapshotHead{Seq: seq, Epoch: epoch, Books: v.books.Given()}); err != nil {
+	if err := start(SnapshotHead{Seq: seq, Epoch: epoch, Projects: v.projects.Given()}); err != nil {
 		return err
 	}
 	var failed error
 	err = s.visible(ctx, v, libraryID, syncOrder, true, func(e *entity, r *row) {
 		if failed == nil {
-			failed = emit(v.show(e, r))
+			failed = emit(r.snapshot(e))
 		}
 	})
 	if err != nil {
@@ -327,7 +335,7 @@ func (s *Service) Rows(ctx context.Context, userID, libraryID string, names ...s
 	out := []Row{}
 	err = s.visible(ctx, v, libraryID, read, false, func(e *entity, r *row) {
 		if slices.Contains(names, e.name) {
-			out = append(out, v.show(e, r))
+			out = append(out, r.snapshot(e))
 		}
 	})
 	return out, err
@@ -338,10 +346,12 @@ func (s *Service) Rows(ctx context.Context, userID, libraryID string, names ...s
 // kept after their deletion (the trash) too.
 func (s *Service) visible(ctx context.Context, v *viewer, libraryID string, names []string, deleted bool, emit func(*entity, *row)) error {
 	d := s.st.DB()
+	// The pages emitted: what is on any other is left out.
+	pages := map[string]bool{}
 	// The scopes of what other rows hang off, filled as it is read.
 	scopes := map[string]map[string]scope{}
 	for _, name := range names {
-		if above := entities[name].parentEntity; above != "" {
+		if above := entities[name].parentEntity; above != "" && above != "page" {
 			scopes[above] = map[string]scope{}
 		}
 	}
@@ -361,8 +371,33 @@ func (s *Service) visible(ctx context.Context, v *viewer, libraryID string, name
 		if err != nil {
 			return err
 		}
+		// A page may have moved since the scopes were read or while these rows
+		// were. Where each is now is read after them, and one that comes or goes
+		// meanwhile is left out with all that is on it: the marker of its move
+		// has a number past the snapshot's, so the next pull settles it.
+		var now map[string]pagePlace
+		if e.name == "page" || e.parentEntity == "page" {
+			s.at("read " + e.name)
+			now = map[string]pagePlace{}
+			if err := s.readPlaces(ctx, d, now, "library_id = ?", libraryID); err != nil {
+				return err
+			}
+		}
 		for _, r := range rows {
 			var in scope
+			if e.parentEntity == "page" {
+				id, _ := r.values[e.parent].(string)
+				if at, there := now[id]; !pages[id] || !there || !v.sees(at.in) {
+					continue
+				}
+				emit(e, r)
+				continue
+			}
+			if e.name == "page" {
+				if at, there := now[r.id]; !there || !v.sees(at.in) {
+					continue
+				}
+			}
 			if e.parent == "" {
 				in = ownScope(e, r)
 			} else {
@@ -376,10 +411,13 @@ func (s *Service) visible(ctx context.Context, v *viewer, libraryID string, name
 			if byID, ok := scopes[e.name]; ok {
 				byID[r.id] = in
 			}
-			if project, _, ok := in.book(); ok && !known[project] {
+			if project, ok := in.project(); ok && !known[project] {
 				continue
 			}
 			if v.sees(in) {
+				if e.name == "page" {
+					pages[r.id] = true
+				}
 				emit(e, r)
 			}
 		}
@@ -393,7 +431,14 @@ type changeData struct {
 	Clocks map[string]string `json:"clocks"`
 }
 
-// Pull returns the changes after change number `after`. A client that is
+// maxPullBytes is about how much one answer to a pull holds: it ends after the
+// change that takes it past this, and the device asks for the rest. A variable
+// for tests.
+var maxPullBytes = 4 << 20
+
+// Pull returns the changes after change number `after`, in the order to apply
+// them in. A page that came into sight comes whole, and one that left it as
+// gone (moved.go). A client that is
 // ahead of the server (the database was restored from a backup), behind
 // the compacted part of the log, or behind the moment the user's access
 // changed (store.ResetMember), gets a Gone error and must bootstrap again.
@@ -424,7 +469,7 @@ func (s *Service) Pull(ctx context.Context, userID, libraryID string, after int6
 		return nil, apperr.New(apperr.Gone, "This device has been away longer than the server keeps changes, so its copy will be reloaded.")
 	}
 	// Their access is read after the changes too: read before, it would let
-	// through what is in a private book made in between, and miss a reset,
+	// through what is in a private project made in between, and miss a reset,
 	// whose number the page would be past, so no later pull would answer 410.
 	v, err := s.viewer(ctx, s.st, userID, libraryID)
 	if err != nil {
@@ -433,27 +478,70 @@ func (s *Service) Pull(ctx context.Context, userID, libraryID string, after int6
 	if after < v.resetSeq {
 		return nil, accessChanged()
 	}
-	out := &Changes{Seq: after, More: len(logged) == maxChangesPage, Changes: []Change{}}
+	// Where the pages these are about are now is read last of all.
+	s.at("log read")
+	var ids []string
 	for _, c := range logged {
+		if c.PageID.Valid {
+			ids = append(ids, c.PageID.String)
+		}
+	}
+	slices.Sort(ids)
+	places, err := s.places(ctx, s.st.DB(), slices.Compact(ids))
+	if err != nil {
+		return nil, err
+	}
+	out := &Changes{Seq: after, More: len(logged) == maxChangesPage, Changes: []Change{}}
+	told := map[string]bool{} // the pages sent whole, or as gone
+	size := 0
+	for _, c := range logged {
+		if size >= maxPullBytes {
+			out.More = true
+			break
+		}
 		out.Seq = c.Seq
-		in := scope(c.ProjectID.String)
-		if !v.sees(in) {
+		page := c.PageID.String
+		if !v.sees(scope(c.Scope.String)) || told[page] && page != "" {
 			continue
+		}
+		at, there := places[page]
+		there = there && at.libraryID == libraryID
+		if c.Moved {
+			var data moveData
+			if err := json.Unmarshal([]byte(c.Data), &data); err != nil {
+				return nil, err
+			}
+			if data.Other != "" && v.sees(scope(data.Other)) {
+				continue // the change itself says it all
+			}
+			told[page] = true
+			if there && v.sees(at.in) {
+				whole, bytes, err := s.wholePage(ctx, v, libraryID, page, c.Seq)
+				if err != nil {
+					return nil, err
+				}
+				if whole != nil {
+					out.Changes = append(out.Changes, whole...)
+					size += bytes
+					continue
+				}
+			}
+			out.Changes = append(out.Changes, goneChange(c.Seq, page))
+			continue
+		}
+		if page != "" && !there {
+			told[page] = true
+			out.Changes = append(out.Changes, goneChange(c.Seq, page))
+			continue
+		}
+		if page != "" && !v.sees(at.in) {
+			continue // its marker, further on, says that it is gone
 		}
 		var data changeData
 		if err := json.Unmarshal([]byte(c.Data), &data); err != nil {
 			return nil, err
 		}
-		if project, _, ok := in.book(); ok {
-			held := v.heldBack(entities[c.Entity], project)
-			for _, name := range held {
-				delete(data.Fields, name)
-				delete(data.Clocks, name)
-			}
-			if len(held) > 0 && len(data.Fields) == 0 {
-				continue
-			}
-		}
+		size += 200 + len(c.Data)
 		out.Changes = append(out.Changes, Change{Seq: c.Seq, Entity: c.Entity, ID: c.EntityID, Fields: data.Fields, Clocks: data.Clocks})
 	}
 	return out, nil
@@ -472,9 +560,9 @@ type rejection struct {
 	field string
 	// code tells a refusal apart for the app (LockedCode).
 	code string
-	// full names a document refused a row for its size: the server
-	// compacts it once the op's transaction is over (docs.go).
-	full *docRef
+	// full names a page whose document was refused a row for its size: the
+	// server compacts it once the op's transaction is over (docs.go).
+	full string
 }
 
 func (r *rejection) Error() string { return r.msg }
@@ -484,7 +572,8 @@ func (r *rejection) Error() string { return r.msg }
 // fields an op changed, and logs a file's versions under the scope they were
 // in then: someone who now sees the row would get a few fields of it and none
 // of what hangs off it, and one who no longer sees it would keep a stale copy.
-// Such moves are rare, so they load afresh. It returns the people it reset, to
+// Such moves of files are rare, so they load afresh; pages move all the time, and
+// have a way of their own (moved.go). It returns the people it reset, to
 // be told once the change commits: a device of one that lost the row leaves
 // its live documents then, as on any other change of access, rather than
 // hearing who is in them.
@@ -655,8 +744,8 @@ func (s *Service) apply(ctx context.Context, v *viewer, libraryID string, op Op)
 	})
 	var rej *rejection
 	if errors.As(err, &rej) {
-		if rej.full != nil && s.compactFull(ctx, v, libraryID, *rej.full) {
-			rej.msg = fullMessage(rej.full.kind, true)
+		if rej.full != "" && s.compactFull(ctx, v, libraryID, rej.full) {
+			rej.msg = fullMessage(true)
 		}
 		res.Status, res.Message, res.Code, res.reason = "rejected", rej.msg, rej.code, rej
 		current, err := loadRow(ctx, d, d.Dialect, e, op.ID)
@@ -668,7 +757,7 @@ func (s *Service) apply(ctx context.Context, v *viewer, libraryID string, op Op)
 			return res, false, err
 		}
 		if current.exists && current.libraryID == libraryID && v.sees(in) {
-			snap := v.show(e, current)
+			snap := current.snapshot(e)
 			res.Row = &snap
 		}
 		return res, false, nil
@@ -676,15 +765,36 @@ func (s *Service) apply(ctx context.Context, v *viewer, libraryID string, op Op)
 	res.created = created
 	if err == nil {
 		s.tellAccessChanged(libraryID, res.reset)
-		// A project put in the trash: whoever is in its book's room leaves.
-		if raw, ok := op.Fields["deleted_at"]; ok && changed && e.name == "project" && string(raw) != "null" {
-			r, err := loadRow(ctx, d, d.Dialect, e, op.ID)
-			if n, ok := s.notify.(roomNotifier); ok && err == nil && r.values["deleted_at"] != nil {
-				n.DocClosed(libraryID, bookDoc+op.ID)
-			}
+		s.tellMoved(ctx, libraryID, res.moved)
+		if e.name == "page" && op.synced() {
+			err = s.sayWhere(ctx, v, libraryID, op, &res)
 		}
 	}
 	return res, changed, err
+}
+
+// sayWhere gives the answer to an op the page as it is when that is somewhere
+// other than the op said.
+func (s *Service) sayWhere(ctx context.Context, v *viewer, libraryID string, op Op, res *Result) error {
+	if !slices.ContainsFunc(placed, func(name string) bool { return op.Fields[name] != nil }) {
+		return nil
+	}
+	d := s.st.DB()
+	e := entities["page"]
+	r, err := loadRow(ctx, d, d.Dialect, e, op.ID)
+	if err != nil || !r.exists || r.libraryID != libraryID || !v.sees(ownScope(e, r)) {
+		return err
+	}
+	for _, name := range placed {
+		if asked, given := op.Fields[name]; given {
+			if val, err := decode(e.field(name), asked); err == nil && val != r.values[name] {
+				snap := r.snapshot(e)
+				res.Row = &snap
+				return nil
+			}
+		}
+	}
+	return nil
 }
 
 // applyIn is apply's work inside its transaction, so the server can apply
@@ -727,8 +837,8 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	}
 	taken := false
 	if r.exists && (e.privateTo != "" || r.libraryID == libraryID) && !v.sees(before) {
-		// Nobody is to learn what is in a list of someone else's, or a book
-		// they are not in, where the ID of a word can be worked out to ask
+		// Nobody is to learn what is in a list of someone else's, or a
+		// project they are not in, where the ID of a word can be worked out to ask
 		// for it: the op goes as it would on a row that is not there, until
 		// it would be saved.
 		taken, before = true, members
@@ -749,7 +859,6 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		}
 		return refuse(apperr.Forbidden, "", "A new %s can only be made by the server.", e.name)
 	}
-	wasDeleted := r.exists && r.values["deleted_at"] != nil
 	previous := maps.Clone(r.values)
 	lockedAtClock := r.clocks["locked_at"]
 	checkedOutAtClock := r.clocks["checked_out_at"]
@@ -812,9 +921,6 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		fillHeldAt(r, previous, checkedOutAtClock, op, &accepted, "checked_out_by", "checked_out_at")
 		news = slices.DeleteFunc(news, func(name string) bool { return name == "checked_out_at" && !slices.Contains(accepted, name) })
 	}
-	if remade(e, r, op) {
-		keepSpace(r, previous, op, &accepted, &news)
-	}
 	if !r.exists {
 		for _, f := range e.fields {
 			if _, given := op.Fields[f.name]; f.required && !given {
@@ -832,10 +938,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		return nil
 	}
 	if e.name == "page" {
-		if err := s.placeNew(ctx, tx, v, e, r, &op, libraryID); err != nil {
-			return err
-		}
-		err := s.settlePage(ctx, q, tx, v, r, previous, op, before, libraryID, &accepted, &news, now)
+		err := s.settlePage(ctx, tx, v, r, previous, op, libraryID, &accepted, &news)
 		if err != nil && !s.staysPut(e, r, previous, &op, &accepted, &news, err) {
 			return err
 		}
@@ -851,13 +954,10 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		}
 	}
 	if e.name == "project" {
-		if err := s.ownNew(ctx, q, v, r, op, libraryID, &accepted, &news); err != nil {
-			return err
-		}
+		v.ownNew(r, op, &accepted, &news)
 	}
-	leaveText(e, r, previous, op, &accepted, &news)
 	// Who may write it comes first: a refusal after looking at what the
-	// row names (does that section exist, what is it called) would tell
+	// row names (does that page exist, what is it called) would tell
 	// someone about rows they cannot see.
 	after, err := scopeOf(ctx, tx, d.Dialect, e, r)
 	if err != nil {
@@ -867,6 +967,10 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if err != nil {
 		return err
 	}
+	if hidden != nil && hidden.name == e.parent && op.synced() {
+		// What it hangs off is gone, or was moved out of their sight.
+		return goneRefusal()
+	}
 	// What is wrong with the op by itself is told to a member before what it
 	// names, which may be a row they are not to know of: they hear the same
 	// as for one that is not there.
@@ -874,7 +978,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		if r.exists {
 			return nil
 		}
-		if err := checkOneOf(e, r); err != nil {
+		if err := checkOneList(e, r); err != nil {
 			return err
 		}
 		return checkNewID(e, r, libraryID, !op.trusted && !op.derived && !op.serverID)
@@ -884,7 +988,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			return err
 		}
 	}
-	if err := v.mayWrite(e, r, previous, before, after, hidden, op, accepted, news); err != nil {
+	if err := v.mayWrite(e, r, previous, before, after, hidden, accepted); err != nil {
 		return err
 	}
 	if err := wellMade(); err != nil {
@@ -899,11 +1003,8 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if err := checkCheckout(ctx, q, tx, d.Dialect, v, e, r, previous, accepted, op, now); err != nil {
 		return err
 	}
-	// A page was placed with its space, above.
-	if e.name != "page" {
-		if err := s.placeNew(ctx, tx, v, e, r, &op, libraryID); err != nil {
-			return err
-		}
+	if err := s.placeNew(ctx, tx, v, e, r, &op, libraryID); err != nil {
+		return err
 	}
 	err = s.checkRefs(ctx, tx, v, e, r, previous, accepted, libraryID)
 	if s.staysPut(e, r, previous, &op, &accepted, &news, err) {
@@ -927,7 +1028,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			return err
 		}
 		if others > 0 {
-			return refuse(apperr.Forbidden, "", "This thread holds other people's comments, so only the book's owner, or the library's owners and admins, can delete it.")
+			return refuse(apperr.Forbidden, "", "This thread holds other people's comments, so only the subnotebook's owner, or the notebook's owners and admins, can delete it.")
 		}
 	}
 	if err := checkDocRoom(ctx, tx, d.Dialect, e, r, previous, op); err != nil {
@@ -936,10 +1037,24 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if taken {
 		return reject("That ID belongs to something else.")
 	}
-	if err := saveRow(ctx, tx, d.Dialect, e, r, accepted, now); err != nil {
+	// Moving a page that is in the trash is not writing in it: the days it has
+	// left there go on.
+	touched := now
+	if e.name == "page" && previous["deleted_at"] != nil && r.values["deleted_at"] != nil &&
+		!slices.ContainsFunc(accepted, func(name string) bool { return !slices.Contains(placeFields, name) }) {
+		touched = time.Time{}
+	}
+	if err := saveRow(ctx, tx, d.Dialect, e, r, accepted, touched); err != nil {
 		return err
 	}
-	if r.exists && before != after {
+	switch {
+	case !r.exists || before == after:
+	case e.name == "page":
+		if err := logMove(ctx, q, v.userID, libraryID, r.id, before, after, now); err != nil {
+			return err
+		}
+		res.moved = append(res.moved, movedPage{r.id, after})
+	default:
 		reset, err := resetAcross(ctx, q, libraryID, before, after)
 		if err != nil {
 			return err
@@ -950,18 +1065,24 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if err := logChange(ctx, q, v.userID, libraryID, e, r, accepted, after, now); err != nil {
 		return err
 	}
-	moved, err := s.followMoves(ctx, q, tx, v, libraryID, e, r, previous, accepted, news, op, now)
-	if err != nil {
-		return err
+	if e.name == "page" && r.exists && (previous["project_id"] != r.values["project_id"] || previous["unfiled_by"] != r.values["unfiled_by"]) {
+		along, err := s.takeAlong(ctx, q, tx, v, libraryID, r, op.HLC, now)
+		if err != nil {
+			return err
+		}
+		res.moved = append(res.moved, along...)
 	}
-	res.reset = append(res.reset, moved...)
-	if err := s.recordActivity(ctx, q, e, r, news, wasDeleted, v.userID, libraryID, now); err != nil {
-		return err
+	var along []string
+	for _, m := range res.moved {
+		if m.id != r.id {
+			along = append(along, m.id)
+		}
 	}
 	if s.watch != nil && len(news) > 0 {
+		_, filed := after.project()
 		if err := s.watch.Applied(ctx, q, Applied{
 			Entity: e.name, ID: r.id, LibraryID: libraryID, ActorID: v.userID, Created: !r.exists,
-			Accepted: news, Values: maps.Clone(r.values), Before: previous, At: now, Clock: hlcTime(op.HLC),
+			Accepted: news, Values: maps.Clone(r.values), Before: previous, Unfiled: !filed && after != members && after != everyone, Along: along, At: now, Clock: hlcTime(op.HLC),
 			Via: viaOf(ctx), FromDoc: op.derived,
 			Fields: func() map[string]any { return r.snapshot(e).Fields },
 		}); err != nil {
@@ -971,9 +1092,66 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	return s.afterApply(ctx, q, tx, v, libraryID, e, r, accepted, news, previous, !r.exists, op, now)
 }
 
+// follow sets fields on a row as part of what an op of hlc did to another,
+// and logs it for the row's scope. It is as if the op had done it: a later
+// change of the row, made on a device before this one reached the server,
+// still wins. A row in the trash keeps its time there.
+func (s *Service) follow(ctx context.Context, q store.Queries, tx *sql.Tx, actor, libraryID string, e *entity, id, hlc string, fields map[string]any, in scope, now time.Time) error {
+	return s.followAt(ctx, q, tx, actor, libraryID, e, id, hlc, fields, in, now, "CASE WHEN deleted_at IS NULL THEN ? ELSE updated_at END")
+}
+
+// followKeepingTime is follow for what is not a change to the row itself: it
+// was last written when it was.
+func (s *Service) followKeepingTime(ctx context.Context, q store.Queries, tx *sql.Tx, actor, libraryID string, e *entity, id, hlc string, fields map[string]any, in scope, now time.Time) error {
+	return s.followAt(ctx, q, tx, actor, libraryID, e, id, hlc, fields, in, now, "updated_at")
+}
+
+func (s *Service) followAt(ctx context.Context, q store.Queries, tx *sql.Tx, actor, libraryID string, e *entity, id, hlc string, fields map[string]any, in scope, now time.Time, updated string) error {
+	d := s.st.DB()
+	var raw string
+	pageID := sql.NullString{String: id, Valid: e.name == "page"}
+	into, cols := []any{&raw}, "clocks"
+	if e.parentEntity == "page" {
+		into, cols = append(into, &pageID), cols+", "+e.parent
+	}
+	if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT "+cols+" FROM "+e.table+" WHERE id = ?"), id).Scan(into...); err != nil {
+		return err
+	}
+	r := &row{id: id, libraryID: libraryID, values: fields, clocks: map[string]string{}}
+	if err := json.Unmarshal([]byte(raw), &r.clocks); err != nil {
+		return err
+	}
+	var sets []string
+	var args []any
+	names := slices.Sorted(maps.Keys(fields))
+	for _, name := range names {
+		r.clocks[name] = clockAfter(hlc, r.clocks[name])
+		sets = append(sets, name+" = ?")
+		args = append(args, fields[name])
+	}
+	clocks, err := json.Marshal(r.clocks)
+	if err != nil {
+		return err
+	}
+	args = append(args, string(clocks))
+	if strings.Contains(updated, "?") {
+		args = append(args, now)
+	}
+	if _, err := tx.ExecContext(ctx, rebind(d.Dialect, "UPDATE "+e.table+" SET "+strings.Join(sets, ", ")+
+		", clocks = ?, updated_at = "+updated+" WHERE id = ?"), append(args, id)...); err != nil {
+		return err
+	}
+	return logSet(ctx, q, actor, libraryID, e, r, names, in, pageID, now)
+}
+
 // logChange numbers a change to some of a row's fields and puts it in the
 // library's log, under the row's scope.
 func logChange(ctx context.Context, q store.Queries, actor, libraryID string, e *entity, r *row, names []string, in scope, now time.Time) error {
+	return logSet(ctx, q, actor, libraryID, e, r, names, in, pageOf(e, r), now)
+}
+
+// logSet is logChange for a row that may not say itself which page it is on.
+func logSet(ctx context.Context, q store.Queries, actor, libraryID string, e *entity, r *row, names []string, in scope, pageID sql.NullString, now time.Time) error {
 	seq, err := q.BumpChangeSeq(ctx, libraryID)
 	if err != nil {
 		return err
@@ -989,13 +1167,25 @@ func logChange(ctx context.Context, q store.Queries, actor, libraryID string, e 
 	}
 	return q.InsertChange(ctx, sqlitedb.InsertChangeParams{
 		LibraryID: libraryID, Seq: seq, Entity: e.name, EntityID: r.id,
-		ProjectID: in.null(), Data: string(raw), ActorID: actor, Now: now,
+		Scope: in.null(), PageID: pageID, Data: string(raw), ActorID: actor, Now: now,
 	})
+}
+
+// pageOf is the page a row is or hangs off, as the log keeps it.
+func pageOf(e *entity, r *row) sql.NullString {
+	id := r.id
+	if e.name != "page" {
+		if e.parentEntity != "page" {
+			return sql.NullString{}
+		}
+		id, _ = r.values[e.parent].(string)
+	}
+	return sql.NullString{String: id, Valid: id != ""}
 }
 
 // checkRefs makes sure every reference set by the op points at a row in
 // the same library, and that a row keeps to its kind's own rules: a tree's
-// shape, a drawing's room, a series still there.
+// shape, a drawing's room.
 func (s *Service) checkRefs(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, r *row, previous map[string]any, accepted []string, libraryID string) error {
 	d := s.st.DB()
 	for _, name := range accepted {
@@ -1011,7 +1201,7 @@ func (s *Service) checkRefs(ctx context.Context, tx *sql.Tx, v *viewer, e *entit
 			return missingRef(e, f)
 		}
 		// To someone who cannot see a row, it does not exist either: the
-		// messages after this (a section's parent in another project)
+		// messages after this (a folder's parent in another project)
 		// would say it does.
 		in, err := scopeOf(ctx, tx, d.Dialect, entities[f.ref], target)
 		if err != nil {
@@ -1020,19 +1210,10 @@ func (s *Service) checkRefs(ctx context.Context, tx *sql.Tx, v *viewer, e *entit
 		if !v.sees(in) {
 			return missingRef(e, f)
 		}
-		if e.name == "project" && f.ref == "series" && target.values["deleted_at"] != nil {
-			return refuse(apperr.Invalid, name, "That series is in the trash. Bring it back before adding a project to it.")
-		}
 	}
 	switch e.name {
-	case "section":
-		return s.checkSection(ctx, tx, r, accepted, libraryID)
 	case "page":
 		return s.checkPage(ctx, tx, r, accepted)
-	case "space":
-		return s.checkSpace(ctx, tx, r, previous, accepted)
-	case "space_link":
-		return s.checkSpaceLink(ctx, tx, r)
 	case "page_template":
 		return s.checkPageTemplate(ctx, tx, r, previous, accepted, libraryID)
 	case "page_field":
@@ -1043,8 +1224,6 @@ func (s *Service) checkRefs(ctx context.Context, tx *sql.Tx, v *viewer, e *entit
 		return s.checkFileFolder(ctx, tx, r, accepted)
 	case "drawing_shape":
 		return s.checkShape(ctx, tx, r, accepted)
-	case "draft":
-		return s.checkDraft(ctx, tx, r, previous)
 	case "page_comment":
 		if r.exists {
 			return nil

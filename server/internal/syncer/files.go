@@ -308,7 +308,7 @@ func filesOf(projectID string) scope {
 	if projectID == "" {
 		return members
 	}
-	return bookScope(projectID, entities["file"].part)
+	return scope(projectID)
 }
 
 // liveFile is a file someone may see, not in the trash.
@@ -383,13 +383,10 @@ func (s *Service) CreateFile(ctx context.Context, userID, libraryID string, f Ne
 		})); err != nil {
 			return err
 		}
-		if err := add(s.serverOp("file_version", versionID, map[string]any{
+		return add(s.serverOp("file_version", versionID, map[string]any{
 			"file_id": fileID, "number": 1, "mime": f.Mime, "size": f.Size, "storage_key": f.StorageKey,
 			"uploaded_by": userID, "deleted_at": nil,
-		})); err != nil {
-			return err
-		}
-		return s.showUploaded(ctx, q, tx, v, libraryID, f.ProjectID, fileID, versionID, s.now())
+		}))
 	})
 	if err != nil {
 		return nil, err
@@ -468,13 +465,12 @@ func (s *Service) SaveToFiles(ctx context.Context, userID, libraryID, attachment
 }
 
 // FileVersion returns a version of a file someone may see, for its bytes:
-// neither it nor its file deleted, unless a draft they may read shows it.
+// neither it nor its file deleted.
 func (s *Service) FileVersion(ctx context.Context, userID, libraryID, versionID string) (*Row, string, error) {
 	d := s.st.DB()
 	// First, so that someone who is not in the library hears the same of
 	// any ID.
-	v, err := s.viewer(ctx, s.st, userID, libraryID)
-	if err != nil {
+	if _, err := s.viewer(ctx, s.st, userID, libraryID); err != nil {
 		return nil, "", err
 	}
 	ver, err := loadRow(ctx, d, d.Dialect, entities["file_version"], versionID)
@@ -486,15 +482,8 @@ func (s *Service) FileVersion(ctx context.Context, userID, libraryID, versionID 
 	}
 	fileID, _ := ver.values["file_id"].(string)
 	f, err := s.liveFile(ctx, userID, libraryID, fileID)
-	if apperr.KindOf(err) == apperr.NotFound || err == nil && ver.values["deleted_at"] != nil {
-		drawn, asked := s.drawnInDraft(ctx, v, libraryID, versionID)
-		if asked != nil {
-			return nil, "", asked
-		}
-		if !drawn {
-			return nil, "", errNoFile
-		}
-		f, err = loadRow(ctx, d, d.Dialect, entities["file"], fileID)
+	if err == nil && ver.values["deleted_at"] != nil {
+		err = errNoFile
 	}
 	if err != nil {
 		return nil, "", err
@@ -505,8 +494,8 @@ func (s *Service) FileVersion(ctx context.Context, userID, libraryID, versionID 
 }
 
 // Where is the library to look in for a file version or an attachment asked
-// for by its address. That names the library the book was in when it was
-// written into a text, and the book may have moved since: the library it is
+// for by its address. That names the library the page was in when it was
+// written into a text, and the page may have moved since: the library it is
 // in now, for someone who is in that one, and otherwise the one asked for.
 func (s *Service) Where(ctx context.Context, userID, libraryID, entity, id string) (string, error) {
 	d := s.st.DB()
@@ -600,8 +589,9 @@ func (s *Service) applyTogether(ctx context.Context, v *viewer, libraryID string
 	}
 	changed := false
 	var reset []string
+	var moved []movedPage
 	err = s.inLibrary(ctx, libraryID, func(q store.Queries, tx *sql.Tx) error {
-		changed, reset = false, nil
+		changed, reset, moved = false, nil, nil
 		return build(q, tx, func(op Op) error {
 			res := Result{OpID: op.OpID, Status: "applied"}
 			var ch, created bool
@@ -609,7 +599,7 @@ func (s *Service) applyTogether(ctx context.Context, v *viewer, libraryID string
 				return err
 			}
 			changed = changed || ch
-			reset = append(reset, res.reset...)
+			reset, moved = append(reset, res.reset...), append(moved, res.moved...)
 			return nil
 		})
 	})
@@ -617,6 +607,7 @@ func (s *Service) applyTogether(ctx context.Context, v *viewer, libraryID string
 		return err
 	}
 	s.tellAccessChanged(libraryID, reset)
+	s.tellMoved(ctx, libraryID, moved)
 	if changed {
 		return s.changed(ctx, libraryID, since)
 	}
@@ -639,7 +630,7 @@ func (s *Service) changed(ctx context.Context, libraryID string, since int64) er
 func rejectionError(err error) error {
 	var rej *rejection
 	if errors.As(err, &rej) {
-		return &apperr.Error{Kind: rej.kind, Message: rej.msg, Code: rej.code}
+		return &apperr.Error{Kind: rej.kind, Message: rej.msg, Field: rej.field, Code: rej.code}
 	}
 	return err
 }

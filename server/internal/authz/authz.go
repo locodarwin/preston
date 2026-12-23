@@ -58,16 +58,16 @@ const (
 	ViewPeople    Action = "people.view"
 	InviteMembers Action = "members.invite"
 	ManageMembers Action = "members.manage"
-	// EditContent covers series, projects, sections, pages and files. Guests
+	// EditContent covers projects, pages and files. Guests
 	// are handled apart: they edit only in the projects shared with them.
 	EditContent Action = "content.edit"
 	// ReleaseCheckout is ending someone else's check-out of a file, which
 	// guards their unsaved work: stricter than a page's lock, which anyone
 	// who may edit the page may undo.
 	ReleaseCheckout Action = "files.release"
-	// SeePrivateUse is seeing how many private books there are and how much
+	// SeePrivateUse is seeing how many private projects there are and how much
 	// room they take, and nothing more about them.
-	SeePrivateUse Action = "books.private.use"
+	SeePrivateUse Action = "projects.private.use"
 )
 
 // minimum is the lowest role allowed each action.

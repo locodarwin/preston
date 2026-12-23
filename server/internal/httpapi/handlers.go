@@ -80,9 +80,6 @@ type handlers struct {
 	// writeBytes is what each person writes through sync and REST, in
 	// bytes (writebudget.go).
 	writeBytes *ratelimit.Limiter
-	// copyBytes is what the server writes for each person when it keeps a
-	// whole book as a draft or restores one (writebudget.go).
-	copyBytes *ratelimit.Limiter
 	// For the admin page.
 	backup   *backup.Service
 	schema   Schema
@@ -916,8 +913,8 @@ func (h *handlers) RemoveMember(w http.ResponseWriter, r *http.Request, libraryI
 func inviteJSON(i store.Invite) api.Invite {
 	out := api.Invite{Id: i.ID, Email: i.Email, Role: api.Role(i.Role), CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt}
 	if i.ProjectID.Valid {
-		role := api.BookRole(i.BookRole.String)
-		out.ProjectId, out.BookRole = &i.ProjectID.String, &role
+		role := api.ProjectRole(i.ProjectRole.String)
+		out.ProjectId, out.ProjectRole = &i.ProjectID.String, &role
 	}
 	return out
 }
@@ -989,8 +986,8 @@ func (h *handlers) PreviewInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.ProjectID.Valid {
 		// What the library is called is for its members.
-		role := api.BookRole(p.BookRole.String)
-		out.LibraryName, out.BookName, out.BookRole = "", &p.ProjectName.String, &role
+		role := api.ProjectRole(p.ProjectRole.String)
+		out.LibraryName, out.ProjectName, out.ProjectRole = "", &p.ProjectName.String, &role
 	}
 	writeJSON(w, http.StatusOK, out)
 }

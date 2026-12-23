@@ -22,12 +22,17 @@ type Applied struct {
 	// created). Values are strings, bools, int64s, time.Times or nil.
 	Values map[string]any
 	Before map[string]any
+	// Unfiled is whether the row is in someone's Unfiled, where nobody else is
+	// to hear of it.
+	Unfiled bool
+	// Along are the pages that moved with a page, those under it.
+	Along []string
 	// At is when the server applied it, and Clock when it was made, by
 	// its HLC.
 	At    time.Time
 	Clock time.Time
 	// Via is the API token it came through, if any. FromDoc says it was the
-	// live document writing a section's or a page's text, as it does while typing.
+	// live document writing a page's text, as it does while typing.
 	Via     string
 	FromDoc bool
 	// Fields is the row as REST shows it, worked out only if asked for.
@@ -87,12 +92,11 @@ type ThreadBrief struct {
 	Deleted   bool
 }
 
-// Place is where a page is: the kind of space, and the project or series
-// it is for. Whoever is told of the page must see it
-// (Sees), which this does not say.
+// Place is where a page is: in a project, or in someone's Unfiled, which they
+// alone see. Whoever is told of the page must see it (Sees), which this does not
+// say.
 type Place struct {
-	Kind                string // bible or notes
-	ProjectID, SeriesID string
+	ProjectID, UnfiledBy string
 }
 
 // Thread describes a thread on a page. It counts as deleted while it,
@@ -120,8 +124,7 @@ type PageBrief struct {
 	Place
 	// Title is what the page is called.
 	Title string
-	// Deleted is true for a page in the trash, or in a space, project or
-	// series that is.
+	// Deleted is true for a page in the trash, or in a project that is.
 	Deleted bool
 }
 
@@ -133,57 +136,18 @@ func (s *Service) Page(ctx context.Context, pageID string) (PageBrief, bool, err
 		return PageBrief{}, false, err
 	}
 	p := PageBrief{ID: page.id, LibraryID: page.libraryID}
-	p.Title, _ = page.values["title"].(string)
-	spaceID, _ := page.values["space_id"].(string)
-	space, err := loadRow(ctx, d, d.Dialect, entities["space"], spaceID)
-	if err != nil {
-		return PageBrief{}, false, err
-	}
-	p.Kind, _ = space.values["kind"].(string)
-	p.ProjectID, _ = space.values["project_id"].(string)
-	p.SeriesID, _ = space.values["series_id"].(string)
-	owner, ownerID := entities["series"], p.SeriesID
+	p.Title = nameOf(page.values)
+	p.ProjectID, _ = page.values["project_id"].(string)
+	p.UnfiledBy, _ = page.values["unfiled_by"].(string)
+	p.Deleted = page.values["deleted_at"] != nil
 	if p.ProjectID != "" {
-		owner, ownerID = entities["project"], p.ProjectID
-	}
-	of, err := loadRow(ctx, d, d.Dialect, owner, ownerID)
-	if err != nil {
-		return PageBrief{}, false, err
-	}
-	p.Deleted = page.values["deleted_at"] != nil || space.values["deleted_at"] != nil || of.values["deleted_at"] != nil
-	if p.Title == "" {
-		p.Title = "Untitled"
+		of, err := loadRow(ctx, d, d.Dialect, entities["project"], p.ProjectID)
+		if err != nil {
+			return PageBrief{}, false, err
+		}
+		p.Deleted = p.Deleted || of.values["deleted_at"] != nil
 	}
 	return p, true, nil
-}
-
-// SectionBrief is what notifications need to know about a section.
-type SectionBrief struct {
-	ID, ProjectID, LibraryID, Title string
-	// Deleted is true for a section in the trash, or in a project that is.
-	Deleted bool
-}
-
-// Section describes a section, and reports false if there is no such
-// section. Whoever is told its title must see it (Sees).
-func (s *Service) Section(ctx context.Context, sectionID string) (SectionBrief, bool, error) {
-	d := s.st.DB()
-	r, err := loadRow(ctx, d, d.Dialect, entities["section"], sectionID)
-	if err != nil || !r.exists {
-		return SectionBrief{}, false, err
-	}
-	b := SectionBrief{ID: r.id, LibraryID: r.libraryID, Deleted: r.values["deleted_at"] != nil}
-	b.ProjectID, _ = r.values["project_id"].(string)
-	b.Title, _ = r.values["title"].(string)
-	if b.Title == "" {
-		b.Title = "Untitled"
-	}
-	project, err := loadRow(ctx, d, d.Dialect, entities["project"], b.ProjectID)
-	if err != nil {
-		return SectionBrief{}, false, err
-	}
-	b.Deleted = b.Deleted || project.values["deleted_at"] != nil
-	return b, true, nil
 }
 
 // ThreadPeople are who wrote in a thread, and who began it.

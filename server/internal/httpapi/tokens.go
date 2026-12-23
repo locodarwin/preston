@@ -84,6 +84,14 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 			return readOnly
 		}
 		return ""
+	case collection == "page-moves":
+		if read || len(parts) != 3 {
+			return closed
+		}
+		if !t.CanWrite {
+			return readOnly
+		}
+		return ""
 	case !restCollections()[collection]:
 		return closed
 	}
@@ -99,10 +107,9 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 }
 
 var tokenSubpaths = map[string]bool{
-	"sections/activity": true, "sections/versions": true, "pages/versions": true, "pages/attachments": true,
+	"pages/versions": true, "pages/attachments": true,
 	"attachments/file": true, "files/versions": true, "file-versions/file": true,
 	"files/check-out": true, "files/check-in": true,
-	"projects/drafts": true, "projects/draft-texts": true, "drafts/sections": true, "drafts/texts": true, "drafts/restore": true,
 }
 
 func tokenJSON(t accounts.Token) api.ApiToken {

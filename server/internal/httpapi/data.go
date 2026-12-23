@@ -28,24 +28,29 @@ func (h *handlers) GetDeletionPreview(w http.ResponseWriter, r *http.Request) {
 	if a == nil {
 		return
 	}
-	list, err := h.acc.DeletedBooks(r.Context(), a.User.ID)
+	list, err := h.acc.DeletedProjects(r.Context(), a.User.ID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	type book struct {
+	type project struct {
 		ProjectID string `json:"projectId"`
 		LibraryID string `json:"libraryId"`
 		Name      string `json:"name"`
 		PassesOn  bool   `json:"passesOn"`
 	}
 	out := struct {
-		PrivateBooks []book `json:"privateBooks"`
-	}{[]book{}}
-	for _, b := range list {
-		if a.Reaches(b.LibraryID) {
-			out.PrivateBooks = append(out.PrivateBooks, book(b))
+		PrivateProjects []project `json:"privateProjects"`
+		Unfiled         int       `json:"unfiled"`
+	}{PrivateProjects: []project{}}
+	for _, p := range list {
+		if a.Reaches(p.LibraryID) {
+			out.PrivateProjects = append(out.PrivateProjects, project(p))
 		}
+	}
+	if out.Unfiled, err = h.acc.DeletedUnfiled(r.Context(), a.User.ID, a.Reaches); err != nil {
+		h.fail(w, r, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, out)
 }

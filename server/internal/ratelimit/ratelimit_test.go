@@ -77,26 +77,3 @@ func TestTake(t *testing.T) {
 		t.Fatal("10 refilled in 10 seconds, refused")
 	}
 }
-
-func TestOwe(t *testing.T) {
-	clock := time.Unix(0, 0)
-	l := NewPerHour(100, 100)
-	l.now = func() time.Time { return clock }
-	if ok, _ := l.Owe("a", 250); !ok {
-		t.Fatal("more than the burst is refused, and never could be had")
-	}
-	if ok, wait := l.Owe("a", 10); ok || wait.Round(time.Minute) != 96*time.Minute {
-		t.Fatalf("with 150 owed, ten more: %v, after %s", ok, wait)
-	}
-	clock = clock.Add(97 * time.Minute)
-	if ok, _ := l.Owe("a", 10); !ok {
-		t.Fatal("made up for, it is still refused")
-	}
-	// Owing is for one key, and what is large needs half the burst to be there.
-	if ok, _ := l.Owe("b", 60); !ok {
-		t.Fatal("keys must not share a bucket")
-	}
-	if ok, wait := l.Owe("b", 60); ok || wait.Round(time.Minute) != 6*time.Minute {
-		t.Fatalf("with 40 left, 60: %v, after %s", ok, wait)
-	}
-}

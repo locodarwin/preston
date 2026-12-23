@@ -86,6 +86,10 @@ func checkNewID(e *entity, r *row, libraryID string, chosen bool) error {
 	return nil
 }
 
+// wordLists are the fields that name the list a word is in; with neither it is
+// in the library's.
+var wordLists = []string{"user_id", "project_id"}
+
 // checkOneList holds a new word to at most one of the lists it can name: a
 // person's or a project's, and with neither it is in the library's.
 func checkOneList(e *entity, r *row) error {

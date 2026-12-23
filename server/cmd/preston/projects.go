@@ -17,8 +17,8 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// What whoever runs the server can do about the books of someone who can no
-// longer be reached. A private book's title is not theirs to read, so it is
+// What whoever runs the server can do about the projects of someone who can
+// no longer be reached. A private one's name is not theirs to read, so it is
 // not printed: its ID, its size and the library it is in tell it apart.
 
 func userByEmail(ctx context.Context, st *store.Store, raw string) (store.User, error) {
@@ -33,55 +33,55 @@ func userByEmail(ctx context.Context, st *store.Store, raw string) (store.User, 
 	return u, err
 }
 
-// listBooks prints the books someone owns, for handOverBook.
-func listBooks(args []string, out io.Writer) error {
+// listProjects prints the projects someone owns, for handOverProject.
+func listProjects(args []string, out io.Writer) error {
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
-		return errors.New("usage: preston book list <email> [settings flags]")
+		return errors.New("usage: preston project list <email> [settings flags]")
 	}
-	return withStore("preston book list", args[1:], func(ctx context.Context, _ config.Config, st *store.Store, _ *slog.Logger) error {
+	return withStore("preston project list", args[1:], func(ctx context.Context, _ config.Config, st *store.Store, _ *slog.Logger) error {
 		u, err := userByEmail(ctx, st, args[0])
 		if err != nil {
 			return err
 		}
-		books, err := st.ListBooksForServer(ctx, sql.NullString{String: u.ID, Valid: true})
+		projects, err := st.ListProjectsForServer(ctx, sql.NullString{String: u.ID, Valid: true})
 		if err != nil {
 			return err
 		}
-		if len(books) == 0 {
-			_, err := fmt.Fprintf(out, "%s owns no books.\n", printable(u.Name))
+		if len(projects) == 0 {
+			_, err := fmt.Fprintf(out, "%s owns no projects.\n", printable(u.Name))
 			return err
 		}
 		w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 		_, _ = fmt.Fprintln(w, "ID\tLIBRARY\tPRIVATE\tMADE\tKB")
-		for _, b := range books {
+		for _, p := range projects {
 			private := "no"
-			if b.Private {
+			if p.Private {
 				private = "yes"
 			}
-			_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\n", b.ID, printable(b.LibraryName), private, b.CreatedAt.Format("2006-01-02"), (b.Bytes+1023)/1024)
+			_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%d\n", p.ID, printable(p.LibraryName), private, p.CreatedAt.Format("2006-01-02"), (p.Bytes+1023)/1024)
 		}
 		return w.Flush()
 	})
 }
 
-// handOverBook makes someone else the owner of a book. It works with the
-// server running, which tells whose it was and whose it is; the book's own
+// handOverProject makes someone else the owner of a project. It works with the
+// server running, which tells whose it was and whose it is; the project's own
 // history says it too.
-func handOverBook(args []string, out io.Writer) error {
+func handOverProject(args []string, out io.Writer) error {
 	if len(args) < 2 || strings.HasPrefix(args[0], "-") || strings.HasPrefix(args[1], "-") {
-		return errors.New("usage: preston book hand-over <book-id> <email> [settings flags]")
+		return errors.New("usage: preston project hand-over <project-id> <email> [settings flags]")
 	}
-	return withStore("preston book hand-over", args[2:], func(ctx context.Context, _ config.Config, st *store.Store, log *slog.Logger) error {
+	return withStore("preston project hand-over", args[2:], func(ctx context.Context, _ config.Config, st *store.Store, log *slog.Logger) error {
 		u, err := userByEmail(ctx, st, args[1])
 		if err != nil {
 			return err
 		}
 		sync := syncer.New(st, log, nil)
-		sync.SetHandOverNotice(notify.BookHandedOver)
+		sync.SetHandOverNotice(notify.ProjectHandedOver)
 		if err := sync.HandOverAsServer(ctx, args[0], u.ID); err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(out, "%s now owns the book %s. They and whoever owned it before are told.\n", printable(u.Name), args[0])
+		_, err = fmt.Fprintf(out, "%s now owns the project %s. They and whoever owned it before are told.\n", printable(u.Name), args[0])
 		return err
 	})
 }

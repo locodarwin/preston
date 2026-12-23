@@ -6,10 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
-
-	"github.com/google/uuid"
 
 	"github.com/locodarwin/preston/server/internal/access"
 	"github.com/locodarwin/preston/server/internal/apperr"
@@ -21,9 +18,6 @@ import (
 
 // TrashDays is how long what was deleted can be restored.
 const TrashDays = 30
-
-// viaField holds, in a history entry's data, the API token it came through.
-const viaField = "_via"
 
 // Someone is what a guest sees for someone they share no project with.
 const Someone = "Someone"
@@ -55,89 +49,38 @@ func nameFor(hidden map[string]bool, actorID, name string) string {
 	return name
 }
 
-// recordActivity writes what an accepted op did to a section into its
-// history, in a form the app can turn into a sentence. Reordering is not
-// news, and neither is the text, whose own history is its versions
-// (versions.go).
-func (s *Service) recordActivity(ctx context.Context, q store.Queries, e *entity, r *row, accepted []string, wasDeleted bool, actor, libraryID string, now time.Time) error {
-	if e.name != "section" {
-		return nil
-	}
-	fields := map[string]any{}
-	for _, name := range accepted {
-		if name != "sort_key" && name != "body" {
-			fields[name] = jsonValue(r.values[name])
-		}
-	}
-	if len(fields) == 0 {
-		return nil
-	}
-	kind := "changed"
-	switch {
-	case !r.exists:
-		kind = "created"
-	case slices.Contains(accepted, "deleted_at") && r.values["deleted_at"] != nil:
-		kind = "deleted"
-	case slices.Contains(accepted, "deleted_at") && wasDeleted:
-		kind = "restored"
-	}
-	if via := viaOf(ctx); via != "" {
-		fields[viaField] = via
-	}
-	data, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	// A time-ordered ID keeps events in the order they happened when two
-	// share a clock tick, as they can on Windows: the list breaks ties on it.
-	return q.InsertActivity(ctx, sqlitedb.InsertActivityParams{
-		ID: uuid.Must(uuid.NewV7()).String(), LibraryID: libraryID, SectionID: r.id, ActorID: actor,
-		Entity: e.name, EntityID: r.id, Kind: kind, Data: string(data), Now: now,
-	})
-}
-
-// Event is one entry in a section's history.
+// Event is one entry in a project's own history: that it went to someone else,
+// was made private or opened, or came from another library.
 type Event struct {
 	ID        string         `json:"id"`
 	ActorID   string         `json:"actorId"`
 	ActorName string         `json:"actorName"`
-	Via       string         `json:"via,omitempty"`
-	Entity    string         `json:"entity"`
-	EntityID  string         `json:"entityId"`
 	Kind      string         `json:"kind"`
 	Fields    map[string]any `json:"fields"`
 	At        time.Time      `json:"at"`
 }
 
-// Activity returns a section's history, newest first.
-func (s *Service) Activity(ctx context.Context, userID, libraryID, sectionID string) ([]Event, error) {
-	return s.activityOf(ctx, userID, libraryID, "section", sectionID)
-}
-
-// activityOf is the history of a section, or of a project itself.
-func (s *Service) activityOf(ctx context.Context, userID, libraryID, entity, id string) ([]Event, error) {
+// ProjectEvents is a project's own history, newest first, for someone who may
+// read it.
+func (s *Service) ProjectEvents(ctx context.Context, userID, libraryID, projectID string) ([]Event, error) {
 	v, err := s.viewer(ctx, s.st, userID, libraryID)
 	if err != nil {
 		return nil, err
 	}
 	d := s.st.DB()
-	e := entities[entity]
-	r, err := loadRow(ctx, d, d.Dialect, e, id)
+	e := entities["project"]
+	r, err := loadRow(ctx, d, d.Dialect, e, projectID)
 	if err != nil {
 		return nil, err
 	}
-	if !r.exists || r.libraryID != libraryID || !v.sees(ownScope(e, r)) {
+	in := ownScope(e, r)
+	if !r.exists || r.libraryID != libraryID || !v.sees(in) {
 		return nil, noSuch(e)
 	}
-	project := id
-	if e.name == "section" {
-		project, _ = r.values["project_id"].(string)
-	}
-	if err := v.mayReadHistory(project); err != nil {
+	if err := v.mayReadHistory(in); err != nil {
 		return nil, err
 	}
-	held := v.heldBack(e, project)
-	rows, err := s.st.ListActivity(ctx, sqlitedb.ListActivityParams{LibraryID: libraryID, SectionID: id, MaxRows: 200})
+	rows, err := s.st.ListActivity(ctx, sqlitedb.ListActivityParams{LibraryID: libraryID, ProjectID: projectID, MaxRows: 200})
 	if err != nil {
 		return nil, err
 	}
@@ -153,29 +96,12 @@ func (s *Service) activityOf(ctx context.Context, userID, libraryID, entity, id 
 		if hidden[actor] {
 			actor = ""
 		}
-		out[i] = Event{ID: r.ID, ActorID: actor, ActorName: nameFor(hidden, r.ActorID, r.ActorName), Entity: r.Entity, EntityID: r.EntityID, Kind: r.Kind, At: r.CreatedAt}
+		out[i] = Event{ID: r.ID, ActorID: actor, ActorName: nameFor(hidden, r.ActorID, r.ActorName), Kind: r.Kind, At: r.CreatedAt}
 		if err := json.Unmarshal([]byte(r.Data), &out[i].Fields); err != nil {
 			return nil, err
 		}
-		for _, name := range held {
-			delete(out[i].Fields, name)
-		}
-		if via, ok := out[i].Fields[viaField].(string); ok {
-			delete(out[i].Fields, viaField)
-			if !hidden[r.ActorID] {
-				out[i].Via = via
-			}
-		}
 	}
 	return out, nil
-}
-
-// mayReadHistory refuses someone who sees a book's text the history of it.
-func (v *viewer) mayReadHistory(projectID string) error {
-	if v.level(projectID, authz.Desk) < authz.See {
-		return apperr.New(apperr.Forbidden, "Your role in this book does not allow reading its history.")
-	}
-	return nil
 }
 
 // inTrash are the entities whose deleted rows the trash lists, for people to
@@ -210,7 +136,7 @@ func (s *Service) Trash(ctx context.Context, userID, libraryID string) ([]Row, e
 		}
 		for _, r := range rows {
 			if v.sees(scopes[r.id]) {
-				snap := v.show(e, r.row)
+				snap := r.row.snapshot(e)
 				at := r.updated.UTC()
 				snap.TrashedAt = &at
 				out = append(out, snap)

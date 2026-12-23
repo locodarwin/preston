@@ -15,7 +15,7 @@ import (
 // request.
 var ErrNotOurs = errors.New("this database was made by an early test build of Preston, and this Preston can't use it. " +
 	"Nothing in it was changed. To start afresh, give Preston a new data folder. " +
-	"To keep the books in this one, open it with the build that made it, export them there, and import them here")
+	"What is in this one can still be read with the build that made it")
 
 // CheckMade refuses, with ErrNotOurs, a database whose tables are not those
 // this binary's migrations make up to the version it is at. It only reads.

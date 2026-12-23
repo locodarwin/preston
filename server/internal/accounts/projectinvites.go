@@ -1,9 +1,8 @@
 package accounts
 
-// Invitations to one book. Whoever manages the book's people sends them
-// (authz.ManagePeople), and they say nothing of the library the book is in:
-// who accepts one is a guest there, in that book. A personal library has
-// guests in no other way.
+// Invitations to one project. Whoever manages its people sends them
+// (authz.ManagePeople), and they say nothing of the library it is in: who
+// accepts one is a guest there, in that project. A personal library has none.
 
 import (
 	"context"
@@ -16,24 +15,27 @@ import (
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
 )
 
-// InviteToBook emails someone a link into a book. Someone who is in its
+// InviteToProject emails someone a link into a project. Someone who is in its
 // library already is given the role at once, and no invitation is made.
-func (s *Service) InviteToBook(ctx context.Context, inviter store.User, libraryID, projectID, rawEmail string, role authz.BookRole) (*store.Invite, error) {
+func (s *Service) InviteToProject(ctx context.Context, inviter store.User, libraryID, projectID, rawEmail string, role authz.ProjectRole) (*store.Invite, error) {
 	email, err := normalizeEmail(rawEmail)
 	if err != nil {
 		return nil, err
 	}
-	p, _, err := s.book(ctx, s.st, inviter.ID, libraryID, projectID, authz.ManagePeople)
+	p, _, err := s.project(ctx, s.st, inviter.ID, libraryID, projectID, authz.ManagePeople)
 	if err != nil {
 		return nil, err
 	}
-	if !role.Valid() || role == authz.BookOwner {
-		return nil, fail(Invalid, "%q is not a role someone can be given in a book.", role)
+	if err := notPersonal(ctx, s.st, libraryID); err != nil {
+		return nil, err
+	}
+	if !role.Valid() || role == authz.ProjectOwner {
+		return nil, fail(Invalid, "%q is not a role someone can be given in a subnotebook.", role)
 	}
 	if existing, err := s.st.GetUserByEmail(ctx, email); err == nil {
 		_, err := s.st.GetMembership(ctx, sqlitedb.GetMembershipParams{LibraryID: libraryID, UserID: existing.ID})
 		if err == nil {
-			return nil, s.SetBookRole(ctx, inviter.ID, libraryID, projectID, existing.ID, role)
+			return nil, s.SetProjectRole(ctx, inviter.ID, libraryID, projectID, existing.ID, role)
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
@@ -42,9 +44,9 @@ func (s *Service) InviteToBook(ctx context.Context, inviter store.User, libraryI
 		return nil, err
 	}
 	inv, err := s.sendInvite(ctx, inviter, invitation{
-		libraryID: libraryID, email: email, role: authz.Guest, projectID: projectID, bookRole: role,
-		subject: inviter.Name + " invited you to the book " + p.Name + " on Preston",
-		text:    inviter.Name + " invited you to the book " + p.Name + " on Preston, " + bookRoleWords[role] + ".",
+		libraryID: libraryID, email: email, role: authz.Guest, projectID: projectID, projectRole: role,
+		subject: inviter.Name + " invited you to the subnotebook " + p.Name + " on Preston",
+		text:    inviter.Name + " invited you to the subnotebook " + p.Name + " on Preston, " + roleWords[role] + ".",
 	})
 	if err != nil {
 		return nil, err
@@ -52,18 +54,17 @@ func (s *Service) InviteToBook(ctx context.Context, inviter store.User, libraryI
 	return &inv, nil
 }
 
-// bookRoleWords says what each role in a book is, for someone who may not
+// roleWords says what each role in a project is, for someone who may not
 // have heard of any.
-var bookRoleWords = map[authz.BookRole]string{
-	authz.CoAuthor:  "to write it with them",
-	authz.Editor:    "to edit it",
+var roleWords = map[authz.ProjectRole]string{
+	authz.Editor:    "to write in it with them",
 	authz.Commenter: "to read it and comment on it",
 	authz.Reader:    "to read it",
 }
 
-// BookInvites lists the open invitations to a book, for whoever may send them.
-func (s *Service) BookInvites(ctx context.Context, userID, libraryID, projectID string) ([]store.Invite, error) {
-	if _, _, err := s.book(ctx, s.st, userID, libraryID, projectID, authz.ManagePeople); err != nil {
+// ProjectInvites lists the open invitations to a project, for whoever may send them.
+func (s *Service) ProjectInvites(ctx context.Context, userID, libraryID, projectID string) ([]store.Invite, error) {
+	if _, _, err := s.project(ctx, s.st, userID, libraryID, projectID, authz.ManagePeople); err != nil {
 		return nil, err
 	}
 	list, err := s.st.ListPendingInvites(ctx, sqlitedb.ListPendingInvitesParams{LibraryID: libraryID, Now: store.Now()})
@@ -74,7 +75,7 @@ func (s *Service) BookInvites(ctx context.Context, userID, libraryID, projectID 
 }
 
 // managesInvite is whether someone may see and cancel an open invitation: one
-// to a book, if they manage its people, and any other if they may invite to
+// to a project, if they manage its people, and any other if they may invite to
 // the library.
 func (s *Service) managesInvite(ctx context.Context, q store.Queries, userID, libraryID string, library authz.Role, inv store.Invite) (bool, error) {
 	if !inv.ProjectID.Valid {
@@ -88,7 +89,7 @@ func (s *Service) managesInvite(ctx context.Context, q store.Queries, userID, li
 		return false, err
 	}
 	role, err := roleIn(ctx, q, p, userID, library)
-	return authz.CanInBook(role, authz.ManagePeople), err
+	return authz.CanInProject(role, authz.ManagePeople), err
 }
 
 // maySend is whether whoever sent an invitation could send it now: it is not a
@@ -110,12 +111,12 @@ func maySend(ctx context.Context, q store.Queries, inv InvitePreview) (bool, err
 		return false, err // GetPendingInvite found the project
 	}
 	role, err := roleIn(ctx, q, p, inv.InvitedBy, library)
-	return authz.CanInBook(role, authz.ManagePeople), err
+	return authz.CanInProject(role, authz.ManagePeople), err
 }
 
-// joinBook gives the role of an invitation to a book to whoever accepts it,
+// joinProject gives the role of an invitation to a project to whoever accepts it,
 // a member of the library already or since just now.
-func joinBook(ctx context.Context, q store.Queries, inv InvitePreview, userID string, library authz.Role) error {
+func joinProject(ctx context.Context, q store.Queries, inv InvitePreview, userID string, library authz.Role) error {
 	p, err := q.GetProject(ctx, inv.ProjectID.String)
 	if err != nil {
 		return err
@@ -128,6 +129,6 @@ func joinBook(ctx context.Context, q store.Queries, inv InvitePreview, userID st
 		return fail(Conflict, "You are already in %s.", inv.ProjectName.String)
 	}
 	return q.PutProjectPerson(ctx, sqlitedb.PutProjectPersonParams{
-		ProjectID: p.ID, UserID: userID, Role: inv.BookRole.String, AddedBy: sql.NullString{String: inv.InvitedBy, Valid: true}, Now: store.Now(),
+		ProjectID: p.ID, UserID: userID, Role: inv.ProjectRole.String, AddedBy: sql.NullString{String: inv.InvitedBy, Valid: true}, Now: store.Now(),
 	})
 }

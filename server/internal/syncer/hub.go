@@ -36,6 +36,9 @@ type Hub struct {
 	conns map[*client]struct{}
 	docs  DocAccess
 	rooms map[string]*room
+	// closed counts the times that people were taken out of rooms because of
+	// what they see.
+	closed uint64
 }
 
 type client struct {
@@ -122,6 +125,7 @@ func (h *Hub) AccessChanged(libraryID, userID string) {
 	// Their open documents in the library are left; the device opens
 	// them again, and is let in again where it still may be.
 	h.mu.Lock()
+	h.closed++
 	for c := range h.conns {
 		if c.userID == userID {
 			h.leaveAll(c, libraryID)

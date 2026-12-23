@@ -27,7 +27,7 @@ var ErrUnderWay = errors.New("a backup is being made")
 
 // StorageKeys lists every file that a backup in dir names. A backup holds
 // rows and not the files they name, so those stay on the disk for as long as
-// the backup does; otherwise a restored book would have lost the files
+// the backup does; otherwise a restored note would have lost the files
 // removed since. Read the database's own keys first: a backup made meanwhile
 // is then either listed here or still under way, which is ErrUnderWay.
 func StorageKeys(ctx context.Context, dir string) (map[string]bool, error) {

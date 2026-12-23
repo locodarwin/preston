@@ -75,24 +75,6 @@ func (l *Limiter) Take(key string, n float64) (bool, time.Duration) {
 	return true, 0
 }
 
-// Owe spends n tokens for key even where that is more than it has, which it
-// then owes: nothing more is to be had until they have come back. It is for
-// what may cost more than Burst at once, and refuses only a key with neither
-// n tokens nor half of Burst, saying how long until it has. In the long run a
-// key spends no faster than Rate all the same.
-func (l *Limiter) Owe(key string, n float64) (bool, time.Duration) {
-	need := min(n, l.Burst/2)
-	if ok, wait := l.Take(key, need); !ok {
-		return false, wait
-	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if b := l.buckets[key]; b != nil {
-		b.tokens -= n - need
-	}
-	return true, 0
-}
-
 // sweep drops full buckets now and then so the map cannot grow forever.
 func (l *Limiter) sweep(now time.Time) {
 	if now.Sub(l.swept) < time.Minute {

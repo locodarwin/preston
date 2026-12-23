@@ -12,19 +12,18 @@ type Meeting struct {
 	me *Person
 	// People is every member of the library, by user ID.
 	People map[string]*Person
-	// Books are the projects the one asking is in, and Owners whose every
-	// project of the library is.
-	Books  []string
-	Owners map[string]string
-	worked map[work]bool
+	// Projects are those the one asking is in, and Owners whose every project
+	// of the library is.
+	Projects []string
+	Owners   map[string]string
+	worked   map[work]bool
 }
 
-// work is someone's having done something in a part of a project that whoever
-// sees the part sees their name on.
+// work is someone's having done something that whoever sees it sees their name
+// on: in a project, in the Unfiled of the person named in unfiled, or with
+// neither in what is the library's own.
 type work struct {
-	project string
-	part    authz.Part
-	user    string
+	project, unfiled, user string
 }
 
 // Meet reads who a member of a library may learn of. Nobody, for someone who
@@ -39,16 +38,16 @@ func Meet(ctx context.Context, q store.Queries, libraryID, userID string) (*Meet
 		m.People[p.UserID] = p
 	}
 	if m.me = m.People[userID]; m.me == nil {
-		return &Meeting{me: &Person{UserID: userID}}, nil
+		return &Meeting{me: &Person{UserID: userID}, worked: map[work]bool{}}, nil
 	}
-	books, err := q.ListBooks(ctx, libraryID)
+	projects, err := q.ListProjects(ctx, libraryID)
 	if err != nil {
 		return nil, err
 	}
-	for _, b := range books {
+	for _, b := range projects {
 		m.Owners[b.ID] = b.OwnerID.String
 		if m.me.In(b.ID).Valid() {
-			m.Books = append(m.Books, b.ID)
+			m.Projects = append(m.Projects, b.ID)
 		}
 	}
 	if m.me.Library != authz.Guest {
@@ -58,14 +57,17 @@ func Meet(ctx context.Context, q store.Queries, libraryID, userID string) (*Meet
 }
 
 // ReadWork reads who has worked on what in the library, which In and Hidden
-// ask about a guest's books, and Knows about anyone.
+// ask about a guest's projects, and Knows about anyone.
 func (m *Meeting) ReadWork(ctx context.Context, q store.Queries, libraryID string) error {
 	workers, err := q.ListWorkers(ctx, libraryID)
 	if err != nil {
 		return err
 	}
 	for _, w := range workers {
-		m.worked[work{w.ProjectID, authz.Part(w.Part), w.UserID}] = true
+		if w.UnfiledBy != "" && w.UnfiledBy != m.me.UserID {
+			continue // nobody else is to know that it is there
+		}
+		m.worked[work{w.ProjectID, w.UnfiledBy, w.UserID}] = true
 	}
 	return nil
 }
@@ -77,7 +79,14 @@ func (m *Meeting) Knows(userID string) bool {
 		if w.user != userID {
 			continue
 		}
-		if w.project == "" && authz.Can(m.me.Library, authz.EditContent) || w.project != "" && m.me.Level(w.project, w.part) >= authz.See {
+		switch {
+		case w.unfiled != "":
+			return true // the one asking's own
+		case w.project != "":
+			if m.me.Level(w.project) >= authz.See {
+				return true
+			}
+		case authz.Can(m.me.Library, authz.EditContent):
 			return true
 		}
 	}
@@ -85,7 +94,7 @@ func (m *Meeting) Knows(userID string) bool {
 }
 
 // WhoMeets lists the others in a library who may learn that someone is in it:
-// its members, and those guests with a book in common.
+// its members, and those guests with a project in common.
 func WhoMeets(ctx context.Context, q store.Queries, libraryID, userID string) ([]string, error) {
 	everyone, err := q.ListMemberRoles(ctx, libraryID)
 	if err != nil {
@@ -122,7 +131,7 @@ func (m *Meeting) Worked(projectID, userID string) bool {
 }
 
 // In is whether the one asking may learn that someone is in a project. To a
-// guest, a member of the library who could open the book but never did
+// guest, a member of the library who could open the project but never did
 // anything in what the guest sees of it is not in it: that they are in the
 // library is not a guest's to know.
 func (m *Meeting) In(projectID string, them *Person) bool {
@@ -133,24 +142,23 @@ func (m *Meeting) In(projectID string, them *Person) bool {
 	if m.me.Library != authz.Guest || them.Belongs(projectID) {
 		return true
 	}
-	for _, part := range authz.Parts {
-		if m.me.Level(projectID, part) >= authz.See && m.worked[work{projectID, part, them.UserID}] {
-			return true
-		}
-	}
-	return false
+	return m.worked[work{project: projectID, user: them.UserID}]
 }
 
 // Hidden is whether someone in the library may not be named to the one
-// asking: a guest is told of the people of their own books. Someone who has
-// left the library is named where they did something.
+// asking: a guest is told of the people of their own projects, and of whoever
+// wrote on what is in their own Unfiled. Someone who has left the library is
+// named where they did something.
 func (m *Meeting) Hidden(userID string) bool {
 	them := m.People[userID]
 	if m.me.Library != authz.Guest || them == nil || userID == m.me.UserID {
 		return false
 	}
-	for _, book := range m.Books {
-		if m.In(book, them) {
+	if m.worked[work{unfiled: m.me.UserID, user: userID}] {
+		return false
+	}
+	for _, project := range m.Projects {
+		if m.In(project, them) {
 			return false
 		}
 	}

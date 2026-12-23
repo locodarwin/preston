@@ -72,7 +72,7 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Authenti
 
 // canWait reports whether noting that something was used failed only for
 // want of a turn or of room on the disk. The next request notes it, and this
-// one goes on: with a full disk people can still read their books, and take
+// one goes on: with a full disk people can still read their notes, and take
 // a copy of them.
 func (s *Service) canWait(err error) bool {
 	if !db.IsBusy(err) && !db.IsFull(err) {

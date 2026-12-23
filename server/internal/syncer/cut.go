@@ -16,7 +16,7 @@ const (
 )
 
 // isCut is whether much of what was says is nowhere in now, as when someone
-// selects a whole scene and types over it. Words that only moved are not
+// selects a whole page and types over it. Words that only moved are not
 // gone, and neither is a paragraph for having been typed in.
 func isCut(was, now string) bool {
 	all := utf8.RuneCountInString(was)

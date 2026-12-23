@@ -7,9 +7,8 @@ package syncer
 // edit the page may lock or unlock it. A subpage may still be made under
 // a locked page, since that leaves the page as it is; but a page with a
 // locked page anywhere under it is not moved or deleted, since that would
-// take the locked one with it. A whole bible or its notes becoming the
-// series' (spaces.go) moves no page from its place in them, so locked pages
-// go along.
+// take the locked one with it. A whole project that goes to another library
+// moves no page from its place in it, so locked pages go along.
 
 import (
 	"context"
@@ -21,6 +20,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/apperr"
 	"github.com/locodarwin/preston/server/internal/db"
+	"github.com/locodarwin/preston/server/internal/notename"
 	"github.com/locodarwin/preston/server/internal/store"
 )
 
@@ -35,7 +35,7 @@ const LockedCode = "page_locked"
 // lockFields are a page's lock, written together.
 var lockFields = []string{"locked_by", "locked_at"}
 
-// Page history events for a lock (doc_versions.event).
+// Page history events for a lock (page_versions.event).
 const (
 	eventLocked   = "locked"
 	eventUnlocked = "unlocked"
@@ -99,7 +99,7 @@ func checkPageLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, r *row, 
 		return lockRefusal(others[0], "%s", LockedMessage)
 	}
 	// Moving or deleting a page takes its subpages with it.
-	moving := slices.Contains(others, "parent_id") || slices.Contains(others, "space_id") || slices.Contains(others, "sort_key")
+	moving := slices.ContainsFunc(others, func(name string) bool { return slices.Contains(placeFields, name) })
 	deleting := slices.Contains(others, "deleted_at") && r.values["deleted_at"] != nil
 	if !moving && !deleting {
 		return nil
@@ -107,9 +107,6 @@ func checkPageLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, r *row, 
 	title, found, err := lockedUnder(ctx, tx, dialect, r.id)
 	if err != nil || !found {
 		return err
-	}
-	if title == "" {
-		title = "Untitled"
 	}
 	what := "move"
 	if deleting {
@@ -161,20 +158,20 @@ func fillHeldAt(r *row, previous map[string]any, atClock string, op Op, accepted
 }
 
 // lockedUnder finds a locked page anywhere under a page, among those not
-// in the trash, and gives its title.
+// in the trash, and gives what it is called.
 func lockedUnder(ctx context.Context, q querier, dialect db.Dialect, pageID string) (string, bool, error) {
-	var title string
+	var title, body string
 	err := q.QueryRowContext(ctx, rebind(dialect, `WITH RECURSIVE under(id) AS (
 			SELECT id FROM pages WHERE parent_id = ? AND deleted_at IS NULL
 			UNION
 			SELECT p.id FROM pages p JOIN under u ON p.parent_id = u.id WHERE p.deleted_at IS NULL
 		)
-		SELECT p.title FROM pages p JOIN under u ON p.id = u.id
-		WHERE p.locked_by IS NOT NULL ORDER BY p.sort_key, p.id LIMIT 1`), pageID).Scan(&title)
+		SELECT p.title, p.body FROM pages p JOIN under u ON p.id = u.id
+		WHERE p.locked_by IS NOT NULL ORDER BY p.sort_key, p.id LIMIT 1`), pageID).Scan(&title, &body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}
-	return title, err == nil, err
+	return notename.Shown(title, body), err == nil, err
 }
 
 // Checked-out files. A file in Files can be checked out by one person at a
@@ -183,7 +180,7 @@ func lockedUnder(ctx context.Context, q querier, dialect db.Dialect, pageID stri
 // deletes or brings back one of its versions, so nobody's work is written
 // over. Reading, downloading, renaming, moving and linking it stay open
 // to everyone. Anyone who may add a version may check a file out; only
-// the holder checks it in, and the book's owner, and owners and admins
+// the holder checks it in, and the project's owner, and owners and admins
 // of the library in one that is not private, may release someone
 // else's check-out, which tells the holder (notify). Unlike a page's
 // lock, a check-out guards someone's unsaved work.

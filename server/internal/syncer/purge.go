@@ -1,11 +1,11 @@
 package syncer
 
 // Emptying the trash. A purged row goes from the database, and what hangs off
-// it goes with it. Nothing says so to devices: to them it stays deleted, or
-// in something deleted, which they show nowhere. But rows that stay may name
-// one that went (a project its series, a page its template), and those are
-// changed, so their change is logged as any other for every device to take.
-// So is the end of a link to a bible that went, whose other end is live.
+// it goes with it. A page that goes is told to the devices that have it by the
+// entries the change log still holds of it (Pull); to those that heard of its
+// deletion long ago it stays deleted, which they show nowhere. But rows that
+// stay may name one that went (a page its template), and those are changed, so
+// their change is logged as any other for every device to take.
 
 import (
 	"context"
@@ -15,20 +15,18 @@ import (
 
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/store"
+	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
 )
 
 // loosened are the references that a purge of what they name sets to null.
 // The database does it (ON DELETE SET NULL), but for a page's picture, which
 // it does not hold as a reference.
 var loosened = []struct{ entity, field string }{
-	{"project", "series_id"},
-	{"space", "moved_to_id"},
 	{"page", "template_id"},
 	{"page", "picture_id"},
 	{"drawing_shape", "image_id"},
 	{"folder", "parent_id"},
 	{"file", "folder_id"},
-	{"jot", "project_id"},
 }
 
 // Purge permanently removes what has been in the trash more than TrashDays
@@ -59,10 +57,7 @@ func (s *Service) Purge(ctx context.Context) (int64, error) {
 			return total, err
 		}
 	}
-	if err := s.dropTexts(ctx, now); err != nil {
-		return total, err
-	}
-	return total, s.SettleAllBooks(ctx)
+	return total, s.SettleAll(ctx)
 }
 
 func (s *Service) purgeLibrary(ctx context.Context, libraryID string, before, now time.Time) (int64, error) {
@@ -94,10 +89,6 @@ func (s *Service) purgeLibrary(ctx context.Context, libraryID string, before, no
 			for _, id := range ids {
 				naming[i][id] = true
 			}
-		}
-		links, err := queryRows(ctx, tx, d.Dialect, entities["space_link"], " WHERE library_id = ? AND deleted_at IS NULL ORDER BY id", libraryID)
-		if err != nil {
-			return err
 		}
 		for _, name := range slices.Backward(syncOrder) {
 			query, args := "DELETE FROM "+entities[name].table+" WHERE library_id = ? AND deleted_at IS NOT NULL AND updated_at < ?", []any{libraryID, before}
@@ -143,21 +134,6 @@ func (s *Service) purgeLibrary(ctx context.Context, libraryID string, before, no
 		if reset, err = forgetPrivate(ctx, q, tx, d.Dialect, libraryID, private, people); err != nil {
 			return err
 		}
-		left, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM space_links WHERE library_id = ? AND deleted_at IS NULL"), libraryID)
-		if err != nil {
-			return err
-		}
-		for _, l := range links {
-			if slices.Contains(left, l.id) {
-				continue
-			}
-			l.values["deleted_at"] = now
-			l.clocks["deleted_at"] = clockAfter(serverHLC(now), l.clocks["deleted_at"])
-			if err := logChange(ctx, q, "", libraryID, entities["space_link"], l, []string{"deleted_at"}, ownScope(entities["space_link"], l), now); err != nil {
-				return err
-			}
-			told = true
-		}
 		return nil
 	})
 	if err == nil {
@@ -181,7 +157,7 @@ func forgetPrivate(ctx context.Context, q store.Queries, tx *sql.Tx, dialect db.
 	}
 	gone := slices.DeleteFunc(slices.Clone(private), func(id string) bool { return slices.Contains(left, id) })
 	for _, id := range gone {
-		if _, err := tx.ExecContext(ctx, rebind(dialect, "DELETE FROM change_log WHERE library_id = ? AND project_id LIKE ?"), libraryID, id+"/%"); err != nil {
+		if err := q.DeleteScopeChanges(ctx, sqlitedb.DeleteScopeChangesParams{LibraryID: libraryID, Scope: scope(id).null()}); err != nil {
 			return nil, err
 		}
 	}

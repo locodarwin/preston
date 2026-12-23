@@ -1,6 +1,6 @@
 package accounts
 
-// Who is in a book, and who may change that: its owner, and in a book that is
+// Who is in a project, and who may change that: its owner, and in one that is
 // not private the library's owners and admins too (authz.ManagePeople). Each
 // change of someone's role resets their copy of the library, so that their
 // devices load it afresh under the new one.
@@ -22,33 +22,33 @@ import (
 // shared with them (SharedAt set).
 type ProjectGuest = sqlitedb.ListProjectGuestsRow
 
-// BookPerson is someone in a book, as the person asking may know them.
-type BookPerson struct {
+// ProjectPerson is someone in a project, as the person asking may know them.
+type ProjectPerson struct {
 	ID     string
 	Name   string
 	Avatar sql.NullString
-	Role   authz.BookRole
+	Role   authz.ProjectRole
 	// ThroughLibrary marks someone there for what they are in the library:
-	// their role in the book is not the book's to change.
+	// their role in the project is not the project's to change.
 	ThroughLibrary bool
-	// Email is empty unless the person asking manages the book's people.
+	// Email is empty unless the person asking manages the project's people.
 	Email string
 }
 
 var errNoProject = fail(NotFound, "No such project.")
 
-// book is a project and what someone is in it, for whoever may do action
+// project is a project and what someone is in it, for whoever may do action
 // there. A project someone is not in, one in the trash and one that never was
 // are all none.
-func (s *Service) book(ctx context.Context, q store.Queries, userID, libraryID, projectID string, action authz.BookAction) (sqlitedb.GetProjectRow, authz.BookRole, error) {
-	p, role, err := s.inBook(ctx, q, userID, libraryID, projectID)
-	if err == nil && !authz.CanInBook(role, action) {
-		err = fail(Forbidden, "Your role in this book does not allow that.")
+func (s *Service) project(ctx context.Context, q store.Queries, userID, libraryID, projectID string, action authz.ProjectAction) (sqlitedb.GetProjectRow, authz.ProjectRole, error) {
+	p, role, err := s.inProject(ctx, q, userID, libraryID, projectID)
+	if err == nil && !authz.CanInProject(role, action) {
+		err = fail(Forbidden, "Your role in this subnotebook does not allow that.")
 	}
 	return p, role, err
 }
 
-func (s *Service) inBook(ctx context.Context, q store.Queries, userID, libraryID, projectID string) (sqlitedb.GetProjectRow, authz.BookRole, error) {
+func (s *Service) inProject(ctx context.Context, q store.Queries, userID, libraryID, projectID string) (sqlitedb.GetProjectRow, authz.ProjectRole, error) {
 	_, library, err := s.access(ctx, q, userID, libraryID, authz.ViewLibrary)
 	if err != nil {
 		return sqlitedb.GetProjectRow{}, "", err
@@ -67,18 +67,18 @@ func (s *Service) inBook(ctx context.Context, q store.Queries, userID, libraryID
 	return p, role, err
 }
 
-func roleIn(ctx context.Context, q store.Queries, p sqlitedb.GetProjectRow, userID string, library authz.Role) (authz.BookRole, error) {
+func roleIn(ctx context.Context, q store.Queries, p sqlitedb.GetProjectRow, userID string, library authz.Role) (authz.ProjectRole, error) {
 	given, err := q.GivenInProject(ctx, sqlitedb.GivenInProjectParams{ProjectID: p.ID, UserID: userID})
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", err
 	}
-	return authz.InBook(library, p.OwnerID.String == userID, p.Private, authz.BookRole(given)), nil
+	return authz.InProject(library, p.OwnerID.String == userID, p.Private, authz.ProjectRole(given)), nil
 }
 
-// BookPeople lists who is in a book, as far as the person asking may know
+// ProjectPeople lists who is in a project, as far as the person asking may know
 // (authz.Meets), its owner first and then by role.
-func (s *Service) BookPeople(ctx context.Context, userID, libraryID, projectID string) ([]BookPerson, error) {
-	p, mine, err := s.inBook(ctx, s.st, userID, libraryID, projectID)
+func (s *Service) ProjectPeople(ctx context.Context, userID, libraryID, projectID string) ([]ProjectPerson, error) {
+	p, mine, err := s.inProject(ctx, s.st, userID, libraryID, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (s *Service) BookPeople(ctx context.Context, userID, libraryID, projectID s
 	if err != nil {
 		return nil, err
 	}
-	out := []BookPerson{}
+	out := []ProjectPerson{}
 	for _, m := range members {
 		them := seen.People[m.ID]
 		if them == nil || m.ID != userID && !seen.In(projectID, them) {
@@ -100,16 +100,16 @@ func (s *Service) BookPeople(ctx context.Context, userID, libraryID, projectID s
 		if !role.Valid() {
 			continue
 		}
-		b := BookPerson{ID: m.ID, Name: m.Name, Avatar: m.Avatar, Role: role, ThroughLibrary: !them.Belongs(projectID)}
-		if p.OwnerID.String != m.ID && role == authz.BookOwner {
+		b := ProjectPerson{ID: m.ID, Name: m.Name, Avatar: m.Avatar, Role: role, ThroughLibrary: !them.Belongs(projectID)}
+		if p.OwnerID.String != m.ID && role == authz.ProjectOwner {
 			b.ThroughLibrary = true
 		}
-		if authz.CanInBook(mine, authz.ManagePeople) {
+		if authz.CanInProject(mine, authz.ManagePeople) {
 			b.Email = m.Email
 		}
 		out = append(out, b)
 	}
-	slices.SortStableFunc(out, func(a, b BookPerson) int {
+	slices.SortStableFunc(out, func(a, b ProjectPerson) int {
 		if a.ThroughLibrary != b.ThroughLibrary {
 			if a.ThroughLibrary {
 				return 1
@@ -117,7 +117,7 @@ func (s *Service) BookPeople(ctx context.Context, userID, libraryID, projectID s
 			return -1
 		}
 		if a.Role != b.Role {
-			return slices.Index(authz.BookRoles, a.Role) - slices.Index(authz.BookRoles, b.Role)
+			return slices.Index(authz.ProjectRoles, a.Role) - slices.Index(authz.ProjectRoles, b.Role)
 		}
 		return strings.Compare(a.Name, b.Name)
 	})
@@ -126,34 +126,37 @@ func (s *Service) BookPeople(ctx context.Context, userID, libraryID, projectID s
 
 // ProjectGuests lists a library's guests with whether each is in the project.
 func (s *Service) ProjectGuests(ctx context.Context, userID, libraryID, projectID string) ([]ProjectGuest, error) {
-	if _, _, err := s.book(ctx, s.st, userID, libraryID, projectID, authz.ManagePeople); err != nil {
+	if _, _, err := s.project(ctx, s.st, userID, libraryID, projectID, authz.ManagePeople); err != nil {
 		return nil, err
 	}
 	return s.st.ListProjectGuests(ctx, sqlitedb.ListProjectGuestsParams{LibraryID: libraryID, ProjectID: projectID})
 }
 
-// ShareProject makes a guest a co-author of a project (on), unless they are
+// ShareProject makes a guest an editor of a project (on), unless they are
 // in it already, or takes them out of it.
 func (s *Service) ShareProject(ctx context.Context, userID, libraryID, projectID, guestID string, on bool) error {
 	if !on {
-		return s.LeaveBook(ctx, userID, libraryID, projectID, guestID)
+		return s.LeaveProject(ctx, userID, libraryID, projectID, guestID)
 	}
-	return s.setBookRole(ctx, userID, libraryID, projectID, guestID, authz.CoAuthor, true)
+	return s.setProjectRole(ctx, userID, libraryID, projectID, guestID, authz.Editor, true)
 }
 
-// SetBookRole gives someone in the library a role in a book, or changes the
-// one they have. The role of its owner changes by handing the book over
+// SetProjectRole gives someone in the library a role in a project, or changes the
+// one they have. The role of its owner changes by handing the project over
 // (syncer.HandOver).
-func (s *Service) SetBookRole(ctx context.Context, userID, libraryID, projectID, personID string, role authz.BookRole) error {
-	if !role.Valid() || role == authz.BookOwner {
-		return fail(Invalid, "%q is not a role someone can be given in a book.", role)
+func (s *Service) SetProjectRole(ctx context.Context, userID, libraryID, projectID, personID string, role authz.ProjectRole) error {
+	if !role.Valid() || role == authz.ProjectOwner {
+		return fail(Invalid, "%q is not a role someone can be given in a subnotebook.", role)
 	}
-	return s.setBookRole(ctx, userID, libraryID, projectID, personID, role, false)
+	return s.setProjectRole(ctx, userID, libraryID, projectID, personID, role, false)
 }
 
-// setBookRole is SetBookRole; with onlyNew it leaves a role that is there.
-func (s *Service) setBookRole(ctx context.Context, userID, libraryID, projectID, personID string, role authz.BookRole, onlyNew bool) error {
-	return s.changeBook(ctx, userID, libraryID, projectID, personID, func(q store.Queries, p sqlitedb.GetProjectRow) (bool, error) {
+// setProjectRole is SetProjectRole; with onlyNew it leaves a role that is there.
+func (s *Service) setProjectRole(ctx context.Context, userID, libraryID, projectID, personID string, role authz.ProjectRole, onlyNew bool) error {
+	return s.changeProject(ctx, userID, libraryID, projectID, personID, func(q store.Queries, p sqlitedb.GetProjectRow) (bool, error) {
+		if err := notPersonal(ctx, q, libraryID); err != nil {
+			return false, err
+		}
 		m, err := q.GetMembership(ctx, sqlitedb.GetMembershipParams{LibraryID: libraryID, UserID: personID})
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, fail(NotFound, "That person is not a member of this library.")
@@ -162,10 +165,10 @@ func (s *Service) setBookRole(ctx context.Context, userID, libraryID, projectID,
 			return false, err
 		}
 		if p.OwnerID.String == personID {
-			return false, fail(Invalid, "They own this book. Hand it to someone else first.")
+			return false, fail(Invalid, "They own this subnotebook. Hand it to someone else first.")
 		}
 		if !p.Private && authz.Role(m.Role) != authz.Guest {
-			return false, fail(Invalid, "Members are co-authors of every book that is not private; only guests are given roles in one.")
+			return false, fail(Invalid, "Members can edit every subnotebook that is not private; only guests are given roles in one.")
 		}
 		had, err := q.GivenInProject(ctx, sqlitedb.GivenInProjectParams{ProjectID: projectID, UserID: personID})
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -180,10 +183,10 @@ func (s *Service) setBookRole(ctx context.Context, userID, libraryID, projectID,
 	})
 }
 
-// LeaveBook takes someone out of a book. Anyone may take themselves out of
+// LeaveProject takes someone out of a project. Anyone may take themselves out of
 // one they were given.
-func (s *Service) LeaveBook(ctx context.Context, userID, libraryID, projectID, personID string) error {
-	return s.changeBook(ctx, userID, libraryID, projectID, personID, func(q store.Queries, _ sqlitedb.GetProjectRow) (bool, error) {
+func (s *Service) LeaveProject(ctx context.Context, userID, libraryID, projectID, personID string) error {
+	return s.changeProject(ctx, userID, libraryID, projectID, personID, func(q store.Queries, _ sqlitedb.GetProjectRow) (bool, error) {
 		n, err := q.DeleteProjectPerson(ctx, sqlitedb.DeleteProjectPersonParams{ProjectID: projectID, UserID: personID})
 		if err != nil || n == 0 {
 			return false, err
@@ -193,10 +196,10 @@ func (s *Service) LeaveBook(ctx context.Context, userID, libraryID, projectID, p
 	})
 }
 
-// changeBook runs a change to one person's role in a book, for someone who
+// changeProject runs a change to one person's role in a project, for someone who
 // manages its people or for that person themselves, and resets their copy of the
 // library if it changed anything.
-func (s *Service) changeBook(ctx context.Context, userID, libraryID, projectID, personID string, change func(store.Queries, sqlitedb.GetProjectRow) (bool, error)) error {
+func (s *Service) changeProject(ctx context.Context, userID, libraryID, projectID, personID string, change func(store.Queries, sqlitedb.GetProjectRow) (bool, error)) error {
 	// Who knew of them there before is told as well as who does after.
 	knew, err := access.WhoMeets(ctx, s.st, libraryID, personID)
 	if err != nil {
@@ -210,12 +213,12 @@ func (s *Service) changeBook(ctx context.Context, userID, libraryID, projectID, 
 		if err := q.LockLibrary(ctx, libraryID); err != nil {
 			return err
 		}
-		p, role, err := s.inBook(ctx, q, userID, libraryID, projectID)
+		p, role, err := s.inProject(ctx, q, userID, libraryID, projectID)
 		if err != nil {
 			return err
 		}
-		if personID != userID && !authz.CanInBook(role, authz.ManagePeople) {
-			return fail(Forbidden, "Your role in this book does not allow that.")
+		if personID != userID && !authz.CanInProject(role, authz.ManagePeople) {
+			return fail(Forbidden, "Your role in this subnotebook does not allow that.")
 		}
 		if changed, err = change(q, p); err != nil || !changed {
 			return err
@@ -244,7 +247,7 @@ type Person struct {
 
 // People lists who the asker can see in a library. Members see every other
 // member and every guest, and of a guest's projects those they are in
-// themselves. A guest sees the people of their own books (BookPeople).
+// themselves. A guest sees the people of their own projects (ProjectPeople).
 func (s *Service) People(ctx context.Context, userID, libraryID string) ([]Person, error) {
 	_, actor, err := s.access(ctx, s.st, userID, libraryID, authz.ViewPeople)
 	if err != nil {
@@ -266,13 +269,13 @@ func (s *Service) People(ctx context.Context, userID, libraryID string) ([]Perso
 		}
 		p := Person{ID: m.ID, Name: m.Name, Avatar: m.Avatar, Guest: m.Role == string(authz.Guest)}
 		met := m.ID == userID
-		for _, book := range seen.Books {
-			if m.ID != userID && !seen.In(book, them) {
+		for _, project := range seen.Projects {
+			if m.ID != userID && !seen.In(project, them) {
 				continue
 			}
 			met = true
-			if p.Guest && them.In(book).Valid() {
-				p.Projects = append(p.Projects, book)
+			if p.Guest && them.In(project).Valid() {
+				p.Projects = append(p.Projects, project)
 			}
 		}
 		if actor != authz.Guest || met {
@@ -290,8 +293,8 @@ func (s *Service) sharedBy(ctx context.Context, libraryID, userID string) (strin
 		return "", err
 	}
 	var names []string
-	for _, book := range seen.Books {
-		owner := seen.Owners[book]
+	for _, project := range seen.Projects {
+		owner := seen.Owners[project]
 		if owner == "" || owner == userID {
 			continue
 		}

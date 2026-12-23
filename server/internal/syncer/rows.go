@@ -162,7 +162,8 @@ func queryRows(ctx context.Context, q querier, dialect db.Dialect, e *entity, wh
 	return out, rows.Err()
 }
 
-// saveRow writes the given fields of r, inserting the row if it is new.
+// saveRow writes the given fields of r, inserting the row if it is new. now is
+// when it was last changed, or the zero time to leave that as it is.
 func saveRow(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *row, changed []string, now time.Time) error {
 	clocks, err := json.Marshal(r.clocks)
 	if err != nil {
@@ -182,8 +183,10 @@ func saveRow(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *r
 		}
 		return savedLinks(ctx, q, dialect, e, r, changed, true)
 	}
-	sets := []string{"clocks = ?", "updated_at = ?"}
-	args := []any{string(clocks), now}
+	sets, args := []string{"clocks = ?"}, []any{string(clocks)}
+	if !now.IsZero() {
+		sets, args = append(sets, "updated_at = ?"), append(args, now)
+	}
 	for _, name := range changed {
 		sets = append(sets, name+" = ?")
 		args = append(args, r.values[name])
@@ -196,15 +199,14 @@ func saveRow(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *r
 	return savedLinks(ctx, q, dialect, e, r, changed, false)
 }
 
-// savedLinks keeps doc_links in step when a row's body was
-// among what saveRow wrote.
+// savedLinks keeps page_links in step when a page's body was among what saveRow
+// wrote.
 func savedLinks(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *row, changed []string, fresh bool) error {
-	k, ok := kindOfTarget(e.name)
-	if !ok || !slices.Contains(changed, k.field) {
+	if e.name != "page" || !slices.Contains(changed, "body") {
 		return nil
 	}
-	md, _ := r.values[k.field].(string)
-	return indexLinks(ctx, q, dialect, k, r.libraryID, r.id, md, fresh)
+	md, _ := r.values["body"].(string)
+	return indexLinks(ctx, q, dialect, r.libraryID, r.id, md, fresh)
 }
 
 // jsonValue turns a stored value into what goes over the wire.

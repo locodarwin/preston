@@ -57,9 +57,9 @@ Commands:
                             unlink a user's account from their account at the
                             organization's provider, so the next sign-in with the
                             organization at that address links it again
-  book list <email>         list someone's books: their IDs and sizes, not their titles
-  book hand-over <book-id> <email>
-                            make another member of its library the owner of a book, for
+  project list <email>      list someone's projects: their IDs and sizes, not their names
+  project hand-over <project-id> <email>
+                            make another member of its library the owner of a project, for
                             one whose owner can't be reached; both are told
   oidc status               show signing in with the organization (OpenID Connect)
   oidc off                  turn it off, giving everyone the email link back
@@ -107,14 +107,14 @@ func run(args []string) error {
 			return unlinkOrganization(args[2:], os.Stdout)
 		}
 		return errors.New(`unknown user command; try "preston user login-link <email>", "preston user make-admin <email>", "preston user reset-second-step <email>" or "preston user unlink-organization <email>"`)
-	case "book":
+	case "project":
 		if len(args) >= 2 && args[1] == "list" {
-			return listBooks(args[2:], os.Stdout)
+			return listProjects(args[2:], os.Stdout)
 		}
 		if len(args) >= 2 && args[1] == "hand-over" {
-			return handOverBook(args[2:], os.Stdout)
+			return handOverProject(args[2:], os.Stdout)
 		}
-		return errors.New(`unknown book command; try "preston book list <email>" or "preston book hand-over <book-id> <email>"`)
+		return errors.New(`unknown project command; try "preston project list <email>" or "preston project hand-over <project-id> <email>"`)
 	case "oidc":
 		return oidcRun(args[1:], os.Stdout)
 	case "backup":
@@ -240,7 +240,7 @@ func serve(args []string) error {
 	runner := jobs.New(st, log, nil)
 	notifier := notify.New(st, log, runner, sender, syncSvc, hub, notify.Config{BaseURL: cfg.BaseURL, Email: mail.ModeOf(sender) != mail.ModeLog})
 	syncSvc.SetWatcher(notifier)
-	syncSvc.SetHandOverNotice(notify.BookHandedOver)
+	syncSvc.SetHandOverNotice(notify.ProjectHandedOver)
 	acc.SetNotices(notifier)
 	acc.SetContent(syncSvc)
 	backups := backup.New(st, log, runner, backupConfig(cfg, st, runner))

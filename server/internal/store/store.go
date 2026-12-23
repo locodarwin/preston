@@ -85,7 +85,7 @@ const (
 // InTx runs fn in a transaction, committing if it returns nil.
 //
 // Postgres may end a transaction to break a deadlock with another: one
-// person renames a section while someone types in a scene that links to it.
+// person renames a page while someone types in another that links to it.
 // It is then run again, a few times at most, so fn must begin by resetting
 // whatever it changes outside the transaction.
 func (s *Store) InTx(ctx context.Context, fn func(q Queries) error) error {

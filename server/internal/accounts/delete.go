@@ -16,11 +16,17 @@ import (
 // out of the content of a library they leave behind, on every device.
 type Content interface {
 	Forget(ctx context.Context, libraryID, userID string) error
-	// SettleBooks finds a home for books whose owner is not in the library
-	// any more, and ReturnPrivateBooks sends those of a library about to be
-	// deleted to their owners' own.
-	SettleBooks(ctx context.Context, libraryID string) error
-	ReturnPrivateBooks(ctx context.Context, libraryID, deletedBy string) error
+	// SettleProjects finds a home for projects whose owner is not in the
+	// library any more, and ReturnPrivateProjects sends the private ones of a
+	// library about to be deleted to their owners' own.
+	SettleProjects(ctx context.Context, libraryID string) error
+	ReturnPrivateProjects(ctx context.Context, libraryID, deletedBy string) error
+	// SettleUnfiled takes what is in someone's Unfiled in a library they left
+	// to their own library, or deletes it when their account is gone.
+	SettleUnfiled(ctx context.Context, libraryID, userID string) error
+	// EndLibrary runs end, which deletes a library, and in the same
+	// transaction takes what is in everyone's Unfiled there to their own.
+	EndLibrary(ctx context.Context, libraryID string, end func(store.Queries) error) error
 }
 
 // SetContent connects sync for account deletion.
@@ -33,8 +39,8 @@ const DeletedName = "Deleted user"
 // email address to confirm. Their personal library goes, and so does
 // every shared one where they are the only member. Shared libraries with
 // others in them keep what the person wrote, credited to "Deleted user", but
-// for a private book of theirs that has no co-author to take it over, which
-// goes (DeletedBooks). It is refused
+// for a private project of theirs that has no editor to take it over, which
+// goes (DeletedProjects), and what is in their Unfiled. It is refused
 // while they are the last owner of a library others use (ownership must
 // move first) or the instance's last admin; a library already deleted
 // never stops it. Every session ends.
@@ -63,7 +69,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 		return err
 	}
 	var blockers []string
-	var purge, leave, guested []string // guested is their own, which may have guests
+	var purge, leave, guested []string // guested are those with nobody else but guests
 	owned := map[string]bool{}         // libraries left behind that they own
 	coMembers := map[string]bool{}
 	for _, m := range memberships {
@@ -71,7 +77,6 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 		lastOwner := owner && m.Owners <= 1
 		switch {
 		case owner && (m.IsPersonal || m.Members <= 1):
-			// Someone else's personal library, where they are a guest, stays.
 			purge = append(purge, m.ID)
 			guested = append(guested, m.ID)
 		case lastOwner && m.DeletedAt.Valid:
@@ -186,7 +191,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 		}
 	}
 	for _, ws := range leave {
-		s.settleBooks(ctx, ws)
+		s.settle(ctx, ws, userID)
 	}
 	others := make([]string, 0, len(coMembers)+1)
 	for id := range coMembers {
@@ -197,29 +202,50 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 	return nil
 }
 
-// DeletedBook is a private book of someone's in a library they share, and
+// DeletedProject is a private project of someone's in a library they share, and
 // what deleting their account would do to it.
-type DeletedBook struct {
+type DeletedProject struct {
 	ProjectID, LibraryID, Name string
-	// PassesOn is whether a co-author takes it over. If none does, it is
+	// PassesOn is whether an editor takes it over. If none does, it is
 	// deleted with the account.
 	PassesOn bool
 }
 
-// DeletedBooks lists someone's private books in the libraries they share, for
+// DeletedProjects lists someone's private projects in the libraries they share, for
 // them to see before they delete their account.
-func (s *Service) DeletedBooks(ctx context.Context, userID string) ([]DeletedBook, error) {
-	list, err := s.st.ListPrivateBooksOf(ctx, sql.NullString{String: userID, Valid: true})
+func (s *Service) DeletedProjects(ctx context.Context, userID string) ([]DeletedProject, error) {
+	list, err := s.st.ListPrivateProjectsOf(ctx, sql.NullString{String: userID, Valid: true})
 	if err != nil {
 		return nil, err
 	}
-	out := []DeletedBook{}
+	out := []DeletedProject{}
 	for _, b := range list {
 		if !b.DeletedAt.Valid {
-			out = append(out, DeletedBook{ProjectID: b.ID, LibraryID: b.LibraryID, Name: b.Name, PassesOn: b.TakenOver})
+			out = append(out, DeletedProject{ProjectID: b.ID, LibraryID: b.LibraryID, Name: b.Name, PassesOn: b.TakenOver})
 		}
 	}
 	return out, nil
+}
+
+// DeletedUnfiled is how many pages someone has in their Unfiled in the libraries
+// they share that in holds for, those in the trash too: they go with the account.
+func (s *Service) DeletedUnfiled(ctx context.Context, userID string, in func(libraryID string) bool) (int, error) {
+	memberships, err := s.st.ListUserMemberships(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, m := range memberships {
+		if m.IsPersonal || m.DeletedAt.Valid || !in(m.ID) {
+			continue
+		}
+		ids, err := s.st.ListUnfiledOf(ctx, sqlitedb.ListUnfiledOfParams{LibraryID: m.ID, UserID: sql.NullString{String: userID, Valid: true}})
+		if err != nil {
+			return 0, err
+		}
+		n += len(ids)
+	}
+	return n, nil
 }
 
 // deleteUserRows deletes every per-user row of an account that goes, inside
@@ -231,14 +257,16 @@ func deleteUserRows(ctx context.Context, q store.Queries, user store.User) error
 		q.DeleteUserDesktopCodes, q.DeleteUserPasskeys, q.DeleteUserSessions, q.DeleteUserSecurityEvents,
 		q.DeleteUserKnownDevices, q.DeleteUserThemes, q.DeleteUserEmailChanges,
 		q.DeleteUserSecondSteps, q.DeleteUserRecoveryCodes, q.DeleteUserSignInSteps, q.DeleteUserSecondStepDue, q.DeleteUserSecondStepReset, q.DeleteUserSecondStepFailures, q.DeleteUserAppCodeState,
-		q.DeleteUserJots,
 	} {
 		if err := del(ctx, user.ID); err != nil {
 			return err
 		}
 	}
-	// Their own words, and what the change log says of those and of their
-	// jots, which nobody else could see.
+	// What is in their Unfiled and their own words, and what the change log says
+	// of those, which nobody else could see.
+	if err := q.DeleteUserUnfiled(ctx, sql.NullString{String: user.ID, Valid: true}); err != nil {
+		return err
+	}
 	if err := q.DeleteUserWords(ctx, sql.NullString{String: user.ID, Valid: true}); err != nil {
 		return err
 	}
@@ -302,7 +330,7 @@ func (s *Service) FormerMembers(ctx context.Context, userID, libraryID string) (
 	if _, _, err := s.access(ctx, s.st, userID, libraryID, authz.ViewPeople); err != nil {
 		return nil, err
 	}
-	list, err := s.st.ListFormerMembers(ctx, libraryID)
+	list, err := s.st.ListFormerMembers(ctx, sqlitedb.ListFormerMembersParams{LibraryID: libraryID, ViewerID: sql.NullString{String: userID, Valid: true}})
 	if err != nil {
 		return nil, err
 	}

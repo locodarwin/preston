@@ -16,42 +16,26 @@ import (
 )
 
 // placeOf names the field that says what a row of a tree is in.
-var placeOf = map[string]string{"section": "parent_id", "page": "parent_id", "folder": "parent_id", "file": "folder_id"}
+var placeOf = map[string]string{"page": "parent_id", "folder": "parent_id", "file": "folder_id"}
 
 // placeFields are the fields that say where a row is, and nothing else: a
 // move is one or more of these.
-var placeFields = []string{"parent_id", "folder_id", "project_id", "space_id", "sort_key"}
+var placeFields = []string{"parent_id", "folder_id", "project_id", "unfiled_by", "sort_key"}
 
 // maxAbove is how many rows of a tree may be above one of its rows.
-var maxAbove = map[string]int{"section": maxSectionDepth - 1, "page": maxPageDepth, "folder": maxFolderDepth}
+var maxAbove = map[string]int{"page": maxPageDepth, "folder": maxFolderDepth}
 
 // synced is whether an op came from a device, which may have made it long
 // before it is applied, rather than from REST or the server.
 func (op *Op) synced() bool { return op.rest == nil && !op.trusted && !op.derived }
 
-// placeNew finds room for a row a device made. It promises that such a row
-// is never refused because of what became of the series or the parent it was
-// made in: a project whose series is in the trash or gone is in none, and a
-// section, page or folder whose parent is gone, or by now too deep to hold
-// it, goes under the deepest section, page or folder above that still has
-// room, or to the top.
+// placeNew finds room for a folder a device made. It promises that such a row
+// is never refused because of what became of the parent it was made in: when
+// that is gone, or by now too deep to hold it, it goes under the deepest one
+// above that still has room, or to the top. Pages have more to them
+// (settlePage).
 func (s *Service) placeNew(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, r *row, op *Op, libraryID string) error {
-	if r.exists || !op.synced() {
-		return nil
-	}
-	if e.name == "project" {
-		id, _ := r.values["series_id"].(string)
-		if id == "" {
-			return nil
-		}
-		series, err := s.visibleRow(ctx, tx, v, entities["series"], id, libraryID)
-		if err != nil || series != nil && series.values["deleted_at"] == nil {
-			return err
-		}
-		s.replace(r, op, "series_id", nil)
-		return nil
-	}
-	if _, ok := maxAbove[e.name]; !ok {
+	if r.exists || !op.synced() || e.name != "folder" {
 		return nil
 	}
 	parent, _ := r.values["parent_id"].(string)
@@ -62,11 +46,7 @@ func (s *Service) placeNew(ctx context.Context, tx *sql.Tx, v *viewer, e *entity
 	if err != nil || to == parent {
 		return err
 	}
-	if to == "" {
-		s.replace(r, op, "parent_id", nil)
-	} else {
-		s.replace(r, op, "parent_id", to)
-	}
+	s.replace(r, op, "parent_id", nilIfEmpty(to))
 	return nil
 }
 
@@ -83,13 +63,10 @@ func (s *Service) roomAbove(ctx context.Context, tx *sql.Tx, v *viewer, e *entit
 		if p == nil {
 			return "", nil
 		}
-		// A page goes where its parent is, whatever space that is in by now
+		// A page goes where its parent is, whatever place that is in by now
 		// (settlePage).
-		if e.name != "page" && p.values["project_id"] != r.values["project_id"] {
-			if e.name == "folder" {
-				return "", nil // moved to another project's files since
-			}
-			return parent, nil // never so for a section: refused
+		if e.name == "folder" && p.values["project_id"] != r.values["project_id"] {
+			return "", nil // moved to another project's files since
 		}
 		above = append(above, at)
 		at, _ = p.values["parent_id"].(string)
@@ -131,7 +108,7 @@ func (s *Service) staysPut(e *entity, r *row, previous map[string]any, op *Op, a
 	place := placeOf[e.name]
 	var rej *rejection
 	if place == "" || !r.exists || !op.synced() || !errors.As(err, &rej) || !slices.Contains(placeFields, rej.field) ||
-		!slices.ContainsFunc(*accepted, func(name string) bool { return name == place || name == "project_id" || name == "space_id" }) ||
+		!slices.ContainsFunc(*accepted, func(name string) bool { return name == place || name == "project_id" || name == "unfiled_by" }) ||
 		!slices.ContainsFunc(*accepted, func(name string) bool { return !slices.Contains(placeFields, name) }) {
 		return false
 	}

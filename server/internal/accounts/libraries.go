@@ -36,8 +36,6 @@ func (s *Service) Libraries(ctx context.Context, userID string) ([]LibrarySummar
 			return nil, err
 		}
 		list[i].Slug = ws.ID
-		// Someone else's personal library is not this person's own.
-		list[i].IsPersonal = false
 	}
 	return list, nil
 }
@@ -65,6 +63,23 @@ func (s *Service) access(ctx context.Context, q store.Queries, userID, libraryID
 		return ws, role, fail(Forbidden, "Your role in this library does not allow that.")
 	}
 	return ws, role, nil
+}
+
+// errPersonal refuses anyone else a place in a personal library: people,
+// guests, roles in its projects and private projects.
+var errPersonal = &Error{Kind: Forbidden, Code: "personal_library",
+	Message: "Your own notebook is only yours, so nobody else can be in it. Make another notebook to work with others."}
+
+// ErrPersonal is errPersonal, for what sync refuses.
+func ErrPersonal() error { return errPersonal }
+
+// notPersonal refuses what brings someone else into a personal library.
+func notPersonal(ctx context.Context, q store.Queries, libraryID string) error {
+	ws, err := q.GetLibrary(ctx, libraryID)
+	if err == nil && ws.IsPersonal {
+		err = errPersonal
+	}
+	return err
 }
 
 // CreateLibrary makes a shared library owned by the user.
@@ -111,21 +126,30 @@ func (s *Service) DeleteLibrary(ctx context.Context, userID, libraryID string) e
 		return err
 	}
 	if ws.IsPersonal {
-		return fail(Invalid, "Your personal library cannot be deleted.")
+		return fail(Invalid, "Your own notebook can't be deleted.")
 	}
 	members, err := s.st.ListMemberIDs(ctx, libraryID)
 	if err != nil {
 		return err
 	}
-	// A private book is its owner's, and does not go with the library. If
+	// A private project is its owner's, and does not go with the library. If
 	// the rest fails, those are in their owners' own libraries already, and
-	// trying again deletes what is left.
+	// trying again deletes what is left. What is in someone's Unfiled goes to
+	// their own library too, as this one is deleted.
 	if s.content != nil {
-		if err := s.content.ReturnPrivateBooks(ctx, libraryID, userID); err != nil {
+		if err := s.content.ReturnPrivateProjects(ctx, libraryID, userID); err != nil {
 			return err
 		}
 	}
-	if err := s.st.DeleteLibrary(ctx, sqlitedb.DeleteLibraryParams{ID: libraryID, Now: store.NullNow()}); err != nil {
+	end := func(q store.Queries) error {
+		return q.DeleteLibrary(ctx, sqlitedb.DeleteLibraryParams{ID: libraryID, Now: store.NullNow()})
+	}
+	if s.content != nil {
+		err = s.content.EndLibrary(ctx, libraryID, end)
+	} else {
+		err = s.st.InTx(ctx, end)
+	}
+	if err != nil {
 		return err
 	}
 	for _, id := range members {
@@ -166,7 +190,7 @@ func (s *Service) ChangeRole(ctx context.Context, userID, libraryID, memberID st
 			return err
 		}
 		if ws.IsPersonal {
-			return fail(Invalid, "Nobody else can be a member of a personal library. Create a shared library to work with others.")
+			return errPersonal
 		}
 		target, err := q.GetMembership(ctx, sqlitedb.GetMembershipParams{LibraryID: libraryID, UserID: memberID})
 		if errors.Is(err, sql.ErrNoRows) {
@@ -203,20 +227,25 @@ func (s *Service) ChangeRole(ctx context.Context, userID, libraryID, memberID st
 	})
 	if err == nil && reset {
 		s.events.AccessChanged(libraryID, memberID)
-		s.settleBooks(ctx, libraryID)
+		s.settle(ctx, libraryID, memberID)
 	}
 	return err
 }
 
-// settleBooks finds a home for the books of someone who left a library, or
-// is a guest there now (syncer.SettleBooks). They have left whatever becomes
+// settle finds a home for the projects of someone who left a library, or
+// is a guest there now (syncer.SettleProjects), and takes what is in the Unfiled
+// of someone who left to their own library (SettleUnfiled). They have left whatever becomes
 // of it: a failure is logged, and the daily purge tries again.
-func (s *Service) settleBooks(ctx context.Context, libraryID string) {
+func (s *Service) settle(ctx context.Context, libraryID, userID string) {
 	if s.content == nil {
 		return
 	}
-	if err := s.content.SettleBooks(context.WithoutCancel(ctx), libraryID); err != nil {
-		s.log.Warn("finding a home for books whose owner left", "library", libraryID, "err", err)
+	ctx = context.WithoutCancel(ctx)
+	if err := s.content.SettleProjects(ctx, libraryID); err != nil {
+		s.log.Warn("finding a home for projects whose owner left", "library", libraryID, "err", err)
+	}
+	if err := s.content.SettleUnfiled(ctx, libraryID, userID); err != nil {
+		s.log.Warn("taking someone's unfiled pages along", "library", libraryID, "err", err)
 	}
 }
 
@@ -246,8 +275,8 @@ func (s *Service) RemoveMember(ctx context.Context, userID, libraryID, memberID 
 			return err
 		}
 		from := authz.Role(target.Role)
-		if ws.IsPersonal && from != authz.Guest {
-			return fail(Invalid, "You can't leave your own personal library.")
+		if ws.IsPersonal {
+			return fail(Invalid, "You can't leave your own notebook.")
 		}
 		if memberID != userID && !authz.CanRemove(actor, from) {
 			return fail(Forbidden, "Your role does not allow removing that member.")
@@ -260,7 +289,7 @@ func (s *Service) RemoveMember(ctx context.Context, userID, libraryID, memberID 
 	if err == nil {
 		// Their open sockets leave the library's documents now.
 		s.events.AccessChanged(libraryID, memberID)
-		s.settleBooks(ctx, libraryID)
+		s.settle(ctx, libraryID, memberID)
 	}
 	return err
 }
@@ -318,7 +347,7 @@ func (s *Service) Invite(ctx context.Context, inviter store.User, libraryID, raw
 		return store.Invite{}, err
 	}
 	if ws.IsPersonal {
-		return store.Invite{}, fail(Invalid, "Personal libraries are just for you. Create a shared library to invite people.")
+		return store.Invite{}, errPersonal
 	}
 	if !role.Valid() {
 		return store.Invite{}, fail(Invalid, "%q is not a role.", role)
@@ -340,13 +369,13 @@ func (s *Service) Invite(ctx context.Context, inviter store.User, libraryID, raw
 	})
 }
 
-// invitation is one to send: into a library, or as a guest into one book of
+// invitation is one to send: into a library, or as a guest into one project of
 // it.
 type invitation struct {
 	libraryID, email string
 	role             authz.Role
 	projectID        string
-	bookRole         authz.BookRole
+	projectRole      authz.ProjectRole
 	subject, text    string
 }
 
@@ -370,8 +399,8 @@ func (s *Service) sendInvite(ctx context.Context, inviter store.User, i invitati
 	if err := s.st.CreateInvite(ctx, sqlitedb.CreateInviteParams{
 		ID: id, LibraryID: libraryID, Email: i.email, Role: string(i.role), TokenHash: hash,
 		InvitedBy: inviter.ID, Now: now, ExpiresAt: now.Add(inviteLifetime),
-		ProjectID: sql.NullString{String: i.projectID, Valid: i.projectID != ""},
-		BookRole:  sql.NullString{String: string(i.bookRole), Valid: i.bookRole != ""},
+		ProjectID:   sql.NullString{String: i.projectID, Valid: i.projectID != ""},
+		ProjectRole: sql.NullString{String: string(i.projectRole), Valid: i.projectRole != ""},
 	}); err != nil {
 		return store.Invite{}, err
 	}
@@ -392,8 +421,8 @@ func (s *Service) sendInvite(ctx context.Context, inviter store.User, i invitati
 	return store.Invite{}, err
 }
 
-// PendingInvites lists a library's open invitations, but not those to a book
-// whose people the one asking does not manage: they may not know of it.
+// PendingInvites lists a library's open invitations, but not those to a
+// project whose people the one asking does not manage: they may not know of it.
 func (s *Service) PendingInvites(ctx context.Context, userID, libraryID string) ([]store.Invite, error) {
 	_, role, err := s.access(ctx, s.st, userID, libraryID, authz.InviteMembers)
 	if err != nil {
@@ -416,8 +445,8 @@ func (s *Service) PendingInvites(ctx context.Context, userID, libraryID string) 
 	return out, nil
 }
 
-// RevokeInvite cancels an open invitation, to the library or to a book whose
-// people the one asking manages.
+// RevokeInvite cancels an open invitation, to the library or to a project
+// whose people the one asking manages.
 func (s *Service) RevokeInvite(ctx context.Context, userID, libraryID, inviteID string) error {
 	_, role, err := s.access(ctx, s.st, userID, libraryID, authz.ViewLibrary)
 	if err != nil {
@@ -484,7 +513,7 @@ func (s *Service) AcceptInvite(ctx context.Context, token string, current *store
 			return err
 		}
 		libraryID, inviterID, projectID = inv.LibraryID, inv.InvitedBy, inv.ProjectID.String
-		// What it is to, which is all someone invited to a book is told.
+		// What it is to, which is all someone invited to a project is told.
 		to := inv.LibraryName
 		if inv.ProjectID.Valid {
 			to = inv.ProjectName.String
@@ -539,7 +568,7 @@ func (s *Service) AcceptInvite(ctx context.Context, token string, current *store
 			}
 		}
 		if inv.ProjectID.Valid {
-			if err := joinBook(ctx, q, inv, user.ID, authz.Role(m.Role)); err != nil {
+			if err := joinProject(ctx, q, inv, user.ID, authz.Role(m.Role)); err != nil {
 				return err
 			}
 		}

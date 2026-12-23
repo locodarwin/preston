@@ -17,7 +17,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/locodarwin/preston/server/internal/apperr"
-	"github.com/locodarwin/preston/server/internal/authz"
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/ids"
 )
@@ -51,6 +50,8 @@ func (m WriteMode) String() string {
 type restCond struct {
 	mode    WriteMode
 	ifMatch string
+	// filled are the fields of a new row that the request did not give.
+	filled []string
 }
 
 // Query picks a page of rows. Filters map a field to the value it must
@@ -152,9 +153,13 @@ type record struct {
 	created, updated time.Time
 }
 
-// record is a row as REST shows it to the viewer.
-func (v *viewer) record(e *entity, r record) Record {
-	return Record{Row: v.show(e, r.row), CreatedAt: r.created.UTC(), UpdatedAt: r.updated.UTC()}
+// asRecord is a row as REST shows it, with what is worked out from it.
+func asRecord(e *entity, r record) Record {
+	snap := r.row.snapshot(e)
+	if e.name == "page" {
+		snap.Fields["name"] = nameOf(r.values)
+	}
+	return Record{Row: snap, CreatedAt: r.created.UTC(), UpdatedAt: r.updated.UTC()}
 }
 
 func queryRecords(ctx context.Context, q querier, dialect db.Dialect, e *entity, where string, args ...any) ([]record, error) {
@@ -206,7 +211,7 @@ func (s *Service) Get(ctx context.Context, userID, libraryID, entity, id string)
 	if !v.sees(in) {
 		return nil, noSuch(e)
 	}
-	out := v.record(e, recs[0])
+	out := asRecord(e, recs[0])
 	return &out, nil
 }
 
@@ -241,18 +246,6 @@ func listWhere(e *entity, v *viewer, libraryID string, q Query) (where string, a
 		f := e.field(name)
 		if f == nil || !filterable(f) {
 			return "", nil, fieldError(name, "A list of %s rows cannot be filtered on %q.", e.label(), name)
-		}
-		if e.name == "project" && name == "series_id" {
-			// Where they are not told of the series, it is as if there were none.
-			told, more := seenPart(v, e.table+".id", authz.Series)
-			if v.all {
-				told, more = "1 = 1", nil
-			}
-			if value == "" {
-				conds, args = append(conds, "(series_id IS NULL OR NOT "+told+")"), append(args, more...)
-				continue
-			}
-			conds, args = append(conds, told), append(args, more...)
 		}
 		if value == "" {
 			if f.nullable {
@@ -336,7 +329,7 @@ func (s *Service) seen(ctx context.Context, e *entity, v *viewer, recs []record)
 			s.log.Warn("a REST list left out a row its query let through", "entity", e.name, "row", r.id, "user", v.userID)
 			continue
 		}
-		out = append(out, v.record(e, r))
+		out = append(out, asRecord(e, r))
 	}
 	return out, nil
 }
@@ -465,7 +458,7 @@ func (s *Service) Write(ctx context.Context, userID, libraryID string, w Write) 
 	if !v.sees(in) {
 		return nil, false, noSuch(e)
 	}
-	out := v.record(e, recs[0])
+	out := asRecord(e, recs[0])
 	return &out, res.created, nil
 }
 
@@ -494,7 +487,7 @@ func workedIDFor(e *entity, libraryID string, fields map[string]json.RawMessage)
 		values[f.name] = val
 	}
 	var rej *rejection
-	if errors.As(checkOneOf(e, &row{values: values}), &rej) {
+	if errors.As(checkOneList(e, &row{values: values}), &rej) {
 		return "", fieldError(rej.field, "%s", rej.msg)
 	}
 	id := workedIDOf(e, libraryID, values)
@@ -524,7 +517,7 @@ func (s *Service) prepareREST(ctx context.Context, tx *sql.Tx, dialect db.Dialec
 	case (c.mode == Update || c.mode == Delete) && !visible, c.mode == Upsert && r.exists && !visible:
 		// Missing, elsewhere and out of sight look the same.
 		return refuse(apperr.NotFound, "", "No such %s.", e.label())
-	case c.ifMatch != "" && r.exists && !ETagMatches(c.ifMatch, ETag(v.show(e, r).Clocks), false):
+	case c.ifMatch != "" && r.exists && !ETagMatches(c.ifMatch, ETag(r.snapshot(e).Clocks), false):
 		return refuse(apperr.PreconditionFailed, "", "This %s changed since that version was read; get it again and retry.", e.label())
 	}
 	fields := maps.Clone(op.Fields)
@@ -550,7 +543,7 @@ func (s *Service) prepareREST(ctx context.Context, tx *sql.Tx, dialect db.Dialec
 				continue
 			}
 			if f.name == "sort_key" {
-				key, err := nextSortKey(ctx, tx, dialect, e, libraryID)
+				key, err := nextSortKey(ctx, tx, dialect, v, e, fields, libraryID)
 				if err != nil {
 					return err
 				}
@@ -559,6 +552,7 @@ func (s *Service) prepareREST(ctx context.Context, tx *sql.Tx, dialect db.Dialec
 			}
 			if def, ok := defaultOf(&f); ok {
 				fields[f.name], _ = json.Marshal(def)
+				c.filled = append(c.filled, f.name)
 			}
 		}
 	} else if c.mode == Upsert {
@@ -572,6 +566,12 @@ func (s *Service) prepareREST(ctx context.Context, tx *sql.Tx, dialect db.Dialec
 				delete(fields, f.name)
 			}
 		}
+	}
+	if e.name == "page" && r.exists && r.values["parent_id"] == nil && fields["parent_id"] == nil &&
+		(fields["project_id"] != nil || fields["unfiled_by"] != nil) {
+		// It goes to the top of there: a move under another page that a device
+		// made before this one is no news any more.
+		fields["parent_id"] = json.RawMessage("null")
 	}
 	op.Fields = fields
 	op.HLC = stampAfter(now, r.clocks, slices.Collect(maps.Keys(fields)))
@@ -593,27 +593,29 @@ func defaultOf(f *field) (any, bool) {
 	return nil, false
 }
 
-// nextSortKey is a key after every valid key of the entity in the
-// library, so a new row lands last in whatever list it joins. Keys are
-// checked on every write, but a row from before that may hold one the
-// server cannot follow, which is passed over.
-func nextSortKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, e *entity, libraryID string) (string, error) {
-	// Keys compare byte by byte, as in the app; Postgres would otherwise
-	// order them by the database's locale.
-	col := "sort_key"
-	if dialect == db.Postgres {
-		col = `sort_key COLLATE "C"`
+// nextSortKey is a key after every valid key of the rows a new one of these
+// fields is listed with, so that it lands last there. Only rows the viewer sees
+// count: a key made after others would tell that they are there. Keys are checked
+// on every write, but a row from before that may hold one the server cannot
+// follow, which is passed over.
+func nextSortKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer, e *entity, fields map[string]json.RawMessage, libraryID string) (string, error) {
+	ref := func(name string) string {
+		var id string
+		_ = json.Unmarshal(fields[name], &id) // what is no ID is refused later on
+		return id
 	}
-	var top sql.NullString
-	if err := tx.QueryRowContext(ctx, rebind(dialect, "SELECT MAX("+col+") FROM "+e.table+" WHERE library_id = ?"), libraryID).Scan(&top); err != nil {
+	var last string
+	var err error
+	switch {
+	case e.name == "page":
+		last, err = lastSortKeyAt(ctx, tx, dialect, v, libraryID, ref("project_id"), ref("parent_id"))
+	case e.parent != "":
+		last, err = lastKey(ctx, tx, dialect, v, e, libraryID, e.parent+" = ?", ref(e.parent))
+	default:
+		last, err = lastKey(ctx, tx, dialect, v, e, libraryID, "")
+	}
+	if err != nil {
 		return "", err
-	}
-	last := top.String
-	if last != "" && validateKey(last) != nil {
-		var err error
-		if last, err = lastValidKey(ctx, tx, dialect, col, e, libraryID); err != nil {
-			return "", err
-		}
 	}
 	key, err := keyAfter(last)
 	if err != nil {
@@ -622,25 +624,41 @@ func nextSortKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, e *entity,
 	return key, nil
 }
 
-// lastValidKey is the largest key of the entity in the library that the
-// server can follow, or "" for none: the rare case after MAX gave one it
-// cannot.
-func lastValidKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, col string, e *entity, libraryID string) (string, error) {
-	rows, err := tx.QueryContext(ctx, rebind(dialect, "SELECT sort_key FROM "+e.table+" WHERE library_id = ? ORDER BY "+col+" DESC"), libraryID)
+// lastKey is the largest key the server can follow among an entity's rows in a
+// library that the viewer sees and that the condition holds for, or "" for none.
+func lastKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer, e *entity, libraryID, where string, args ...any) (string, error) {
+	// Keys compare byte by byte, as in the app; Postgres would otherwise
+	// order them by the database's locale.
+	col := "sort_key"
+	if dialect == db.Postgres {
+		col = `sort_key COLLATE "C"`
+	}
+	conds, all := []string{"library_id = ?"}, []any{libraryID}
+	if where != "" {
+		conds, all = append(conds, where), append(all, args...)
+	}
+	if cond, more := seenWhere(e, v, libraryID, e.table, false, 0); cond != "" {
+		conds, all = append(conds, cond), append(all, more...)
+	}
+	from := " FROM " + e.table + " WHERE " + strings.Join(conds, " AND ")
+	var top sql.NullString
+	if err := tx.QueryRowContext(ctx, rebind(dialect, "SELECT MAX("+col+")"+from), all...).Scan(&top); err != nil {
+		return "", err
+	}
+	if top.String == "" || validateKey(top.String) == nil {
+		return top.String, nil
+	}
+	// The rare case: MAX gave one it cannot follow.
+	keys, err := queryIDs(ctx, tx, rebind(dialect, "SELECT sort_key"+from+" ORDER BY "+col+" DESC"), all...)
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var key string
-		if err := rows.Scan(&key); err != nil {
-			return "", err
-		}
+	for _, key := range keys {
 		if validateKey(key) == nil {
 			return key, nil
 		}
 	}
-	return "", rows.Err()
+	return "", nil
 }
 
 // restNode is the node of the HLCs REST writes are stamped with.

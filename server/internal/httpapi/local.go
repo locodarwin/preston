@@ -23,7 +23,7 @@ var localClosed = regexp.MustCompile(`^/api/v1/(` +
 	`|admin` +
 	`|libraries/[^/]+/invites` +
 	`|libraries/[^/]+/projects/[^/]+/(guests|owner|private|invites)` +
-	`|libraries/[^/]+/private-books` +
+	`|libraries/[^/]+/private-projects` +
 	`)(/|$)`)
 
 // localOnly guards the desktop app's mode. It answers only to its own address, so
@@ -50,7 +50,7 @@ func localOnly(next http.Handler, origin, key string) http.Handler {
 			writeError(w, http.StatusForbidden, "forbidden", "This isn't available when Preston keeps your work on this computer.")
 			return
 		}
-		// Changing who is in a library or a book: there is nobody else to change.
+		// Changing who is in a library or a project: there is nobody else to change.
 		if strings.HasPrefix(r.URL.Path, "/api/v1/libraries/") && (strings.Contains(r.URL.Path, "/members") || strings.Contains(r.URL.Path, "/people")) && r.Method != http.MethodGet {
 			writeError(w, http.StatusForbidden, "forbidden", "This isn't available when Preston keeps your work on this computer.")
 			return

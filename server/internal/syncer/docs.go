@@ -1,8 +1,7 @@
 package syncer
 
-// Live documents. A section's text and a page's body are Yjs documents:
-// devices push their edits as rows (section_update, page_update), and the
-// server keeps the body column as the document rendered to Markdown, so
+// Live documents. A page's body is a Yjs document: devices push their edits as
+// rows (page_update), and the server keeps the body column as the document rendered to Markdown, so
 // search, the history and the API read plain text. A write to that column
 // that is not a Yjs update (REST) becomes one here.
 
@@ -23,6 +22,7 @@ import (
 
 	"github.com/locodarwin/preston/server/internal/apperr"
 	"github.com/locodarwin/preston/server/internal/db"
+	"github.com/locodarwin/preston/server/internal/notename"
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/ydoc"
 )
@@ -76,43 +76,8 @@ type badUpdate string
 
 func (b badUpdate) Error() string { return string(b) }
 
-// docRef names one document: its kind and what it belongs to.
-type docRef struct {
-	kind docKind
-	id   string
-}
-
-func (d docRef) key() string { return d.kind.entity + ":" + d.id }
-
-// docKind is one kind of live document: the entity of its rows, the field
-// naming what they belong to, and the column its Markdown is kept in.
-type docKind struct {
-	entity, table, parentField string
-	target, field              string
-}
-
-var docKinds = []docKind{
-	{entity: "section_update", table: "section_updates", parentField: "section_id", target: "section", field: "body"},
-	{entity: "page_update", table: "page_updates", parentField: "page_id", target: "page", field: "body"},
-}
-
-func kindOfRows(entity string) (docKind, bool) {
-	for _, k := range docKinds {
-		if k.entity == entity {
-			return k, true
-		}
-	}
-	return docKind{}, false
-}
-
-func kindOfTarget(entity string) (docKind, bool) {
-	for _, k := range docKinds {
-		if k.target == entity {
-			return k, true
-		}
-	}
-	return docKind{}, false
-}
+// updateRows is the entity of a document's rows.
+const updateRows = "page_update"
 
 // validUpdate checks a document row's data: base64 of a Yjs update the
 // server can read.
@@ -133,8 +98,8 @@ func validUpdate(s string) error {
 // characters, and their parts. It reads the rows' data but builds none of
 // it, and stops once either is past its bound, so it costs little even
 // for a document far past them.
-func docWeight(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, id string) (chars, parts int, err error) {
-	rows, err := tx.QueryContext(ctx, rebind(dialect, "SELECT data FROM "+k.table+" WHERE "+k.parentField+" = ? AND deleted_at IS NULL"), id)
+func docWeight(ctx context.Context, tx *sql.Tx, dialect db.Dialect, id string) (chars, parts int, err error) {
+	rows, err := tx.QueryContext(ctx, rebind(dialect, "SELECT data FROM page_updates WHERE page_id = ? AND deleted_at IS NULL"), id)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -149,7 +114,7 @@ func docWeight(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, i
 		buf = slices.Grow(buf[:0], base64.StdEncoding.DecodedLen(len(data)))[:base64.StdEncoding.DecodedLen(len(data))]
 		n, err := base64.StdEncoding.Decode(buf, data)
 		if err != nil {
-			return 0, 0, fmt.Errorf("%s of %s: %w", k.entity, id, err)
+			return 0, 0, fmt.Errorf("page_update of %s: %w", id, err)
 		}
 		parts += ydoc.Parts(buf[:n], maxDocParts-parts)
 		if chars > maxDocChars || parts > maxDocParts {
@@ -163,8 +128,8 @@ func docWeight(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, i
 // maxDocParts or maxDocChars: before anything reads the document whole,
 // so a refusal costs little. data is the row's, as base64; "" asks only
 // whether the document is past its bounds already.
-func roomFor(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, id, data string) error {
-	chars, parts, err := docWeight(ctx, tx, dialect, k, id)
+func roomFor(ctx context.Context, tx *sql.Tx, dialect db.Dialect, id, data string) error {
+	chars, parts, err := docWeight(ctx, tx, dialect, id)
 	if err != nil {
 		return err
 	}
@@ -177,7 +142,7 @@ func roomFor(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, id,
 	if chars <= maxDocChars && parts <= maxDocParts {
 		return nil
 	}
-	return &rejection{msg: fullMessage(k, false), kind: apperr.Invalid, field: "data", code: FullCode, full: &docRef{k, id}}
+	return &rejection{msg: fullMessage(false), kind: apperr.Invalid, field: "data", code: FullCode, full: id}
 }
 
 // onField puts a refusal on the field a write named (a body), for REST to
@@ -192,27 +157,26 @@ func onField(err error, field string) error {
 
 // fullMessage says a document is too large to take a change, and whether
 // the server has merged its rows since, so the change may fit now.
-func fullMessage(k docKind, merged bool) string {
-	what := "This " + k.target + " is"
+func fullMessage(merged bool) string {
 	if merged {
-		return what + " too large to take this change, so the server has compacted its history. Try the change again."
+		return "This page is too large to take this change, so the server has compacted its history. Try the change again."
 	}
-	return what + " too large to take more changes."
+	return "This page is too large to take more changes."
 }
 
 // checkRowOfDoc keeps a document's rows whole: it promises that nobody but
 // the server, which does it as it merges them into one, deletes a row that
 // others were built on. Text goes by an edit that takes it out.
 func checkRowOfDoc(e *entity, name string, val any, op Op) error {
-	if _, ok := kindOfRows(e.name); !ok || name != "deleted_at" || val == nil || op.trusted {
+	if e.name != updateRows || name != "deleted_at" || val == nil || op.trusted {
 		return nil
 	}
 	return refuse(apperr.Forbidden, name, "Only the server deletes a part of a document.")
 }
 
 // bodyTooLong is whether a document says more than its body may hold.
-func bodyTooLong(k docKind, md string) bool {
-	return utf8.RuneCountInString(md) > entities[k.target].field(k.field).max
+func bodyTooLong(md string) bool {
+	return utf8.RuneCountInString(md) > entities["page"].field("body").max
 }
 
 // checkDocRoom holds a document to its bounds when an op gives it a row,
@@ -220,74 +184,63 @@ func bodyTooLong(k docKind, md string) bool {
 // which takes the document's place, and links renamed, which change
 // little; a write of Markdown checks for itself (markdownWritten).
 func checkDocRoom(ctx context.Context, tx *sql.Tx, dialect db.Dialect, e *entity, r *row, previous map[string]any, op Op) error {
-	k, ok := kindOfRows(e.name)
-	if !ok || op.derived || r.values["deleted_at"] != nil || (r.exists && previous["deleted_at"] == nil) {
+	if e.name != updateRows || op.derived || r.values["deleted_at"] != nil || (r.exists && previous["deleted_at"] == nil) {
 		return nil
 	}
-	id, _ := r.values[k.parentField].(string)
+	id, _ := r.values["page_id"].(string)
 	data, _ := r.values["data"].(string)
-	return roomFor(ctx, tx, dialect, k, id, data)
+	return roomFor(ctx, tx, dialect, id, data)
 }
 
 // afterApply follows an accepted op with what live documents need: a new
 // row of a document renders its body, and a write to the body from
 // anywhere but a document becomes a row of it.
 //
-// It also keeps the history of a section's or a page's text, and renames
-// the links to either when its title changed. previous is the row as it was,
-// news the accepted fields whose value changed.
+// It also keeps the history of a page's text, and gives the links to a page its
+// new name when that changed, by a title or by what its text begins with.
+// previous is the row as it was, news the accepted fields whose value changed.
 func (s *Service) afterApply(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, libraryID string, e *entity, r *row, accepted, news []string, previous map[string]any, created bool, op Op, now time.Time) error {
 	dialect := s.st.DB().Dialect
-	target, isDoc := kindOfTarget(e.name)
-	if isDoc && slices.Contains(news, target.field) {
-		body, _ := r.values[target.field].(string)
-		before, _ := previous[target.field].(string)
-		if !created || body != "" {
-			if err := recordVersion(ctx, tx, dialect, docRef{target, r.id}, libraryID, v.userID, before, body, op.derived, now); err != nil {
-				return err
-			}
-		}
-	}
-	if e.name == "section" && slices.Contains(news, "body") && !op.restored {
+	if e.name == "page" {
 		body, _ := r.values["body"].(string)
 		before, _ := previous["body"].(string)
-		if err := s.showPictures(ctx, q, tx, v, libraryID, r.values["project_id"].(string), before, body, now); err != nil {
-			return err
-		}
-	}
-	if e.name == "page" && slices.Contains(news, "locked_by") && (!created || r.values["locked_by"] != nil) {
-		if err := recordLock(ctx, tx, dialect, libraryID, r.id, v.userID, r.values["locked_by"] != nil, now); err != nil {
-			return err
-		}
-	}
-	if isDoc && slices.Contains(news, "title") && !created && !op.derived {
-		old, _ := previous["title"].(string)
-		title, _ := r.values["title"].(string)
-		in, err := scopeOf(ctx, tx, dialect, e, r)
-		if err != nil {
-			return err
-		}
-		if err := s.renameLinks(ctx, q, tx, v, libraryID, e.name, r.id, in, old, title, now); err != nil {
-			return err
-		}
-	}
-	if op.derived {
-		return nil
-	}
-	if k, ok := kindOfRows(e.name); ok && created && r.values["deleted_at"] == nil {
-		id, _ := r.values[k.parentField].(string)
-		if op.Restore {
-			if err := endSessions(ctx, tx, dialect, docRef{k, id}, now); err != nil {
+		if slices.Contains(news, "body") && (!created || body != "") {
+			if err := recordVersion(ctx, tx, dialect, r.id, libraryID, v.userID, before, body, op.derived, now); err != nil {
 				return err
 			}
 		}
-		return s.renderDoc(ctx, q, tx, v, libraryID, k, id, r.id, now)
+		if slices.Contains(news, "locked_by") && (!created || r.values["locked_by"] != nil) {
+			if err := recordLock(ctx, tx, dialect, libraryID, r.id, v.userID, r.values["locked_by"] != nil, now); err != nil {
+				return err
+			}
+		}
+		if !created && (slices.Contains(news, "title") || slices.Contains(news, "body")) {
+			if err := s.renamed(ctx, q, tx, v, libraryID, r, nameOf(previous), nameOf(r.values), now); err != nil {
+				return err
+			}
+		}
+		if op.derived || !slices.Contains(accepted, "body") {
+			return nil
+		}
+		return s.markdownWritten(ctx, q, tx, v, libraryID, r.id, body, now)
 	}
-	if isDoc && slices.Contains(accepted, target.field) {
-		md, _ := r.values[target.field].(string)
-		return s.markdownWritten(ctx, q, tx, v, libraryID, target, r.id, md, now)
+	if e.name == updateRows && created && !op.derived && r.values["deleted_at"] == nil {
+		id, _ := r.values["page_id"].(string)
+		if op.Restore {
+			if err := endSessions(ctx, tx, dialect, id, now); err != nil {
+				return err
+			}
+		}
+		return s.renderDoc(ctx, q, tx, v, libraryID, id, r.id, now)
 	}
 	return nil
+}
+
+// nameOf is what a page with these values is called.
+func nameOf(values map[string]any) string {
+	title, _ := values["title"].(string)
+	body, _ := values["body"].(string)
+	return notename.Shown(title, body)
 }
 
 // docRow is one of a document's rows.
@@ -296,8 +249,8 @@ type docRow struct {
 	update []byte
 }
 
-func loadDoc(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, id string) ([]docRow, error) {
-	rows, err := tx.QueryContext(ctx, rebind(dialect, "SELECT id, data FROM "+k.table+" WHERE "+k.parentField+" = ? AND deleted_at IS NULL ORDER BY created_at, id"), id)
+func loadDoc(ctx context.Context, tx *sql.Tx, dialect db.Dialect, id string) ([]docRow, error) {
+	rows, err := tx.QueryContext(ctx, rebind(dialect, "SELECT id, data FROM page_updates WHERE page_id = ? AND deleted_at IS NULL ORDER BY created_at, id"), id)
 	if err != nil {
 		return nil, err
 	}
@@ -310,7 +263,7 @@ func loadDoc(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, id 
 		}
 		b, err := base64.StdEncoding.DecodeString(data)
 		if err != nil {
-			return nil, fmt.Errorf("%s %s: %w", k.entity, id, err)
+			return nil, fmt.Errorf("page_update %s: %w", id, err)
 		}
 		out = append(out, docRow{id, b})
 	}
@@ -350,9 +303,9 @@ func (s *Service) derivedOp(ctx context.Context, q store.Queries, tx *sql.Tx, v 
 // row just made, if any: it is refused if it names parts the document
 // does not hold, which Yjs would keep waiting, and every merge with them,
 // for good.
-func (s *Service) renderDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, libraryID string, k docKind, id, added string, now time.Time) error {
+func (s *Service) renderDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, libraryID, id, added string, now time.Time) error {
 	d := s.st.DB()
-	rows, err := loadDoc(ctx, tx, d.Dialect, k, id)
+	rows, err := loadDoc(ctx, tx, d.Dialect, id)
 	if err != nil || len(rows) == 0 {
 		return err
 	}
@@ -370,25 +323,25 @@ func (s *Service) renderDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v 
 		return err
 	}
 	md := ydoc.Markdown(doc)
-	if bodyTooLong(k, md) {
+	if bodyTooLong(md) {
 		// As a document past its bounds, so that the app offers the text
 		// back; merging its rows would not make it shorter.
-		return &rejection{msg: fullMessage(k, false), kind: apperr.Invalid, field: "data", code: FullCode}
+		return &rejection{msg: fullMessage(false), kind: apperr.Invalid, field: "data", code: FullCode}
 	}
-	target, err := loadRow(ctx, tx, d.Dialect, entities[k.target], id)
+	target, err := loadRow(ctx, tx, d.Dialect, entities["page"], id)
 	if err != nil {
 		return err
 	}
-	if target.exists && target.values[k.field] != md {
-		hlc := stampAfter(now, target.clocks, []string{k.field})
-		if err := s.derivedOp(ctx, q, tx, v, libraryID, k.target, id, hlc, map[string]any{k.field: md}, now); err != nil {
+	if target.exists && target.values["body"] != md {
+		hlc := stampAfter(now, target.clocks, []string{"body"})
+		if err := s.derivedOp(ctx, q, tx, v, libraryID, "page", id, hlc, map[string]any{"body": md}, now); err != nil {
 			return err
 		}
 	}
 	if !dueForMerge(rows) {
 		return nil
 	}
-	_, err = s.compactDoc(ctx, q, tx, v, libraryID, docRef{k, id}, rows, now)
+	_, err = s.compactDoc(ctx, q, tx, v, libraryID, id, rows, now)
 	return err
 }
 
@@ -419,8 +372,8 @@ func dueForMerge(rows []docRow) bool {
 // row may) is left for later: it never fails the op it follows, and the
 // document is not tried again for compactRetry. It reports whether the
 // rows were merged.
-func (s *Service) compactDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, libraryID string, doc docRef, rows []docRow, now time.Time) (bool, error) {
-	if len(rows) < 2 || s.compactHeldBack(doc, now) {
+func (s *Service) compactDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, libraryID, pageID string, rows []docRow, now time.Time) (bool, error) {
+	if len(rows) < 2 || s.compactHeldBack(pageID, now) {
 		return false, nil
 	}
 	merged, err := ydoc.Compact(updatesOf(rows)...)
@@ -432,15 +385,14 @@ func (s *Service) compactDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v
 		}
 	}
 	if err != nil {
-		s.holdCompact(doc, now)
-		s.log.Warn("a document's rows were left unmerged", "entity", doc.kind.entity, doc.kind.parentField, doc.id, "rows", len(rows), "err", err)
+		s.holdCompact(pageID, now)
+		s.log.Warn("a document's rows were left unmerged", "page", pageID, "rows", len(rows), "err", err)
 		return false, nil
 	}
-	k := doc.kind
 	id := uuid.Must(uuid.NewV7()).String()
 	hlc := serverHLC(now)
-	if err := s.derivedOp(ctx, q, tx, v, libraryID, k.entity, id, hlc, map[string]any{
-		k.parentField: doc.id, "data": data, "deleted_at": nil,
+	if err := s.derivedOp(ctx, q, tx, v, libraryID, updateRows, id, hlc, map[string]any{
+		"page_id": pageID, "data": data, "deleted_at": nil,
 	}, now); err != nil {
 		return false, err
 	}
@@ -448,15 +400,15 @@ func (s *Service) compactDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v
 	for _, r := range rows {
 		// After the row's own clock, which a device may have set a little
 		// ahead of the server's.
-		old, err := loadRow(ctx, tx, d.Dialect, entities[k.entity], r.id)
+		old, err := loadRow(ctx, tx, d.Dialect, entities[updateRows], r.id)
 		if err != nil {
 			return false, err
 		}
 		stamp := stampAfter(now, old.clocks, []string{"deleted_at"})
-		if err := s.derivedOp(ctx, q, tx, v, libraryID, k.entity, r.id, stamp, map[string]any{"deleted_at": now}, now); err != nil {
+		if err := s.derivedOp(ctx, q, tx, v, libraryID, updateRows, r.id, stamp, map[string]any{"deleted_at": now}, now); err != nil {
 			return false, err
 		}
-		if _, err := tx.ExecContext(ctx, rebind(d.Dialect, "DELETE FROM "+k.table+" WHERE id = ?"), r.id); err != nil {
+		if _, err := tx.ExecContext(ctx, rebind(d.Dialect, "DELETE FROM page_updates WHERE id = ?"), r.id); err != nil {
 			return false, err
 		}
 	}
@@ -465,14 +417,14 @@ func (s *Service) compactDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v
 
 // compactHeldBack says whether a merge of the document failed within
 // compactRetry.
-func (s *Service) compactHeldBack(doc docRef, now time.Time) bool {
+func (s *Service) compactHeldBack(pageID string, now time.Time) bool {
 	s.compactMu.Lock()
 	defer s.compactMu.Unlock()
-	until, ok := s.compactHeld[doc.key()]
+	until, ok := s.compactHeld[pageID]
 	return ok && now.Before(until)
 }
 
-func (s *Service) holdCompact(doc docRef, now time.Time) {
+func (s *Service) holdCompact(pageID string, now time.Time) {
 	s.compactMu.Lock()
 	defer s.compactMu.Unlock()
 	if s.compactHeld == nil {
@@ -483,7 +435,7 @@ func (s *Service) holdCompact(doc docRef, now time.Time) {
 			delete(s.compactHeld, key)
 		}
 	}
-	s.compactHeld[doc.key()] = now.Add(compactRetry)
+	s.compactHeld[pageID] = now.Add(compactRetry)
 }
 
 // compactFull merges the rows of a document that was just refused a row
@@ -492,25 +444,25 @@ func (s *Service) holdCompact(doc docRef, now time.Time) {
 // server's own writes) can be edited again once its history is
 // compacted. It reports whether the rows were merged; a failure is
 // logged, and the refusal stands.
-func (s *Service) compactFull(ctx context.Context, v *viewer, libraryID string, doc docRef) bool {
+func (s *Service) compactFull(ctx context.Context, v *viewer, libraryID, pageID string) bool {
 	now := s.now()
-	if s.compactHeldBack(doc, now) {
+	if s.compactHeldBack(pageID, now) {
 		return false
 	}
 	merged := false
 	err := s.inLibrary(ctx, libraryID, func(q store.Queries, tx *sql.Tx) error {
-		rows, err := loadDoc(ctx, tx, s.st.DB().Dialect, doc.kind, doc.id)
+		rows, err := loadDoc(ctx, tx, s.st.DB().Dialect, pageID)
 		if err != nil {
 			return err
 		}
 		sv := *v
 		sv.server = true
-		merged, err = s.compactDoc(ctx, q, tx, &sv, libraryID, doc, rows, now)
+		merged, err = s.compactDoc(ctx, q, tx, &sv, libraryID, pageID, rows, now)
 		return err
 	})
 	if err != nil {
-		s.holdCompact(doc, now)
-		s.log.Warn("a full document was not compacted", "entity", doc.kind.entity, doc.kind.parentField, doc.id, "err", err)
+		s.holdCompact(pageID, now)
+		s.log.Warn("a full document was not compacted", "page", pageID, "err", err)
 		return false
 	}
 	return merged
@@ -530,14 +482,14 @@ func freshClient() uint64 {
 // replaces only the blocks that differ, so an edit a device has not sent
 // yet survives unless it was in a changed block. The column keeps what
 // was written.
-func (s *Service) markdownWritten(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, libraryID string, k docKind, id, md string, now time.Time) error {
+func (s *Service) markdownWritten(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, libraryID, id, md string, now time.Time) error {
 	d := s.st.DB()
 	// A document past its bounds is not read whole for a write of
 	// Markdown either, and the row made from it must fit.
-	if err := roomFor(ctx, tx, d.Dialect, k, id, ""); err != nil {
-		return onField(err, k.field)
+	if err := roomFor(ctx, tx, d.Dialect, id, ""); err != nil {
+		return onField(err, "body")
 	}
-	rows, err := loadDoc(ctx, tx, d.Dialect, k, id)
+	rows, err := loadDoc(ctx, tx, d.Dialect, id)
 	if err != nil {
 		return err
 	}
@@ -546,10 +498,10 @@ func (s *Service) markdownWritten(ctx context.Context, q store.Queries, tx *sql.
 		return err
 	}
 	data := base64.StdEncoding.EncodeToString(update)
-	if err := roomFor(ctx, tx, d.Dialect, k, id, data); err != nil {
-		return onField(err, k.field)
+	if err := roomFor(ctx, tx, d.Dialect, id, data); err != nil {
+		return onField(err, "body")
 	}
-	return s.derivedOp(ctx, q, tx, v, libraryID, k.entity, uuid.Must(uuid.NewV7()).String(), serverHLC(now), map[string]any{
-		k.parentField: id, "data": data, "deleted_at": nil,
+	return s.derivedOp(ctx, q, tx, v, libraryID, updateRows, uuid.Must(uuid.NewV7()).String(), serverHLC(now), map[string]any{
+		"page_id": id, "data": data, "deleted_at": nil,
 	}, now)
 }

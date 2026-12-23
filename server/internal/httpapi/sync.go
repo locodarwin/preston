@@ -187,32 +187,6 @@ func (h *handlers) ListPageVersions(w http.ResponseWriter, r *http.Request, libr
 	writeJSON(w, http.StatusOK, versions)
 }
 
-func (h *handlers) ListSectionVersions(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, sectionID api.SectionId) {
-	a := h.requireUser(w, r)
-	if a == nil {
-		return
-	}
-	versions, err := h.sync.SectionVersions(r.Context(), a.User.ID, libraryID, sectionID)
-	if err != nil {
-		h.fail(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, versions)
-}
-
-func (h *handlers) ListActivity(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, sectionID api.SectionId) {
-	a := h.requireUser(w, r)
-	if a == nil {
-		return
-	}
-	events, err := h.sync.Activity(r.Context(), a.User.ID, libraryID, sectionID)
-	if err != nil {
-		h.fail(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, events)
-}
-
 // MaxUpload is the largest attachment accepted.
 const MaxUpload = 25 << 20
 

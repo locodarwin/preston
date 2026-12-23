@@ -119,7 +119,7 @@ type Events interface {
 // Notices hears about account changes people are told about.
 type Notices interface {
 	// InviteAccepted is called once someone joined a library through an
-	// invitation, with who sent it, and the book it was to, if to one.
+	// invitation, with who sent it, and the project it was to, if to one.
 	InviteAccepted(ctx context.Context, libraryID, projectID, inviterID, userID string)
 	// NewDeviceSignIn is called after someone signed in from a browser
 	// their account had not used before, with the sign-in's event.

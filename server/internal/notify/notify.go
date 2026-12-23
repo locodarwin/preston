@@ -31,17 +31,16 @@ import (
 
 // Job kinds this package handles.
 const (
-	jobChange = "notify.change" // a synced change that may notify people
-	jobEmail  = "notify.email"  // email one notification
-	jobBook   = "notify.book"   // a book that went to someone else
-	jobMail   = "notify.mail"   // send a prepared message (security email, a failed backup)
+	jobChange  = "notify.change"  // a synced change that may notify people
+	jobEmail   = "notify.email"   // email one notification
+	jobProject = "notify.project" // a project that went to someone else
+	jobMail    = "notify.mail"    // send a prepared message (security email, a failed backup)
 )
 
 // Content is what notifications need from sync.
 type Content interface {
 	Thread(ctx context.Context, threadID string) (syncer.ThreadBrief, bool, error)
 	Page(ctx context.Context, pageID string) (syncer.PageBrief, bool, error)
-	Section(ctx context.Context, sectionID string) (syncer.SectionBrief, bool, error)
 	ThreadPeople(ctx context.Context, threadID string) ([]string, error)
 	Sees(ctx context.Context, userID, libraryID, entity, id string) (bool, error)
 	File(ctx context.Context, fileID string) (syncer.FileBrief, bool, error)
@@ -81,7 +80,7 @@ func New(st *store.Store, log *slog.Logger, runner *jobs.Runner, sender mail.Sen
 	s := &Service{st: st, log: log, jobs: runner, mail: sender, content: content, poker: poker,
 		baseURL: strings.TrimSuffix(cfg.BaseURL, "/"), email: cfg.Email}
 	runner.Handle(jobChange, s.handleChange)
-	runner.Handle(jobBook, s.handleBook)
+	runner.Handle(jobProject, s.handleProject)
 	// Mail waits on the mail server, which may not answer for a while;
 	// in a lane of its own it holds up nothing else.
 	runner.HandleConcurrent(jobEmail, mailWorkers, s.handleEmail)
@@ -116,16 +115,15 @@ func Path(libraryID string) string {
 	return "/?" + url.Values{"ws": {libraryID}}.Encode()
 }
 
-// ThreadPath is where a thread on a page opens in the app: the bible or the
-// notes, whichever the page is in, of its project or series.
+// ThreadPath is where a thread on a page opens in the app: in the page's
+// project, or in Unfiled.
 func ThreadPath(t syncer.ThreadBrief, libraryID string) string {
 	q := url.Values{}
-	q.Set("tab", t.Kind)
 	q.Set("page", t.PageID)
 	q.Set("thread", t.ID)
 	q.Set("ws", libraryID)
 	if t.ProjectID == "" {
-		return "/series/" + url.PathEscape(t.SeriesID) + "?" + q.Encode()
+		return "/unfiled?" + q.Encode()
 	}
 	return "/projects/" + url.PathEscape(t.ProjectID) + "?" + q.Encode()
 }
@@ -319,10 +317,13 @@ type change struct {
 	Body      string `json:"body,omitempty"`      // comments: the text
 	Previous  string `json:"previous,omitempty"`  // edits: the text before
 	RemovedID string `json:"removedId,omitempty"` // removed: the page, or what it was in
+	// Along are the pages that moved with it.
+	Along []string `json:"along,omitempty"`
 }
 
-// The kinds of change. kindRemoved says a page, or the space, project or
-// series it is in, was removed or restored: it reaches no one's list, only their open apps.
+// The kinds of change. kindRemoved says a page, or the project it is in, was
+// removed or restored, or that a page moved to where others see it: it reaches
+// no one's list, only their open apps.
 const (
 	kindComment  = "comment"
 	kindEdited   = "comment_edited"
@@ -337,12 +338,15 @@ func (s *Service) Applied(ctx context.Context, q store.Queries, a syncer.Applied
 	str := func(m map[string]any, k string) string { v, _ := m[k].(string); return v }
 	c := change{LibraryID: a.LibraryID, ActorID: a.ActorID}
 	switch a.Entity {
-	case "project", "series", "space", "page":
-		// Removed or restored: what people's lists show about it has changed.
-		if a.Created || !slices.Contains(a.Accepted, "deleted_at") || (a.Before["deleted_at"] == nil) == (a.Values["deleted_at"] == nil) {
+	case "project", "page":
+		// Removed, restored or moved: what people's lists show about it has
+		// changed.
+		removed := slices.Contains(a.Accepted, "deleted_at") && (a.Before["deleted_at"] == nil) != (a.Values["deleted_at"] == nil)
+		moved := slices.Contains(a.Accepted, "project_id") || slices.Contains(a.Accepted, "unfiled_by")
+		if a.Created || !removed && !moved {
 			return nil
 		}
-		c.Kind, c.RemovedID = kindRemoved, a.ID
+		c.Kind, c.RemovedID, c.Along = kindRemoved, a.ID, a.Along
 	case "file":
 		// Someone else's check-out released: its holder hears of it.
 		holder := str(a.Before, "checked_out_by")
@@ -350,10 +354,10 @@ func (s *Service) Applied(ctx context.Context, q store.Queries, a syncer.Applied
 			return nil
 		}
 		c.Kind, c.FileID, c.UserID = kindReleased, a.ID, holder
-	// Comments on other things (a section's) join here, with the thread they
-	// are in: threadChanged tells the people.
 	case "page_comment":
-		if a.Values["deleted_at"] != nil {
+		// What is written in someone's Unfiled is for nobody else, though the
+		// page is filed a moment later.
+		if a.Values["deleted_at"] != nil || a.Unfiled {
 			return nil
 		}
 		c.Body, c.ThreadID = str(a.Values, "body"), str(a.Values, "thread_id")
@@ -385,11 +389,17 @@ func (s *Service) handleChange(ctx context.Context, payload []byte) error {
 	}
 	switch c.Kind {
 	case kindRemoved:
-		users, err := s.st.ListUsersNotifiedAbout(ctx, c.RemovedID)
-		if err == nil {
-			s.poke(users...)
+		var told []string
+		for _, id := range append([]string{c.RemovedID}, c.Along...) {
+			users, err := s.st.ListUsersNotifiedAbout(ctx, id)
+			if err != nil {
+				return err
+			}
+			told = append(told, users...)
 		}
-		return err
+		slices.Sort(told)
+		s.poke(slices.Compact(told)...)
+		return nil
 	case kindReleased:
 		return s.released(ctx, c)
 	case kindComment, kindEdited:
@@ -442,7 +452,7 @@ func (s *Service) nameOf(ctx context.Context, userID string) string {
 
 // InviteAccepted tells whoever sent an invitation that it was accepted.
 // It runs after the accept has committed; a failure is only logged.
-// To one of a book, it names the book: whoever sent it may not know what the
+// To one of a project, it names the project: whoever sent it may not know what the
 // library is called.
 func (s *Service) InviteAccepted(ctx context.Context, libraryID, projectID, inviterID, userID string) {
 	u, err := s.st.GetUser(ctx, userID)
@@ -678,14 +688,13 @@ func plainComment(body string, title func(href string) string) string {
 		})
 		line = referencePattern.ReplaceAllStringFunc(line, func(s string) string {
 			m := referencePattern.FindStringSubmatch(s)
-			kind := referenceKind(m[2])
 			switch {
-			case kind == "":
+			case syncer.LinkTarget(m[2]) == "":
 				return m[1] // a path of the app that is no page: its words
 			case title != nil:
 				return title(m[2])
 			default:
-				return "a " + kind
+				return "a note"
 			}
 		})
 		line = linkPattern.ReplaceAllStringFunc(line, func(s string) string {
@@ -705,20 +714,13 @@ func plainComment(body string, title func(href string) string) string {
 	return strings.Join(out, "\n")
 }
 
-// referenceKind is "page" or "section" for the address of one in the app, as
-// a reference stores it, and "" for any other.
-func referenceKind(href string) string {
-	kind, _ := syncer.LinkTarget(href)
-	return kind
-}
-
-// excerpts gives a comment's excerpt for each person told: a page or section
-// it refers to shows its title now to those who may see it, and as "a page"
-// or "a section" to anyone else, as the app shows it. Each is looked up once.
+// excerpts gives a comment's excerpt for each person told: a page it refers to
+// shows what it is called now to those who may see it, and as "a note" to
+// anyone else, as the app shows it. Each is looked up once.
 func (s *Service) excerpts(ctx context.Context, libraryID, body string) func(userID string) string {
 	type target struct {
-		title, entity, id string
-		ok                bool
+		title, id string
+		ok        bool
 	}
 	found := map[string]target{}
 	look := func(href string) target {
@@ -726,15 +728,9 @@ func (s *Service) excerpts(ctx context.Context, libraryID, body string) func(use
 			return t
 		}
 		var t target
-		switch kind, id := syncer.LinkTarget(href); kind {
-		case "page":
-			if p, ok, err := s.content.Page(ctx, id); err == nil && ok && !p.Deleted && p.LibraryID == libraryID {
-				t = target{p.Title, kind, id, true}
-			}
-		case "section":
-			if sec, ok, err := s.content.Section(ctx, id); err == nil && ok && !sec.Deleted && sec.LibraryID == libraryID {
-				t = target{sec.Title, kind, id, true}
-			}
+		id := syncer.LinkTarget(href)
+		if p, ok, err := s.content.Page(ctx, id); err == nil && ok && !p.Deleted && p.LibraryID == libraryID {
+			t = target{p.Title, id, true}
 		}
 		found[href] = t
 		return t
@@ -742,11 +738,11 @@ func (s *Service) excerpts(ctx context.Context, libraryID, body string) func(use
 	return func(userID string) string {
 		return excerpt(body, 200, func(href string) string {
 			if t := look(href); t.ok {
-				if sees, err := s.content.Sees(ctx, userID, libraryID, t.entity, t.id); err == nil && sees {
+				if sees, err := s.content.Sees(ctx, userID, libraryID, "page", t.id); err == nil && sees {
 					return t.title
 				}
 			}
-			return "a " + referenceKind(href)
+			return "a note"
 		})
 	}
 }

@@ -53,7 +53,7 @@ func (h *handlers) GetOpenApi(w http.ResponseWriter, r *http.Request) {
 }
 
 // maxRowBody is the largest entity body, and maxTextBody the largest for a
-// page or a section written whole: a body of a million characters is legal,
+// page written whole: a body of a million characters is legal,
 // and in Japanese takes 3 MB as itself or 6 MB written as JSON escapes, which
 // is how some libraries send every letter outside ASCII.
 const (
@@ -63,7 +63,7 @@ const (
 
 // bodyLimit is the most bytes a write of an entity may send.
 func bodyLimit(entity string) int64 {
-	if entity == "section" || entity == "page" {
+	if entity == "page" {
 		return maxTextBody
 	}
 	return maxRowBody
@@ -71,6 +71,10 @@ func bodyLimit(entity string) int64 {
 
 // readOnly are fields a row shows that no request sets.
 var readOnly = []string{"created_at", "updated_at"}
+
+// workedOut are fields the server works out from the rest of a row, which no
+// request sets either.
+var workedOut = map[string][]string{"page": {"name"}}
 
 func writeFieldError(w http.ResponseWriter, field, format string, args ...any) {
 	f := field
@@ -137,6 +141,12 @@ func rowBody(w http.ResponseWriter, r *http.Request, entity string, allowID bool
 	for _, name := range readOnly {
 		if _, ok := body[name]; ok {
 			writeFieldError(w, name, "%s is set by the server.", name)
+			return nil, false
+		}
+	}
+	for _, name := range workedOut[entity] {
+		if _, ok := body[name]; ok {
+			writeFieldError(w, name, "%s is worked out by the server.", name)
 			return nil, false
 		}
 	}
@@ -285,4 +295,35 @@ func (h *handlers) deleteRow(w http.ResponseWriter, r *http.Request, entity, lib
 		return
 	}
 	noContent(w)
+}
+
+func (h *handlers) MovePages(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+	a := h.apiUser(w, r, true)
+	var body api.PageMove
+	if a == nil || !h.decode(w, r, &body) {
+		return
+	}
+	// Each page is a write, the first of them counted already.
+	if ok, _ := h.apiWrites.Take(a.User.ID, float64(max(0, min(len(body.PageIds), syncer.MaxPagesMoved)-1))); !ok {
+		w.Header().Set("Retry-After", "60")
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many requests. Wait a minute and try again.")
+		return
+	}
+	m := syncer.PageMove{PageIDs: body.PageIds}
+	if body.ProjectId != nil {
+		m.ProjectID = *body.ProjectId
+	}
+	if body.ParentId != nil {
+		m.ParentID = *body.ParentId
+	}
+	moved, err := h.sync.MovePages(r.Context(), a.User.ID, libraryID, m)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	items := make([]map[string]any, len(moved))
+	for i := range moved {
+		items[i] = rowJSON(&moved[i])
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }

@@ -1,18 +1,15 @@
 package syncer
 
-// Presence: who has a live document open, and
-// where their cursor is. Devices send Yjs awareness updates over the
+// Presence: who has a page open, and where their cursor is. Devices send Yjs awareness updates over the
 // WebSocket; the server passes them to the other devices that have the
 // same document open and may see it, and stores nothing.
 //
-//	{"type":"presence","library":"…","doc":"section:…","update":"<base64>"}  either way
-//	{"type":"leave","library":"…","doc":"section:…"}                         device to server
+//	{"type":"presence","library":"…","doc":"page:…","update":"<base64>"}  either way
+//	{"type":"leave","library":"…","doc":"page:…"}                         device to server
 //
-// A document is a section, a page, or a project's whole book
-// ("project:<id>"), for an editor that shows every section at once and has
-// one cursor among them. In a book's room a state holds only
-// {"book":{"sectionId":"…","anchor":…,"head":…}}, a device has one, and a
-// cursor in anything but a section of that project is left out.
+// A document is a page ("page:<id>"). What someone does in it is passed on only
+// to those who may know of them there (authz's Meets): a reader is not told to
+// the others who only read or comment.
 //
 // The server stamps every state it passes on with the sender's user ID
 // (state.user = {"id": …}) and drops whatever user the device named, so
@@ -50,12 +47,14 @@ const (
 	maxStatesPerRoom    = 200
 )
 
-// DocAccess says whether someone may see a live document.
+// DocAccess says whether someone may see a live document, and what they are in
+// the project it is in: an owner, for what is in their own Unfiled.
 type DocAccess interface {
-	SeesDoc(ctx context.Context, userID, libraryID, doc string) (bool, error)
-	// InBook says whether a section is one of a project's, not in the trash.
-	InBook(ctx context.Context, libraryID, projectID, sectionID string) (bool, error)
+	SeesDoc(ctx context.Context, userID, libraryID, doc string) (role authz.ProjectRole, sees bool, err error)
 }
+
+// pageDoc begins the name of a page's document; its ID follows.
+const pageDoc = "page:"
 
 // SetDocs gives the hub what it asks before letting someone into a document.
 func (h *Hub) SetDocs(d DocAccess) {
@@ -64,13 +63,16 @@ func (h *Hub) SetDocs(d DocAccess) {
 	h.docs = d
 }
 
-// room is a document's open devices and their states.
+// room is a document's open devices, each with its person's role there, and
+// their states.
 type room struct {
-	members map[*client]bool
+	members map[*client]authz.ProjectRole
 	states  map[uint64]presenceEntry
-	// sections are those a cursor in a book's room was found in, and when,
-	// so that not every move of it asks the database.
-	sections map[string]time.Time
+}
+
+// hears is whether a device is told what another does in a room.
+func (r *room) hears(c, of *client) bool {
+	return c.userID == of.userID || r.members[c].Meets(r.members[of])
 }
 
 type presenceEntry struct {
@@ -120,6 +122,11 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 		}
 		h.mu.Lock()
 		checked, joined := c.rooms[key]
+		var role authz.ProjectRole
+		if joined {
+			role = h.rooms[key].members[c]
+		}
+		closed := h.closed
 		full := len(c.rooms) >= maxRoomsPerSocket
 		docs := h.docs
 		h.mu.Unlock()
@@ -129,7 +136,9 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 			if docs == nil || (!joined && full) {
 				return
 			}
-			ok, err := docs.SeesDoc(ctx, c.userID, m.Library, m.Doc)
+			var ok bool
+			var err error
+			role, ok, err = docs.SeesDoc(ctx, c.userID, m.Library, m.Doc)
 			if err != nil || !ok {
 				if joined && err == nil {
 					h.mu.Lock()
@@ -141,25 +150,21 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 			checked = now
 		}
 		h.recheckListeners(ctx, docs, c, key, m.Library, m.Doc, now)
-		project, book := strings.CutPrefix(m.Doc, bookDoc)
-		var found map[string]bool
-		if book {
-			found = h.sectionsNamed(ctx, docs, key, m.Library, project, entries, now)
-		}
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		if _, still := c.rooms[key]; !still && h.closed != closed {
+			// Rooms were left meanwhile, perhaps this one for a page that they no
+			// longer see. The device's next message asks again.
+			return
+		}
 		r := h.rooms[key]
 		if r == nil {
-			r = &room{members: map[*client]bool{}, states: map[uint64]presenceEntry{}, sections: map[string]time.Time{}}
+			r = &room{members: map[*client]authz.ProjectRole{}, states: map[uint64]presenceEntry{}}
 			h.rooms[key] = r
 		}
-		for id := range found {
-			if _, held := r.sections[id]; !held {
-				r.sections[id] = now
-			}
-		}
-		first := !r.members[c]
-		r.members[c] = true
+		_, there := r.members[c]
+		first := !there
+		r.members[c] = role
 		c.rooms[key] = checked
 		mine := 0
 		for _, s := range r.states {
@@ -173,31 +178,17 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 			if known && old.owner != c {
 				continue // someone else's client
 			}
-			if !known && e.state != "null" && (!book && mine >= maxClientsPerSocket || len(r.states) >= maxStatesPerRoom && (!book || mine == 0)) {
+			if !known && e.state != "null" && (mine >= maxClientsPerSocket || len(r.states) >= maxStatesPerRoom) {
 				continue // one client too many
 			}
 			if known && e.clock <= old.clock && e.state != "null" {
 				continue // older than what is held
-			}
-			if book {
-				e.state = bookState(e.state, found)
 			}
 			state, ok := stampState(e.state, c.userID)
 			if !ok {
 				continue
 			}
 			e.state = state
-			if book && !known && state != "null" {
-				// A device has one place in a book: the editor opened again
-				// takes the place of the one before it.
-				for id, s := range r.states {
-					if s.owner == c {
-						passed = append(passed, awarenessEntry{client: id, clock: s.clock + 1, state: "null"})
-						delete(r.states, id)
-						mine--
-					}
-				}
-			}
 			if state == "null" {
 				if known {
 					mine--
@@ -218,7 +209,7 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 			// A device that just opened the document hears who else has it.
 			var others []awarenessEntry
 			for id, s := range r.states {
-				if s.owner != c {
+				if s.owner != c && r.hears(c, s.owner) {
 					others = append(others, awarenessEntry{client: id, clock: s.clock, state: s.state})
 				}
 			}
@@ -229,91 +220,18 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 	}
 }
 
-// bookDoc starts the name of a book's room; the project's ID follows.
-const bookDoc = "project:"
-
-// bookCursor is where someone is in a book. The positions are the live
-// document's, which only the app reads.
-type bookCursor struct {
-	SectionID string          `json:"sectionId"`
-	Anchor    json.RawMessage `json:"anchor,omitempty"`
-	Head      json.RawMessage `json:"head,omitempty"`
-}
-
-// cursorOf is the cursor in a book's state, or nil.
-func cursorOf(state string) *bookCursor {
-	var s struct {
-		Book *bookCursor `json:"book"`
-	}
-	if len(state) > maxPresenceState || json.Unmarshal([]byte(state), &s) != nil {
-		return nil
-	}
-	return s.Book
-}
-
-// sectionsNamed are the sections the cursors of an update are in that are
-// the project's own.
-func (h *Hub) sectionsNamed(ctx context.Context, docs DocAccess, key, ws, project string, entries []awarenessEntry, now time.Time) map[string]bool {
-	found := map[string]bool{}
-	asked := 0
-	for _, e := range entries {
-		c := cursorOf(e.state)
-		if c == nil || found[c.SectionID] || !idPattern.MatchString(c.SectionID) {
-			continue
-		}
-		h.mu.Lock()
-		r := h.rooms[key]
-		if r != nil {
-			if at, held := r.sections[c.SectionID]; held && now.Sub(at) < presenceRecheck {
-				found[c.SectionID] = true
-			} else {
-				delete(r.sections, c.SectionID)
-			}
-		}
-		h.mu.Unlock()
-		// A device has one cursor to say, so an update asks about a few.
-		if found[c.SectionID] || docs == nil || asked == maxClientsPerSocket {
-			continue
-		}
-		asked++
-		if ok, err := docs.InBook(ctx, ws, project, c.SectionID); err == nil && ok {
-			found[c.SectionID] = true
-		}
-	}
-	return found
-}
-
-// bookState is a state for a book's room: the cursor alone, and only where
-// it is in one of the sections found to be the project's. What anyone else
-// is sent names nothing of a project they may not see.
-func bookState(state string, found map[string]bool) string {
-	if state == "null" || len(state) > maxPresenceState {
-		return state
-	}
-	var is map[string]json.RawMessage
-	if json.Unmarshal([]byte(state), &is) != nil || is == nil {
-		return state // no state at all, which stampState refuses
-	}
-	c := cursorOf(state)
-	if c != nil && !found[c.SectionID] {
-		c = nil
-	}
-	b, err := json.Marshal(map[string]any{"book": c})
-	if err != nil {
-		return "{}"
-	}
-	return string(b)
-}
-
-// DocClosed takes everyone out of a document's room, for a book that was
-// put in the trash. Nobody is let in again while it is there.
-func (h *Hub) DocClosed(libraryID, doc string) {
+// DocClosed takes whoever no longer sees a document out of its room, those not
+// in sees: it moved to where they are not.
+func (h *Hub) DocClosed(libraryID, doc string, sees map[string]bool) {
 	key := libraryID + "/" + doc
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.closed++
 	if r := h.rooms[key]; r != nil {
 		for c := range r.members {
-			h.leave(c, key)
+			if !sees[c.userID] {
+				h.leave(c, key)
+			}
 		}
 	}
 }
@@ -338,20 +256,26 @@ func (h *Hub) recheckListeners(ctx context.Context, docs DocAccess, from *client
 	if len(due) == 0 || docs == nil {
 		return
 	}
+	roles := make([]authz.ProjectRole, len(due))
 	sees := make([]bool, len(due))
 	failed := make([]bool, len(due))
 	for i, m := range due {
-		ok, err := docs.SeesDoc(ctx, m.userID, ws, doc)
-		sees[i], failed[i] = ok, err != nil
+		role, ok, err := docs.SeesDoc(ctx, m.userID, ws, doc)
+		roles[i], sees[i], failed[i] = role, ok, err != nil
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	r := h.rooms[key]
 	for i, m := range due {
+		if r == nil || failed[i] {
+			continue
+		}
+		_, there := r.members[m]
 		switch {
-		case r == nil || !r.members[m] || failed[i]:
+		case !there:
 		case sees[i]:
 			m.rooms[key] = now
+			r.members[m] = roles[i]
 		default:
 			h.leave(m, key)
 		}
@@ -363,10 +287,12 @@ func (h *Hub) recheckListeners(ctx context.Context, docs DocAccess, from *client
 func (h *Hub) leave(c *client, key string) {
 	r := h.rooms[key]
 	delete(c.rooms, key)
-	if r == nil || !r.members[c] {
+	if r == nil {
 		return
 	}
-	delete(r.members, c)
+	if _, there := r.members[c]; !there {
+		return
+	}
 	var gone []awarenessEntry
 	for id, s := range r.states {
 		if s.owner == c {
@@ -374,13 +300,13 @@ func (h *Hub) leave(c *client, key string) {
 			delete(r.states, id)
 		}
 	}
-	if len(r.members) == 0 {
-		delete(h.rooms, key)
-		return
-	}
 	if len(gone) > 0 {
 		ws, doc, _ := strings.Cut(key, "/")
 		h.toRoom(r, c, ws, doc, encodeAwareness(gone))
+	}
+	delete(r.members, c)
+	if len(r.members) == 0 {
+		delete(h.rooms, key)
 	}
 }
 
@@ -394,11 +320,11 @@ func (h *Hub) leaveAll(c *client, libraryID string) {
 	}
 }
 
-// toRoom passes an update to every device in a room but the sender. h.mu
-// is held.
+// toRoom passes an update to every device in a room that may know of the
+// sender. h.mu is held.
 func (h *Hub) toRoom(r *room, from *client, ws, doc string, update []byte) {
 	for m := range r.members {
-		if m != from {
+		if m != from && r.hears(m, from) {
 			h.sendPresence(m, ws, doc, update)
 		}
 	}
@@ -414,13 +340,10 @@ func (h *Hub) sendPresence(c *client, ws, doc string, update []byte) {
 	}
 }
 
-// validDoc says whether a document's name is one presence knows: a
-// section's text ("section:<id>"), a page's ("page:<id>") or a project's
-// book ("project:<id>").
+// validDoc says whether a document's name is one presence knows.
 func validDoc(doc string) bool {
-	kind, id, ok := strings.Cut(doc, ":")
-	_, known := kindOfTarget(kind)
-	return ok && (known || kind+":" == bookDoc) && idPattern.MatchString(id)
+	id, ok := strings.CutPrefix(doc, pageDoc)
+	return ok && idPattern.MatchString(id)
 }
 
 // stampState makes a state the sender's: its user is their ID alone.
@@ -510,41 +433,28 @@ func encodeAwareness(entries []awarenessEntry) []byte {
 	return b
 }
 
-// SeesDoc says whether someone may be in a live document: a page's, where they
-// can see the page, or a section's text or a project's book, where they take
-// part in talking about it. A book in the trash is nobody's to be in.
-func (s *Service) SeesDoc(ctx context.Context, userID, libraryID, doc string) (bool, error) {
+// SeesDoc says whether someone may be in a page's live document, and what they
+// are where it is.
+func (s *Service) SeesDoc(ctx context.Context, userID, libraryID, doc string) (authz.ProjectRole, bool, error) {
 	if !validDoc(doc) {
-		return false, nil
+		return "", false, nil
 	}
-	kind, id, _ := strings.Cut(doc, ":")
 	v, err := s.viewer(ctx, s.st, userID, libraryID)
 	if err != nil {
-		return false, nil //nolint:nilerr // not a member: no
+		return "", false, nil //nolint:nilerr // not a member: no
 	}
-	d := s.st.DB()
-	e := entities[kind]
-	r, err := loadRow(ctx, d, d.Dialect, e, id)
-	if err != nil || !r.exists || r.libraryID != libraryID || kind == "project" && r.values["deleted_at"] != nil {
-		return false, err
-	}
-	in, err := scopeOf(ctx, d, d.Dialect, e, r)
+	at, err := s.places(ctx, s.st.DB(), []string{strings.TrimPrefix(doc, pageDoc)})
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
-	if project, part, ok := in.book(); ok && part == authz.Text {
-		// Who is in a book now is for those who talk about it: its readers
-		// see its text without being seen reading it.
-		return v.sees(bookScope(project, authz.Talk)), nil
+	for _, p := range at {
+		if p.libraryID != libraryID || !v.sees(p.in) {
+			break
+		}
+		if project, ok := p.in.project(); ok {
+			return v.in(project), true, nil
+		}
+		return authz.ProjectOwner, true, nil
 	}
-	return v.sees(in), nil
-}
-
-// InBook says whether a section is one of a project's, not in the trash.
-func (s *Service) InBook(ctx context.Context, libraryID, projectID, sectionID string) (bool, error) {
-	d := s.st.DB()
-	var n int
-	err := d.QueryRowContext(ctx, rebind(d.Dialect, "SELECT COUNT(*) FROM sections WHERE id = ? AND project_id = ? AND library_id = ? AND deleted_at IS NULL"),
-		sectionID, projectID, libraryID).Scan(&n)
-	return n == 1, err
+	return "", false, nil
 }
