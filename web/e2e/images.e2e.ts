@@ -104,6 +104,8 @@ test('a pasted or dropped image goes into a note as its own file', async ({ brow
 });
 
 test('offline, a pasted image goes in beside what was typed', async ({ browser }) => {
+	// One that is refused so is sent again after half a minute.
+	test.setTimeout(75_000);
 	const { page, context } = await person(browser, 'Tern');
 	const { ws, subnotebook } = await seed(page);
 	await openNote(page, ws, { subnotebook_id: subnotebook });
@@ -114,9 +116,10 @@ test('offline, a pasted image goes in beside what was typed', async ({ browser }
 	await expect(body(page).getByRole('img', { name: 'shot' })).toBeVisible();
 	await expect(body(page)).toHaveText('Kept as typed');
 	await context.setOffline(false);
-	await expect
-		.poll(async () => (await ownFiles(page, ws)).map((f) => f.filename))
-		.toEqual(['shot.png']);
+	// The browser can go on refusing requests for some milliseconds, this one among them.
+	await expect(async () => {
+		expect((await ownFiles(page, ws)).map((f) => f.filename)).toEqual(['shot.png']);
+	}).toPass({ timeout: 45_000 });
 });
 
 test('a note’s comment shows an image pasted in', async ({ browser }) => {
