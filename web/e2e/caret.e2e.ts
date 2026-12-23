@@ -24,7 +24,17 @@ interface Live {
 	transact(change: () => void, origin: string): void;
 }
 interface Shown extends HTMLElement {
-	editor: { extensionManager: { extensions: { name: string; options: { document?: Live } }[] } };
+	editor: {
+		extensionManager: {
+			extensions: {
+				name: string;
+				options: {
+					document?: Live;
+					provider?: { awareness: { emit(event: 'change', args: unknown[]): void } };
+				};
+			}[];
+		};
+	};
 }
 
 /**
@@ -175,3 +185,30 @@ for (const by of ['its title', 'the palette'] as const)
 		await expect(lines(page)).toHaveText(['One.', 'New.', 'Two. Here.', 'Three.']);
 		await there.context().close();
 	});
+
+// Someone else's cursor is drawn again each time it moves, also in the moment between a
+// key and the browser saying where the cursor went.
+test('moving it is no step to undo, also as someone else’s moves', async ({ browser }) => {
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Tansy');
+	await openNote(page, notebook.id);
+	const body = noteText(page);
+	await body.click();
+	await page.keyboard.type('Low tide');
+	// Past what undo takes as typed in one go.
+	await page.waitForTimeout(700);
+	await page.keyboard.type(' at noon');
+	await body.evaluate(async (el) => {
+		const { extensions } = (el as Shown).editor.extensionManager;
+		const { awareness } = extensions.find((e) => e.name === 'collaborationCaret')!.options
+			.provider!;
+		for (let i = 0; i < 12; i++) {
+			getSelection()!.modify('move', i % 4 === 3 ? 'forward' : 'backward', 'character');
+			awareness.emit('change', [{ added: [], updated: [], removed: [] }, 'remote']);
+			await new Promise((done) => setTimeout(done, 60));
+		}
+	});
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(body).toHaveText('Low tide');
+	await page.keyboard.press('ControlOrMeta+Shift+z');
+	await expect(body).toHaveText('Low tide at noon');
+});
