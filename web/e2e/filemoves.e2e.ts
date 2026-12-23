@@ -40,6 +40,16 @@ async function put(page: Page, ws: string, name: string, body: string, fields = 
 	);
 }
 
+/**
+ * Loads the page again and waits until these are in the list. The copy on the device may
+ * have some and not yet the rest, which move the rows below them as they arrive: a mouse
+ * that goes by where a row was then takes hold of another one.
+ */
+async function reloaded(page: Page, ...names: string[]) {
+	await page.reload();
+	for (const name of names) await expect(row(page, name)).toBeVisible();
+}
+
 /** Drags with the mouse from one thing onto another, as a person does. */
 async function dragOnto(page: Page, from: Locator, onto: Locator, check?: () => Promise<void>) {
 	const a = (await from.boundingBox())!;
@@ -219,7 +229,7 @@ test.describe('Files menus and moving', () => {
 		const beds = await put(page, ws, 'beds.txt', 'beds');
 		await put(page, ws, 'x.txt', 'x', { path: 'Archive/Old/x.txt' });
 		await put(page, ws, 'y.txt', 'y', { path: 'Drafts/y.txt' });
-		await page.reload();
+		await reloaded(page, 'Subnotebooks', 'Archive', 'Drafts', 'beds.txt', 'list.txt', 'plan.md');
 
 		// Onto a folder in the list: it is outlined and the note says where.
 		await dragOnto(
@@ -416,7 +426,7 @@ test.describe('Files menus and moving', () => {
 		expect(attached.status, JSON.stringify(attached.body)).toBe(201);
 		// A link copied before the move.
 		const before = `/files?ws=${ws}&file=${brief}`;
-		await page.reload();
+		await reloaded(page, 'Subnotebooks', 'brief.md');
 
 		await dragOnto(
 			page,
@@ -449,10 +459,7 @@ test.describe('Files menus and moving', () => {
 		await page.goto(`/files?ws=${ws}`);
 		const note = await put(page, ws, 'note.txt', 'n');
 		await put(page, ws, 'z.txt', 'z', { path: 'Later/z.txt' });
-		await page.reload();
-		await expect(row(page, 'note.txt')).toBeVisible();
-		// The copy on the device may have the first and not this one yet.
-		await expect(row(page, 'Later')).toBeVisible();
+		await reloaded(page, 'Later', 'note.txt');
 		await context.setOffline(true);
 		await dragOnto(
 			page,
@@ -567,7 +574,7 @@ test('on a phone, holding a file brings its menu up as a sheet', async ({ browse
 	await page.goto(`/files?ws=${ws}`);
 	await put(page, ws, 'held.txt', 'held');
 	await put(page, ws, 'k.txt', 'k', { path: 'Keep/k.txt' });
-	await page.reload();
+	await reloaded(page, 'Keep', 'held.txt');
 	const name = row(page, 'held.txt').getByRole('button', { name: /^held\.txt/ });
 	await expect(name).toBeVisible();
 	const box = (await name.boundingBox())!;
