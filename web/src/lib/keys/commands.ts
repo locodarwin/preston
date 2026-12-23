@@ -122,7 +122,50 @@ export const COMMANDS = [
 	{ id: 'note.open', name: 'Open the note', scope: 'note', keys: [], fixed: ['Enter'] },
 	{ id: 'note.new', name: 'Add a note under it', scope: 'note', keys: ['a'] },
 	{ id: 'note.rename', name: 'Rename', scope: 'note', keys: ['F2'] },
-	{ id: 'note.move', name: 'Move it somewhere else', scope: 'note', keys: ['m'] },
+	{
+		id: 'note.pick',
+		name: 'Select or unselect',
+		scope: 'note',
+		keys: ['Space'],
+		help: 'Moving, or moving to the trash, then takes all the notes selected, in one step to undo.'
+	},
+	{
+		id: 'note.pick-next',
+		name: 'Select, and the next note too',
+		scope: 'note',
+		keys: ['Shift+ArrowDown'],
+		repeat: true
+	},
+	{
+		id: 'note.pick-prev',
+		name: 'Select, and the previous note too',
+		scope: 'note',
+		keys: ['Shift+ArrowUp'],
+		repeat: true
+	},
+	{
+		id: 'note.pick-all',
+		name: 'Select all',
+		scope: 'note',
+		keys: [],
+		fixed: ['Mod+a'],
+		remappable: false
+	},
+	{
+		id: 'note.pick-none',
+		name: 'Select none',
+		scope: 'note',
+		keys: [],
+		fixed: ['Escape'],
+		remappable: false
+	},
+	{
+		id: 'note.move',
+		name: 'Move somewhere else',
+		scope: 'note',
+		keys: ['m'],
+		help: 'The note, or all those selected.'
+	},
 	{ id: 'note.lock', name: 'Lock or unlock', scope: 'note', keys: ['x'] },
 	{ id: 'note.move-up', name: 'Move up', scope: 'note', keys: ['Alt+ArrowUp'], repeat: true },
 	{
@@ -144,7 +187,7 @@ export const COMMANDS = [
 		name: 'Move to the trash',
 		scope: 'note',
 		keys: ['Delete', 'Backspace'],
-		help: 'The message that follows has Undo, and the trash keeps it for 30 days.'
+		help: 'The note, or all those selected. The message that follows has Undo, and the trash keeps them for 30 days.'
 	},
 
 	{

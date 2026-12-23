@@ -136,12 +136,24 @@ function put(ws: string, note: Note, subnotebookId: string | null, own: Values) 
 	for (const p of inside) void engine.mutate(ws, 'note', p.id, placed(subnotebookId));
 }
 
-/** What a move of several notes did. */
+/** What a move or a deletion of several notes takes, and what it leaves. */
 export interface MovedNotes {
-	/** The notes moved, without those under them. */
+	/** The notes that go, without those under them, which go along. */
 	moved: Note[];
-	/** Those that stayed, being locked or having a locked note under them. */
+	/** Those that stay, being locked or having a locked note under them. */
 	stayed: Note[];
+}
+
+/**
+ * Of the notes picked, which can be moved or deleted. One inside another of them goes
+ * along with that one, and is not counted twice.
+ */
+export function whatGoes(ws: string, noteIds: Iterable<string>): MovedNotes {
+	const live = replicaOf(ws).allNotes();
+	const out: MovedNotes = { moved: [], stayed: [] };
+	for (const note of outermost(live, noteIds))
+		out[note.lockedBy || lockedUnder(live, note.id) ? 'stayed' : 'moved'].push(note);
+	return out;
 }
 
 /**
@@ -158,13 +170,14 @@ export async function moveNotes(
 	const above = to.parentId ? replica.note(to.parentId) : undefined;
 	const parentId = above?.id ?? null;
 	const subnotebookId = above ? above.subnotebookId : to.subnotebookId;
-	const live = replica.allNotes();
-	const out: MovedNotes = { moved: [], stayed: [] };
-	for (const note of outermost(live, noteIds)) {
+	const out = whatGoes(ws, noteIds);
+	if (above) {
 		// A note is never put inside itself.
-		if (above && (above.id === note.id || under(live, note.id).some((p) => p.id === above.id)))
-			continue;
-		out[note.lockedBy || lockedUnder(live, note.id) ? 'stayed' : 'moved'].push(note);
+		const live = replica.allNotes();
+		const holds = (note: Note) =>
+			above.id === note.id || under(live, note.id).some((p) => p.id === above.id);
+		out.moved = out.moved.filter((note) => !holds(note));
+		out.stayed = out.stayed.filter((note) => !holds(note));
 	}
 	if (out.moved.length)
 		await engine.together(ws, () => {
@@ -184,6 +197,18 @@ export function deleteNote(ws: string, noteId: string) {
 	const note = replica.note(noteId);
 	if (!note) return Promise.resolve();
 	return setDeleted(ws, 'note', [note, ...under(replica.notes(note.subnotebookId), noteId)], now());
+}
+
+/**
+ * Deletes notes, with everything under each: one step to undo, however many, and at
+ * one time, so that the trash brings a note back with those under it. Locked ones stay.
+ */
+export async function deleteNotes(ws: string, noteIds: Iterable<string>): Promise<MovedNotes> {
+	const replica = replicaOf(ws);
+	const out = whatGoes(ws, noteIds);
+	const rows = out.moved.flatMap((p) => [p, ...under(replica.notes(p.subnotebookId), p.id)]);
+	if (rows.length) await setDeleted(ws, 'note', rows, now());
+	return out;
 }
 
 /**

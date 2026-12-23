@@ -48,6 +48,7 @@
 	import { moveNote } from '../../sync/notes';
 	import { toasts } from '../../toasts.svelte';
 	import { childrenOf, treeItems } from './noteList';
+	import type { Pick } from './picking.svelte';
 
 	interface Props {
 		ws: string;
@@ -68,6 +69,8 @@
 		fixed?: boolean;
 		/** For a finger: it scrolls the list rather than dragging notes, and rows are larger. */
 		touch?: boolean;
+		/** Picking several of them. */
+		pick?: Pick | null;
 	}
 
 	let {
@@ -80,7 +83,8 @@
 		menuOf,
 		oncommand,
 		fixed = false,
-		touch = false
+		touch = false,
+		pick = null
 	}: Props = $props();
 
 	const byId = $derived(new Map(notes.map((p) => [p.id, p])));
@@ -260,12 +264,16 @@
 				case 'End':
 					return go(items.length - 1);
 				case ' ':
+					// Where nothing can be picked, as Enter.
+					if (pick) break;
 					e.preventDefault();
 					return onopen(id);
 			}
 		}
 		const command = keymap.match('note', e);
-		if (!command) return;
+		// Escape is the whole list's (Notes.svelte).
+		if (!command || command === 'note.pick-none') return;
+		if (!pick && command.startsWith('note.pick')) return;
 		e.preventDefault();
 		if (MOVES[command]) return void move(id, MOVES[command]);
 		switch (command) {
@@ -273,6 +281,16 @@
 				return go(at + 1);
 			case 'note.prev':
 				return go(at - 1);
+			case 'note.pick-all':
+				return pick?.all();
+			case 'note.pick-next':
+			case 'note.pick-prev': {
+				const to = items[at + (command === 'note.pick-next' ? 1 : -1)];
+				if (!pick || !to) return;
+				if (!pick.has(id)) pick.set(id, true, rows());
+				pick.set(to.note.id, true, rows());
+				return void focusItem(to.note.id);
+			}
 			case 'note.fold':
 				if (e.key === 'ArrowRight') {
 					if (item.kids && !open.has(id)) unfold([id]);
@@ -283,6 +301,19 @@
 			default:
 				oncommand?.(command, id);
 		}
+	}
+
+	const rows = () => items.map((item) => item.note.id);
+	/** Picks from a click on a row or its box, and leaves the keyboard on the row. */
+	function choose(id: string, on: boolean, range: boolean) {
+		pick?.set(id, on, rows(), range);
+		void focusItem(id);
+	}
+	function click(e: MouseEvent, id: string) {
+		if (dragged) dragged = false;
+		else if (pick && (e.shiftKey || pick.byRow))
+			choose(id, e.shiftKey || !pick.has(id), e.shiftKey);
+		else onopen(id);
 	}
 
 	// Dragging a note: before, after or into another, by where it is dropped.
@@ -360,6 +391,7 @@
 	{onkeydown}
 	class:dragging={drag?.moved}
 	class:touch
+	class:picking={pick?.on}
 	style:height={`${items.length * row}px`}
 >
 	{#each drawn as { item, at } (item.note.id)}
@@ -374,12 +406,14 @@
 			aria-expanded={item.kids ? open.has(note.id) : undefined}
 			aria-selected={note.id === current}
 			aria-current={note.id === current ? 'page' : undefined}
+			aria-checked={pick ? pick.has(note.id) : undefined}
 			aria-label={note.lockedBy ? `${title}, locked` : title}
 			data-note-row={note.id}
 			use:menu={menuOf?.(note.id) ?? (() => null)}
 			tabindex={note.id === active ? 0 : -1}
 			class="item"
 			class:on={note.id === current}
+			class:picked={pick?.has(note.id)}
 			class:lifted={drag?.moved && drag.id === note.id}
 			class:into={drop?.id === note.id && drop.where === 'into'}
 			class:before={drop?.id === note.id && drop.where === 'before'}
@@ -387,10 +421,7 @@
 			style:--depth={Math.min(item.depth, 12)}
 			style:top={`${at * row}px`}
 			onfocus={() => (focused = note.id)}
-			onclick={() => {
-				if (dragged) dragged = false;
-				else onopen(note.id);
-			}}
+			onclick={(e) => click(e, note.id)}
 			onpointerdown={(e) => down(e, note.id)}
 			onpointermove={moveDrag}
 			onpointerup={up}
@@ -414,6 +445,21 @@
 					<span class:closed={!open.has(note.id)}><ChevronDown size={14} /></span>
 				</span>
 			{:else}<span class="gap"></span>{/if}
+			{#if pick}
+				<!-- Space picks from the keyboard, and the row says whether it is picked. -->
+				<label
+					class="box"
+					aria-hidden="true"
+					onclick={(e) => e.stopPropagation()}
+					onpointerdown={(e) => e.stopPropagation()}
+					><input
+						type="checkbox"
+						tabindex="-1"
+						checked={pick.has(note.id)}
+						onclick={(e) => choose(note.id, e.currentTarget.checked, e.shiftKey)}
+					/></label
+				>
+			{/if}
 			<span
 				class="icon"
 				style:color={colors.has(note.templateId ?? '')
@@ -436,7 +482,8 @@
 		padding: 0;
 		list-style: none;
 	}
-	.tree.dragging {
+	/* Shift and a click picks notes, not words. */
+	.tree {
 		user-select: none;
 	}
 	.item {
@@ -458,7 +505,7 @@
 		background: var(--surface-2);
 		color: var(--text-primary);
 	}
-	.item.on {
+	.item:is(.on, .picked) {
 		background: var(--accent-soft);
 		color: var(--text-primary);
 		font-weight: 550;
@@ -521,6 +568,34 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	/* A note's box takes the place of its icon, on the row in hand and, once any is
+	   picked, on them all. */
+	.box {
+		display: none;
+		flex: none;
+		cursor: pointer;
+	}
+	.box input {
+		margin: 0;
+		width: 14px;
+		height: 14px;
+	}
+	.picking .box,
+	.item:focus-visible .box {
+		display: grid;
+	}
+	.picking .box + .icon,
+	.item:focus-visible .box + .icon {
+		display: none;
+	}
+	@media (hover: hover) {
+		.item:hover .box {
+			display: grid;
+		}
+		.item:hover .box + .icon {
+			display: none;
+		}
+	}
 	.count {
 		flex: none;
 		color: var(--text-secondary);
@@ -536,9 +611,22 @@
 		font-size: var(--text-lg);
 		touch-action: pan-y;
 	}
+	/* Its box is large enough to say it. */
+	.touch .item.picked:not(.on) {
+		background: none;
+		font-weight: inherit;
+	}
 	.touch .item.on {
 		color: var(--accent-text);
 		font-weight: 600;
+	}
+	.touch .box {
+		margin: 0 calc((var(--touch-target) - 22px) / -2);
+		padding: calc((var(--touch-target) - 22px) / 2);
+	}
+	.touch .box input {
+		width: 22px;
+		height: 22px;
 	}
 	.touch .icon {
 		color: var(--text-secondary);

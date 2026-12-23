@@ -138,6 +138,31 @@ async function newNoteIn(ws: string, subnotebookId: string) {
 	await goto(placeHref(subnotebookId, id), { reset: false });
 }
 
+/** What several notes picked in the list can do together, from the menu of any of them. */
+export function pickedMenu(p: {
+	count: number;
+	move: () => unknown;
+	remove: () => unknown;
+	clear: () => unknown;
+}): MenuSpec {
+	return {
+		name: `${p.count} selected`,
+		kind: 'selection actions',
+		items: [
+			{ id: 'move', label: 'Move to…', command: 'note.move', run: p.move },
+			{ id: 'none', label: 'Select none', command: 'note.pick-none', run: p.clear },
+			sep,
+			{
+				id: 'delete',
+				label: 'Move to the trash',
+				command: 'note.delete',
+				danger: true,
+				run: p.remove
+			}
+		]
+	};
+}
+
 /** A note's menu, in the tree, doing what Notes.svelte does. */
 export function noteMenu(p: {
 	id: string;
@@ -152,6 +177,9 @@ export function noteMenu(p: {
 	/** Asks where it goes: another note, or another place. */
 	move: () => unknown;
 	remove: () => unknown;
+	/** Whether it is among those picked in the list, and picking or unpicking it. */
+	picked: boolean;
+	pick: () => unknown;
 	/** Whether the note is locked (noteLock.ts), and locking or unlocking it. */
 	locked: boolean;
 	lock: () => unknown;
@@ -166,6 +194,12 @@ export function noteMenu(p: {
 	if (!p.may) return { name: p.title, kind: 'note actions', items: [...read, link] };
 	const items: MenuItem[] = [
 		...read,
+		{
+			id: 'pick',
+			label: p.picked ? 'Unselect' : 'Select',
+			command: 'note.pick',
+			run: p.pick
+		},
 		{ id: 'new', label: 'New note under it', command: 'note.new', run: p.newUnder },
 		{
 			id: 'rename',

@@ -10,6 +10,7 @@ import {
 	createNote,
 	createTemplate,
 	deleteNote,
+	deleteNotes,
 	moveField,
 	moveNote,
 	moveNotes,
@@ -161,6 +162,28 @@ describe('moving', () => {
 });
 
 describe('the trash', () => {
+	it('takes several notes in one step, one under another once, and leaves locked ones', async () => {
+		const top = await createNote(ws, { subnotebookId: house, title: 'Top' });
+		const under = await createNote(ws, { subnotebookId: house, title: 'Under', parentId: top });
+		const other = await createNote(ws, { subnotebookId: house, title: 'Other' });
+		const holds = await createNote(ws, { subnotebookId: house, title: 'Holds' });
+		const locked = await createNote(ws, {
+			subnotebookId: house,
+			title: 'Locked',
+			parentId: holds
+		});
+		await setNoteLock(ws, locked, true);
+		const { moved, stayed } = await deleteNotes(ws, [under, top, other, holds]);
+		expect(moved.map((p) => p.title).sort()).toEqual(['Other', 'Top']);
+		expect(stayed.map((p) => p.title)).toEqual(['Holds']);
+		expect(titles(house).sort()).toEqual(['Holds', 'Locked']);
+		// At one time, so that the trash has them as they were deleted.
+		expect(new Set([top, under, other].map((id) => lib().note(id)?.deletedAt)).size).toBe(1);
+		await engine.undo();
+		expect(titles(house).sort()).toEqual(['Holds', 'Locked', 'Other', 'Top', 'Under']);
+		expect(lib().note(under)?.parentId).toBe(top);
+	});
+
 	it('gives a note back with what went with it, those above it and the subnotebook it is in', async () => {
 		const people = await createNote(ws, { subnotebookId: house, title: 'People' });
 		const sam = await createNote(ws, { subnotebookId: house, title: 'Sam', parentId: people });

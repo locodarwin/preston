@@ -3,6 +3,7 @@
 	// which folds away, beside the note shown. On a phone the list and the note
 	// take the screen in turn.
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { tick, untrack } from 'svelte';
@@ -18,9 +19,17 @@
 	import { mayEdit } from '../../subnotebookRole';
 	import { canOrganize } from '../../roles';
 	import { session } from '../../session.svelte';
+	import { createSubnotebook } from '../../sync/data';
 	import { engine } from '../../sync/engine.svelte';
 	import type { Note } from '../../sync/entities';
-	import { createNote, deleteNote, moveNote, restoreNote, setNoteLock } from '../../sync/notes';
+	import {
+		createNote,
+		deleteNotes,
+		moveNotes,
+		restoreNote,
+		setNoteLock,
+		whatGoes
+	} from '../../sync/notes';
 	import { toasts } from '../../toasts.svelte';
 	import { under } from '../../tree';
 	import { typing } from '../../ui.svelte';
@@ -31,10 +40,16 @@
 	import { lastNote, rememberNote } from './lastNote';
 	import { leavesOthers } from './leaving';
 	import type { Picked } from './NoteChoice.svelte';
-	import { above, findNotes } from './noteList';
+	import { findNotes } from './noteList';
 	import NoteList from './NoteList.svelte';
 	import NoteTree, { unfold } from './NoteTree.svelte';
+	// Not loaded when asked for: what is typed right after M is for their fields, and
+	// until they had the keyboard it would be keys pressed on the list.
+	import MoveTo from './MoveTo.svelte';
+	import NotePicker from './NotePicker.svelte';
 	import NoteView from './NoteView.svelte';
+	import PickBar from './PickBar.svelte';
+	import { Picking, treeOrder } from './picking.svelte';
 
 	interface Props {
 		ws: string;
@@ -152,7 +167,26 @@
 		if (treeOpen) hideButton?.focus();
 		else view?.focusTree();
 	}
+	/** Keys on the bar about those picked do what they do on a row. */
+	function barKeys(e: KeyboardEvent) {
+		const id = keymap.match('note', e);
+		if (id === 'note.move') movingPicked = true;
+		else if (id === 'note.delete') void remove(picking.picked);
+		else if (id === 'note.pick-all') picking.all();
+		else return;
+		e.preventDefault();
+	}
+	function clearPicked() {
+		const next = rowAfter(new Set());
+		picking.clear();
+		void refocus(next);
+	}
 	function keys(e: KeyboardEvent) {
+		if (e.key === 'Escape' && !e.defaultPrevented && picking.on && !typing(e)) {
+			if ((e.target as Element | null)?.closest?.('dialog[open], [role="menu"]')) return;
+			e.preventDefault();
+			return clearPicked();
+		}
 		const field = typing(e) || !!(e.target as Element | null)?.closest?.('dialog[open]');
 		if (keymap.match('anywhere', e, { field, handled: e.defaultPrevented }) !== 'note.tree') return;
 		e.preventDefault();
@@ -192,9 +226,19 @@
 		void newNote((kids ? note : notes.find((p) => p.id === note?.parentId)) ?? null);
 	}
 
+	// Picking several, to move or delete them together.
+	const picking = new Picking(
+		() => (!editable ? [] : unfiled ? listed : treeOrder(notes)),
+		(n) => announce(n ? `${n} selected` : 'None selected')
+	);
+	const pick = $derived(editable ? picking : null);
+	const plural = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'note' : 'notes'}`;
+
 	let moving = $state.raw<Note | null>(null);
+	/** Asking where the notes picked go. */
+	let movingPicked = $state(false);
 	/** A move out of what others see, asked about before it is done. */
-	let asking = $state.raw<{ what: Note; to: Picked } | null>(null);
+	let asking = $state.raw<{ what: Note[]; moved: Note[]; to: Picked } | null>(null);
 	/** Where a note can go: here first, then Unfiled and every subnotebook its reader may write in. */
 	const places = $derived.by((): (string | null)[] => {
 		if (!moving || !replica) return [];
@@ -210,75 +254,159 @@
 	const inside = $derived(
 		new Set(moving ? [moving, ...under(beside(moving), moving.id)].map((p) => p.id) : [])
 	);
-	function pickPlace(what: Note, to: Picked | null) {
-		if (!to) return;
-		if (leavesOthers(ws, [what], to.subnotebookId)) asking = { what, to };
+
+	/** What goes when these do: they and all that is under them, by ID, and whether the note shown does. */
+	function going(what: Note[]) {
+		const { moved, stayed } = whatGoes(
+			ws,
+			what.map((p) => p.id)
+		);
+		const ids = new Set(moved.flatMap((p) => [p, ...under(beside(p), p.id)].map((x) => x.id)));
+		return {
+			moved,
+			stayed,
+			ids,
+			along: ids.size - moved.length,
+			leaves: !!note && ids.has(note.id)
+		};
+	}
+	/** Why some of several did not go. */
+	const whyStayed = (stayed: Note[]) =>
+		stayed.length === 1
+			? `"${noteTitle(stayed[0])}" stayed, because it or a note under it is locked`
+			: `${plural(stayed.length)} stayed, because they or notes under them are locked`;
+	/** One locked note is told of in its own words, as from its menu. */
+	const refused = (what: Note[], stayed: Note[], action: 'move' | 'delete') =>
+		toasts.show(
+			(what.length === 1 && lockReason(beside(what[0]), what[0].id, action)) || whyStayed(stayed)
+		);
+
+	/** Asks first if someone else loses them. */
+	function askThenMove(what: Note[], to: Picked) {
+		if (!what.length) return;
+		const { moved } = going(what);
+		if (leavesOthers(ws, moved, to.subnotebookId)) asking = { what, moved, to };
 		else void moveTo(what, to);
 	}
-	async function moveTo(what: Note, to: Picked) {
+	/** Moves them, first making the subnotebook they go to when it is given by a name. */
+	async function moveTo(what: Note[], to: Picked | { note: null; name: string }) {
 		const r = replica;
 		if (!r) return;
+		const { moved, stayed, ids, ...gone } = going(what);
+		if (!moved.length) return refused(what, stayed, 'move');
 		const parentId = to.note?.id ?? null;
-		const kids = r
-			.notes(to.subnotebookId)
-			.filter((p) => p.parentId === parentId && p.id !== what.id);
-		const path = note && [note, ...above(new Map(beside(note).map((p) => [p.id, p])), note)];
-		const leaves =
-			to.subnotebookId !== what.subnotebookId && !!path?.some((p) => p.id === what.id) && note;
-		if (note && inside.has(note.id)) await view?.flush();
+		const were = what.some((p) => picking.has(p.id));
+		const elsewhere = 'name' in to || moved.some((p) => p.subnotebookId !== to.subnotebookId);
+		const leaves = elsewhere && gone.leaves ? note : undefined;
+		const next = elsewhere ? rowAfter(ids) : undefined;
+		if (note && ids.has(note.id)) await view?.flush();
 		if (leaves) shown = null;
-		const { done, undo } = engine.track(() =>
-			moveNote(ws, what.id, {
-				subnotebookId: to.subnotebookId,
-				parentId,
-				before: kids.at(-1)?.sortKey ?? null,
-				after: null
-			})
-		);
+		let place = 'name' in to ? null : to.subnotebookId;
+		// One step to undo, the subnotebook made for them too.
+		const { done, undo } = engine.track(async () => {
+			if ('name' in to) place = await createSubnotebook(ws, { name: to.name });
+			await moveNotes(
+				ws,
+				what.map((p) => p.id),
+				{ subnotebookId: place, parentId }
+			);
+		});
 		await done;
 		if (parentId) unfold([parentId]);
+		settle(were, stayed);
 		// Not waited for: the list may go on to another note before it is over.
 		if (leaves) void go({ note: null, template: null, thread: null }, true);
+		await refocus(next);
 		toasts.show(
-			`Moved "${noteTitle(what)}" ${to.note ? `under "${noteTitle(to.note)}"` : `to ${placeName(r, to.subnotebookId)}`}`,
+			[
+				`Moved ${moved.length === 1 ? `"${noteTitle(moved[0])}"` : plural(moved.length)} ${to.note ? `under "${noteTitle(to.note)}"` : `to ${placeName(r, place)}`}`,
+				...(stayed.length ? [whyStayed(stayed)] : [])
+			].join('. '),
 			{ onundo: () => void undo().then((ok) => (ok && leaves ? open(leaves.id) : undefined)) }
 		);
 	}
+	/** Moves the notes picked to a subnotebook, or to one made for them. */
+	function movePicked(to: { subnotebookId: string | null } | { name: string }) {
+		if ('name' in to) void moveTo(picking.picked, { note: null, ...to });
+		else askThenMove(picking.picked, { note: null, ...to });
+	}
 
-	async function remove(what: Note) {
-		const why = lockReason(beside(what), what.id, 'delete');
-		if (why) return void toasts.show(why);
-		const n = under(beside(what), what.id).length;
-		const path = note && [note, ...above(new Map(beside(note).map((p) => [p.id, p])), note)];
-		const leaves = path?.some((p) => p.id === what.id);
-		const next = rowAfter(what.id);
-		const { done, undo } = engine.track(() => deleteNote(ws, what.id));
-		await done;
-		if (leaves) await go({ note: what.parentId, template: null, thread: null }, true);
-		if (next) {
-			await tick();
-			rowOf(next)?.focus();
-		}
-		toasts.show(
-			n
-				? `Moved "${noteTitle(what)}" and ${n} ${n === 1 ? 'note' : 'notes'} under it to the trash`
-				: `Moved "${noteTitle(what)}" to the trash`,
-			{ onundo: () => void undo().then((ok) => (ok && leaves ? open(what.id) : undefined)) }
+	async function remove(what: Note[]) {
+		const { moved, stayed, ids, along, leaves } = going(what);
+		if (!moved.length) return refused(what, stayed, 'delete');
+		const were = what.some((p) => picking.has(p.id));
+		const next = rowAfter(ids);
+		const at = note;
+		const { done, undo } = engine.track(() =>
+			deleteNotes(
+				ws,
+				what.map((p) => p.id)
+			)
 		);
+		await done;
+		settle(were, stayed);
+		if (leaves)
+			await go(
+				{ note: moved.length === 1 ? moved[0].parentId : null, template: null, thread: null },
+				true
+			);
+		await refocus(next);
+		const under = moved.length === 1 ? 'it' : 'them';
+		toasts.show(
+			[
+				`Moved ${moved.length === 1 ? `"${noteTitle(moved[0])}"` : plural(moved.length)}${along ? ` and ${plural(along)} under ${under}` : ''} to the trash`,
+				...(stayed.length ? [whyStayed(stayed)] : [])
+			].join('. '),
+			{
+				onundo: () =>
+					void undo().then((ok) =>
+						ok && leaves ? open(moved.length === 1 ? moved[0].id : at!.id) : undefined
+					)
+			}
+		);
+	}
+	/**
+	 * After those picked went: none is but those that stayed, also once Undo has them
+	 * back. `were` is whether they were the ones picked, asked before they went.
+	 */
+	function settle(were: boolean, stayed: Note[]) {
+		if (!were) return;
+		picking.byRow = false;
+		picking.only(stayed.map((p) => p.id));
 	}
 
 	const rowOf = (id: string) =>
 		document.querySelector<HTMLElement>(`[data-note-row="${CSS.escape(id)}"]`);
-	/** When the keyboard is on a note's row, the row it goes to once that note is gone. */
-	function rowAfter(id: string): string | undefined {
-		if (!rowOf(id)?.contains(document.activeElement)) return;
-		const going = new Set([id, ...under(notes, id).map((p) => p.id)]);
+	const pickBar = () => document.querySelector<HTMLElement>('[data-pick-bar]');
+	/**
+	 * When the keyboard is on a row that goes, on the bar about those picked or in a
+	 * dialog that asks about them, the row it goes to once they are gone. Null when
+	 * there is none, undefined when the keyboard is somewhere else.
+	 */
+	function rowAfter(ids: Set<string>): string | null | undefined {
 		const rows = [...document.querySelectorAll<HTMLElement>('[data-note-row]')].map(
 			(el) => el.dataset.noteRow!
 		);
-		const stays = (r: string) => !going.has(r);
-		const at = rows.indexOf(id);
-		return rows.slice(at).find(stays) ?? rows.slice(0, at).findLast(stays);
+		const at = Math.max(
+			0,
+			rows.findIndex((r) => ids.has(r))
+		);
+		const focused = document.activeElement;
+		const here =
+			!!pickBar()?.contains(focused) ||
+			!!focused?.closest('dialog[open]') ||
+			rows.some((r) => ids.has(r) && rowOf(r)?.contains(focused));
+		if (!here) return undefined;
+		const stays = (r: string) => !ids.has(r);
+		return rows.slice(at).find(stays) ?? rows.slice(0, at).findLast(stays) ?? null;
+	}
+	async function refocus(next: string | null | undefined) {
+		if (next === undefined) return;
+		await tick();
+		// Not taken from anything that has it by now.
+		const now = document.activeElement;
+		if (now && now !== document.body && now.isConnected && !pickBar()?.contains(now)) return;
+		(next ? rowOf(next) : document.querySelector<HTMLElement>('#place-notes .tool.new'))?.focus();
 	}
 
 	const show = async (id: string, then?: () => void) => {
@@ -308,12 +436,14 @@
 				return void newNote(p);
 			case 'note.rename':
 				return isLocked(p) ? void toasts.show(LOCKED_MESSAGE) : void show(on, () => view?.rename());
+			case 'note.pick':
+				return picking.set(on, !picking.has(on), []);
 			case 'note.move':
-				return askMove(p);
+				return picking.picked.length ? void (movingPicked = true) : askMove(p);
 			case 'note.lock':
 				return void toggleLock(p);
 			case 'note.delete':
-				return void remove(p);
+				return void remove(picking.picked.length ? picking.picked : [p]);
 		}
 	}
 
@@ -322,6 +452,16 @@
 		return () => {
 			const p = notes.find((x) => x.id === id);
 			if (!p) return null;
+			// One picked with others: what is done, is done to all of them.
+			if (picking.has(id) && picking.picked.length > 1)
+				return import('../../menus').then((m) =>
+					m.pickedMenu({
+						count: picking.picked.length,
+						move: () => (movingPicked = true),
+						remove: () => remove(picking.picked),
+						clear: picking.clear
+					})
+				);
 			return import('../../menus').then((m) =>
 				m.noteMenu({
 					id,
@@ -333,7 +473,9 @@
 					rename: () => show(id, () => view?.rename()),
 					history: () => show(id, () => view?.showHistory()),
 					move: () => askMove(p),
-					remove: () => remove(p),
+					remove: () => remove([p]),
+					picked: picking.has(id),
+					pick: () => picking.set(id, !picking.has(id), []),
 					locked: isLocked(p),
 					lock: () => toggleLock(p),
 					why: {
@@ -349,7 +491,7 @@
 
 <svelte:window onkeydown={keys} />
 
-{#snippet list()}
+{#snippet list(pick: Picking | null = null)}
 	{#if unfiled}
 		<NoteList
 			notes={listed}
@@ -357,6 +499,7 @@
 			label="Unfiled notes"
 			{colors}
 			menuOf={noteMenu}
+			{pick}
 			onopen={(id) => void open(id)}
 			oncommand={command}
 			touch={phone}
@@ -370,6 +513,7 @@
 			{colors}
 			fixed={!editable}
 			menuOf={noteMenu}
+			{pick}
 			onopen={(id) => void open(id)}
 			oncommand={command}
 			touch={phone}
@@ -405,9 +549,22 @@
 						? `${notes.length.toLocaleString('en-US')} ${notes.length === 1 ? 'note' : 'notes'}`
 						: 'Notes'}</svelte:element
 				>
-				{#if editable}
+				{#if editable && !unfiled && notes.length}
 					<button
 						class="tool"
+						type="button"
+						aria-label="Select notes"
+						title="Select notes"
+						aria-pressed={picking.byRow}
+						onclick={() => {
+							if (picking.on) picking.clear();
+							else picking.byRow = true;
+						}}><ListChecks size={phone ? 20 : 15} /></button
+					>
+				{/if}
+				{#if editable}
+					<button
+						class="tool new"
 						type="button"
 						aria-label="New note"
 						title="New note"
@@ -463,7 +620,7 @@
 						{/each}
 					</ul>
 				{:else if notes.length}
-					{@render list()}
+					{@render list(pick)}
 				{:else}
 					<p class="none">
 						No notes yet.
@@ -477,7 +634,18 @@
 					</p>
 				{/if}
 			</div>
-			{#if organize && !unfiled}
+			{#if picking.on}
+				<PickBar
+					count={picking.picked.length}
+					every={picking.picked.length === notes.length}
+					touch={phone}
+					onkeys={barKeys}
+					onmove={() => (movingPicked = true)}
+					ondelete={() => void remove(picking.picked)}
+					onall={picking.all}
+					onclear={clearPicked}
+				/>
+			{:else if organize && !unfiled}
 				<button class="foot" type="button" onclick={() => void openTemplates()}
 					><LayoutTemplate size={phone ? 18 : 14} />Templates</button
 				>
@@ -518,7 +686,7 @@
 			onopen={open}
 			onnew={(p) => void newNote(p)}
 			onmove={askMove}
-			onremove={(p) => void remove(p)}
+			onremove={(p) => void remove([p])}
 			ontemplate={organize ? (id) => void openTemplates(id) : undefined}
 			tree={list}
 		/>
@@ -587,25 +755,33 @@
 {/if}
 {#if moving}
 	{@const what = moving}
-	{#await import('./NotePicker.svelte') then { default: NotePicker }}
-		<NotePicker
-			{ws}
-			title={`Move "${noteTitle(what)}"`}
-			label="Move it to a subnotebook, or under a note"
-			{places}
-			tops
-			except={(p) => inside.has(p.id)}
-			onpick={(to) => pickPlace(what, to)}
-			onclose={() => (moving = null)}
-		/>
-	{/await}
+	<NotePicker
+		{ws}
+		title={`Move "${noteTitle(what)}"`}
+		label="Move it to a subnotebook, or under a note"
+		{places}
+		tops
+		except={(p) => inside.has(p.id)}
+		onpick={(to) => to && askThenMove([what], to)}
+		onclose={() => (moving = null)}
+	/>
+{/if}
+{#if movingPicked}
+	<MoveTo
+		{ws}
+		count={picking.picked.length}
+		from={subnotebookId}
+		over={pickBar()}
+		onpick={movePicked}
+		onclose={() => (movingPicked = false)}
+	/>
 {/if}
 {#if asking}
-	{@const { what, to } = asking}
+	{@const { what, moved, to } = asking}
 	{#await import('./ToUnfiled.svelte') then { default: ToUnfiled }}
 		<ToUnfiled
 			{ws}
-			notes={[what]}
+			notes={moved}
 			onclose={() => (asking = null)}
 			onconfirm={() => {
 				// First, since what is asked about goes with the question.

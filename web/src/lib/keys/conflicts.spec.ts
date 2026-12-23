@@ -19,8 +19,10 @@ describe('conflicts', () => {
 	it('reserves Alt and the side arrows anywhere, but not on a note', () => {
 		expect(kinds('go.trash', 'Alt+ArrowLeft')[0]).toBe('reserved');
 		expect(kinds('note.move-out', 'Alt+ArrowLeft')).toEqual([]);
-		expect(kinds('note.move-out', 'Space')).toEqual([]);
-		expect(kinds('go.trash', 'Space')).toEqual(['reserved']);
+		expect(kinds('note.move-out', 'Shift+Space')).toEqual([]);
+		// Selecting has it, and can give it up.
+		expect(kinds('note.move-out', 'Space')).toEqual(['same-scope']);
+		expect(kinds('go.trash', 'Space')[0]).toBe('reserved');
 	});
 
 	it("finds a command's own fixed key, which it always has", () => {

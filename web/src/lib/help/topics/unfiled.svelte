@@ -32,6 +32,10 @@
 	/>. Its comments, pictures, drawings and history go with it, and links to it still open it. The
 	message that follows has Undo.
 </p>
+<p>
+	To file several, tick their boxes and choose Move to in the bar under the list. See
+	<HelpLink topic="notes" section="several">Several notes at once</HelpLink>.
+</p>
 
 <h2 id="private" tabindex="-1">Only you see it</h2>
 <p>

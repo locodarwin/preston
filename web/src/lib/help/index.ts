@@ -34,6 +34,21 @@ export const HELP: Topic[] = [
 				keywords: ['drag', 'reorder', 'order', 'tree', 'list', 'fold', 'move to', 'under', 'menu']
 			},
 			{
+				id: 'several',
+				title: 'Several notes at once',
+				keywords: [
+					'select',
+					'select all',
+					'checkbox',
+					'several',
+					'multiple',
+					'bulk',
+					'range',
+					'move',
+					'delete'
+				]
+			},
+			{
 				id: 'templates',
 				title: 'Templates',
 				keywords: ['template', 'meeting', 'recipe', 'trip', 'person', 'fields', 'start from']

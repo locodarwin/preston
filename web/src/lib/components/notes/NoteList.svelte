@@ -10,6 +10,7 @@
 	import { keymap } from '../../keys/keymap.svelte';
 	import { noteTitle, placeHref } from '../../notes';
 	import type { Note } from '../../sync/entities';
+	import type { Pick } from './picking.svelte';
 
 	interface Props {
 		/** The notes, in the order they are shown. */
@@ -24,8 +25,20 @@
 		/** A command of the list's on one of them, that is not walking the list. */
 		oncommand?: (command: CommandId, noteId: string) => void;
 		touch?: boolean;
+		/** Picking several of them. */
+		pick?: Pick | null;
 	}
-	let { notes, current, label, colors, menuOf, onopen, oncommand, touch = false }: Props = $props();
+	let {
+		notes,
+		current,
+		label,
+		colors,
+		menuOf,
+		onopen,
+		oncommand,
+		touch = false,
+		pick = null
+	}: Props = $props();
 
 	let root = $state<HTMLElement>();
 	let focused = $state<string | null>(null);
@@ -57,15 +70,31 @@
 		}
 		const command = keymap.match('note', e);
 		// Enter on a link opens it.
-		if (!command || command === 'note.open' || command === 'note.fold') return;
+		if (!pick && command?.startsWith('note.pick')) return;
+		if (!command || ['note.open', 'note.fold', 'note.pick-none'].includes(command)) return;
 		e.preventDefault();
 		if (command === 'note.next') focusRow(at + 1);
 		else if (command === 'note.prev') focusRow(at - 1);
-		else oncommand?.(command, id);
+		else if (command === 'note.pick-all') pick?.all();
+		else if (command === 'note.pick-next' || command === 'note.pick-prev') {
+			const to = at + (command === 'note.pick-next' ? 1 : -1);
+			if (!pick || !notes[to]) return;
+			if (!pick.has(id)) pick.set(id, true, rows());
+			pick.set(notes[to].id, true, rows());
+			focusRow(to);
+		} else oncommand?.(command, id);
+	}
+	const rows = () => notes.map((p) => p.id);
+	/** Picks from a click on a row or its box, and leaves the keyboard on the row. */
+	function choose(id: string, on: boolean, range: boolean) {
+		pick?.set(id, on, rows(), range);
+		focusRow(notes.findIndex((p) => p.id === id));
 	}
 	function click(e: MouseEvent, id: string) {
-		if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+		if (e.ctrlKey || e.metaKey || e.button !== 0) return;
+		if (e.shiftKey && !pick) return;
 		e.preventDefault();
+		if (e.shiftKey) return choose(id, true, true);
 		onopen(id);
 	}
 </script>
@@ -74,7 +103,18 @@
 <ul class="list" class:touch aria-label={label} bind:this={root} {onkeydown}>
 	{#each notes as note (note.id)}
 		{@const title = noteTitle(note)}
-		<li>
+		<li class:on={note.id === current} class:picked={pick?.has(note.id)}>
+			{#if pick}
+				<label class="box"
+					><input
+						type="checkbox"
+						tabindex="-1"
+						aria-label={`Select ${title}`}
+						checked={pick.has(note.id)}
+						onclick={(e) => choose(note.id, e.currentTarget.checked, e.shiftKey)}
+					/></label
+				>
+			{/if}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- placeHref resolves it -->
 			<a
 				href={placeHref(null, note.id)}
@@ -86,7 +126,7 @@
 				onclick={(e) => click(e, note.id)}
 			>
 				<span
-					class="icon"
+					class="icon kind"
 					style:color={colors.has(note.templateId ?? '')
 						? `var(--palette-${colors.get(note.templateId!)})`
 						: null}><FileText size={touch ? 18 : 14} /></span
@@ -110,11 +150,29 @@
 	}
 	/* Rows out of view are not laid out, however many there are. */
 	li {
+		display: flex;
+		border-radius: var(--radius-md);
 		content-visibility: auto;
 		contain-intrinsic-size: auto 30px;
 	}
+	/* Shift and a click picks notes, not words. */
+	li {
+		user-select: none;
+	}
+	.box {
+		display: grid;
+		flex: none;
+		place-items: center;
+		padding-left: 6px;
+		cursor: pointer;
+	}
+	.box input {
+		margin: 0;
+	}
 	a {
 		display: flex;
+		flex: 1;
+		min-width: 0;
 		align-items: center;
 		gap: var(--space-2);
 		min-height: max(var(--tap-min), calc(30px * var(--control-scale)));
@@ -124,12 +182,16 @@
 		font-size: var(--text-sm);
 		text-decoration: none;
 	}
-	a:hover {
+	li:hover {
 		background: var(--surface-2);
+	}
+	li:hover a {
 		color: var(--text-primary);
 	}
-	a[aria-current] {
+	li:is(.on, .picked) {
 		background: var(--accent-soft);
+	}
+	li:is(.on, .picked) a {
 		color: var(--text-primary);
 		font-weight: 550;
 	}
@@ -158,10 +220,32 @@
 	.touch li {
 		contain-intrinsic-size: auto 52px;
 	}
+	/* Its box is large enough to say it. */
+	.touch li:is(.on, .picked) {
+		background: none;
+	}
+	.touch li:is(.on, .picked) a {
+		font-weight: inherit;
+	}
 	.touch a {
 		min-height: 52px;
 		color: var(--text-primary);
 		font-size: var(--text-lg);
+	}
+	/* The box is in the place of the icon, with room for a finger around it. */
+	.touch .box {
+		width: var(--touch-target);
+		padding: 0;
+	}
+	.touch .box input {
+		width: 22px;
+		height: 22px;
+	}
+	.touch .box + a {
+		padding-left: 0;
+	}
+	.touch .box + a .kind {
+		display: none;
 	}
 	.touch .icon {
 		color: var(--text-secondary);

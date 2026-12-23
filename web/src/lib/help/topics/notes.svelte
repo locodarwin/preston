@@ -38,7 +38,7 @@
 </p>
 <p>
 	Right-click a note in the list for its menu: open it, add a note under it, rename it, copy a link
-	to it, see its history, move it, lock it or delete it.
+	to it, see its history, select it, move it, lock it or delete it.
 </p>
 <p>
 	The list folds away when you want the room<Keys
@@ -47,6 +47,35 @@
 		otherwise=", with its button"
 	/>, and comes back the same way. On a phone a subnotebook opens on the list, and Show the list of
 	notes goes back to it from a note.
+</p>
+
+<h2 id="several" tabindex="-1">Several notes at once</h2>
+<p>
+	Tick the boxes beside notes in the list to move them, or put them in the trash, together. In a
+	subnotebook, a note's box shows when you point at it; Select notes, above the list, shows them
+	all, and then choosing a note anywhere on its row selects it. In Unfiled the boxes are always
+	there. Hold Shift and click to select every note from the last one to that one.
+</p>
+<p>
+	The bar under the list says how many are selected. Move to lists the subnotebooks you can write
+	in, and Unfiled: type to find one, or make a new one for them. Select all takes every note in the
+	list, those folded away too, and Clear or Escape lets go of them. One Undo brings back all that
+	went.
+</p>
+<p>
+	What is under a note goes with it, selected or not. Locked notes stay where they are, still
+	selected, and a message says which.
+</p>
+<p>
+	With the keyboard in the list<Keys id="note.pick" lead=", " trail=" selects a note" /><Keys
+		id="note.pick-next"
+		lead=", "
+		trail=" goes on to the next one"
+	/><Keys id="note.pick-all" lead=", " trail=" selects them all" /><Keys
+		id="note.move"
+		lead=", and "
+		trail=" moves them"
+	/>. On a phone, choose Select in a note's menu, or Select notes above the list.
 </p>
 
 <h2 id="templates" tabindex="-1">Templates</h2>
