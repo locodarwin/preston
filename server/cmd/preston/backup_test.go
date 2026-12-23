@@ -26,9 +26,9 @@ import (
 func soFar(devices []*device) []*device {
 	var out []*device
 	for _, d := range devices {
-		c := &device{k: d.k, name: d.name, scene: d.scene, words: map[string][]string{}, files: slices.Clone(d.files)}
-		for scene, words := range d.words {
-			c.words[scene] = slices.Clone(words)
+		c := &device{k: d.k, name: d.name, page: d.page, words: map[string][]string{}, files: slices.Clone(d.files)}
+		for page, words := range d.words {
+			c.words[page] = slices.Clone(words)
 		}
 		out = append(out, c)
 	}
@@ -37,7 +37,7 @@ func soFar(devices []*device) []*device {
 
 // Backups are made while people write and upload, and one is restored after
 // the files it names were deleted for good. It holds everything that was
-// kept before it was begun; every section says what its document does; every
+// kept before it was begun; every page says what its document does; every
 // file is there; and each device, told that its copy is of another history,
 // loads a fresh one and carries on.
 func TestARestoredBackupIsWhole(t *testing.T) {

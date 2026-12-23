@@ -14,11 +14,11 @@ import (
 var backupName = regexp.MustCompile(`preston-\d{8}T\d{6}Z-(\w+)-s\d+(-\d+)?\.db`)
 
 // The backup and restore commands, as someone runs them, on a data folder
-// with books in it: everything comes back as it was for each person, the
-// private book private; the database as it was before is there to go back to;
+// with notes in it: everything comes back as it was for each person, the
+// private project private; the database as it was before is there to go back to;
 // and a backup with the attachments and secret.key is a whole Preston on
 // another computer.
-func TestBackupAndRestoreOfBooks(t *testing.T) {
+func TestBackupAndRestoreOfNotes(t *testing.T) {
 	dbtest.EachURL(t, func(t *testing.T, url string) {
 		h := newHouse(t, t.TempDir(), url)
 		run := func(args ...string) string {
@@ -37,6 +37,14 @@ func TestBackupAndRestoreOfBooks(t *testing.T) {
 		if ben := strings.Join(was["Ben"], "\n"); !strings.Contains(ben, "says 200 A picture of the keeper of Quillfish") {
 			t.Fatalf("Ben has %s", ben)
 		}
+		for who := range h.people {
+			for _, writer := range []string{"Ana", "Ben"} {
+				all := strings.Join(was[who], "\n")
+				if strings.Contains(all, "Only "+writer+" reads this.") != (who == writer) || strings.Contains(all, "A slip of only "+writer+"'s") != (who == writer) {
+					t.Fatalf("what is in %s's Unfiled, as %s sees it: %s", writer, who, all)
+				}
+			}
+		}
 
 		// With the server running.
 		made := backupName.FindString(run("backup", "now"))
@@ -44,15 +52,15 @@ func TestBackupAndRestoreOfBooks(t *testing.T) {
 			t.Fatalf("made %q, and the list says %s", made, list)
 		}
 
-		// Then the books change: words, a row deleted, a file deleted for
-		// good, and the private book opened to everyone.
-		h.ask("Ana", "PATCH", at+"/sections/"+h.open["section"], map[string]any{"title": "Another"}, 200)
+		// Then the notes change: words, a row deleted, a file deleted for
+		// good, and the private project opened to everyone.
+		h.ask("Ana", "PATCH", at+"/pages/"+h.open["day"], map[string]any{"title": "Another"}, 200)
 		h.ask("Ana", "PATCH", at+"/pages/"+h.open["page"], map[string]any{"body": "Someone else."}, 200)
 		h.ask("Ana", "DELETE", at+"/files/"+h.open["file"], nil, 204)
 		h.ask("Ben", "PUT", at+"/projects/"+h.private["project"]+"/private", map[string]any{"private": false}, 204)
 		later := h.all()
 		if !strings.Contains(strings.Join(later["Ana"], "\n"), "Quillfish") {
-			t.Fatal("the opened book is not Ana's to see")
+			t.Fatal("the opened project is not Ana's to see")
 		}
 
 		if out, err := h.command("restore", made); err == nil || !strings.Contains(err.Error(), "stop the server first") {
@@ -139,8 +147,8 @@ func TestBackupAndRestoreOfBooks(t *testing.T) {
 	})
 }
 
-// Moving to the other database with the command, books and all.
-func TestMigrateDBOfBooks(t *testing.T) {
+// Moving to the other database with the command, notes and all.
+func TestMigrateDBOfNotes(t *testing.T) {
 	dbtest.EachURL(t, func(t *testing.T, url string) {
 		h := newHouse(t, t.TempDir(), "")
 		was := h.all()

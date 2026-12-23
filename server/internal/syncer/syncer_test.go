@@ -158,7 +158,7 @@ func TestMergeIsPerFieldLastWriterWins(t *testing.T) {
 		w := newWorld(t, d)
 		now := time.Now()
 		p, note := w.project("Garden"), uuid.NewString()
-		wantStatus(t, w.push("owner", op("page", note, hlcAt(now, "a"), newPage(p, nil, "Draft")))[0], "applied")
+		wantStatus(t, w.push("owner", op("page", note, hlcAt(now, "a"), newPage(p, nil, "Seeds")))[0], "applied")
 
 		// Two devices edit different fields: both win.
 		later := now.Add(time.Second)

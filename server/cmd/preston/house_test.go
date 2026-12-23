@@ -18,13 +18,13 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// house is a server with two people's books on it, for the tests of what
-// becomes of a data folder: Ana's, which the library shares, and Ben's, which
-// is private.
+// house is a server with two people's notes on it, for the tests of what
+// becomes of a data folder: Ana's project, which the library shares, and Ben's,
+// which is private. Each has a note in their Unfiled too.
 type house struct {
 	*killable
 	people map[string]*http.Client
-	// open and private are the rows of the two books, by entity.
+	// open and private are the rows of the two projects, by entity.
 	open, private map[string]string
 }
 
@@ -111,41 +111,42 @@ func newHouse(t *testing.T, dir, url string) *house {
 		h.ask(who, "POST", "/invites/accept", map[string]string{"token": token, "name": who}, 200)
 	}
 	join("Ben", "/libraries/"+h.library+"/invites", "member")
-	h.open = h.book("Ana", "The Lighthouse")
-	h.private = h.book("Ben", "Quillfish")
+	h.open = h.notes("Ana", "The Lighthouse")
+	h.private = h.notes("Ben", "Quillfish")
 	h.ask("Ben", "PUT", "/libraries/"+h.library+"/projects/"+h.private["project"]+"/private", map[string]any{"private": true}, 204)
 	join("Gus", "/libraries/"+h.library+"/projects/"+h.open["project"]+"/invites", "editor")
 	return h
 }
 
-// book writes one: chapters and scenes, a story bible, files and notes.
-func (h *house) book(who, name string) map[string]string {
+// notes writes a project of them, with everything a note can have: notes under
+// notes, fields, comments, drawings and files. One more is in the person's
+// Unfiled, and says so.
+func (h *house) notes(who, name string) map[string]string {
 	h.t.Helper()
 	r := map[string]string{}
-	r["series"] = h.make(who, "series", map[string]any{"name": "The Coast"})
-	r["project"] = h.make(who, "projects", map[string]any{"name": name, "type": "novel", "series_id": r["series"], "series_number": "2"})
-	for c := range 3 {
-		chapter := h.make(who, "sections", map[string]any{"project_id": r["project"], "kind": "chapter", "title": fmt.Sprintf("Chapter %d", c+1)})
-		for s := range 2 {
-			r["section"] = h.make(who, "sections", map[string]any{"project_id": r["project"], "parent_id": chapter, "kind": "scene", "title": fmt.Sprintf("Scene %d", s+1),
-				"synopsis": "What happens in it.", "body": name + " begins.\n\n" + strings.Repeat("The *lamp* went out, and the sea was “loud”.\n\n", 20)})
+	r["project"] = h.make(who, "projects", map[string]any{"name": name})
+	for p := range 3 {
+		over := h.make(who, "pages", map[string]any{"project_id": r["project"], "title": fmt.Sprintf("Week %d", p+1)})
+		for d := range 2 {
+			r["day"] = h.make(who, "pages", map[string]any{"project_id": r["project"], "parent_id": over, "title": fmt.Sprintf("Day %d", d+1),
+				"body": name + " begins.\n\n" + strings.Repeat("The *lamp* went out, and the sea was “loud”.\n\n", 20)})
 		}
 	}
-	r["space"] = h.make(who, "spaces", map[string]any{"project_id": r["project"], "kind": "bible"})
-	r["page"] = h.make(who, "pages", map[string]any{"space_id": r["space"], "title": "Korrin of " + name, "aliases": []string{"the keeper"}, "body": "Keeps the lamp of " + name + ".\n\n- tired\n- stubborn"})
-	under := h.make(who, "pages", map[string]any{"space_id": r["space"], "parent_id": r["page"], "title": "Korrin's boat", "body": "Leaks."})
+	r["page"] = h.make(who, "pages", map[string]any{"project_id": r["project"], "title": "Korrin of " + name, "aliases": []string{"the keeper"}, "body": "Keeps the lamp of " + name + ".\n\n- tired\n- stubborn"})
+	under := h.make(who, "pages", map[string]any{"project_id": r["project"], "parent_id": r["page"], "title": "Korrin's boat", "body": "Leaks."})
 	r["page_field"] = h.make(who, "page-fields", map[string]any{"page_id": r["page"], "name": "Boat", "kind": "link", "value": under})
 	r["page_thread"] = h.make(who, "page-threads", map[string]any{"page_id": r["page"], "quote": "tired"})
 	r["page_comment"] = h.make(who, "page-comments", map[string]any{"page_id": r["page"], "thread_id": r["page_thread"], "body": "How tired?"})
 	r["page_drawing"] = h.make(who, "page-drawings", map[string]any{"page_id": r["page"], "name": "The tower"})
 	r["drawing_shape"] = h.make(who, "drawing-shapes", map[string]any{"page_id": r["page"], "drawing_id": r["page_drawing"], "kind": "rect", "text": "Lamp", "box": map[string]any{"x": 1, "y": 1, "w": 9, "h": 9}})
-	r["jot"] = h.make(who, "jots", map[string]any{"project_id": r["project"], "body": "What if " + name + " is the end?"})
 	r["dictionary_word"] = h.make(who, "dictionary-words", map[string]any{"project_id": r["project"], "word": "Korrin"})
 	r["folder"] = h.make(who, "folders", map[string]any{"project_id": r["project"], "name": "Research"})
 	r["page_attachment"] = h.send(who, "/pages/"+r["page"]+"/attachments", "korrin.txt", "A picture of the keeper of "+name, nil)["id"].(string)
 	up := h.send(who, "/file-uploads", "tides.txt", "High at noon in "+name, map[string]string{"project_id": r["project"], "folder_id": r["folder"]})
 	r["file"], r["file_version"] = up["file"].(map[string]any)["id"].(string), up["version"].(map[string]any)["id"].(string)
 	r["page_file"] = h.make(who, "page-files", map[string]any{"page_id": r["page"], "file_id": r["file"]})
+	r["unfiled"] = h.make(who, "pages", map[string]any{"unfiled_by": h.ask(who, "GET", "/me", nil, 200)["id"], "title": "", "body": "Only " + who + " reads this."})
+	h.send(who, "/pages/"+r["unfiled"]+"/attachments", "slip.txt", "A slip of only "+who+"'s", nil)
 	return r
 }
 

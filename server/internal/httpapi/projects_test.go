@@ -107,7 +107,7 @@ func TestProjectsOverHTTP(t *testing.T) {
 		}
 		ok(owner, "GET", at+"/people", nil, 404)
 		if use := ok(owner, "GET", "/libraries/"+ws+"/private-projects", nil, 200); use["projects"] != 1.0 {
-			t.Fatalf("private books = %v", use)
+			t.Fatalf("private projects = %v", use)
 		}
 		ok(ben, "GET", "/libraries/"+ws+"/private-projects", nil, 403)
 

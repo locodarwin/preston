@@ -116,7 +116,7 @@ func TestAnotherProgramsLockIsBusy(t *testing.T) {
 // The database is in the file it was asked for, whatever its folder is
 // called.
 func TestAFoldersNameNeverEndsThePath(t *testing.T) {
-	for _, name := range []string{"plain", "a b", "book #2", "what?", "100%25", "caf\u00e9"} {
+	for _, name := range []string{"plain", "a b", "note #2", "what?", "100%25", "caf\u00e9"} {
 		path := filepath.Join(t.TempDir(), name, "preston.db")
 		if runtime.GOOS == "windows" && name == "what?" {
 			continue

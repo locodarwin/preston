@@ -251,7 +251,7 @@ func TestReplace(t *testing.T) {
 		t.Fatalf("after replacing: %s (%v)\nwant %s", ydoc.Canonical(got), err, ydoc.Canonical(next))
 	}
 
-	// From Markdown into an empty document, as the server makes a section's
+	// From Markdown into an empty document, as the server makes a page's
 	// first document.
 	first, err := ydoc.Replace(nil, ydoc.Parse("Buy *cedar*.\n\n- one\n- two"), 902)
 	if err != nil || first == nil {

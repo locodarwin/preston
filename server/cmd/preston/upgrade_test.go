@@ -21,20 +21,20 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// books is what each person saw in the library of a database kept in
+// notes is what each person saw in the library of a database kept in
 // testdata, on the build that made it.
-type books struct {
+type notes struct {
 	Library string                  `json:"library"`
 	People  map[string][]syncer.Row `json:"people"` // by email
 }
 
-// seen reads books from a database.
-func seen(t *testing.T, d *db.DB, library string, emails ...string) books {
+// seen reads notes from a database.
+func seen(t *testing.T, d *db.DB, library string, emails ...string) notes {
 	t.Helper()
 	ctx := context.Background()
 	st := store.New(d)
 	s := syncer.New(st, slog.New(slog.DiscardHandler), nil)
-	out := books{Library: library, People: map[string][]syncer.Row{}}
+	out := notes{Library: library, People: map[string][]syncer.Row{}}
 	for _, email := range emails {
 		u, err := st.GetUserByEmail(ctx, email)
 		if err != nil {
@@ -49,9 +49,9 @@ func seen(t *testing.T, d *db.DB, library string, emails ...string) books {
 	return out
 }
 
-// TestWriteMadeBooks keeps a database as this build makes it, with books in
+// TestWriteMadeNotes keeps a database as this build makes it, with notes in
 // it, for the builds after it. See internal/db/released_test.go for when.
-func TestWriteMadeBooks(t *testing.T) {
+func TestWriteMadeNotes(t *testing.T) {
 	if os.Getenv("PRESTON_WRITE_MADE") == "" {
 		t.Skip("PRESTON_WRITE_MADE not set")
 	}
@@ -63,7 +63,7 @@ func TestWriteMadeBooks(t *testing.T) {
 	h.kill()
 	name := backupName.FindString(out)
 	version := strings.TrimSuffix(name[strings.LastIndex(name, "-s")+2:], ".db")
-	to := filepath.Join("testdata", "books-"+version)
+	to := filepath.Join("testdata", "notes-"+version)
 	if _, err := os.Stat(to + ".db.gz"); err == nil {
 		t.Fatalf("%s.db.gz is there already, and is of a build that people have", to)
 	}
@@ -102,18 +102,18 @@ func TestWriteMadeBooks(t *testing.T) {
 	}
 }
 
-// The books in a database that an earlier build made are, for each person in
+// The notes in a database that an earlier build made are, for each person in
 // them, what they were: opened by this build as it starts, and restored by it
 // from a backup. Rows and fields may be added, and none lost or changed.
-func TestBooksOfAnEarlierBuild(t *testing.T) {
+func TestNotesOfAnEarlierBuild(t *testing.T) {
 	ctx := context.Background()
 	quiet := slog.New(slog.DiscardHandler)
-	files, _ := filepath.Glob(filepath.Join("testdata", "books-*.db.gz"))
+	files, _ := filepath.Glob(filepath.Join("testdata", "notes-*.db.gz"))
 	if len(files) == 0 {
-		t.Fatal("no database of an earlier build")
+		t.Skip("no build is out yet, so there is no database of an earlier one")
 	}
 	for _, packed := range files {
-		var was books
+		var was notes
 		raw, err := os.ReadFile(strings.TrimSuffix(packed, ".db.gz") + ".json")
 		if err != nil {
 			t.Fatal(err)
@@ -129,7 +129,7 @@ func TestBooksOfAnEarlierBuild(t *testing.T) {
 			}
 			// As it goes to a device.
 			raw, _ := json.Marshal(seen(t, d, was.Library, emails...))
-			var is books
+			var is notes
 			if err := json.Unmarshal(raw, &is); err != nil {
 				t.Fatal(err)
 			}
@@ -154,12 +154,12 @@ func TestBooksOfAnEarlierBuild(t *testing.T) {
 					}
 				}
 				if email == "ana@example.com" && strings.Contains(string(mustJSON(is.People[email])), "Quillfish") {
-					t.Error("Ana sees Ben's private book")
+					t.Error("Ana sees Ben's private project")
 				}
 			}
 		}
 		t.Run(filepath.Base(packed)+", opened", func(t *testing.T) {
-			d, err := db.Open(ctx, "sqlite://"+unpackBooks(t, packed))
+			d, err := db.Open(ctx, "sqlite://"+unpackNotes(t, packed))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -171,7 +171,7 @@ func TestBooksOfAnEarlierBuild(t *testing.T) {
 		})
 		t.Run(filepath.Base(packed)+", restored", func(t *testing.T) {
 			dbtest.EachURL(t, func(t *testing.T, url string) {
-				if _, err := backup.Restore(ctx, url, t.TempDir(), unpackBooks(t, packed), quiet); err != nil {
+				if _, err := backup.Restore(ctx, url, t.TempDir(), unpackNotes(t, packed), quiet); err != nil {
 					t.Fatal(err)
 				}
 				d, err := db.Open(ctx, url)
@@ -190,7 +190,7 @@ func mustJSON(v any) []byte {
 	return raw
 }
 
-func unpackBooks(t *testing.T, packed string) string {
+func unpackNotes(t *testing.T, packed string) string {
 	t.Helper()
 	f, err := os.Open(packed)
 	if err != nil {
@@ -205,7 +205,7 @@ func unpackBooks(t *testing.T, packed string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	to := filepath.Join(t.TempDir(), "books.db")
+	to := filepath.Join(t.TempDir(), "notes.db")
 	if err := os.WriteFile(to, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestServeRefusesAnEarlyBuildsDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range []string{"ALTER TABLE files DROP COLUMN in_text", "PRAGMA wal_checkpoint(TRUNCATE)"} {
+	for _, q := range []string{"ALTER TABLE pages DROP COLUMN aliases", "PRAGMA wal_checkpoint(TRUNCATE)"} {
 		if _, err := d.ExecContext(context.Background(), q); err != nil {
 			t.Fatal(err)
 		}
