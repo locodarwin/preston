@@ -11,14 +11,14 @@ out=$(cd "$out" && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
-summary='Write books on a server of your own'
-about='One program with the app, the server and its database: chapters and scenes,
-a compendium of people and places, and exports, kept in sync on every device.'
+summary='Take notes on a server of your own'
+about='One program with the app, the server and its database: notes in notebooks and
+subnotebooks, alone or with others, kept in sync on every device.'
 maintainer='locodarwin <locodarwin@users.noreply.github.com>'
 homepage=https://github.com/locodarwin/preston
 
-# A version both can order: 2.8.0 for a release, 2.8.0+5.g10947da for a build
-# after it, which sorts after 2.8.0 and before 2.8.1.
+# A version both can order: 1.2.0 for a tag, 1.2.0+5.g10947da for a build
+# after it, which sorts after 1.2.0 and before 1.2.1.
 pkgversion=$(printf '%s' "$version" | sed 's/-/+/; s/-/./g')
 case $arch in
 amd64) rpmarch=x86_64 ;;

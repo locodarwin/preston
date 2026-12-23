@@ -1,5 +1,6 @@
-# systemd unit for running the bare binary on a home server. From a release's download,
-# the paths are preston and preston.service; from the repository, as below.
+# systemd unit for running the bare binary on a home server. These are the commands from
+# the repository; in an unpacked preston_<version>_linux_<arch>.tar.gz the program is
+# preston and the unit preston.service.
 #   sudo useradd --system --home /var/lib/preston preston
 #   sudo install -m 755 bin/preston /usr/local/bin/preston
 #   sudo cp deploy/preston.service /etc/systemd/system/ && sudo systemctl enable --now preston
@@ -15,7 +16,7 @@ Environment=PRESTON_DATA_DIR=/var/lib/preston
 Environment=PRESTON_LISTEN=127.0.0.1:8094
 Environment=PRESTON_BASE_URL=https://preston.example.com
 StateDirectory=preston
-# The data directory holds everything, every book and the server's secrets:
+# The data directory holds everything, every note and the server's secrets:
 # nobody else on the computer reads it, nor anything Preston writes.
 StateDirectoryMode=0700
 UMask=0077

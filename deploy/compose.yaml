@@ -1,7 +1,7 @@
 # Self-hosting: Preston behind Caddy, which gets the HTTPS certificate.
 #
-#   cp .env.example .env    # set PRESTON_DOMAIN
-#   docker compose up -d    # or: podman compose up -d
+#   cp .env.example .env            # set PRESTON_DOMAIN
+#   docker compose up -d --build    # or: podman compose up -d --build
 #
 # Caddy takes ports 80 and 443. If something here already has them, such as
 # another app's proxy, use compose.proxy.yaml.
@@ -16,7 +16,8 @@ name: preston
 
 services:
   preston:
-    image: ${PRESTON_IMAGE:-ghcr.io/locodarwin/preston:latest}
+    # Built from this repository: no image of Preston is published.
+    image: ${PRESTON_IMAGE:-localhost/preston:latest}
     build:
       context: ..
     restart: unless-stopped
@@ -38,7 +39,7 @@ services:
       # address (networks, below). Trust that address alone, so rate limits
       # see real client addresses and no other container on the network can
       # say where visitors come from.
-      PRESTON_TRUSTED_PROXIES: ${PRESTON_CADDY_ADDRESS:-172.30.90.200}
+      PRESTON_TRUSTED_PROXIES: ${PRESTON_CADDY_ADDRESS:-172.30.94.200}
     volumes:
       - preston-data:/data
 
@@ -62,7 +63,7 @@ services:
     networks:
       default:
         # The one address Preston trusts as a proxy, above.
-        ipv4_address: ${PRESTON_CADDY_ADDRESS:-172.30.90.200}
+        ipv4_address: ${PRESTON_CADDY_ADDRESS:-172.30.94.200}
 
   postgres:
     image: docker.io/library/postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
@@ -85,8 +86,8 @@ networks:
   default:
     ipam:
       config:
-        - subnet: ${PRESTON_SUBNET:-172.30.90.0/24}
-          ip_range: ${PRESTON_IP_RANGE:-172.30.90.0/25}
+        - subnet: ${PRESTON_SUBNET:-172.30.94.0/24}
+          ip_range: ${PRESTON_IP_RANGE:-172.30.94.0/25}
 
 volumes:
   preston-data:

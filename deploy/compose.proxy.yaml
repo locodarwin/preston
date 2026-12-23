@@ -2,8 +2,8 @@
 # Manager, Traefik, nginx, a Caddy of your own): Preston alone, no Caddy.
 # docs/hosting.md walks through it.
 #
-#   cp .env.example .env                        # set PRESTON_DOMAIN
-#   docker compose -f compose.proxy.yaml up -d  # or: podman compose
+#   cp .env.example .env                                # set PRESTON_DOMAIN
+#   docker compose -f compose.proxy.yaml up -d --build  # or: podman compose
 #
 # Preston answers on 127.0.0.1:8094 of this machine; PRESTON_BIND and
 # PRESTON_PORT in .env change that. Point the proxy at it with WebSockets on.
@@ -15,7 +15,10 @@ name: preston
 
 services:
   preston:
-    image: ${PRESTON_IMAGE:-ghcr.io/locodarwin/preston:latest}
+    # Built from this repository: no image of Preston is published.
+    image: ${PRESTON_IMAGE:-localhost/preston:latest}
+    build:
+      context: ..
     restart: unless-stopped
     # Preston needs no privileges and writes only to /data, and to /tmp for
     # large uploads on their way in.
@@ -47,7 +50,7 @@ services:
       # PRESTON_TRUSTED_PROXIES in .env too: to your proxy's own address where
       # Preston sees it, or, under a rootless engine, to nothing
       # (PRESTON_TRUSTED_PROXIES= on a line of its own) to believe no one.
-      PRESTON_TRUSTED_PROXIES: ${PRESTON_TRUSTED_PROXIES-172.30.90.1/32}
+      PRESTON_TRUSTED_PROXIES: ${PRESTON_TRUSTED_PROXIES-172.30.94.1/32}
     volumes:
       - preston-data:/data
 
@@ -58,8 +61,8 @@ networks:
   default:
     ipam:
       config:
-        - subnet: ${PRESTON_SUBNET:-172.30.90.0/24}
-          gateway: ${PRESTON_GATEWAY:-172.30.90.1}
+        - subnet: ${PRESTON_SUBNET:-172.30.94.0/24}
+          gateway: ${PRESTON_GATEWAY:-172.30.94.1}
 
 volumes:
   preston-data:

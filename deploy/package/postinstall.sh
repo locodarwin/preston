@@ -14,7 +14,7 @@ esac
 
 # Whether the user preston is one an install made: a system account that cannot
 # sign in, as install.sh checks too. A person's own account of that name
-# would own every library's data, so the package stops rather than use it.
+# would own everyone's notes, so the package stops rather than use it.
 system_preston() {
 	uid=$(id -u preston)
 	max=$(sed -n 's/^SYS_UID_MAX[[:space:]]\{1,\}\([0-9]\{1,\}\).*/\1/p' /etc/login.defs 2>/dev/null | tail -n 1)

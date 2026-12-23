@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <!-- Preston for Unraid's Docker page, as a Community Applications template.
-     Untested on Unraid: docs/hosting.md. -->
+     It needs an image of Preston in a registry, and none is published yet.
+     Untested on Unraid. -->
 <Container version="2">
   <Name>Preston</Name>
   <Repository>ghcr.io/locodarwin/preston:latest</Repository>
@@ -10,7 +11,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/locodarwin/preston/issues</Support>
   <Project>https://github.com/locodarwin/preston</Project>
-  <Overview>Preston, for writing books: chapters and scenes in one long page, a compendium of people and places, and exports, in one program with its own database, kept in sync on every device. Its data is one folder. The setup link for the first account is in its log.</Overview>
+  <Overview>Preston, for taking notes: notes in notebooks and subnotebooks, alone or with others, in one program with its own database, kept in sync on every device. Its data is one folder. The setup link for the first account is in its log.</Overview>
   <Category>Productivity: Tools:</Category>
   <WebUI>http://[IP]:[PORT:8094]/</WebUI>
   <Icon>https://raw.githubusercontent.com/locodarwin/preston/main/web/static/icon-512.png</Icon>

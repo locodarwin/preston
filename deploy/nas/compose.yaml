@@ -1,12 +1,12 @@
 # Preston on a NAS: the app alone on port 8094, with its data in a folder of
-# the NAS's. docs/hosting.md, On a NAS, says which folder and user each make
-# of NAS wants.
+# the NAS's. docs/hosting.md, On a NAS, says how to get the image there, and
+# which folder and user each make of NAS wants.
 
 name: preston
 
 services:
   preston:
-    image: ghcr.io/locodarwin/preston:latest
+    image: localhost/preston:latest
     restart: unless-stopped
     # The user Preston runs as, who must own the data folder. Left out, it is
     # the image's own (65532); TrueNAS's apps user is "568:568", and on UGREEN
@@ -25,7 +25,8 @@ services:
     environment:
       # The address people use: the NAS's reverse proxy, with HTTPS, for a
       # domain; or http://<the NAS's address>:8094 on your network alone,
-      # where only email links sign in (passkeys need a domain and HTTPS).
+      # where only email links and authenticator codes sign in (passkeys need a
+      # domain and HTTPS).
       PRESTON_BASE_URL: https://preston.example.com
       # Email for sign-in links; without it they are printed in the log.
       PRESTON_SMTP_URL: ""

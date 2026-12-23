@@ -6,14 +6,11 @@
 #   sudo sh install.sh --uninstall --purge   remove Preston and its data
 #
 # Read it before running it. What it does:
-#   1. Downloads the server program for this machine from Preston's latest
-#      release (or --version's), with SHA256SUMS, and checks it; or takes
-#      both from a folder you downloaded them to (--from, with --version).
-#      With gh installed, it also checks GitHub's attestation that
-#      Preston's release workflow built the program from that release's tag (no
-#      sign-in needed); without gh, it says that only the checksum was
-#      checked. It never replaces Preston with an older release unless
-#      --version names that release.
+#   1. Takes the server program for this machine and SHA256SUMS from the folder
+#      they were built in (--from, with --version), or downloads them from
+#      Preston's latest release (or --version's), and checks the one against
+#      the other. Preston has no release yet, so --from is the way for now. It
+#      never replaces Preston with an older version unless --version names it.
 #   2. Installs the program as /usr/local/bin/preston and the systemd unit as
 #      /etc/systemd/system/preston.service, and makes the system user preston.
 #   3. On a first install, asks for the domain, and whether Preston gets its own
@@ -27,14 +24,12 @@
 #   --domain NAME    the domain people use, such as preston.example.com
 #   --email ADDRESS  for Let's Encrypt's notices about the certificate
 #   --proxy          run behind a proxy you have, not with Preston's own HTTPS
-#   --version vX.Y.Z install that release, not the latest, even if it is
-#                    older than the Preston installed
-#   --from DIR       take preston_<version>_linux_<arch>.tar.gz, SHA256SUMS and
-#                    preston.intoto.jsonl from DIR, for the release
-#                    --version names (download them with: gh release download
-#                    vX.Y.Z --repo locodarwin/preston --pattern
-#                    'preston_*_linux_*.tar.gz' --pattern SHA256SUMS --pattern
-#                    preston.intoto.jsonl)
+#   --version vX.Y.Z install that version, not the latest release, even if it
+#                    is older than the Preston installed
+#   --from DIR       take preston_<version>_linux_<arch>.tar.gz and SHA256SUMS
+#                    from DIR, for the version --version names (make them with:
+#                    make release-bins VERSION=vX.Y.Z, which puts them in
+#                    bin/release)
 #   --yes            ask nothing: --domain is then needed on a first install
 #   --uninstall      stop and remove Preston; --purge also deletes its data and user
 set -eu
@@ -112,7 +107,7 @@ system_preston() {
 
 if [ -n "$uninstall" ]; then
 	if [ -n "$purge" ] && [ -z "$yes" ]; then
-		a=$(ask "This deletes $DATA, every book, page and file Preston holds, and its backups. Type delete to go on:" '')
+		a=$(ask "This deletes $DATA, every note and file Preston holds, and its backups. Type delete to go on:" '')
 		[ "$a" = delete ] || fail "nothing removed"
 	fi
 	systemctl disable --now preston 2>/dev/null || true
@@ -192,19 +187,19 @@ latest_tag() {
 	fi
 }
 
-# Which release, from what was asked for, never from the release's own files,
-# which are what is being checked: --version's, or the one GitHub names as the
-# latest. The program's name is then that release's, exactly.
+# Which version, from what was asked for, never from the files being checked:
+# --version's, or the release GitHub names as the latest. The program's name is
+# then that version's, exactly.
 explicit=''
 if [ -n "$version" ]; then
 	explicit=yes
 	version=v${version#v}
-	is_version "${version#v}" || fail "--version $version is not a release, such as v1.0.0"
+	is_version "${version#v}" || fail "--version $version is not a version, such as v1.0.0"
 elif [ -n "$from" ]; then
-	fail "--from needs --version, the release the files in $from are from, such as --version v1.0.0"
+	fail "--from needs --version, the version of the files in $from, such as --version v1.0.0"
 else
 	version=$(latest_tag)
-	[ -n "$version" ] || fail "could not find Preston's latest release on GitHub; while the repository is private, use --from with --version"
+	[ -n "$version" ] || fail "could not find a release of Preston on GitHub; build it and use --from with --version"
 	case $version in
 	v*) is_version "${version#v}" || version='' ;;
 	*) version='' ;;
@@ -232,7 +227,7 @@ if [ -n "$from" ]; then
 else
 	base="https://github.com/$REPO/releases/download/$version"
 	fetch "$base/SHA256SUMS" "$work/SHA256SUMS" ||
-		fail "could not download $base/SHA256SUMS; while the repository is private, use --from with --version"
+		fail "could not download $base/SHA256SUMS; build it and use --from with --version"
 fi
 grep -x "[0-9a-f]\{64\}  $(printf '%s' "$name" | sed 's/\./\\./g')" "$work/SHA256SUMS" >"$work/sum" ||
 	fail "SHA256SUMS names no $name, the program of $version for linux $arch"
@@ -245,33 +240,8 @@ fi
 (cd "$work" && sha256sum -c --status sum) ||
 	fail "$name does not match its checksum in SHA256SUMS, so it is not installed"
 
-# The checksums come from the same release as the program, so they catch a
-# broken download, not a replaced release. Each release also holds
-# GitHub's attestation, signed for Preston's release workflow and the release's
-# tag, which nobody can make for a program built anywhere else. gh checks it
-# from the file alone, signed in or not, against the release chosen above.
-BUNDLE=preston.intoto.jsonl
-if command -v gh >/dev/null && gh attestation verify --help >/dev/null 2>&1; then
-	if [ -n "$from" ]; then
-		[ -f "$from/$BUNDLE" ] && cp "$from/$BUNDLE" "$work/"
-	else
-		fetch "$base/$BUNDLE" "$work/$BUNDLE" || rm -f "$work/$BUNDLE"
-	fi
-	[ -f "$work/$BUNDLE" ] ||
-		fail "the release has no $BUNDLE, which says where $name was built, so it is not installed${from:+ (download it into $from too)}"
-	if ! GH_NO_UPDATE_NOTIFIER=1 GH_PROMPT_DISABLED=1 gh attestation verify "$work/$name" \
-		--bundle "$work/$BUNDLE" --repo "$REPO" \
-		--signer-workflow "$REPO/.github/workflows/release.yml" \
-		--source-ref "refs/tags/$version" >"$work/attestation.log" 2>&1; then
-		sed 's/^/  /' "$work/attestation.log" >&2
-		fail "$name was not shown to be built by Preston's release workflow from $version, so it is not installed"
-	fi
-	say "Checked: $name was built by Preston's release workflow from $version."
-else
-	say "Only $name's checksum is checked, which a replaced release would pass too:"
-	say "without gh 2.49 or later, nothing here shows that Preston's release workflow"
-	say "built it. Install gh and run this again, or check it by hand as the guide shows."
-fi
+# The checksums come from the same place as the program, so they catch a broken
+# download, not files that someone replaced.
 tar -xzf "$work/$name" -C "$work"
 dir=$work/${name%.tar.gz}
 [ -x "$dir/preston" ] && [ -f "$dir/preston.service" ] || fail "$name does not hold the program and its unit"
