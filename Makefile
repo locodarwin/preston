@@ -23,7 +23,8 @@ LDFLAGS := -s -w \
 DIST       := server/internal/webui/dist
 CONTAINER  ?= $(shell command -v podman || command -v docker)
 PG_NAME    := preston-pg-test
-PG_PORT    := 55444
+# Below the ports the computer gives to outgoing connections, which could have it already.
+PG_PORT    := 25444
 PG_URL     := postgres://preston:preston@127.0.0.1:$(PG_PORT)/preston?sslmode=disable
 PW_IMAGE   := mcr.microsoft.com/playwright:v1.64.1-noble
 AIR        := github.com/air-verse/air@v1.67.4
