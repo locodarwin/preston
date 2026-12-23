@@ -14,7 +14,7 @@ describe('searchHelp', () => {
 
 	it('finds keyboard commands, which lead to the shortcuts', () => {
 		const hit = searchHelp('rename').find((h) => h.command === 'note.rename');
-		expect(hit).toMatchObject({ topic: SHORTCUTS, section: 'keys-page', title: 'Rename' });
+		expect(hit).toMatchObject({ topic: SHORTCUTS, section: 'keys-note', title: 'Rename' });
 	});
 
 	it('finds a section by words from its title and keywords together', () => {

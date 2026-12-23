@@ -23,7 +23,7 @@
 			);
 	});
 
-	// A link to one scope's table (#keys-page) gives it focus there.
+	// A link to one scope's table (#keys-note) gives it focus there.
 	afterNavigate(({ to }) => {
 		const id = to?.url.hash.slice(1);
 		const table = id ? document.getElementById(id) : null;

@@ -141,8 +141,10 @@ beforeEach(async () => {
 	subnotebook = await createSubnotebook(ws, { name: 'House' });
 	await engine.flush();
 });
-afterEach(() => {
+afterEach(async () => {
 	forgetRegistered();
+	// What is on its way is let through, or it would find the next test's wipe under it.
+	await engine.flush();
 	engine.stop();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
