@@ -133,8 +133,10 @@ test.describe('the note toolbar', () => {
 		await page.keyboard.press('Escape');
 		await expect(body(page)).toContainText('[[Compost');
 
-		await expect.poll(() => markdown(page, ws)).toContain('## **Planting plan**');
+		// The note is saved while it is written: with the last words, all of it is there.
+		await expect.poll(() => markdown(page, ws)).toContain('Compost');
 		const md = await markdown(page, ws);
+		expect(md).toContain('## **Planting plan**');
 		expect(md).toContain('- Tomatoes');
 		expect(md).toContain('Beds by size');
 		expect(md).toContain('| ');

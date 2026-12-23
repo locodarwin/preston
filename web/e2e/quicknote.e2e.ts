@@ -272,7 +272,7 @@ test('a tab closed right after a letter keeps it', async ({ browser }) => {
 		await synced(page);
 		await expect.poll(() => bodies(page, notebook.id)).toHaveLength(i + 1);
 	}
-	expect((await bodies(page, notebook.id)).sort()).toEqual(['a', 'b']);
+	await expect.poll(async () => (await bodies(page, notebook.id)).sort()).toEqual(['a', 'b']);
 });
 
 test('signing out right after a letter sends it', async ({ browser, isMobile }) => {
