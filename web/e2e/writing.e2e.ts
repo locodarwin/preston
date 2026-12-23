@@ -382,6 +382,19 @@ test('a note in the trash waits to be restored, and one in an archived subnotebo
 	await reads(page, ['Read me. And write.']);
 });
 
+test("a misspelling's menu opens for the key pressed right after F7", async ({ browser }) => {
+	const { page, at } = await aNote(() => browser.newContext(SIGNED_OUT));
+	await write(page, at());
+	await page.keyboard.type('A Wendelbo came. ');
+	await expect(noteText(page).locator('.misspelled')).toHaveCount(1, { timeout: 15_000 });
+	// Both before the search F7 starts can have ended.
+	await noteText(page).evaluate((el) => {
+		for (const key of [{ key: 'F7' }, { key: 'F10', shiftKey: true }])
+			el.dispatchEvent(new KeyboardEvent('keydown', { ...key, bubbles: true, cancelable: true }));
+	});
+	await expect(page.getByRole('menuitem', { name: 'Add to my words' })).toBeVisible();
+});
+
 test('a misspelled word has its menu, by mouse and by F7', async ({ browser }) => {
 	const { page, at } = await aNote(() => browser.newContext(SIGNED_OUT));
 	await write(page, at());

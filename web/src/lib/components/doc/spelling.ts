@@ -57,6 +57,9 @@ export class NoteSpelling {
 	#undo: UndoManager;
 	#held = borrow();
 
+	/** The search for the next misspelling, while it lasts. */
+	#going: Promise<Misspelling | null> | undefined;
+
 	constructor(ws: string, noteId: string, undo: UndoManager) {
 		this.#ws = ws;
 		this.#noteId = noteId;
@@ -96,11 +99,23 @@ export class NoteSpelling {
 	keydown(editor: Editor, e: KeyboardEvent): boolean {
 		// Not every browser makes a right-click of these.
 		const menuKey = e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
-		if (menuKey && !e.ctrlKey && !e.altKey && !e.metaKey)
-			return this.#menuAt(editor, editor.state.selection.head);
+		if (menuKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+			if (!this.#going) return this.#menuAt(editor, editor.state.selection.head);
+			// Pressed right after the key that goes to a misspelling: the menu is of that one.
+			void this.#going.then((wrong) => {
+				if (wrong && !editor.isDestroyed) this.#menuAt(editor, editor.state.selection.head);
+			});
+			return true;
+		}
 		const id = keymap.match('elsewhere', e, { field: true });
 		if (id !== 'write.misspelling-next' && id !== 'write.misspelling-prev') return false;
-		void goToMisspelling(editor.view, id === 'write.misspelling-next' ? 'next' : 'previous');
+		const going = goToMisspelling(
+			editor.view,
+			id === 'write.misspelling-next' ? 'next' : 'previous'
+		).finally(() => {
+			if (this.#going === going) this.#going = undefined;
+		});
+		this.#going = going;
 		return true;
 	}
 
