@@ -1418,6 +1418,30 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/sync/held': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description What became of rows a device has and was not sent, after the server
+		 *     was restored from a backup: lost with the restore, or there and not
+		 *     the caller's to see. It answers for a notebook the caller is not in as
+		 *     well. That a notebook or a row is there and hidden is said only when
+		 *     the caller names a clock of it, which shows that they were sent it
+		 *     once; otherwise the answer is the same as for one that never was.
+		 */
+		post: operations['syncHeld'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/notebooks/{notebookId}/sync/push': {
 		parameters: {
 			query?: never;
@@ -1435,7 +1459,8 @@ export interface paths {
 		 *     that names a user other than the session's is refused whole with
 		 *     409 and the code other_user: the browser has signed in as someone
 		 *     else since the edits were made. One made on a copy of the notebook
-		 *     from before the caller's access changed is refused whole with 410: the
+		 *     from before the caller's access changed, or from before the server
+		 *     was restored from a backup, is refused whole with 410: the
 		 *     app loads the notebook afresh, then sends its operations again. An
 		 *     operation the caller's role does not allow is refused by itself, with
 		 *     the code not_allowed; so is one on a row the caller does not see, as one
@@ -2858,6 +2883,8 @@ export interface components {
 			user?: components['schemas']['User'];
 			/** @description The words on the organization sign-in's button; missing while signing in with the organization is off. */
 			organizationButton?: string;
+			/** @description The sync epoch, as a snapshot gives it. Another one means the server was restored from a backup. */
+			epoch?: string;
 		};
 		User: {
 			id: string;
@@ -3377,6 +3404,19 @@ export interface components {
 			/** @description The instance's sync epoch, sent back with every pull. It changes when the database is restored from a backup. */
 			epoch: string;
 			rows: components['schemas']['SyncRow'][];
+		};
+		SyncHeld: {
+			/**
+			 * @description Whether the caller is in the notebook (open), or it is there and they are not (closed). Unknown is one that is gone or never was, or that the caller has shown no row of.
+			 * @enum {string}
+			 */
+			notebook: 'open' | 'closed' | 'unknown';
+			/** @description Whether the caller sees what belongs to the notebook itself, as everyone in it but its guests does. */
+			members: boolean;
+			/** @description Whether the backup had all that the device's copy did, so that what others wrote and is not here now was deleted before it was made. Of an unknown notebook, whether that is older than the backup. */
+			behind: boolean;
+			/** @description The IDs of the rows asked about that are there and hidden from the caller. */
+			closed: string[];
 		};
 		SyncChange: components['schemas']['SyncRow'] & {
 			/** Format: int64 */
@@ -7130,6 +7170,47 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	syncHeld: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					/** @description The epoch the device's copy came with. */
+					epoch: string;
+					/**
+					 * Format: int64
+					 * @description The change number that copy is up to.
+					 */
+					seq: number;
+					rows: {
+						entity: string;
+						id: string;
+						/** @description The clocks its fields have on the device, each once. */
+						clocks: string[];
+					}[];
+				};
+			};
+		};
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SyncHeld'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	syncPush: {
 		parameters: {
 			query?: never;
@@ -7151,6 +7232,8 @@ export interface operations {
 					 * @description What the sender's copy of the notebook is up to: the seq of its last snapshot or changes. Left out, the push is not checked against a change of access.
 					 */
 					seq?: number;
+					/** @description The epoch of the sender's last snapshot. Left out, the push is not checked against a restore of the server. */
+					epoch?: string;
 					ops: components['schemas']['SyncOp'][];
 				};
 			};

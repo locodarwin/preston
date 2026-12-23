@@ -3031,13 +3031,95 @@
         }
       }
     },
+    "/notebooks/{notebookId}/sync/held": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "operationId": "syncHeld",
+        "description": "What became of rows a device has and was not sent, after the server\nwas restored from a backup: lost with the restore, or there and not\nthe caller's to see. It answers for a notebook the caller is not in as\nwell. That a notebook or a row is there and hidden is said only when\nthe caller names a clock of it, which shows that they were sent it\nonce; otherwise the answer is the same as for one that never was.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "epoch",
+                  "seq",
+                  "rows"
+                ],
+                "properties": {
+                  "epoch": {
+                    "type": "string",
+                    "description": "The epoch the device's copy came with."
+                  },
+                  "seq": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "The change number that copy is up to."
+                  },
+                  "rows": {
+                    "type": "array",
+                    "maxItems": 2000,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "entity",
+                        "id",
+                        "clocks"
+                      ],
+                      "properties": {
+                        "entity": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "clocks": {
+                          "type": "array",
+                          "description": "The clocks its fields have on the device, each once.",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncHeld"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/notebooks/{notebookId}/sync/push": {
       "post": {
         "tags": [
           "sync"
         ],
         "operationId": "syncPush",
-        "description": "Applies operations in order and reports on each. A push from an app\nthat syncs another schema version is refused whole, before any\noperation is applied, with 426 and the code update_required; the\napp keeps its operations and sends them once it has reloaded. One\nthat names a user other than the session's is refused whole with\n409 and the code other_user: the browser has signed in as someone\nelse since the edits were made. One made on a copy of the notebook\nfrom before the caller's access changed is refused whole with 410: the\napp loads the notebook afresh, then sends its operations again. An\noperation the caller's role does not allow is refused by itself, with\nthe code not_allowed; so is one on a row the caller does not see, as one\non a row that does not exist is.\n",
+        "description": "Applies operations in order and reports on each. A push from an app\nthat syncs another schema version is refused whole, before any\noperation is applied, with 426 and the code update_required; the\napp keeps its operations and sends them once it has reloaded. One\nthat names a user other than the session's is refused whole with\n409 and the code other_user: the browser has signed in as someone\nelse since the edits were made. One made on a copy of the notebook\nfrom before the caller's access changed, or from before the server\nwas restored from a backup, is refused whole with 410: the\napp loads the notebook afresh, then sends its operations again. An\noperation the caller's role does not allow is refused by itself, with\nthe code not_allowed; so is one on a row the caller does not see, as one\non a row that does not exist is.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/NotebookId"
@@ -3066,6 +3148,10 @@
                     "type": "integer",
                     "format": "int64",
                     "description": "What the sender's copy of the notebook is up to: the seq of its last snapshot or changes. Left out, the push is not checked against a change of access."
+                  },
+                  "epoch": {
+                    "type": "string",
+                    "description": "The epoch of the sender's last snapshot. Left out, the push is not checked against a restore of the server."
                   },
                   "ops": {
                     "type": "array",
@@ -8435,6 +8521,10 @@
           "organizationButton": {
             "type": "string",
             "description": "The words on the organization sign-in's button; missing while signing in with the organization is off."
+          },
+          "epoch": {
+            "type": "string",
+            "description": "The sync epoch, as a snapshot gives it. Another one means the server was restored from a backup."
           }
         }
       },
@@ -9844,6 +9934,41 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SyncRow"
+            }
+          }
+        }
+      },
+      "SyncHeld": {
+        "type": "object",
+        "required": [
+          "notebook",
+          "members",
+          "behind",
+          "closed"
+        ],
+        "properties": {
+          "notebook": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ],
+            "description": "Whether the caller is in the notebook (open), or it is there and they are not (closed). Unknown is one that is gone or never was, or that the caller has shown no row of."
+          },
+          "members": {
+            "type": "boolean",
+            "description": "Whether the caller sees what belongs to the notebook itself, as everyone in it but its guests does."
+          },
+          "behind": {
+            "type": "boolean",
+            "description": "Whether the backup had all that the device's copy did, so that what others wrote and is not here now was deleted before it was made. Of an unknown notebook, whether that is older than the backup."
+          },
+          "closed": {
+            "type": "array",
+            "description": "The IDs of the rows asked about that are there and hidden from the caller.",
+            "items": {
+              "type": "string"
             }
           }
         }

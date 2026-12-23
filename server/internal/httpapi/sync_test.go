@@ -122,6 +122,19 @@ func TestSyncOverHTTPAndSocket(t *testing.T) {
 	if resp, body := phone.do("POST", "/notebooks/"+ws+"/sync/push", oldPush(syncer.Schema+1)); resp.StatusCode != 426 || body["error"] != "update_required" {
 		t.Fatalf("push from schema %d = %d %v, want 426 update_required", syncer.Schema+1, resp.StatusCode, body)
 	}
+	// Nor one made on a copy from before the server was restored from a backup,
+	// which the server says itself, also to someone signed out by that.
+	if _, state := s.browser(t).do("GET", "/auth/state", nil); state["epoch"] != epoch {
+		t.Fatalf("state = %v, want the epoch %q", state, epoch)
+	}
+	// Nor one from a device that is ahead: the database is an older one put back.
+	for name, value := range map[string]any{"epoch": "before", "seq": 2} {
+		stale := oldPush(syncer.Schema)
+		stale[name] = value
+		if resp, body := phone.do("POST", "/notebooks/"+ws+"/sync/push", stale); resp.StatusCode != 410 || body["error"] != "gone" {
+			t.Fatalf("push with %s %v = %d %v, want 410 gone", name, value, resp.StatusCode, body)
+		}
+	}
 	if _, snap := laptop.do("GET", "/notebooks/"+ws+"/sync/bootstrap?"+syncQ, nil); snap["seq"] != float64(1) {
 		t.Fatalf("a refused push changed the notebook: %v", snap)
 	}

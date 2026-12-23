@@ -121,6 +121,7 @@ func TestAPITokens(t *testing.T) {
 			{"GET", "/me/security-events"}, {"PATCH", "/me/settings/preferences"}, {"POST", "/auth/sign-out"},
 			{"GET", "/admin/users"}, {"GET", "/admin/status"}, {"POST", "/admin/backups"},
 			{"GET", "/notebooks/" + wsID + "/sync/bootstrap?" + syncQ}, {"POST", "/notebooks/" + wsID + "/sync/push"},
+			{"POST", "/notebooks/" + wsID + "/sync/held"},
 			{"POST", "/notebooks/" + wsID + "/invites"}, {"PATCH", "/notebooks/" + wsID + "/members/" + owner.userID()},
 			{"DELETE", "/notebooks/" + wsID}, {"PATCH", "/notebooks/" + wsID},
 			{"POST", "/notebooks"},

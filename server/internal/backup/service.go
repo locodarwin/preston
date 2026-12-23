@@ -39,6 +39,8 @@ const checkEvery = 5 * time.Minute
 type Config struct {
 	// Dir holds the backups.
 	Dir string
+	// DataDir is where the database is counted (Count); empty counts nothing.
+	DataDir string
 	// Nightly turns the nightly backup on.
 	Nightly bool
 	// Hour is the hour of the day, UTC, from which the nightly backup is
@@ -165,6 +167,12 @@ func (s *Service) Run(ctx context.Context, kind Kind) (Info, error) {
 		return Info{}, err
 	}
 	s.log.Info("backed up the database", "file", filepath.Join(s.cfg.Dir, info.Name), "bytes", info.Size)
+	if s.cfg.DataDir != "" {
+		// This backup is an older database from now on.
+		if err := Count(ctx, s.st, s.cfg.DataDir); err != nil {
+			s.log.Warn("count the database", "err", err)
+		}
+	}
 	if removed, err := Prune(s.cfg.Dir); err != nil {
 		s.log.Warn("prune backups", "err", err)
 	} else if len(removed) > 0 {

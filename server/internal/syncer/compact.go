@@ -90,7 +90,7 @@ func (s *Service) CheckEpoch(ctx context.Context, deviceEpoch string) error {
 		return err
 	}
 	if deviceEpoch != current {
-		return apperr.New(apperr.Gone, "This device's copy is out of step with the server and will be reloaded.")
+		return outOfStep()
 	}
 	return nil
 }

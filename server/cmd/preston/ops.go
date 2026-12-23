@@ -26,7 +26,7 @@ import (
 // wait for the server's next look at the jobs table.
 func backupConfig(cfg config.Config, st *store.Store, runner *jobs.Runner) backup.Config {
 	return backup.Config{
-		Dir: cfg.BackupDir, Nightly: cfg.NightlyBackup(), Hour: cfg.BackupAt(), BaseURL: cfg.BaseURL,
+		Dir: cfg.BackupDir, DataDir: cfg.DataDir, Nightly: cfg.NightlyBackup(), Hour: cfg.BackupAt(), BaseURL: cfg.BaseURL,
 		Mail: queueMail(st, runner),
 	}
 }

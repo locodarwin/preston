@@ -390,9 +390,21 @@ func TestRestore(t *testing.T) {
 		seed(t, st, "ann@example.com")
 		epoch, err := st.InitInstanceSetting(ctx, store.SyncEpochKey, "first")
 		must(t, err)
+		harbor := uuid.NewString()
+		must(t, st.CreateNotebook(ctx, sqlitedb.CreateNotebookParams{ID: harbor, Name: "Harbor", Slug: "harbor", Now: store.Now()}))
+		change := func() {
+			t.Helper()
+			seq, err := st.BumpChangeSeq(ctx, harbor)
+			must(t, err)
+			must(t, st.InsertChange(ctx, sqlitedb.InsertChangeParams{
+				NotebookID: harbor, Seq: seq, Entity: "note", EntityID: "n", Data: "{}", Now: at("2026-10-27T03:00:00Z"),
+			}))
+		}
+		change()
 		info, err := backup.Snapshot(ctx, d, dir, backup.Manual, at("2026-10-28T03:00:00Z"))
 		must(t, err)
 		seed(t, st, "ben@example.com")
+		change()
 		must(t, d.Close())
 
 		safety, err := backup.Restore(ctx, rawURL, dir, filepath.Join(dir, info.Name), quiet)
@@ -408,6 +420,35 @@ func TestRestore(t *testing.T) {
 		}
 		if v, _, _ := store.New(d).InstanceSetting(ctx, store.SyncEpochKey); v == epoch || v == "" {
 			t.Errorf("sync epoch %q after the restore, want a new one", v)
+		}
+		// It says what the backup held, and a second restore adds to that.
+		noted := func(d *db.DB) []store.Restored {
+			t.Helper()
+			all, err := store.New(d).Restores(ctx)
+			must(t, err)
+			return all
+		}
+		now, _, _ := store.New(d).InstanceSetting(ctx, store.SyncEpochKey)
+		first := noted(d)
+		if len(first) != 1 || !first[0].From.Equal(info.At) || time.Since(first[0].At) > time.Minute || first[0].Was != epoch || first[0].Epoch != now {
+			t.Errorf("the restores are %+v", first)
+		}
+		if seqs := first[0].Seqs; len(seqs) != 1 || seqs[harbor] != 1 {
+			t.Errorf("the notebooks are up to %v", seqs)
+		}
+		later, err := backup.Snapshot(ctx, d, dir, backup.Manual, at("2026-11-02T03:00:00Z"))
+		must(t, err)
+		renamed := filepath.Join(t.TempDir(), "mine.db")
+		must(t, os.Rename(filepath.Join(dir, later.Name), renamed))
+		must(t, d.Close())
+		_, err = backup.Restore(ctx, rawURL, dir, renamed, quiet)
+		must(t, err)
+		d, err = db.Open(ctx, rawURL)
+		must(t, err)
+		defer func() { _ = d.Close() }()
+		// The name does not say when, so its last change does.
+		if all := noted(d); len(all) != 2 || all[0].Epoch != first[0].Epoch || !all[1].From.Equal(at("2026-10-27T03:00:00Z")) || all[1].Was != now {
+			t.Errorf("after a second one from a file with a name of its own they are %+v", all)
 		}
 		// The database as it was is in the safety backup.
 		if got := emails(t, openFile(t, filepath.Join(dir, safety.Name))); !slices.Equal(got, []string{"ann@example.com", "ben@example.com"}) {

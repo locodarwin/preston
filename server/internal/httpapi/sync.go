@@ -109,8 +109,11 @@ type pushBody struct {
 	User string `json:"user"`
 	// Seq is the change number the app has pulled up to, nil from one that
 	// does not say.
-	Seq *int64      `json:"seq"`
-	Ops []syncer.Op `json:"ops"`
+	Seq *int64 `json:"seq"`
+	// Epoch is the sync epoch the app's copy came with, nil from one that
+	// does not say.
+	Epoch *string     `json:"epoch"`
+	Ops   []syncer.Op `json:"ops"`
 }
 
 type pushResult struct {
@@ -137,6 +140,14 @@ func (h *handlers) SyncPush(w http.ResponseWriter, r *http.Request, notebookID a
 		writeError(w, http.StatusConflict, "other_user", "These changes were made by someone else signed in on this device.")
 		return
 	}
+	// Edits made on a copy from before the database was restored may build
+	// on what is no longer here: the app sorts them out first.
+	if body.Epoch != nil {
+		if err := h.sync.CheckEpoch(r.Context(), *body.Epoch); err != nil {
+			h.fail(w, r, err)
+			return
+		}
+	}
 	if !h.spend(w, r, a.User.ID, opsSize(body.Ops)) {
 		return
 	}
@@ -150,6 +161,30 @@ func (h *handlers) SyncPush(w http.ResponseWriter, r *http.Request, notebookID a
 		return
 	}
 	writeJSON(w, http.StatusOK, pushResult{Results: results, Seq: seq})
+}
+
+// maxHeld is the most a question about held rows may send: 2,000 rows with a
+// few clocks each.
+const maxHeld = 4 << 20
+
+// SyncHeld answers someone who is not in the notebook too: as for a notebook
+// that never was, unless they show that they had rows of it.
+func (h *handlers) SyncHeld(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
+	a := h.requireUser(w, r)
+	var body struct {
+		Epoch string           `json:"epoch"`
+		Seq   int64            `json:"seq"`
+		Rows  []syncer.HeldRow `json:"rows"`
+	}
+	if a == nil || !h.decodeLimit(w, r, &body, maxHeld) {
+		return
+	}
+	held, err := h.sync.Held(r.Context(), a.User.ID, notebookID, body.Epoch, body.Seq, body.Rows)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, held)
 }
 
 // syncSocket upgrades to the WebSocket that nudges clients to pull.

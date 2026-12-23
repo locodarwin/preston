@@ -12,8 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/google/uuid"
-
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/store"
 )
@@ -115,7 +113,8 @@ func Restore(ctx context.Context, databaseURL, dir, file string, log *slog.Logge
 	} else if n > 0 {
 		log.Info("migrated the backup", "applied", n)
 	}
-	if err := store.New(from).SetInstanceSetting(ctx, store.SyncEpochKey, uuid.Must(uuid.NewV7()).String()); err != nil {
+	made, _ := parse(filepath.Base(file))
+	if err := store.New(from).NoteRestore(ctx, made.At); err != nil {
 		return safety, err
 	}
 

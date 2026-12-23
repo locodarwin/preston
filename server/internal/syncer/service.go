@@ -455,7 +455,7 @@ func (s *Service) Pull(ctx context.Context, userID, notebookID string, after int
 		return nil, err
 	}
 	if after > current || after < 0 {
-		return nil, apperr.New(apperr.Gone, "This device's copy is out of step with the server and will be reloaded.")
+		return nil, outOfStep()
 	}
 	logged, err := s.st.ListChanges(ctx, sqlitedb.ListChangesParams{NotebookID: notebookID, After: after, MaxRows: maxChangesNote})
 	if err != nil {
@@ -550,6 +550,10 @@ func (s *Service) Pull(ctx context.Context, userID, notebookID string, after int
 	return out, nil
 }
 
+func outOfStep() error {
+	return apperr.New(apperr.Gone, "This device's copy is out of step with the server and will be reloaded.")
+}
+
 func accessChanged() error {
 	return apperr.New(apperr.Gone, "What you can see in this notebook changed, so this device's copy will be reloaded.")
 }
@@ -622,6 +626,8 @@ const NoSeq = -1
 // loads what they may see now first, knows from it which of its edits can
 // still be sent, and sets the others aside, rather than having some of a
 // week's edits refused one by one halfway through a change made of several.
+// Nor is it when the device is ahead of the server: the database is an older
+// one, put back.
 func (s *Service) PushFrom(ctx context.Context, userID, notebookID string, at int64, ops []Op) ([]Result, int64, error) {
 	if len(ops) > maxOpsPerPush {
 		return nil, 0, apperr.New(apperr.Invalid, "At most %d operations per push.", maxOpsPerPush)
@@ -636,6 +642,9 @@ func (s *Service) PushFrom(ctx context.Context, userID, notebookID string, at in
 	since, err := s.st.GetChangeSeq(ctx, notebookID)
 	if err != nil {
 		return nil, 0, err
+	}
+	if at > since {
+		return nil, 0, outOfStep()
 	}
 	results := make([]Result, len(ops))
 	applied := false

@@ -201,6 +201,9 @@ func serve(args []string) error {
 	if err != nil {
 		return fmt.Errorf("instance id: %w", err)
 	}
+	if err := backup.NoticePutBack(ctx, st, cfg.DataDir, log); err != nil {
+		return fmt.Errorf("look whether the database is an older one: %w", err)
+	}
 	sender, err := mail.New(cfg.SMTPURL, cfg.MailFrom, log)
 	if err != nil {
 		return err
@@ -385,6 +388,10 @@ func serve(args []string) error {
 	case <-jobsDone:
 	case <-shutdownCtx.Done():
 		log.Warn("jobs still running at shutdown")
+	}
+	// A copy made of the database until now is an older one from now on.
+	if e := backup.Count(shutdownCtx, st, cfg.DataDir); e != nil {
+		log.Warn("count the database", "err", e)
 	}
 	return err
 }

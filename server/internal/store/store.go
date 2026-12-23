@@ -10,10 +10,13 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/rand/v2"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/store/pgdb"
@@ -37,6 +40,88 @@ type (
 // every device starts again from a fresh copy rather than trusting change
 // numbers the restored database may hand out a second time.
 const SyncEpochKey = "sync_epoch"
+
+// restoresKey is the instance setting holding the times the database went back
+// to an earlier state (Restored, as JSON), oldest first.
+const restoresKey = "restores"
+
+// keepRestores is how many of them are kept: a device that has been away for
+// more takes what it has for lost to one of them.
+const keepRestores = 20
+
+// Restored is one time the database went back: it was restored from a backup, or
+// its file put back by hand.
+type Restored struct {
+	At time.Time `json:"at"`
+	// From is a time by which what is in it had been written: when the backup
+	// was made, or else that of its last change. Zero when neither is known.
+	From time.Time `json:"from"`
+	// Was is the sync epoch the database had, and Epoch the one it was given.
+	Was   string `json:"was"`
+	Epoch string `json:"epoch"`
+	// Seqs is what each notebook was up to: its change number, by notebook ID.
+	Seqs map[string]int64 `json:"seqs"`
+}
+
+// Restores lists them.
+func (s *Store) Restores(ctx context.Context) ([]Restored, error) {
+	v, ok, err := s.InstanceSetting(ctx, restoresKey)
+	if err != nil || !ok {
+		return nil, err
+	}
+	var out []Restored
+	return out, json.Unmarshal([]byte(v), &out)
+}
+
+// NoteRestore gives a database that went back to an earlier state a new sync
+// epoch, and notes what it holds, so that devices can tell what was lost with
+// this from what was deleted before. made is when the backup was, or zero.
+func (s *Store) NoteRestore(ctx context.Context, made time.Time) error {
+	r := Restored{At: Now(), From: made, Epoch: uuid.Must(uuid.NewV7()).String(), Seqs: map[string]int64{}}
+	var err error
+	if r.Was, _, err = s.InstanceSetting(ctx, SyncEpochKey); err != nil {
+		return err
+	}
+	all, err := s.Restores(ctx)
+	if err != nil {
+		return err
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT id, change_seq FROM notebooks")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id string
+		var seq int64
+		if err := rows.Scan(&id, &seq); err != nil {
+			return err
+		}
+		r.Seqs[id] = seq
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if made.IsZero() {
+		err := s.db.QueryRowContext(ctx, "SELECT created_at FROM change_log ORDER BY created_at DESC LIMIT 1").Scan(&r.From)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
+	all = append(all, r)
+	v, err := json.Marshal(all[max(0, len(all)-keepRestores):])
+	if err != nil {
+		return err
+	}
+	return s.InTx(ctx, func(q Queries) error {
+		for key, value := range map[string]string{restoresKey: string(v), SyncEpochKey: r.Epoch} {
+			if err := q.UpsertInstanceSetting(ctx, sqlitedb.UpsertInstanceSettingParams{Key: key, Value: value, UpdatedAt: r.At}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
 
 // PrivatePrefix begins the scope, in the change log's subnotebook_id, of a row
 // one person alone sees, whatever anyone else's role. No ID holds a colon,

@@ -364,7 +364,12 @@ func (h *handlers) GetAuthState(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	state := api.AuthState{SetupRequired: needed, Passkeys: h.acc.PasskeysAvailable()}
+	epoch, err := h.sync.Epoch(r.Context())
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	state := api.AuthState{SetupRequired: needed, Passkeys: h.acc.PasskeysAvailable(), Epoch: &epoch}
 	if h.local {
 		state.Local = &h.local
 	} else if button, err := h.acc.OrgButton(r.Context()); err != nil {

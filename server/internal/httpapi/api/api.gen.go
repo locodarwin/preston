@@ -1873,6 +1873,27 @@ func (e SyncChangeEntity) Valid() bool {
 	}
 }
 
+// Defines values for SyncHeldNotebook.
+const (
+	Closed  SyncHeldNotebook = "closed"
+	Open    SyncHeldNotebook = "open"
+	Unknown SyncHeldNotebook = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the SyncHeldNotebook enum.
+func (e SyncHeldNotebook) Valid() bool {
+	switch e {
+	case Closed:
+		return true
+	case Open:
+		return true
+	case Unknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SyncResultStatus.
 const (
 	Applied   SyncResultStatus = "applied"
@@ -2201,6 +2222,9 @@ type ApiToken struct {
 
 // AuthState defines model for AuthState.
 type AuthState struct {
+	// Epoch The sync epoch, as a snapshot gives it. Another one means the server was restored from a backup.
+	Epoch *string `json:"epoch,omitempty"`
+
 	// Local The desktop app's mode: one person on this computer, with no sign-in and nobody else.
 	Local *bool `json:"local,omitempty"`
 
@@ -4164,6 +4188,24 @@ type SyncChanges struct {
 	Seq int64 `json:"seq"`
 }
 
+// SyncHeld defines model for SyncHeld.
+type SyncHeld struct {
+	// Behind Whether the backup had all that the device's copy did, so that what others wrote and is not here now was deleted before it was made. Of an unknown notebook, whether that is older than the backup.
+	Behind bool `json:"behind"`
+
+	// Closed The IDs of the rows asked about that are there and hidden from the caller.
+	Closed []string `json:"closed"`
+
+	// Members Whether the caller sees what belongs to the notebook itself, as everyone in it but its guests does.
+	Members bool `json:"members"`
+
+	// Notebook Whether the caller is in the notebook (open), or it is there and they are not (closed). Unknown is one that is gone or never was, or that the caller has shown no row of.
+	Notebook SyncHeldNotebook `json:"notebook"`
+}
+
+// SyncHeldNotebook Whether the caller is in the notebook (open), or it is there and they are not (closed). Unknown is one that is gone or never was, or that the caller has shown no row of.
+type SyncHeldNotebook string
+
 // SyncOp defines model for SyncOp.
 type SyncOp struct {
 	Entity string                 `json:"entity"`
@@ -5385,9 +5427,26 @@ type SyncChangesParams struct {
 	Epoch *string `form:"epoch,omitempty" json:"epoch,omitempty"`
 }
 
+// SyncHeldJSONBody defines parameters for SyncHeld.
+type SyncHeldJSONBody struct {
+	// Epoch The epoch the device's copy came with.
+	Epoch string `json:"epoch"`
+	Rows  []struct {
+		// Clocks The clocks its fields have on the device, each once.
+		Clocks []string `json:"clocks"`
+		Entity string   `json:"entity"`
+		Id     string   `json:"id"`
+	} `json:"rows"`
+
+	// Seq The change number that copy is up to.
+	Seq int64 `json:"seq"`
+}
+
 // SyncPushJSONBody defines parameters for SyncPush.
 type SyncPushJSONBody struct {
-	Ops []SyncOp `json:"ops"`
+	// Epoch The epoch of the sender's last snapshot. Left out, the push is not checked against a restore of the server.
+	Epoch *string  `json:"epoch,omitempty"`
+	Ops   []SyncOp `json:"ops"`
 
 	// Schema The app's version of the synced entities (SYNC_SCHEMA).
 	Schema int `json:"schema"`
@@ -5644,6 +5703,9 @@ type SetSubnotebookRoleJSONRequestBody SetSubnotebookRoleJSONBody
 
 // SetSubnotebookPrivateJSONRequestBody defines body for SetSubnotebookPrivate for application/json ContentType.
 type SetSubnotebookPrivateJSONRequestBody SetSubnotebookPrivateJSONBody
+
+// SyncHeldJSONRequestBody defines body for SyncHeld for application/json ContentType.
+type SyncHeldJSONRequestBody SyncHeldJSONBody
 
 // SyncPushJSONRequestBody defines body for SyncPush for application/json ContentType.
 type SyncPushJSONRequestBody SyncPushJSONBody
@@ -6508,6 +6570,9 @@ type ServerInterface interface {
 
 	// (GET /notebooks/{notebookId}/sync/changes)
 	SyncChanges(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params SyncChangesParams)
+
+	// (POST /notebooks/{notebookId}/sync/held)
+	SyncHeld(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
 
 	// (POST /notebooks/{notebookId}/sync/push)
 	SyncPush(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
@@ -14237,6 +14302,32 @@ func (siw *ServerInterfaceWrapper) SyncChanges(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// SyncHeld operation middleware
+func (siw *ServerInterfaceWrapper) SyncHeld(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SyncHeld(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SyncPush operation middleware
 func (siw *ServerInterfaceWrapper) SyncPush(w http.ResponseWriter, r *http.Request) {
 
@@ -14539,6 +14630,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/invites/{inviteId}", wrapper.RevokeInvite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/sync/bootstrap", wrapper.SyncBootstrap)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/sync/changes", wrapper.SyncChanges)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/sync/held", wrapper.SyncHeld)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/sync/push", wrapper.SyncPush)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/note-moves", wrapper.MoveNotes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/trash", wrapper.ListTrash)
