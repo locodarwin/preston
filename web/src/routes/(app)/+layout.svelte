@@ -23,6 +23,7 @@
 	import NotebookSwitcher from '#lib/components/NotebookSwitcher.svelte';
 	import SubnotebookNav from '#lib/components/SubnotebookNav.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
+	import { carrying } from '#lib/components/notes/carrying.svelte.js';
 	import QuickNote from '#lib/components/notes/QuickNote.svelte';
 	import Splitter from '#lib/components/Splitter.svelte';
 	import { layout, SIDEBAR } from '#lib/layout.svelte.js';
@@ -328,6 +329,7 @@
 							count={item.count}
 							current={page.url.pathname === item.href}
 							{collapsed}
+							{...item.href === resolve('/(app)/unfiled') ? carrying.place(null) : {}}
 						/>
 					</li>
 				{/each}

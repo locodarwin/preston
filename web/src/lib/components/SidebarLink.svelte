@@ -1,10 +1,11 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
+	import type { HTMLAnchorAttributes } from 'svelte/elements';
 
 	// One of the sidebar's links (Unfiled, Archive, Trash): an icon, a
 	// name and how many are in it, which the collapsed sidebar hides (the app layout) and shows as
 	// a tooltip. The theme editor's preview draws it too.
-	interface Props {
+	interface Props extends HTMLAnchorAttributes {
 		href: string;
 		label: string;
 		icon: Component<{ size?: number }>;
@@ -14,11 +15,20 @@
 		collapsed?: boolean;
 	}
 
-	let { href, label, icon: Icon, count = 0, current = false, collapsed = false }: Props = $props();
+	let {
+		href,
+		label,
+		icon: Icon,
+		count = 0,
+		current = false,
+		collapsed = false,
+		...rest
+	}: Props = $props();
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass a resolved path -->
 <a
+	{...rest}
 	class="sidebar-link"
 	{href}
 	title={collapsed ? label : undefined}

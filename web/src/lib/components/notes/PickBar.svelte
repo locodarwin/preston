@@ -16,6 +16,14 @@
 		onkeys: (e: KeyboardEvent) => void;
 	}
 	let { count, every, touch, onmove, ondelete, onall, onclear, onkeys }: Props = $props();
+
+	// Messages show above it. The one about the notes just moved, with its Undo, would
+	// otherwise lie over the buttons for the next ones.
+	let height = $state(0);
+	$effect(() => {
+		document.documentElement.style.setProperty('--under-toasts', `${height}px`);
+		return () => document.documentElement.style.removeProperty('--under-toasts');
+	});
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -25,6 +33,7 @@
 	role="group"
 	aria-label="Selected notes"
 	data-pick-bar
+	bind:offsetHeight={height}
 	onkeydown={onkeys}
 >
 	<div class="line">

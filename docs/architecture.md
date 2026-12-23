@@ -217,6 +217,10 @@ The Quick note's window writes in the note's own live document (`components/note
 
 One that is emptied again is deleted with an op that says `ifBlank`. The server may have had words, a picture or a note under it from elsewhere, so it looks again (`syncer/blank.go`): a note with anything in it is kept and the device is told, and a blank one goes with its history. The trash leaves out notes with nothing in them, now or in their history. If something is written in one after it went, on a device that had not heard, it comes back.
 
+## Moving several notes
+
+What is picked in a list is kept by `components/notes/picking.svelte.ts`, on this device and for this visit only. Moves and deletions all go through `moveNotes` and `deleteNotes` (`sync/notes.ts`), whether they come from the bar, a key, a menu or a drag. They take the outermost of the notes given, with all that is under them, leave out locked ones and say which, and write in one step, so one Undo takes it all back. A drag to the left pane (`carrying.svelte.ts`) only chooses the place.
+
 ## Live documents
 
 Each note is its own Yjs document. The server merges updates in Go and writes the result as Markdown beside them. A document's rows are read in the order of their IDs or of when they came, which need not be the order they were written in. `shared/row-vectors.json` holds the app and the server to the same text whatever the order. The server merges a document's rows into one only if that one says all that they do.

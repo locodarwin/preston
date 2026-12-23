@@ -75,6 +75,8 @@ export const INTERNAL: ReadonlySet<string> = new Set([
 	// The room under the notebook switcher, which its list grows into
 	// (NotebookSwitcher.svelte).
 	'room',
+	// What messages stay above: the bar about the notes selected (PickBar.svelte).
+	'under-toasts',
 	// How tall a quick note's text may grow before it scrolls, over a phone's
 	// keyboard (QuickNote.svelte).
 	'text-room',

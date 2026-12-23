@@ -93,7 +93,7 @@
 <style>
 	.toaster {
 		position: fixed;
-		bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+		bottom: calc(var(--space-5) + var(--under-toasts, 0px) + env(safe-area-inset-bottom));
 		/* From edge to edge, as far as a long message goes on a phone. */
 		left: var(--space-4);
 		right: var(--space-4);
@@ -114,7 +114,10 @@
 	}
 	@media (max-width: 720px) {
 		.toaster {
-			bottom: calc(var(--tabbar-height) + var(--space-4) + env(safe-area-inset-bottom));
+			bottom: calc(
+				var(--tabbar-height) + var(--space-4) + var(--under-toasts, 0px) +
+					env(safe-area-inset-bottom)
+			);
 		}
 	}
 </style>

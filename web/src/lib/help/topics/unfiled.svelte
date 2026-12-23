@@ -33,7 +33,8 @@
 	message that follows has Undo.
 </p>
 <p>
-	To file several, tick their boxes and choose Move to in the bar under the list. See
+	You can also drag a note onto a subnotebook in the left pane. To file several, tick their boxes,
+	then drag one of them or choose Move to in the bar under the list. See
 	<HelpLink topic="notes" section="several">Several notes at once</HelpLink>.
 </p>
 

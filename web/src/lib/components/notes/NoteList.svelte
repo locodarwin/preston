@@ -10,6 +10,7 @@
 	import { keymap } from '../../keys/keymap.svelte';
 	import { noteTitle, placeHref } from '../../notes';
 	import type { Note } from '../../sync/entities';
+	import { carrying, type Load } from './carrying.svelte';
 	import type { Pick } from './picking.svelte';
 
 	interface Props {
@@ -27,6 +28,8 @@
 		touch?: boolean;
 		/** Picking several of them. */
 		pick?: Pick | null;
+		/** What dragging a note takes to a place in the left pane. */
+		carry?: (noteId: string) => Load | null;
 	}
 	let {
 		notes,
@@ -37,7 +40,8 @@
 		onopen,
 		oncommand,
 		touch = false,
-		pick = null
+		pick = null,
+		carry
 	}: Props = $props();
 
 	let root = $state<HTMLElement>();
@@ -90,7 +94,39 @@
 		pick?.set(id, on, rows(), range);
 		focusRow(notes.findIndex((p) => p.id === id));
 	}
+
+	// Dragging a note to a place in the left pane, with a mouse or a pen: a finger scrolls.
+	let drag = $state.raw<{ id: string; x: number; y: number; moved: boolean } | null>(null);
+	// A drag that ends over a note does not also open it.
+	let dragged = false;
+	function down(e: PointerEvent, id: string) {
+		dragged = false;
+		if (!carry || touch || e.button !== 0 || e.pointerType === 'touch') return;
+		drag = { id, x: e.clientX, y: e.clientY, moved: false };
+		// From the start: a quick move is out of the list by the time it is first heard.
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+	}
+	function moveDrag(e: PointerEvent) {
+		if (!drag) return;
+		if (!drag.moved) {
+			if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+			const load = carry?.(drag.id);
+			if (!load) return void (drag = null);
+			drag = { ...drag, moved: true };
+			dragged = true;
+			carrying.lift(load);
+		}
+		carrying.moved(e.clientX, e.clientY);
+	}
+	function up() {
+		if (drag?.moved) carrying.drop();
+		drag = null;
+	}
 	function click(e: MouseEvent, id: string) {
+		if (dragged) {
+			dragged = false;
+			return e.preventDefault();
+		}
 		if (e.ctrlKey || e.metaKey || e.button !== 0) return;
 		if (e.shiftKey && !pick) return;
 		e.preventDefault();
@@ -103,7 +139,11 @@
 <ul class="list" class:touch aria-label={label} bind:this={root} {onkeydown}>
 	{#each notes as note (note.id)}
 		{@const title = noteTitle(note)}
-		<li class:on={note.id === current} class:picked={pick?.has(note.id)}>
+		<li
+			class:on={note.id === current}
+			class:picked={pick?.has(note.id)}
+			class:lifted={carrying.holds(note.id)}
+		>
 			{#if pick}
 				<label class="box"
 					><input
@@ -118,12 +158,17 @@
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- placeHref resolves it -->
 			<a
 				href={placeHref(null, note.id)}
+				draggable="false"
 				data-note-row={note.id}
 				aria-current={note.id === current ? 'page' : undefined}
 				tabindex={note.id === active ? 0 : -1}
 				use:menu={menuOf?.(note.id) ?? (() => null)}
 				onfocus={() => (focused = note.id)}
 				onclick={(e) => click(e, note.id)}
+				onpointerdown={(e) => down(e, note.id)}
+				onpointermove={moveDrag}
+				onpointerup={up}
+				onpointercancel={() => (drag = null)}
 			>
 				<span
 					class="icon kind"
@@ -158,6 +203,9 @@
 	/* Shift and a click picks notes, not words. */
 	li {
 		user-select: none;
+	}
+	.lifted {
+		opacity: 0.45;
 	}
 	.box {
 		display: grid;

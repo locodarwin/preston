@@ -11,6 +11,7 @@
 	import { engine } from '../sync/engine.svelte';
 	import { ui } from '../ui.svelte';
 	import NavSection from './NavSection.svelte';
+	import { carrying } from './notes/carrying.svelte';
 
 	const ws = $derived(session.notebook?.id ?? '');
 	const subnotebooks = $derived(engine.replica(ws)?.subnotebooks() ?? []);
@@ -31,6 +32,7 @@
 		<a
 			{href}
 			{...keys}
+			{...carrying.place(p.id)}
 			use:menu={subnotebookActions(ws, p.id)}
 			aria-current={page.url.pathname === href ? 'page' : undefined}
 			><Notebook size={16} color={`var(--palette-${subnotebookColor(p.color)})`} /><span

@@ -47,6 +47,8 @@
 	// until they had the keyboard it would be keys pressed on the list.
 	import MoveTo from './MoveTo.svelte';
 	import NotePicker from './NotePicker.svelte';
+	import CarriedNotes from './CarriedNotes.svelte';
+	import { carrying, type Load } from './carrying.svelte';
 	import NoteView from './NoteView.svelte';
 	import PickBar from './PickBar.svelte';
 	import { Picking, treeOrder } from './picking.svelte';
@@ -331,6 +333,28 @@
 		else askThenMove(picking.picked, { note: null, ...to });
 	}
 
+	/** What a note dragged from the list takes along to a place in the left pane. */
+	function carry(id: string): Load | null {
+		const one = notes.find((p) => p.id === id);
+		const r = replica;
+		if (!one || !r || !editable) return null;
+		const what = picking.has(id) ? picking.picked : [one];
+		const name = (place: string | null) => placeName(r, place);
+		return {
+			one,
+			notes: what,
+			name,
+			why: (place) =>
+				place === subnotebookId
+					? `Already in ${name(place)}`
+					: mayEdit(ws, place)
+						? null
+						: `You can't add notes to ${name(place)}`,
+			drop: (place) => askThenMove(what, { note: null, subnotebookId: place })
+		};
+	}
+	$effect(() => () => carrying.cancel());
+
 	async function remove(what: Note[]) {
 		const { moved, stayed, ids, along, leaves } = going(what);
 		if (!moved.length) return refused(what, stayed, 'delete');
@@ -502,6 +526,7 @@
 			{pick}
 			onopen={(id) => void open(id)}
 			oncommand={command}
+			{carry}
 			touch={phone}
 		/>
 	{:else if notes.length}
@@ -516,6 +541,7 @@
 			{pick}
 			onopen={(id) => void open(id)}
 			oncommand={command}
+			{carry}
 			touch={phone}
 		/>
 	{/if}
@@ -739,6 +765,8 @@
 		</div>
 	{/if}
 </div>
+
+<CarriedNotes />
 
 {#if making && subnotebookId !== null}
 	{@const m = making}

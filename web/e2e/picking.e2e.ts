@@ -276,6 +276,9 @@ test('locked notes stay, and it says which', async ({ browser }) => {
 	expect(await at(page, ws, id)).toEqual(['Beds', 'North', 'Plants', 'South']);
 	// It is still picked, to be seen.
 	await expect(bar(page)).toContainText('1 selected');
+	// The message is clear of the bar, which can be used at once.
+	const message = (await toast(page, 'Moved "Seeds"').boundingBox())!;
+	expect(message.y + message.height).toBeLessThanOrEqual((await bar(page).boundingBox())!.y);
 	await bar(page).getByRole('button', { name: 'Move to the trash' }).click();
 	await expect(toast(page, 'The note "South" under this one is locked')).toBeVisible();
 	expect(await at(page, ws, id)).toHaveLength(4);
@@ -465,4 +468,203 @@ test('a note picked in one tab and gone in another is picked no more', async ({ 
 	await expect(toast(page, 'Moved "Gutter" to the trash')).toBeVisible();
 	await expect.poll(() => at(page, ws, place)).toEqual(['Keys']);
 	await expect.poll(() => at(page, ws, null)).toEqual(['Paint', 'Wifi']);
+});
+
+// Dragging to the left pane, which a phone does not have.
+test.describe('dragged to the left pane', () => {
+	test.skip(({ isMobile }) => isMobile, 'a phone has no left pane; the bar moves notes there');
+
+	const place = (page: Page, name: string) =>
+		page.locator('[data-note-place]').filter({ hasText: name });
+	const carried = (page: Page) => page.locator('.carried');
+	/** Takes a row and holds it over something, without letting go. */
+	async function drag(page: Page, title: string, to: ReturnType<typeof place>) {
+		const a = (await row(page, title).boundingBox())!;
+		const b = (await to.boundingBox())!;
+		await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(a.x + a.width / 2 - 20, a.y + a.height / 2, { steps: 3 });
+		await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
+	}
+
+	test('one note goes where it is let go, and the place is marked before', async ({ browser }) => {
+		const { page, ws, id, house } = await garden(browser);
+		await drag(page, 'Plants', place(page, 'House'));
+		await expect(carried(page)).toHaveText('Move "Plants" to House');
+		await expect(place(page, 'House')).toHaveAttribute('data-landing', 'here');
+		// Where it is already is no place to go.
+		await expect(place(page, 'Garden')).toHaveAttribute('data-landing', 'no');
+		await page.mouse.up();
+		await expect(carried(page)).toHaveCount(0);
+		await expect(toast(page, 'Moved "Plants" to House')).toBeVisible();
+		await expect.poll(() => at(page, ws, house)).toEqual(['Plants']);
+		// It was not opened, nor was the subnotebook.
+		await expect(page).toHaveURL(new RegExp(`/subnotebooks/${id}`));
+		await expect(page).not.toHaveURL(/note=/);
+		await toast(page, 'Moved "Plants"').getByRole('button', { name: 'Undo' }).click();
+		await expect.poll(() => at(page, ws, id)).toHaveLength(5);
+
+		// Let go on its own place, or by Escape, it stays.
+		await drag(page, 'Plants', place(page, 'Garden'));
+		await expect(carried(page)).toHaveText('Already in Garden');
+		await page.mouse.up();
+		await drag(page, 'Plants', place(page, 'House'));
+		await page.keyboard.press('Escape');
+		await expect(carried(page)).toHaveCount(0);
+		await page.mouse.up();
+		await synced(page);
+		expect(await at(page, ws, id)).toHaveLength(5);
+		await expect(page).not.toHaveURL(/note=/);
+	});
+
+	test('all those picked go together, with one question and one Undo', async ({ browser }) => {
+		const { page, ws, id, ids } = await garden(browser);
+		await row(page, 'Beds').hover();
+		await box(page, 'Beds').click();
+		await box(page, 'North').click();
+		await box(page, 'Seeds').click();
+		await drag(page, 'Seeds', place(page, 'Unfiled'));
+		await expect(carried(page)).toHaveText('Move 3 notes to Unfiled');
+		// Escape lets go of them and leaves them picked.
+		await page.keyboard.press('Escape');
+		await page.mouse.up();
+		await expect(bar(page)).toContainText('3 selected');
+		await drag(page, 'Seeds', place(page, 'Unfiled'));
+		await page.mouse.up();
+		await page
+			.getByRole('dialog', { name: 'Move 2 notes to your Unfiled?' })
+			.getByRole('button', { name: 'Move them' })
+			.click();
+		await expect.poll(() => at(page, ws, null)).toEqual(['Beds', 'North', 'Seeds', 'South']);
+		expect((await notes(page, ws)).find((n) => n.id === ids.North)?.parent_id).toBe(ids.Beds);
+		await expect(bar(page)).toHaveCount(0);
+		await toast(page, 'Moved 2 notes to Unfiled').getByRole('button', { name: 'Undo' }).click();
+		await expect.poll(() => at(page, ws, id)).toHaveLength(5);
+	});
+
+	test('from Unfiled, offline, and one not picked goes alone', async ({ browser }) => {
+		const { page, context, ws, garden: to } = await unfiled(browser);
+		await controlled(page);
+		await context.setOffline(true);
+		await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+		await box(page, 'Gutter').click();
+		await box(page, 'Keys').click();
+		await drag(page, 'Wifi', place(page, 'Garden'));
+		await expect(carried(page)).toHaveText('Move "Wifi" to Garden');
+		await page.mouse.up();
+		await expect(pane(page).locator('[data-note-row]')).toHaveCount(3);
+		// The ones picked still are.
+		await expect(bar(page)).toContainText('2 selected');
+		await drag(page, 'Gutter', place(page, 'Garden'));
+		await expect(carried(page)).toHaveText('Move 2 notes to Garden');
+		await page.mouse.up();
+		await expect(pane(page).locator('[data-note-row]')).toHaveCount(1);
+		await context.setOffline(false);
+		await page.evaluate(() => window.dispatchEvent(new Event('online')));
+		await expect.poll(() => at(page, ws, to)).toEqual(['Gutter', 'Keys', 'Wifi']);
+	});
+
+	test('a quick flick is a drag of the row it began on, in the tree and in Unfiled', async ({
+		browser
+	}) => {
+		const { page, ws, id, house } = await garden(browser);
+		const flick = async (title: string, to: string) => {
+			const a = (await row(page, title).boundingBox())!;
+			const b = (await place(page, to).boundingBox())!;
+			await page.mouse.move(a.x + 40, a.y + a.height / 2);
+			await page.mouse.down();
+			// Heard for the first time over the place itself.
+			await page.mouse.move(b.x + 60, b.y + b.height / 2);
+			await expect(carried(page)).toHaveText(`Move "${title}" to ${to}`);
+			await page.mouse.up();
+		};
+		await flick('Plants', 'House');
+		await expect.poll(() => at(page, ws, house)).toEqual(['Plants']);
+		const me = (await apiCall(page, 'GET', '/me')).body.id as string;
+		await make(page, ws, 'notes', { unfiled_by: me, title: 'Gutter', sort_key: sortKey(1) });
+		await page.goto(`/unfiled?ws=${ws}`);
+		await flick('Gutter', 'House');
+		await expect.poll(() => at(page, ws, house)).toEqual(['Gutter', 'Plants']);
+		expect(await at(page, ws, id)).toHaveLength(4);
+	});
+
+	test('a subnotebook they only read takes nothing', async ({ browser }) => {
+		const owner = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
+		const guest = await newMember(
+			owner.page,
+			() => browser.newContext(SIGNED_OUT),
+			'Gwen',
+			'guest'
+		);
+		const ws = guest.notebook.id;
+		const { page } = guest;
+		const me = (await apiCall(page, 'GET', '/me')).body.id as string;
+		for (const [name, role] of [
+			['Garden', 'reader'],
+			['House', 'editor']
+		]) {
+			const { id } = await makeSubnotebook(owner.page, ws, { name });
+			const res = await apiCall(
+				owner.page,
+				'PUT',
+				`/notebooks/${ws}/subnotebooks/${id}/people/${me}`,
+				{
+					role
+				}
+			);
+			expect(res.status).toBeLessThan(300);
+		}
+		await fill(page, ws, null, ['Gutter']);
+		await page.goto(`/unfiled?ws=${ws}`);
+		await drag(page, 'Gutter', place(page, 'Garden'));
+		await expect(carried(page)).toHaveText("You can't add notes to Garden");
+		await expect(place(page, 'Garden')).toHaveAttribute('data-landing', 'no');
+		await page.mouse.up();
+		await synced(page);
+		expect(await at(page, ws, null)).toEqual(['Gutter']);
+		await drag(page, 'Gutter', place(page, 'House'));
+		await page.mouse.up();
+		await expect.poll(() => at(page, ws, null)).toEqual([]);
+	});
+
+	test('within the tree a note still goes before, after or into another', async ({ browser }) => {
+		const { page, ws, ids } = await garden(browser);
+		const parent = async (title: string) =>
+			(await notes(page, ws)).find((n) => n.title === title)?.parent_id;
+		await drag(page, 'Seeds', row(page, 'Plants'));
+		await expect(carried(page)).toHaveText('"Seeds"');
+		await page.mouse.up();
+		await expect.poll(() => parent('Seeds')).toBe(ids.Plants);
+		const top = (await row(page, 'Beds').boundingBox())!;
+		const from = (await row(page, 'Plants').boundingBox())!;
+		await page.mouse.move(from.x + 90, from.y + from.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(top.x + 90, top.y + 3, { steps: 6 });
+		await page.mouse.up();
+		await expect(pane(page).getByRole('treeitem').first()).toHaveAccessibleName('Plants');
+	});
+
+	test('the words someone else is writing in it go along', async ({ browser }) => {
+		const owner = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
+		const mate = await newMember(owner.page, () => browser.newContext(SIGNED_OUT), 'Bo');
+		const ws = mate.notebook.id;
+		const { page } = owner;
+		const from = (await makeSubnotebook(page, ws, { name: 'Garden' })).id;
+		const house = (await makeSubnotebook(page, ws, { name: 'House', sort_key: 'a1' })).id;
+		const ids = await fill(page, ws, from, ['Beds', 'Plants']);
+		await page.goto(`/subnotebooks/${from}?ws=${ws}`);
+		await expect(row(page, 'Plants')).toBeVisible();
+		await mate.page.goto(noteAt(ws, ids.Plants!));
+		await noteText(mate.page).click();
+		const words = 'Leeks by the wall, and peas where the leeks were last year.';
+		const typing = mate.page.keyboard.type(words, { delay: 25 });
+		await drag(page, 'Plants', place(page, 'House'));
+		await page.mouse.up();
+		await typing;
+		await expect(noteText(mate.page)).toBeFocused();
+		await expect.poll(() => at(page, ws, house)).toEqual(['Plants']);
+		await expect
+			.poll(async () => (await notes(page, ws)).find((n) => n.id === ids.Plants)?.body)
+			.toBe(words);
+	});
 });

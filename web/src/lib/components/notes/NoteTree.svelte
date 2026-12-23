@@ -31,7 +31,7 @@
 <script lang="ts">
 	// A subnotebook's notes as a tree. One Tab stop; the arrows walk it and fold and
 	// unfold notes; Alt and the arrows move a note; a note drags before, after
-	// or into another. A locked note, or one with a locked note under it, stays
+	// or into another, or to a place in the left pane. A locked note, or one with a locked note under it, stays
 	// where it is. Only the rows in view are drawn, so two
 	// thousand notes open as quickly as twenty.
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -47,6 +47,7 @@
 	import type { Note } from '../../sync/entities';
 	import { moveNote } from '../../sync/notes';
 	import { toasts } from '../../toasts.svelte';
+	import { carrying, type Load } from './carrying.svelte';
 	import { childrenOf, treeItems } from './noteList';
 	import type { Pick } from './picking.svelte';
 
@@ -71,6 +72,8 @@
 		touch?: boolean;
 		/** Picking several of them. */
 		pick?: Pick | null;
+		/** What dragging a note takes to a place in the left pane. */
+		carry?: (noteId: string) => Load | null;
 	}
 
 	let {
@@ -84,7 +87,8 @@
 		oncommand,
 		fixed = false,
 		touch = false,
-		pick = null
+		pick = null,
+		carry
 	}: Props = $props();
 
 	const byId = $derived(new Map(notes.map((p) => [p.id, p])));
@@ -334,15 +338,28 @@
 		if (fixed || e.button !== 0 || (touch && e.pointerType !== 'mouse')) return;
 		dragged = false;
 		drag = { id, x: e.clientX, y: e.clientY, moved: false };
+		// From the start: a quick move is on another row, or out of the list, by the time it
+		// is first heard.
+		(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
 	}
 	function moveDrag(e: PointerEvent) {
 		if (!drag) return;
 		if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
 		if (!drag.moved) {
 			drag.moved = true;
+			const load = carry?.(drag.id);
+			if (load) carrying.lift(load);
 			// What is dragged stays drawn, however far the list scrolls.
 			focused = drag.id;
-			(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+		}
+		// Escape let go of it.
+		if (carry && !carrying.load) {
+			drop = null;
+			return;
+		}
+		if (carrying.moved(e.clientX, e.clientY)) {
+			drop = null;
+			return;
 		}
 		const target = document
 			.elementsFromPoint(e.clientX, e.clientY)
@@ -359,7 +376,8 @@
 	}
 	async function up() {
 		const d = drag;
-		const target = drop;
+		const letGo = !!d?.moved && !!carry && !carrying.load;
+		const target = letGo || (d?.moved && carrying.drop()) ? null : drop;
 		drag = null;
 		drop = null;
 		if (d?.moved) dragged = true;
@@ -389,7 +407,6 @@
 	aria-label={label}
 	bind:this={root}
 	{onkeydown}
-	class:dragging={drag?.moved}
 	class:touch
 	class:picking={pick?.on}
 	style:height={`${items.length * row}px`}
@@ -414,7 +431,7 @@
 			class="item"
 			class:on={note.id === current}
 			class:picked={pick?.has(note.id)}
-			class:lifted={drag?.moved && drag.id === note.id}
+			class:lifted={carry ? carrying.holds(note.id) : drag?.moved && drag.id === note.id}
 			class:into={drop?.id === note.id && drop.where === 'into'}
 			class:before={drop?.id === note.id && drop.where === 'before'}
 			class:after={drop?.id === note.id && drop.where === 'after'}

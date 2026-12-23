@@ -37,6 +37,11 @@
 	see the note, and what it said before in its history.
 </p>
 <p>
+	With a mouse you can also drag a note from the list onto a subnotebook, or onto Unfiled, in the
+	left pane. The place it will land is outlined, and places that don't take it are dimmed. Escape
+	lets go of it.
+</p>
+<p>
 	Right-click a note in the list for its menu: open it, add a note under it, rename it, copy a link
 	to it, see its history, select it, move it, lock it or delete it.
 </p>
@@ -60,7 +65,8 @@
 	The bar under the list says how many are selected. Move to lists the subnotebooks you can write
 	in, and Unfiled: type to find one, or make a new one for them. Select all takes every note in the
 	list, those folded away too, and Clear or Escape lets go of them. One Undo brings back all that
-	went.
+	went. Dragging one of them to the left pane takes them all; dropped inside the list, only the one
+	you drag moves.
 </p>
 <p>
 	What is under a note goes with it, selected or not. Locked notes stay where they are, still
