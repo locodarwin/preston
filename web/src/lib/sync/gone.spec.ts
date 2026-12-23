@@ -79,7 +79,7 @@ vi.mock('../api/client', async (actual) => {
 });
 
 const { engine } = await import('./engine.svelte');
-const { local, wipeLocal } = await import('./db');
+const { leftUnsent, local, wipeLocal } = await import('./db');
 const { fromBase64, LiveDoc, toBase64 } = await import('./docs');
 const { openText } = await import('./openTexts');
 const { createSubnotebook } = await import('./data');
@@ -802,7 +802,8 @@ describe('a device that could not write for a moment', () => {
 			await setNoteTitle(ws, 'hose', 'Green hose');
 			await vi.waitFor(() => expect(lib().note('hose')?.title).toBe('Hose'), 3000);
 			vi.mocked(local.transaction).mockRestore();
-			await vi.waitFor(() => expect(localStorage.getItem('preston.journal')).toBeNull(), 3000);
+			await engine.flush();
+			expect(localStorage.getItem('preston.journal')).toBeNull();
 			expect((await kept()).map(textOf)).toEqual(['Green hose']);
 			expect(await local.outbox.count()).toBe(0);
 			expect((await reopened()).note('hose')?.title).toBe('Hose');
@@ -818,10 +819,96 @@ describe('a device that could not write for a moment', () => {
 			await engine.pull(ws);
 			expect((await kept()).map(textOf)).toEqual(['Green hose']);
 			vi.mocked(local.transaction).mockRestore();
-			await vi.waitFor(() => expect(localStorage.getItem('preston.journal')).toBeNull(), 3000);
+			await vi.waitFor(async () => expect(await heldOf('hose')).toEqual([[], []]), 3000);
+			expect(localStorage.getItem('preston.journal')).toBeNull();
 			expect(pushed).toEqual([]);
-			expect(await heldOf('hose')).toEqual([[], []]);
 			expect(await local.outbox.count()).toBe(0);
+		});
+
+		describe('with no room in localStorage either', () => {
+			let isFull = true;
+			let asks: ((e: Event) => void) | undefined;
+			const said = () => toasts.items.map((t) => t.message);
+			beforeEach(() => {
+				isFull = true;
+				asks = undefined;
+				const real = localStorage.setItem;
+				localStorage.setItem = (k, v) => {
+					if (isFull) throw new DOMException('No room.', 'QuotaExceededError');
+					real(k, v);
+				};
+				vi.stubGlobal('window', {
+					addEventListener: (name: string, ask: typeof asks) => {
+						if (name === 'beforeunload') asks = ask;
+					},
+					removeEventListener: (name: string) => {
+						if (name === 'beforeunload') asks = undefined;
+					}
+				});
+			});
+
+			it('stays in the page, which says that it is not saved, until there is room', async () => {
+				fail(Infinity);
+				offline = true;
+				await setNoteTitle(ws, 'hose', 'Green hose');
+				await setFieldValue(ws, 'hose-field', 'Twenty feet');
+				await vi.waitFor(() =>
+					expect(said()).toEqual([expect.stringContaining('is not being saved')])
+				);
+				expect(engine.state).toBe('unsaved');
+				expect(engine.pending).toBe(2);
+				const leaving = { preventDefault: vi.fn() };
+				asks!(leaving as never);
+				expect(leaving.preventDefault).toHaveBeenCalled();
+				// Signing out counts them.
+				expect((await leftUnsent()).map((p) => p.op.fields)).toEqual([
+					{ title: 'Green hose' },
+					{ value: 'Twenty feet' }
+				]);
+				vi.mocked(local.transaction).mockRestore();
+				await vi.waitFor(async () => expect(await local.outbox.count()).toBe(2), 5000);
+				expect(engine.state).toBe('offline');
+				expect(said()).toEqual([]);
+				expect(asks).toBeUndefined();
+				expect((await reopened()).note('hose')?.title).toBe('Green hose');
+				offline = false;
+				await engine.flush();
+				expect(pushed.map((o) => o.fields)).toEqual([
+					{ title: 'Green hose' },
+					{ value: 'Twenty feet' }
+				]);
+			});
+
+			it('is kept in localStorage as soon as there is room in that', async () => {
+				fail(Infinity);
+				offline = true;
+				await setNoteTitle(ws, 'hose', 'Green hose');
+				await vi.waitFor(() => expect(engine.state).toBe('unsaved'));
+				isFull = false;
+				await vi.waitFor(() => expect(engine.state).toBe('offline'), 3000);
+				expect(localStorage.getItem('preston.journal')).toContain('Green hose');
+				expect(said()).toEqual([]);
+				expect(asks).toBeUndefined();
+			});
+
+			it('goes to the server, and the person knows that it is only there', async () => {
+				fail(Infinity);
+				await setNoteTitle(ws, 'hose', 'Green hose');
+				await vi.waitFor(() => expect(pushed.map((o) => o.fields.title)).toEqual(['Green hose']));
+				await vi.waitFor(() => expect(engine.state).toBe('synced'));
+				expect(said()).toEqual([expect.stringContaining('straight to the server')]);
+				expect(asks).toBeUndefined();
+				offline = true;
+				await setNoteTitle(ws, 'hose', 'Blue hose');
+				await vi.waitFor(() =>
+					expect(said()).toEqual([expect.stringContaining('is not being saved')])
+				);
+				offline = false;
+				await vi.waitFor(() => expect(pushed).toHaveLength(2), 5000);
+				await vi.waitFor(() =>
+					expect(said()).toEqual([expect.stringContaining('straight to the server')])
+				);
+			});
 		});
 	});
 });

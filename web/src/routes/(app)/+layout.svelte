@@ -125,8 +125,8 @@
 		untrack(() => {
 			if (now === 'offline' && lastState !== 'offline')
 				announce('Offline. Changes are kept here and sync when the connection is back.');
-			// Paused is said by the update toast, which stays on screen.
-			else if (now !== 'offline' && now !== 'paused' && lastState === 'offline')
+			// Paused and unsaved are said by toasts, which stay on screen.
+			else if (!['offline', 'paused', 'unsaved'].includes(now) && lastState === 'offline')
 				announce(
 					engine.pending || waiting.count
 						? 'Back online. Syncing your changes.'

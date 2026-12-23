@@ -38,6 +38,11 @@
 	If a message says your changes are waiting, the server is busy or low on disk space. The changes
 	are kept on the device and sent a few minutes later.
 </p>
+<p>
+	If a message says that what you write is not being saved, this device has no room for it and the
+	server can't take it either. Keep the page open and copy your last words to somewhere safe. Then
+	free up some space on the device. Preston saves them as soon as it can.
+</p>
 
 <h2 id="notebooks" tabindex="-1">Switching notebooks</h2>
 <p>

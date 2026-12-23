@@ -5,6 +5,7 @@ import { noteName } from '../noteName';
 import type { Entity, Values } from '../sync/entities';
 import type { Picture } from '../sync/db';
 import { docKey } from '../sync/liveBody';
+import { sayNoRoom } from '../sync/noRoom';
 import type { Edit, Op, Replica } from '../sync/replica.svelte';
 import { madeAt } from '../uuid';
 import {
@@ -288,10 +289,19 @@ export async function keepTyping(
 	data: string,
 	replica?: Names
 ): Promise<void> {
-	const shelf = await Shelf.of(user);
 	const at = new Date().toISOString();
 	const typing = { at, typed: data, rows: rowsOf(note, replica), why: '' };
-	await shelf.add([typingOf(shelf, ws, note, typing, replica)]);
+	for (let wait = 1000; ; wait = Math.min(30_000, wait * 2))
+		try {
+			const shelf = await Shelf.of(user);
+			await shelf.add([typingOf(shelf, ws, note, typing, replica)]);
+			return sayNoRoom('typing', null);
+		} catch (err) {
+			// Nothing else has it, so it is tried until there is room.
+			console.warn('Preston: typing not in Recovered text yet:', err);
+			sayNoRoom('typing', 'typed');
+			await new Promise((done) => setTimeout(done, wait));
+		}
 }
 
 /** What was typed in a document, and what is known of it. */

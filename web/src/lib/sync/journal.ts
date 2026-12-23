@@ -45,21 +45,37 @@ function write(list: Entry[]) {
 	else localStorage.removeItem(KEY);
 }
 
+/** Those there was no room for: they are in this page, and nowhere else. */
+let page: Entry[] = [];
+
 /**
  * Keeps an edit until IndexedDB has it. False when it could not be kept
- * (storage full or blocked): the edit then goes on as it always did.
+ * (storage full or blocked): it is then only in this page, until there is room (again).
  */
 export function keep(entry: Entry): boolean {
+	page.push(entry);
+	return again();
+}
+
+/** Tries to keep what there was no room for. True once all of it is. */
+export function again(): boolean {
 	try {
-		write([...read(), entry]);
+		while (page.length) {
+			write([...read(), page[0]]);
+			page = page.slice(1);
+		}
 		return true;
 	} catch {
 		return false;
 	}
 }
 
+/** What only this page has. */
+export const onPage = (): readonly Entry[] => page;
+
 /** IndexedDB has the edit. */
 export function done(key: string) {
+	page = page.filter((e) => e.key !== key);
 	try {
 		const list = read();
 		const rest = list.filter((e) => e.key !== key);
@@ -76,13 +92,17 @@ export function unfinished(): Entry[] {
 
 /** The same, edit by edit, as the outbox has them. */
 export function edits(): { ws: string; op: Op; schema: number; user?: string }[] {
-	return read().flatMap(({ ws, ops, schema, user }) => ops.map((op) => ({ ws, op, schema, user })));
+	return [...read(), ...page].flatMap(({ ws, ops, schema, user }) =>
+		ops.map((op) => ({ ws, op, schema, user }))
+	);
 }
 
 /** Forgets what was kept of these edits. */
 export function dropEdits(ids: ReadonlySet<string>) {
+	const stays = (e: Entry) => !e.ops.every((op) => ids.has(op.opId));
+	page = page.filter(stays);
 	try {
-		write(read().filter((e) => !e.ops.every((op) => ids.has(op.opId))));
+		write(read().filter(stays));
 	} catch {
 		// storage blocked
 	}
@@ -90,6 +110,7 @@ export function dropEdits(ids: ReadonlySet<string>) {
 
 /** Forgets every edit kept: signing out, or once they are in IndexedDB. */
 export function clear(keys?: string[]) {
+	page = keys ? page.filter((e) => !keys.includes(e.key)) : [];
 	try {
 		if (!keys) localStorage.removeItem(KEY);
 		else write(read().filter((e) => !keys.includes(e.key)));

@@ -195,6 +195,8 @@
 			<SyncDot state="paused" pending={3} compact />
 			<SyncDot state="waiting" pending={2} />
 			<SyncDot state="waiting" pending={2} compact />
+			<SyncDot state="unsaved" />
+			<SyncDot state="unsaved" compact />
 		</div>
 		<div class="wrap"><Toast message="Moved Frost dates to the trash" onundo={() => {}} /></div>
 		<div class="wrap"><Toast message="Could not reach the server." tone="error" /></div>

@@ -10,6 +10,7 @@ import * as journal from './journal';
 import { saveTyping } from './openTexts';
 import { SYNC_SCHEMA, type Entity, type Values } from './entities';
 import { Clock } from './hlc';
+import { sayNoRoom } from './noRoom';
 import { onePush, PUSH_BATCH, upgrade } from './outbox';
 import { follow } from './follow';
 import { forgetFiles, forgetNoteFiles } from '../fileCache';
@@ -52,7 +53,8 @@ function deviceId(): string {
 // paused: the server wants a newer app, and nothing is sent until a reload.
 // waiting: the server answers but has not taken the last edits, and they are
 // sent again in a while.
-export type SyncState = 'synced' | 'syncing' | 'offline' | 'paused' | 'waiting';
+// unsaved: the last edits are in this page and nowhere else.
+export type SyncState = 'synced' | 'syncing' | 'offline' | 'paused' | 'waiting' | 'unsaved';
 
 /** The server read the edits and will not take them, whatever is sent with them. */
 const unreadable = (err: unknown) =>
@@ -92,6 +94,9 @@ interface Writing {
 const WRITE_AGAIN = 500;
 const WRITE_LATEST = 30_000;
 
+/** How long an edit that is only in the page may take to reach the server before that is said, in milliseconds. */
+const SENT_WITHIN = 2000;
+
 /** What this page has taken in and IndexedDB has not. */
 interface Owed {
 	/** Rows to be written as the replica has them by then, or taken out if it has them no more. */
@@ -123,20 +128,24 @@ class SyncEngine {
 	#full = $state(false);
 	/** How many edits that can't be written to IndexedDB now wait to be sent (#queue). */
 	#unwritten = $state(0);
+	/** How many of those the journal has no room for either. */
+	#unsaved = $state(0);
 	/** Whether signing out here would lose that. */
 	get notKept() {
 		return this.#full;
 	}
 	state: SyncState = $derived(
-		this.updateRequired
-			? 'paused'
-			: !this.#online
-				? 'offline'
-				: this.#waiting || this.#full || this.#unwritten > 0
-					? 'waiting'
-					: this.#busy > 0
-						? 'syncing'
-						: 'synced'
+		this.#unsaved > 0
+			? 'unsaved'
+			: this.updateRequired
+				? 'paused'
+				: !this.#online
+					? 'offline'
+					: this.#waiting || this.#full || this.#unwritten > 0
+						? 'waiting'
+						: this.#busy > 0
+							? 'syncing'
+							: 'synced'
 	);
 
 	/**
@@ -236,8 +245,9 @@ class SyncEngine {
 		this.#saidNoRoom = false;
 		// The journal has them still, for the next start.
 		this.#queue = [];
-		this.#unwritten = 0;
+		this.#isRoomless = false;
 		this.#written();
+		this.#tally();
 		this.#forgetSteps(() => true);
 		this.pending = 0;
 	}
@@ -995,10 +1005,33 @@ class SyncEngine {
 	}
 	/** Takes edits out of what is to be sent. The rows they are in are still to be written. */
 	#unqueue(ws: string, ops: string[]) {
-		if (!this.#queue.length) return;
 		const done = new Set(ops);
-		for (const w of this.#queue) if (w.ws === ws) w.ops = w.ops.filter((op) => !done.has(op.opId));
-		if (this.#unwritten) this.#unwritten = this.#queued().length;
+		for (const w of this.#queue) {
+			if (w.ws !== ws || !w.ops.some((op) => done.has(op.opId))) continue;
+			w.ops = w.ops.filter((op) => !done.has(op.opId));
+			// The next start need not send it. The rows come with a pull if they are not written by then.
+			if (!w.ops.length) journal.done(w.key);
+		}
+		if (this.#unwritten) this.#tally();
+	}
+
+	/** Neither IndexedDB nor the journal had room for the last edit. */
+	#isRoomless = false;
+	/** Since when an edit has been in this page only. */
+	#unsavedSince = 0;
+	/** Counts what is not written, and says so if what someone writes is kept nowhere on this device. */
+	#tally() {
+		this.#unwritten = this.#writes || this.#isRoomless ? this.#queued().length : 0;
+		const nowhere = new Set(journal.onPage().map((e) => e.key));
+		const those = this.#isRoomless ? this.#queue.filter((w) => nowhere.has(w.key)) : [];
+		this.#unsaved = those.reduce((n, w) => n + w.ops.length, 0);
+		if (!this.#unsaved) this.#unsavedSince = 0;
+		else this.#unsavedSince ||= Date.now();
+		// Sending takes a moment, and it is all right until that takes too long.
+		const goes =
+			this.#online && !this.#waiting && !this.updateRequired && navigator.onLine !== false;
+		const isLate = this.#unsaved > 0 && (!goes || Date.now() - this.#unsavedSince > SENT_WITHIN);
+		sayNoRoom('edits', !this.#isRoomless ? null : isLate ? 'lost' : 'sent');
 	}
 
 	/** Has what waits written after every earlier write. */
@@ -1033,9 +1066,10 @@ class SyncEngine {
 		} catch (err) {
 			console.warn('Preston: edits could not be written yet:', err);
 			if (this.#queue !== those) return;
-			this.#unwritten = this.#queued().length;
-			this.pending = Math.max(this.pending, this.#unwritten);
+			this.#isRoomless = !journal.again();
 			this.#writeLater();
+			this.#tally();
+			this.pending = Math.max(this.pending, this.#unwritten);
 			this.#scheduleFlush();
 			return;
 		}
@@ -1044,8 +1078,9 @@ class SyncEngine {
 		those.splice(0, writing.length);
 		// Those that waited for this write are counted already.
 		if (!this.#unwritten) this.pending += edits.length;
-		this.#unwritten = this.#unwritten && this.#queued().length;
+		this.#isRoomless = false;
 		this.#written();
+		this.#tally();
 		this.#scheduleFlush();
 	}
 
@@ -1094,7 +1129,8 @@ class SyncEngine {
 	 * before it could), into IndexedDB: before the replicas load from it.
 	 */
 	async #recover() {
-		const entries = journal.unfinished();
+		// What only this page has: the engine was stopped, and starts again.
+		const entries = [...journal.unfinished(), ...journal.onPage()];
 		if (!entries.length) return;
 		await local.transaction('rw', local.rows, local.outbox, async () => {
 			for (const e of entries) {
@@ -1204,6 +1240,7 @@ class SyncEngine {
 			this.#notSent(err);
 		} finally {
 			this.#busy--;
+			this.#tally();
 			await this.#recount();
 		}
 	}
@@ -1726,7 +1763,8 @@ class SyncEngine {
 		this.#refusals++;
 		if (status === 429 || status === 503) {
 			// It said when to send them again.
-			if (this.#refusals === 1)
+			// Edits that are not on this device have a message of their own (#tally).
+			if (this.#refusals === 1 && !this.#unsaved)
 				toasts.show(
 					status === 429
 						? 'Preston has saved a great deal in the last hour. Your other changes are kept on this device and go in a few minutes.'
@@ -1736,7 +1774,7 @@ class SyncEngine {
 			return this.#reconnect(Math.min(3600, Math.max(5, wait)) * 1000);
 		}
 		// A server starting again answers so for a moment: the second time is told.
-		if (this.#refusals === 2 && status !== 410)
+		if (this.#refusals === 2 && status !== 410 && !this.#unsaved)
 			this.#told = toasts.show(
 				`Your latest changes are not saved to the server. ${err instanceof ApiError ? err.message : 'Something went wrong on this device.'} They are kept on this device, and Preston keeps trying to send them.`,
 				{ tone: 'error', sticky: true, closable: true }

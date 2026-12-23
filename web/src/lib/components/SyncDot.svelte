@@ -22,29 +22,33 @@
 				: 'Synced'
 			: state === 'syncing'
 				? 'Syncing'
-				: state === 'waiting'
-					? `Not saved yet · ${pending} not sent`
-					: state === 'paused'
-						? pending
-							? `Update needed · ${pending} not sent`
-							: 'Update needed'
-						: pending
-							? `Offline · ${pending} pending`
-							: 'Offline'
+				: state === 'unsaved'
+					? 'Not saved, only on this page'
+					: state === 'waiting'
+						? `Not saved yet · ${pending} not sent`
+						: state === 'paused'
+							? pending
+								? `Update needed · ${pending} not sent`
+								: 'Update needed'
+							: pending
+								? `Offline · ${pending} pending`
+								: 'Offline'
 	);
 	// The phone's top bar has room for the count or the state, not both.
 	const short = $derived(
 		waits
 			? count
-			: state === 'paused' || state === 'waiting'
-				? pending
-					? `${pending} not sent`
-					: state === 'paused'
-						? 'Update needed'
-						: 'Not saved yet'
-				: pending
-					? `${pending} pending`
-					: 'Offline'
+			: state === 'unsaved'
+				? 'Not saved'
+				: state === 'paused' || state === 'waiting'
+					? pending
+						? `${pending} not sent`
+						: state === 'paused'
+							? 'Update needed'
+							: 'Not saved yet'
+					: pending
+						? `${pending} pending`
+						: 'Offline'
 	);
 </script>
 
@@ -115,6 +119,7 @@
 	}
 	/* The server wants a newer app: nothing is sent until a reload. */
 	.paused .dot,
+	.unsaved .dot,
 	.waiting .dot {
 		background: var(--danger);
 	}
