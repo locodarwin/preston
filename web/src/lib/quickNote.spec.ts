@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const goto = vi.fn(async (href: string) => void href);
+const goto = vi.fn(async (href: string, options?: object) => void [href, options]);
 vi.mock('$app/navigation', () => ({ goto }));
 
 const { quickNote } = await import('./quickNote');
@@ -27,7 +27,7 @@ it('makes a page in Unfiled and opens it, ready to be named', async () => {
 	const [note, ...rest] = engine.replica(ws)!.unfiled();
 	expect(rest).toEqual([]);
 	expect(note).toMatchObject({ projectId: null, unfiledBy: 'ada', title: '' });
-	expect(goto).toHaveBeenCalledWith(`/unfiled?page=${note.id}`);
+	expect(goto).toHaveBeenCalledWith(`/unfiled?page=${note.id}`, { reset: false });
 	expect(freshPage.page).toEqual({ id: note.id, named: false, body: '' });
 });
 

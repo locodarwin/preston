@@ -16,8 +16,10 @@ export async function quickNote(): Promise<void> {
 	try {
 		const id = await createPage(ws, { projectId: null });
 		freshPage.set({ id, named: false, body: '' });
+		// The page takes the focus itself: with a reset, going there from Unfiled
+		// would take it away again.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in placeHref
-		await goto(placeHref(null, id));
+		await goto(placeHref(null, id), { reset: false });
 	} finally {
 		making = false;
 	}

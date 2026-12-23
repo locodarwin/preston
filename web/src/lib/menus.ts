@@ -115,7 +115,7 @@ async function newPageIn(ws: string, projectId: string) {
 	const id = await createPage(ws, { projectId });
 	freshPage.set({ id, named: false, body: '' });
 	// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in placeHref
-	await goto(placeHref(projectId, id));
+	await goto(placeHref(projectId, id), { reset: false });
 }
 
 /** A page's menu, in the tree, doing what Notes.svelte does. */
