@@ -154,6 +154,10 @@ All of that happens under the same lock as sending, so a change is either sent o
 
 What the server sent is taken in on the page first, and then written to IndexedDB in one transaction with the change number it goes to. If that write fails, for want of room or because the browser cut it off, the number stays where it was. The page has the rows already, though, or has let go of them, so the next answer alone would not make up for it. What is still to be written is therefore remembered (`#owed` in `sync/engine.svelte.ts`): rows, which are written as they are by then or taken out, and edits that are done with, which are not sent again. All of it goes with the next write, and the number moves only with that.
 
+### Two windows on one device
+
+Every window has the notes in memory for itself. IndexedDB and the outbox are shared, and one window sends what all of them wrote. So a window can be refused an edit that another one made. It keeps the words in Recovered text, puts the stored row right whether it had the edit or not, and notes in the same write that the edit was taken back (`takenBack`: which fields, and what the server has in them). Every window hears of that at once, and looks again before it pulls or sends and as it opens. It undoes the edit in what it holds, and an editor that had the refused words builds its text again. A window that did not have them is left alone, with whatever is being typed in it. The entries go after 90 days, when the note goes, and when the server takes the edit after all.
+
 ### Hard cases
 
 **Filing while others are offline.** Their devices get the note whole on the next pull, however long after, up to the 30 days the log is kept. After that they load the notebook, with the note in it.

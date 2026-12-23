@@ -1,0 +1,391 @@
+// Two windows of one device: each has its own copy in memory, over one IndexedDB
+// and one outbox, and one of them sends what both wrote. What the server refuses
+// is undone in both, and in the database, and kept in Recovered text once.
+import 'fake-indexeddb/auto';
+import * as Y from 'yjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Op, OpResult } from './replica.svelte';
+
+let answer: (op: Op) => Partial<OpResult> | null = () => null;
+/** Refuses a push whole, by throwing. */
+let whole: (ops: Op[]) => void = () => {};
+let pushed: Op[] = [];
+let copies = 0;
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('../api/client', async (actual) => {
+	const client = await actual<typeof import('../api/client')>();
+	return {
+		...client,
+		call: (p: Promise<unknown>) => p,
+		api: {
+			GET: async (
+				path: string,
+				{ params }: { params: { query: { epoch?: string; after?: number } } }
+			) => {
+				if (path.endsWith('/bootstrap')) {
+					copies++;
+					return { seq: 0, epoch: 'e', rows: [] };
+				}
+				if (!params.query.epoch) throw new client.ApiError('gone', 'Start again.', 410);
+				return { seq: 0, more: false, changes: [] };
+			},
+			POST: async (_: string, { body }: { body: { ops: Op[] } }) => {
+				if (body.ops.length) whole(body.ops);
+				pushed.push(...body.ops);
+				return {
+					results: body.ops.map((op) => {
+						const no = answer(op);
+						return { opId: op.opId, status: no ? 'rejected' : 'applied', ...no };
+					})
+				};
+			}
+		}
+	};
+});
+// Loaded before window and document are stood in for: the editor's code looks at them as it loads.
+await import('../recovered/notice');
+
+const ws = 'w1';
+const opened: { engine: { stop(): void } }[] = [];
+
+/** Opens a window: everything the app keeps in memory, once more. */
+async function open() {
+	vi.resetModules();
+	const { engine } = await import('./engine.svelte');
+	const { local, wipeLocal } = await import('./db');
+	const { ApiError } = await import('../api/client');
+	const { resetsOf } = await import('./docResets.svelte');
+	const { recoveredDB, recoveredFor, textOf } = await import('../recovered/store');
+	const { readFresh } = await import('../recovered/read');
+	const window = {
+		engine,
+		local,
+		wipeLocal,
+		ApiError,
+		resetsOf,
+		recoveredDB,
+		recovered: async () => {
+			await readFresh('ada');
+			return (await recoveredFor('ada')).map(textOf);
+		},
+		title: () => engine.replica(ws)!.get('note', 's')?.values.title,
+		typed: () => engine.replica(ws)!.noteUpdates('s').length
+	};
+	engine.user = 'ada';
+	opened.push(window);
+	return window;
+}
+type Window = Awaited<ReturnType<typeof open>>;
+/** One that leaves the sending to another. */
+async function quiet(): Promise<Window> {
+	const w = await open();
+	vi.spyOn(w.engine, 'flush').mockResolvedValue();
+	await w.engine.start([ws]);
+	return w;
+}
+
+/** Has a window hear nothing of what another is refused, as while it is asleep. */
+async function asleep(w: Window) {
+	w.engine.stop();
+	vi.spyOn(w.local.takenBack, 'orderBy').mockReturnValue({
+		last: () => Promise.reject(new Error('asleep'))
+	} as never);
+	await w.engine.start([ws]);
+}
+
+/** A row of typing that adds a paragraph, as an editor sends it. */
+function paragraph(words: string): string {
+	const doc = new Y.Doc();
+	const p = new Y.XmlElement('paragraph');
+	const t = new Y.XmlText();
+	t.insert(0, words);
+	p.insert(0, [t]);
+	doc.getXmlFragment('default').push([p]);
+	let s = '';
+	for (const b of Y.encodeStateAsUpdate(doc)) s += String.fromCharCode(b);
+	return btoa(s);
+}
+/** Makes an edit, and waits until IndexedDB has it. */
+async function edit(w: Window, entity: Op['entity'], id: string, fields: Op['fields']) {
+	await w.engine.mutate(ws, entity, id, fields);
+	await w.engine.unsent();
+}
+const type = (w: Window, words: string, note = 's') =>
+	edit(w, 'note_update', crypto.randomUUID(), {
+		note_id: note,
+		data: paragraph(words),
+		deleted_at: null
+	});
+/** The title the server has, for a refusal to say. */
+let was: { fields: { title: unknown }; clocks: { title: string } };
+const refused = (op: Op): Partial<OpResult> => ({
+	message: 'Locked.',
+	...(op.entity === 'note' ? { row: { entity: 'note', id: op.id, ...was } } : {})
+});
+
+let a: Window;
+let b: Window;
+beforeEach(async () => {
+	const kept = new Map<string, string>();
+	vi.stubGlobal('localStorage', {
+		getItem: (k: string) => kept.get(k) ?? null,
+		setItem: (k: string, v: string) => void kept.set(k, v),
+		removeItem: (k: string) => void kept.delete(k)
+	});
+	vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
+	vi.stubGlobal('document', { addEventListener: () => {}, removeEventListener: () => {} });
+	vi.stubGlobal('location', { protocol: 'http:', host: 'localhost' });
+	vi.stubGlobal(
+		'WebSocket',
+		class {
+			close() {}
+		}
+	);
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	answer = () => null;
+	whole = () => {};
+	a = await open();
+	await a.recoveredDB.texts.clear();
+	await a.wipeLocal();
+	await a.engine.start([ws]);
+	await edit(a, 'note', 's', { subnotebook_id: 'b', title: 'Hose', sort_key: 'a0' });
+	await edit(a, 'note', 'p', { subnotebook_id: 'b', title: 'Paint', sort_key: 'a1' });
+	await edit(a, 'note_field', 'f', { note_id: 's', name: 'Length', kind: 'short_text' });
+	// Sent by itself a moment after the last of these, and not again in the middle of a test.
+	const sent = vi.spyOn(a.engine, 'flush');
+	await type(a, 'It leaks.');
+	sent.mockClear();
+	await vi.waitFor(() => expect(sent).toHaveBeenCalled());
+	await sent.mock.results[0].value;
+	sent.mockRestore();
+	const row = a.engine.replica(ws)!.get('note', 's')!;
+	was = { fields: { title: 'Hose' }, clocks: { title: row.clocks.title } };
+	b = await quiet();
+	pushed = [];
+	copies = 0;
+});
+afterEach(() => {
+	for (const w of opened.splice(0)) w.engine.stop();
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
+
+const stored = async (note = 's') =>
+	(await a.local.rows.where('ws').equals(ws).toArray()).filter(
+		(r) => r.entity === 'note_update' && r.values.note_id === note
+	).length;
+const storedTitle = async () => (await a.local.rows.get([ws, 'note', 's']))?.values.title;
+
+describe('an edit refused that another window made', () => {
+	it('is undone in both windows and in the database, and kept once', async () => {
+		answer = refused;
+		await type(b, 'Ask Sam.');
+		await type(b, 'Two coats.', 'p');
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		expect(b.typed()).toBe(2);
+		await a.engine.flush();
+
+		await vi.waitFor(() => expect(b.typed()).toBe(1));
+		expect(b.title()).toBe('Hose');
+		expect(b.engine.replica(ws)!.noteUpdates('p')).toEqual([]);
+		// Its editors build the documents again, without the refused words.
+		expect(b.resetsOf('note:s')).toBe(1);
+		expect(b.resetsOf('note:p')).toBe(1);
+		expect(await stored()).toBe(1);
+		expect(await stored('p')).toBe(0);
+		expect(await storedTitle()).toBe('Hose');
+		expect(await a.local.outbox.count()).toBe(0);
+		const kept = (await a.recovered()).join('\n');
+		for (const words of ['Ask Sam.', 'Two coats.', 'Green hose'])
+			expect(kept.split(words)).toHaveLength(2);
+
+		// A window opened after it has none of it either.
+		const c = await quiet();
+		expect(c.typed()).toBe(1);
+		expect(c.title()).toBe('Hose');
+	});
+
+	it('is undone in the database when the window that made it has closed', async () => {
+		answer = refused;
+		await type(b, 'Ask Sam.');
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		b.engine.stop();
+		await a.engine.flush();
+		expect(await stored()).toBe(1);
+		expect(await storedTitle()).toBe('Hose');
+		expect((await a.recovered()).join('\n')).toContain('Ask Sam.');
+	});
+
+	it('leaves alone the document of a window that did not have it', async () => {
+		answer = (op) => (op.fields.data === mine ? null : refused(op));
+		await type(b, 'Ask Sam.');
+		await type(a, 'New washer.');
+		const mine = (await a.local.outbox.toArray()).at(-1)!.op.fields.data;
+		await a.engine.flush();
+		await vi.waitFor(() => expect(b.typed()).toBe(1));
+		// The sender may be typing there, and its words are good.
+		expect(a.resetsOf('note:s')).toBe(0);
+		expect(a.typed()).toBe(2);
+	});
+
+	it('takes back none of the good edits after it', async () => {
+		answer = (op) => (op.fields.title === 'Green hose' ? refused(op) : null);
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		await edit(b, 'note', 's', { title: 'Blue hose' });
+		await a.engine.flush();
+		await vi.waitFor(async () => expect(await a.local.takenBack.count()).toBe(1));
+		await b.engine.pull(ws);
+		expect(b.title()).toBe('Blue hose');
+		expect(await storedTitle()).toBe('Blue hose');
+	});
+
+	it('does not come back with an edit made before the window heard of it', async () => {
+		answer = (op) => (op.fields.title ? refused(op) : null);
+		await asleep(b);
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		await a.engine.flush();
+		expect(await storedTitle()).toBe('Hose');
+		// It has the whole row with it, the refused title too.
+		await edit(b, 'note', 's', { aliases: ['Pipe'] });
+		expect(await storedTitle()).toBe('Green hose');
+		await b.engine.pull(ws);
+		expect(b.title()).toBe('Hose');
+		await b.engine.unsent();
+		await a.engine.flush();
+		expect(await a.local.rows.get([ws, 'note', 's'])).toMatchObject({
+			values: { title: 'Hose', aliases: ['Pipe'] }
+		});
+		expect(b.engine.replica(ws)!.note('s')?.aliases).toEqual(['Pipe']);
+	});
+
+	it('is undone by the next window when the one that sent it closes first', async () => {
+		answer = refused;
+		await type(b, 'Ask Sam.');
+		// Gone after the words were kept and before anything was written.
+		vi.spyOn(a.local, 'transaction').mockRejectedValue(new Error('closed') as never);
+		await a.engine.flush();
+		a.engine.stop();
+		expect(await b.local.outbox.count()).toBe(1);
+		expect(b.typed()).toBe(2);
+		vi.mocked(b.engine.flush).mockRestore();
+		await b.engine.flush();
+		expect(b.typed()).toBe(1);
+		expect(await stored()).toBe(1);
+		expect(await b.local.outbox.count()).toBe(0);
+		expect(await b.recovered()).toEqual(['Ask Sam.']);
+	});
+
+	it('is undone before the window that made it sends anything, though it was told nothing', async () => {
+		answer = refused;
+		await asleep(b);
+		await type(b, 'Ask Sam.');
+		await a.engine.flush();
+		a.engine.stop();
+		await new Promise((r) => setTimeout(r, 50));
+		expect(b.typed()).toBe(2);
+		vi.mocked(b.engine.flush).mockRestore();
+		await b.engine.flush();
+		expect(b.typed()).toBe(1);
+		expect(b.resetsOf('note:s')).toBe(1);
+	});
+
+	it('stays undone when a window that never heard of it wrote its row again and closed', async () => {
+		answer = refused;
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		const row = (await a.local.rows.get([ws, 'note', 's']))!;
+		expect(row.values.title).toBe('Green hose');
+		await a.engine.flush();
+		await vi.waitFor(() => expect(b.title()).toBe('Hose'));
+		b.engine.stop();
+		await a.engine.unsent();
+		await a.local.rows.put(row);
+		const c = await quiet();
+		expect(c.title()).toBe('Hose');
+		expect(await storedTitle()).toBe('Hose');
+	});
+
+	it.each([0, 1, 2, 4, 8, 16, 32])(
+		'is not in a window that opens at that moment (%i steps in)',
+		async (n) => {
+			answer = refused;
+			await type(b, 'Ask Sam.');
+			const c = await open();
+			vi.spyOn(c.engine, 'flush').mockResolvedValue();
+			const sent = a.engine.flush();
+			for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
+			await Promise.all([sent, c.engine.start([ws])]);
+			await vi.waitFor(() => expect(c.typed()).toBe(1));
+		}
+	);
+
+	it('has every window start its copy again when the server could not say what it has', async () => {
+		whole = (ops) => {
+			if (ops.some((op) => op.fields.title === 'Green hose'))
+				throw new a.ApiError('invalid', 'The request could not be read.', 400);
+		};
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		await a.engine.flush();
+		await vi.waitFor(() => expect(copies).toBe(2));
+		await vi.waitFor(() => expect(b.title()).toBeUndefined());
+	});
+
+	it('is known no more once the same edit was taken after all', async () => {
+		answer = refused;
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		const [{ op, schema }] = await a.local.outbox.toArray();
+		await a.engine.flush();
+		expect(await a.local.takenBack.count()).toBe(1);
+		// The journal had it too, and it went again after the lock was taken off.
+		answer = () => null;
+		await a.local.outbox.add({ ws, op, schema });
+		await a.engine.flush();
+		expect(await a.local.takenBack.count()).toBe(0);
+	});
+});
+
+describe('a note or a thing on one that is not there for this person', () => {
+	const away = (): Partial<OpResult> => ({ code: 'not_allowed', message: 'No.' });
+
+	it('leaves every window whole, with what each was typing there', async () => {
+		const told: string[][] = [];
+		b.engine.onNotesGone = (_, notes) => void told.push(notes.map((n) => n.id));
+		answer = (op) => (op.id === 's' ? away() : null);
+		await edit(b, 'note_field', 'g', { note_id: 's', name: 'Color', value: 'Green' });
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		// In an editor of that window, and not yet in its outbox.
+		const { openText } = await import('./openTexts');
+		let left = 'Ask Sam.';
+		const shut = openText({
+			save: () => {
+				if (left) void type(b, left);
+				left = '';
+			}
+		});
+		await a.engine.flush();
+		await vi.waitFor(() => expect(b.engine.replica(ws)!.note('s')).toBeUndefined());
+		shut();
+		await b.engine.unsent();
+		expect(b.engine.replica(ws)!.rowsOnNote('s')).toEqual([]);
+		expect(told).toEqual([['s']]);
+		await vi.waitFor(async () =>
+			expect(
+				(await a.local.rows.toArray()).filter((r) => r.id === 's' || r.values.note_id === 's')
+			).toEqual([])
+		);
+		expect(a.engine.replica(ws)!.note('p')).toBeTruthy();
+		const kept = (await a.recovered()).join('\n');
+		for (const words of ['Green hose', 'Ask Sam.']) expect(kept.split(words)).toHaveLength(2);
+	});
+
+	it('is let go of in the window that made it, and its note is not', async () => {
+		answer = (op) => (op.id === 'f' ? away() : null);
+		await edit(b, 'note_field', 'f', { value: 'Twenty feet' });
+		await a.engine.flush();
+		await vi.waitFor(() => expect(b.engine.replica(ws)!.noteFields('s')).toEqual([]));
+		await b.engine.unsent();
+		expect(await a.local.rows.get([ws, 'note_field', 'f'])).toBeUndefined();
+		expect(b.title()).toBe('Hose');
+		expect(await a.recovered()).toEqual(['Twenty feet']);
+	});
+});

@@ -1,11 +1,12 @@
 // The sync engine: keeps every notebook's replica in IndexedDB, sends
 // local edits from the outbox, pulls changes when the server pokes, and
 // carries on offline.
+import { liveQuery, type Subscription } from 'dexie';
 import { uuid } from '../uuid';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { api, ApiError, call } from '../api/client';
 import type { components } from '../api/schema';
-import { local, picturesHere, type Pending, type StoredRow } from './db';
+import { local, picturesHere, type Pending, type StoredRow, type TakenBack } from './db';
 import * as journal from './journal';
 import { saveTyping } from './openTexts';
 import { SYNC_SCHEMA, type Entity, type Values } from './entities';
@@ -14,11 +15,11 @@ import { onePush, PUSH_BATCH, upgrade } from './outbox';
 import { forgetFiles, forgetNoteFiles } from '../fileCache';
 import { markSynced } from '../perf';
 import { toasts } from '../toasts.svelte';
-import { Replica, rowKey, type Op, type OpResult, type Row } from './replica.svelte';
+import { Replica, rowKey, takeBack, type Op, type OpResult, type Row } from './replica.svelte';
 import { isAbout, writtenSince, type Step } from './steps';
 import { resetDoc } from './docResets.svelte';
 import { docKey } from './liveBody';
-import { keep, NO_REASON, noteOf, typingIn, type Refused } from '../recovered/keep';
+import { keep, NO_REASON, noteOf, type Refused } from '../recovered/keep';
 import type { Restored } from '../recovered/restored';
 import { shownName } from '../noteName';
 import type { SubnotebookRole } from '../roles';
@@ -28,6 +29,9 @@ const DEVICE_KEY = 'preston.device';
 const MOVED_AWAY = 'This note was moved to a place you can’t see, or deleted for good.';
 
 type SyncChange = components['schemas']['SyncChange'];
+
+/** How long a refused edit is known, for a window that has been asleep, in milliseconds. */
+const REFUSED_FOR = 90 * 24 * 3600 * 1000;
 
 /** How many undo steps are kept: a step is one edit, or a group of them. */
 const UNDO_STEPS = 100;
@@ -69,8 +73,11 @@ interface Owed {
 	rows: Map<string, readonly [entity: Entity, id: string]>;
 	/** Edits that are done with, by op: the server has them, or they are in Recovered text. */
 	edits: Set<string>;
-	/** Notes that have gone, with their attachments: more is kept of those here than rows. */
+	/** Notes that have gone, with their attachments: whatever is kept of those here goes. */
 	notes: Map<string, string[]>;
+	/** Edits the server refused, for every window to undo; and, by clock, any it took after all. */
+	back: Set<TakenBack>;
+	taken: Set<string>;
 	/**
 	 * The server's whole copy is still to be written. Until then the old one stays with
 	 * its edits: opened again, the app must find in it all that it did (#bootstrap).
@@ -170,6 +177,7 @@ class SyncEngine {
 		await this.#recover().catch((err) => console.warn('Preston: kept edits not recovered:', err));
 		await this.setNotebooks(notebookIds);
 		this.pending = await this.#countPending();
+		this.#watchRefused();
 		this.#connect();
 		void this.flush();
 	}
@@ -182,6 +190,9 @@ class SyncEngine {
 		clearTimeout(this.#flushTimer);
 		clearTimeout(this.#leaveTimer);
 		this.#retry = 0;
+		this.#refusedElsewhere?.unsubscribe();
+		this.#refusedElsewhere = undefined;
+		this.#undoneTo.clear();
 		this.#socket?.close();
 		this.#socket = null;
 		this.replicas.clear();
@@ -230,6 +241,7 @@ class SyncEngine {
 			this.#copies.delete(ws);
 			this.#epoch.delete(ws);
 			this.#owed.delete(ws);
+			this.#undoneTo.delete(ws);
 			this.#behind.delete(ws);
 			this.#subnotebooks.delete(ws);
 			this.#forgetSteps((s) => s.ws === ws);
@@ -318,8 +330,8 @@ class SyncEngine {
 		// Anyone else's pictures here are not this person's to do away with.
 		if ((await picturesHere(ws, this.user ?? '')).length)
 			await (await import('./pictures')).leaveNotes(ws, 'all', replica);
-		const { meta, rows, outbox, written } = local;
-		const tables = [rows, outbox, written];
+		const { meta, rows, outbox, takenBack, written } = local;
+		const tables = [rows, outbox, takenBack, written];
 		await local.transaction('rw', [meta, ...tables], async () => {
 			await meta.delete(ws);
 			for (const table of tables) await table.where('ws').equals(ws).delete();
@@ -358,8 +370,12 @@ class SyncEngine {
 	#owed = new Map<string, Owed>();
 	#owedOf(ws: string): Owed {
 		let owed = this.#owed.get(ws);
+		if (!owed) {
+			const [rows, notes] = [new Map(), new Map()];
 
-		if (!owed) this.#owed.set(ws, (owed = { rows: new Map(), edits: new Set(), notes: new Map() }));
+			owed = { rows, notes, edits: new Set(), back: new Set(), taken: new Set() };
+			this.#owed.set(ws, owed);
+		}
 		return owed;
 	}
 	#owe(ws: string, rows: { entity: Entity; id: string }[]) {
@@ -372,43 +388,200 @@ class SyncEngine {
 	/** Writes what is owed, and what else belongs in the same write. */
 	async #store(ws: string, also?: () => Promise<unknown>) {
 		const replica = this.replicas.get(ws);
-		await this.#paid(ws, async () => {
-			const owed = this.#owedOf(ws);
-			const all = replica ? [...owed.rows.values()] : [];
-			await local.transaction('rw', local.rows, local.meta, local.outbox, async () => {
+		const { rows, meta, outbox, takenBack } = local;
+		await this.#paid(ws, async (owed) => {
+			await local.transaction('rw', rows, meta, outbox, takenBack, async () => {
+				if (owed.notes.size) await this.#clearNotes(ws, owed.notes, replica);
+				// Whichever window made them, the rows are put right as they are stored.
+				if (owed.back.length) await this.#takeBackStored(owed.back);
+				await this.#tellRefused(owed);
 				const put: StoredRow[] = [];
 				const out: [string, Entity, string][] = [];
-				for (const [entity, id] of all) {
+				for (const [, [entity, id]] of replica ? owed.rows : []) {
 					const row = replica!.get(entity, id);
 					if (row) put.push({ ws, ...$state.snapshot(row) });
 					else out.push([ws, entity, id]);
 				}
-				await local.rows.bulkPut(put);
-				if (out.length) await local.rows.bulkDelete(out);
+				await rows.bulkPut(put);
+				if (out.length) await rows.bulkDelete(out);
 				await this.#takeOut(ws, owed.edits);
 				await also?.();
 			});
 		});
 	}
 
+	/**
+	 * Notes refused edits for every window to undo, in the write that undoes them in the
+	 * rows: were this window to close then, the others still would.
+	 */
+	async #tellRefused({ back, taken }: { back: TakenBack[]; taken: string[] }) {
+		if (back.length) await local.takenBack.bulkAdd(back);
+		// One can be sent twice (journal.ts), and taken the second time.
+		if (taken.length) await local.takenBack.where('edit.hlc').anyOf(taken).delete();
+	}
+
+	/** Takes notes that have gone out of the rows, with what any window wrote on them. */
+	async #clearNotes(ws: string, notes: ReadonlyMap<string, unknown>, replica?: Replica) {
+		const isOn = (id: unknown) => typeof id === 'string' && notes.has(id);
+		const all = await local.rows.where('ws').equals(ws).toArray();
+		await local.rows.bulkDelete(
+			all
+				.filter((r) => isOn(r.entity === 'note' ? r.id : r.values.note_id))
+				// It may have come back since.
+				.filter((r) => !replica?.get(r.entity, r.id))
+				.map((r) => [ws, r.entity, r.id] as [string, Entity, string])
+		);
+		const refused = local.takenBack.where('ws').equals(ws);
+		await refused.filter((t) => isOn(t.note)).delete();
+	}
+
 	/** Takes edits that are done with out of the outbox. */
-	async #takeOut(ws: string, edits: ReadonlySet<string>) {
-		if (!edits.size) return;
+	async #takeOut(ws: string, edits: string[]) {
+		if (!edits.length) return;
+		const done = new Set(edits);
 		const those = local.outbox.where('ws').equals(ws);
-		await those.filter((p) => edits.has(p.op.opId)).delete();
+		await those.filter((p) => done.has(p.op.opId)).delete();
 	}
 
 	/** Runs a write of all that is owed. What came to be owed during it still is, after. */
-	async #paid(ws: string, write: () => Promise<unknown>) {
+	async #paid(
+		ws: string,
+		write: (owed: {
+			rows: [string, readonly [Entity, string]][];
+			notes: Map<string, string[]>;
+			edits: string[];
+			back: TakenBack[];
+			taken: string[];
+		}) => Promise<unknown>
+	) {
 		const owed = this.#owedOf(ws);
-		const { rows, edits, notes } = owed;
-		const paid = { rows: [...rows], edits: [...edits] };
-		await write();
+		const { rows, notes, edits, back, taken } = owed;
+		const paid = {
+			rows: [...rows],
+
+			notes: new Map(notes),
+			edits: [...edits],
+			back: [...back],
+			taken: [...taken]
+		};
+		await write(paid);
 		delete owed.whole;
 		for (const [key, row] of paid.rows) if (rows.get(key) === row) rows.delete(key);
+		for (const [id, files] of paid.notes) if (notes.get(id) === files) notes.delete(id);
 		for (const op of paid.edits) edits.delete(op);
-		if (notes.size) void this.#forgetNotes(ws);
-		else if (!rows.size && !edits.size) this.#owed.delete(ws);
+		for (const t of paid.back) back.delete(t);
+		for (const hlc of paid.taken) taken.delete(hlc);
+		if (![rows, notes, edits, back, taken].some((x) => x.size)) this.#owed.delete(ws);
+		if (paid.notes.size) void this.#forgetNotes(ws, paid.notes);
+	}
+
+	/** Undoes refused edits of one notebook in the rows as they are stored, inside a transaction. */
+	async #takeBackStored(back: TakenBack[]) {
+		const keyOf = ({ ws, edit }: TakenBack) =>
+			[ws, edit.entity, edit.id] as [string, Entity, string];
+		const keys = new Map(back.map((t) => [keyOf(t).join('/'), keyOf(t)]));
+		const stored = await local.rows.bulkGet([...keys.values()]);
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this write
+		const rows = new Map<string, Row | null | undefined>(
+			[...keys.keys()].map((key, i) => [key, stored[i]])
+		);
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this write
+		const changed = new Set<string>();
+		for (const t of back) {
+			const key = keyOf(t).join('/');
+			const row = rows.get(key);
+			const next = row && takeBack(row, t.edit, t.server);
+			if (!row || next === undefined) continue;
+			rows.set(key, t.lacking ? null : next);
+			changed.add(key);
+		}
+		const put: StoredRow[] = [];
+		const out: [string, Entity, string][] = [];
+		for (const key of changed) {
+			const row = rows.get(key);
+			if (row) put.push({ ...row, ws: back[0].ws });
+			else out.push(keys.get(key)!);
+		}
+		await local.rows.bulkPut(put);
+		await local.rows.bulkDelete(out);
+	}
+
+	/**
+	 * Undoes refused edits in what this window holds, and has the editors of the texts they
+	 * were in build those again: what is typed after a refused word builds on it, and would
+	 * be refused too. A text that never had them is left as it is, with whatever is
+	 * being typed in it. Says which edits it had. `sure` when the server has just said it.
+	 */
+	#undoHere(replica: Replica, back: TakenBack[], sure: boolean): TakenBack[] {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this run
+		const docs = new Set<string>();
+		const had = back.filter((t) => {
+			const { entity, id } = t.edit;
+			const row = replica.get(entity, id);
+			if (!row) return false;
+			const isIn = takeBack(row, t.edit, t.server) !== undefined;
+			if (!isIn && !(sure && t.lacking)) return false;
+			// Taking out one edit alone would leave the rest of the row as if it were there.
+			if (t.lacking) replica.forget(entity, id);
+			else replica.revert(t.edit, t.server);
+			if (isIn && entity === 'note_update' && t.note) docs.add(docKey(t.note));
+			return true;
+		});
+		for (const key of docs) resetDoc(key);
+		return had;
+	}
+
+	/** The last refused edit undone in this window's copy of each notebook (TakenBack.n). */
+	#undoneTo = new Map<string, number>();
+	#refusedElsewhere: Subscription | undefined;
+	/** Hears at once of the edits another window was refused. */
+	#watchRefused() {
+		this.#refusedElsewhere?.unsubscribe();
+		this.#refusedElsewhere = liveQuery(() => local.takenBack.orderBy('n').last()).subscribe({
+			next: () => {
+				for (const ws of this.replicas.keys())
+					void this.#undoRefused(ws)
+						.then((again) => (again ? this.pull(ws) : undefined))
+						.catch((err) => console.warn('Preston: refused edits not undone yet:', err));
+			},
+			error: (err) => console.warn('Preston: refused edits are not followed:', err)
+		});
+	}
+
+	/**
+	 * Undoes in this window what any window of this device was refused since it last
+	 * looked. True when the notebook's copy has to be made again, which a pull does.
+	 */
+	async #undoRefused(ws: string, replica = this.replicas.get(ws)): Promise<boolean> {
+		const isFresh = (t: TakenBack) => t.n! > (this.#undoneTo.get(ws) ?? 0);
+		const all = await local.takenBack.where('ws').equals(ws).filter(isFresh).toArray();
+		if (!replica || !all.length) return false;
+		// A note that is not there goes with all on it, and what is being written there now.
+		const away = all.flatMap(({ edit, lacking }) => {
+			const row = lacking && edit.entity === 'note' ? replica.get('note', edit.id) : undefined;
+			return row && takeBack(row, edit, undefined) !== undefined ? [edit.id] : [];
+		});
+		const kept = await this.#keepFrom(ws, new Set(away), replica);
+		const fresh = all.filter(isFresh).sort((a, b) => a.n! - b.n!);
+		if (!fresh.length) return false;
+		this.#undoneTo.set(ws, fresh.at(-1)!.n!);
+		const left = away.flatMap((id) => this.#letGo(ws, id, replica));
+		for (const op of kept.edits) this.#owedOf(ws).edits.add(op);
+		const had = this.#undoHere(replica, fresh, false);
+		this.#closed(ws, left, kept.words);
+		// An edit made before this, and on its way into IndexedDB, has its whole row with it.
+		if (had.length || away.length) {
+			const write = async () => {
+				await local.transaction('rw', local.rows, () => this.#takeBackStored(had));
+				if (away.length) await this.#store(ws);
+			};
+			this.#edits = this.#edits
+				.then(write, write)
+				.catch((err) => console.warn('Preston: refused edits are undone at the next start:', err));
+		}
+		const again = fresh.some((t) => t.unsaid);
+		if (again) this.#epoch.delete(ws);
+		return again;
 	}
 
 	/** Notebooks whose last pull did not end well, to be tried again. */
@@ -467,7 +640,16 @@ class SyncEngine {
 		const rows = await local.rows.where('ws').equals(ws).toArray();
 		replica.epoch = meta?.epoch ?? meta?.was ?? '';
 		replica.replaceAll(rows);
+		// A window that had not heard of a refusal may have put its row back since.
+		await this.#undoRefused(ws, replica);
 		this.replicas.set(ws, replica);
+		const old = Date.now() - REFUSED_FOR;
+		void local.takenBack
+			.where('ws')
+			.equals(ws)
+			.filter((t) => t.at < old)
+			.delete()
+			.catch((err) => console.warn('Preston: old refusals stay for now:', err));
 		if (meta) {
 			this.#seq.set(ws, meta.seq);
 			this.#copies.add(ws);
@@ -849,6 +1031,8 @@ class SyncEngine {
 		const run = async () => {
 			// What a write that failed left out.
 			for (const [ws, owed] of [...this.#owed]) if (!owed.whole) await this.#store(ws);
+			// The window that sent them until now may have closed before it told of these.
+			for (const ws of this.replicas.keys()) if (await this.#undoRefused(ws)) void this.pull(ws);
 			let most = PUSH_BATCH;
 			// Notebooks whose edits are not taken now: the others' still go.
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this run
@@ -923,7 +1107,7 @@ class SyncEngine {
 			// It did not say what the row holds there, so the copy is made again.
 			this.#epoch.delete(ws);
 			const again = { ws, seq: this.#seq.get(ws) ?? 0, was: this.replicas.get(ws)?.epoch };
-			return this.#answered(ws, [edit], [op], [result], () => local.meta.put(again));
+			return this.#answered(ws, [edit], [op], [result], again);
 		});
 		await this.pull(ws);
 	}
@@ -971,33 +1155,49 @@ class SyncEngine {
 	#settling: Promise<unknown> = Promise.resolve();
 
 	/**
-	 * Takes in what a push was answered with: here first, and then in IndexedDB, with
-	 * what else belongs in that write. If that fails, all of it is written later (#owed),
-	 * and none of these edits is sent again meanwhile.
+	 * Takes in what a push was answered with: here first, and then in IndexedDB. If that
+	 * write fails, all of it is written later (#owed), and none of these edits is sent
+	 * again meanwhile. `again` is what is put down of a copy that has to be made again.
 	 */
 	async #answered(
 		ws: string,
 		batch: Pending[],
 		sent: Op[],
 		results: OpResult[],
-		also?: () => Promise<unknown>
+		again?: { ws: string; seq: number; was?: string }
 	) {
 		const replica = this.replicas.get(ws);
 		const refused: Refused[] = [];
-		// Notes where typing was refused.
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
-		const docs = new Set<string>();
+		const back: TakenBack[] = [];
 		// Those that are not there for this person: deleted for good, or out of their sight.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
 		const lacking = new Set<Op>();
 		for (const [i, op] of sent.entries()) {
 			const result = results[i] as OpResult;
+			if (result.status !== 'rejected') continue;
+			const { entity, id, hlc } = op;
+			const isLacking = result.code === 'not_allowed' && !result.row;
+			if (isLacking) lacking.add(op);
+			back.push({
+				ws,
+				edit: {
+					...{ entity, id, hlc },
+					fields: Object.fromEntries(Object.keys(op.fields).map((k) => [k, null]))
+				},
+				note: noteOf(op, replica),
+				server: result.row && {
+					...result.row,
+					fields: only(result.row.fields, op),
+					clocks: only(result.row.clocks, op)
+				},
+				lacking: isLacking,
+				unsaid: !!again,
+				at: Date.now()
+			});
 			// What it held is saved in another row, which the next pull brings.
-			if (result.status !== 'rejected' || result.code === 'placed_elsewhere') continue;
+			if (result.code === 'placed_elsewhere') continue;
 			refused.push({ op, why: result.message ?? '' });
-			if (result.code === 'not_allowed' && !result.row) lacking.add(op);
-			const note = typingIn(op, replica);
-			if (note) docs.add(docKey(note));
+			console.warn('Preston: an edit was refused:', result.message);
 		}
 		// What was written in them is kept before anything is taken back. If it
 		// can't be, this throws, and the edits stay in the outbox.
@@ -1009,23 +1209,16 @@ class SyncEngine {
 			: { edits: [], words: 0 };
 		// All of this in one turn: nothing is typed between what was kept and what goes.
 		const left = replica ? away.flatMap((id) => this.#letGo(ws, id, replica)) : [];
-		for (const [i, op] of sent.entries()) {
-			const result = results[i] as OpResult;
-			if (result.status !== 'rejected' || !replica) continue;
-			// Taking out one edit alone would leave the rest of the row as if it were there.
-			if (lacking.has(op)) replica.forget(op.entity, op.id);
-			else replica.revert(op, result.row);
-			this.#owe(ws, [op]);
-			if (result.code !== 'placed_elsewhere')
-				console.warn('Preston: an edit was refused:', result.message);
-		}
-		const done = this.#owedOf(ws).edits;
-		for (const op of [...batch.map((p) => p.op.opId), ...rest.edits]) done.add(op);
+		const owed = this.#owedOf(ws);
+		// Another window may have written on them what this one never had.
+		for (const id of away) if (!owed.notes.has(id)) owed.notes.set(id, []);
+		if (replica) this.#undoHere(replica, back, true);
+		this.#owe(ws, [...lacking]);
+		for (const t of back) owed.back.add(t);
+		for (const [i, op] of sent.entries())
+			if (results[i]?.status !== 'rejected') owed.taken.add(op.hlc);
+		for (const op of [...batch.map((p) => p.op.opId), ...rest.edits]) owed.edits.add(op);
 		this.#closed(ws, left, rest.words, kept > 0);
-		// The device's copy of these holds the refused typing already, and
-		// everything typed after it would build on it and be refused too: their
-		// editors build them again from their rows.
-		for (const key of docs) resetDoc(key);
 		// The edit showed at once and has just been taken back: say so.
 		// Of a note that has gone meanwhile it has been said, and its words are kept.
 		const isSaid =
@@ -1034,7 +1227,9 @@ class SyncEngine {
 			const what = refused.length === 1 ? 'A change' : `${refused.length} changes`;
 			this.#say(`${what} could not be saved. ${refused[0].why || NO_REASON}`, kept);
 		}
-		await this.#store(ws, also);
+		await this.#store(ws, again && (() => local.meta.put(again)));
+		// Those are undone here already.
+		if (back.length) await this.#undoRefused(ws);
 	}
 
 	/** Says that edits were taken back, and where what was written in them went. */
@@ -1095,6 +1290,7 @@ class SyncEngine {
 		if (!replica || !this.#running || this.updateRequired || this.#samples.has(ws)) return;
 		this.#busy++;
 		try {
+			await this.#undoRefused(ws);
 			for (;;) {
 				const after = this.#seq.get(ws) ?? 0;
 				// The epoch changes when the server is restored from a backup;
@@ -1196,7 +1392,6 @@ class SyncEngine {
 	#letGo(ws: string, noteId: string, replica: Replica): Row[] {
 		const rows = replica.takeAway(noteId);
 		if (!rows.length) return rows;
-		this.#owe(ws, rows);
 		const files = rows.filter((r) => r.entity === 'note_attachment').map((r) => r.id);
 		this.#owedOf(ws).notes.set(noteId, files);
 		this.#forgetSteps((s) => s.ws === ws && isAbout(s, noteId));
@@ -1220,11 +1415,9 @@ class SyncEngine {
 	}
 
 	/** Forgets the rest of what this device holds of notes that have gone. */
-	async #forgetNotes(ws: string) {
-		const { notes } = this.#owedOf(ws);
+	async #forgetNotes(ws: string, notes: ReadonlyMap<string, string[]>) {
 		const replica = this.replicas.get(ws);
 		const gone = new Map([...notes].filter(([id]) => !replica?.get('note', id)));
-		notes.clear();
 		try {
 			await local.written.bulkDelete([...gone.keys()].map((id) => [ws, id] as [string, string]));
 			await forgetNoteFiles(ws, [...gone.values()].flat());
@@ -1302,6 +1495,8 @@ class SyncEngine {
 			const m = restored ? await import('../recovered/restored') : null;
 			if (m) worked = m.sayWorking();
 			await this.#alone(async () => {
+				// Once the rows are replaced nothing tells which texts had refused words.
+				await this.#undoRefused(ws);
 				const there = new Set(snap.rows.filter((r) => r.entity === 'note').map((r) => r.id));
 				const away = held.filter((id) => !there.has(id));
 				let found: Restored | undefined;
@@ -1342,29 +1537,30 @@ class SyncEngine {
 				}
 				if (found) m!.sayRestored(this.user ?? '', snap.epoch, found);
 				this.#closed(ws, left, kept.words, !!found || kept.words > 0);
-				const { rows: stored, meta, outbox, pictures } = local;
+				const { rows: stored, meta, outbox, takenBack, pictures } = local;
+				const tables = [stored, meta, outbox, takenBack, pictures];
 				this.#owedOf(ws).whole = true;
 				try {
-					const write = async () => {
-						await stored.where('ws').equals(ws).delete();
-						await stored.bulkPut(
-							// Every row here was just made from the server's JSON or the outbox's
-							// plain copies, so none holds reactive state: the deep copy a snapshot
-							// makes of 20,000 rows was a fifth of a first sync, and IndexedDB copies
-							// what it stores anyway.
-							[...replica.rows.values()].map((r) => ({ ws, ...r }))
-						);
-						await this.#takeOut(ws, done);
-						if (found?.pictures.length) await pictures.bulkDelete(found.pictures);
-						await meta.put({
-							ws,
-							seq: snap.seq,
-							epoch: snap.epoch,
-							subnotebooks: snap.subnotebooks ?? {}
-						});
-					};
-					await this.#paid(ws, () =>
-						local.transaction('rw', stored, meta, outbox, pictures, write)
+					await this.#paid(ws, (owed) =>
+						local.transaction('rw', tables, async () => {
+							await stored.where('ws').equals(ws).delete();
+							await stored.bulkPut(
+								// Every row here was just made from the server's JSON or the outbox's
+								// plain copies, so none holds reactive state: the deep copy a snapshot
+								// makes of 20,000 rows was a fifth of a first sync, and IndexedDB copies
+								// what it stores anyway.
+								[...replica.rows.values()].map((r) => ({ ws, ...r }))
+							);
+							await this.#takeOut(ws, owed.edits);
+							await this.#tellRefused(owed);
+							if (found?.pictures.length) await pictures.bulkDelete(found.pictures);
+							await meta.put({
+								ws,
+								seq: snap.seq,
+								epoch: snap.epoch,
+								subnotebooks: snap.subnotebooks ?? {}
+							});
+						})
 					);
 				} catch (err) {
 					// It is all to be done again, and none of what was taken back may go.
@@ -1604,6 +1800,11 @@ class SyncEngine {
 			}
 		}, wait);
 	}
+}
+
+/** The values of the fields an op set. */
+function only<T>(values: Record<string, T>, op: Op): Record<string, T> {
+	return Object.fromEntries(Object.keys(op.fields).map((k) => [k, values[k]]));
 }
 
 function clocksOf(op: Op): Record<string, string> {

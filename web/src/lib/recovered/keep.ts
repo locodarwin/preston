@@ -5,7 +5,7 @@ import { noteName } from '../noteName';
 import type { Entity, Values } from '../sync/entities';
 import type { Picture } from '../sync/db';
 import { docKey } from '../sync/liveBody';
-import type { Op, Replica } from '../sync/replica.svelte';
+import type { Edit, Op, Replica } from '../sync/replica.svelte';
 import { madeAt } from '../uuid';
 import {
 	recoveredDB,
@@ -57,12 +57,12 @@ export function lostFile(p: Picture, why: string): Refused {
 export type Names = Pick<Replica, 'get' | 'noteUpdates' | 'gone'>;
 
 /** The note an op types in, or null for any other edit. */
-export function typingIn(op: Op, replica?: Names): string | null {
+export function typingIn(op: Edit, replica?: Names): string | null {
 	return op.entity === 'note_update' ? noteOf(op, replica) : null;
 }
 
 /** The note an edit is to, or to something on. An edit of a row there already does not say, but the row does. */
-export function noteOf(op: Op, replica?: Names): string | null {
+export function noteOf(op: Edit, replica?: Names): string | null {
 	if (op.entity === 'note') return op.id;
 	const id = op.fields.note_id ?? replica?.get(op.entity, op.id)?.values.note_id;
 	return typeof id === 'string' && id ? id : null;

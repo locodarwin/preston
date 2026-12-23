@@ -4,7 +4,7 @@
 import Dexie, { type Table } from 'dexie';
 import { deviceOwner } from '../owner';
 import * as journal from './journal';
-import type { Op, Row } from './replica.svelte';
+import type { Edit, Op, OpResult, Row } from './replica.svelte';
 import type { SubnotebookRole } from '../roles';
 
 export interface StoredRow extends Row {
@@ -20,6 +20,26 @@ export interface Pending {
 	schema?: number;
 	/** Whoever made it: nobody else sends it. */
 	user?: string;
+}
+
+/**
+ * An edit the server refused. The window that sent it undoes it in `rows`, and
+ * each window undoes it in what it holds itself, whichever of them it was made in.
+ */
+export interface TakenBack {
+	n?: number;
+	ws: string;
+	/** Which fields it set; not what to, which Recovered text has. */
+	edit: Edit;
+	/** The note it was to, or to something on. */
+	note: string | null;
+	/** What the server has in those fields, or nothing when it does not have the row. */
+	server: OpResult['row'];
+	/** The row is not there for this person: all of it goes, and with a note all that is on it. */
+	lacking: boolean;
+	/** The server did not say what it has: the notebook's copy is made again. */
+	unsaid: boolean;
+	at: number;
 }
 
 /** A note's document as it was last seen here, for each one typed in on this device. */
@@ -73,6 +93,7 @@ class LocalDB extends Dexie {
 		string
 	>;
 	outbox!: Table<Pending, number>;
+	takenBack!: Table<TakenBack, number>;
 	written!: Table<Written, [string, string]>;
 	pictures!: Table<Picture, string>;
 
@@ -97,6 +118,7 @@ class LocalDB extends Dexie {
 						p.note ??= '';
 					})
 			);
+		this.version(3).stores({ takenBack: '++n, ws, edit.hlc' });
 	}
 }
 
@@ -133,8 +155,8 @@ export async function wipeLocal(stays: (p: Waits) => boolean = () => false): Pro
 	const kept = journal.edits();
 	journal.clear();
 	try {
-		const { rows, meta, outbox, written, pictures } = local;
-		const tables = [rows, meta, outbox, written, pictures];
+		const { rows, meta, outbox, takenBack, written, pictures } = local;
+		const tables = [rows, meta, outbox, takenBack, written, pictures];
 		const waiting = await local.transaction('rw', tables, async () => {
 			const all = await outbox.orderBy('n').toArray();
 			const stay = new Set((await picturesHere()).filter(stays).map((p) => p.id));

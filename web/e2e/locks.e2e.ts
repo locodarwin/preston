@@ -177,6 +177,67 @@ test('another device sees a lock at once, and typing that crossed it is kept', a
 	await other.close();
 });
 
+test('typing in two windows that crossed a lock is taken back in both, and kept once', async ({
+	page,
+	browser
+}) => {
+	const { ws, id } = await seed(page, 'Tide table', 'High at six.');
+	const other = await browser.newContext({ storageState: OWNER });
+	const [left, right] = [await other.newPage(), await other.newPage()];
+	const online = async (on: boolean) => {
+		await other.setOffline(!on);
+		for (const w of [left, right])
+			await w.evaluate((on) => window.dispatchEvent(new Event(on ? 'online' : 'offline')), on);
+	};
+	const type = async (w: Page, words: string) => {
+		await body(w).click();
+		await w.keyboard.press('Control+End');
+		await w.keyboard.type(words);
+		// Until it is kept on the device.
+		await w.waitForTimeout(700);
+	};
+	for (const w of [left, right]) {
+		await w.setViewportSize({ width: 1600, height: 900 });
+		await w.goto(noteAt(ws, id));
+		await expect(body(w)).toHaveText('High at six.');
+		await synced(w);
+	}
+	await online(false);
+	await type(right, ' Low at noon.');
+	await type(left, ' Wind from the west.');
+	await lockButton(page).click();
+	await expect(lockedLine(page)).toBeVisible();
+	await synced(page);
+	await online(true);
+	for (const w of [left, right]) {
+		await expect(lockedLine(w)).toBeVisible({ timeout: 15_000 });
+		await expect(body(w)).toHaveText('High at six.');
+		await synced(w);
+	}
+	await right.reload();
+	await expect(body(right)).toHaveText('High at six.');
+
+	// Unlocked, both can write in it again, and nothing of theirs is refused.
+	await lockButton(page).click();
+	for (const w of [right, left]) await expect(lockedLine(w)).toHaveCount(0);
+	await type(right, ' Slack at three.');
+	await expect(body(left)).toHaveText('High at six. Slack at three.');
+	await type(left, ' Calm.');
+	await expect
+		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes/${id}`)).body.body, {
+			timeout: 15_000
+		})
+		.toBe('High at six. Slack at three. Calm.');
+
+	await right.goto('/recovered');
+	const kept = right.getByRole('article', { name: 'Tide table' });
+	await expect(kept).toHaveCount(1);
+	const words = await kept.innerText();
+	for (const w of ['Low at noon.', 'Wind from the west.']) expect(words.split(w)).toHaveLength(2);
+	for (const w of ['Slack at three.', 'Calm.']) expect(words).not.toContain(w);
+	await other.close();
+});
+
 /** Selects some words of the note by searching for them, as a drag would. */
 async function select(page: Page, words: string) {
 	await page.evaluate((w) => {

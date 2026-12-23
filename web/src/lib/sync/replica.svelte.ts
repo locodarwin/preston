@@ -177,6 +177,31 @@ export interface OpResult {
 	row?: { entity: string; id: string; fields: Values; clocks: Record<string, string> };
 }
 
+/** What of an op says which fields it set: the values don't matter. */
+export type Edit = Pick<Op, 'entity' | 'id' | 'hlc' | 'fields'>;
+
+/**
+ * A row without a rejected op: each field it was the last local write to goes
+ * back to the server's copy, or away if the server has none. Null when nothing
+ * is left of the row, and undefined when the op is not in it.
+ */
+export function takeBack(row: Row, op: Edit, server: OpResult['row']): Row | null | undefined {
+	const values = { ...row.values };
+	const clocks = { ...row.clocks };
+	const mine = Object.keys(op.fields).filter((name) => clocks[name] === op.hlc);
+	if (!mine.length) return undefined;
+	for (const name of mine) {
+		if (server) {
+			values[name] = server.fields[name];
+			clocks[name] = server.clocks[name];
+		} else {
+			delete values[name];
+			delete clocks[name];
+		}
+	}
+	return !server && !Object.keys(clocks).length ? null : { ...row, values, clocks };
+}
+
 export const rowKey = (entity: string, id: string) => `${entity}/${id}`;
 
 /** The entities whose rows hang off a note, by their note_id. */
@@ -352,32 +377,12 @@ export class Replica {
 		return row;
 	}
 
-	/**
-	 * Undoes a rejected op: each field it was the last local write to goes
-	 * back to the server's copy, or away if the server has none. Returns the
-	 * row as it now stands, or null if it is gone.
-	 */
-	revert(op: Op, server: OpResult['row']): Row | null | undefined {
+	/** Undoes a rejected op, as takeBack does. Returns what that returns. */
+	revert(op: Edit, server: OpResult['row']): Row | null | undefined {
 		const row = this.get(op.entity, op.id);
-		if (!row) return undefined;
-		const values = { ...row.values };
-		const clocks = { ...row.clocks };
-		for (const name of Object.keys(op.fields)) {
-			if (clocks[name] !== op.hlc) continue;
-			if (server) {
-				values[name] = server.fields[name];
-				clocks[name] = server.clocks[name];
-			} else {
-				delete values[name];
-				delete clocks[name];
-			}
-		}
-		if (!server && Object.keys(clocks).length === 0) {
-			this.#delete(op.entity, op.id);
-			return null;
-		}
-		const next = { ...row, values, clocks };
-		this.#set(next);
+		const next = row && takeBack(row, op, server);
+		if (next === null) this.#delete(op.entity, op.id);
+		else if (next) this.#set(next);
 		return next;
 	}
 

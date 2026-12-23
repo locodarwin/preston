@@ -107,6 +107,8 @@ beforeEach(async () => {
 	toasts.items = [];
 	engine.user = 'ada';
 	await engine.start([ws]);
+	// It looks for something to send as it starts: what is written next is not in that.
+	await engine.flush();
 });
 afterEach(() => {
 	engine.stop();
