@@ -29,6 +29,8 @@ let hold: Promise<void> | undefined;
 /** The server's whole copy, for a device that starts again, and its epoch. */
 let copy: { entity: Entity; id: string; fields: Values; clocks: Record<string, string> }[] = [];
 let epoch = 'e';
+/** What this person may see has changed: the next pull is told to start again. */
+let access = false;
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('../api/client', async (actual) => {
@@ -45,6 +47,10 @@ vi.mock('../api/client', async (actual) => {
 				const top = Math.max(0, ...log.map((e) => e.seq));
 				if (path.endsWith('/bootstrap')) return { seq: top, epoch, subnotebooks: {}, rows: copy };
 				const { after, epoch: theirs } = o.params.query!;
+				if (access) {
+					access = false;
+					throw new real.ApiError('gone', 'What you can see changed.', 410);
+				}
 				if (theirs !== epoch) throw new real.ApiError('gone', 'Start again.', 410);
 				pulls.push(after);
 				const seq = Math.min(top, after + stretch);
@@ -162,6 +168,7 @@ beforeEach(async () => {
 	offline = false;
 	hold = undefined;
 	epoch = 'e';
+	access = false;
 	answer = () => null;
 	toasts.items = [];
 	engine.user = 'ada';
@@ -400,6 +407,30 @@ describe('a note that goes out of sight', () => {
 		expect(lib().note(mine)?.title).toBe('Mine');
 		expect(told[0]?.ids).toEqual(['hose']);
 		expect((await kept()).filter((r) => r.why === WHY).map(textOf)).toEqual(['Green hose']);
+	});
+
+	it('leaves a note begun just as the whole copy is asked for', async () => {
+		// Made while the device reads what it has not sent: that answer lacks it.
+		let mine: Promise<string> | undefined;
+		const where = local.outbox.where.bind(local.outbox);
+		const reads = vi.spyOn(local.outbox, 'where').mockImplementationOnce(((by: string) => {
+			const list = where(by);
+			queueMicrotask(() => (mine = createNote(ws, { subnotebookId: null, title: 'Just begun' })));
+			return list;
+		}) as never);
+		copy = [...lib().rows.values()].map((r) => ({
+			entity: r.entity,
+			id: r.id,
+			fields: { ...r.values },
+			clocks: { ...r.clocks }
+		}));
+		access = true;
+		await engine.pull(ws);
+		reads.mockRestore();
+		expect(mine).toBeDefined();
+		expect(lib().note(await mine!)?.title).toBe('Just begun');
+		expect(told).toEqual([]);
+		expect(await kept()).toEqual([]);
 	});
 
 	it('takes the files kept of it from the device', async () => {

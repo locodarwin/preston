@@ -1002,15 +1002,20 @@ class SyncEngine {
 		try {
 			// The notes the server has given this device, or taken from it. One made here
 			// and sent while the copy is read may not be in the copy, and has not gone.
-			await this.#edits;
+			// Those here are listed before what was not sent is read: one begun during that
+			// read would be missed there, and taken for one the server had.
+			let edits: Promise<unknown>;
+			do {
+				edits = this.#edits;
+				await edits;
+			} while (edits !== this.#edits);
+			const here = [...replica.rows.values()].filter((r) => r.entity === 'note').map((r) => r.id);
 			const made = new Set(
 				(await local.outbox.where('ws').equals(ws).toArray())
 					.filter(({ op }) => op.entity === 'note' && 'created_by' in op.fields)
 					.map(({ op }) => op.id)
 			);
-			const held = [...replica.rows.values()]
-				.filter((r) => r.entity === 'note' && !made.has(r.id))
-				.map((r) => r.id);
+			const held = here.filter((id) => !made.has(id));
 			const snap = await call(
 				api.GET('/notebooks/{notebookId}/sync/bootstrap', {
 					params: { path: { notebookId: ws }, query: { schema: SYNC_SCHEMA } }
