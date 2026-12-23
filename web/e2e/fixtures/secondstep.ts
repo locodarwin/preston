@@ -1,40 +1,22 @@
 // Signing in by email link, and setting up an authenticator app, for the
 // second step's browser tests.
 import { expect, type BrowserContext, type Page } from '@playwright/test';
-import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA } from '../helpers';
+import { newestLinkIn, newLinkIn } from '../mail';
 import { appCode } from './totp';
 
-/** The newest sign-in or invite link sent to an address, or '' if none. */
-function newestLink(to: string): string {
-	const dir = join(DATA, 'mail');
-	let files: string[];
-	try {
-		files = readdirSync(dir).filter((f) => f.endsWith('.eml'));
-	} catch {
-		return '';
-	}
-	for (const f of files.sort().reverse()) {
-		const text = readFileSync(join(dir, f), 'utf8');
-		const found = text.match(/https?:\/\/\S+token=[\w-]+/)?.[0];
-		if (text.includes(`To: ${to}\r\n`) && found) return found;
-	}
-	return '';
-}
+const MAIL = join(DATA, 'mail');
 
 /** Asks for a sign-in link in a page of the context, and opens it there. */
 export async function emailLink(context: BrowserContext, email: string): Promise<Page> {
-	const before = newestLink(email);
+	const before = newestLinkIn(MAIL, email);
 	const page = await context.newPage();
 	await page.goto('/login');
 	await page.getByLabel('Email').fill(email);
 	await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
 	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-	await expect
-		.poll(() => newestLink(email), { message: `a new link to ${email}` })
-		.not.toBe(before);
-	await page.goto(newestLink(email));
+	await page.goto(await newLinkIn(MAIL, email, before));
 	return page;
 }
 

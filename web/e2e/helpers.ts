@@ -8,11 +8,11 @@ import {
 	type Page
 } from '@playwright/test';
 import { execFile } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { deflateSync } from 'node:zlib';
 import { settle } from './axe';
+import { emailsIn, newestLinkIn, newLinkIn } from './mail';
 
 export const DATA = join(import.meta.dirname, '../..', process.env.PRESTON_E2E_DIR || 'tmp/e2e');
 export const OWNER = join(
@@ -31,6 +31,8 @@ export const SIGNED_OUT = { storageState: { cookies: [], origins: [] } };
 export async function atHome(page: Page) {
 	await expect(page).toHaveURL((url) => url.pathname === '/');
 	await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+	// Signed out, "/" leads on to the sign-in page, which has such a heading too.
+	await expect(page).toHaveURL((url) => url.pathname === '/');
 }
 
 /** Waits for the notebook's own page to say there is no subnotebook in it. */
@@ -45,50 +47,10 @@ export function uniqueEmail(prefix: string): string {
 	return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
 }
 
-/** The emails sent so far, newest first. */
-function emails(): string[] {
-	const dir = join(DATA, 'mail');
-	try {
-		return readdirSync(dir)
-			.filter((f) => f.endsWith('.eml'))
-			.sort()
-			.reverse()
-			.map((f) => readFileSync(join(dir, f), 'utf8'));
-	} catch {
-		return [];
-	}
-}
+const MAIL = join(DATA, 'mail');
 
-/**
- * Waits for the newest email to an address that carries a sign-in or
- * invite link and returns the link. Notification emails, which have no
- * token, are passed over.
- */
-export async function linkFromEmail(to: string): Promise<string> {
-	let link = '';
-	await expect
-		.poll(
-			() => {
-				for (const text of emails()) {
-					const found = text.match(/https?:\/\/\S+token=[\w-]+/)?.[0];
-					if (text.includes(`To: ${to}\r\n`) && found) return (link = found);
-				}
-				return '';
-			},
-			{ message: `email to ${to}`, timeout: 10_000 }
-		)
-		.not.toBe('');
-	return link;
-}
-
-/** The newest sign-in or invite link sent to an address, or '' if none. */
-function newestLink(to: string): string {
-	for (const text of emails()) {
-		const found = text.match(/https?:\/\/\S+token=[\w-]+/)?.[0];
-		if (text.includes(`To: ${to}\r\n`) && found) return found;
-	}
-	return '';
-}
+/** Waits for an email to an address that carries a sign-in or invite link, and returns the newest one's. */
+export const linkFromEmail = (to: string): Promise<string> => newLinkIn(MAIL, to, '', 10_000);
 
 /**
  * Signs an existing account in afresh, in a context of its own, by an
@@ -97,15 +59,12 @@ function newestLink(to: string): string {
  */
 export async function freshSignIn(context: BrowserContext, email: string): Promise<Page> {
 	const page = await context.newPage();
-	const before = newestLink(email);
+	const before = newestLinkIn(MAIL, email);
 	await page.goto('/login');
 	await page.getByLabel(/email/i).fill(email);
 	await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
 	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-	await expect
-		.poll(() => newestLink(email), { message: `a new link to ${email}` })
-		.not.toBe(before);
-	await page.goto(newestLink(email));
+	await page.goto(await newLinkIn(MAIL, email, before));
 	await atHome(page);
 	return page;
 }
@@ -143,7 +102,7 @@ export async function emailTo(to: string, subject: RegExp, holding = ''): Promis
 		.poll(
 			() => {
 				found =
-					emails().find(
+					emailsIn(MAIL).find(
 						(text) =>
 							text.includes(`To: ${to}\r\n`) &&
 							subject.test(text.match(/^Subject: (.*)\r$/m)?.[1] ?? '') &&

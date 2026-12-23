@@ -15,6 +15,7 @@ import {
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { apiCall, atHome } from './helpers';
+import { newestLinkIn, newLinkIn } from './mail';
 
 const BIN = join(import.meta.dirname, '../../bin/preston');
 const OWN = join(import.meta.dirname, '../../tmp/own');
@@ -204,18 +205,10 @@ export class OwnServer {
 	/** Asks someone into a notebook by email, and gives the link in it. */
 	async invite(from: Page, notebook: string, email: string, role = 'member'): Promise<string> {
 		const dir = join(this.dir, 'mail');
-		const had = readdirSync(dir);
+		const before = newestLinkIn(dir, email);
 		const sent = await apiCall(from, 'POST', `/notebooks/${notebook}/invites`, { email, role });
 		expect(sent.status).toBe(201);
-		let link: string | undefined;
-		await expect
-			.poll(() => {
-				const mail = readdirSync(dir).filter((f) => f.endsWith('.eml') && !had.includes(f));
-				const text = mail.map((f) => readFileSync(join(dir, f), 'utf8')).join();
-				return (link = text.match(/https?:\/\/\S+token=[\w-]+/)?.[0]);
-			})
-			.toBeTruthy();
-		return link!;
+		return newLinkIn(dir, email, before);
 	}
 	/** Joins with such a link, on a device of their own unless one is given. */
 	async join(browser: Browser, link: string, name: string, context?: BrowserContext) {
