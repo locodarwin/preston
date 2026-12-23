@@ -310,7 +310,7 @@ test('words typed offline in a paragraph deleted meanwhile are in Recovered text
 	await other.close();
 });
 
-test('a pasted picture reaches the other device, and offline it says it needs a connection', async ({
+test('a pasted picture reaches the other device, and one pasted offline does once connected', async ({
 	browser
 }) => {
 	const { page, context, at } = await aNote(() => browser.newContext(SIGNED_OUT));
@@ -339,15 +339,11 @@ test('a pasted picture reaches the other device, and offline it says it needs a 
 	const { page: laptop, other } = await anotherDevice(context);
 	await laptop.goto(at());
 	await expect.poll(() => shown(laptop), { timeout: 15_000 }).toEqual([60]);
-	// A picture goes to the server as it is put in, so offline it is refused, and says why.
 	await offline(context, true);
 	await paste(90);
-	await expect(
-		page.getByRole('alert').filter({ hasText: 'Adding an image needs a connection.' })
-	).toBeVisible();
-	expect(await shown(page)).toEqual([60]);
+	await expect.poll(() => shown(page)).toEqual([60, 90]);
+	expect(await shown(laptop)).toEqual([60]);
 	await offline(context, false);
-	await paste(90);
 	await expect.poll(() => shown(laptop), { timeout: 20_000 }).toEqual([60, 90]);
 	await other.close();
 });

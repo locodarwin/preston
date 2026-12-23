@@ -164,8 +164,11 @@ test.describe('the editor', () => {
 		await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(120);
 
 		// The file is the note's, and the note's Markdown points at it.
-		const files = (await apiCall(page, 'GET', `/notebooks/${ws}/note-attachments`)).body.items;
-		expect(files.map((f: { filename: string }) => f.filename)).toEqual(['north-bed.png']);
+		// It shows before it is there.
+		const list = async (): Promise<{ id: string; filename: string }[]> =>
+			(await apiCall(page, 'GET', `/notebooks/${ws}/note-attachments`)).body.items;
+		await expect.poll(async () => (await list()).map((f) => f.filename)).toEqual(['north-bed.png']);
+		const files = await list();
 		await expect
 			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items[0].body)
 			.toContain(`![north-bed](/api/v1/notebooks/${ws}/attachments/${files[0].id}/file)`);

@@ -129,7 +129,11 @@ test.describe('drawings', () => {
 		);
 	});
 
-	test('a picture goes in a drawing, from a file', async ({ page, isMobile }) => {
+	test('a picture goes in a drawing, from a file, and needs a connection for it', async ({
+		page,
+		context,
+		isMobile
+	}) => {
 		test.skip(isMobile, 'drawn with a mouse at the desktop width');
 		const { ws } = await seed(page);
 		await openNote(page, ws);
@@ -150,9 +154,18 @@ test.describe('drawings', () => {
 		const area = (await stage.boundingBox())!;
 		await page.mouse.click(area.x + area.width * 0.2, area.y + area.height * 0.85);
 		const picker = page.getByRole('dialog', { name: 'Insert an image' });
-		await picker
-			.locator('input[type="file"]')
-			.setInputFiles({ name: 'heron.png', mimeType: 'image/png', buffer: pngBuffer(40, 30) });
+		const choose = () =>
+			picker
+				.locator('input[type="file"]')
+				.setInputFiles({ name: 'heron.png', mimeType: 'image/png', buffer: pngBuffer(40, 30) });
+		await expect(picker).toBeVisible();
+		await context.setOffline(true);
+		await choose();
+		await expect(page.getByText('This picture needs a connection.').first()).toBeVisible();
+		await expect(picker).toBeVisible();
+		await expect(stage.locator('image')).toHaveCount(0);
+		await context.setOffline(false);
+		await choose();
 		await expect(picker).toBeHidden();
 		await expect
 			.poll(async () => (await shapes(page, ws)).filter((s) => s.kind === 'image').length)
