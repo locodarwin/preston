@@ -34,13 +34,17 @@ vi.mock('./api/client', async (actual) => {
 });
 
 const { engine } = await import('./sync/engine.svelte');
-const { wipeLocal } = await import('./sync/db');
+const { local, wipeLocal } = await import('./sync/db');
 const { openText } = await import('./sync/openTexts');
 const { sendTyping } = await import('./sync/sendTyping');
 const { session } = await import('./session.svelte');
-const { heldFor } = await import('./sync/held');
-const { notSentBeforeDeleting, sessionEnded, warnOfUnsent } = await import('./signout');
-const { recoveredFor, textOf } = await import('./recovered/store');
+const { heldFor, hold } = await import('./sync/held');
+const journal = await import('./sync/journal');
+const { draftsOf, keepDraft } = await import('./sync/commentDrafts');
+const { deviceOwner, setOwner } = await import('./owner');
+const { claimDevice, notSentBeforeDeleting, sessionEnded, signOutHere, warnOfUnsent } =
+	await import('./signout');
+const { recoveredDB, recoveredFor, textOf } = await import('./recovered/store');
 const { toasts } = await import('./toasts.svelte');
 
 const ws = 'w1';
@@ -76,6 +80,8 @@ beforeEach(async () => {
 		}
 	);
 	await wipeLocal();
+	await recoveredDB.texts.clear();
+	session.user = null;
 	for (const t of [...toasts.items]) toasts.dismiss(t.id);
 	pushed = [];
 	offline = false;
@@ -137,4 +143,128 @@ it('a history waits only so long for what was typed to go', async () => {
 	expect(performance.now() - from).toBeLessThan(200);
 	expect(pushed).toEqual([]);
 	await vi.waitFor(() => expect(pushed).toHaveLength(1));
+});
+
+describe('the way out', () => {
+	const me = { id: 'ada' } as NonNullable<typeof session.user>;
+	const titles = (edits: { op: Op }[]) => edits.map((e) => e.op.fields.title);
+	const comment = { user: 'ada', ws, note: 'p1', on: 'note' };
+	beforeEach(() => {
+		session.user = me;
+		setOwner('ada');
+	});
+
+	it('keeps what is typed while the session ends', async () => {
+		await signOutHere(new Set(), async () => {
+			close = typing('Typed late', true);
+		});
+		expect(titles(heldFor('ada'))).toEqual(['Typed late']);
+		expect(said()).toEqual(['You were signed out. Sign in again to send 1 change not sent yet.']);
+		expect(await local.outbox.count()).toBe(0);
+		expect(deviceOwner()).toBeNull();
+	});
+
+	it('deletes what the person agreed to, and nothing else', async () => {
+		offline = true;
+		await engine.mutate(ws, 'note', 'p1', { title: 'Let go' });
+		keepDraft(comment, 'Let go too');
+		let agreed: Parameters<typeof signOutHere>[0];
+		expect(await warnOfUnsent((ids) => (agreed = ids))).toBe(true);
+		expect(said()).toEqual([
+			'1 change not sent yet and 1 comment not posted yet. Signing out here deletes them.'
+		]);
+		toasts.items[0].action!.run();
+		// Asked with that, it asks no more; with more written, it does.
+		expect(await warnOfUnsent(() => {}, { agreed })).toBe(false);
+		keepDraft({ ...comment, on: 'words', anchor: 'a' }, 'Another');
+		expect(await warnOfUnsent(() => {}, { agreed })).toBe(true);
+		await signOutHere(agreed, async () => {
+			close = typing('Typed late');
+		});
+		expect(titles(heldFor('ada'))).toEqual(['Typed late']);
+		expect(draftsOf('ada').map((d) => d.text)).toEqual(['Another']);
+	});
+
+	it('puts a comment on what has gone since in Recovered text', async () => {
+		await engine.mutate(ws, 'note', 'p1', { title: 'The harbor' });
+		keepDraft({ ...comment, on: 'reply:t1' }, 'To nobody');
+		expect(await warnOfUnsent(() => {})).toBe(false);
+		expect((await recoveredFor('ada')).map(textOf)).toEqual(['To nobody']);
+		expect(draftsOf('ada')).toEqual([]);
+	});
+
+	it('forgets everything when the account goes', async () => {
+		offline = true;
+		await engine.mutate(ws, 'note', 'p1', { title: 'Gone' });
+		keepDraft(comment, 'Gone too');
+		await signOutHere('all', async () => {});
+		expect(heldFor('ada')).toEqual([]);
+		expect(draftsOf('ada')).toEqual([]);
+	});
+
+	it('leaves what another tab held a moment ago', async () => {
+		hold('ada', [
+			{ ws, op: { opId: 'x', entity: 'note', id: 'p2', hlc: '1', fields: { title: 'Theirs' } } }
+		]);
+		await signOutHere(new Set(), async () => {});
+		expect(titles(heldFor('ada'))).toEqual(['Theirs']);
+	});
+
+	it('ends nothing when someone is signed in here again', async () => {
+		offline = true;
+		await engine.mutate(ws, 'note', 'p1', { title: 'Mine' });
+		await engine.unsent();
+		expect(await sessionEnded(true)).toBe(false);
+		// The next start sends it.
+		expect(titles(await local.outbox.toArray())).toEqual(['Mine']);
+		expect(engine.running).toBe(false);
+	});
+
+	it("puts this tab's last words in Recovered text when the device is another's by now", async () => {
+		offline = true;
+		setOwner('ned');
+		await engine.mutate(ws, 'subnotebook', 's1', { name: 'House' });
+		close = typing('The harbor');
+		expect(await sessionEnded()).toBe(false);
+		expect((await recoveredFor('ada')).map(textOf).sort()).toEqual(['House', 'The harbor']);
+		expect(await local.outbox.count()).toBe(0);
+		expect(deviceOwner()).toBe('ned');
+	});
+
+	it.each(['a copy', 'edits that waited', 'the journal'])(
+		'gives what was left here in %s to whoever wrote it when someone else signs in',
+		async (where) => {
+			offline = true;
+			const op: Op = { opId: 'x', entity: 'note', id: 'p1', hlc: '1', fields: { title: 'Left' } };
+			engine.stop();
+			keepDraft(comment, 'Half a comment');
+			if (where === 'a copy') await local.outbox.add({ ws, op });
+			else {
+				setOwner(null);
+				if (where === 'the journal')
+					journal.keep({ key: 'x', ws, ops: [op], rows: [], schema: 1, user: 'ada' });
+				else hold('ada', [{ ws, op }]);
+			}
+			expect(await claimDevice('ned')).toBe(where === 'a copy');
+			expect((await recoveredFor('ada')).map(textOf).sort()).toEqual(['Half a comment', 'Left']);
+			expect(await recoveredFor('ned')).toEqual([]);
+			expect(heldFor('ada')).toEqual([]);
+			expect(draftsOf('ada')).toEqual([]);
+			expect(journal.unfinished()).toEqual([]);
+			expect(await local.outbox.count()).toBe(0);
+		}
+	);
+
+	it("never sends another's edit, nor loses it when it can't be put away", async () => {
+		const op: Op = { opId: 'x', entity: 'note', id: 'p1', hlc: '1', fields: { title: 'Left' } };
+		await local.outbox.add({ ws, op, user: 'ned' });
+		const full = vi.spyOn(recoveredDB.texts, 'bulkAdd').mockRejectedValue(new Error('full'));
+		const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await engine.flush();
+		await signOutHere(new Set(), async () => {});
+		expect(pushed).toEqual([]);
+		expect(titles(await local.outbox.toArray())).toEqual(['Left']);
+		full.mockRestore();
+		warned.mockRestore();
+	});
 });

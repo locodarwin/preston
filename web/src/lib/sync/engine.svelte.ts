@@ -94,8 +94,15 @@ class SyncEngine {
 	onUpdateRequired: () => void = () => {};
 	/** The person the edits are made as, sent with each push. */
 	user: string | null = null;
-	/** The browser signed in as someone else since: the page must start again. */
-	onOtherUser: () => void = () => {};
+	/** Said with each edit kept here: whoever made it. */
+	get #by() {
+		return { schema: SYNC_SCHEMA, user: this.user ?? undefined };
+	}
+	/**
+	 * The browser signed in as someone else since: the page must start again, once
+	 * what was typed here is saved. Nothing goes until it has.
+	 */
+	onOtherUser: () => void = () => this.stop();
 
 	#clock = new Clock(deviceId());
 	#socket: WebSocket | null = null;
@@ -406,12 +413,12 @@ class SyncEngine {
 			ws,
 			ops: staged.map((s) => s.op),
 			rows: staged.map((s) => s.row),
-			schema: SYNC_SCHEMA
+			...this.#by
 		});
 		return this.#settle(kept, async () => {
 			await local.transaction('rw', local.rows, local.outbox, async () => {
 				await local.rows.bulkPut(staged.map(({ row }) => ({ ws, ...row })));
-				await local.outbox.bulkAdd(staged.map(({ op }) => ({ ws, op, schema: SYNC_SCHEMA })));
+				await local.outbox.bulkAdd(staged.map(({ op }) => ({ ws, op, ...this.#by })));
 			});
 			journal.done(key);
 			this.pending += staged.length;
@@ -480,7 +487,7 @@ class SyncEngine {
 				ws,
 				ops: [staged.op],
 				rows: [staged.row],
-				schema: SYNC_SCHEMA
+				...this.#by
 			});
 			replica.apply(staged.row);
 		} catch (err) {
@@ -490,7 +497,7 @@ class SyncEngine {
 		return this.#settle(kept, async () => {
 			await local.transaction('rw', local.rows, local.outbox, async () => {
 				await local.rows.put({ ws, ...row });
-				await local.outbox.add({ ws, op, schema: SYNC_SCHEMA });
+				await local.outbox.add({ ws, op, ...this.#by });
 			});
 			journal.done(op.opId);
 			this.pending++;
@@ -538,7 +545,7 @@ class SyncEngine {
 					ws,
 					ops: prepared.map((p) => p.op),
 					rows: prepared.map((p) => p.row),
-					schema: SYNC_SCHEMA
+					...this.#by
 				});
 			}
 			for (const { row } of prepared) replica.apply(row);
@@ -549,7 +556,7 @@ class SyncEngine {
 		return this.#settle(kept, async () => {
 			await local.transaction('rw', local.rows, local.outbox, async () => {
 				await local.rows.bulkPut(prepared.map(({ row }) => ({ ws, ...row })));
-				await local.outbox.bulkAdd(prepared.map(({ op }) => ({ ws, op, schema: SYNC_SCHEMA })));
+				await local.outbox.bulkAdd(prepared.map(({ op }) => ({ ws, op, ...this.#by })));
 			});
 			if (key) journal.done(key);
 			this.pending += prepared.length;
@@ -570,7 +577,9 @@ class SyncEngine {
 					const stored = await local.rows.get([e.ws, row.entity, row.id]);
 					await local.rows.put({ ...journal.merge(stored, row), ws: e.ws });
 				}
-				await local.outbox.bulkAdd(e.ops.map((op) => ({ ws: e.ws, op, schema: e.schema })));
+				await local.outbox.bulkAdd(
+					e.ops.map((op) => ({ ws: e.ws, op, schema: e.schema, user: e.user }))
+				);
 			}
 		});
 		journal.clear(entries.map((e) => e.key));
@@ -587,6 +596,24 @@ class SyncEngine {
 		return local.outbox.orderBy('n').toArray();
 	}
 
+	/**
+	 * Saves the last words here, before this device's copy goes: they are in the outbox,
+	 * or the journal, with whatever was typed while the rest was put there. Nothing
+	 * more is, if nothing is open to type in.
+	 */
+	async lastWords(): Promise<void> {
+		for (let round = 1; round <= 20; round++) {
+			saveTyping(true);
+			const saved = this.#edits;
+			await saved;
+			saveTyping(true);
+			if (saved === this.#edits) return;
+		}
+	}
+
+	/** Whether an edit is this person's to send, and not one left by whoever was here before. */
+	#mine = (p: Pending) => !p.user || !this.user || p.user === this.user;
+
 	/** Sends unsent edits, oldest first. One tab at a time does this. */
 	async flush() {
 		if (!this.#running || this.updateRequired) return;
@@ -598,7 +625,7 @@ class SyncEngine {
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this run
 			const stuck = new Map<string, unknown>();
 			for (;;) {
-				const next = local.outbox.orderBy('n').filter((p) => !stuck.has(p.ws));
+				const next = local.outbox.orderBy('n').filter((p) => this.#mine(p) && !stuck.has(p.ws));
 				const batch = onePush(await next.limit(most).toArray());
 				if (batch.length === 0) break;
 				const ws = batch[0].ws;
@@ -1128,7 +1155,6 @@ class SyncEngine {
 		}
 		if (err instanceof ApiError && err.code === 'other_user') {
 			// Refused whole: these edits are not the new person's to send.
-			this.stop();
 			this.onOtherUser();
 			return;
 		}

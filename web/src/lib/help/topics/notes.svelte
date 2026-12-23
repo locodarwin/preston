@@ -159,6 +159,10 @@
 	threads come first in the tab, with no words highlighted.
 </p>
 <p>
+	A comment you have not posted yet stays in its box on this device, also when you go to another
+	note or close Preston, until you post it or choose Cancel.
+</p>
+<p>
 	Comments take Markdown: bold, italic, lists, checklists, quotes, code blocks, mentions, and
 	<code>/note</code> to refer to a note. You can tick the boxes in a comment you wrote. Pictures pasted
 	or dropped in go in the note's files and show in the comment.

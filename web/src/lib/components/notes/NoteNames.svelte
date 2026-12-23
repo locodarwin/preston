@@ -1,9 +1,12 @@
 <script lang="ts">
 	// The other names of what a note is about.
 	import X from '@lucide/svelte/icons/x';
+	import { untrack } from 'svelte';
 	import { announce } from '../../announce.svelte';
+	import { engine } from '../../sync/engine.svelte';
 	import type { Note } from '../../sync/entities';
-	import { setAliases } from '../../sync/notes';
+	import { openText } from '../../sync/openTexts';
+	import { cleanNames, setAliases } from '../../sync/notes';
 
 	interface Props {
 		ws: string;
@@ -20,13 +23,29 @@
 		if (focus) input?.focus();
 	});
 
-	function add() {
-		const names = typed.split('\n').filter((n) => n.trim());
-		typed = '';
-		if (!names.length) return;
-		void setAliases(ws, note.id, [...note.aliases, ...names]);
-		announce(`Added ${names.join(', ')}`);
+	// What is in the field is saved when it is left. When the page may be going, it is
+	// saved as it stands, and stays in the field: more typed there takes its place.
+	let kept = $state.raw<string[]>([]);
+	const shown = $derived(note.aliases.filter((n) => !kept.includes(n)));
+	// The note it was opened for: by the time it goes, another may be showing.
+	const id = untrack(() => note.id);
+	function save(): string[] {
+		const names = cleanNames(typed.split('\n'));
+		if (names.join('\n') === kept.join('\n')) return names;
+		const had = (engine.replica(ws)?.note(id)?.aliases ?? []).filter((n) => !kept.includes(n));
+		void setAliases(ws, id, [...had, ...names]);
+		kept = names.filter((n) => !had.includes(n));
+		return names;
 	}
+	function add() {
+		if (!typed && !kept.length) return;
+		const names = save();
+		typed = '';
+		kept = [];
+		if (names.length) announce(`Added ${names.join(', ')}`);
+	}
+	$effect(() => openText({ save: () => void save(), leaving: true }));
+	$effect(() => () => add());
 	function remove(name: string) {
 		void setAliases(
 			ws,
@@ -39,7 +58,7 @@
 </script>
 
 <div class="names">
-	{#each note.aliases as name (name)}
+	{#each shown as name (name)}
 		<span class="name"
 			>{name}{#if !locked}<button
 					type="button"

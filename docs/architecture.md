@@ -4,17 +4,17 @@ Preston is one Go program with the web app inside it. The web app keeps a copy o
 
 ## Names
 
-| In the app | In the code |
-| --- | --- |
-| Notebook | `notebook`: what people belong to, and what invitations and roles are for |
-| My Notebook | a `notebook` with `is_personal`: one for each person, never shared |
-| Subnotebook | `subnotebook`: what notes and files are filed in |
-| Note | `note`: a live document with notes under it |
-| Unfiled | the notes whose `subnotebook_id` is null: each person has their own in each notebook |
-| Quick note | nothing of its own: it makes an ordinary note, at the first letter |
-| Template (Meeting, Recipe) | `note_template`: what a new note can start from |
-| Field on a note (Date, Serves) | `note_field` |
-| Dictionary | `dictionary_word`: a word the spell checker accepts |
+| In the app                     | In the code                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| Notebook                       | `notebook`: what people belong to, and what invitations and roles are for            |
+| My Notebook                    | a `notebook` with `is_personal`: one for each person, never shared                   |
+| Subnotebook                    | `subnotebook`: what notes and files are filed in                                     |
+| Note                           | `note`: a live document with notes under it                                          |
+| Unfiled                        | the notes whose `subnotebook_id` is null: each person has their own in each notebook |
+| Quick note                     | nothing of its own: it makes an ordinary note, at the first letter                   |
+| Template (Meeting, Recipe)     | `note_template`: what a new note can start from                                      |
+| Field on a note (Date, Serves) | `note_field`                                                                         |
+| Dictionary                     | `dictionary_word`: a word the spell checker accepts                                  |
 
 ## Synced rows
 
@@ -52,24 +52,24 @@ The name is never stored and never synced, so it cannot be out of date or merge 
 
 Each row has a scope, read from the row or from the one it hangs off (`syncer/scope.go`), and every change is logged under it.
 
-| Scope | Rows | Seen by |
-| --- | --- | --- |
-| A subnotebook | it, its notes and what is on them, its files, its words | whoever has a role in it |
-| One person | the notes in their Unfiled and what is on them, their own words | that person, and no owner or admin |
-| The notebook | templates, the notebook's words and its own files | members, not guests |
-| Everyone | notebook themes | members and guests |
+| Scope         | Rows                                                            | Seen by                            |
+| ------------- | --------------------------------------------------------------- | ---------------------------------- |
+| A subnotebook | it, its notes and what is on them, its files, its words         | whoever has a role in it           |
+| One person    | the notes in their Unfiled and what is on them, their own words | that person, and no owner or admin |
+| The notebook  | templates, the notebook's words and its own files               | members, not guests                |
+| Everyone      | notebook themes                                                 | members and guests                 |
 
 The scope of a note is its subnotebook, or the person in `unfiled_by`. Everything on a note has the note's scope and none of its own.
 
 What a role in a subnotebook may do is one table in `authz/subnotebook.go`, and nothing else decides it:
 
-| | Owner | Editor | Commenter | Reader |
-| --- | --- | --- | --- | --- |
-| Read notes, comments and files | yes | yes | yes | yes |
-| Comment | yes | yes | yes | |
-| Change, move and delete notes and files, change the subnotebook's name and look, archive it | yes | yes | | |
-| Read the history of notes and of the subnotebook | yes | yes | | |
-| Delete it, invite people, change their roles, delete others' comments, release a file, move it to another notebook | yes | | | |
+|                                                                                                                    | Owner | Editor | Commenter | Reader |
+| ------------------------------------------------------------------------------------------------------------------ | ----- | ------ | --------- | ------ |
+| Read notes, comments and files                                                                                     | yes   | yes    | yes       | yes    |
+| Comment                                                                                                            | yes   | yes    | yes       |        |
+| Change, move and delete notes and files, change the subnotebook's name and look, archive it                        | yes   | yes    |           |        |
+| Read the history of notes and of the subnotebook                                                                   | yes   | yes    |           |        |
+| Delete it, invite people, change their roles, delete others' comments, release a file, move it to another notebook | yes   |        |           |        |
 
 - **The owner** is whoever made the subnotebook, until they hand it over.
 - **In a subnotebook that is not private,** the notebook's members are editors, and its owners and admins have the owner's role. A guest has the role they were given.
@@ -220,6 +220,22 @@ One that is emptied again is deleted with an op that says `ifBlank`. The server 
 ## Moving several notes
 
 What is picked in a list is kept by `components/notes/picking.svelte.ts`, on this device and for this visit only. Moves and deletions all go through `moveNotes` and `deleteNotes` (`sync/notes.ts`), whether they come from the bar, a key, a menu or a drag. They take the outermost of the notes given, with all that is under them, leave out locked ones and say which, and write in one step, so one Undo takes it all back. A drag to the left pane (`carrying.svelte.ts`) only chooses the place.
+
+## Leaving a device
+
+A session ends when someone signs out here, in another tab or from another device, or when it gets too old. The device's copy of the notebooks goes then. What the person wrote and never sent does not go with it unless they said so. The code is `web/src/lib/signout.ts`.
+
+1. The page leaves the screen first. Everything open in it is saved as it goes, and nothing more can be typed that would go nowhere.
+2. The edits are read as the copy is deleted, in one step, so what another tab saves at that moment is either among them or still there for that tab to find.
+3. What was not sent waits in this browser (`preston.unsent`) for the same person to sign in again, and is sent then. The sign-in page says so.
+
+**Signing out here** sends what it can first. If something is left, or a comment was not posted, Preston says how much and asks. Only what the person was told of is deleted: if more was written since, it asks again.
+
+**Another tab** hears that the device has no owner (`preston.owner`) and does the same with its own last words, after the first tab is done. If the same person is signed in again by then, it only loads again.
+
+**Someone else signs in** before the first person is back. What waited, and what is left in a copy nobody signed out of, goes to the first person's Recovered text. Each edit on the device says who made it, and nobody else's is ever sent.
+
+**A comment being written** is in no note until it is posted. The device keeps it as it is typed (`preston.drafts`), and the box shows it again after a reload, a closed tab or signing in again. A comment on something that is gone goes to Recovered text.
 
 ## Live documents
 

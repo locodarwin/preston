@@ -7,7 +7,7 @@
 	import ProfilePicture from '#lib/components/ProfilePicture.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
 	import { session } from '#lib/session.svelte.js';
-	import { forgetDevice, notSentBeforeDeleting, warnOfUnsent } from '#lib/signout.js';
+	import { notSentBeforeDeleting, signOutHere, warnOfUnsent, type Agreed } from '#lib/signout.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 	import { showFailure } from '#lib/signInAgain.js';
 
@@ -61,27 +61,25 @@
 		}
 	}
 
-	async function deleteAccount(typed: string, anyway = false) {
+	async function deleteAccount(typed: string, agreed?: Agreed) {
 		deleting = true;
 		try {
 			// What was written in a shared notebook stays there, once it is there.
-			const warned =
-				!anyway &&
-				(await warnOfUnsent(() => void deleteAccount(typed, true), {
-					say: notSentBeforeDeleting,
-					label: 'Delete anyway'
-				}));
+			const warned = await warnOfUnsent((ids) => void deleteAccount(typed, ids), {
+				say: notSentBeforeDeleting,
+				label: 'Delete anyway',
+				agreed
+			});
 			if (warned) {
 				deleting = false;
 				return;
 			}
-			await call(api.POST('/me/delete', { body: { email: typed } }));
+			await signOutHere('all', () => call(api.POST('/me/delete', { body: { email: typed } })));
 		} catch (err) {
 			showFailure(err);
 			deleting = false;
 			return;
 		}
-		await forgetDevice();
 		await goto(resolve('/(auth)/login'), { replaceState: true });
 	}
 </script>

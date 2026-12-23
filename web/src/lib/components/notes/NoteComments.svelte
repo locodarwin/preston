@@ -6,12 +6,13 @@
 	// (docs/comments.ts). Loaded when the Comments tab or a
 	// thread first shows.
 	import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { DRAFT, type CommentPins } from '../../docs/commentPins.svelte';
 	import { label } from '../../keys/chord';
 	import { keymap } from '../../keys/keymap.svelte';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
+	import { draftsOf } from '../../sync/commentDrafts';
 	import type { NoteComment } from '../../sync/entities';
 	import { startThread } from '../../sync/noteComments';
 	import Button from '../Button.svelte';
@@ -83,6 +84,21 @@
 	let box = $state<CommentEditor>();
 	let empty = $state(true);
 	const drafting = $derived(!closed && (!!pins.draft || pins.whole));
+	/** The box: one for each note and place in it. */
+	const boxed = $derived(`${noteId} ${pins.draft?.anchor ?? 'note'}`);
+	// One begun before the page went, or another note came, is taken up again. It takes
+	// no focus: nobody asked for it just now.
+	let resumed = $state('');
+	$effect.pre(() => {
+		const note = noteId;
+		if (closed || drafting || !me) return;
+		untrack(() => {
+			const kept = draftsOf(me, note).findLast((d) => d.on === 'words' || d.on === 'note');
+			if (kept?.on === 'words') pins.draft = { anchor: kept.anchor ?? '', quote: kept.quote ?? '' };
+			else if (kept) pins.whole = true;
+			resumed = kept ? boxed : '';
+		});
+	});
 	// What opened the box (the words, Comment on the note), for focus to go back to.
 	let opener: Element | null = null;
 	$effect.pre(() => {
@@ -123,7 +139,7 @@
 
 <div class="comments" bind:this={list}>
 	{#if drafting}
-		{#key pins.draft?.anchor ?? 'note'}
+		{#key boxed}
 			<form class="new" aria-label="New comment" onsubmit={send}>
 				{#if pins.draft}
 					<p class="quote">{pins.draft.quote}</p>
@@ -141,7 +157,8 @@
 					{references}
 					{titleOf}
 					{sectionOf}
-					autofocus
+					autofocus={resumed !== boxed}
+					keep={pins.draft ? { on: 'words', ...pins.draft } : { on: 'note' }}
 					onsend={() => void send()}
 					onescape={() => void drop()}
 				/>

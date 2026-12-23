@@ -68,8 +68,6 @@
 		await goto(resolve('/(app)'), { replaceState: true });
 	}
 
-	const changes = (n: number) => (n === 1 ? '1 change' : `${n} changes`);
-
 	// Signing out here deletes what this device holds, as signing out does
 	// anywhere. Edits not sent yet exist nowhere else, and Preston isn't running
 	// on this page to send them, so with any waiting it sends the person to
@@ -79,16 +77,12 @@
 		error = '';
 		busy = true;
 		try {
-			const [{ engine }, { unfinished }] = await Promise.all([
-				import('#lib/sync/engine.svelte.js'),
-				import('#lib/sync/journal.js')
-			]);
-			const n = (await engine.unsent()).length + unfinished().length;
-			if (n > 0) {
-				error = `This device has ${changes(n)} not sent yet, which signing out would delete. Open Preston so ${n === 1 ? 'it goes' : 'they go'}, then come back to this link.`;
+			const { signOutHere, waitingHere, whatWaits } = await import('#lib/signout.js');
+			const waits = await waitingHere();
+			if (waits.ids.size) {
+				error = `This device has ${whatWaits(waits)}, which signing out would delete. Open Preston so ${waits.ids.size === 1 ? 'it goes' : 'they go'}, then come back to this link.`;
 				return;
 			}
-			const { signOutHere } = await import('#lib/signout.js');
 			await signOutHere();
 			announce(`Signed out. Join as ${preview.email}.`);
 		} catch (err) {

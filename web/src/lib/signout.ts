@@ -1,32 +1,85 @@
-// Leaving a device: stop syncing, delete this device's
-// copy of every notebook and what Cache Storage holds besides the app,
-// end the session. Also run when the server says the session is already
+// Leaving a device: end the session, stop syncing, delete this device's
+// copy of every notebook and what Cache Storage holds besides the app.
+// Nothing the person wrote and did not agree to lose goes with it. Also run when the server says the session is already
 // gone.
+import { tick } from 'svelte';
 import { APP_CACHE } from './appCache';
 import { engine } from './sync/engine.svelte';
-import { local, wipeLocal, type Pending } from './sync/db';
-import { dropHeld, heldFor, hold, release } from './sync/held';
-import { unfinished } from './sync/journal';
+import { draftId, draftsOf, draftsOfOthers, dropDrafts } from './sync/commentDrafts';
+import { leftUnsent, local, once, wipeLocal } from './sync/db';
+import { dropHeld, held, heldFor, hold, namesOf, release } from './sync/held';
 import { saveTyping } from './sync/openTexts';
 import { toasts } from './toasts.svelte';
 import { notifications } from './notifications.svelte';
 import { session, NOTEBOOK_KEY } from './session.svelte';
 import { deviceOwner, outlived, setOwner } from './owner';
 import { forgetRegistered } from './forgetting';
+import { leaving } from './leaving.svelte';
 
 export { OWNER_KEY } from './owner';
 
-export async function forgetDevice() {
+/**
+ * What the person was told that signing out deletes, and agreed to, by ID: edits not
+ * sent, pictures not uploaded and comments not posted. `all` when the account goes.
+ */
+export type Agreed = ReadonlySet<string> | 'all';
+const NOTHING: Agreed = new Set();
+const may = (agreed: Agreed, id: string) => agreed === 'all' || agreed.has(id);
+
+/**
+ * Deletes this device's copy, once the session is over. What was written here since
+ * the person agreed to lose what had not been sent is kept for them (endCopy).
+ */
+export async function forgetDevice(agreed: Agreed = NOTHING) {
+	const user = session.user?.id ?? deviceOwner();
+	await closePage();
+	await oneTab(() => endCopy(user, agreed));
+}
+
+/**
+ * Takes the page from the screen: everything open in it is saved, and nothing more
+ * can be written that would go nowhere.
+ */
+async function closePage() {
+	if (!engine.running) return;
+	saveTyping(true);
+	leaving.on = true;
+	await tick();
+}
+
+/**
+ * The copy goes, and all that is kept with it. What this person wrote and has not
+ * agreed to lose waits for them to sign in again, and they are told.
+ */
+async function endCopy(user: string | null, agreed: Agreed) {
+	await engine.lastWords();
+	if (user && agreed !== 'all') await othersFirst(user);
+	const pictures = (await waitingPictures()).filter((id) => !may(agreed, id)).length;
+	const rows = user && agreed !== 'all' ? await namesOf(await leftUnsent()) : [];
 	engine.stop();
-	await wipeLocal();
-	dropHeld();
+	// Another tab hears of this, and saves its own last words after this one is done.
+	setOwner(null);
+	const left = await wipeLocal();
 	await clearCaches();
 	session.forget();
 	notifications.forget();
 	forgetRegistered();
-	setOwner(null);
-	forgetKept();
+	if (user) dropDrafts((d) => d.user === user && may(agreed, draftId(d)));
+	forgetKept(agreed === 'all' ? [] : WAITING);
+	if (agreed === 'all') return;
+	// None, unless they could not be put in Recovered text (othersFirst).
+	const others = left.filter((p) => p.user && p.user !== user);
+	if (others.length) await local.outbox.bulkAdd(others);
+	if (!user) return;
+	const mine = left.filter((p) => !p.user || p.user === user);
+	const edits = once([...heldFor(user), ...mine]).filter((p) => !may(agreed, p.op.opId));
+	const kept = !edits.length || hold(user, edits, [...(held()?.rows ?? []), ...rows]);
+	if (!edits.length && held()?.user === user) dropHeld();
+	saySignedOut(edits.length, kept, pictures, draftsOf(user).length);
 }
+
+/** What waits for whoever wrote it to sign in again (held.ts, commentDrafts.ts). */
+const WAITING = ['preston.unsent', 'preston.drafts'];
 
 /**
  * Everything else Preston keeps in this browser for the person: preferences,
@@ -34,10 +87,10 @@ export async function forgetDevice() {
  * laid out. Signing out takes it too, so the next person to
  * sign in here finds none of it.
  */
-function forgetKept() {
+function forgetKept(but: string[]) {
 	try {
 		for (const key of Object.keys(localStorage)) {
-			if (key.startsWith('preston.')) localStorage.removeItem(key);
+			if (key.startsWith('preston.') && !but.includes(key)) localStorage.removeItem(key);
 		}
 	} catch {
 		// Storage blocked: nothing was kept.
@@ -45,82 +98,198 @@ function forgetKept() {
 }
 
 /**
- * Before the app starts for this person: a copy someone else left here
- * (signed out without this device knowing, or another tab signed in as
- * someone else) goes first, as at a sign-out, unsent edits and all, so
- * nobody starts on another's notebooks or sends their edits. True if it
- * went: the page loads again, from nothing.
+ * What anyone but this person wrote here and never sent goes to their own Recovered
+ * text, before anything here is this person's.
  */
-export async function claimDevice(user: string): Promise<boolean> {
+async function othersFirst(user: string) {
 	const owner = deviceOwner();
-	if (owner && owner !== user) {
-		await forgetDevice();
-		return true;
+	const waits = held();
+	const others =
+		(waits !== null && waits.user !== user) ||
+		draftsOfOthers(user).length > 0 ||
+		(await leftUnsent()).some((p) => (p.user ?? owner ?? user) !== user);
+	if (!others) return;
+	try {
+		await (await import('./recovered/others')).keepOthers(user, owner);
+	} catch (err) {
+		// Each says whose it is, so it is never sent as this person's.
+		console.warn('Preston: what someone else wrote here waits:', err);
 	}
-	setOwner(user);
-	return false;
 }
 
-export async function signOutHere() {
-	await session.signOut();
-	await forgetDevice();
+/**
+ * Before the app starts for this person: a copy someone else left here
+ * (signed out without this device knowing, or another tab signed in as
+ * someone else) goes first, as at a sign-out, so nobody starts on another's
+ * notebooks or sends their edits. What had not been sent goes to the Recovered
+ * text of whoever wrote it. True if a copy went: the page loads again, from nothing.
+ */
+export async function claimDevice(user: string): Promise<boolean> {
+	let went = false;
+	await oneTab(async () => {
+		const owner = deviceOwner();
+		await othersFirst(user);
+		if (owner && owner !== user) {
+			await endCopy(null, NOTHING);
+			went = true;
+		} else setOwner(user);
+	});
+	return went;
+}
+
+let going = false;
+/** Whether this tab is ending the session itself: a refusal it meets meanwhile says nothing new. */
+export const signingOut = () => going;
+
+/** Ends the session, with `end` where that is not the plain way, and forgets this device's copy. */
+export async function signOutHere(
+	agreed: Agreed = NOTHING,
+	end: () => Promise<unknown> = () => session.signOut()
+) {
+	going = true;
+	try {
+		await end();
+		await forgetDevice(agreed);
+	} finally {
+		going = false;
+	}
 }
 
 /** Files an import brought that are not uploaded yet: they go with the device's copy. */
-const waitingPictures = () => local.pictures.count().catch(() => 0);
+const waitingPictures = async (): Promise<string[]> => {
+	const ids = await local.pictures
+		.toCollection()
+		.primaryKeys()
+		.catch(() => []);
+	return ids.map((id) => `picture ${id}`);
+};
 
 let unsentNotice: number | undefined;
 
+/** What waits here to be sent, or posted. */
+export interface Waiting {
+	/** Edits, with pictures not uploaded yet. */
+	changes: number;
+	comments: number;
+	ids: ReadonlySet<string>;
+}
+
+/** What would go with this device's copy, whether or not the app is running. */
+export async function waitingHere(): Promise<Waiting> {
+	const user = session.user?.id ?? deviceOwner();
+	const edits = (await leftUnsent()).filter((p) => !user || !p.user || p.user === user);
+	const pictures = await waitingPictures();
+	const comments = user ? draftsOf(user) : [];
+	return {
+		changes: edits.length + pictures.length,
+		comments: comments.length,
+		ids: new Set([...edits.map((p) => p.op.opId), ...pictures, ...comments.map(draftId)])
+	};
+}
+
+/** "2 changes not sent yet and 1 comment not posted yet" */
+export function whatWaits({ changes: n, comments: c }: Pick<Waiting, 'changes' | 'comments'>) {
+	return [
+		n && `${changes(n)} not sent yet`,
+		c && `${c === 1 ? '1 comment' : `${c} comments`} not posted yet`
+	]
+		.filter(Boolean)
+		.join(' and ');
+}
+const them = (w: Pick<Waiting, 'changes' | 'comments'>) =>
+	w.changes + w.comments === 1 ? 'it' : 'them';
+
 /** What signing out here would do to edits not sent yet, as the warning says it. */
-export function notSentYet(n: number): string {
-	return `${changes(n)} not sent yet. Signing out here deletes ${n === 1 ? 'it' : 'them'}.`;
+export function notSentYet(w: Waiting): string {
+	return `${whatWaits(w)}. Signing out here deletes ${them(w)}.`;
 }
 /** The same of deleting the account. */
-export function notSentBeforeDeleting(n: number): string {
-	return `${changes(n)} not sent yet. Deleting your account loses ${n === 1 ? 'it' : 'them'}, in shared notebooks too.`;
+export function notSentBeforeDeleting(w: Waiting): string {
+	return `${whatWaits(w)}. Deleting your account loses ${them(w)}, in shared notebooks too.`;
 }
 
 const changes = (n: number) => (n === 1 ? '1 change' : `${n} changes`);
 
 /**
- * Before signing out: sends what it can, and if edits still have not gone,
- * warns that signing out deletes them and offers `anyway`. True if it warned.
+ * Before signing out: sends what it can, and if edits still have not gone, or a
+ * comment is not posted, warns that signing out deletes them and offers `anyway`,
+ * which hears what was agreed to. Asked again with that, it warns only if there is
+ * more by now. True if it warned.
  */
 export async function warnOfUnsent(
-	anyway: () => void,
-	{ say = notSentYet, label = 'Sign out anyway' } = {}
+	anyway: (agreed: Agreed) => void,
+	{ say = notSentYet, label = 'Sign out anyway', agreed = NOTHING } = {}
 ): Promise<boolean> {
 	// What was typed in the last half second is an edit too, and so is what is
 	// typed while the rest goes.
 	saveTyping(true);
 	await engine.flush();
-	saveTyping(true);
-	const n = (await leftHere()) + (await waitingPictures());
-	if (n === 0) return false;
+	await engine.lastWords();
+	await commentsOnNothing();
+	const waits = await waitingHere();
+	if ([...waits.ids].every((id) => may(agreed, id))) return false;
 	if (unsentNotice !== undefined) toasts.dismiss(unsentNotice);
-	unsentNotice = toasts.show(say(n), {
+	unsentNotice = toasts.show(say(waits), {
 		tone: 'error',
 		sticky: true,
 		closable: true,
-		action: { label, run: anyway }
+		action: { label, run: () => anyway(waits.ids) }
 	});
 	return true;
 }
 
-/** How many edits have not gone, with any that this device could not put in IndexedDB. */
-const leftHere = async () =>
-	(await engine.unsent()).length + unfinished().reduce((n, e) => n + e.ops.length, 0);
+/** Comments being written on what is gone since can't be posted: they go to Recovered text. */
+async function commentsOnNothing() {
+	const user = session.user?.id;
+	if (!user || !engine.running || !draftsOf(user).length) return;
+	try {
+		const n = await (await import('./recovered/others')).keepUnpostable(user);
+		if (n) await (await import('./recovered/notice')).sayRecovered(user, NO_PLACE);
+	} catch (err) {
+		console.warn('Preston: a comment on what is gone waits:', err);
+	}
+}
+const NO_PLACE = 'What you were writing a comment on is gone.';
 
 let endedNotice: number | undefined;
 
 /**
- * The session ended while the app was open, from another device or by
- * age. The device's copy goes, as at a sign-out, but the person's unsent
- * edits wait for them to sign in again.
+ * The session ended while the app was open, from another device, in another
+ * tab or by age. The device's copy goes, as at a sign-out, but what the person
+ * wrote and never sent waits for them to sign in again. False if someone else has
+ * signed in here since: the copy is theirs now, and the page must start again. So it
+ * is when it ended in another tab and anyone, this person too, is back in there.
  */
-export async function sessionEnded() {
-	const user = session.user?.id;
-	await oneTab(() => endedFor(user, () => engine.unsent()));
+export async function sessionEnded(inAnotherTab = false): Promise<boolean> {
+	const user = session.user?.id ?? null;
+	await closePage();
+	let ended = true;
+	await oneTab(async () => {
+		const owner = deviceOwner();
+		if (owner && (inAnotherTab || owner !== user)) {
+			ended = false;
+			await handOver(owner);
+		} else await endedFor(user);
+	});
+	return ended;
+}
+
+/** The browser is someone else's now: what was written in this tab stays theirs. */
+async function handOver(owner: string | null) {
+	await engine.lastWords();
+	// Until whoever it is has started here, the copy is still this tab's to leave.
+	if (owner && owner !== session.user?.id) await othersFirst(owner);
+	engine.stop();
+}
+
+/**
+ * The page loads again, as whoever is signed in now: someone else may be, or this
+ * person again. What was typed here is saved first.
+ */
+export async function startAgain(): Promise<void> {
+	await closePage();
+	await oneTab(() => handOver(deviceOwner()));
+	location.reload();
 }
 
 /**
@@ -143,38 +312,20 @@ export async function forgetEnded(): Promise<boolean> {
 		// Another tab got there first, or someone else signed in since and
 		// claimed the device (claimDevice), which forgot the copy itself.
 		if (deviceOwner() !== user) return;
-		await endedFor(user, leftUnsent);
+		await endedFor(user);
 	});
 	return true;
 }
 
 /**
- * One tab at a time forgets an ended session's copy: one that went second
+ * One tab at a time forgets a copy or takes the device: one that went second
  * would otherwise drop what the first held.
  */
 function oneTab(run: () => Promise<void>): Promise<void> {
 	return navigator.locks ? navigator.locks.request('preston-ended', run) : run();
 }
 
-/**
- * The edits the app left unsent when it last ran here, as the engine's
- * start would find them: those in IndexedDB, then those the journal kept
- * on their way in.
- */
-export async function leftUnsent(): Promise<Pending[]> {
-	let edits: Pending[] = [];
-	try {
-		edits = await local.outbox.orderBy('n').toArray();
-	} catch {
-		// Storage blocked: nothing was kept there.
-	}
-	for (const e of unfinished()) {
-		for (const op of e.ops) edits.push({ ws: e.ws, op, schema: e.schema });
-	}
-	return edits;
-}
-
-async function endedFor(user: string | undefined, unsent: () => Promise<Pending[]>) {
+async function endedFor(user: string | null) {
 	// The person is likely back soon, to the notebook they were in.
 	let notebook: string | null = null;
 	try {
@@ -182,31 +333,34 @@ async function endedFor(user: string | undefined, unsent: () => Promise<Pending[
 	} catch {
 		// Without storage there is none to keep.
 	}
-	const pictures = user ? await waitingPictures() : 0;
-	// Last, for the person may be writing until the page goes: what they typed a
-	// moment ago is saved, and then all of it is read.
-	if (user) saveTyping(true);
-	const edits = user ? [...heldFor(user), ...(await unsent())] : [];
-	await forgetDevice();
+	await endCopy(user, NOTHING);
 	try {
 		if (notebook) localStorage.setItem(NOTEBOOK_KEY, notebook);
 	} catch {
 		// As above.
 	}
-	const lost = pictures
-		? ` ${pictures === 1 ? 'A picture' : `${pictures} pictures`} not uploaded yet could not be kept.`
-		: '';
-	if (!user || (edits.length === 0 && !lost)) return;
-	const n = changes(edits.length);
-	const kept = hold(user, edits);
-	endedNotice = toasts.show(
-		(edits.length === 0
-			? 'You were signed out.'
-			: kept
-				? `You were signed out. Sign in again to send ${n} not sent yet.`
-				: `You were signed out, and ${n} not sent yet could not be kept.`) + lost,
-		{ tone: 'error', sticky: true, closable: true }
-	);
+}
+
+/** Says what waits for the person after a copy went, and what could not be kept. */
+function saySignedOut(edits: number, kept: boolean, pictures: number, comments: number) {
+	if (!edits && !pictures && !comments) return;
+	const said = ['You were signed out.'];
+	if (edits)
+		said.push(
+			kept
+				? `Sign in again to send ${changes(edits)} not sent yet.`
+				: `${changes(edits)} not sent yet could not be kept.`
+		);
+	if (comments)
+		said.push(
+			`${comments === 1 ? 'A comment' : `${comments} comments`} you had not posted will be there when you sign in again.`
+		);
+	if (pictures)
+		said.push(
+			`${pictures === 1 ? 'A picture' : `${pictures} pictures`} not uploaded yet could not be kept.`
+		);
+	if (endedNotice !== undefined) toasts.dismiss(endedNotice);
+	endedNotice = toasts.show(said.join(' '), { tone: 'error', sticky: true, closable: true });
 }
 
 /** Back in: what waited for this person goes with the engine's start. */

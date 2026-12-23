@@ -23,7 +23,12 @@
 <p>
 	A file you have opened stays on the device, up to 500 MB of files in all, with the oldest removed
 	first. Signing out removes your notebooks and files from the device, but not recovered text. If
-	any changes have not been sent yet, Preston asks first.
+	any changes have not been sent yet, or a comment is not posted, Preston asks first.
+</p>
+<p>
+	If you are signed out from another device or another window, changes that were not sent wait on
+	this device and are sent when you sign in again. If someone else signs in here before you do, they
+	go to your Recovered text.
 </p>
 <p>
 	If a message says your changes are waiting, the server is busy or low on disk space. The changes
@@ -55,8 +60,9 @@
 <p>
 	Sometimes something you wrote can't be saved in its place: the server refused it, someone deleted
 	the paragraph while you were writing in it offline, or the note was moved to where you can't see
-	it, such as someone's Unfiled. What you wrote is then kept in Recovered text. A message says so,
-	and a link shows under the sync dot, or in the top bar on a phone.
+	it, such as someone's Unfiled. Or someone else signed in on this device before it was sent. What
+	you wrote is then kept in Recovered text. A message says so, and a link shows under the sync dot,
+	or in the top bar on a phone.
 </p>
 <p>
 	Each entry shows what you wrote, where it was, when, and why it wasn't saved. You can copy it,

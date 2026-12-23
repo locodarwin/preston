@@ -11,7 +11,15 @@ import { isPreset } from '#lib/theme/presetId.js';
 import { themes } from '#lib/theme/themes.svelte.js';
 import { sessionSays } from '#lib/owner.js';
 import { session } from '#lib/session.svelte.js';
-import { OWNER_KEY, claimDevice, forgetEnded, releaseHeld, sessionEnded } from '#lib/signout.js';
+import {
+	OWNER_KEY,
+	claimDevice,
+	forgetEnded,
+	releaseHeld,
+	sessionEnded,
+	signingOut,
+	startAgain
+} from '#lib/signout.js';
 import { engine } from '#lib/sync/engine.svelte.js';
 import { updates } from '#lib/update.svelte.js';
 import type { LayoutLoad } from './$types';
@@ -30,6 +38,40 @@ async function sessionNow(): Promise<'someone' | 'nobody' | 'unknown'> {
 	} catch {
 		return 'unknown';
 	}
+}
+
+/**
+ * The session is over, and with it this device's copy: what was written and not sent
+ * waits for the person (signout.ts), and the sign-in page comes.
+ */
+async function toSignIn(inAnotherTab = false) {
+	started = false;
+	// Someone else has signed in here meanwhile: it starts again as them.
+	if (!(await sessionEnded(inAnotherTab))) return location.reload();
+	await goto(resolve('/(auth)/login'), { replaceState: true });
+}
+
+/** Runs one way out at a time: a push, a check of the session and another tab can all find out. */
+async function once(run: () => Promise<boolean>): Promise<boolean> {
+	if (ending) return true;
+	ending = true;
+	try {
+		return await run();
+	} finally {
+		ending = false;
+	}
+}
+
+/** Another tab signed out, or in as someone else: this one's copy ends too. */
+function ownerChanged(e: StorageEvent) {
+	if (e.key !== OWNER_KEY || e.newValue === session.user?.id) return;
+	// Nobody is in here: whoever has signed in is, from now on.
+	if (!engine.running) return e.newValue ? location.reload() : undefined;
+	void once(async () => {
+		if (e.newValue) await startAgain();
+		else await toSignIn(true);
+		return true;
+	});
 }
 
 export const load: LayoutLoad = async ({ url }) => {
@@ -53,43 +95,32 @@ export const load: LayoutLoad = async ({ url }) => {
 			location.replace(url.href);
 			return new Promise<never>(() => {});
 		}
-		// Another tab signing out, or in as someone else, ends this one's
-		// copy too: it starts again as whoever is signed in now.
-		addEventListener('storage', (e) => {
-			if (e.key === OWNER_KEY && e.newValue !== session.user?.id) location.reload();
-		});
+		addEventListener('storage', ownerChanged);
 		await session.loadNotebooks();
-		engine.onSignedOut = async () => {
-			// A push and a check of the session can both find out.
-			if (ending) return true;
-			ending = true;
-			const now = await sessionNow();
-			// The refusal may answer a request sent before another tab signed
-			// in, as someone else or the same person again: the session the
-			// browser holds now is not this tab's to end. It starts again as
-			// whoever that is.
-			if (now === 'someone') {
-				location.reload();
+		engine.onSignedOut = () =>
+			once(async () => {
+				if (signingOut()) return false;
+				const now = await sessionNow();
+				// The refusal may answer a request sent before another tab signed
+				// in, as someone else or the same person again: the session the
+				// browser holds now is not this tab's to end. It starts again as
+				// whoever that is.
+				if (now === 'someone') {
+					await startAgain();
+					return true;
+				}
+				// Only the server's own word ends the copy, as at start
+				// (forgetEnded): a refusal from a proxy in between, with no answer
+				// of Preston's behind it, leaves it, and the engine tries again.
+				if (now === 'unknown') return false;
+				// The session is gone already; the server's answer still tells
+				// the browser to empty its HTTP cache (pictures, attachments).
+				// With ended, a session signed in since (another tab, as someone
+				// else) stays: the browser may hold it by the time this is sent.
+				await fetch('/api/v1/auth/sign-out?ended=true', { method: 'POST' }).catch(() => {});
+				await toSignIn();
 				return true;
-			}
-			// Only the server's own word ends the copy, as at start
-			// (forgetEnded): a refusal from a proxy in between, with no answer
-			// of Preston's behind it, leaves it, and the engine tries again.
-			if (now === 'unknown') {
-				ending = false;
-				return false;
-			}
-			started = false;
-			// The session is gone already; the server's answer still tells
-			// the browser to empty its HTTP cache (pictures, attachments).
-			// With ended, a session signed in since (another tab, as someone
-			// else) stays: the browser may hold it by the time this is sent.
-			await fetch('/api/v1/auth/sign-out?ended=true', { method: 'POST' }).catch(() => {});
-			await sessionEnded();
-			await goto(resolve('/(auth)/login'), { replaceState: true });
-			ending = false;
-			return true;
-		};
+			});
 		engine.onNotebooksChanged = async () => {
 			// A notebook gone or back takes its notifications with it.
 			void notifications.refresh();
@@ -114,7 +145,7 @@ export const load: LayoutLoad = async ({ url }) => {
 		};
 		engine.onUpdateRequired = () => updates.offer('required');
 		engine.user = session.user.id;
-		engine.onOtherUser = () => location.reload();
+		engine.onOtherUser = () => void once(() => startAgain().then(() => true));
 		const notebooks = session.notebooks.map((w) => w.id);
 		await releaseHeld(session.user.id, notebooks);
 		await engine.start(notebooks);

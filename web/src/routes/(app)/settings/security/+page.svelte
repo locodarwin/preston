@@ -10,7 +10,7 @@
 	import SecondStep from '#lib/components/security/SecondStep.svelte';
 	import { deviceName } from '#lib/device.js';
 	import { session } from '#lib/session.svelte.js';
-	import { forgetDevice, warnOfUnsent } from '#lib/signout.js';
+	import { signOutHere, warnOfUnsent, type Agreed } from '#lib/signout.js';
 	import { relative } from '#lib/time.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 	import { showFailure } from '#lib/signInAgain.js';
@@ -105,15 +105,17 @@
 		}
 	}
 
-	async function revoke(s: Schemas['Session'], anyway = false) {
+	async function revoke(s: Schemas['Session'], agreed?: Agreed) {
 		try {
-			if (s.current && !anyway && (await warnOfUnsent(() => void revoke(s, true)))) return;
-			await call(api.DELETE('/me/sessions/{sessionId}', { params: { path: { sessionId: s.id } } }));
+			if (s.current && (await warnOfUnsent((ids) => void revoke(s, ids), { agreed }))) return;
+			const end = () =>
+				call(api.DELETE('/me/sessions/{sessionId}', { params: { path: { sessionId: s.id } } }));
 			if (s.current) {
-				await forgetDevice();
+				await signOutHere(agreed, end);
 				await goto(resolve('/(auth)/login'), { replaceState: true });
 				return;
 			}
+			await end();
 			toasts.show(`Signed out of ${deviceName(s.userAgent)}`);
 			await load();
 		} catch (err) {

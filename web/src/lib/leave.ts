@@ -3,13 +3,13 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { messageOf } from './api/client';
-import { signOutHere, warnOfUnsent } from './signout';
+import { signOutHere, warnOfUnsent, type Agreed } from './signout';
 import { toasts } from './toasts.svelte';
 
-export async function leave(anyway = false): Promise<void> {
+export async function leave(agreed?: Agreed): Promise<void> {
 	try {
-		if (!anyway && (await warnOfUnsent(() => void leave(true)))) return;
-		await signOutHere();
+		if (await warnOfUnsent((ids) => void leave(ids), { agreed })) return;
+		await signOutHere(agreed);
 		await goto(resolve('/(auth)/login'), { replaceState: true });
 	} catch (err) {
 		toasts.error(messageOf(err));

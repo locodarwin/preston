@@ -18,6 +18,8 @@ export interface Entry {
 	ops: Op[];
 	rows: Row[];
 	schema: number;
+	/** Whoever made them. */
+	user?: string;
 }
 
 function read(): Entry[] {
@@ -70,6 +72,20 @@ export function done(key: string) {
 /** The edits kept and never cleared, oldest first. */
 export function unfinished(): Entry[] {
 	return read();
+}
+
+/** The same, edit by edit, as the outbox has them. */
+export function edits(): { ws: string; op: Op; schema: number; user?: string }[] {
+	return read().flatMap(({ ws, ops, schema, user }) => ops.map((op) => ({ ws, op, schema, user })));
+}
+
+/** Forgets what was kept of these edits. */
+export function dropEdits(ids: ReadonlySet<string>) {
+	try {
+		write(read().filter((e) => !e.ops.every((op) => ids.has(op.opId))));
+	} catch {
+		// storage blocked
+	}
 }
 
 /** Forgets every edit kept: signing out, or once they are in IndexedDB. */

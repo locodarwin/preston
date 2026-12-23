@@ -487,10 +487,9 @@ class Session {
 		forgetEarly();
 	}
 
+	/** Ends the session at the server. The person is forgotten here once their last words are kept. */
 	async signOut() {
 		await call(api.POST('/auth/sign-out'));
-		this.user = null;
-		this.notebooks = [];
 	}
 }
 

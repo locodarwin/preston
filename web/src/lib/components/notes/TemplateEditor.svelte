@@ -9,6 +9,7 @@
 	import { announce } from '../../announce.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { FieldKind, NoteTemplate, TemplateField } from '../../sync/entities';
+	import { openText } from '../../sync/openTexts';
 	import { addFieldToNotes, notesByTemplate, updateTemplate } from '../../sync/notes';
 	import { PALETTE } from '../../theme/palette';
 	import { toasts } from '../../toasts.svelte';
@@ -40,7 +41,14 @@
 	$effect(() => () => name.flush());
 
 	const save = (fields: TemplateField[]) => updateTemplate(ws, template.id, { fields });
-	/** The names being typed, by field: saved when the field is left. */
+	/** Saves the field being typed in, which is otherwise saved when it is left. */
+	let typing: (() => void) | null = null;
+	function left() {
+		typing?.();
+		typing = null;
+	}
+	$effect(() => openText({ save: left, leaving: true }));
+	$effect(() => left);
 	function rename(f: TemplateField, input: HTMLInputElement) {
 		const typed = input.value.trim();
 		if (!typed) input.value = f.name;
@@ -156,7 +164,8 @@
 							autocomplete="off"
 							aria-label={`Name of field ${i + 1}`}
 							value={f.name}
-							onblur={(e) => rename(f, e.currentTarget)}
+							oninput={({ currentTarget }) => (typing = () => rename(f, currentTarget))}
+							onblur={left}
 						/>
 						<span class="kind">{KIND_LABELS[f.kind]}</span>
 						<span class="tools">
@@ -188,7 +197,9 @@
 									type="text"
 									autocomplete="off"
 									value={(f.choices ?? []).join(', ')}
-									onblur={(e) => setChoices(f, e.currentTarget.value)}
+									oninput={({ currentTarget }) =>
+										(typing = () => setChoices(f, currentTarget.value))}
+									onblur={left}
 								/>
 							</label>
 						{/if}

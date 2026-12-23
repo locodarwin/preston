@@ -12,6 +12,9 @@
 	import type { Person } from '../../mentions';
 	import type { DocToolsApi } from '../../docs/toolbar';
 	import type { LinkTarget } from '../../links';
+	import { draftAt, keepDraft, type DraftPlace } from '../../sync/commentDrafts';
+	import { openText } from '../../sync/openTexts';
+	import { session } from '../../session.svelte';
 	import { imageShows, type ReferenceSource } from './commentSources';
 
 	interface Props {
@@ -38,6 +41,8 @@
 		onsend?: () => void;
 		/** Escape, when no menu is open: drop what was written. */
 		onescape?: () => void;
+		/** What is being written, for the device to keep until it is posted (commentDrafts.ts). */
+		keep?: DraftPlace;
 	}
 
 	let {
@@ -54,7 +59,8 @@
 		// eslint-disable-next-line no-useless-assignment -- read by the parent, through bind:empty
 		empty = $bindable(true),
 		onsend,
-		onescape
+		onescape,
+		keep
 	}: Props = $props();
 
 	let element = $state<HTMLDivElement>();
@@ -96,7 +102,31 @@
 	/** Empties the box, ready for the next comment. */
 	export function clear() {
 		if (editor && !editor.isDestroyed) editor.commands.clearContent(true);
+		drop();
 	}
+
+	// What is in the box is kept on the device a moment after the last key, and at once
+	// when the box or the page goes. The place is the one it was opened for: by the
+	// time it goes, another note may be showing.
+	const place = untrack(() => {
+		const user = session.user?.id;
+		return keep && user ? { user, ws, note: noteId, ...keep } : null;
+	});
+	const start = untrack(() => initial);
+	let keeping: ReturnType<typeof setTimeout> | undefined;
+	function keepNow() {
+		if (keeping === undefined || !place) return;
+		clearTimeout(keeping);
+		keeping = undefined;
+		keepDraft(place, start && unchanged(start) ? '' : markdown());
+	}
+	/** Forgets what was kept: it is posted, or not wanted. */
+	export function drop() {
+		clearTimeout(keeping);
+		keeping = undefined;
+		if (place) keepDraft(place, '');
+	}
+	$effect(() => openText({ save: keepNow }));
 
 	export function focus() {
 		editor?.commands.focus('end');
@@ -133,7 +163,7 @@
 				// Markdown), its references with the titles this person may see.
 				const shown = comments.labelReferences(
 					comments.imagesShown(
-						comments.parseComment(untrack(() => initial)),
+						comments.parseComment((place && draftAt(place)) || start),
 						imageShows(
 							ws,
 							untrack(() => noteId)
@@ -181,9 +211,12 @@
 							return false;
 						}
 					},
-					onTransaction: ({ editor: ed }) => {
+					onTransaction: ({ editor: ed, transaction }) => {
 						version++;
 						empty = ed.isEmpty;
+						if (!transaction.docChanged || !place) return;
+						clearTimeout(keeping);
+						keeping = setTimeout(keepNow, 300);
 					},
 					onFocus: () => (focused = true),
 					onBlur: () => (focused = false)
@@ -196,6 +229,7 @@
 		);
 		return () => {
 			destroyed = true;
+			keepNow();
 			if (editor === made) editor = undefined;
 			if (shownEditor === made) shownEditor = undefined;
 			focused = false;

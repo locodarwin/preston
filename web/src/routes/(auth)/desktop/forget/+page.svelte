@@ -18,10 +18,10 @@
 			step = 'nothing';
 			return;
 		}
-		const { leftUnsent, notSentYet } = await import('#lib/signout.js');
-		const n = asked.ask ? (await leftUnsent()).length : 0;
-		if (n) {
-			warning = notSentYet(n);
+		const { notSentYet, waitingHere } = await import('#lib/signout.js');
+		const waits = asked.ask ? await waitingHere() : null;
+		if (waits?.ids.size) {
+			warning = notSentYet(waits);
 			step = 'unsent';
 			return;
 		}
@@ -36,7 +36,7 @@
 			const res = await fetch('/api/v1/auth/sign-out', { method: 'POST' }).catch(() => null);
 			ended = res?.ok ?? false;
 			const { forgetDevice } = await import('#lib/signout.js');
-			await forgetDevice();
+			await forgetDevice('all');
 		} catch {
 			outcome = 'failed';
 		}

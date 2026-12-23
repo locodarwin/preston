@@ -5,10 +5,12 @@
 	import '@fontsource-variable/jetbrains-mono';
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
+	import { afterNavigate } from '$app/navigation';
 	import Announcer from '#lib/components/Announcer.svelte';
 	import Toaster from '#lib/components/Toaster.svelte';
 	import { onlyPrestonMenus } from '#lib/desktop.js';
 	import { watchHover } from '#lib/hoverText.js';
+	import { leaving } from '#lib/leaving.svelte.js';
 	import { markReady } from '#lib/perf.js';
 	import { appearance } from '#lib/theme/appearance.svelte.js';
 	import { watchUpdates } from '#lib/update.svelte.js';
@@ -23,6 +25,8 @@
 		void appearance.custom;
 		appearance.apply();
 	});
+
+	afterNavigate(() => void (leaving.on = false));
 
 	$effect(() => watchHover());
 
@@ -40,6 +44,20 @@
 	});
 </script>
 
-{@render children()}
+{#if leaving.on}
+	<p class="leaving">Signing out</p>
+{:else}
+	{@render children()}
+{/if}
 <Toaster />
 <Announcer />
+
+<style>
+	.leaving {
+		display: grid;
+		place-items: center;
+		height: 100dvh;
+		margin: 0;
+		color: var(--text-muted);
+	}
+</style>

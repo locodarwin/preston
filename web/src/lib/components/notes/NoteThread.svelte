@@ -2,10 +2,12 @@
 	// One thread on a note: the words it is on (or the note as a whole), its
 	// comments and, while it is the thread picked, the box to reply and the button
 	// to resolve or reopen it. Comments are Markdown.
+	import { untrack } from 'svelte';
 	import type { Person } from '../../mentions';
 	import { canDeleteOthersComments } from '../../roles';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
+	import { draftsOf } from '../../sync/commentDrafts';
 	import type { NoteComment, NoteThread } from '../../sync/entities';
 	import {
 		deleteNoteComment,
@@ -55,7 +57,18 @@
 
 	let box = $state<CommentEditor>();
 	let empty = $state(true);
-	let editing = $state<string | null>(null);
+	// A comment being changed when the page went is still being changed.
+	let editing = $state<string | null>(
+		untrack(() => {
+			const kept = locked || !me ? [] : draftsOf(me, thread.noteId);
+			const own = comments.find(
+				(c) => c.authorId === me && kept.some((d) => d.on === `edit:${c.id}`)
+			);
+			return own?.id ?? null;
+		})
+	);
+	/** That one takes no focus: nobody asked for it just now. */
+	let resumed = $state(untrack(() => editing));
 	let draftBox = $state<CommentEditor>();
 
 	function reply(e?: Event) {
@@ -72,7 +85,11 @@
 			const next = draftBox.markdown();
 			if (next.trim() && next !== c.body) void editNoteComment(ws, c.id, next);
 		}
-		editing = null;
+		stopEditing();
+	}
+	function stopEditing() {
+		draftBox?.drop();
+		editing = resumed = null;
 	}
 
 	// An admin taking down what someone else wrote, with a way back.
@@ -128,9 +145,10 @@
 							{references}
 							{titleOf}
 							{sectionOf}
-							autofocus
+							autofocus={resumed !== c.id}
 							onsend={() => save(c)}
-							onescape={() => (editing = null)}
+							onescape={stopEditing}
+							keep={{ on: `edit:${c.id}` }}
 						/>
 						<div class="actions">
 							<Button
@@ -143,7 +161,7 @@
 								title="Discard your changes to this comment"
 								size="sm"
 								variant="ghost"
-								onclick={() => (editing = null)}>Cancel</Button
+								onclick={stopEditing}>Cancel</Button
 							>
 						</div>
 					{:else}
@@ -207,6 +225,7 @@
 					{titleOf}
 					{sectionOf}
 					onsend={() => reply()}
+					keep={{ on: `reply:${thread.id}` }}
 				/>
 				<div class="actions">
 					<Button title="Post your reply" type="submit" size="sm" variant="primary" disabled={empty}
