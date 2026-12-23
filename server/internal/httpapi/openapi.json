@@ -824,7 +824,7 @@
           "me"
         ],
         "operationId": "getAvatar",
-        "description": "A person's picture, as the avatar field of a User, Member,\nAdminUser, SubnotebookGuest or Notification names it. Only they, the\npeople they share a notebook with and instance admins may see it;\nanyone else gets 404, as for a key that names nothing. A new\npicture has a new key, so a response may be cached for a year.\n",
+        "description": "A person's picture, as the avatar field of a User, Member,\nAdminUser, SubnotebookGuest or Notification names it. Only they, the\npeople they share a notebook with and instance admins may see it;\nanyone else gets 404, as for a key that names nothing. A new\npicture has a new key: ask again with If-None-Match, and what you\nhold is good if the answer is 304.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/AvatarKey"
@@ -3427,7 +3427,7 @@
           "sync"
         ],
         "operationId": "downloadAttachment",
-        "description": "The file of a note's attachment, for whoever sees the note. Images display in the browser; everything else downloads. The address goes on working when its note moves to another notebook.",
+        "description": "The file of a note's attachment, for whoever sees the note. Images display in the browser; everything else downloads. The address goes on working when its note moves to another notebook. Its bytes never change, but who may see them does. Send the ETag in If-None-Match, and hold on to them for as long as the answer is 304.",
         "parameters": [
           {
             "$ref": "#/components/parameters/NotebookId"
@@ -3447,6 +3447,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Unchanged since the ETag sent in If-None-Match."
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -3663,7 +3666,7 @@
           "sync"
         ],
         "operationId": "downloadFileVersion",
-        "description": "The bytes of one version of a file in Files. Images, PDFs, audio and video display in the browser (with nothing allowed to run); everything else downloads, as does any of them with download=true. A version's bytes never change, so they may be kept.",
+        "description": "The bytes of one version of a file in Files. Images, PDFs, audio and video display in the browser (with nothing allowed to run); everything else downloads, as does any of them with download=true. A version's bytes never change, but who may see them does: send the ETag in If-None-Match and hold on to them for as long as the answer is 304.",
         "parameters": [
           {
             "$ref": "#/components/parameters/NotebookId"
@@ -3690,6 +3693,9 @@
                 }
               }
             }
+          },
+          "304": {
+            "description": "Unchanged since the ETag sent in If-None-Match."
           },
           "default": {
             "$ref": "#/components/responses/Error"

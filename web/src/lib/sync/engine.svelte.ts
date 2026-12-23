@@ -22,7 +22,7 @@ import { deviceClock, rightNow } from './deviceClock';
 import { sayNoRoom } from './noRoom';
 import { onePush, PUSH_BATCH, upgrade } from './outbox';
 import { follow } from './follow';
-import { forgetFiles, forgetNoteFiles } from '../fileCache';
+import { forgetFiles, forgetFilesBut, forgetNoteFiles } from '../fileCache';
 import { markSynced } from '../perf';
 import { toasts } from '../toasts.svelte';
 import {
@@ -1705,6 +1705,22 @@ class SyncEngine {
 		}
 	}
 
+	/** Forgets files that were in sight and are not in the server's whole copy. */
+	async #forgetHidden(ws: string) {
+		try {
+			const waiting = new Set((await picturesHere(ws)).map((p) => p.id));
+			const rows = this.replicas.get(ws);
+			if (!rows) return;
+			await forgetFilesBut(
+				ws,
+				(id) =>
+					waiting.has(id) || !!(rows.get('note_attachment', id) ?? rows.get('file_version', id))
+			);
+		} catch (err) {
+			console.warn('Preston: files that are out of sight stay on this device:', err);
+		}
+	}
+
 	/** An edit made to a note that has just gone, as by a field left when it closed. */
 	async #tooLate(ws: string, op: Op, replica: Replica): Promise<void> {
 		const kept = await keep(this.user ?? '', ws, [{ op, why: MOVED_AWAY }], replica);
@@ -1850,6 +1866,7 @@ class SyncEngine {
 			this.#online = true;
 			this.#behind.delete(ws);
 			void this.keepComments();
+			void this.#forgetHidden(ws);
 			markSynced(ws, snap.rows.length);
 			if (restored) {
 				this.#full = false;

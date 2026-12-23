@@ -105,7 +105,7 @@ func TestAvatarsOverHTTP(t *testing.T) {
 		// The owner, who shares Team with her, sees it.
 		got, raw := owner.fetch(path, nil)
 		if got.StatusCode != 200 || got.Header.Get("Content-Type") != "image/jpeg" ||
-			got.Header.Get("Cache-Control") != "private, max-age=31536000, immutable" ||
+			got.Header.Get("Cache-Control") != "private, no-cache" ||
 			got.Header.Get("ETag") != `"`+key+`"` ||
 			got.Header.Get("Content-Security-Policy") != "default-src 'none'; sandbox" ||
 			got.Header.Get("Cross-Origin-Resource-Policy") != "same-origin" {

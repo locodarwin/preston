@@ -454,6 +454,24 @@ describe('a note that goes out of sight', () => {
 		await vi.waitFor(() => expect(held.size).toBe(1));
 		expect([...held.keys()][0]).toContain('other-file');
 	});
+
+	it('takes the files that are out of sight when the whole copy is read again', async () => {
+		const at = (kind: string, id: string) =>
+			`http://localhost/api/v1/notebooks/${ws}/${kind}/${id}/file`;
+		const [seen, hidden] = [at('file-versions', 'v1'), at('file-versions', 'v2')];
+		const held = new Set([seen, hidden, at('attachments', 'hose-file')]);
+		vi.stubGlobal('caches', {
+			has: async () => true,
+			open: async () => ({
+				keys: async () => [...held].map((url) => ({ url })),
+				delete: async (key: { url: string }) => held.delete(key.url)
+			})
+		});
+		copy = [{ entity: 'file_version', id: 'v1', fields: { file_id: 'f' }, clocks: {} }];
+		access = true;
+		await engine.pull(ws);
+		await vi.waitFor(() => expect([...held]).toEqual([seen]));
+	});
 });
 
 describe('a note that comes into sight', () => {

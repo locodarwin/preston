@@ -10,9 +10,11 @@ export const FILES_CACHE = 'preston-files';
 export const FILES_LIMIT = 500 * 1024 * 1024;
 
 // A note's attachment, or a version of a file in Files.
-const FILE_PATH = /^\/api\/v1\/notebooks\/([^/]+)\/(?:attachments|file-versions)\/[^/]+\/file$/;
+const FILE_PATH = /^\/api\/v1\/notebooks\/([^/]+)\/(?:attachments|file-versions)\/([^/]+)\/file$/;
+const AVATAR_PATH = /^\/api\/v1\/avatars\/[^/]+$/;
 
-export const isFilePath = (path: string) => FILE_PATH.test(path);
+/** What is kept as it is fetched: files, and people's pictures. */
+export const isFilePath = (path: string) => FILE_PATH.test(path) || AVATAR_PATH.test(path);
 
 /** What the server shows in a tab of its own. Everything else is only ever a download. */
 const SHOWN =
@@ -50,6 +52,14 @@ export function overLimit<T extends { size: number }>(held: T[], limit = FILES_L
 /** Lets go of a notebook's files, when this device stops holding that notebook. */
 export function forgetFiles(ws: string): Promise<void> {
 	return forgetWhere((path) => FILE_PATH.exec(path)?.[1] === ws);
+}
+
+/** Lets go of the files of a notebook that this device has no row of: they are not this person's to see. */
+export function forgetFilesBut(ws: string, isHeld: (id: string) => boolean): Promise<void> {
+	return forgetWhere((path) => {
+		const [, notebook, id] = FILE_PATH.exec(path) ?? [];
+		return notebook === ws && !isHeld(id);
+	});
 }
 
 /** Lets go of the files of notes this person can't see any more, by their attachments. */

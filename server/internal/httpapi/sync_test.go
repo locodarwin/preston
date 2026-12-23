@@ -212,6 +212,26 @@ func TestAttachmentsUploadAndDownload(t *testing.T) {
 		t.Fatalf("image download headers = %d %v", got.StatusCode, got.Header)
 	}
 
+	// The browser asks again each time it is shown, and is told in a word that what it has
+	// is good, for as long as this person may see it.
+	again := func(who *client, tag string) int {
+		req, _ := http.NewRequest("GET", who.base+"/notebooks/"+ws+"/attachments/"+row["id"].(string)+"/file", nil)
+		req.Header.Set("If-None-Match", tag)
+		resp, err := who.http.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	tag := got.Header.Get("ETag")
+	if got.Header.Get("Cache-Control") != "private, no-cache" || tag == "" || again(c, tag) != 304 || again(c, `"other"`) != 200 {
+		t.Fatalf("caching = %v", got.Header)
+	}
+	if code := again(s.browser(t), tag); code != 401 {
+		t.Fatalf("someone signed out who has the tag = %d, want 401", code)
+	}
+
 	// An SVG shows, under a policy that runs and loads nothing.
 	_, svgRow := upload("flow.svg", "image/svg+xml", []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><image href="/api/v1/me"/></svg>`))
 	got = download(svgRow["id"].(string))

@@ -1,10 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FILES_CACHE, forgetFiles, forgetNoteFiles, isFilePath, overLimit } from './fileCache';
+import {
+	FILES_CACHE,
+	forgetFiles,
+	forgetFilesBut,
+	forgetNoteFiles,
+	isFilePath,
+	overLimit
+} from './fileCache';
 
 describe('isFilePath', () => {
 	it("knows a file's address and nothing else in the API", () => {
 		expect(isFilePath('/api/v1/notebooks/w/attachments/a/file')).toBe(true);
 		expect(isFilePath('/api/v1/notebooks/w/file-versions/v/file')).toBe(true);
+		expect(isFilePath('/api/v1/avatars/k')).toBe(true);
 		expect(isFilePath('/api/v1/notebooks/w/attachments/a')).toBe(false);
 		expect(isFilePath('/api/v1/notebooks/w/sync/bootstrap')).toBe(false);
 		expect(isFilePath('/api/v1/me/exports/e/file')).toBe(false);
@@ -60,5 +68,16 @@ describe('letting go of files', () => {
 		const held = holding('w/attachments/a', 'w/file-versions/a', 'v/attachments/a');
 		await forgetFiles('w');
 		expect([...held]).toEqual([at('v/attachments/a')]);
+	});
+
+	it("takes those of a notebook's that nothing here speaks of", async () => {
+		const held = holding(
+			'w/attachments/a',
+			'w/file-versions/b',
+			'w/attachments/c',
+			'v/file-versions/b'
+		);
+		await forgetFilesBut('w', (id) => id === 'c');
+		expect([...held]).toEqual([at('w/attachments/c'), at('v/file-versions/b')]);
 	});
 });

@@ -399,8 +399,7 @@ func (h *handlers) DownloadFileVersion(w http.ResponseWriter, r *http.Request, n
 	} else {
 		hdr.Set("Content-Security-Policy", fileCSP)
 	}
-	// A version's bytes never change under its ID.
-	hdr.Set("Cache-Control", "private, max-age=86400")
+	askEachTime(w, versionID)
 	disposition := "attachment"
 	if fileInline(mime) && (params.Download == nil || !*params.Download) {
 		disposition = "inline"

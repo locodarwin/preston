@@ -339,6 +339,8 @@ A picture in a note's text works with no connection. There is one way for it, wi
 
 An SVG can carry scripts, and ask for other files. The app only ever shows one as an image, in which nothing runs and nothing is loaded. A photo that waits here gets a `blob:` address, which is one of the app's own: what is opened at it is a page of this Preston. So an SVG, and whatever else might be read as a page, gets a `data:` address instead (`pictureAddress.ts`), which has no origin and which a page can't open in a tab. That is so in notes, in Recovered text and in Files. At its own address the server sends an SVG with rules that let nothing in it run or load, and the copy a device keeps of it has the same (`asServed` in `fileCache.ts`).
 
+**Who may see a file can change, though the file never does.** A browser keeps each file and picture it fetched, and asks the server each time before it shows it (`no-cache`, with the file's ID as its ETag): a short 304 if this person may still see it, else a 404. The service worker keeps them for when there is no connection (`fileCache.ts`). Those of a note go with the note, and when the whole copy is read again, all that it has no row for go.
+
 **When it can't go**, it is not dropped without a word:
 
 - The connection fails: it waits, the sync dot counts it, and it is tried again after a second, then less and less often, up to ten minutes. A server that answers that it is busy is left alone for half a minute first. How often it failed counts for all that wait together, so many of them don't mean many tries, and it no longer counts once the connection is back or another picture is added. One that fails goes last, so it holds up no other.

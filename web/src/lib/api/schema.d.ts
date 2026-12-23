@@ -404,7 +404,8 @@ export interface paths {
 		 *     AdminUser, SubnotebookGuest or Notification names it. Only they, the
 		 *     people they share a notebook with and instance admins may see it;
 		 *     anyone else gets 404, as for a key that names nothing. A new
-		 *     picture has a new key, so a response may be cached for a year.
+		 *     picture has a new key: ask again with If-None-Match, and what you
+		 *     hold is good if the answer is 304.
 		 */
 		get: operations['getAvatar'];
 		put?: never;
@@ -1586,7 +1587,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The file of a note's attachment, for whoever sees the note. Images display in the browser; everything else downloads. The address goes on working when its note moves to another notebook. */
+		/** @description The file of a note's attachment, for whoever sees the note. Images display in the browser; everything else downloads. The address goes on working when its note moves to another notebook. Its bytes never change, but who may see them does. Send the ETag in If-None-Match, and hold on to them for as long as the answer is 304. */
 		get: operations['downloadAttachment'];
 		put?: never;
 		post?: never;
@@ -1671,7 +1672,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The bytes of one version of a file in Files. Images, PDFs, audio and video display in the browser (with nothing allowed to run); everything else downloads, as does any of them with download=true. A version's bytes never change, so they may be kept. */
+		/** @description The bytes of one version of a file in Files. Images, PDFs, audio and video display in the browser (with nothing allowed to run); everything else downloads, as does any of them with download=true. A version's bytes never change, but who may see them does: send the ETag in If-None-Match and hold on to them for as long as the answer is 304. */
 		get: operations['downloadFileVersion'];
 		put?: never;
 		post?: never;
@@ -7428,6 +7429,13 @@ export interface operations {
 					'application/octet-stream': string;
 				};
 			};
+			/** @description Unchanged since the ETag sent in If-None-Match. */
+			304: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
 			default: components['responses']['Error'];
 		};
 	};
@@ -7584,6 +7592,13 @@ export interface operations {
 				content: {
 					'application/octet-stream': string;
 				};
+			};
+			/** @description Unchanged since the ETag sent in If-None-Match. */
+			304: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
 			};
 			default: components['responses']['Error'];
 		};

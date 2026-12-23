@@ -160,9 +160,7 @@ func (h *handlers) GetAvatar(w http.ResponseWriter, r *http.Request, key api.Ava
 	}
 	hdr := w.Header()
 	hdr.Set("Content-Type", mime)
-	// A key is never reused, so what it names never changes.
-	hdr.Set("Cache-Control", "private, max-age=31536000, immutable")
-	hdr.Set("ETag", `"`+key+`"`)
+	askEachTime(w, key)
 	hdr.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	hdr.Set("Cross-Origin-Resource-Policy", "same-origin")
 	http.ServeContent(w, r, "", time.Time{}, f)

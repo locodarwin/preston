@@ -392,7 +392,7 @@ func (h *handlers) DownloadAttachment(w http.ResponseWriter, r *http.Request, no
 	} else {
 		hdr.Set("Content-Security-Policy", fileCSP)
 	}
-	hdr.Set("Cache-Control", "private, max-age=3600")
+	askEachTime(w, attachmentID)
 	disposition := "attachment"
 	if inlineTypes[mime] {
 		disposition = "inline"
@@ -402,6 +402,14 @@ func (h *handlers) DownloadAttachment(w http.ResponseWriter, r *http.Request, no
 	}
 	hdr.Set("Content-Disposition", mimelib.FormatMediaType(disposition, map[string]string{"filename": name}))
 	http.ServeContent(w, r, "", time.Time{}, f)
+}
+
+// askEachTime has a browser keep a file and yet ask for it each time it is shown: whoever
+// may see it now may not in an hour, when its note has moved. What an ID names never
+// changes, so the answer to whoever has it is a short 304.
+func askEachTime(w http.ResponseWriter, id string) {
+	w.Header().Set("Cache-Control", "private, no-cache")
+	w.Header().Set("ETag", `"`+id+`"`)
 }
 
 func cleanFilename(name string) string { return files.CleanName(name) }
