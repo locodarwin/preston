@@ -211,7 +211,8 @@
 		);
 		await done;
 		if (parentId) unfold([parentId]);
-		if (leaves) await go({ page: null, template: null, thread: null }, true);
+		// Not waited for: the list may go on to another page before it is over.
+		if (leaves) void go({ page: null, template: null, thread: null }, true);
 		toasts.show(
 			`Moved "${pageTitle(what)}" ${to.page ? `under "${pageTitle(to.page)}"` : `to ${placeName(r, to.projectId)}`}`,
 			{ onundo: () => void undo().then((ok) => (ok && leaves ? open(leaves.id) : undefined)) }
@@ -557,8 +558,9 @@
 			action="Move it"
 			onclose={() => (asking = null)}
 			onconfirm={() => {
-				asking = null;
+				// First, since what is asked about goes with the question.
 				void moveTo(what, to);
+				asking = null;
 			}}
 		>
 			<p>

@@ -16,7 +16,7 @@ const me = () => session.user?.id ?? '';
 
 function replicaOf(ws: string): Replica {
 	const r = engine.replica(ws);
-	if (!r) throw new Error('That library is not loaded yet.');
+	if (!r) throw new Error('This notebook has not loaded yet.');
 	return r;
 }
 

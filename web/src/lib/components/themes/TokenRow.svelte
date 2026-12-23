@@ -271,7 +271,7 @@
 					<ColorField {meta} {value} resolved={color} {onchange} />
 				{:else if numeric && meta.name === 'celebrate'}
 					<Checkbox
-						label="Confetti when a project is finished"
+						label="Confetti when a subnotebook is finished"
 						checked={current === 1}
 						onchange={(on) => number(on ? 1 : 0, true)}
 					/>

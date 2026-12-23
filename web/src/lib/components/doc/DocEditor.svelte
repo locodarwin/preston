@@ -314,7 +314,12 @@
 				const speller = spellingModule && new spellingModule.PageSpelling(ws, id, undoManager);
 				checker = speller ?? undefined;
 				spelling = checker;
-				p?.awareness.on('change', () => (here = p.others()));
+				p?.awareness.on('change', () => {
+					// Only when it is others: this device's own cursor changes too as its editor
+					// leaves the page, when nothing may be set.
+					const now = p.others();
+					if (now.join() !== here.join()) here = now;
+				});
 				made = editor = new Editor({
 					element: el,
 					editable: !readOnly,

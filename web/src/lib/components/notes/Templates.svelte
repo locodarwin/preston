@@ -85,7 +85,7 @@
 				>
 			</li>
 		{:else}
-			<li class="none">No templates. A page can always start blank.</li>
+			<li class="none">No templates. A note can always start blank.</li>
 		{/each}
 	</ul>
 </div>

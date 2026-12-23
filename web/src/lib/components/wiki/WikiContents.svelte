@@ -86,9 +86,9 @@
 </script>
 
 {#if source}
-	<p class="empty">Headings show here when the page is not showing Markdown.</p>
+	<p class="empty">Headings show here when the note is not showing Markdown.</p>
 {:else if found.length === 0}
-	<p class="empty">Headings in this page will show here.</p>
+	<p class="empty">Headings in this note will show here.</p>
 {:else}
 	<nav aria-label="Contents">
 		<ul>

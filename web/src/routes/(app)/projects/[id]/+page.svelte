@@ -85,14 +85,16 @@
 		<div class="body">
 			{#if tab === 'files'}
 				{#await pagePart(() => import('#lib/components/files/Files.svelte')) then { default: Files }}
-					<Files
-						{ws}
-						projectId={project.id}
-						folder={page.url.searchParams.get('folder')}
-						file={page.url.searchParams.get('file')}
-						heading="h2"
-						go={(to) => go({ tab: 'files', ...to })}
-					/>
+					<div class="files">
+						<Files
+							{ws}
+							projectId={project.id}
+							folder={page.url.searchParams.get('folder')}
+							file={page.url.searchParams.get('file')}
+							heading="h2"
+							go={(to) => go({ tab: 'files', ...to })}
+						/>
+					</div>
 				{/await}
 			{:else}
 				{#await pagePart(() => import('#lib/components/notes/Notes.svelte')) then { default: Notes }}
@@ -136,7 +138,11 @@
 	}
 	/* The pages and the files fill it. */
 	.body > :global(*) {
+		flex: 1;
 		min-width: 0;
+	}
+	.files {
+		overflow-y: auto;
 	}
 	.restore {
 		display: flex;

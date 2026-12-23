@@ -37,7 +37,7 @@
 		These notebooks only
 	</label>
 	{#if value !== null}
-		<div class="list" role="group" aria-label="Libraries it reaches">
+		<div class="list" role="group" aria-label="Notebooks it reaches">
 			{#each libraries as w (w.id)}
 				<label class="choice">
 					<input
@@ -48,7 +48,7 @@
 					{w.name}
 				</label>
 			{:else}
-				<p class="hint">You are in no library yet.</p>
+				<p class="hint">You are in no notebook yet.</p>
 			{/each}
 		</div>
 		{#if !value.length && libraries.length}

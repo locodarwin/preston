@@ -32,7 +32,7 @@
 	onclose={() => (open = false)}
 >
 	<h2 id="drawing-picker-title">Insert a drawing</h2>
-	<p class="hint">It opens full screen to draw in. Everyone who can edit the page can change it.</p>
+	<p class="hint">It opens full screen to draw in. Everyone who can edit the note can change it.</p>
 	<ul aria-label="How it starts">
 		{#each DRAWING_STARTERS as s (s.id)}
 			<li>

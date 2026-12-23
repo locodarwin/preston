@@ -152,6 +152,7 @@ class SyncEngine {
 		this.#copies.clear();
 		this.#epoch.clear();
 		this.#projects.clear();
+		this.#forgetSteps(() => true);
 		this.pending = 0;
 	}
 
@@ -182,6 +183,7 @@ class SyncEngine {
 				this.#copies.delete(ws);
 				this.#epoch.delete(ws);
 				this.#projects.delete(ws);
+				this.#forgetSteps((s) => s.ws === ws);
 				const { meta, rows, outbox, written, pictures } = local;
 				const tables = [rows, outbox, written, pictures];
 				await local.transaction('rw', [meta, ...tables], async () => {
@@ -262,6 +264,16 @@ class SyncEngine {
 		this.#groups.splice(this.#groups.lastIndexOf(group), 1);
 	}
 	canUndo = $state(false);
+
+	/** Forgets steps about what this device no longer has. */
+	#forgetSteps(which: (s: Step) => boolean) {
+		this.#undo = this.#undo.filter((s) => !which(s));
+		const left = new Set(this.#undo.map((s) => s.group));
+		// One being made now has its steps still to come.
+		for (const group of this.#undone.keys())
+			if (!left.has(group) && !this.#groups.includes(group)) this.#undone.delete(group);
+		this.canUndo = this.#undo.length > 0;
+	}
 
 	/** Runs several edits that one undo should reverse together. */
 	group<T>(fn: () => Promise<T>): Promise<T> {
@@ -362,11 +374,12 @@ class SyncEngine {
 		// Inside another: part of the same write.
 		if (this.#gathering) {
 			if (this.#gathering.ws !== ws)
-				return Promise.reject(new Error('Edits saved together must be in one library.'));
+				return Promise.reject(new Error('Edits saved together must be in one notebook.'));
 			change();
 			return Promise.resolve();
 		}
-		if (!this.replicas.get(ws)) return Promise.reject(new Error('That library is not loaded.'));
+		if (!this.replicas.get(ws))
+			return Promise.reject(new Error('This notebook has not loaded yet.'));
 		const gathering = { ws, undoable: opts.undoable !== false, staged: [] };
 		const group = this.#group || this.#nextGroup++;
 		this.#groups.push(group);
@@ -428,7 +441,7 @@ class SyncEngine {
 		let kept: boolean;
 		try {
 			const replica = this.replicas.get(ws);
-			if (!replica) throw new Error('That library is not loaded.');
+			if (!replica) throw new Error('This notebook has not loaded yet.');
 			// Fields that depend on other rows, like a sort key after the last
 			// page, are worked out from the replica, which holds every earlier edit.
 			const values = typeof fields === 'function' ? fields(replica) : fields;
@@ -509,7 +522,7 @@ class SyncEngine {
 		let kept = false;
 		try {
 			const replica = this.replicas.get(ws);
-			if (!replica) throw new Error('That library is not loaded.');
+			if (!replica) throw new Error('This notebook has not loaded yet.');
 			prepared = rows.map((r) => replica.prepare(r.entity, r.id, r.values));
 			if (this.#gathering?.ws === ws && !this.#samples.has(ws)) {
 				for (const p of prepared) replica.apply(p.row);
@@ -682,22 +695,39 @@ class SyncEngine {
 		// Pages where typing was refused.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
 		const docs = new Set<string>();
+		// Those that are not there for this person: deleted for good, or out of their sight.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
+		const lacking = new Set<Op>();
 		for (const [i, op] of sent.entries()) {
 			const result = results[i] as OpResult;
 			// What it held is saved in another row, which the next pull brings.
 			if (result.status !== 'rejected' || result.code === 'placed_elsewhere') continue;
 			refused.push({ op, why: result.message ?? '' });
+			if (result.code === 'not_allowed' && !result.row) lacking.add(op);
 			const page = typingIn(op, replica);
 			if (page) docs.add(docKey(page));
 		}
 		// What was written in them is kept before anything is taken back. If it
 		// can't be, this throws, and the edits stay in the outbox.
 		const kept = refused.length ? await keep(this.user ?? '', ws, refused, replica) : 0;
+		// A page that is not there goes whole, as when a pull says so (#take).
+		const away = [...lacking].flatMap((op) => (op.entity === 'page' ? [op.id] : []));
+		const rest = replica
+			? await this.#keepFrom(ws, new Set(away), replica)
+			: { edits: [], words: 0 };
+		const left = replica ? away.flatMap((id) => this.#letGo(ws, id, replica)) : [];
+		this.#closed(ws, left, rest.words, kept > 0);
 		await local.transaction('rw', local.rows, local.outbox, async () => {
+			await local.rows.bulkDelete(
+				left.map((r) => [ws, r.entity, r.id] as [string, Entity, string])
+			);
+			await local.outbox.bulkDelete(rest.edits);
 			for (let i = 0; i < batch.length; i++) {
 				const result = results[i] as OpResult;
 				if (result.status === 'rejected' && replica) {
-					const row = replica.revert(sent[i], result.row);
+					// Taking out one edit alone would leave the rest of the row as if it were there.
+					if (lacking.has(sent[i])) replica.forget(sent[i].entity, sent[i].id);
+					const row = lacking.has(sent[i]) ? null : replica.revert(sent[i], result.row);
 					if (row === null) await local.rows.delete([ws, sent[i].entity, sent[i].id]);
 					else if (row) await local.rows.put({ ws, ...$state.snapshot(row) });
 					if (result.code !== 'placed_elsewhere')
@@ -707,11 +737,15 @@ class SyncEngine {
 			await local.outbox.bulkDelete(batch.map((p) => p.n!));
 		});
 		if (!refused.length) return;
+		if (away.length) void this.#forgetPages(ws, away, left);
 		// The device's copy of these holds the refused typing already, and
 		// everything typed after it would build on it and be refused too: their
 		// editors build them again from their rows.
 		for (const key of docs) resetDoc(key);
 		// The edit showed at once and has just been taken back: say so.
+		// Of a page that has gone meanwhile it has been said, and its words are kept.
+		if (!kept && replica && refused.every((r) => replica.gone.has(pageOf(r.op, replica) ?? '')))
+			return;
 		const what = refused.length === 1 ? 'A change' : `${refused.length} changes`;
 		this.#say(`${what} could not be saved. ${refused[0].why || NO_REASON}`, kept);
 	}
@@ -899,15 +933,14 @@ class SyncEngine {
 	#letGo(ws: string, pageId: string, replica: Replica): Row[] {
 		const rows = replica.takeAway(pageId);
 		if (!rows.length) return rows;
-		this.#undo = this.#undo.filter((s) => s.ws !== ws || !isAbout(s, pageId));
-		this.canUndo = this.#undo.length > 0;
+		this.#forgetSteps((s) => s.ws === ws && isAbout(s, pageId));
 		// An editor still open on it sends nothing more.
 		resetDoc(docKey(pageId));
 		return rows;
 	}
 
 	/** Says that pages have gone: whoever shows one closes it. */
-	#closed(ws: string, left: Row[], words: number) {
+	#closed(ws: string, left: Row[], words: number, said = words > 0) {
 		const pages = left
 			.filter((r) => r.entity === 'page')
 			.map((r) => ({
@@ -916,7 +949,7 @@ class SyncEngine {
 				name: shownName({ title: String(r.values.title ?? ''), body: String(r.values.body ?? '') })
 			}));
 		if (!pages.length) return;
-		this.onPagesGone(ws, pages, words > 0);
+		this.onPagesGone(ws, pages, said || words > 0);
 		if (words) this.#say(MOVED_AWAY, words);
 	}
 
@@ -934,7 +967,7 @@ class SyncEngine {
 				rows.filter((r) => r.entity === 'page_attachment').map((r) => r.id)
 			);
 		} catch (err) {
-			console.warn('Preston: something of a page that has gone stays on this device:', err);
+			console.warn('Preston: something of a note that has gone stays on this device:', err);
 		}
 	}
 

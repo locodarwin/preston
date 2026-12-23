@@ -16,6 +16,9 @@ export function pagesGone(
 ): void {
 	const shown = pages.find((p) => p.id === page.url.searchParams.get('page'));
 	if (!shown) return;
+	// Out of its text first: a focused editor that is taken off the screen is told so
+	// halfway through, when it can no longer change anything.
+	(document.activeElement as HTMLElement | null)?.blur();
 	const there = shown.projectId === null || !!engine.replica(ws)?.anyProject(shown.projectId);
 	// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in placeHref
 	void goto(there ? placeHref(shown.projectId) : resolve('/(app)'), { replace: true });

@@ -1,0 +1,571 @@
+// Pages that come into sight, go out of it and move while this device looks on:
+// the engine as it runs, with stand-ins for the server and IndexedDB. What was
+// written on a page that went, and never sent, is in Recovered text, once.
+import 'fake-indexeddb/auto';
+import * as Y from 'yjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Entity, Values } from './entities';
+import type { Op, OpResult } from './replica.svelte';
+
+interface Entry {
+	seq: number;
+	entity: Entity;
+	id: string;
+	fields: Values;
+	clocks: Record<string, string>;
+	gone?: true;
+}
+/** What the server tells, in order; several entries may share a number. */
+let log: Entry[] = [];
+/** How many numbers it tells of in one answer. */
+let stretch = Infinity;
+let pulls: number[] = [];
+let offline = false;
+/** What a push is answered with, by the op; nothing for one that is taken. */
+let answer: (op: Op) => Partial<OpResult> | null = () => null;
+let pushed: Op[] = [];
+/** What an answer to a push waits for. */
+let hold: Promise<void> | undefined;
+/** The server's whole copy, for a device that starts again, and its epoch. */
+let copy: { entity: Entity; id: string; fields: Values; clocks: Record<string, string> }[] = [];
+let epoch = 'e';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('../api/client', async (actual) => {
+	const real = await actual<typeof import('../api/client')>();
+	const reach = () => {
+		if (offline) throw new real.ApiError('network', 'No network.', 0);
+	};
+	return {
+		...real,
+		call: (p: Promise<unknown>) => p,
+		api: {
+			GET: async (path: string, o: { params: { query?: { after: number; epoch?: string } } }) => {
+				reach();
+				const top = Math.max(0, ...log.map((e) => e.seq));
+				if (path.endsWith('/bootstrap')) return { seq: top, epoch, projects: {}, rows: copy };
+				const { after, epoch: theirs } = o.params.query!;
+				if (theirs !== epoch) throw new real.ApiError('gone', 'Start again.', 410);
+				pulls.push(after);
+				const seq = Math.min(top, after + stretch);
+				return {
+					seq,
+					more: seq < top,
+					changes: log.filter((e) => e.seq > after && e.seq <= seq).map(({ ...e }) => e)
+				};
+			},
+			POST: async (_: string, { body }: { body: { ops: Op[] } }) => {
+				reach();
+				pushed.push(...body.ops);
+				await hold;
+				return {
+					results: body.ops.map((op) => {
+						const no = answer(op);
+						return { opId: op.opId, status: no ? 'rejected' : 'applied', ...no };
+					})
+				};
+			}
+		}
+	};
+});
+
+const { engine } = await import('./engine.svelte');
+const { local, wipeLocal } = await import('./db');
+const { LiveDoc, toBase64 } = await import('./docs');
+const { openText } = await import('./openTexts');
+const { createProject } = await import('./data');
+const { createPage, movePage, setFieldValue, setPageTitle } = await import('./pages');
+const { recoveredDB, recoveredFor, textOf } = await import('../recovered/store');
+const { toasts } = await import('../toasts.svelte');
+// Loaded before window and document are stood in for: the editor's code looks at them as it loads.
+await import('../recovered/notice');
+
+const ws = 'w1';
+const WHY = 'This note was moved to a place you can\u2019t see, or deleted for good.';
+let clock = 0;
+let told: { ids: string[]; from: (string | null)[]; said: boolean }[] = [];
+const lib = () => engine.replica(ws)!;
+
+/** The next number of the log, with these entries. */
+function tell(...entries: { entity: Entity; id: string; fields?: Values; gone?: true }[]) {
+	const seq = Math.max(0, ...log.map((e) => e.seq)) + 1;
+	for (const { fields = {}, ...e } of entries) {
+		const at = `${String(Date.now() + 1000 + clock++).padStart(13, '0')}-0000-elsewhere`;
+		const clocks = Object.fromEntries(Object.keys(fields).map((k) => [k, at]));
+		log.push({ seq, fields, clocks, ...e });
+	}
+}
+const leave = (id: string) => tell({ entity: 'page', id, gone: true });
+function typed(words: string): string {
+	const doc = new Y.Doc();
+	const p = new Y.XmlElement('paragraph');
+	p.insert(0, [new Y.XmlText(words)]);
+	doc.getXmlFragment('default').push([p]);
+	return toBase64(Y.encodeStateAsUpdate(doc));
+}
+/** A page, with every kind of thing on it, as someone else made it. */
+const whole = (id: string, more: Values = {}) =>
+	[
+		{
+			entity: 'page' as const,
+			id,
+			fields: { title: 'Hose', project_id: 'house', sort_key: 'a0', deleted_at: null, ...more }
+		},
+		{
+			entity: 'page_update' as const,
+			id: `${id}-text`,
+			fields: { page_id: id, data: typed('It leaks.'), deleted_at: null }
+		},
+		{
+			entity: 'page_field' as const,
+			id: `${id}-field`,
+			fields: { page_id: id, name: 'Length', kind: 'short_text', value: '', deleted_at: null }
+		},
+		{
+			entity: 'page_attachment' as const,
+			id: `${id}-file`,
+			fields: { page_id: id, filename: 'hose.png', deleted_at: null }
+		}
+	] as const;
+/** What is in Recovered text, once all that was put there has been read. */
+async function kept() {
+	await vi.waitFor(async () =>
+		expect((await recoveredFor('ada')).filter((r) => r.fresh)).toEqual([])
+	);
+	return recoveredFor('ada');
+}
+/** Every row of a page this device holds, here and in IndexedDB. */
+async function heldOf(id: string) {
+	const is = (r: { id: string; values: Values }) => r.id === id || r.values.page_id === id;
+	return [[...lib().rows.values()].filter(is), (await local.rows.toArray()).filter(is)];
+}
+
+beforeEach(async () => {
+	vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
+	vi.stubGlobal('document', { addEventListener: () => {}, removeEventListener: () => {} });
+	vi.stubGlobal('location', { protocol: 'http:', host: 'localhost' });
+	vi.stubGlobal(
+		'WebSocket',
+		class {
+			close() {}
+		}
+	);
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	await recoveredDB.texts.clear();
+	await wipeLocal();
+	log = [];
+	copy = [];
+	pushed = [];
+	pulls = [];
+	told = [];
+	stretch = Infinity;
+	offline = false;
+	hold = undefined;
+	epoch = 'e';
+	answer = () => null;
+	toasts.items = [];
+	engine.user = 'ada';
+	engine.onPagesGone = (_, pages, said) =>
+		void told.push({
+			ids: pages.map((p) => p.id),
+			from: pages.map((p) => p.projectId),
+			said
+		});
+	await engine.start([ws]);
+	tell(
+		{ entity: 'project', id: 'house', fields: { name: 'House', sort_key: 'a0' } },
+		...whole('hose')
+	);
+	await engine.pull(ws);
+});
+afterEach(() => {
+	engine.stop();
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
+
+describe('a page that goes out of sight', () => {
+	it('leaves with all that was on it, and whoever shows it hears where it was', async () => {
+		expect((await heldOf('hose')).map((l) => l.length)).toEqual([4, 4]);
+		leave('hose');
+		await engine.pull(ws);
+		expect(await heldOf('hose')).toEqual([[], []]);
+		expect(lib().pages('house')).toEqual([]);
+		expect(told).toEqual([{ ids: ['hose'], from: ['house'], said: false }]);
+		expect(await kept()).toEqual([]);
+		// Not after the app is opened again, either.
+		engine.stop();
+		await engine.start([ws]);
+		expect(lib().page('hose')).toBeUndefined();
+		expect((await local.meta.get(ws))?.seq).toBe(2);
+	});
+
+	it('leaves the pages under it, each of which is told of by itself', async () => {
+		tell({
+			entity: 'page',
+			id: 'tap',
+			fields: {
+				title: 'Tap',
+				project_id: 'house',
+				parent_id: 'hose',
+				sort_key: 'a0',
+				deleted_at: null
+			}
+		});
+		leave('hose');
+		await engine.pull(ws);
+		expect(lib().page('tap')?.parentId).toBe('hose');
+		expect(lib().pages('house')).toHaveLength(1);
+		leave('tap');
+		await engine.pull(ws);
+		expect(lib().pages('house')).toEqual([]);
+	});
+
+	it('is nothing to a device that never had it', async () => {
+		leave('somewhere');
+		await engine.pull(ws);
+		expect(told).toEqual([]);
+		expect(toasts.items).toEqual([]);
+	});
+
+	it('leaves edits not sent yet in Recovered text, and none in the outbox', async () => {
+		offline = true;
+		await setPageTitle(ws, 'hose', 'Green hose');
+		// A row there already: the edit itself does not say which page it is on.
+		await setFieldValue(ws, 'hose-field', 'Twenty feet');
+		await setPageTitle(ws, await createPage(ws, { projectId: 'house' }), 'Paint');
+		expect(await local.outbox.count()).toBeGreaterThan(2);
+		offline = false;
+		leave('hose');
+		await engine.pull(ws);
+		const all = await kept();
+		expect(all).toHaveLength(1);
+		expect(all[0]).toMatchObject({ key: 'page:hose', where: 'House', why: WHY });
+		expect(textOf(all[0])).toBe('Title:\nGreen hose\n\nLength:\nTwenty feet');
+		expect((await local.outbox.toArray()).some(({ op }) => op.id.startsWith('hose'))).toBe(false);
+		expect(told).toEqual([{ ids: ['hose'], from: ['house'], said: true }]);
+		await engine.flush();
+		expect(pushed.some((op) => op.id.startsWith('hose'))).toBe(false);
+		expect(await kept()).toHaveLength(1);
+	});
+
+	it('leaves what was typed a moment ago in an open editor and in a field', async () => {
+		const doc = new LiveDoc(ws, 'hose');
+		doc.sync(lib().pageUpdates('hose'));
+		const shut = [
+			openText({ save: () => void doc.flush() }),
+			openText({
+				leaving: true,
+				save: () => {
+					if (lib().page('hose') && lib().page('hose')!.title !== 'Blue hose')
+						void setPageTitle(ws, 'hose', 'Blue hose');
+				}
+			})
+		];
+		const text = (doc.fragment.get(0) as Y.XmlElement).get(0) as Y.XmlText;
+		text.insert(text.length, ' Ask Sam.');
+		leave('hose');
+		await engine.pull(ws);
+		for (const f of shut) f();
+		const all = await kept();
+		expect(all).toHaveLength(1);
+		expect(textOf(all[0])).toBe('Title:\nBlue hose\n\nText:\nIt leaks. Ask Sam.');
+		expect(await local.outbox.count()).toBe(0);
+		// Letting go of the editor afterward puts nothing back and sends nothing.
+		await doc.close();
+		await engine.flush();
+		expect(pushed).toEqual([]);
+		expect(await heldOf('hose')).toEqual([[], []]);
+		expect(await kept()).toHaveLength(1);
+	});
+
+	it('leaves an edit made just after it went in Recovered text too', async () => {
+		leave('hose');
+		await engine.pull(ws);
+		await setPageTitle(ws, 'hose', 'Too late');
+		expect((await kept()).map(textOf)).toEqual(['Too late']);
+		expect(lib().page('hose')).toBeUndefined();
+		expect(await local.outbox.count()).toBe(0);
+	});
+
+	it('has what was refused kept once, when the refusal comes first', async () => {
+		answer = (op) => (op.id === 'hose' ? { code: 'not_allowed', message: 'No.' } : null);
+		await setPageTitle(ws, 'hose', 'Green hose');
+		await engine.flush();
+		expect((await kept()).map(textOf)).toEqual(['Green hose']);
+		leave('hose');
+		await engine.pull(ws);
+		expect((await kept()).map(textOf)).toEqual(['Green hose']);
+	});
+
+	it('has it kept once, when the refusal comes after or in between', async () => {
+		let pulling: Promise<void> | undefined;
+		answer = (op) => {
+			if (op.id !== 'hose') return null;
+			leave('hose');
+			pulling = engine.pull(ws);
+			return { code: 'not_allowed', message: 'No.' };
+		};
+		await setPageTitle(ws, 'hose', 'Green hose');
+		await engine.flush();
+		await pulling;
+		expect((await kept()).map(textOf)).toEqual(['Green hose']);
+		expect(await local.outbox.count()).toBe(0);
+		expect(await heldOf('hose')).toEqual([[], []]);
+		// And is told of once.
+		await vi.waitFor(() => expect(toasts.items.length).toBeGreaterThan(0));
+		expect(toasts.items).toHaveLength(1);
+	});
+
+	it('is told of once when the push was on its way as the page went', async () => {
+		let answered = () => {};
+		hold = new Promise((r) => (answered = r));
+		answer = (op) => (op.id === 'hose' ? { code: 'not_allowed', message: 'No.' } : null);
+		await setPageTitle(ws, 'hose', 'Green hose');
+		const pushing = engine.flush();
+		await vi.waitFor(() => expect(pushed).toHaveLength(1));
+		leave('hose');
+		await engine.pull(ws);
+		answered();
+		await pushing;
+		expect((await kept()).map(textOf)).toEqual(['Green hose']);
+		await vi.waitFor(() => expect(toasts.items.length).toBeGreaterThan(0));
+		await new Promise((r) => setTimeout(r, 20));
+		expect(toasts.items.map((t) => t.message)).toEqual([expect.stringContaining('Recovered text')]);
+	});
+
+	it('goes whole when an edit of it is refused and it is not there', async () => {
+		answer = (op) => (op.id === 'hose' ? { code: 'not_allowed', message: 'It is gone.' } : null);
+		await setPageTitle(ws, 'hose', 'Green hose');
+		await engine.flush();
+		expect(await heldOf('hose')).toEqual([[], []]);
+		expect((await kept()).map(textOf)).toEqual(['Green hose']);
+		expect(told).toEqual([{ ids: ['hose'], from: ['house'], said: true }]);
+		expect(await local.outbox.count()).toBe(0);
+	});
+
+	it('leaves an edit refused for want of leave where it was, when the page is there', async () => {
+		answer = (op) =>
+			op.id === 'hose'
+				? {
+						code: 'not_allowed',
+						message: 'No.',
+						row: { fields: { title: 'Hose' }, clocks: { title: 'z' } }
+					}
+				: null;
+		await setPageTitle(ws, 'hose', 'Green hose');
+		await engine.flush();
+		expect(lib().page('hose')).toMatchObject({ title: 'Hose', projectId: 'house' });
+		expect(told).toEqual([]);
+	});
+
+	it('takes a row on a page with it, and not its page, when only that is not there', async () => {
+		answer = (op) => (op.id === 'hose-field' ? { code: 'not_allowed', message: 'No.' } : null);
+		await setFieldValue(ws, 'hose-field', 'Twenty feet');
+		await engine.flush();
+		expect(lib().pageFields('hose')).toEqual([]);
+		expect(await local.rows.get([ws, 'page_field', 'hose-field'])).toBeUndefined();
+		expect(lib().page('hose')?.title).toBe('Hose');
+		expect((await kept()).map(textOf)).toEqual(['Twenty feet']);
+	});
+
+	it('is no longer in what can be undone, and the rest is', async () => {
+		await setPageTitle(ws, 'hose', 'Green hose');
+		const paint = await createPage(ws, { projectId: 'house', title: 'Paint' });
+		await setPageTitle(ws, paint, 'White paint');
+		await setFieldValue(ws, 'hose-field', 'Long');
+		await engine.flush();
+		leave('hose');
+		await engine.pull(ws);
+		expect(await engine.undo()).toBe(true);
+		expect(lib().page(paint)?.title).toBe('Paint');
+		expect(await engine.undo()).toBe(true);
+		expect(lib().page(paint)?.deletedAt).toBeTruthy();
+		expect(await engine.undo()).toBe(false);
+	});
+
+	it('goes the same way when the whole copy is read again', async () => {
+		offline = true;
+		await setPageTitle(ws, 'hose', 'Green hose');
+		const mine = await createPage(ws, { projectId: null, title: 'Mine' });
+		offline = false;
+		copy = [
+			{ entity: 'project', id: 'house', fields: { name: 'House', sort_key: 'a0' }, clocks: {} }
+		];
+		epoch = 'f';
+		// The same epoch as before would be an access that changed; either way it reads the copy.
+		await engine.pull(ws);
+		expect(lib().page('hose')).toBeUndefined();
+		// What was made here and never sent is not gone: the server has not had it.
+		expect(lib().page(mine)?.title).toBe('Mine');
+		expect(told[0]?.ids).toEqual(['hose']);
+		expect((await kept()).filter((r) => r.why === WHY).map(textOf)).toEqual(['Green hose']);
+	});
+
+	it('takes the files kept of it from the device', async () => {
+		const held = new Map(
+			['hose-file', 'other-file'].map((id) => {
+				const url = `http://localhost/api/v1/libraries/${ws}/attachments/${id}/file`;
+				return [url, { url }];
+			})
+		);
+		vi.stubGlobal('caches', {
+			has: async () => true,
+			open: async () => ({
+				keys: async () => [...held.values()],
+				delete: async (key: { url: string }) => held.delete(key.url)
+			})
+		});
+		leave('hose');
+		await engine.pull(ws);
+		await vi.waitFor(() => expect(held.size).toBe(1));
+		expect([...held.keys()][0]).toContain('other-file');
+	});
+});
+
+describe('a page that comes into sight', () => {
+	it('arrives whole over what was left of it here', async () => {
+		leave('hose');
+		await engine.pull(ws);
+		tell(...whole('hose', { title: 'Hose again' }));
+		await engine.pull(ws);
+		expect(lib().page('hose')?.title).toBe('Hose again');
+		expect(lib().pageUpdates('hose')).toHaveLength(1);
+		expect(lib().pageFields('hose')).toHaveLength(1);
+		// It can be written on again.
+		await setPageTitle(ws, 'hose', 'Mine now');
+		expect(lib().page('hose')?.title).toBe('Mine now');
+		expect(await kept()).toEqual([]);
+	});
+
+	it('goes and comes back within one answer, in the order told', async () => {
+		leave('hose');
+		tell(...whole('hose', { title: 'Back' }));
+		leave('hose');
+		tell(...whole('hose', { title: 'Back again' }));
+		await engine.pull(ws);
+		expect(lib().page('hose')?.title).toBe('Back again');
+		expect((await heldOf('hose')).map((l) => l.length)).toEqual([4, 4]);
+	});
+
+	it('is in the place it was moved to', async () => {
+		tell({ entity: 'page', id: 'hose', fields: { project_id: null, unfiled_by: 'ada' } });
+		await engine.pull(ws);
+		expect(
+			lib()
+				.unfiled()
+				.map((p) => p.id)
+		).toEqual(['hose']);
+		expect(lib().pages('house')).toEqual([]);
+	});
+});
+
+describe('an answer that is not all of it', () => {
+	it('is followed until there is no more, each kept with the number it goes to', async () => {
+		for (let i = 0; i < 7; i++) tell(...whole(`n${i}`));
+		stretch = 2;
+		pulls = [];
+		await engine.pull(ws);
+		expect(pulls).toEqual([1, 3, 5, 7]);
+		expect(lib().pages('house')).toHaveLength(8);
+		expect((await local.meta.get(ws))?.seq).toBe(8);
+	});
+
+	it('goes on from where it got to when the network goes in between', async () => {
+		for (let i = 0; i < 4; i++) tell(...whole(`n${i}`));
+		stretch = 2;
+		const real = local.meta.put.bind(local.meta);
+		vi.spyOn(local.meta, 'put').mockImplementation(((row: never) => {
+			offline = true;
+			return real(row);
+		}) as never);
+		await engine.pull(ws);
+		expect(lib().pages('house')).toHaveLength(3);
+		expect((await local.meta.get(ws))?.seq).toBe(3);
+		offline = false;
+		vi.mocked(local.meta.put).mockRestore();
+		pulls = [];
+		await engine.pull(ws);
+		expect(pulls[0]).toBe(3);
+		expect(lib().pages('house')).toHaveLength(5);
+	});
+});
+
+describe('a quick note', () => {
+	it('is made, written and filed with no connection, and goes in that order', async () => {
+		offline = true;
+		const garden = await createProject(ws, { name: 'Garden' });
+		const note = await createPage(ws, { projectId: null });
+		await engine.mutate(
+			ws,
+			'page_update',
+			'u1',
+			{ page_id: note, data: typed('Buy beans.'), deleted_at: null },
+			{ undoable: false }
+		);
+		expect(
+			lib()
+				.unfiled()
+				.map((p) => p.id)
+		).toEqual([note]);
+		await movePage(ws, note, { projectId: garden, parentId: null, before: null, after: null });
+		expect(lib().unfiled()).toEqual([]);
+		// The app is closed and opened again, still with no connection.
+		engine.stop();
+		await engine.start([ws]);
+		expect(lib().page(note)?.projectId).toBe(garden);
+		offline = false;
+		await engine.flush();
+		const about = pushed.filter((op) => op.id === note || op.id === garden || op.id === 'u1');
+		expect(about.map((op) => op.entity)).toEqual(['project', 'page', 'page_update', 'page']);
+		expect(about[1].fields).toMatchObject({ project_id: null, unfiled_by: 'ada' });
+		expect(about[3].fields).toMatchObject({ project_id: garden, unfiled_by: null });
+		expect(await kept()).toEqual([]);
+	});
+});
+
+describe('a server put back from a backup', () => {
+	it('leaves what was newer here in Recovered text, once', async () => {
+		await setPageTitle(ws, 'hose', 'Green hose');
+		await engine.mutate(ws, 'page', 'hose', { body: 'It leaks at the tap.' });
+		await engine.flush();
+		const old = '0000000000001-0000-elsewhere';
+		const fields = {
+			title: 'Hose',
+			body: '',
+			project_id: 'house',
+			sort_key: 'a0',
+			deleted_at: null
+		};
+		copy = [
+			{
+				entity: 'page',
+				id: 'hose',
+				fields,
+				clocks: Object.fromEntries(Object.keys(fields).map((k) => [k, old]))
+			}
+		];
+		epoch = 'older';
+		await engine.pull(ws);
+		expect(lib().page('hose')?.title).toBe('Hose');
+		const all = await kept();
+		expect(all.map(textOf)).toEqual(['Title:\nGreen hose\n\nText:\nIt leaks at the tap.']);
+		expect(all[0].why).toBe('The server was put back to a copy older than this.');
+		await engine.pull(ws);
+		expect(await kept()).toHaveLength(1);
+	});
+});
+
+it('undo knows nothing of a library this device no longer holds, nor of who was signed in before', async () => {
+	await engine.setLibraries([ws, 'w2']);
+	const house = await createProject('w2', { name: 'Shed' });
+	expect(engine.replica('w2')?.project(house)).toBeTruthy();
+	await engine.flush();
+	await engine.setLibraries([ws]);
+	expect(engine.canUndo).toBe(false);
+	expect(await engine.undo()).toBe(false);
+	await setPageTitle(ws, 'hose', 'Green hose');
+	expect(engine.canUndo).toBe(true);
+	engine.stop();
+	expect(engine.canUndo).toBe(false);
+});

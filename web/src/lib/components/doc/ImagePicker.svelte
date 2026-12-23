@@ -202,7 +202,7 @@
 			/>
 		{/if}
 	{:else if images.length}
-		<ul class="grid" aria-label="Images on this page">
+		<ul class="grid" aria-label="Images on this note">
 			{#each images as img (img.id)}
 				<li>
 					<button type="button" onclick={() => pick(img.id, img.filename)}>
@@ -237,7 +237,7 @@
 			<p class="problem" id={`${uid}-problem`} role="alert">{problem}</p>
 		{:else}
 			<p class="about" id={`${uid}-about`}>
-				Preston keeps a copy of it, so the site never sees who reads this page.
+				Preston keeps a copy of it, so the site never sees who reads this note.
 			</p>
 		{/if}
 	</form>
@@ -255,7 +255,7 @@
 		<Button onclick={() => (open = false)}>Cancel</Button>
 	</div>
 	{#if over > 0 && !busy}
-		<div class="drop" aria-hidden="true"><strong>Drop to put it in the page</strong></div>
+		<div class="drop" aria-hidden="true"><strong>Drop to put it in the note</strong></div>
 	{/if}
 	{#if open}<Announcer inDialog />{/if}
 </dialog>

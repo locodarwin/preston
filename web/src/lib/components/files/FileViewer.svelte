@@ -594,7 +594,7 @@
 				</ul>
 				<p class="muted">Attached by link: they show the newest version.</p>
 			{:else}
-				<p class="muted">No page uses it yet.</p>
+				<p class="muted">No note uses it yet.</p>
 			{/if}
 
 			<div class="versions-head">
@@ -724,7 +724,7 @@
 				</p>
 			{:else}
 				<p class="muted">
-					Old versions stay until deleted, and count toward the library's room for files.
+					Old versions stay until deleted, and count toward the notebook's room for files.
 				</p>
 			{/if}
 			<div class="danger-zone">

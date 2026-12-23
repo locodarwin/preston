@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { isFilePath, overLimit } from './fileCache';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FILES_CACHE, forgetFiles, forgetPageFiles, isFilePath, overLimit } from './fileCache';
 
 describe('isFilePath', () => {
 	it("knows a file's address and nothing else in the API", () => {
@@ -23,5 +23,42 @@ describe('overLimit', () => {
 	});
 	it('keeps everything that fits', () => {
 		expect(overLimit(held, 120)).toEqual([]);
+	});
+});
+
+describe('letting go of files', () => {
+	afterEach(() => vi.unstubAllGlobals());
+	const at = (path: string) => `http://localhost/api/v1/libraries/${path}/file`;
+	function holding(...paths: string[]) {
+		const held = new Set(paths.map(at));
+		vi.stubGlobal('caches', {
+			has: async (name: string) => name === FILES_CACHE,
+			open: async () => ({
+				keys: async () => [...held].map((url) => ({ url })),
+				delete: async ({ url }: { url: string }) => held.delete(url)
+			})
+		});
+		return held;
+	}
+
+	it("takes a page's own files, and no others", async () => {
+		const held = holding(
+			'w/attachments/a',
+			'w/attachments/b',
+			'w/file-versions/a',
+			'v/attachments/a'
+		);
+		await forgetPageFiles('w', ['a']);
+		expect([...held]).toEqual([
+			at('w/attachments/b'),
+			at('w/file-versions/a'),
+			at('v/attachments/a')
+		]);
+	});
+
+	it("takes all of a library's", async () => {
+		const held = holding('w/attachments/a', 'w/file-versions/a', 'v/attachments/a');
+		await forgetFiles('w');
+		expect([...held]).toEqual([at('v/attachments/a')]);
 	});
 });

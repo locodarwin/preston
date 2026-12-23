@@ -80,7 +80,7 @@
 			{#if linked && !linked.deletedAt}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- pageHref resolves it -->
 				<a href={pageHref(linked)}>{pageTitle(linked)}</a>
-			{:else}<span class="gone">{linked ? 'A page in the trash' : 'A page you cannot open'}</span
+			{:else}<span class="gone">{linked ? 'A note in the trash' : 'A note you cannot open'}</span
 				>{/if}
 		{/if}
 		{#if !locked}

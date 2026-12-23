@@ -166,7 +166,7 @@
 
 	<section>
 		<h2>Open invitations</h2>
-		<p class="hint">Every invitation not yet accepted, in every library.</p>
+		<p class="hint">Every invitation not yet accepted, in every notebook.</p>
 		<InviteList {invites} oncancel={cancelInvite} />
 	</section>
 {/if}

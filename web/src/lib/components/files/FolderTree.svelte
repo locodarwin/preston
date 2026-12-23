@@ -182,9 +182,9 @@
 				>
 					<div class="fill" style:width="{percent}%"></div>
 				</div>
-				{sizeWords(usage.used)} used of {sizeWords(usage.library_limit)} for this library
+				{sizeWords(usage.used)} used of {sizeWords(usage.library_limit)} for this notebook
 			{:else}
-				{sizeWords(usage.used)} in this library's files
+				{sizeWords(usage.used)} in this notebook's files
 			{/if}
 		</div>
 	{/if}

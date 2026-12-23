@@ -27,7 +27,7 @@
 	import ThemeCard from './ThemeCard.svelte';
 	import { BASE_NAMES } from './names';
 
-	// Settings, Library themes: the themes the library picked at the top
+	// Settings, Notebook themes: the themes the library picked at the top
 	// of Settings offers. Everyone uses or duplicates them; owners and admins
 	// also publish one of their own, suggest one, update one from their
 	// own theme, rename and unpublish.
@@ -154,7 +154,7 @@
 		{/if}
 	</p>
 	{#if list.length}
-		<ul class="rows" aria-label="Library themes">
+		<ul class="rows" aria-label="Notebook themes">
 			{#each list as t (t.id)}
 				{@const doc = docs[t.id]}
 				{@const why = floors[t.id]}

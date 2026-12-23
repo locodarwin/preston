@@ -32,7 +32,7 @@
 	onclose={() => (open = false)}
 >
 	<h2 id="page-type-title">Font and size</h2>
-	<p class="hint">For everyone who reads this page. Without them, each person's theme decides.</p>
+	<p class="hint">For everyone who reads this note. Without them, each person's theme decides.</p>
 	<label class="field" for="page-font">Font</label>
 	<select
 		id="page-font"

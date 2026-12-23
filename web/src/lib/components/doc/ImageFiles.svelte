@@ -26,7 +26,7 @@
 	const roots = $derived.by(() => {
 		const out: { projectId: string | null; name: string }[] = [];
 		if (projectId)
-			out.push({ projectId, name: replica?.project(projectId)?.name ?? 'This project' });
+			out.push({ projectId, name: replica?.project(projectId)?.name ?? 'This subnotebook' });
 		if (session.library && canOrganize(session.library.role))
 			out.push({ projectId: null, name: 'Notebook Files' });
 		return out;

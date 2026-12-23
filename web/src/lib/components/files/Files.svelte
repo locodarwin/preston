@@ -1172,7 +1172,7 @@
 							>
 						</span>
 					{:else if where.kind === 'projects'}
-						<span class="also">· One folder per project, made with it</span>
+						<span class="also">· One folder per subnotebook, made with it</span>
 					{:else if where.kind === 'top' && where.projectId}
 						<span class="also">
 							· The same folder is
@@ -1552,7 +1552,7 @@
 		gap: var(--space-2);
 		margin-bottom: var(--space-1);
 	}
-	.title {
+	.head > .title {
 		flex: 1 1 auto;
 		min-width: 0;
 		margin: 0;
@@ -1561,7 +1561,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.title.visually-hidden + .search {
+	.head > .title.visually-hidden + .search {
 		margin-right: auto;
 	}
 	.search {

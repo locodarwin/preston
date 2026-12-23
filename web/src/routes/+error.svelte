@@ -23,7 +23,7 @@
 		{#if !missing}
 			<Button variant="primary" onclick={() => location.reload()}>Reload</Button>
 		{/if}
-		<a href={resolve('/(app)')}>Go to the library</a>
+		<a href={resolve('/(app)')}>Go to your notebook</a>
 	</p>
 </main>
 

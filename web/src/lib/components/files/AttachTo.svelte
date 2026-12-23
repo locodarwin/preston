@@ -78,7 +78,7 @@
 	</label>
 	{#if found.length}
 		<fieldset class="list">
-			<legend class="visually-hidden">{words.trim() ? 'Pages found' : 'Pages'}</legend>
+			<legend class="visually-hidden">{words.trim() ? 'Notes found' : 'Pages'}</legend>
 			{#each found as t (t.id)}
 				<label class="item" class:on={t.id === chosen}>
 					<input type="radio" name="{uid}-target" value={t.id} bind:group={chosen} />

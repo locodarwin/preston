@@ -12,7 +12,7 @@ const now = () => new Date().toISOString();
 /** The library's copy here, which has to be loaded. */
 export function replicaOf(ws: string) {
 	const r = engine.replica(ws);
-	if (!r) throw new Error('That library is not loaded yet.');
+	if (!r) throw new Error('This notebook has not loaded yet.');
 	return r;
 }
 

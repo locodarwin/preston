@@ -31,7 +31,7 @@ export function checkBody(body: JSONContent) {
 
 export function checkPages(made: ImportedPages) {
 	const paths = new Set(made.pages.map((p) => p.path));
-	if (paths.size !== made.pages.length) throw new Error('Two pages share a path.');
+	if (paths.size !== made.pages.length) throw new Error('Two notes share a path.');
 	for (const p of made.pages) {
 		checkBody(p.body);
 		if (p.parent !== null && !paths.has(p.parent)) throw new Error(`${p.path} has no parent.`);

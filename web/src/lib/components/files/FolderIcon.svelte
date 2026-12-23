@@ -1,14 +1,14 @@
 <script lang="ts">
-	// A folder in Files: a project's in another color. As a tile, a square
+	// A folder in Files, or a project's, which has a notebook for one. As a tile, a square
 	// the height of a phone's list row leads with.
 	import Folder from '@lucide/svelte/icons/folder';
-	import FolderPen from '@lucide/svelte/icons/folder-pen';
+	import Notebook from '@lucide/svelte/icons/notebook';
 
 	let { project = false, tile = false }: { project?: boolean; tile?: boolean } = $props();
 </script>
 
 <span class="folder" class:project class:tile aria-hidden="true">
-	{#if project}<FolderPen size={tile ? 22 : 18} />{:else}<Folder size={tile ? 22 : 18} />{/if}
+	{#if project}<Notebook size={tile ? 22 : 18} />{:else}<Folder size={tile ? 22 : 18} />{/if}
 </span>
 
 <style>
