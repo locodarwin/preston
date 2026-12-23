@@ -206,3 +206,43 @@ test('words moved into a line of a note that is deleted meanwhile are in Recover
 	await other.close();
 	await context.close();
 });
+
+test('words still to be read say so, and never that the page has to be loaded again', async ({
+	browser
+}) => {
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Wren');
+	const id = await openNote(page, notebook.id);
+	await synced(page);
+	await refuseAll(page, 'Not this time.');
+	await noteText(page).click();
+	await page.keyboard.type('Low tide at six.');
+	await page.goto('/recovered');
+	const kept = page.getByRole('article');
+	await expect(kept).toContainText('Low tide at six.');
+	// As when the page closed before they were read: put back to how they were kept at first.
+	await page.evaluate(async (note) => {
+		const done = <T>(r: IDBRequest<T>) =>
+			new Promise<T>((ok, no) => {
+				r.onsuccess = () => ok(r.result);
+				r.onerror = () => no(r.error);
+			});
+		const { name } = (await indexedDB.databases()).find((d) => /recovered/.test(d.name!))!;
+		const db = await done(indexedDB.open(name!));
+		const texts = db.transaction('texts', 'readwrite').objectStore('texts');
+		for (const r of await done(texts.getAll()))
+			if (r.key === `note:${note}`) await done(texts.put({ ...r, parts: [], fresh: true }));
+		db.close();
+	}, id);
+	await page.addInitScript(() => {
+		const said: string[] = ((window as { said?: string[] }).said = []);
+		new MutationObserver(() => {
+			const text = document.querySelector('main article')?.textContent;
+			if (text && said.at(-1) !== text) said.push(text);
+		}).observe(document, { childList: true, subtree: true, characterData: true });
+	});
+	await page.reload();
+	await expect(kept).toContainText('Low tide at six.');
+	const said = await page.evaluate(() => (window as { said?: string[] }).said!);
+	expect(said.length).toBeGreaterThan(1);
+	expect(said.filter((s) => s.includes('Reload the page'))).toEqual([]);
+});

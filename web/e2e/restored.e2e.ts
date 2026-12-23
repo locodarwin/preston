@@ -93,6 +93,7 @@ async function recovered(page: Page): Promise<string> {
 	await expect(
 		page.getByRole('article').first().or(page.getByText('No recovered text'))
 	).toBeVisible();
+	await expect(page.getByText('Reading this text…')).toHaveCount(0);
 	return page.locator('#main').innerText();
 }
 

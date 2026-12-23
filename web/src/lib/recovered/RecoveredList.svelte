@@ -26,15 +26,31 @@
 
 	let items = $state.raw<Recovered[] | null>(null);
 	let error = $state('');
+	/** Those kept that were to be read into words, and could not be. */
+	let unread = $state(false);
 	$effect(() => {
 		const who = user;
-		// Any not read when it was kept (the app was closing, say) is read now.
-		void import('./read')
-			.then((m) => m.readFresh(who))
-			.catch((err) => console.warn('Preston: recovered text could not be read:', err));
+		let reading = false;
+		// Any not read when it was kept (the app was closing, say) is read now. One that is
+		// kept while this list is open is read by whoever keeps it, or here.
+		const read = async () => {
+			if (reading) return;
+			reading = true;
+			try {
+				await (await import('./read')).readFresh(who);
+				unread = false;
+			} catch (err) {
+				console.warn('Preston: recovered text could not be read:', err);
+				unread = true;
+			}
+			reading = false;
+		};
 		return follow(
 			() => recoveredFor(who),
-			(all) => (items = all),
+			(all) => {
+				items = all;
+				if (all.some((r) => r.fresh)) void read();
+			},
 			() => (error = "This device's storage could not be read.")
 		);
 	});
@@ -150,7 +166,11 @@
 							>
 						</div>
 					{:else}
-						<p class="about">This text has not been read yet. Reload the page to try again.</p>
+						<p class="about">
+							{unread
+								? 'This text could not be read yet. Reload the page to try again.'
+								: 'Reading this text…'}
+						</p>
 					{/if}
 				</article>
 			</li>
