@@ -52,7 +52,7 @@ type Info struct {
 	// Schema is the database's migration version when it was made.
 	Schema int64 `json:"schema"`
 	Size   int64 `json:"size"`
-	// seq numbers the backups of a kind made in the same second, from 1.
+	// seq numbers the backups made in the same second, from 1.
 	seq int
 }
 
@@ -66,7 +66,7 @@ func FileName(at time.Time, kind Kind, schema int64) string {
 	return fileName(at, kind, schema, 1)
 }
 
-// fileName numbers a later backup of the same kind in the same second,
+// fileName numbers a later backup in the same second,
 // as in preston-20261028T030000Z-manual-s13-2.db.
 func fileName(at time.Time, kind Kind, schema int64, seq int) string {
 	name := fmt.Sprintf("preston-%s-%s-s%d", at.UTC().Format(stamp), kind, schema)
@@ -123,8 +123,8 @@ func parse(name string) (Info, bool) {
 // Snapshot writes a backup of d into dir and returns it. The file is
 // readable by its owner only, since it holds sign-in secrets, and appears
 // under its final name only once complete. A backup never replaces
-// another: a second one of the same kind in the same second (two clicks
-// on "Back up now", or the command run twice) is numbered.
+// another: a second one in the same second (two clicks on "Back up now",
+// or the command run twice) is numbered.
 func Snapshot(ctx context.Context, d *db.DB, dir string, kind Kind, now time.Time) (Info, error) {
 	if !kind.valid() {
 		return Info{}, fmt.Errorf("unknown kind of backup %q", kind)
@@ -177,12 +177,24 @@ func Snapshot(ctx context.Context, d *db.DB, dir string, kind Kind, now time.Tim
 	return info, nil
 }
 
-// place gives the finished copy the first free name for its second. A
+// place gives the finished copy a name after every backup there is of its
+// second, of any kind. A name that pruning has freed is not taken again: the
+// copy would sort as older than those made before it, and be pruned next. A
 // hard link takes a name only if it is free, so two processes finishing
 // at once cannot take the same one; where links are not supported, a
 // rename to a name seen to be free does nearly as well.
 func place(partial, dir string, info *Info) error {
-	for seq := 1; seq <= 100; seq++ {
+	list, err := List(dir)
+	if err != nil {
+		return err
+	}
+	last := 0
+	for _, b := range list {
+		if b.At.Equal(info.At) {
+			last = max(last, b.seq)
+		}
+	}
+	for seq := last + 1; seq <= last+100; seq++ {
 		name := fileName(info.At, info.Kind, info.Schema, seq)
 		final := filepath.Join(dir, name)
 		err := os.Link(partial, final)

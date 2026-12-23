@@ -245,6 +245,30 @@ func TestSnapshot(t *testing.T) {
 	})
 }
 
+// Asked for again and again within one second, each backup outlives the
+// tidying up that follows it: the newest is the one just made, even where
+// an earlier one is gone and its name is free again.
+func TestEachBackupInOneSecondOutlivesPruning(t *testing.T) {
+	ctx := context.Background()
+	d := openFile(t, filepath.Join(t.TempDir(), "preston.db"))
+	_, err := d.Migrate(ctx)
+	must(t, err)
+	dir := filepath.Join(t.TempDir(), "backups")
+	now := at("2026-10-28T03:00:07Z")
+	kinds := []backup.Kind{backup.Manual, backup.Manual, backup.Manual, backup.Nightly, backup.Manual, backup.Manual}
+	for i, kind := range kinds {
+		info, err := backup.Snapshot(ctx, d, dir, kind, now.Add(time.Duration(i)*100*time.Millisecond))
+		must(t, err)
+		_, err = backup.Prune(dir)
+		must(t, err)
+		list, err := backup.List(dir)
+		must(t, err)
+		if len(list) != 1 || list[0].Name != info.Name {
+			t.Errorf("after backup %d, %s, there is %+v", i+1, info.Name, list)
+		}
+	}
+}
+
 func TestPrepare(t *testing.T) {
 	ctx := context.Background()
 	dir := filepath.Join(t.TempDir(), "backups")
