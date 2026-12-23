@@ -876,10 +876,10 @@
 	// A picture from the note's files, or a new one.
 	let choosingPicture = $state(false);
 	let pictureAt: Point = [0, 0];
-	let Picker = $state<Component<Record<string, unknown>> | null>(null);
+	let Picker = $state.raw<typeof import('../doc/ImagePicker.svelte').default>();
 	$effect(() => {
 		if (choosingPicture && !Picker)
-			void import('../doc/ImagePicker.svelte').then((m) => (Picker = m.default as never));
+			void import('../doc/ImagePicker.svelte').then((m) => (Picker = m.default));
 	});
 	function placePicture(src: string) {
 		const file = attachmentOf(src);
@@ -1497,9 +1497,9 @@
 	{#if choosingPicture && Picker}
 		<Picker
 			{ws}
-			target={{ kind: 'note', id: noteId }}
+			{noteId}
 			bind:open={choosingPicture}
-			onpick={(images: { src: string }[]) => images.forEach((i) => placePicture(i.src))}
+			onpick={(images) => images.forEach((i) => placePicture(i.src))}
 		/>
 	{/if}
 	<Announcer inDialog />

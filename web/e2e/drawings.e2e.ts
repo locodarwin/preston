@@ -3,7 +3,7 @@
 // which keeps a marker and a picture of it in its Markdown.
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, openNote, OWNER } from './helpers';
+import { apiCall, openNote, OWNER, pngBuffer } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -127,6 +127,37 @@ test.describe('drawings', () => {
 			/<!-- preston:drawing [0-9a-f-]{36} -->\n!\[Flowchart\]\(\/api\/v1\/notebooks\/[0-9a-f-]{36}\/attachments\/[0-9a-f-]{36}\/file\)/,
 			{ timeout: 15_000 }
 		);
+	});
+
+	test('a picture goes in a drawing, from a file', async ({ page, isMobile }) => {
+		test.skip(isMobile, 'drawn with a mouse at the desktop width');
+		const { ws } = await seed(page);
+		await openNote(page, ws);
+		await body(page).click();
+		await page.keyboard.type('/draw');
+		await page.getByRole('option', { name: 'Drawing' }).click();
+		await page
+			.getByRole('dialog', { name: 'Insert a drawing' })
+			.getByRole('button', { name: /Flowchart/ })
+			.click();
+		const editor = page.getByRole('dialog', { name: 'Edit Flowchart' });
+		const stage = editor.getByRole('application');
+		await expect.poll(async () => (await shapes(page, ws)).length).toBe(7);
+		await editor
+			.getByRole('toolbar', { name: 'Tools' })
+			.getByRole('button', { name: 'Picture' })
+			.click();
+		const area = (await stage.boundingBox())!;
+		await page.mouse.click(area.x + area.width * 0.2, area.y + area.height * 0.85);
+		const picker = page.getByRole('dialog', { name: 'Insert an image' });
+		await picker
+			.locator('input[type="file"]')
+			.setInputFiles({ name: 'heron.png', mimeType: 'image/png', buffer: pngBuffer(40, 30) });
+		await expect(picker).toBeHidden();
+		await expect
+			.poll(async () => (await shapes(page, ws)).filter((s) => s.kind === 'image').length)
+			.toBe(1);
+		await expect(stage.locator('image')).toHaveCount(1);
 	});
 
 	test('anyone who can read the note sees it full screen', async ({ page }) => {
