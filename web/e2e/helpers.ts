@@ -255,7 +255,11 @@ export async function newOwner(browser: Browser, name = 'Owen') {
 }
 
 /** Opens an invitation's link in a new browser context and joins. */
-async function accept(newContext: () => Promise<BrowserContext>, email: string, name: string) {
+export async function accept(
+	newContext: () => Promise<BrowserContext>,
+	email: string,
+	name: string
+) {
 	const context = await newContext();
 	const page = await context.newPage();
 	await page.goto(await linkFromEmail(email));

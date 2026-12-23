@@ -16,6 +16,7 @@ import {
 	type Transaction
 } from '@tiptap/pm/state';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
+import { saveTyping } from '../sync/openTexts';
 import { toasts } from '../toasts.svelte';
 import { imageSource } from '../attachmentUrl';
 import { putImageLines, type NewImage } from './imageLines';
@@ -64,6 +65,9 @@ export function putImages(place: Place, images: NewImage[]) {
 	if (untouched) tr.setSelection(TextSelection.create(tr.doc, caret)).scrollIntoView();
 	editor.view.dispatch(ownUndoStep(editor.state, tr));
 	next(caret);
+	// The picture is on this device already, and its place in the text is from now on:
+	// without that nothing shows where it belongs, if the browser stops here.
+	saveTyping();
 }
 
 /** Says where images are that came when the text was closed, or could not be changed. */

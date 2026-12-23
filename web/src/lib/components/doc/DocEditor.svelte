@@ -790,7 +790,7 @@
 		}}></textarea>
 {/if}
 {#if waiting}
-	<p class="waiting" role="status">Waiting for a picture to finish uploading.</p>
+	<p class="waiting" role="status">Waiting for a picture to go in the note.</p>
 {/if}
 {#if !live && !locked}
 	<p class="waiting">This becomes editable once this device has synced.</p>

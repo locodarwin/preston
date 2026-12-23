@@ -1,15 +1,16 @@
 // A note's Markdown view writes the whole note, so it must not write out what
-// came in while it was open: a picture still uploading, which it waits for, and
+// came in while it was open: a picture on its way in, which it waits for, and
 // what someone else, or this person elsewhere, wrote meanwhile.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { axe } from './axe';
 import { apiCall, makeNote, OWNER, noteAt, pngBuffer } from './helpers';
+import { holdFiles } from './pictures';
 
 test.use({ storageState: OWNER });
 
 const body = (page: Page) => page.getByLabel('Note', { exact: true });
 const markdown = (page: Page) => page.getByLabel('Note as Markdown');
-const waiting = (page: Page) => page.getByText('Waiting for a picture to finish uploading.');
+const waiting = (page: Page) => page.getByText('Waiting for a picture to go in the note.');
 
 async function seed(page: Page) {
 	await page.goto('/');
@@ -23,8 +24,8 @@ async function seed(page: Page) {
 	return { ws, id, saved };
 }
 
-/** Holds uploads to notes until let go, to end or to fail, and says when one has begun. */
-async function holdUploads(page: Page, fail = false) {
+/** Holds a drawing's picture on its way to the server until let go, and says when that has begun. */
+async function holdUploads(page: Page) {
 	let letGo = () => {};
 	const held = new Promise<void>((done) => (letGo = done));
 	let begun = () => {};
@@ -32,7 +33,7 @@ async function holdUploads(page: Page, fail = false) {
 	await page.route('**/notes/*/attachments', async (route) => {
 		begun();
 		await held;
-		await (fail ? route.abort() : route.continue());
+		await route.continue();
 	});
 	return { started, letGo };
 }
@@ -64,7 +65,7 @@ async function add(page: Page, words: string) {
 	await markdown(page).blur();
 }
 
-test('a pasted picture still uploading is kept when the note is edited as Markdown', async ({
+test('a pasted picture still being read is kept when the note is edited as Markdown', async ({
 	page,
 	isMobile
 }) => {
@@ -72,15 +73,15 @@ test('a pasted picture still uploading is kept when the note is edited as Markdo
 	await body(page).click();
 	await page.keyboard.type('Before the picture.');
 	await expect.poll(saved).toContain('Before the picture.');
-	const { started, letGo } = await holdUploads(page);
+	const { begun, letGo } = await holdFiles(page);
 	await paste(page);
-	await started;
+	await begun(1);
 
 	await toggle(page, isMobile);
 	await expect(markdown(page)).toHaveValue('Before the picture.');
 	if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}/waiting.png` });
 	await add(page, ' Written too soon.');
-	letGo();
+	await letGo(0);
 	await expect.poll(async () => (await attachments(page, ws)).length).toBe(1);
 	await expect(markdown(page)).toHaveValue(/!\[shot\]\(/);
 	await add(page, '\n\nAfter the picture.');
@@ -122,7 +123,7 @@ test("a drawing's picture still uploading is kept when the note is edited as Mar
 	expect(await saved()).toMatch(/preston:drawing [^]*!\[Flowchart\]\([^]*After the drawing\./);
 });
 
-test('while a picture uploads, the Markdown view says so and takes no typing', async ({
+test('while a picture is read, the Markdown view says so and takes no typing', async ({
 	page,
 	isMobile
 }) => {
@@ -131,20 +132,20 @@ test('while a picture uploads, the Markdown view says so and takes no typing', a
 	await page.keyboard.type('/ima');
 	await page.keyboard.press('Enter');
 	const picker = page.getByRole('dialog', { name: 'Insert an image' });
-	const { started, letGo } = await holdUploads(page);
+	const { begun, letGo } = await holdFiles(page);
 	await picker.getByLabel('Upload an image').setInputFiles({
 		name: 'north-bed.png',
 		mimeType: 'image/png',
 		buffer: pngBuffer(120, 80)
 	});
-	await started;
+	await begun(1);
 	// Closed before it is up: the picture still goes in.
 	await picker.getByRole('button', { name: 'Cancel' }).click();
 	await toggle(page, isMobile);
 	await expect(waiting(page)).toBeVisible();
 	await expect(markdown(page)).not.toBeEditable();
 	await axe(page);
-	letGo();
+	await letGo(0);
 	await expect(waiting(page)).toBeHidden();
 	await expect(markdown(page)).toBeEditable();
 	await expect(markdown(page)).toHaveValue(/!\[north-bed\]\(/);
@@ -156,9 +157,9 @@ test('a picture that never arrives holds nothing up', async ({ page, isMobile })
 	await body(page).click();
 	await page.keyboard.type('Before.');
 	await expect.poll(saved).toBe('Before.');
-	const { started, letGo } = await holdUploads(page, true);
+	const { begun, letGo } = await holdFiles(page);
 	await paste(page);
-	await started;
+	await begun(1);
 	await toggle(page, isMobile);
 	await expect(waiting(page)).toBeVisible();
 
@@ -170,12 +171,12 @@ test('a picture that never arrives holds nothing up', async ({ page, isMobile })
 	await page.keyboard.type(' Still writing.');
 	await expect.poll(saved).toBe('Before. Still writing.');
 
-	// The upload fails while the view is open: it is written in again.
+	// It can't be read after all, while the view is open: it is written in again.
 	await toggle(page, isMobile);
 	await expect(waiting(page)).toBeVisible();
-	letGo();
+	await letGo(0, false);
 	await expect(waiting(page)).toBeHidden();
-	await expect(page.getByText('Adding a file needs a connection.')).toBeVisible();
+	await expect(page.getByText('shot.png could not be read.')).toBeVisible();
 	await add(page, ' And on.');
 	await expect.poll(saved).toBe('Before. Still writing. And on.');
 });
@@ -185,29 +186,36 @@ test('without a connection, a picture does not hold the Markdown view', async ({
 	context,
 	isMobile
 }) => {
-	const { saved } = await seed(page);
+	const { ws, saved } = await seed(page);
 	await body(page).click();
 	await page.keyboard.type('Before.');
 	await expect.poll(saved).toBe('Before.');
-	const { started } = await holdUploads(page);
+	const { begun, letGo } = await holdFiles(page);
 	await paste(page);
-	await started;
+	await begun(1);
 	await toggle(page, isMobile);
 	await expect(waiting(page)).toBeVisible();
-	// The connection goes in the middle of the upload.
-	await page.unroute('**/notes/*/attachments');
 	await context.setOffline(true);
 	await toggle(page, isMobile);
 	await body(page).click();
 	await page.keyboard.press('ControlOrMeta+End');
 	await page.keyboard.type(' Offline.');
 	await expect(body(page)).toContainText('Before. Offline.');
-	// Another pasted now is turned down at once.
-	await paste(page);
-	await expect(page.getByText('Adding an image needs a connection.')).toBeVisible();
+	await letGo(0);
+	await expect(body(page).getByRole('img', { name: 'shot' })).toBeVisible();
+	// It is in the text, and still to be sent: the view shows its address, to write around.
+	await toggle(page, isMobile);
+	await expect(waiting(page)).toBeHidden();
+	await expect(markdown(page)).toHaveValue(/!\[shot\]\(\/api\/v1\/notebooks\/[^)]+\/file\)/);
+	await add(page, '\n\nAnd Markdown.');
+	await toggle(page, isMobile);
+	await expect(body(page).getByRole('img', { name: 'shot' })).toBeVisible();
 	await context.setOffline(false);
 	// The first question can go out before the connection is back.
-	await expect.poll(() => saved().catch(() => '')).toContain('Offline.');
+	await expect
+		.poll(() => saved().catch(() => ''))
+		.toMatch(/^Before\.\s*!\[shot\]\([^)]+\)\s*(&#32;)?Offline\.\s*And Markdown\.$/);
+	await expect.poll(async () => (await attachments(page, ws)).length).toBe(1);
 });
 
 /** The same note in another window, or on another device, of the same person. */

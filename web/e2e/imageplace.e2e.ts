@@ -14,6 +14,7 @@ import {
 	SIGNED_OUT,
 	synced
 } from './helpers';
+import { holdFiles } from './pictures';
 
 /** A note open on two devices, by someone of their own: uploads are limited for each person. */
 async function open(browser: Browser, body: string) {
@@ -29,25 +30,6 @@ async function open(browser: Browser, body: string) {
 		await expect(noteText(p)).toContainText(/\w+/.exec(body)![0]);
 	}
 	return { ws, id, page, there, close: () => Promise.all([other.close(), context.close()]) };
-}
-
-type Held = { held?: ((ok: boolean) => void)[] };
-/** Holds the reading of each file until it is let go, by its number; or has it fail. */
-async function holdFiles(page: Page) {
-	await page.evaluate(() => {
-		const held: ((ok: boolean) => void)[] = ((window as Held).held = []);
-		const read = File.prototype.arrayBuffer;
-		File.prototype.arrayBuffer = async function () {
-			if (await new Promise<boolean>((go) => held.push(go))) return read.call(this);
-			throw new DOMException('The file could not be read', 'NotReadableError');
-		};
-	});
-	return {
-		begun: (n: number) =>
-			expect.poll(() => page.evaluate(() => (window as Held).held!.length)).toBe(n),
-		letGo: (i: number, ok = true) =>
-			page.evaluate(([i, ok]) => (window as Held).held![i as number](ok as boolean), [i, ok])
-	};
 }
 
 /** Pastes pictures, or drops them right before a word. */

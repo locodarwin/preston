@@ -16,6 +16,7 @@ import {
 	synced
 } from './helpers';
 import { OwnServer } from './ownServer';
+import { files, paste, shows, waitingHere } from './pictures';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -691,4 +692,37 @@ test('thousands of notes are kept without freezing the page', async ({ browser }
 	expect(all.split(MISSING)).toHaveLength(2001);
 	for (const i of [0, 999, 1999]) expect(all).toContain(`Line${i}. The boat is in the harbor`);
 	await context.close();
+});
+
+test('a picture not sent yet goes where its note is, or to Recovered text without it', async ({
+	browser
+}) => {
+	const { page, context } = await server.setUp(browser);
+	const { ws, at } = await harbor(page);
+	const backup = server.backup();
+	const later = await make(page, ws, 'notes', { title: 'Later', body: 'Since.' });
+	await context.route('**/notes/*/attachments*', (route) => route.abort());
+	for (const [to, name, says] of [
+		[at, 'boat.png', 'Monday.'],
+		[noteAt(ws, later), 'map.png', 'Since.']
+	]) {
+		await open(page, to!, says);
+		await paste(page, name!);
+		await shows(page, name!.replace('.png', ''));
+		await synced(page);
+	}
+	expect(await waitingHere(page)).toBe(2);
+	await server.restore(backup);
+	await expect(message(page)).toBeVisible();
+	await context.unroute('**/notes/*/attachments*');
+	await page.reload();
+	await expect.poll(() => files(page, ws)).toEqual(['boat.png']);
+	await expect.poll(() => waitingHere(page)).toBe(0);
+	await page.goto('/recovered');
+	const map = page.getByRole('article', { name: 'map.png' });
+	await expect(map).toHaveCount(1);
+	await expect
+		.poll(() => map.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth))
+		.toBe(40);
+	await expect(page.getByRole('article', { name: 'boat.png' })).toHaveCount(0);
 });

@@ -103,8 +103,6 @@
 			loadHelp();
 			loadDialog();
 			void loadPanel();
-			// Files that wait on this device, one refused before among them.
-			void import('#lib/sync/pictures.js').then((m) => m.sendPictures());
 		};
 		if (typeof requestIdleCallback !== 'function') return void setTimeout(all, 1000);
 		const idle = requestIdleCallback(all);

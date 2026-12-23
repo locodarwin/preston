@@ -384,12 +384,14 @@ test('one with a title or a picture and no words is kept', async ({ browser }) =
 
 	await open(page);
 	await expect(editor(page)).toBeFocused();
-	// The dialog is closed while the picture is still on its way.
-	let go = () => {};
-	const held = new Promise<void>((done) => (go = done));
-	await page.route('**/notes/*/attachments', async (route) => {
-		await held;
-		await route.continue();
+	// The dialog is closed while the picture is still being read.
+	await page.evaluate(() => {
+		const read = File.prototype.arrayBuffer;
+		const held = new Promise<void>((go) => Object.assign(window, { go }));
+		File.prototype.arrayBuffer = async function () {
+			await held;
+			return read.call(this);
+		};
 	});
 	await page.evaluate((png) => {
 		const data = new DataTransfer();
@@ -402,7 +404,7 @@ test('one with a title or a picture and no words is kept', async ({ browser }) =
 	await page.waitForTimeout(300);
 	await page.keyboard.press('Escape');
 	await expect(quick(page)).toHaveCount(0);
-	go();
+	await page.evaluate(() => (window as unknown as { go: () => void }).go());
 	await expect
 		.poll(async () => (await bodies(page, notebook.id)).filter((b) => /^!\[boat\]/.test(b)))
 		.toHaveLength(1);

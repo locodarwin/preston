@@ -258,27 +258,31 @@ let more = false;
 export async function sendPictures(): Promise<void> {
 	if (!listening && typeof window !== 'undefined') {
 		listening = true;
-		window.addEventListener('online', () => void sendPictures());
+		// What was being sent has ended with the connection, or is about to.
+		window.addEventListener('online', () => void Promise.resolve(sending).then(sendPictures));
 	}
 	if (sending) more = true;
 	sending ??= (async () => {
+		let goesOn;
 		do {
 			more = false;
-			await sendAll();
-		} while (more);
+			goesOn = await sendAll();
+		} while (more && goesOn);
 	})().finally(() => (sending = null));
 	return sending;
 }
 
-async function sendAll(): Promise<void> {
+/** Sends what it can. False when the server can't be reached now, or has asked to be left alone. */
+async function sendAll(): Promise<boolean> {
 	clearTimeout(timer);
 	// Signed out: whoever signs in next starts it again.
-	if (!engine.running) return;
+	if (!engine.running) return false;
 	const pause = notBefore - Date.now();
 	if (pause > 0) {
 		timer = setTimeout(() => void sendPictures(), pause);
-		return;
+		return false;
 	}
+	let reached = true;
 	/** How long until the next try; none when there is nothing to try. */
 	let again = Infinity;
 	const run = async () => {
@@ -303,7 +307,9 @@ async function sendAll(): Promise<void> {
 					const times = (failed.get(id) ?? 0) + 1;
 					failed.set(id, times);
 					again = Math.min(again, LONGEST, AGAIN * 2 ** (times - 1));
-					if (answer === 'stop') return;
+					if (answer === 'later') continue;
+					reached = false;
+					return;
 				} else if (answer.forGood) {
 					if (!(await waits(p))) lost.push({ p, why: answer.refused });
 				} else {
@@ -329,6 +335,7 @@ async function sendAll(): Promise<void> {
 	}
 	const wait = Math.max(again, notBefore - Date.now());
 	if (wait < Infinity) timer = setTimeout(() => void sendPictures(), wait);
+	return reached;
 }
 
 /**
