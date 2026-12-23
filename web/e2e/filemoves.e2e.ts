@@ -3,7 +3,7 @@
 // sheet) and moving by dragging, with the subnotebook tab's and guests' limits.
 import { expect, request, test, type Locator, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, INVITER, makeNote, newPerson, pageAt, SIGNED_OUT } from './helpers';
+import { apiCall, INVITER, makeNote, newPerson, noteAt, SIGNED_OUT } from './helpers';
 
 const text = (name: string, body: string) => ({
 	name,
@@ -79,7 +79,7 @@ test.describe('Files menus and moving', () => {
 			'Check out and download',
 			'Download',
 			'Copy link',
-			'Attach to a page…',
+			'Attach to a note…',
 			'Upload a new version…',
 			'Rename…',
 			'Move to…',
@@ -143,10 +143,10 @@ test.describe('Files menus and moving', () => {
 		await rename.getByLabel('Folder name').fill('Papers');
 		await rename.getByRole('button', { name: 'Rename' }).click();
 		await expect(node(page, 'Papers')).toBeVisible();
-		await node(page, 'Writing subnotebooks').click({ button: 'right' });
-		await expect(
-			menu(page, /^Writing subnotebooks, folder actions/).getByRole('menuitem')
-		).toHaveText(['Open']);
+		await node(page, 'Subnotebooks').click({ button: 'right' });
+		await expect(menu(page, /^Subnotebooks, folder actions/).getByRole('menuitem')).toHaveText([
+			'Open'
+		]);
 		await page.close();
 	});
 
@@ -166,7 +166,7 @@ test.describe('Files menus and moving', () => {
 		await expect(many.getByRole('menuitem')).toHaveText([
 			'Download',
 			'Copy links',
-			'Attach to a page…',
+			'Attach to a note…',
 			'Move to…',
 			'Delete'
 		]);
@@ -211,7 +211,6 @@ test.describe('Files menus and moving', () => {
 		await page.goto(`/files?ws=${ws}`);
 		const subnotebook = (
 			await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, {
-				type: 'novel',
 				name: 'Garden'
 			})
 		).body.id as string;
@@ -311,7 +310,7 @@ test.describe('Files menus and moving', () => {
 			)
 			.toBe(archive);
 
-		// Refused: a folder into one inside it, and onto Writing subnotebooks. Nothing moves.
+		// Refused: a folder into one inside it, and onto Subnotebooks. Nothing moves.
 		await expect(node(page, 'Old')).toBeVisible();
 		await dragOnto(
 			page,
@@ -326,11 +325,9 @@ test.describe('Files menus and moving', () => {
 		await dragOnto(
 			page,
 			row(page, 'Archive').getByRole('button', { name: 'Archive' }),
-			node(page, 'Writing subnotebooks')
+			node(page, 'Subnotebooks')
 		);
-		await expect(
-			page.getByText(/Writing subnotebooks holds a folder for each subnotebook/)
-		).toBeVisible();
+		await expect(page.getByText(/Subnotebooks holds a folder for each subnotebook/)).toBeVisible();
 		await expect(row(page, 'Archive')).toBeVisible();
 
 		// Up a level by the path above the list.
@@ -353,11 +350,10 @@ test.describe('Files menus and moving', () => {
 		await page.goto(`/files?ws=${ws}`);
 		const subnotebook = (
 			await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, {
-				type: 'novel',
 				name: 'Garden'
 			})
 		).body.id as string;
-		await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, { type: 'novel', name: 'House' });
+		await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, { name: 'House' });
 		const seeds = await put(page, ws, 'seeds.txt', 'tomatoes', { subnotebook_id: subnotebook });
 		await put(page, ws, 'w.txt', 'w', { subnotebook_id: subnotebook, path: 'Beds/w.txt' });
 		await put(page, ws, 'own.txt', 'own', { path: 'Mine/own.txt' });
@@ -407,7 +403,6 @@ test.describe('Files menus and moving', () => {
 		await page.goto(`/files?ws=${ws}`);
 		const subnotebook = (
 			await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, {
-				type: 'novel',
 				name: 'Garden'
 			})
 		).body.id as string;
@@ -430,7 +425,7 @@ test.describe('Files menus and moving', () => {
 		);
 		await expect(page.getByText('Moved brief.md to Garden')).toBeVisible();
 
-		await page.goto(pageAt(ws, noteId));
+		await page.goto(noteAt(ws, noteId));
 		const onPage = page
 			.getByRole('region', { name: 'Files' })
 			.getByRole('link', { name: 'brief.md' });
@@ -502,11 +497,8 @@ test('guests move only within the subnotebooks shared with them', async ({ brows
 		extraHTTPHeaders: { Origin: baseURL }
 	});
 	const made = async (name: string) =>
-		(
-			await (
-				await api.post(`/api/v1/notebooks/${ws}/subnotebooks`, { data: { type: 'novel', name } })
-			).json()
-		).id as string;
+		(await (await api.post(`/api/v1/notebooks/${ws}/subnotebooks`, { data: { name } })).json())
+			.id as string;
 	const garden = await made('Garden');
 	const house = await made('House');
 	await made('Private');
@@ -525,9 +517,7 @@ test('guests move only within the subnotebooks shared with them', async ({ brows
 	await api.dispose();
 
 	await guest.goto(`/files?ws=${ws}`);
-	await expect(
-		guest.getByRole('heading', { level: 1, name: 'Writing subnotebooks' })
-	).toBeVisible();
+	await expect(guest.getByRole('heading', { level: 1, name: 'Subnotebooks' })).toBeVisible();
 	// A subnotebook's folder: open, a folder inside, an upload; never renamed or deleted here.
 	await row(guest, 'Garden').click({ button: 'right' });
 	await expect(menu(guest, /^Garden, folder actions/).getByRole('menuitem')).toHaveText([
@@ -551,15 +541,13 @@ test('guests move only within the subnotebooks shared with them', async ({ brows
 	await expect(move.getByText('Private')).toHaveCount(0);
 	await move.getByRole('button', { name: 'Cancel' }).click();
 
-	// Onto Writing subnotebooks is refused; onto their other subnotebook, it goes.
+	// Onto Subnotebooks is refused; onto their other subnotebook, it goes.
 	await dragOnto(
 		guest,
 		row(guest, 'seeds.txt').getByRole('button', { name: 'seeds.txt' }),
-		node(guest, 'Writing subnotebooks')
+		node(guest, 'Subnotebooks')
 	);
-	await expect(
-		guest.getByText(/Writing subnotebooks holds a folder for each subnotebook/)
-	).toBeVisible();
+	await expect(guest.getByText(/Subnotebooks holds a folder for each subnotebook/)).toBeVisible();
 	await dragOnto(
 		guest,
 		row(guest, 'seeds.txt').getByRole('button', { name: 'seeds.txt' }),

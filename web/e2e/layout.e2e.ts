@@ -6,16 +6,14 @@ import { settle } from './axe';
 import {
 	addSubnotebook,
 	apiCall,
-	make,
 	makeSubnotebook,
 	newPerson,
+	noteTitle,
 	OWNER,
-	showDetails,
 	SIGNED_OUT
 } from './helpers';
 
 test.use({ storageState: OWNER });
-test.beforeEach(({ context }) => showDetails(context));
 
 const width = (page: Page, selector: string) =>
 	page.locator(selector).evaluate((el) => Math.round(el.getBoundingClientRect().width));
@@ -61,9 +59,7 @@ test.describe('on a wide screen', () => {
 			await expect(tabs.getByRole('link', { name, exact: true })).toBeInViewport();
 	});
 
-	test('moving between pages animates the page in; opening a section does not', async ({
-		page
-	}) => {
+	test('moving between pages animates the page in; opening a note does not', async ({ page }) => {
 		await page.addInitScript(() => {
 			const w = window as unknown as { arrivals: number };
 			w.arrivals = 0;
@@ -82,11 +78,11 @@ test.describe('on a wide screen', () => {
 			{ title: 'Two' }
 		]);
 		await page.goto(`/subnotebooks/${id}?ws=${ws}`);
-		await expect(page.getByLabel('Title', { exact: true })).toHaveValue('One');
+		await expect(noteTitle(page)).toHaveValue('One');
 		const count = () => page.evaluate(() => (window as unknown as { arrivals: number }).arrivals);
 		const before = await count();
-		await page.getByRole('treeitem', { name: /^Two, / }).click();
-		await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Two');
+		await page.getByRole('treeitem', { name: 'Two' }).click();
+		await expect(noteTitle(page)).toHaveValue('Two');
 		expect(await count()).toBe(before);
 		await page
 			.getByRole('navigation', { name: 'Main' })
@@ -101,7 +97,7 @@ test.describe('on a wide screen', () => {
 		const { id } = await makeSubnotebook(page, ws, { name: 'P' }, [{ title: 'One' }]);
 		await page.goto(`/subnotebooks/${id}?ws=${ws}`);
 		const view = page.viewportSize()!;
-		for (const name of ['More for this subnotebook', 'Add to the contents']) {
+		for (const name of ['More for this subnotebook']) {
 			const trigger = page.getByRole('button', { name });
 			await trigger.click();
 			const open = page.getByRole('menu');
@@ -122,7 +118,7 @@ test.describe('on a wide screen', () => {
 test.describe('with reduced motion', () => {
 	test.use({ reducedMotion: 'reduce' });
 
-	test('dialogs and rows fade in rather than moving', async ({ page }) => {
+	test('dialogs and menus fade in rather than moving', async ({ page }) => {
 		// Every animation the page starts, as it starts it: the ones that
 		// move something.
 		await page.addInitScript(() => {
@@ -142,9 +138,8 @@ test.describe('with reduced motion', () => {
 		const ws = await ownNotebook(page, 'Calm');
 		await page.goto(`/?ws=${ws}`);
 		await addSubnotebook(page, 'Hold still');
-		await page.getByRole('button', { name: 'Add to the contents' }).click();
-		await page.getByRole('menuitem', { name: 'Scene', exact: true }).click();
-		await expect(page.getByLabel('Title of the scene')).toBeFocused();
+		await page.getByRole('button', { name: 'More for this subnotebook' }).click();
+		await expect(page.getByRole('menu')).toBeVisible();
 		await settle(page);
 		expect(await page.evaluate(() => (window as unknown as { moves: string[] }).moves)).toEqual([]);
 		expect(
@@ -177,7 +172,7 @@ test('Preston can be installed: a manifest with icons, and the page color for th
 	}
 	const apple = await page.locator('link[rel=apple-touch-icon]').getAttribute('href');
 	expect((await request.get(apple!)).status()).toBe(200);
-	// The browser's bars take the note's color, whichever theme is shown.
+	// The browser's bars take the page's color, whichever theme is shown.
 	const colors = () =>
 		page
 			.locator('meta[name=theme-color]')
@@ -220,47 +215,16 @@ test('signing out empties Cache Storage but for the app, and an empty panel offe
 	await context.close();
 });
 
-test('finishing a subnotebook in Playful throws confetti, unless motion is reduced', async ({
-	browser
-}) => {
-	const { context, page: pat } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pat');
-	const saved = await apiCall(pat, 'PATCH', '/me/settings/preferences', { theme: 'playful' });
-	expect(saved.status).toBe(200);
-	await pat.reload();
-	await expect(pat.locator('html')).toHaveAttribute('data-theme', 'playful');
-	await addSubnotebook(pat, 'Party');
-	const status = async (name: string) => {
-		await pat.getByRole('button', { name: 'More for this subnotebook' }).click();
-		await pat.getByRole('menuitem', { name: 'Status', exact: true }).click();
-		await pat.getByRole('menuitemcheckbox', { name, exact: true }).click();
-		await expect(pat.locator('#main header.note')).toContainText(name);
-	};
-	await status('Revising');
-	await expect(pat.locator('.confetti')).toHaveCount(0);
-	await status('Finished');
-	await expect(pat.locator('.confetti')).toHaveCount(1);
-	await expect(pat.locator('.confetti')).toHaveAttribute('aria-hidden', 'true');
-	// It cleans up after itself.
-	await expect(pat.locator('.confetti')).toHaveCount(0, { timeout: 4000 });
-
-	await pat.emulateMedia({ reducedMotion: 'reduce' });
-	await status('Revising');
-	await status('Finished');
-	await expect(pat.locator('.confetti')).toHaveCount(0);
-	await context.close();
-});
-
 test('names at their longest shorten in place and leave the controls beside them alone', async ({
 	page,
 	isMobile
 }) => {
 	const ws = await ownNotebook(page, 'Long names');
-	const series = await make(page, ws, 'series', { name: 'S'.repeat(200) });
 	const { id } = await makeSubnotebook(
 		page,
 		ws,
-		{ name: 'P'.repeat(200), series_id: series, author_name: 'A'.repeat(200) },
-		[{ title: 'T'.repeat(300) }]
+		{ name: 'P'.repeat(200), description: 'D'.repeat(200) },
+		[{ title: 'T'.repeat(200) }]
 	);
 	const box = async (locator: ReturnType<Page['locator']>) => (await locator.boundingBox())!;
 	const sideways = () =>
@@ -269,7 +233,7 @@ test('names at their longest shorten in place and leave the controls beside them
 			const root = document.documentElement;
 			return Math.max(main.scrollWidth - main.clientWidth, root.scrollWidth - root.clientWidth);
 		});
-	for (const path of [`/?ws=${ws}`, `/series/${series}`, `/subnotebooks/${id}`]) {
+	for (const path of [`/?ws=${ws}`, `/subnotebooks/${id}`]) {
 		await page.goto(path);
 		await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 		await settle(page);
@@ -285,10 +249,7 @@ test('names at their longest shorten in place and leave the controls beside them
 	if (isMobile) return;
 	const nav = page.getByRole('navigation', { name: 'Main' });
 	const edge = await box(nav);
-	for (const link of [
-		nav.getByRole('link', { name: 'P'.repeat(200) }),
-		nav.getByRole('link', { name: 'S'.repeat(200) })
-	]) {
+	for (const link of [nav.getByRole('link', { name: 'P'.repeat(200) })]) {
 		const at = await box(link);
 		expect(at.x + at.width).toBeLessThanOrEqual(edge.x + edge.width);
 		const text = link.locator('.name');
@@ -348,7 +309,7 @@ test("a subnotebook's name keeps its room at every width", async ({ page, isMobi
 		const room = Math.round((await name.boundingBox())!.width);
 		if (room < 120) seen.push(`${width}: ${room} px`);
 		const over = await page
-			.locator('#main header.note')
+			.locator('#main header.page')
 			.first()
 			.evaluate((el) => el.scrollWidth - el.clientWidth);
 		if (over > 1) seen.push(`${width}: ${over} px over`);
@@ -356,7 +317,7 @@ test("a subnotebook's name keeps its room at every width", async ({ page, isMobi
 	expect(seen).toEqual([]);
 });
 
-test('the lists of series and subnotebooks fold away, and the device remembers', async ({
+test('the list of subnotebooks folds away, and the device remembers', async ({
 	browser,
 	isMobile
 }) => {
@@ -365,7 +326,7 @@ test('the lists of series and subnotebooks fold away, and the device remembers',
 	await addSubnotebook(page, 'Folded away');
 	const nav = page.getByRole('navigation', { name: 'Main' });
 	const link = nav.getByRole('link', { name: 'Folded away' });
-	const fold = nav.getByRole('button', { name: 'Writing subnotebooks', exact: true });
+	const fold = nav.getByRole('button', { name: 'Subnotebooks', exact: true });
 	await expect(link).toBeVisible();
 	await expect(fold).toHaveAttribute('aria-expanded', 'true');
 

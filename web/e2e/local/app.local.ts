@@ -62,37 +62,35 @@ test('Settings leaves out what needs other people or email', async () => {
 	await expect(page.getByRole('heading', { name: 'Signed-in devices' })).toHaveCount(0);
 });
 
-test('a book is made, written in, and still there when the app is opened again', async () => {
+test('a subnotebook is made, a note in it written, and still there when the app is opened again', async () => {
 	await page.goto('/');
-	await expect(
-		page.getByRole('heading', { name: 'Start your first writing subnotebook' })
-	).toBeVisible();
-	await page.keyboard.press('n');
-	const dialog = page.getByRole('dialog', { name: 'New writing subnotebook' });
-	await dialog.getByLabel('Title').fill('Low Water');
+	await expect(page.getByRole('heading', { name: 'Make your first subnotebook' })).toBeVisible();
+	await page.locator('#main').getByRole('button', { name: 'New subnotebook' }).click();
+	const dialog = page.getByRole('dialog', { name: 'New subnotebook' });
+	await dialog.getByLabel('Name').fill('Garden');
 	await dialog.getByRole('button', { name: 'Create subnotebook' }).click();
-	const text = page.getByRole('textbox', { name: 'Low Water' });
+	await page.getByRole('button', { name: 'New note', exact: true }).click();
+	const making = page.getByRole('dialog', { name: 'New note' });
+	await making.getByLabel('Title').fill('Beds');
+	await making.getByRole('button', { name: 'Create note' }).click();
+	const text = page.getByRole('textbox', { name: 'Note', exact: true });
 	await expect(text).toBeVisible();
-	await page
-		.getByRole('treeitem', { name: /^Untitled scene, / })
-		.first()
-		.click();
-	await expect(text).toBeFocused();
-	await page.keyboard.type('The tide was out.');
+	await text.click();
+	await page.keyboard.type('Beans by the wall.');
 	await expect
 		.poll(async () => {
 			const notebooks = await api('GET', '/notebooks');
-			const { body } = await api('GET', `/notebooks/${notebooks.body[0].id}/sections`);
+			const { body } = await api('GET', `/notebooks/${notebooks.body[0].id}/notes`);
 			return (body.items as { body?: string }[]).map((s) => s.body ?? '').join('');
 		})
-		.toContain('The tide was out.');
+		.toContain('Beans by the wall.');
 	await page.goto('/');
 	await page
 		.locator('#main')
-		.getByRole('link', { name: /Low Water/ })
+		.getByRole('link', { name: /Garden/ })
 		.first()
 		.click();
-	await expect(text).toContainText('The tide was out.');
+	await expect(text).toContainText('Beans by the wall.');
 });
 
 /** Calls the API from inside the window, with its cookie and Origin. */

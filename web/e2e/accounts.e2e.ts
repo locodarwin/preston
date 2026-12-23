@@ -1,6 +1,7 @@
 import { expect, request, test, type Page } from '@playwright/test';
 import { axe } from './axe';
 import {
+	atHome,
 	addSubnotebook,
 	apiCall,
 	emailTo,
@@ -109,7 +110,7 @@ test('an invited person joins, then signs in again with an email link', async ({
 	const switcher = dana.getByRole('button', { name: /^Switch notebook/ });
 	await expect(switcher).toContainText(notebook.name);
 	await switcher.click();
-	await expect(dana.getByRole('button', { name: 'My Writing Subnotebooks' })).toBeVisible();
+	await expect(dana.getByRole('button', { name: 'My Notebook' })).toBeVisible();
 	await dana.keyboard.press('Escape');
 
 	// Sign out, then back in by email.
@@ -118,7 +119,7 @@ test('an invited person joins, then signs in again with an email link', async ({
 	await dana.getByRole('button', { name: 'Email me a sign-in link' }).click();
 	await expect(dana.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 	await dana.goto(await linkFromEmail(email));
-	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(dana);
 
 	// The link works once.
 	const used = await linkFromEmail(email);
@@ -155,7 +156,7 @@ test('an invitation opened while signed in as someone else says so', async ({ br
 	await expect(dana.getByText(`To accept it as ${fay}, sign out first.`)).toBeVisible();
 	await expect(dana.getByRole('button', { name: 'Sign out first' })).toBeVisible();
 	await dana.getByRole('button', { name: "Open Dana's team" }).click();
-	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(dana);
 
 	// To another notebook, for another address: Dana can join as herself, or
 	// sign out and let it go to the address it was sent to.
@@ -172,7 +173,7 @@ test('an invitation opened while signed in as someone else says so', async ({ br
 	await dana.getByRole('button', { name: 'Sign out first' }).click();
 	await dana.getByLabel('Your name').fill('Erin');
 	await dana.getByRole('button', { name: "Join Erin's team" }).click();
-	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(dana);
 	expect((await apiCall(dana, 'GET', '/me')).body.email).toBe(erin);
 	await inviter.dispose();
 	await context.close();
@@ -267,7 +268,7 @@ test('signing out another device ends its session', async ({ browser }) => {
 	// Wait for the email to go out, or the invite sent earlier is the newest.
 	await expect(laptop.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 	await laptop.goto(await linkFromEmail(email));
-	await expect(laptop.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(laptop);
 
 	await bea.goto('/settings/security');
 	const devices = bea.getByRole('list', { name: 'Signed-in devices' });
@@ -371,7 +372,7 @@ test('a sign-in link for another account asks before switching', async ({ browse
 	await expect(dana.getByRole('heading', { name: 'Switch accounts?' })).toBeVisible();
 	await expect(dana.getByText('This link signs in to owner@example.com.')).toBeVisible();
 	await dana.getByRole('link', { name: /^Stay signed in to dana-/ }).click();
-	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(dana);
 	const me = await apiCall(dana, 'GET', '/me');
 	expect(me.body.name).toBe('Dana');
 	await context.close();
@@ -393,24 +394,24 @@ test('switching accounts by link leaves nothing of the first on the device', asy
 	const eli = await newPerson(() => browser.newContext(SIGNED_OUT), 'Eli');
 	await eli.context.close();
 	await dana.goto('/');
-	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
-	// A novel, its first chapter and scene: three changes that cannot be sent yet.
+	await atHome(dana);
+	// A subnotebook made: one change that cannot be sent yet.
 	// Every tab of hers shares the edits on the device, so none may send it.
 	await context.route('**/api/v1/notebooks/*/sync/push', (route) => route.abort());
 	await addSubnotebook(dana, 'Dana alone knows this');
 	// A second tab of Dana's, open meanwhile.
 	const other = await context.newPage();
 	await other.goto('/');
-	await expect(other.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(other);
 
 	const res = await apiCall(dana, 'POST', '/auth/magic-link', { email: eli.email });
 	expect(res.status).toBe(204);
 	await dana.goto(await linkFromEmail(eli.email));
 	await expect(dana.getByRole('heading', { name: 'Switch accounts?' })).toBeVisible();
-	await expect(dana.getByText(/3 changes not sent yet included/)).toBeVisible();
+	await expect(dana.getByText(/1 change not sent yet included/)).toBeVisible();
 	await context.unroute('**/api/v1/notebooks/*/sync/push');
 	await dana.getByRole('button', { name: `Sign in to ${eli.email}` }).click();
-	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(dana);
 	expect((await apiCall(dana, 'GET', '/me')).body.name).toBe('Eli');
 
 	// Nothing of Dana's is left on the device, and her changes went nowhere.
@@ -434,7 +435,7 @@ test('switching accounts by link leaves nothing of the first on the device', asy
 	expect(subnotebooks.status).not.toBe(200);
 
 	// The other tab starts again as Eli.
-	await expect(other.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(other);
 	await expect
 		.poll(() => other.evaluate(() => localStorage.getItem('preston.owner')))
 		.not.toBe(null);
@@ -449,19 +450,19 @@ test('a tab that finds its session ended signs nobody else out', async ({ browse
 	const eli = await newPerson(() => browser.newContext(SIGNED_OUT), 'Eli');
 	await eli.context.close();
 	await dana.goto('/');
-	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(dana);
 	const other = await context.newPage();
 	await other.goto('/');
-	await expect(other.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(other);
 
 	expect((await apiCall(dana, 'POST', '/auth/magic-link', { email: eli.email })).status).toBe(204);
 	await dana.goto(await linkFromEmail(eli.email));
 	await dana.getByRole('button', { name: `Sign in to ${eli.email}` }).click();
-	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(dana);
 	// The other tab starts again as Eli.
 	const eliId = await dana.evaluate(() => localStorage.getItem('preston.owner'));
 	await expect.poll(() => other.evaluate(() => localStorage.getItem('preston.owner'))).toBe(eliId);
-	await expect(other.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(other);
 
 	// One push comes back refused, as a request sent with Dana's session
 	// just before it ended does.
@@ -502,6 +503,6 @@ test('a sign-in link this browser did not ask for asks before it signs in', asyn
 	expect((await apiCall(page, 'GET', '/me')).status).toBe(401);
 	await page.reload();
 	await page.getByRole('button', { name: `Sign in to ${email}` }).click();
-	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(page);
 	await elsewhere.close();
 });

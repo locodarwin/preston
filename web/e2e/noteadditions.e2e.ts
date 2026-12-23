@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, newMember, openNote, OWNER, pageAt, SIGNED_OUT } from './helpers';
+import { apiCall, newMember, openNote, OWNER, noteAt, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -17,7 +17,7 @@ async function seed(page: Page, width = 1600) {
 	return { ws, body };
 }
 
-/** Selects some words of the page by searching for them, as a drag would. */
+/** Selects some words of the note by searching for them, as a drag would. */
 async function select(page: Page, words: string) {
 	await page.evaluate((w) => {
 		const root = document.querySelector('.notes .doc-body')!;
@@ -130,9 +130,9 @@ test.describe('comments pinned to text', () => {
 		expect(page.context().pages()).toHaveLength(1);
 	});
 
-	test('with no room beside the page, comments open over its edge', async ({ page }) => {
+	test('with no room beside the note, comments open over its edge', async ({ page }) => {
 		await seed(page, 1100);
-		await page.getByRole('button', { name: /^Comments on this page/ }).click();
+		await page.getByRole('button', { name: /^Comments on this note/ }).click();
 		await expect(page.getByRole('group', { name: 'Comments' })).toBeVisible();
 		await page.getByRole('button', { name: 'Close comments' }).click();
 		await expect(page.getByRole('group', { name: 'Comments' })).toHaveCount(0);
@@ -186,7 +186,7 @@ test.describe('comments pinned to text', () => {
 		let narrow = 0;
 		for (const widen of [false, true]) {
 			if (widen) {
-				// The page as narrow as it goes gives the panel the most room.
+				// The note as narrow as it goes gives the panel the most room.
 				await edge.focus();
 				await page.keyboard.press('Home');
 			}
@@ -206,7 +206,7 @@ test.describe('comments pinned to text', () => {
 
 		// Over the note's edge, with no room beside it, the same.
 		await page.setViewportSize({ width: 1100, height: 900 });
-		await page.getByRole('button', { name: /^Comments on this page/ }).click();
+		await page.getByRole('button', { name: /^Comments on this note/ }).click();
 		const over = page.getByRole('group', { name: 'Comments' });
 		await expect(over).toBeVisible();
 		const o = await gaps(over.getByRole('article', { name: 'Comments on: Tuesdays and Fridays' }));
@@ -222,12 +222,12 @@ test.describe('comments pinned to text', () => {
 		await body.click();
 		await page.keyboard.type('We roast on Tuesdays and Fridays for wholesale.');
 
-		await other.page.goto(pageAt(ws, id));
+		await other.page.goto(noteAt(ws, id));
 		await expect(other.page.getByLabel('Note', { exact: true })).toContainText('Fridays');
 		await comment(other.page, 'Tuesdays and Fridays', 'Thursdays?');
 
 		const thread = card(page, 'Tuesdays and Fridays');
-		await page.getByRole('button', { name: /^Comments on this page/ }).click();
+		await page.getByRole('button', { name: /^Comments on this note/ }).click();
 		await thread.click();
 		await thread.getByRole('textbox').fill('Yes.');
 		await thread.getByRole('button', { name: 'Reply' }).click();
@@ -263,7 +263,7 @@ test.describe('comments pinned to text', () => {
 		await button.click();
 		const box = page.getByLabel('Your comment on the selected words');
 		await expect(box).toBeFocused();
-		// Typed as Markdown, it turns into what it makes, as on a page.
+		// Typed as Markdown, it turns into what it makes, as on a note.
 		await page.keyboard.type('**Soon** please, @Wr');
 		await expect(page.getByRole('listbox', { name: 'People to mention' })).toBeVisible();
 		await page.keyboard.press('Enter');
@@ -292,19 +292,19 @@ test.describe('comments pinned to text', () => {
 		expect(n.body).not.toContain('**');
 
 		// Wren sees the box, and may not tick it.
-		await other.page.goto(pageAt(ws, id));
-		await other.page.getByRole('button', { name: /^Comments on this page/ }).click();
+		await other.page.goto(noteAt(ws, id));
+		await other.page.getByRole('button', { name: /^Comments on this note/ }).click();
 		await expect(
 			card(other.page, 'Tuesdays and Fridays').getByRole('checkbox', { name: 'Order beans' })
 		).toBeDisabled();
 	});
 
-	test('a comment on the whole page, from its button and from the key', async ({ page }) => {
+	test('a comment on the whole note, from its button and from the key', async ({ page }) => {
 		const { body } = await seed(page);
 		const panel = page.getByRole('group', { name: 'Beside the note' });
-		await page.getByRole('button', { name: /^Comments on this page/ }).click();
+		await page.getByRole('button', { name: /^Comments on this note/ }).click();
 		const start = panel.getByRole('button', { name: 'Comment on the note' });
-		await expect(start).toHaveAttribute('title', /whole page/);
+		await expect(start).toHaveAttribute('title', /whole note/);
 		await start.click();
 		const box = page.getByLabel('Your comment on the note');
 		await expect(box).toBeFocused();
@@ -357,7 +357,7 @@ test.describe('comments pinned to text', () => {
 		await expect(
 			card(page, 'Tuesdays and Fridays').getByRole('button', { name: 'Tuesdays and Fridays' })
 		).toBeFocused();
-		// The thread on the whole page stays first.
+		// The thread on the whole note stays first.
 		await expect(panel.getByRole('article').first()).toHaveAccessibleName('Comments on the note');
 
 		// It resolves like any other, and the note's menu offers one too.
@@ -380,7 +380,7 @@ test('on a phone, comments open in a sheet', async ({ page, isMobile }) => {
 	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Phone ${Date.now()}` }))
 		.body.id;
 	await openNote(page, ws);
-	await page.getByRole('button', { name: /^Comments on this page/ }).click();
+	await page.getByRole('button', { name: /^Comments on this note/ }).click();
 	const sheet = page.getByRole('dialog', { name: 'Comments' });
 	await expect(sheet).toContainText('Nothing to discuss yet');
 	await sheet.getByRole('button', { name: 'Close' }).click();

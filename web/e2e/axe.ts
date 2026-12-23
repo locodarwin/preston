@@ -15,7 +15,7 @@ const STRUCTURE = [
 	'landmark-no-duplicate-main',
 	'landmark-main-is-top-level',
 	'landmark-complementary-is-top-level',
-	'note-has-heading-one',
+	'page-has-heading-one',
 	'heading-order',
 	'empty-heading',
 	'aria-dialog-name',

@@ -1,4 +1,5 @@
 import { expect, test as setup, type Page } from '@playwright/test';
+import { atHome } from '../helpers';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DATA, SEED, STATE } from './screens';
 
@@ -35,69 +36,37 @@ setup('make the notebook the screens show', async ({ page }) => {
 	await page.getByLabel('Email').fill('sam@example.com');
 	await page.getByRole('button', { name: 'Create account' }).click();
 	await page.getByRole('button', { name: 'Skip for now' }).click();
-	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(page);
 
 	const { id: ws } = await api(page, 'POST', '/notebooks', { name: 'The Boathouse' });
 	const make = async (entity: string, body: unknown) =>
 		(await api(page, 'POST', `/notebooks/${ws}/${entity}`, body)).id as string;
 
-	const series = await make('series', { name: 'The Tideland Books', sort_key: 'a0' });
 	const subnotebook = await make('subnotebooks', {
-		name: 'Low Water',
-		type: 'novel',
-		author_name: 'Sam Rivera',
-		series_id: series,
-		series_number: '1',
+		name: 'The island',
+		description: 'What to know before the summer.',
 		color: 'blue',
 		sort_key: 'a0'
 	});
-	for (const [i, [name, type, fields]] of (
+	for (const [i, [name, fields]] of (
 		[
-			['High Ground', 'novel', { series_id: series, series_number: '2', color: 'green' }],
-			['Letters from the Ferry', 'collection', { color: 'amber', status: 'revising' }],
-			['The Lamp Room', 'stage_play', { status: 'idea' }],
-			['On Keeping Bees', 'essay', { status: 'finished' }]
+			['Kitchen', { color: 'green' }],
+			['Trips', { color: 'amber', description: 'Where to, and what to take.' }],
+			['Bees', {}],
+			['Workshop', { color: 'teal' }]
 		] as const
 	).entries())
-		await make('subnotebooks', { name, type, sort_key: `a${i + 1}`, ...fields });
+		await make('subnotebooks', { name, sort_key: `a${i + 1}`, ...fields });
+	for (const [i, title] of ['The mooring', 'The boat shed', 'Lamp room'].entries())
+		await make('notes', { subnotebook_id: subnotebook, title, sort_key: `a${i + 1}` });
+	await make('notes', { title: 'Rope: 20 m, the blue one', sort_key: 'a0' });
 
-	const section = (sort_key: string, fields: Record<string, unknown>) =>
-		make('sections', { subnotebook_id: subnotebook, sort_key, ...fields });
-	const part = await section('a0', { kind: 'part', title: 'Ebb' });
-	let open = '';
-	for (const [c, [chapter, scenes]] of (
-		[
-			['The harbor', ['Morning', 'The empty mooring', 'What the ferryman said']],
-			['', ['The boat shed']],
-			['The causeway', ['Halfway across', 'The lamp']]
-		] as const
-	).entries()) {
-		const parent_id = await section(`a${c}`, { kind: 'chapter', title: chapter, parent_id: part });
-		for (const [s, title] of scenes.entries()) {
-			const id = await section(`a${s}`, {
-				kind: 'scene',
-				title,
-				parent_id,
-				synopsis: s ? '' : 'Nobody has seen the boat since Tuesday.',
-				included: title !== 'What the ferryman said',
-				body: [
-					'The tide had gone out past the last post, and the boats lay over on their sides in the mud.',
-					'"You could walk to the island," Ada said.',
-					'"You could *start* to," said her uncle. He did not look up from the rope.'
-				].join('\n\n')
-			});
-			open ||= id;
-		}
-	}
-
-	// The series' bible, which the book uses.
-	const space_id = await make('spaces', { kind: 'bible', series_id: series });
 	const island = await make('notes', {
-		space_id,
-		title: 'The island',
+		subnotebook_id: subnotebook,
+		title: 'Getting there',
 		sort_key: 'a0',
 		body: [
-			'What the island is like, for the whole series.',
+			'What the island is like, and how to reach it.',
 			'',
 			'## The causeway',
 			'',
@@ -121,7 +90,7 @@ setup('make the notebook the screens show', async ({ page }) => {
 		].join('\n')
 	});
 	await make('notes', {
-		space_id,
+		subnotebook_id: subnotebook,
 		parent_id: island,
 		title: 'Tide tables',
 		body: 'High water is an hour later each day.',
@@ -134,6 +103,6 @@ setup('make the notebook the screens show', async ({ page }) => {
 
 	await page.goto(`/?ws=${ws}`);
 	await expect(page.locator('.sync.synced').first()).toBeAttached();
-	writeFileSync(SEED, JSON.stringify({ ws, subnotebook, series, section: open, island }));
+	writeFileSync(SEED, JSON.stringify({ ws, subnotebook, island }));
 	await page.context().storageState({ path: STATE });
 });

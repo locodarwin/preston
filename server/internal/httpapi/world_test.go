@@ -43,9 +43,9 @@ func tokenCall(t *testing.T, s *testServer, secret, method, path, body string, h
 // tokenWorld is a notebook with a token that can write and one that can only
 // read.
 type tokenWorld struct {
-	s              *testServer
-	owner          *client
-	ws             string
+	s               *testServer
+	owner           *client
+	ws              string
 	changer, reader string
 }
 

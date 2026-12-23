@@ -138,9 +138,9 @@ test.describe('signing in to the desktop app', () => {
 		await person.page.goto('/');
 		await expect(person.page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 		// The app has one window, so its menus offer no new tab.
-		await person.page.getByRole('button', { name: 'New writing subnotebook' }).first().click();
-		const dialog = person.page.getByRole('dialog', { name: 'New writing subnotebook' });
-		await dialog.getByLabel('Title').fill('Low Water');
+		await person.page.getByRole('button', { name: 'New subnotebook' }).first().click();
+		const dialog = person.page.getByRole('dialog', { name: 'New subnotebook' });
+		await dialog.getByLabel('Name').fill('Garden');
 		await dialog.getByRole('button', { name: 'Create subnotebook' }).click();
 		await person.page.getByRole('button', { name: 'More for this subnotebook' }).click();
 		await expect(person.page.getByRole('menuitem', { name: 'Edit details' })).toBeVisible();

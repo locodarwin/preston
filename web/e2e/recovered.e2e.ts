@@ -5,15 +5,17 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { axe } from './axe';
 import {
+	addSubnotebook,
 	apiCall,
+	atHome,
 	freshSignIn,
 	makeSubnotebook,
 	newMember,
 	newOwner,
 	newPerson,
 	openNote,
-	pageAt,
-	showDetails,
+	noteAt,
+	noteText,
 	SIGNED_OUT,
 	synced
 } from './helpers';
@@ -30,7 +32,7 @@ async function refuseAll(page: Page, message?: string) {
 	});
 }
 
-test('a refused synopsis and a refused subnotebook are kept, to save and delete', async ({
+test('refused words and a refused subnotebook are kept, to save and delete', async ({
 	browser,
 	isMobile
 }) => {
@@ -39,25 +41,20 @@ test('a refused synopsis and a refused subnotebook are kept, to save and delete'
 		() => browser.newContext(SIGNED_OUT),
 		'Reva'
 	);
-	await showDetails(context);
-	const { id, sections } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' }, [
-		{ title: 'The harbor' }
-	]);
-	await page.goto(`/subnotebooks/${id}?section=${sections[0]}`);
-	await expect(page.getByLabel('Title', { exact: true })).toHaveValue('The harbor');
+	await openNote(page, notebook.id, { title: 'The harbor' });
 	const link = page.getByRole('link', { name: /^Recovered text \(\d+\)$/ });
 	await expect(link).toHaveCount(0);
 
 	await refuseAll(page, 'This subnotebook takes no more changes.');
-	await page.getByLabel('Synopsis').fill('Ines looks for her brother.');
-	await page.getByLabel('Synopsis').blur();
+	await noteText(page).click();
+	await page.keyboard.type('Ines looks for her brother.');
 	const toast = page.getByRole('alert').filter({ hasText: 'kept in Recovered text' });
 	await expect(toast).toContainText('This subnotebook takes no more changes.');
 	await expect(link).toHaveAccessibleName('Recovered text (1)');
 	await page.getByRole('button', { name: 'Show', exact: true }).click();
 	await expect(page).toHaveURL(/\/recovered$/);
 	const item = page.getByRole('article', { name: 'The harbor' });
-	await expect(item).toContainText('Low Water');
+	await expect(item).toContainText('Home');
 	await expect(item).toContainText('This subnotebook takes no more changes.');
 	await expect(item.getByRole('group')).toHaveText('Ines looks for her brother.');
 	await axe(page);
@@ -66,11 +63,7 @@ test('a refused synopsis and a refused subnotebook are kept, to save and delete'
 	await page.unroute('**/sync/push');
 	await refuseAll(page);
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1, name: 'Notebook' })).toBeVisible();
-	await page.keyboard.press('n');
-	const dialog = page.getByRole('dialog', { name: 'New writing subnotebook' });
-	await dialog.getByLabel('Title', { exact: true }).fill('Windfall');
-	await dialog.getByRole('button', { name: 'Create subnotebook' }).click();
+	await addSubnotebook(page, 'Windfall');
 	await expect(link).toHaveAccessibleName('Recovered text (2)');
 	await link.click();
 	await expect(page.getByRole('article', { name: 'Windfall' })).toContainText(
@@ -111,14 +104,10 @@ test('a refused synopsis and a refused subnotebook are kept, to save and delete'
 test('a phone has the link in its top bar', async ({ browser, isMobile }) => {
 	test.skip(!isMobile, 'a phone');
 	const { page, context, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Rhea');
-	const { id, sections } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' }, [
-		{ title: 'The harbor' }
-	]);
-	await page.goto(`/subnotebooks/${id}?section=${sections[0]}`);
-	await page.getByRole('button', { name: 'Details', exact: true }).tap();
+	await openNote(page, notebook.id, { title: 'The harbor' });
 	await refuseAll(page, 'No.');
-	await page.getByLabel('Synopsis').fill('Ines looks for her brother.');
-	await page.getByLabel('Synopsis').blur();
+	await noteText(page).click();
+	await page.keyboard.type('Ines looks for her brother.');
 	await expect(page.getByRole('alert').filter({ hasText: 'Recovered text' })).toBeVisible();
 	await page.goto('/');
 	await page.getByRole('link', { name: 'Recovered text (1)' }).tap();
@@ -127,19 +116,19 @@ test('a phone has the link in its top bar', async ({ browser, isMobile }) => {
 	await context.close();
 });
 
-test('a page put in the trash long after everyone had its words says nothing is lost', async ({
+test('a note put in the trash long after everyone had its words says nothing is lost', async ({
 	browser,
 	isMobile
 }) => {
-	test.skip(!!isMobile, 'the same pages on a phone');
+	test.skip(!!isMobile, 'the same notes on a phone');
 	const { page: owner } = await newOwner(browser, 'Owen');
 	const ada = await newMember(owner, () => browser.newContext(SIGNED_OUT), 'Ada');
 	const { page, notebook } = ada;
 	const { id } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' });
 	const at = await openNote(page, notebook.id, { subnotebook_id: id, title: 'The harbor' });
-	await page.getByRole('textbox', { name: 'Note', exact: true }).click();
+	await noteText(page).click();
 	await page.keyboard.type('Everyone has read this.');
-	// Straight on to somewhere with no pages, in the app.
+	// Straight on to somewhere with no notes, in the app.
 	const go = (href: string) =>
 		page.evaluate((to) => {
 			const a = document.createElement('a');
@@ -149,25 +138,25 @@ test('a page put in the trash long after everyone had its words says nothing is 
 			a.remove();
 		}, href);
 	await go('/');
-	await expect(page.getByRole('heading', { level: 1, name: 'Notebook' })).toBeVisible();
+	await atHome(page);
 	await synced(page);
 	await page.waitForTimeout(6000);
 	const gone = { deleted_at: new Date().toISOString() };
-	const done = await apiCall(owner, 'PATCH', `/notebooks/${notebook.id}/pages/${at}`, gone);
+	const done = await apiCall(owner, 'PATCH', `/notebooks/${notebook.id}/notes/${at}`, gone);
 	expect(done.status).toBeLessThan(300);
 	await page.waitForTimeout(1000);
-	await go(`/subnotebooks/${id}?ws=${notebook.id}&tab=bible`);
-	await expect(page.getByRole('navigation', { name: / pages$/ })).toBeVisible();
+	await go(`/subnotebooks/${id}?ws=${notebook.id}`);
+	await expect(page.getByRole('navigation', { name: 'Notes in Low Water' })).toBeVisible();
 	await page.waitForTimeout(1500);
 	await expect(page.getByRole('link', { name: /^Recovered text/ })).toHaveCount(0);
 	await expect(page.getByRole('alert').filter({ hasText: 'lost their place' })).toHaveCount(0);
 });
 
-test('words moved into a line of a page that is deleted meanwhile are in Recovered text', async ({
+test('words moved into a line of a note that is deleted meanwhile are in Recovered text', async ({
 	browser,
 	isMobile
 }) => {
-	test.skip(!!isMobile, 'the same pages on a phone');
+	test.skip(!!isMobile, 'the same notes on a phone');
 	const { page, context, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
 	const { id } = await makeSubnotebook(page, notebook.id, { name: 'Low Water' });
 	const at = await openNote(page, notebook.id, { subnotebook_id: id, title: 'The harbor' });
@@ -176,31 +165,30 @@ test('words moved into a line of a page that is deleted meanwhile are in Recover
 		baseURL: test.info().project.use.baseURL
 	});
 	const laptop = await other.newPage();
-	const text = (p: Page) => p.getByRole('textbox', { name: 'Note', exact: true });
 	const says = (p: Page, want: string[]) =>
-		expect(text(p).locator('p')).toHaveText(want, { timeout: 15_000 });
-	await text(page).click();
+		expect(noteText(p).locator('p')).toHaveText(want, { timeout: 15_000 });
+	await noteText(page).click();
 	await page.keyboard.type('Low tide.');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('Two piers.');
-	await laptop.goto(pageAt(notebook.id, at));
+	await laptop.goto(noteAt(notebook.id, at));
 	await says(laptop, ['Low tide.', 'Two piers.']);
 
 	// On the laptop, offline: the last words of the second line are cut and put at the end of the first.
 	await other.setOffline(true);
-	await text(laptop).locator('p').nth(1).click();
+	await noteText(laptop).locator('p').nth(1).click();
 	await laptop.keyboard.press('End');
 	for (let i = 0; i < ' piers.'.length; i++) await laptop.keyboard.press('Shift+ArrowLeft');
 	await laptop.keyboard.press('ControlOrMeta+x');
 	await says(laptop, ['Low tide.', 'Two']);
-	await text(laptop).locator('p').first().click();
+	await noteText(laptop).locator('p').first().click();
 	await laptop.keyboard.press('End');
 	await laptop.keyboard.press('ControlOrMeta+v');
 	await says(laptop, ['Low tide. piers.', 'Two']);
 	await laptop.waitForTimeout(700);
 
 	// Meanwhile that first line goes.
-	await text(page).locator('p').first().click({ clickCount: 3 });
+	await noteText(page).locator('p').first().click({ clickCount: 3 });
 	await page.keyboard.press('Backspace');
 	await page.keyboard.press('Delete');
 	await says(page, ['Two piers.']);

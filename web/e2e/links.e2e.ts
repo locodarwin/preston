@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, openNote, OWNER } from './helpers';
+import { noteTitle, apiCall, openNote, OWNER } from './helpers';
 
 test.use({ storageState: OWNER });
 
-/** A notebook of its own with a subnotebook and a scene, and a page of its bible open. */
+/** A notebook of its own with a subnotebook of two notes, one of them open. */
 async function seed(page: Page) {
 	await page.goto('/');
 	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Links ${Date.now()}` }))
@@ -14,20 +14,16 @@ async function seed(page: Page) {
 		expect(res.status, JSON.stringify(res.body)).toBe(201);
 		return res.body.id as string;
 	};
-	const subnotebook = await make('subnotebooks', { type: 'novel', name: 'House' });
-	const scene = await make('sections', {
-		subnotebook_id: subnotebook,
-		kind: 'scene',
-		title: 'Buying paint'
-	});
+	const subnotebook = await make('subnotebooks', { name: 'House' });
+	const buying = await make('notes', { subnotebook_id: subnotebook, title: 'Buying paint' });
 	const id = await openNote(page, ws, { title: 'House rules', subnotebook_id: subnotebook });
-	return { ws, subnotebook, scene, id };
+	return { ws, buying, id };
 }
 
 const body = (page: Page) => page.getByLabel('Note', { exact: true });
-const menu = (page: Page) => page.getByRole('listbox', { name: 'Link to a page or section' });
+const menu = (page: Page) => page.getByRole('listbox', { name: 'Link to a note' });
 const notesOf = async (page: Page, ws: string) =>
-	(await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items as {
+	(await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items as {
 		id: string;
 		title: string;
 		body: string;
@@ -36,21 +32,21 @@ const notesOf = async (page: Page, ws: string) =>
 test.describe('links', () => {
 	test.skip(({ isMobile }) => isMobile, 'the phone has its own checks');
 
-	test('[[ links pages and sections, which keep their names and say where they link from', async ({
+	test('[[ links notes, new ones and old, which keep their names and say where they link from', async ({
 		page
 	}) => {
-		const { ws, subnotebook, scene, id } = await seed(page);
+		const { ws, buying, id } = await seed(page);
 		await body(page).click();
 
 		// [[ makes a new note under it and links to it, and typing goes on after the link.
 		await page.keyboard.type('Plan: [[Paint plan');
-		await expect(menu(page).getByRole('option', { name: /New page “Paint plan”/ })).toBeVisible();
+		await expect(menu(page).getByRole('option', { name: /New note “Paint plan”/ })).toBeVisible();
 		await page.keyboard.press('ArrowUp');
 		await expect(menu(page).getByRole('option', { selected: true })).toContainText('New note');
 		await page.keyboard.press('Enter');
 		await expect(body(page).getByRole('link', { name: 'Paint plan' })).toBeVisible();
 
-		// [[ finds a section; its link shows its title.
+		// [[ finds a note there is; its link shows its title.
 		await page.keyboard.type('then [[buy');
 		await expect(menu(page).getByRole('option').first()).toContainText('Buying paint');
 		await page.keyboard.press('Enter');
@@ -60,34 +56,28 @@ test.describe('links', () => {
 			.poll(async () => (await notesOf(page, ws)).some((p) => p.title === 'Paint plan'))
 			.toBe(true);
 		const plan = (await notesOf(page, ws)).find((p) => p.title === 'Paint plan')!;
-		const href = `/pages?note=${plan.id}`;
+		const href = `/notes?note=${plan.id}`;
 		await expect
 			.poll(async () => (await notesOf(page, ws)).find((p) => p.id === id)?.body)
-			.toBe(
-				`Plan: [Paint plan](${href}) then [Buying paint](/subnotebooks/${subnotebook}?section=${scene}) `
-			);
+			.toBe(`Plan: [Paint plan](${href}) then [Buying paint](/notes?note=${buying}) `);
 
-		// A section link opens the section, and Back returns to the page.
+		// A link opens its note, and Back returns to this one.
 		await body(page).getByRole('link', { name: 'Buying paint' }).click();
-		await expect(
-			page.getByRole('treeitem', { name: /^Buying paint, /, selected: true })
-		).toBeVisible();
+		await expect(noteTitle(page)).toHaveValue('Buying paint');
 		await page.goBack();
 
-		// A page link opens the page, which ends with what links to it.
+		// A note link opens the note, which ends with what links to it.
 		await body(page).getByRole('link', { name: 'Paint plan' }).click();
-		await expect(page.getByLabel('Note title')).toHaveValue('Paint plan');
+		await expect(noteTitle(page)).toHaveValue('Paint plan');
 		await expect(page.getByRole('heading', { name: 'Linked from' })).toBeVisible();
 		await axe(page);
 
 		// Renamed, the note's links take its new name.
-		await page.getByLabel('Note title').fill('Paint and colors');
-		await page.getByLabel('Note title').press('Enter');
+		await noteTitle(page).fill('Paint and colors');
+		await noteTitle(page).press('Enter');
 		await expect
 			.poll(async () => (await notesOf(page, ws)).find((p) => p.id === id)?.body)
-			.toBe(
-				`Plan: [Paint and colors](${href}) then [Buying paint](/subnotebooks/${subnotebook}?section=${scene}) `
-			);
+			.toBe(`Plan: [Paint and colors](${href}) then [Buying paint](/notes?note=${buying}) `);
 		await page.getByRole('treeitem', { name: 'House rules' }).click();
 		await expect(body(page).getByRole('link', { name: 'Paint and colors' })).toBeVisible();
 	});
@@ -96,9 +86,11 @@ test.describe('links', () => {
 		const { ws, id } = await seed(page);
 		await body(page).click();
 		await page.keyboard.type('Paint the hall white.');
-		await expect.poll(async () => (await notesOf(page, ws))[0]?.body).toBe('Paint the hall white.');
+		await expect
+			.poll(async () => (await notesOf(page, ws)).find((p) => p.id === id)?.body)
+			.toBe('Paint the hall white.');
 		// A body written whole is a version of its own.
-		const put = await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${id}`, {
+		const put = await apiCall(page, 'PATCH', `/notebooks/${ws}/notes/${id}`, {
 			body: 'Paint the hall sage green.'
 		});
 		expect(put.status).toBe(200);
@@ -111,10 +103,11 @@ test.describe('links', () => {
 		await expect(versions).toHaveCount(2);
 		await expect(history.locator('ins')).toContainText('sage green');
 		await expect(history.locator('del')).toContainText('white');
-		await expect(history.getByText('This is how the page reads now.')).toBeVisible();
 		await axe(page);
+		await history.getByRole('button', { name: 'Compared with now' }).click();
+		await expect(history.getByText('This is how the note reads now.')).toBeVisible();
 
-		// The older version goes back; the page as it was stays in the history.
+		// The older version goes back; the note as it was stays in the history.
 		await versions.nth(1).click();
 		await history.getByRole('button', { name: 'Restore this version' }).click();
 		await expect(history).toBeHidden();
@@ -122,13 +115,13 @@ test.describe('links', () => {
 		await expect
 			.poll(
 				async () =>
-					(await apiCall(page, 'GET', `/notebooks/${ws}/pages/${id}/versions`)).body.length
+					(await apiCall(page, 'GET', `/notebooks/${ws}/notes/${id}/versions`)).body.length
 			)
 			.toBe(3);
 	});
 });
 
-test('on a phone, [[ says which page it offers, and one tap follows a link', async ({
+test('on a phone, [[ says which note it offers, and one tap follows a link', async ({
 	page,
 	isMobile
 }) => {
@@ -139,7 +132,7 @@ test('on a phone, [[ says which page it offers, and one tap follows a link', asy
 	await expect(done).toBeVisible();
 	await page.keyboard.type('Plan: [[Paint plan');
 	await menu(page)
-		.getByRole('option', { name: /New page “Paint plan”/ })
+		.getByRole('option', { name: /New note “Paint plan”/ })
 		.tap();
 	await expect(body(page).getByRole('link', { name: 'Paint plan' })).toBeVisible();
 
@@ -159,7 +152,7 @@ test('on a phone, [[ says which page it offers, and one tap follows a link', asy
 	await done.tap();
 	await expect(done).toBeHidden();
 	await body(page).getByRole('link', { name: 'Paint plan' }).tap();
-	await expect(page.getByLabel('Note title')).toHaveValue('Paint plan');
-	// Following it is not writing in the page.
+	await expect(noteTitle(page)).toHaveValue('Paint plan');
+	// Following it is not writing in the note.
 	await expect(done).toBeHidden();
 });

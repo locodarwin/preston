@@ -14,7 +14,8 @@ import { fromBase64, merged, putIn, toBase64, tryWaiting, type DocRow } from './
 import { FROM_ROWS } from './docs';
 import { FRAGMENT } from './liveBody';
 import { receive, wordsAdded } from './lost';
-import { ADA, BEN, crossedRows, edit, history, OpenNote, SAID, SAYS } from './testRows';
+import { ADA, BEN, crossedRows, edit, history, SAID, SAYS } from './testRows';
+import { OpenNote } from './testNote';
 import { lostSince, recordOf, wordsUnheard } from './written';
 
 const HERE = 7777;

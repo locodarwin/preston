@@ -27,19 +27,17 @@ export const INVITER = join(
 /** Context options for a browser nobody has signed in on. */
 export const SIGNED_OUT = { storageState: { cookies: [], origins: [] } };
 
-/**
- * Opens the panel with the open section's title and synopsis, on every page
- * loaded from now on. On a phone the header's Details button shows it.
- */
-export async function showDetails(target: Page | BrowserContext) {
-	await target.addInitScript(() => localStorage.setItem('preston.details.open', 'open'));
+/** Waits for the notebook's own page, which has the notebook's name over it. */
+export async function atHome(page: Page) {
+	await expect(page).toHaveURL((url) => url.pathname === '/');
+	await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
 }
 
-/** The open section's title and synopsis, which a phone shows when asked. */
-export async function seeDetails(page: Page) {
-	const button = page.getByRole('button', { name: 'Details', exact: true });
-	await expect(button).toBeVisible();
-	if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+/** Waits for the notebook's own page to say there is no subnotebook in it. */
+export async function noSubnotebooks(page: Page) {
+	await expect(
+		page.locator('#main').getByText(/^(Make your first subnotebook|None yet\.)/)
+	).toBeVisible();
 }
 
 /** A fresh address for each test, so parallel tests never share a mailbox. */
@@ -108,7 +106,7 @@ export async function freshSignIn(context: BrowserContext, email: string): Promi
 		.poll(() => newestLink(email), { message: `a new link to ${email}` })
 		.not.toBe(before);
 	await page.goto(newestLink(email));
-	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(page);
 	return page;
 }
 
@@ -131,7 +129,7 @@ export async function serverSignIn(context: BrowserContext, email: string): Prom
 	await page.goto(`/auth/link?token=${token}`);
 	// This browser didn't ask for it, so the page asks first.
 	await page.getByRole('button', { name: `Sign in to ${email}` }).click();
-	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(page);
 	return page;
 }
 
@@ -263,9 +261,7 @@ async function accept(newContext: () => Promise<BrowserContext>, email: string, 
 	await page.goto(await linkFromEmail(email));
 	await page.getByLabel('Your name').fill(name);
 	await page.getByRole('button', { name: /^Join/ }).click();
-	await expect(
-		page.getByRole('heading', { level: 1, name: 'Notebook', exact: true })
-	).toBeVisible();
+	await atHome(page);
 	return { context, page };
 }
 
@@ -313,27 +309,6 @@ export function pngBuffer(w = 64, h = 64): Buffer {
 	]);
 }
 
-/** Whether the page is a phone's: one row to a header, and More for the rest. */
-const onPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 720;
-
-/**
- * A tool in a note's header: its button, or on a
- * phone, where the header keeps it in More, the item there.
- */
-export async function headerTool(
-	page: Page,
-	name: string,
-	/** The control on a wider screen, where it is named otherwise or is a link. */
-	wide: { name?: string; role?: 'button' | 'link' } = {}
-) {
-	const plain = page.getByRole(wide.role ?? 'button', { name: wide.name ?? name, exact: true });
-	const more = page.locator('main header.note').getByRole('button', { name: /^More for / });
-	if (onPhone(page)) await plain.or(more).first().waitFor();
-	if (!onPhone(page) || (await plain.isVisible())) return plain.click();
-	await more.click();
-	await page.getByRole('menuitem', { name, exact: true }).click();
-}
-
 /** A row of any kind, made through the API: its ID. */
 export async function make(page: Page, notebook: string, kind: string, body: unknown) {
 	const res = await apiCall(page, 'POST', `/notebooks/${notebook}/${kind}`, body);
@@ -345,44 +320,37 @@ export async function make(page: Page, notebook: string, kind: string, body: unk
 export const sortKey = (i: number) =>
 	`a${String.fromCharCode(65 + Math.floor(i / 26))}${String.fromCharCode(65 + (i % 26))}V`;
 
-/** A subnotebook with the sections given, made through the API: their IDs, in order. */
+/** A subnotebook with the notes given, made through the API: their IDs, in order. */
 export async function makeSubnotebook(
 	page: Page,
 	notebook: string,
 	fields: { name: string } & Record<string, unknown>,
-	sections: ({ title: string } & Record<string, unknown>)[] = []
+	notes: ({ title: string } & Record<string, unknown>)[] = []
 ) {
-	const id = await make(page, notebook, 'subnotebooks', {
-		type: 'novel',
-		sort_key: 'a0',
-		...fields
-	});
+	const id = await make(page, notebook, 'subnotebooks', { sort_key: 'a0', ...fields });
 	const made: string[] = [];
-	for (const [i, s] of sections.entries())
+	for (const [i, note] of notes.entries())
 		made.push(
-			await make(page, notebook, 'sections', {
-				subnotebook_id: id,
-				kind: 'scene',
-				sort_key: sortKey(i),
-				...s
-			})
+			await make(page, notebook, 'notes', { subnotebook_id: id, sort_key: sortKey(i), ...note })
 		);
-	return { id, sections: made };
+	return { id, notes: made };
 }
 
-/** Makes a subnotebook as a person does, with N and its title, which opens it. */
-export async function addSubnotebook(page: Page, name: string, type = '') {
+/** Makes a subnotebook as a person does, from the command palette, which opens it. */
+export async function addSubnotebook(page: Page, name: string) {
 	// The app has to be there to hear the key.
-	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	const dialog = page.getByRole('dialog', { name: 'New writing subnotebook' });
+	await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+	const dialog = page.getByRole('dialog', { name: 'New subnotebook' });
+	const commands = page.getByRole('combobox', {
+		name: 'Search for a note, subnotebook or command'
+	});
 	await expect(async () => {
-		// A new book has the cursor in its first scene, where N is a letter.
-		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-		await page.keyboard.press('n');
+		if (!(await commands.isVisible())) await page.keyboard.press('ControlOrMeta+k');
+		await commands.fill('New subnotebook', { timeout: 1000 });
+		await page.getByRole('option', { name: 'New subnotebook' }).first().click({ timeout: 1000 });
 		await expect(dialog).toBeVisible({ timeout: 1000 });
 	}).toPass();
-	await dialog.getByLabel('Title').fill(name);
-	if (type) await dialog.getByText(type, { exact: true }).click();
+	await dialog.getByLabel('Name').fill(name);
 	await dialog.getByRole('button', { name: 'Create subnotebook' }).click();
 	await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 }
@@ -394,6 +362,15 @@ export async function controlled(page: Page) {
 		if (!navigator.serviceWorker.controller)
 			await new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok));
 	});
+}
+
+/** Another device of the same person. */
+export async function anotherDevice(context: BrowserContext) {
+	const other = await context.browser()!.newContext({
+		storageState: await context.storageState(),
+		baseURL: test.info().project.use.baseURL
+	});
+	return { other, page: await other.newPage() };
 }
 
 /** Waits until the server has every edit made on this device. */
@@ -456,41 +433,42 @@ export async function drag(target: Locator, dx: number, dy = 0) {
 	);
 }
 
-/** The bible of a subnotebook, or of a book made here when none is given: made if it has none yet. */
-export async function bibleOf(page: Page, notebook: string, subnotebook?: string) {
-	const list = async (kind: string) =>
-		(await apiCall(page, 'GET', `/notebooks/${notebook}/${kind}`)).body.items as {
-			id: string;
-			kind?: string;
-			subnotebook_id?: string;
-		}[];
-	subnotebook ??=
-		(await list('subnotebooks'))[0]?.id ??
-		(await makeSubnotebook(page, notebook, { name: 'The book' })).id;
-	const had = (await list('spaces')).find(
-		(s) => s.subnotebook_id === subnotebook && s.kind === 'bible'
-	);
-	const space =
-		had?.id ??
-		(await make(page, notebook, 'spaces', { kind: 'bible', subnotebook_id: subnotebook }));
-	return { subnotebook, space };
-}
-
-/** Makes a page in the bible of a subnotebook (bibleOf), through the API, and gives its ID. */
+/** Makes a note through the API, in a subnotebook made here when none is given: its ID. */
 export async function makeNote(
 	page: Page,
 	notebook: string,
 	fields: { title: string; body?: string; subnotebook_id?: string; parent_id?: string }
 ): Promise<string> {
-	const { subnotebook_id, ...rest } = fields;
-	const { space } = await bibleOf(page, notebook, subnotebook_id);
-	return make(page, notebook, 'notes', { sort_key: 'a0', ...rest, space_id: space });
+	const list = await apiCall(page, 'GET', `/notebooks/${notebook}/subnotebooks`);
+	const subnotebook_id =
+		(list.body.items as { id: string }[])[0]?.id ??
+		(await makeSubnotebook(page, notebook, { name: 'Home' })).id;
+	return make(page, notebook, 'notes', { sort_key: 'a0', subnotebook_id, ...fields });
 }
 
-/** Where a page opens, whichever bible or notes it is in. */
-export const pageAt = (notebook: string, id: string) => `/pages?ws=${notebook}&note=${id}`;
+/** Where a note opens, whichever subnotebook it is in. */
+export const noteAt = (notebook: string, id: string) => `/notes?ws=${notebook}&note=${id}`;
 
-/** Makes a page and opens it, ready to write on: its ID. Its text has the label "Note". */
+/** The open note's text, and its title over it. */
+export const noteText = (page: Page) => page.getByRole('textbox', { name: 'Note', exact: true });
+export const noteTitle = (page: Page) =>
+	page.locator('.leaf').getByRole('textbox', { name: 'Title', exact: true });
+
+/** What the server has of a note. */
+export async function serverNote(page: Page, notebook: string, id: string) {
+	return (await apiCall(page, 'GET', `/notebooks/${notebook}/notes/${id}`)).body as {
+		id: string;
+		title: string;
+		body: string;
+		subnotebook_id: string | null;
+		parent_id: string | null;
+		aliases: string[];
+		locked_by: string | null;
+		picture_id: string | null;
+	};
+}
+
+/** Makes a note and opens it, ready to write in: its ID. Its text has the label "Note". */
 export async function openNote(
 	page: Page,
 	notebook: string,
@@ -498,12 +476,12 @@ export async function openNote(
 ): Promise<string> {
 	if (page.url() === 'about:blank') await page.goto('/');
 	const id = await makeNote(page, notebook, { title: 'Kitchen', ...fields });
-	await page.goto(pageAt(notebook, id));
-	await expect(page.getByLabel('Note', { exact: true })).toBeVisible();
+	await page.goto(noteAt(notebook, id));
+	await expect(noteText(page)).toBeVisible();
 	return id;
 }
 
-/** Starts a thread on a page as a whole, through the API, and gives its ID. */
+/** Starts a thread on a note as a whole, through the API, and gives its ID. */
 export async function startThread(page: Page, notebook: string, noteId: string, body: string) {
 	const thread = await make(page, notebook, 'note-threads', {
 		note_id: noteId,

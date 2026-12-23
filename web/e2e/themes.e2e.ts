@@ -107,7 +107,7 @@ test('a new theme changes the preview, not the app, until it is used, and paints
 	const id = await newTheme(own);
 	await expect(own.getByText('Based on Calm')).toBeVisible();
 	const appBefore = await background(own, 'body');
-	await setColor(own, 'Note', '#f0e6d2');
+	await setColor(own, 'Page', '#f0e6d2');
 	// The preview draws it at once; the app does not wear it yet.
 	await expect.poll(() => background(own, '.theme-preview[data-scheme="light"]')).toBe('#f0e6d2');
 	expect(await background(own, 'body')).toBe(appBefore);
@@ -165,7 +165,7 @@ test('a theme exports to a file and imports back, and a hostile one is cleaned',
 	await newTheme(own, 'Playful');
 	await own.getByLabel('Theme name').fill('Night shift');
 	await own.getByLabel('Theme name').press('Tab');
-	await setColor(own, 'Note', '#fff8f0');
+	await setColor(own, 'Page', '#fff8f0');
 	await own.getByRole('link', { name: 'Back to themes' }).click();
 	const rows = own.getByRole('list', { name: 'Your themes' });
 	await expect(rows.getByText('Night shift')).toBeVisible();
@@ -263,7 +263,7 @@ test('undo, redo and resets in the editor leave the app undo alone', async ({ br
 	await newTheme(own, 'Standard');
 	const preview = '.theme-preview[data-scheme="light"]';
 	const plain = await background(own, preview);
-	await setColor(own, 'Note', '#e0f0ff');
+	await setColor(own, 'Page', '#e0f0ff');
 	await expect.poll(() => background(own, preview)).toBe('#e0f0ff');
 
 	// Focus is back on the swatch: the editor's undo, not the app's.
@@ -278,10 +278,10 @@ test('undo, redo and resets in the editor leave the app undo alone', async ({ br
 	await expect.poll(() => background(own, preview)).toBe('#e0f0ff');
 
 	// One token back to its base, then a whole group.
-	await openRow(own, 'Note');
-	await own.getByRole('button', { name: 'Reset Note' }).click();
+	await openRow(own, 'Page');
+	await own.getByRole('button', { name: 'Reset Page' }).click();
 	await expect.poll(() => background(own, preview)).toBe(plain);
-	await setColor(own, 'Note', '#e0f0ff');
+	await setColor(own, 'Page', '#e0f0ff');
 	await setColor(own, 'Raised surface', '#d0e0f0');
 	await expect(group(own, 'Surfaces')).toContainText('2 changed');
 	await own.getByRole('button', { name: 'Reset Surfaces' }).click();
@@ -289,7 +289,7 @@ test('undo, redo and resets in the editor leave the app undo alone', async ({ br
 	await expect.poll(() => background(own, preview)).toBe(plain);
 
 	// Revert to when it opened.
-	await setColor(own, 'Note', '#e0f0ff');
+	await setColor(own, 'Page', '#e0f0ff');
 	await own.getByRole('button', { name: 'More', exact: true }).click();
 	await own.getByRole('button', { name: 'Revert to when I opened it' }).click();
 	await expect.poll(() => background(own, preview)).toBe(plain);
@@ -548,9 +548,9 @@ test("a part's reset puts it back in light and dark", async ({ browser }) => {
 	const own = await person(browser, 'Rex');
 	await newTheme(own, 'Standard');
 	const editing = own.getByRole('group', { name: 'Editing' });
-	await setColor(own, 'Note', '#e0f0ff');
+	await setColor(own, 'Page', '#e0f0ff');
 	await editing.getByText('Dark', { exact: true }).click();
-	await setColor(own, 'Note', '#203040');
+	await setColor(own, 'Page', '#203040');
 	await expect(group(own, 'Surfaces')).toContainText('1 changed');
 	await editing.getByText('Light', { exact: true }).click();
 	await own.getByRole('button', { name: 'Reset Surfaces' }).click();
@@ -573,13 +573,13 @@ test("the accent's own hue comes back after setting it by hand", async ({ browse
 	await own.context().close();
 });
 
-test("the Pages colors reach the preview's notes, a heading level at a time", async ({
+test("the Notes colors reach the preview's notes, a heading level at a time", async ({
 	browser
 }) => {
 	const own = await person(browser, 'Paige');
 	await newTheme(own, 'Standard');
 	const notes = '.theme-preview[data-scheme="light"] .doc-text';
-	// The preview shows the part being edited: the notes come with Pages.
+	// The preview shows the part being edited: the notes come with Notes.
 	await expect(own.locator(notes)).toHaveCount(0);
 	await group(own, 'Notes').click();
 	await expect(own.locator(`${notes} h1`).first()).toHaveText('Garden plan');

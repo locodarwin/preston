@@ -4,7 +4,7 @@ import {
 	apiCall,
 	makeNote,
 	makeSubnotebook,
-	pageAt,
+	noteAt,
 	newMember,
 	newOwner,
 	newPerson,
@@ -76,8 +76,8 @@ test('a picture is cropped with the keyboard, and shows to others at once', asyn
 	// Pia commented on a page, which the owner has open.
 	const id = await makeNote(page, ws, { title: `Roses ${Date.now()}` });
 	await startThread(pia, ws, id, 'On it.');
-	await page.goto(pageAt(ws, id));
-	await page.getByRole('button', { name: /^Comments on this page/ }).click();
+	await page.goto(noteAt(ws, id));
+	await page.getByRole('button', { name: /^Comments on this note/ }).click();
 	const comments = page.getByRole('article', { name: 'Comments on the note' }).getByRole('list');
 	await expect(comments).toContainText('On it.');
 	await expect(comments.locator('img')).toHaveCount(0);
@@ -235,10 +235,10 @@ test('someone made a guest keeps names and pictures, and no addresses', async ({
 		((await kept()) ?? []).filter((m: { email: string }) => m.email).length;
 	await expect.poll(addresses).toBeGreaterThan(0);
 
-	// A guest knows of the people in the books they are in: here the owner's,
+	// A guest knows of the people in the subnotebooks they are in: here the owner's,
 	// which Mel is in themselves.
-	const { id: book } = await makeSubnotebook(page, ws, { name: 'Low Water' });
-	const hidden = await apiCall(page, 'PUT', `/notebooks/${ws}/subnotebooks/${book}/private`, {
+	const { id: garden } = await makeSubnotebook(page, ws, { name: 'Garden' });
+	const hidden = await apiCall(page, 'PUT', `/notebooks/${ws}/subnotebooks/${garden}/private`, {
 		private: true,
 		keep: [melId]
 	});

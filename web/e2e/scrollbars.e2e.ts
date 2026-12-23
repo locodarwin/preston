@@ -26,7 +26,7 @@ test('no screen makes the page itself scroll', async ({ page, isMobile }) => {
 		page,
 		ws,
 		{ name: 'Garden' },
-		Array.from({ length: 30 }, (_, i) => ({ title: `Scene ${i}` }))
+		Array.from({ length: 30 }, (_, i) => ({ title: `Note ${i}` }))
 	);
 	const about = await makeNote(page, ws, { title: 'The beds', subnotebook_id: subnotebook });
 	for (const [w, h] of [
@@ -37,7 +37,7 @@ test('no screen makes the page itself scroll', async ({ page, isMobile }) => {
 		for (const path of [
 			`/?ws=${ws}`,
 			`/subnotebooks/${subnotebook}?ws=${ws}`,
-			`/subnotebooks/${subnotebook}?ws=${ws}&tab=bible&note=${about}`,
+			`/subnotebooks/${subnotebook}?ws=${ws}&note=${about}`,
 			`/files?ws=${ws}`,
 			'/trash',
 			'/settings/preferences'
@@ -73,9 +73,9 @@ test('moving between pages never makes the page itself scroll', async ({ page, i
 	await page.goto('/');
 	const nav = page.getByRole('navigation', { name: 'Main' });
 	await expect(nav.getByRole('link', { name: 'Archive', exact: true })).toBeVisible();
-	for (const name of ['Archive', 'Trash', 'Notebook']) {
+	for (const name of ['Archive', 'Trash', 'Files']) {
 		await nav.getByRole('link', { name, exact: true }).click();
-		await expect(page).toHaveURL(name === 'Notebook' ? /\/(\?.*)?$/ : /\/(archive|trash)$/);
+		await expect(page).toHaveURL(/\/(archive|trash|files)$/);
 		// Longer than the page takes to arrive.
 		await page.waitForTimeout(600);
 	}
@@ -119,12 +119,11 @@ test('a page that scrolls inside itself leaves the rest still', async ({ browser
 		expect(res.status(), await res.text()).toBe(201);
 		return ((await res.json()) as { id: string }).id;
 	};
-	const subnotebook = await make('subnotebooks', { type: 'novel', name: 'Tall' });
+	const subnotebook = await make('subnotebooks', { name: 'Tall' });
 	for (let i = 0; i < 40; i++)
-		await make('sections', {
+		await make('notes', {
 			subnotebook_id: subnotebook,
-			kind: 'scene',
-			title: `Scene ${i}`,
+			title: `Note ${i}`,
 			sort_key: sortKey(i)
 		});
 	const theme = JSON.parse(
@@ -138,12 +137,12 @@ test('a page that scrolls inside itself leaves the rest still', async ({ browser
 
 	await kim.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
 	await expect(kim.getByRole('region', { name: 'Theme suggestion' })).toBeVisible();
-	await expect(kim.getByText('Scene 39').first()).toBeAttached();
+	await expect(kim.getByRole('treeitem', { name: 'Note 0', exact: true })).toBeAttached();
 	await expect.poll(() => nested(kim)).toEqual([]);
 	await expect.poll(() => gap(kim)).toBe(0);
-	// A page of the bible too reaches the bottom, the tab bar on a phone.
+	// A note open reaches the bottom, the tab bar on a phone.
 	await openNote(kim, ws, { subnotebook_id: subnotebook });
-	await expect.poll(() => gap(kim), { message: 'the bible' }).toBe(0);
+	await expect.poll(() => gap(kim), { message: 'a note' }).toBe(0);
 });
 
 /** The room left under a page one screen tall: none, whatever sits above it. */

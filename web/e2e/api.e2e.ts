@@ -41,7 +41,7 @@ test('a token is made, shown once, works as its owner, and is revoked', async ({
 	expect((await request.get(subnotebooks, { headers })).status()).toBe(200);
 	const refused = await request.post(subnotebooks, {
 		headers,
-		data: { name: 'No', type: 'novel' }
+		data: { name: 'No' }
 	});
 	expect(refused.status()).toBe(403);
 	expect(await refused.text()).toContain('read only');
@@ -109,7 +109,7 @@ test('a token that writes changes the notebook as its owner', async ({
 		.inputValue();
 	const made = await request.post(`${origin}/api/v1/notebooks/${notebook.id}/subnotebooks`, {
 		headers: { Authorization: `Bearer ${secret}` },
-		data: { name: 'From a script', type: 'novel' }
+		data: { name: 'From a script' }
 	});
 	expect(made.status()).toBe(201);
 	await own.goto(`/?ws=${notebook.id}`);

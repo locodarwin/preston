@@ -28,6 +28,7 @@ const LEFTOVER = new RegExp(
 		'novelists?',
 		'writers?',
 		'co ?authors?',
+		'writing (?:sub ?)?notebooks?',
 		'sub ?pages?',
 		'pages? (?:ids?|threads?|comments?|fields?|templates?|attachments?|drawings?|files?|updates?|versions?|move|locked)'
 	].join('|')})\\b`,
@@ -88,8 +89,7 @@ const ALLOWED: { why: string; in?: RegExp; words: RegExp }[] = [
 	{
 		why: 'the colors of charts, as charts call them',
 		in: /^(?:shared\/theme-|server\/internal\/accounts\/theme|web\/)/,
-		words:
-			/chart-series-(?=\d|\$)|chart(?:'s)? series|"(?:First|Second|Third|Fourth|Fifth|Sixth) series"/gi
+		words: /chart-series-|chart(?:'s)? series|"(?:First|Second|Third|Fourth|Fifth|Sixth) series"/gi
 	},
 	{
 		why: 'a name the spelling checker is tested with',
@@ -118,14 +118,15 @@ it('finds a word in every way a name is written', () => {
 		'LIBRARY',
 		'/projects/x',
 		'ProjectRole',
-		'page_id'
+		'page_id',
+		'My Writing Notebook'
 	])
 		expect(leftover('a.ts', text), text).toBeTruthy();
 	for (const text of ['notebook_id', 'projected', 'the page', 'bookmark', 'rewrite', 'miniseries'])
 		expect(leftover('a.ts', text), text).toBeUndefined();
 });
 
-it('nothing is left of the app this one was made from', async () => {
+it('nothing is left of the app this one was made from', () => {
 	const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
 		.split('\0')
 		.filter((f) => f && !NOT_READ.some((not) => not.test(f)));
@@ -152,6 +153,5 @@ it('nothing is left of the app this one was made from', async () => {
 				if (word) found.push(`${file}:${i + 1}: "${word}" in ${line.trim().slice(0, 120)}`);
 			});
 	}
-	if (process.env.LEFT) (await import('node:fs')).writeFileSync(process.env.LEFT, found.join('\n'));
 	expect(found).toEqual([]);
 });

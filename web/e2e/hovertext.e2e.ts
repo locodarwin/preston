@@ -38,33 +38,27 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 	await page.goto('/');
 	const name = `Hover ${Date.now()}`;
 	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name })).body.id;
-	const series = (await apiCall(page, 'POST', `/notebooks/${ws}/series`, { name: 'Tides' })).body
-		.id as string;
-	const { id: subnotebook, sections } = await makeSubnotebook(
-		page,
-		ws,
-		{ name: 'Porch', series_id: series },
-		[{ title: 'Repaint', kind: 'chapter' }, { title: 'The door' }]
-	);
+	const { id: subnotebook } = await makeSubnotebook(page, ws, { name: 'Porch' }, [
+		{ title: 'Repaint' },
+		{ title: 'The door' }
+	]);
 	const colors = await makeNote(page, ws, { title: 'Paint colors', subnotebook_id: subnotebook });
-	const bible = `/subnotebooks/${subnotebook}?tab=bible&note=${colors}`;
+	const open = `/subnotebooks/${subnotebook}?note=${colors}`;
 	await page.goto(`/?ws=${ws}`);
 	await expect(page.locator('#main').getByRole('link', { name: /Porch/ }).first()).toBeVisible();
 
 	const screens = [
 		'/',
-		`/subnotebooks/${subnotebook}?section=${sections[0]}`,
-		// The subnotebook's pages and files are reached by links to them.
-		bible,
-		`/subnotebooks/${subnotebook}?tab=notes`,
+		`/subnotebooks/${subnotebook}`,
+		open,
+		'/unfiled',
 		`/subnotebooks/${subnotebook}?tab=files`,
-		`/series/${series}`,
 		'/files',
 		'/archive',
 		'/trash',
 		'/recovered',
 		'/help',
-		'/help/contents',
+		'/help/notes',
 		'/help/shortcuts',
 		'/settings',
 		'/settings/profile',
@@ -88,26 +82,17 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		if (quiet.length) found[screen] = quiet;
 	}
 
-	// The notebook as a list, then with its New writing subnotebook dialog open.
+	// The notebook with its New subnotebook dialog open.
 	await page.goto('/');
-	await page.getByRole('button', { name: 'List', exact: true }).click();
-	await expect(page.getByRole('table').first()).toBeVisible();
+	await page.locator('#main').getByRole('button', { name: 'New subnotebook', exact: true }).click();
+	await expect(page.getByRole('dialog', { name: 'New subnotebook', exact: true })).toBeVisible();
 	let quiet = await silent(page);
-	if (quiet.length) found['the notebook as a list'] = quiet;
-	await page
-		.locator('#main')
-		.getByRole('button', { name: 'New writing subnotebook', exact: true })
-		.click();
-	await expect(
-		page.getByRole('dialog', { name: 'New writing subnotebook', exact: true })
-	).toBeVisible();
-	quiet = await silent(page);
 	if (quiet.length) found['a new subnotebook'] = quiet;
 
-	// A note's comments, with a thread on the whole page begun, and Insert
+	// A note's comments, with a thread on the whole note begun, and Insert
 	// an image with its Files.
-	await page.goto(bible);
-	await page.getByRole('button', { name: /^Comments on this page/ }).click();
+	await page.goto(open);
+	await page.getByRole('button', { name: /^Comments on this note/ }).click();
 	await page.getByRole('button', { name: 'Comment on the note' }).first().click();
 	await expect(page.getByLabel('Your comment on the note')).toBeVisible();
 	quiet = await silent(page);
@@ -141,8 +126,8 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 	if (handles) found['image handles'] = [`${handles} without a title`];
 	await page.keyboard.press('Escape');
 
-	// A locked page, with its comments and its tree's lock.
-	await page.goto(bible);
+	// A locked note, with its comments and its tree's lock.
+	await page.goto(open);
 	await page.getByRole('button', { name: 'Lock this note' }).click();
 	await expect(page.getByText(/^Locked by /)).toBeVisible();
 	quiet = await silent(page);

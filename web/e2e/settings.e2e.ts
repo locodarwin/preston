@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, newPerson, OWNER, SIGNED_OUT } from './helpers';
+import { atHome, apiCall, newPerson, OWNER, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -93,7 +93,7 @@ test('Settings starts on the notebook open in the app, and says when a page is a
 		await expect(picker).toHaveValue(personal.id);
 	}
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1, name: 'Notebook' })).toBeVisible();
+	await atHome(page);
 
 	// Back again, Settings is about the notebook open in the app.
 	await enter();
@@ -147,7 +147,7 @@ test('on a wide screen Settings opens on Profile', async ({ page, isMobile }) =>
 	await expect(page).toHaveURL(/\/settings\/profile$/);
 	await expect(rail(page).getByRole('link', { name: 'Profile' })).toHaveAttribute(
 		'aria-current',
-		'note'
+		'page'
 	);
 });
 

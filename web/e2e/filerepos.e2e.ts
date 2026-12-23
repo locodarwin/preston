@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { FILES_OFFERED } from '../src/lib/filesOffered';
 import { axe } from './axe';
 import { docx, pdf, png } from './fixtures/documents';
-import { apiCall, makeNote, newMember, newPerson, OWNER, pageAt, SIGNED_OUT } from './helpers';
+import { apiCall, makeNote, newMember, newPerson, OWNER, noteAt, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -344,9 +344,9 @@ test("a subnotebook's Files tab is its folder in Notebook Files, and its guests 
 	);
 	const ws = notebook.id;
 	const subnotebook = (
-		await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, { type: 'novel', name: 'Garden' })
+		await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, { name: 'Garden' })
 	).body.id as string;
-	await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, { type: 'novel', name: 'Private' });
+	await apiCall(page, 'POST', `/notebooks/${ws}/subnotebooks`, { name: 'Private' });
 	await put(page, ws, 'seeds.txt', Buffer.from('tomatoes'), { subnotebook_id: subnotebook });
 	await put(page, ws, 'budget.txt', Buffer.from('secret'));
 	const me = (await apiCall(guest, 'GET', '/me')).body.id as string;
@@ -354,18 +354,16 @@ test("a subnotebook's Files tab is its folder in Notebook Files, and its guests 
 		(await apiCall(page, 'PUT', `/notebooks/${ws}/subnotebooks/${subnotebook}/guests/${me}`)).status
 	).toBeLessThan(300);
 
-	// The owner: the same file in the Files tab and under Writing subnotebooks.
+	// The owner: the same file in the Files tab and under Subnotebooks.
 	await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}&tab=files`);
 	await expect(row(page, 'seeds.txt')).toBeVisible();
-	await page.getByRole('link', { name: /Notebook Files › Writing subnotebooks › Garden/ }).click();
+	await page.getByRole('link', { name: /Notebook Files › Subnotebooks › Garden/ }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Garden' })).toBeVisible();
 	await expect(row(page, 'seeds.txt')).toBeVisible();
 
-	// The guest: Writing subnotebooks with their one subnotebook, no Notebook Files.
+	// The guest: Subnotebooks with their one subnotebook, no Notebook Files.
 	await guest.goto(`/files?ws=${ws}`);
-	await expect(
-		guest.getByRole('heading', { level: 1, name: 'Writing subnotebooks' })
-	).toBeVisible();
+	await expect(guest.getByRole('heading', { level: 1, name: 'Subnotebooks' })).toBeVisible();
 	await expect(row(guest, 'Garden')).toBeVisible();
 	await expect(row(guest, 'Private')).toHaveCount(0);
 	await expect(guest.getByRole('button', { name: 'Notebook Files' })).toHaveCount(0);
@@ -381,7 +379,7 @@ test("a subnotebook's Files tab is its folder in Notebook Files, and its guests 
 	await guest.close();
 });
 
-test('a file attached to a page shows there, and deleting it warns first', async ({
+test('a file attached to a note shows there, and deleting it warns first', async ({
 	browser,
 	isMobile
 }) => {
@@ -393,24 +391,24 @@ test('a file attached to a page shows there, and deleting it warns first', async
 	await put(page, ws, 'brief.md', Buffer.from('# Brief\n'));
 	await page.reload();
 	await row(page, 'brief.md').click({ button: 'right' });
-	await page.getByRole('menuitem', { name: 'Attach to a page…' }).click();
+	await page.getByRole('menuitem', { name: 'Attach to a note…' }).click();
 	const attach = page.getByRole('dialog', { name: 'Attach brief.md' });
-	// The pages are there to choose from before a word is typed.
+	// The notes are there to choose from before a word is typed.
 	await expect(attach.getByText('Read the brief')).toBeVisible();
 	await attach.getByLabel('Find a note').fill('nothing');
-	await expect(attach.getByText('No page has those words in its title.')).toBeVisible();
+	await expect(attach.getByText('No note has those words in its title.')).toBeVisible();
 	await attach.getByLabel('Find a note').fill('brief');
 	await attach.getByText('Read the brief').click();
 	await attach.getByRole('button', { name: 'Attach' }).click();
 	await expect(row(page, 'brief.md')).toContainText('1 note');
 
-	await page.goto(pageAt(ws, about));
+	await page.goto(noteAt(ws, about));
 	await expect(
 		page.getByRole('region', { name: 'Files' }).getByRole('link', { name: 'brief.md' })
 	).toBeVisible();
-	// With every file on the page, there is none to attach, and the menu says so.
+	// With every file on the note, there is none to attach, and the menu says so.
 	await page.getByRole('button', { name: 'More for this note' }).click();
-	await expect(page.getByText('Every file is on this page already.')).toBeVisible();
+	await expect(page.getByText('Every file is on this note already.')).toBeVisible();
 	await page.keyboard.press('Escape');
 
 	// Deleting it is asked first, naming where it is used.
@@ -421,7 +419,7 @@ test('a file attached to a page shows there, and deleting it warns first', async
 		.getByRole('button', { name: 'Delete' })
 		.click();
 	const warn = page.getByRole('dialog', { name: "Delete what's in use?" });
-	await expect(warn).toContainText('brief.md is used in 1 page.');
+	await expect(warn).toContainText('brief.md is used in 1 note.');
 	await warn.getByRole('button', { name: 'Delete' }).click();
 	await expect(row(page, 'brief.md')).toHaveCount(0);
 	await page.close();

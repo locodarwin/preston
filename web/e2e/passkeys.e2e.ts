@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { OWNER, SIGNED_OUT, newPerson } from './helpers';
+import { atHome, OWNER, SIGNED_OUT, newPerson } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -33,7 +33,7 @@ test('add a passkey, then sign in with it', async ({ browser }) => {
 	await current.getByRole('button', { name: 'Sign out' }).click();
 	await expect(kim).toHaveURL(/\/login/);
 	await kim.getByRole('button', { name: 'Sign in with a passkey' }).click();
-	await expect(kim.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(kim);
 
 	await kim.goto('/settings/security');
 	await expect(keys).toContainText('last used');

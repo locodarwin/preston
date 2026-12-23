@@ -16,7 +16,7 @@ async function seed(page: Page) {
 		.body.id;
 	const make = async (entity: string, body: unknown) =>
 		(await apiCall(page, 'POST', `/notebooks/${ws}/${entity}`, body)).body.id as string;
-	const subnotebook = await make('subnotebooks', { type: 'novel', name: 'Garden' });
+	const subnotebook = await make('subnotebooks', { name: 'Garden' });
 	return { ws, subnotebook };
 }
 
@@ -80,7 +80,7 @@ const settle = (page: Page) => page.waitForTimeout(150);
  */
 async function saved(page: Page, ws: string, words: string) {
 	await expect
-		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0]?.body)
+		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items[0]?.body)
 		.toContain(words);
 	await page.waitForTimeout(300);
 }
@@ -90,7 +90,7 @@ const bar = (page: Page) => page.getByRole('toolbar', { name: 'Formatting' });
 test.describe('images put in', () => {
 	test.skip(({ isMobile }) => isMobile, 'pasting is a computer’s');
 
-	test('a page: a pasted image goes in as it is, at the left, with the next words on a line after it', async ({
+	test('a note: a pasted image goes in as it is, at the left, with the next words on a line after it', async ({
 		browser
 	}) => {
 		const { page } = await person(browser, 'Juniper');
@@ -128,7 +128,7 @@ test.describe('images put in', () => {
 			.poll(() => lines(body))
 			.toEqual(['Before [shot]', 'Then after', '[east]', '[west]', 'Last']);
 		await expect
-			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0].body)
+			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items[0].body)
 			.toMatch(
 				/^Before !\[shot\]\([^)]+\)\n\nThen after\n\n!\[east\]\([^)]+\)\n\n!\[west\]\([^)]+\)\n\nLast$/
 			);
@@ -154,7 +154,7 @@ test.describe('images put in', () => {
 		await expect(west).not.toHaveAttribute('data-size');
 		expect(await fromLeft(west)).toBeGreaterThan(20);
 		await expect
-			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0].body)
+			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items[0].body)
 			.toMatch(
 				new RegExp(
 					`!\\[east\\]\\([^)]+\\)<!-- preston:image ${size} -->\\n\\n!\\[west\\]\\([^)]+\\)<!-- preston:image auto center -->`
@@ -183,7 +183,7 @@ test.describe('images put in', () => {
 		const { page } = await person(browser, 'Sorrel');
 		const { ws, subnotebook } = await seed(page);
 		await openNote(page, ws, { subnotebook_id: subnotebook });
-		await page.getByRole('button', { name: /^Comments on this page/ }).click();
+		await page.getByRole('button', { name: /^Comments on this note/ }).click();
 		await page.getByRole('button', { name: 'Comment on the note' }).first().click();
 		const box = page.getByLabel('Your comment on the note');
 		await expect(box).toBeFocused();
@@ -287,13 +287,13 @@ test('on a narrow column, a sized image with no side stays at the left; one on a
 				const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 				form.append('file', new Blob([bytes], { type: 'image/png' }), name);
 				const res = await fetch(`/api/v1${to}/attachments`, { method: 'POST', body: form });
-				return `/api/v1${to.replace(/\/pages\/.*/, '')}/attachments/${(await res.json()).id}/file`;
+				return `/api/v1${to.replace(/\/notes\/.*/, '')}/attachments/${(await res.json()).id}/file`;
 			},
-			{ to: `/notebooks/${ws}/pages/${main}`, name, data: pngBuffer(80, 50).toString('base64') }
+			{ to: `/notebooks/${ws}/notes/${main}`, name, data: pngBuffer(80, 50).toString('base64') }
 		);
 	const plain = await src('plain.png');
 	const floated = await src('floated.png');
-	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${main}`, {
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/notes/${main}`, {
 		body: `![plain](${plain})<!-- preston:image 40 -->\n\n![floated](${floated})<!-- preston:image 40 left -->\n\nWords`
 	});
 	const figure = (name: string) =>

@@ -2,7 +2,7 @@ import { expect, test as setup } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { axe } from './axe';
-import { DATA, INVITER, newMember, OWNER, SIGNED_OUT } from './helpers';
+import { atHome, DATA, INVITER, newMember, OWNER, SIGNED_OUT } from './helpers';
 
 // The first account is made through the real setup page, from the link the
 // server printed to its log.
@@ -25,7 +25,7 @@ setup('create the instance owner', async ({ page, browser }) => {
 	await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeFocused();
 	await axe(page);
 	await page.getByRole('button', { name: 'Skip for now' }).click();
-	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(page);
 	await page.context().storageState({ path: OWNER });
 
 	// The account behind newPerson's notebooks.

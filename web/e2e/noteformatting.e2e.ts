@@ -1,7 +1,7 @@
 // A note's formatting beyond Markdown: highlights and
 // fonts from the formatting bar, columns and a foldable section from the `/`
 // menu, and the note's own font and size from its menu, each kept as the
-// Markdown the page is saved in.
+// Markdown the note is saved in.
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
 import { apiCall, openNote, OWNER, pngBuffer } from './helpers';
@@ -14,7 +14,7 @@ async function seed(page: Page) {
 		.body.id;
 	const make = async (entity: string, body: unknown) =>
 		(await apiCall(page, 'POST', `/notebooks/${ws}/${entity}`, body)).body.id as string;
-	const subnotebook = await make('subnotebooks', { type: 'novel', name: 'Garden' });
+	const subnotebook = await make('subnotebooks', { name: 'Garden' });
 	return { ws, subnotebook };
 }
 
@@ -23,7 +23,7 @@ const bar = (page: Page) => page.getByRole('toolbar', { name: 'Formatting' });
 
 /**
  * Selects the line the caret is on. A selection made within a few
- * milliseconds of typing on a new page can be missed: the editor's own
+ * milliseconds of typing on a new note can be missed: the editor's own
  * cursor update lands before the browser reports the selection, and the
  * next redraw puts the caret back. Only a test is that quick; it tries again.
  */
@@ -38,7 +38,7 @@ async function selectLine(page: Page) {
 test.describe('formatting beyond Markdown', () => {
 	test.skip(({ isMobile }) => isMobile, 'the formatting bar is tried at the desktop width');
 
-	test('highlights, fonts, columns, folds and the page type', async ({ page }) => {
+	test('highlights, fonts, columns, folds and the note type', async ({ page }) => {
 		const { ws } = await seed(page);
 		await openNote(page, ws);
 		await body(page).click();
@@ -102,7 +102,7 @@ test.describe('formatting beyond Markdown', () => {
 		// All of it is the note's Markdown.
 		await page.getByRole('button', { name: 'Markdown' }).click();
 		const md = page.getByLabel('Note as Markdown');
-		await expect(md).toHaveValue(/<!-- preston:page font=nunito size=large -->/);
+		await expect(md).toHaveValue(/<!-- preston:note font=nunito size=large -->/);
 		await expect(md).toHaveValue(
 			/<mark data-color="green"><span data-font="source-serif">After the last frost<\/span><\/mark>|<span data-font="source-serif"><mark data-color="green">After the last frost<\/mark><\/span>/
 		);
@@ -125,7 +125,7 @@ test.describe('formatting beyond Markdown', () => {
 		await page.keyboard.press('Alt+F10');
 		await expect(bar(page).getByRole('button').first()).toBeFocused();
 
-		// Highlight's colors: Escape goes back to Highlight, not to the page.
+		// Highlight's colors: Escape goes back to Highlight, not to the note.
 		const highlight = bar(page).getByRole('button', { name: 'Highlight' });
 		await page.keyboard.press('End');
 		while (!(await highlight.evaluate((b) => b === document.activeElement)))
@@ -182,12 +182,12 @@ test.describe('formatting beyond Markdown', () => {
 		await page.keyboard.press('ArrowDown');
 		await page.keyboard.press('ArrowDown');
 		await expect(options.nth(2)).toHaveAttribute('aria-selected', 'true');
-		// The saved page coming back redraws the editor, which used to send
+		// The saved note coming back redraws the editor, which used to send
 		// the choice back to the top.
 		await expect
-			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0]?.body)
+			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items[0]?.body)
 			.toMatch(/Beds/);
-		await page.waitForTimeout(1000); // for it to reach this page
+		await page.waitForTimeout(1000); // for it to reach this note
 		await expect(page.locator('.notes .tiptap')).toHaveAttribute(
 			'aria-activedescendant',
 			(await options.nth(2).getAttribute('id'))!
@@ -234,18 +234,18 @@ test.describe('formatting beyond Markdown', () => {
 		await expect(figure).toHaveAttribute('data-side', 'right');
 		await expect(figure.locator('.doc-image-caption')).toHaveText('The three beds');
 		await expect
-			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0].body)
+			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items[0].body)
 			.toMatch(/!\[beds\]\([^)]+\)<!-- preston:image 50 right -->\n\*The three beds\*/);
 	});
 
-	test('an image put in a new page waits for the page to reach the server', async ({ page }) => {
+	test('an image put in a new note waits for the note to reach the server', async ({ page }) => {
 		const { ws, subnotebook } = await seed(page);
-		// The page is made on this visit, and its bible with it: their rows are slow to send.
+		// The note is made on this visit, and its row is slow to send.
 		await page.route('**/api/v1/notebooks/*/sync/push', async (route) => {
 			await new Promise((done) => setTimeout(done, 1500));
 			await route.continue();
 		});
-		await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}&tab=bible`);
+		await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
 		await page.getByRole('button', { name: 'New note', exact: true }).first().click();
 		await page.getByRole('button', { name: 'Create note' }).click();
 		await body(page).click();
@@ -256,6 +256,6 @@ test.describe('formatting beyond Markdown', () => {
 			.getByLabel('Upload an image')
 			.setInputFiles({ name: 'beds.png', mimeType: 'image/png', buffer: pngBuffer(120, 80) });
 		await expect(body(page).getByRole('img', { name: 'beds' })).toBeVisible();
-		await expect(page.getByText('No such page.')).toHaveCount(0);
+		await expect(page.getByText('No such note.')).toHaveCount(0);
 	});
 });

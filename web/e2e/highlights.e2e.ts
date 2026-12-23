@@ -19,9 +19,9 @@ const body = (page: Page) => page.getByLabel('Note', { exact: true });
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Formatting' });
 
 const noteBody = async (page: Page, ws: string) =>
-	(await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0]?.body as string;
+	(await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items[0]?.body as string;
 
-/** Selects the line the caret is on, trying again if the editor missed it (wikiformatting). */
+/** Selects the line the caret is on, trying again if the editor missed it (noteformatting). */
 async function selectLine(page: Page) {
 	await expect(async () => {
 		await page.keyboard.press('End');
@@ -34,7 +34,7 @@ test('highlights are the same colors in every theme, with dark words on them', a
 	const { ws } = await seed(page);
 	const main = await openNote(page, ws);
 	const colors = ['yellow', 'green', 'blue', 'pink', 'red', 'orange', 'purple', 'gray'];
-	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${main}`, {
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/notes/${main}`, {
 		body: colors
 			.map((c) => `<mark data-color="${c}">${c} [a link](https://example.com) and \`code\`</mark>`)
 			.join('\n\n')

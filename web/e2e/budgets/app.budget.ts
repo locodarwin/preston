@@ -4,23 +4,18 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUDGET_DATA, BUDGET_SERVER } from '../../playwright.budgets.config';
 
-// The browser's budgets, on a made-up notebook of 5,000 sections in 42 novels
+// The browser's budgets, on a made-up notebook of 5,000 notes in 42 subnotebooks
 // (playwright.budgets.config.ts):
 //
 // - first sync: a first visit, signed in on a device with nothing stored,
 //   is ready (the preston:ready mark, see web/src/lib/perf.ts) in < 2 s;
 // - warm start: opening the app again on that device is ready in < 500 ms;
-// - interactions: going between pages, showing the notebook as covers or a
-//   list, opening a subnotebook, and folding and choosing sections in its
-//   contents show their result within 50 ms of the input (the median of five
+// - interactions: going between pages, opening a subnotebook, and folding and
+//   choosing notes in its list show their result within 50 ms of the input (the median of five
 //   tries is held to the budget; every try is reported);
-// - dragging a section through the contents holds 60 fps: the 95th percentile
+// - dragging a note through the list holds 60 fps: the 95th percentile
 //   frame lasts under 20 ms (a frame at 60 fps is 16.7 ms, plus the jitter of
 //   a headless browser's clock) and no frame takes over 50 ms.
-//
-// The manuscript's own budgets, for typing and scrolling in a whole novel, are
-// with it, in src/lib/manuscript/harness.
-
 // Shared CI runners hold them at a multiple of the budget (PRESTON_BUDGET_SCALE,
 // 2 in .github/workflows/ci.yml); here they are held to the budget itself.
 const SCALE = Number(process.env.PRESTON_BUDGET_SCALE ?? 1);
@@ -82,10 +77,10 @@ async function timeTo(page: Page, act: () => Promise<unknown>, done: Done): Prom
 	await page.evaluate((d) => {
 		const w = window as unknown as { budget: { start: number; end: number } };
 		w.budget = { start: 0, end: 0 };
-		// What the matching elements are, by their section or link.
+		// What the matching elements are, by their note or link.
 		const which = () =>
 			[...document.querySelectorAll<HTMLElement>(d.selector)]
-				.map((e) => e.dataset.sectionRow ?? e.getAttribute('href') ?? '')
+				.map((e) => e.dataset.noteRow ?? e.getAttribute('href') ?? '')
 				.join();
 		const before = which();
 		const start = (e: Event) => {
@@ -124,7 +119,7 @@ async function settle(page: Page) {
 				let last = -1;
 				let still = 0;
 				const frame = () => {
-					const n = document.querySelectorAll('[data-section-row], #main a, #main tr').length;
+					const n = document.querySelectorAll('[data-note-row], #main a, #main tr').length;
 					still = n === last ? still + 1 : 0;
 					last = n;
 					if (still >= 10) done();
@@ -197,10 +192,10 @@ test.describe('budgets', () => {
 	}
 
 	const nav = () => page.locator('#sidebar');
-	/** The rows of the contents, as they stand. */
-	const rows = { selector: '[data-section-row]', changed: true };
+	/** The rows of the list of notes, as they stand. */
+	const rows = { selector: '[data-note-row]', changed: true };
 
-	test('first sync of 5,000 sections', async () => {
+	test('first sync of 5,000 notes', async () => {
 		await page.goto('/');
 		const ready = await markTime(page, 'preston:ready');
 		const synced = await page.evaluate(
@@ -210,7 +205,7 @@ test.describe('budgets', () => {
 					.find((m) => (m as PerformanceMark).detail?.ws === ws)?.startTime ?? -1,
 			notebook
 		);
-		await expect(page.locator('#main .covers a').first()).toBeVisible();
+		await expect(page.locator('#main [data-subnotebook] a').first()).toBeVisible();
 		results.push(`first sync: synced at ${synced.toFixed(0)} ms, ready at ${ready.toFixed(0)} ms`);
 		expect(synced).toBeGreaterThan(0);
 		expect(ready, 'first visit ready (ms)').toBeLessThan(FIRST_SYNC);
@@ -230,10 +225,10 @@ test.describe('budgets', () => {
 		expect(median(times), 'warm start ready (ms)').toBeLessThan(WARM_START);
 	});
 
-	test('going between the notebook and the archive', async () => {
+	test('going between the archive and the trash', async () => {
 		await open('/');
 		await interaction(5, async (record) => {
-			for (const name of ['Archive', 'Notebook'])
+			for (const name of ['Archive', 'Trash'])
 				record(
 					`to ${name}`,
 					await timeTo(page, () => nav().getByRole('link', { name, exact: true }).click(), {
@@ -244,76 +239,55 @@ test.describe('budgets', () => {
 		});
 	});
 
-	test('showing the notebook as a list and as covers', async () => {
-		await open('/');
-		const show = page.getByRole('group', { name: 'Show as' });
-		await interaction(5, async (record) => {
-			record(
-				'covers to list',
-				await timeTo(page, () => show.getByRole('button', { name: 'List' }).click(), {
-					selector: '#main table tbody tr',
-					min: 40
-				})
-			);
-			record(
-				'list to covers',
-				await timeTo(page, () => show.getByRole('button', { name: 'Covers' }).click(), {
-					selector: '#main .covers a',
-					min: 40
-				})
-			);
-		});
-	});
-
-	/** Opens a novel of 120 sections from the notebook, once its text is there. */
-	async function openNovel(name: string) {
+	/** Opens a subnotebook of 120 notes from the notebook, once its first note is there. */
+	async function openSubnotebook(n: number) {
 		await open('/');
 		await page
-			.locator('#main .covers')
-			.getByRole('link', { name: new RegExp(`${name}\\b`) })
+			.locator('#main')
+			.getByRole('link', { name: `Subnotebook ${n}`, exact: true })
 			.click();
-		await expect(page.locator('[data-section-row]')).toHaveCount(120);
+		await expect.poll(() => page.locator('[data-note-row]').count()).toBeGreaterThan(5);
 		await expect(page.locator('.ProseMirror').first()).toBeVisible();
 	}
 
 	test('opening a subnotebook', async () => {
 		// Its parts load on the first visit.
-		await openNovel('Book 1');
+		await openSubnotebook(1);
 		await interaction(5, async (record) => {
-			await nav().getByRole('link', { name: 'Notebook', exact: true }).click();
-			const link = page.locator('#main .covers').getByRole('link', { name: /Book 2\b/ });
+			await page.goBack();
+			const link = page.locator('#main').getByRole('link', { name: 'Subnotebook 2', exact: true });
 			await expect(link).toBeVisible();
 			record(
 				'opening a subnotebook',
-				await timeTo(page, () => link.click(), { selector: '[data-section-row]', min: 120 })
+				await timeTo(page, () => link.click(), { selector: '[data-note-row]', min: 5 })
 			);
 		});
 	});
 
-	test('folding a chapter and choosing sections in the contents', async () => {
-		await openNovel('Book 3');
-		const row = (n: number) => page.locator('[data-section-row]').nth(n);
-		let at = 1;
+	test('folding a note and choosing notes in the list', async () => {
+		await openSubnotebook(3);
+		const row = (n: number) => page.locator('[data-note-row]').nth(n);
+		let at = 0;
 		await interaction(5, async (record) => {
 			await row(0).focus();
-			record('folding', await timeTo(page, () => page.keyboard.press('ArrowLeft'), rows));
 			record('unfolding', await timeTo(page, () => page.keyboard.press('ArrowRight'), rows));
-			at += 3;
+			record('folding', await timeTo(page, () => page.keyboard.press('ArrowLeft'), rows));
+			at++;
 			const to = row(at);
 			record(
-				'choosing a section',
+				'choosing a note',
 				await timeTo(page, () => to.click(), {
-					selector: '[data-section-row][aria-current="page"]',
+					selector: '[data-note-row][aria-selected="true"]',
 					changed: true
 				})
 			);
 		});
 	});
 
-	test('dragging a section through the contents', async () => {
-		await openNovel('Book 4');
-		const list = page.getByRole('tree', { name: 'Contents' });
-		const from = (await page.locator('[data-section-row]').nth(2).boundingBox())!;
+	test('dragging a note through the list', async () => {
+		await openSubnotebook(4);
+		const list = page.getByRole('tree', { name: 'Notes' });
+		const from = (await page.locator('[data-note-row]').nth(2).boundingBox())!;
 
 		// Count frames from here on: their spacing, and any long one.
 		await page.evaluate(() => {
@@ -338,7 +312,7 @@ test.describe('budgets', () => {
 			const w = window as unknown as { places: number };
 			w.places = 0;
 			new MutationObserver(() => {
-				if (document.querySelector('[data-section-row]:is(.before, .after, .into)')) w.places++;
+				if (document.querySelector('[data-note-row]:is(.before, .after, .into)')) w.places++;
 			}).observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
 		});
 		const frame = () => page.evaluate(() => new Promise(requestAnimationFrame));
@@ -368,7 +342,7 @@ test.describe('budgets', () => {
 		const p95 = quantile(frames, 0.95);
 		const worst = Math.max(0, ...long);
 		results.push(
-			`contents drag: ${frames.length} frames, p95 ${p95.toFixed(1)} ms, longest ${Math.max(...frames).toFixed(1)} ms, ${long.length} long animation frames (worst ${worst.toFixed(0)} ms)`
+			`list drag: ${frames.length} frames, p95 ${p95.toFixed(1)} ms, longest ${Math.max(...frames).toFixed(1)} ms, ${long.length} long animation frames (worst ${worst.toFixed(0)} ms)`
 		);
 		expect(frames.length).toBeGreaterThan(60);
 		expect(p95, 'p95 frame (ms)').toBeLessThan(FRAME_P95);

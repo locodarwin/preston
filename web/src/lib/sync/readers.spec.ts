@@ -9,17 +9,8 @@ import { fromBase64, merged, toBase64, type DocRow } from './docRows';
 import { FROM_ROWS, LiveDoc } from './docs';
 import { FRAGMENT } from './liveBody';
 import { receive, wordsAdded } from './lost';
-import {
-	ADA,
-	BEN,
-	crossedRows,
-	cutShort,
-	history,
-	OpenNote,
-	noteRows,
-	SAID,
-	SAYS
-} from './testRows';
+import { ADA, BEN, crossedRows, cutShort, history, SAID, SAYS } from './testRows';
+import { noteRows, OpenNote } from './testNote';
 import { lostSince, recordOf, wordsUnheard } from './written';
 
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}));

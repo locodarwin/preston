@@ -4,7 +4,7 @@ import { apiCall, newPerson, openNote, OWNER, pngBuffer, SIGNED_OUT, startThread
 import { IMAGE_SITE } from '../playwright.config';
 
 // Images put in other than by uploading in Insert an image: pasted or dropped
-// in a page or a comment, picked from Files, or from another site's
+// in a note or a comment, picked from Files, or from another site's
 // address, which Preston's server fetches once.
 
 test.use({ storageState: OWNER });
@@ -24,7 +24,7 @@ async function seed(page: Page) {
 		.body.id;
 	const make = async (entity: string, body: unknown) =>
 		(await apiCall(page, 'POST', `/notebooks/${ws}/${entity}`, body)).body.id as string;
-	const subnotebook = await make('subnotebooks', { type: 'novel', name: 'Marsh' });
+	const subnotebook = await make('subnotebooks', { name: 'Marsh' });
 	return { ws, subnotebook };
 }
 
@@ -68,7 +68,7 @@ const sources = (where: Locator) =>
 /** The pictures in an element, leaving out the editor's own spacers. */
 const pictures = (where: Locator) => where.locator('img:not(.ProseMirror-separator)');
 
-test('a pasted or dropped image goes into a page as its own file', async ({ browser }) => {
+test('a pasted or dropped image goes into a note as its own file', async ({ browser }) => {
 	const { page } = await person(browser, 'Pip');
 	const { ws, subnotebook } = await seed(page);
 	await openNote(page, ws, { subnotebook_id: subnotebook });
@@ -80,7 +80,7 @@ test('a pasted or dropped image goes into a page as its own file', async ({ brow
 	const files = await ownFiles(page, ws);
 	expect(files.map((f) => f.filename)).toEqual(['shot.png']);
 	await expect
-		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0]?.body)
+		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items[0]?.body)
 		.toContain(`Before ![shot](/api/v1/notebooks/${ws}/attachments/${files[0].id}/file)`);
 
 	// Dropped files: the images go in, and anything else is said to be left out.
@@ -116,11 +116,11 @@ test('offline, a pasted image says so and leaves the text', async ({ browser }) 
 	await context.setOffline(false);
 });
 
-test('a page’s comment shows an image pasted in', async ({ browser }) => {
+test('a note’s comment shows an image pasted in', async ({ browser }) => {
 	const { page } = await person(browser, 'Wren');
 	const { ws, subnotebook } = await seed(page);
 	const about = await openNote(page, ws, { subnotebook_id: subnotebook });
-	await page.getByRole('button', { name: /^Comments on this page/ }).click();
+	await page.getByRole('button', { name: /^Comments on this note/ }).click();
 	await page.getByRole('button', { name: 'Comment on the note' }).first().click();
 	const pageBox = page.getByLabel('Your comment on the note');
 	await expect(pageBox).toBeFocused();
@@ -224,7 +224,7 @@ test('an image from another site is fetched once by Preston, or stays a link', a
 	await expect(picker.locator('p[role="alert"]')).toHaveText(
 		"Preston can't fetch images from that address. It fetches them from web sites on the internet."
 	);
-	// So is a page dressed as a picture.
+	// So is a note dressed as a picture.
 	await link.fill(`${IMAGE_SITE}/page.png`);
 	await picker.getByRole('button', { name: 'Put in' }).click();
 	await expect(picker.locator('p[role="alert"]')).toContainText("isn't an image");
@@ -269,7 +269,7 @@ test('an image from another site is fetched once by Preston, or stays a link', a
 	expect((await ownFiles(page, ws)).map((f) => f.filename)).toContain('marsh.png');
 });
 
-test('an image from another site already in a page shows as a link, never loaded', async ({
+test('an image from another site already in a note shows as a link, never loaded', async ({
 	page
 }) => {
 	const { ws, subnotebook } = await seed(page);
@@ -278,7 +278,7 @@ test('an image from another site already in a page shows as a link, never loaded
 		if (r.url().startsWith(IMAGE_SITE)) loads.push(r.url());
 	});
 	const id = await openNote(page, ws, { subnotebook_id: subnotebook });
-	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${id}`, {
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/notes/${id}`, {
 		body: `Imported.\n\n![the old logo](${IMAGE_SITE}/heron.png)`
 	});
 	const link = body(page).getByRole('link', { name: 'the old logo' });

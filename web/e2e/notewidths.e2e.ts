@@ -1,6 +1,6 @@
-// A page of the bible settles at every window width: what its bar shows (the
+// A note settles at every window width: what its bar shows (the
 // path, the toolbar), and the panel beside it, are worked out from the room
-// there is, and must never change that room in turn. When they did, the page
+// there is, and must never change that room in turn. When they did, the note
 // was drawn again every frame and could not be used at all.
 import { expect, test, type Page } from '@playwright/test';
 import { makeNote, newOwner, openNote } from './helpers';
@@ -13,7 +13,7 @@ const WORDS =
 	'The light is lit an hour before dusk and trimmed twice in the night, and whoever has the watch writes it down. ';
 
 /**
- * How the page is laid out at this width, once it has had a few frames to
+ * How the note is laid out at this width, once it has had a few frames to
  * settle: what shows, and whether it still moves from one frame to the next.
  */
 async function at(page: Page, width: number, height: number) {
@@ -50,7 +50,7 @@ async function at(page: Page, width: number, height: number) {
 	});
 }
 
-/** Every width where the page never settles, looking closely at each where what shows changes. */
+/** Every width where the note never settles, looking closely at each where what shows changes. */
 async function sweep(page: Page, from: number, to: number, height = 900) {
 	const moving: number[] = [];
 	const shown = new Set<string>();
@@ -87,7 +87,7 @@ for (const words of [false, true])
 			if (!panels) {
 				await page.setViewportSize({ width: 1600, height: 900 });
 				await page.getByRole('button', { name: 'Hide contents and notes' }).click();
-				await page.getByRole('button', { name: 'Hide notes', exact: true }).click();
+				await page.getByRole('button', { name: 'Hide the list of notes' }).click();
 			}
 			const { moving, shown } = await sweep(page, 730, 1750);
 			expect(moving, 'widths where the page never settles').toEqual([]);
@@ -95,7 +95,7 @@ for (const words of [false, true])
 			expect(shown).toBeGreaterThan(5);
 		});
 
-test('the panel beside a page does not come and go with the scroll bar', async ({ browser }) => {
+test('the panel beside a note does not come and go with the scroll bar', async ({ browser }) => {
 	test.setTimeout(90_000);
 	const { page, notebook } = await newOwner(browser);
 	await openNote(page, notebook.id, { body: Array(9).fill(WORDS.repeat(4)).join('\n\n') });
@@ -117,7 +117,7 @@ test('the panel beside a page does not come and go with the scroll bar', async (
 	const alone = await measured();
 	expect(alone.panel).toBe(false);
 	expect(beside.tall, 'the page is taller beside the panel').toBeGreaterThan(alone.tall + 20);
-	// In windows with room for the page alone, and not beside the panel.
+	// In windows with room for the note alone, and not beside the panel.
 	const { frame } = await page.evaluate(() => ({
 		frame: innerHeight - document.querySelector<HTMLElement>('.beside')!.parentElement!.clientHeight
 	}));

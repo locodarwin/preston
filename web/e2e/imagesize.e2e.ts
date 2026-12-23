@@ -4,14 +4,14 @@ import {
 	apiCall,
 	newPerson,
 	openNote,
-	pageAt,
+	noteAt,
 	pngBuffer,
 	SIGNED_OUT,
 	startThread
 } from './helpers';
 
 // Images resized freely: dragged by their handles, given a size in the bar's
-// Size field or with the keys, in pages and their comments, and kept in the Markdown as the marker after the image.
+// Size field or with the keys, in notes and their comments, and kept in the Markdown as the marker after the image.
 
 /** Someone of their own for each test: uploads are limited for each person. */
 async function person(browser: Browser, name: string) {
@@ -39,7 +39,7 @@ async function seed(page: Page) {
 		.body.id;
 	const make = async (entity: string, body: unknown) =>
 		(await apiCall(page, 'POST', `/notebooks/${ws}/${entity}`, body)).body.id as string;
-	const subnotebook = await make('subnotebooks', { type: 'novel', name: 'Garden' });
+	const subnotebook = await make('subnotebooks', { name: 'Garden' });
 	return { ws, subnotebook };
 }
 
@@ -94,12 +94,12 @@ test('an image is dragged to any size, snaps, undoes in one step, and reaches an
 	const { page, context } = await person(browser, 'Hazel');
 	const { ws, subnotebook } = await seed(page);
 	const main = await openNote(page, ws, { subnotebook_id: subnotebook });
-	const at = pageAt(ws, main);
-	const src = await upload(page, ws, `pages/${main}`, 'beds.png');
-	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${main}`, {
+	const at = noteAt(ws, main);
+	const src = await upload(page, ws, `notes/${main}`, 'beds.png');
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/notes/${main}`, {
 		body: `The beds:\n\n![beds](${src})`
 	});
-	// Each write of the page, counted from here.
+	// Each write of the note, counted from here.
 	let pushes = 0;
 	page.on('request', (r) => {
 		if (r.url().includes('/sync/push')) pushes++;
@@ -133,7 +133,7 @@ test('an image is dragged to any size, snaps, undoes in one step, and reaches an
 	await drag(page, figure, 'edge', toHalf);
 	await expect(figure).toHaveAttribute('data-size', '50');
 	await expect
-		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${main}`)).body.body)
+		.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes/${main}`)).body.body)
 		.toContain(`![beds](${src})<!-- preston:image 50 -->`);
 
 	// Another tab of the same person sees it.
@@ -156,14 +156,14 @@ test('an image is dragged to any size, snaps, undoes in one step, and reaches an
 	await other.close();
 });
 
-test('a page: a corner drags, the Size field takes any size, and the keys step it', async ({
+test('a note: a corner drags, the Size field takes any size, and the keys step it', async ({
 	browser
 }) => {
 	const { page } = await person(browser, 'Rowan');
 	const { ws, subnotebook } = await seed(page);
 	const main = await openNote(page, ws, { subnotebook_id: subnotebook });
-	const src = await upload(page, ws, `pages/${main}`, 'plot.png');
-	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${main}`, {
+	const src = await upload(page, ws, `notes/${main}`, 'plot.png');
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/notes/${main}`, {
 		body: `The plot:\n\n![plot](${src})<!-- preston:image 40 right -->`
 	});
 	const figure = noteBody(page).locator('.doc-image');
@@ -192,7 +192,7 @@ test('a page: a corner drags, the Size field takes any size, and the keys step i
 	await expect(figure).toHaveAttribute('data-size', '37');
 	await expect
 		.poll(
-			async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${main}`)).body.body as string
+			async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes/${main}`)).body.body as string
 		)
 		.toContain(`![plot](${src})<!-- preston:image 37 right -->`);
 
@@ -206,7 +206,7 @@ test('a page: a corner drags, the Size field takes any size, and the keys step i
 	await expect(figure).toHaveAttribute('data-size', '42');
 	await expect
 		.poll(
-			async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${main}`)).body.body as string
+			async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes/${main}`)).body.body as string
 		)
 		.toContain(`<!-- preston:image 42 right -->`);
 });
@@ -217,9 +217,9 @@ test("a note's comments: images are resized in the box and shown at that size", 
 	const { page } = await person(browser, 'Alder');
 	const { ws, subnotebook } = await seed(page);
 	const main = await openNote(page, ws, { subnotebook_id: subnotebook });
-	const noteSrc = await upload(page, ws, `pages/${main}`, 'reeds.png');
+	const noteSrc = await upload(page, ws, `notes/${main}`, 'reeds.png');
 	await startThread(page, ws, main, `![reeds](${noteSrc})`);
-	await page.getByRole('button', { name: /^Comments on this page/ }).click();
+	await page.getByRole('button', { name: /^Comments on this note/ }).click();
 	const article = page.getByRole('article', { name: 'Comments on the note' });
 	await expect(article.getByRole('img', { name: 'reeds' })).toBeVisible();
 	await article.getByRole('button', { name: 'Edit' }).click();

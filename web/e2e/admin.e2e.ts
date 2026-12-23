@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
 import {
+	atHome,
 	apiCall,
 	emailTo,
 	serverSignIn,
@@ -99,7 +100,7 @@ test('an admin makes someone an admin, and signs them out everywhere', async ({
 	await again.getByRole('button', { name: 'Email me a sign-in link' }).click();
 	await expect(again.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 	await again.goto(await linkFromEmail(email));
-	await expect(again.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(again);
 	await again.goto('/settings/security');
 	const log = again.getByRole('list', { name: 'Recent activity' });
 	await expect(log.getByText(/^Signed out on every device by .+, an admin/)).toBeVisible();
@@ -175,7 +176,7 @@ test('a sign-in from a new browser is in the log and emailed', async ({ browser 
 	await phone.getByRole('button', { name: 'Email me a sign-in link' }).click();
 	await expect(phone.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 	await phone.goto(await linkFromEmail(email));
-	await expect(phone.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(phone);
 	const mail = await emailTo(email, /^Preston: new sign-in on /);
 	expect(mail).toContain('/settings/security');
 
@@ -206,11 +207,11 @@ test('a guest is given a subnotebook and loses it again', async ({ page, browser
 	} = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Gus', 'guest');
 	const name = `Garden ${Date.now()}`;
 	const { id } = await makeSubnotebook(page, notebook.id, { name }, [{ title: 'Plant beans' }]);
-	const book = (p: Page) => p.locator('#main').getByRole('link', { name: new RegExp(name) });
+	const garden = (p: Page) => p.locator('#main').getByRole('link', { name: new RegExp(name) });
 
 	await gus.goto(`/?ws=${notebook.id}`);
-	await expect(gus.getByRole('heading', { name: 'Notebook', level: 1 })).toBeVisible();
-	await expect(book(gus)).toHaveCount(0);
+	await atHome(gus);
+	await expect(garden(gus)).toHaveCount(0);
 
 	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
 	await page.getByRole('button', { name: 'More for this subnotebook' }).click();
@@ -223,15 +224,15 @@ test('a guest is given a subnotebook and loses it again', async ({ page, browser
 	if (!isMobile) await axe(page);
 
 	// His open app loads the notebook afresh, and the subnotebook is there.
-	await expect(book(gus).first()).toBeVisible({ timeout: 15_000 });
-	await book(gus).first().click();
-	await expect(gus.getByRole('treeitem', { name: /^Plant beans/ })).toBeVisible();
+	await expect(garden(gus).first()).toBeVisible({ timeout: 15_000 });
+	await garden(gus).first().click();
+	await expect(gus.getByRole('treeitem', { name: 'Plant beans' })).toBeVisible();
 
 	await box.uncheck();
 	await expect(page.getByText(`${name} is no longer shared with Gus`).last()).toBeVisible();
 	await dialog.getByRole('button', { name: 'Done' }).click();
 	await expect(dialog).toBeHidden();
 	await gus.goto('/');
-	await expect(book(gus)).toHaveCount(0, { timeout: 15_000 });
+	await expect(garden(gus)).toHaveCount(0, { timeout: 15_000 });
 	await context.close();
 });

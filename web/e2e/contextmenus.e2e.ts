@@ -1,172 +1,154 @@
-// Right-click menus: a subnotebook's, a series' and a section's, from the
-// pointer and from the keyboard, and on a phone from a held finger.
+// Right-click menus: a subnotebook's and a note's, from the pointer and from
+// the keyboard, and on a phone from a held finger.
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, hold, make, makeSubnotebook, OWNER } from './helpers';
+import { apiCall, hold, makeSubnotebook, noteTitle, OWNER } from './helpers';
 
 test.use({ storageState: OWNER });
 
-/** A notebook with a series, a book in it with two scenes, and one outside it. */
+/** A notebook with a subnotebook of two notes, and a second subnotebook after it. */
 async function seed(page: Page) {
 	await page.goto('/');
 	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Menus ${Date.now()}` }))
 		.body.id;
-	const series = await make(page, ws, 'series', { name: 'Tideland' });
-	const { id: subnotebook } = await makeSubnotebook(
-		page,
-		ws,
-		{ name: 'Low Water', series_id: series, series_number: '1' },
-		[{ title: 'The harbor' }, { title: 'The boat' }]
-	);
-	const { id: other } = await makeSubnotebook(page, ws, { name: 'Windfall', sort_key: 'a1' });
-	const saved = async (id: string) =>
-		(await apiCall(page, 'GET', `/notebooks/${ws}/subnotebooks/${id}`)).body;
-	return { ws, series, subnotebook, other, saved };
+	const { id: subnotebook } = await makeSubnotebook(page, ws, { name: 'Garden' }, [
+		{ title: 'Beds' },
+		{ title: 'Tools' }
+	]);
+	const { id: other } = await makeSubnotebook(page, ws, { name: 'Kitchen', sort_key: 'a1' });
+	return { ws, subnotebook, other };
 }
 
 const menu = (page: Page, name: RegExp) => page.getByRole('menu', { name });
-const row = (page: Page, name: string) =>
-	page.getByRole('treeitem', { name: new RegExp(`^${name}, `) });
+const row = (page: Page, name: string) => page.getByRole('treeitem', { name, exact: true });
 
 test.describe('right-click menus', () => {
 	test.skip(({ isMobile }) => isMobile, 'phones have their own test below');
 
-	test("a subnotebook's menu sets its status and series, from the notebook and the sidebar", async ({
+	test("a subnotebook's menu moves it and archives it, from the notebook and the sidebar", async ({
 		page
 	}) => {
-		const { ws, series, other, saved } = await seed(page);
-		await page.goto(`/?ws=${ws}`);
-		await page
-			.locator('#main')
-			.getByRole('link', { name: /Windfall/ })
-			.first()
-			.click({ button: 'right' });
-		const actions = menu(page, /^Windfall, subnotebook actions/);
-		await expect(actions).toBeVisible();
-		await axe(page);
-		await actions.getByRole('menuitem', { name: 'Status' }).click();
-		await expect(actions.getByRole('menuitemcheckbox', { name: 'Drafting' })).toBeChecked();
-		await actions.getByRole('menuitemcheckbox', { name: 'Revising' }).click();
-		await expect(actions).toBeHidden();
-		await expect.poll(async () => (await saved(other)).status).toBe('revising');
-
-		const link = page
-			.getByRole('navigation', { name: 'Main' })
-			.getByRole('link', { name: 'Windfall' });
-		await link.click({ button: 'right' });
-		await actions.getByRole('menuitem', { name: 'Series' }).click();
-		await actions.getByRole('menuitemcheckbox', { name: 'Tideland' }).click();
-		await expect.poll(async () => (await saved(other)).series_id).toBe(series);
-		// Shift and right-click opens the same menu.
-		await link.click({ button: 'right', modifiers: ['Shift'] });
-		await expect(actions).toBeVisible();
-	});
-
-	test("a series' menu starts a subnotebook in it, and a subnotebook moves in the notebook", async ({
-		page
-	}) => {
-		const { ws } = await seed(page);
+		const { ws, other } = await seed(page);
 		await page.goto(`/?ws=${ws}`);
 		const nav = page.getByRole('navigation', { name: 'Main' });
-		await nav.getByRole('link', { name: /Tideland/ }).click({ button: 'right' });
-		await menu(page, /^Tideland, series actions/)
-			.getByRole('menuitem', { name: 'New writing subnotebook in it' })
-			.click();
-		const dialog = page.getByRole('dialog', { name: 'New writing subnotebook' });
-		await expect(dialog.getByLabel('Number in the series')).toHaveValue('2');
-		await page.keyboard.press('Escape');
-
 		const order = () =>
-			nav.getByRole('region', { name: 'Writing subnotebooks' }).getByRole('link').allTextContents();
-		expect((await order()).map((s) => s.trim())).toEqual(['Low Water', 'Windfall']);
-		await nav.getByRole('link', { name: 'Windfall' }).click({ button: 'right' });
-		await menu(page, /^Windfall/)
-			.getByRole('menuitem', { name: 'Move earlier in the notebook' })
-			.click();
+			nav.getByRole('region', { name: 'Subnotebooks' }).getByRole('link').allTextContents();
 		await expect
 			.poll(async () => (await order()).map((s) => s.trim()))
-			.toEqual(['Windfall', 'Low Water']);
+			.toEqual(['Garden', 'Kitchen']);
+		await page
+			.locator('#main')
+			.getByRole('link', { name: /Kitchen/ })
+			.click({ button: 'right' });
+		const actions = menu(page, /^Kitchen, subnotebook actions/);
+		await expect(actions).toBeVisible();
+		await axe(page);
+		await actions.getByRole('menuitem', { name: 'Move up' }).click();
+		await expect(actions).toBeHidden();
+		await expect
+			.poll(async () => (await order()).map((s) => s.trim()))
+			.toEqual(['Kitchen', 'Garden']);
+
+		const link = nav.getByRole('link', { name: 'Kitchen' });
+		// Shift and right-click opens the same menu.
+		await link.click({ button: 'right', modifiers: ['Shift'] });
+		await actions.getByRole('menuitem', { name: 'Archive' }).click();
+		await expect(link).toHaveCount(0);
+		await expect
+			.poll(
+				async () =>
+					(await apiCall(page, 'GET', `/notebooks/${ws}/subnotebooks/${other}`)).body.archived_at
+			)
+			.toBeTruthy();
 	});
 
-	test("a section's menu renames it, adds after it and deletes it", async ({ page }) => {
+	test("a subnotebook's menu makes a note in it, ready to be named", async ({ page }) => {
+		const { ws, other } = await seed(page);
+		await page.goto(`/?ws=${ws}`);
+		await page
+			.getByRole('navigation', { name: 'Main' })
+			.getByRole('link', { name: 'Kitchen' })
+			.click({ button: 'right' });
+		await menu(page, /^Kitchen/)
+			.getByRole('menuitem', { name: 'New note in it' })
+			.click();
+		await expect(page).toHaveURL(new RegExp(`/subnotebooks/${other}\\?.*note=`));
+		await expect(page.getByRole('treeitem')).toHaveCount(1);
+	});
+
+	test("a note's menu renames it, adds under it and deletes it", async ({ page }) => {
 		const { ws, subnotebook } = await seed(page);
 		await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
-		await row(page, 'The harbor').click({ button: 'right' });
-		const actions = menu(page, /^The harbor, section actions/);
+		await row(page, 'Beds').click({ button: 'right' });
+		const actions = menu(page, /^Beds, note actions/);
 		await axe(page);
 		await actions.getByRole('menuitem', { name: 'Rename' }).click();
-		await page.getByLabel('Title of the scene').fill('The pier');
+		await expect(noteTitle(page)).toBeFocused();
+		// What it says is picked up, so typing replaces it.
+		await page.keyboard.type('Raised beds');
 		await page.keyboard.press('Enter');
-		await expect(row(page, 'The pier')).toBeFocused();
+		await expect(row(page, 'Raised beds')).toBeVisible();
 
-		await row(page, 'The pier').click({ button: 'right' });
-		await menu(page, /^The pier/)
-			.getByRole('menuitem', { name: 'Add a scene after it' })
+		await row(page, 'Raised beds').click({ button: 'right' });
+		await menu(page, /^Raised beds/)
+			.getByRole('menuitem', { name: 'New note under it' })
 			.click();
-		await page.getByLabel('Title of the scene').fill('The rope');
-		await page.keyboard.press('Enter');
-		await expect(page.getByRole('treeitem')).toHaveText([/The pier/, /The rope/, /The boat/]);
+		const making = page.getByRole('dialog', { name: 'New note' });
+		await making.getByLabel('Title').fill('Rope');
+		await making.getByRole('button', { name: 'Create note' }).click();
+		await expect(row(page, 'Rope')).toHaveAttribute('aria-level', '2');
 
-		await row(page, 'The rope').click({ button: 'right' });
-		await menu(page, /^The rope/)
-			.getByRole('menuitem', { name: 'Move to the trash' })
-			.click();
-		await expect(row(page, 'The rope')).toHaveCount(0);
-		await expect(page.getByRole('status').getByText('Moved "The rope" to the trash')).toBeVisible();
+		await row(page, 'Rope').click({ button: 'right' });
+		await menu(page, /^Rope/).getByRole('menuitem', { name: 'Move to the trash' }).click();
+		await expect(row(page, 'Rope')).toHaveCount(0);
+		await expect(page.getByRole('status').getByText('Moved "Rope" to the trash')).toBeVisible();
 	});
 
 	test('the keyboard opens a menu with Shift F10, moves in it, and goes back', async ({ page }) => {
 		const { ws, subnotebook } = await seed(page);
 		await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
-		await row(page, 'The boat').focus();
+		await row(page, 'Tools').focus();
 		await page.keyboard.press('Shift+F10');
-		const actions = menu(page, /^The boat, section actions/);
-		await expect(actions.getByRole('menuitem', { name: /^Open/ })).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(actions.getByRole('menuitem', { name: /^Rename/ })).toBeFocused();
+		const actions = menu(page, /^Tools, note actions/);
+		await expect(actions.getByRole('menuitem', { name: /^Open/ }).first()).toBeFocused();
+		await page.keyboard.press('End');
+		await expect(actions.getByRole('menuitem', { name: 'Move to the trash' })).toBeFocused();
 		await page.keyboard.press('Escape');
 		await expect(actions).toBeHidden();
-		await expect(row(page, 'The boat')).toBeFocused();
+		await expect(row(page, 'Tools')).toBeFocused();
 
-		// Status opens a list of its own, and Left comes back from it.
 		const link = page
 			.getByRole('navigation', { name: 'Main' })
-			.getByRole('link', { name: 'Windfall' });
+			.getByRole('link', { name: 'Kitchen' });
 		await link.focus();
 		await page.keyboard.press('Shift+F10');
-		const subnotebook2 = menu(page, /^Windfall, subnotebook actions/);
-		const status = subnotebook2.getByRole('menuitem', { name: 'Status', exact: true });
-		await status.focus();
-		await page.keyboard.press('ArrowRight');
-		await expect(subnotebook2.getByRole('menuitemcheckbox', { name: 'Drafting' })).toBeVisible();
-		await page.keyboard.press('ArrowLeft');
-		await expect(status).toBeFocused();
+		await expect(menu(page, /^Kitchen, subnotebook actions/)).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(link).toBeFocused();
 	});
 });
 
-test('on a phone, holding a subnotebook or a section brings its menu up as a sheet', async ({
+test('on a phone, holding a subnotebook or a note brings its menu up as a sheet', async ({
 	page,
 	isMobile
 }) => {
 	test.skip(!isMobile, 'phones only');
-	const { ws, subnotebook, saved } = await seed(page);
+	const { ws, subnotebook } = await seed(page);
 	await page.goto(`/?ws=${ws}`);
-	await hold(page.locator('#main .covers').getByRole('link', { name: /Low Water/ }));
-	const sheet = menu(page, /^Low Water, subnotebook actions/);
+	const list = page.getByRole('list', { name: 'Subnotebooks' });
+	await hold(list.getByRole('link', { name: /Garden/ }));
+	const sheet = menu(page, /^Garden, subnotebook actions/);
 	await expect(sheet).toBeVisible();
 	await expect(page.locator('.cmenu.sheet')).toBeVisible();
 	await axe(page);
-	await sheet.getByRole('menuitem', { name: 'Status' }).click();
-	await sheet.getByRole('menuitemcheckbox', { name: 'Finished' }).click();
+	await sheet.getByRole('menuitem', { name: 'Move down' }).click();
 	await expect(sheet).toBeHidden();
-	await expect.poll(async () => (await saved(subnotebook)).status).toBe('finished');
+	await expect(list.getByRole('link')).toHaveText([/Kitchen/, /Garden/]);
 
 	await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
-	await hold(row(page, 'The boat'));
-	await menu(page, /^The boat, section actions/)
-		.getByRole('menuitem', { name: 'Move up' })
+	await hold(row(page, 'Tools'));
+	await menu(page, /^Tools, note actions/)
+		.getByRole('menuitem', { name: 'Move to the trash' })
 		.click();
-	await expect(page.getByRole('treeitem')).toHaveText([/The boat/, /The harbor/]);
+	await expect(page.getByRole('treeitem')).toHaveText([/Beds/]);
 });

@@ -19,7 +19,7 @@ test.use({ storageState: OWNER });
 const PUSH = '**/api/v1/notebooks/*/sync/push';
 
 /**
- * Someone new, with a copy on the device: rows, a file kept offline, and and
+ * Someone new, with a copy on the device: rows, a file kept offline, and
  * edits not sent yet, which stay so until the caller unroutes `PUSH`.
  */
 async function withCopy(newContext: () => Promise<BrowserContext>, name: string) {
@@ -36,10 +36,10 @@ async function withCopy(newContext: () => Promise<BrowserContext>, name: string)
 		new URL(`/api/v1/notebooks/${notebook.id}/attachments/held/file`, page.url()).href
 	);
 	await expect.poll(() => copyOf(page, notebook.id)).toMatchObject({ synced: true });
-	// Edits that cannot go before the page closes: a novel, its first chapter and scene.
+	// Edits that cannot go before the page closes: a subnotebook made.
 	await context.route(PUSH, (route) => route.abort());
 	await addSubnotebook(page, `${name} wrote this`);
-	await expect.poll(() => copyOf(page, notebook.id)).toMatchObject({ outbox: 3 });
+	await expect.poll(() => copyOf(page, notebook.id)).toMatchObject({ outbox: 1 });
 	const me = (await apiCall(page, 'GET', '/me')).body as { id: string };
 	return { ...person, origin: new URL(page.url()).origin, me };
 }
@@ -108,7 +108,7 @@ for (const opening of ['/archive', '/login']) {
 		await back.goto(origin + opening);
 		await expect(back).toHaveURL(/\/login/);
 		await expect(
-			back.getByRole('alert').filter({ hasText: 'Sign in again to send 3 changes' })
+			back.getByRole('alert').filter({ hasText: 'Sign in again to send 1 change' })
 		).toBeVisible();
 		await expect
 			.poll(() => copyOf(back, notebook.id))
@@ -172,7 +172,7 @@ test('a session that ended keeps its copy while the server cannot be asked', asy
 	await expect(before.getByRole('heading', { name: 'Archive', exact: true })).toBeVisible();
 	await expect(before).not.toHaveURL(/\/login/);
 	const offline = await copyOf(before, notebook.id);
-	expect(offline).toMatchObject({ synced: true, outbox: 3, files: true });
+	expect(offline).toMatchObject({ synced: true, outbox: 1, files: true });
 	expect(offline.rows).toBeGreaterThan(0);
 	expect(offline.keys).toContain('preston.owner');
 	await before.close();
@@ -185,7 +185,7 @@ test('a session that ended keeps its copy while the server cannot be asked', asy
 	const down = await context.newPage();
 	await down.goto(origin + '/archive');
 	await expect(down).not.toHaveURL(/\/login/);
-	await expect.poll(() => copyOf(down, notebook.id)).toMatchObject({ synced: true, outbox: 3 });
+	await expect.poll(() => copyOf(down, notebook.id)).toMatchObject({ synced: true, outbox: 1 });
 	expect((await copyOf(down, notebook.id)).files).toBe(true);
 	await down.close();
 
@@ -220,7 +220,7 @@ test("a proxy's refusal leaves the open app's copy, and it syncs once let throug
 	// The edits kept go again, are refused, and the app asks twice.
 	await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
 	await expect(page).not.toHaveURL(/\/login/);
-	expect(await copyOf(page, notebook.id)).toMatchObject({ synced: true, outbox: 3, files: true });
+	expect(await copyOf(page, notebook.id)).toMatchObject({ synced: true, outbox: 1, files: true });
 
 	// Let through, the app sends what it kept.
 	await context.unroute('**/api/v1/**');
@@ -237,7 +237,7 @@ test('a sign-in page opened while signed in, or never signed in, forgets nothing
 	const { page, context, notebook } = await withCopy(() => browser.newContext(SIGNED_OUT), 'Rae');
 	await page.goto('/login?again=1');
 	await expect(page.getByLabel(/email/i)).toHaveValue(/rae-/);
-	expect(await copyOf(page, notebook.id)).toMatchObject({ synced: true, outbox: 3, files: true });
+	expect(await copyOf(page, notebook.id)).toMatchObject({ synced: true, outbox: 1, files: true });
 	await context.close();
 
 	const fresh = await browser.newContext(SIGNED_OUT);

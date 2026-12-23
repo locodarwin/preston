@@ -30,7 +30,7 @@ test.describe('signed in', () => {
 		const name = `Reference ${Date.now()}`;
 		await page.goto('/api/docs');
 		await expect(page.getByRole('heading', { level: 1, name: 'Preston API' })).toBeVisible();
-		for (const tag of ['subnotebooks', 'sections', 'notes', 'sync'])
+		for (const tag of ['subnotebooks', 'notes', 'sync'])
 			await expect(page.getByRole('heading', { level: 2, name: tag, exact: true })).toBeVisible();
 
 		await openOperation(page, 'getMe', /^GET\s+\/me$/);
@@ -40,7 +40,7 @@ test.describe('signed in', () => {
 		await openOperation(page, 'createSubnotebook', /Make a subnotebook$/);
 		const form = op(page, 'createSubnotebook');
 		await form.getByLabel('notebookId path').selectOption(ws);
-		await form.getByLabel('Body', { exact: true }).fill(JSON.stringify({ name, type: 'novel' }));
+		await form.getByLabel('Body', { exact: true }).fill(JSON.stringify({ name }));
 		await form.getByRole('button', { name: 'Send POST' }).click();
 		await expect(answer(page, 'createSubnotebook')).toContainText('201');
 		await expect(form.getByLabel('Response body')).toContainText(`"name": "${name}"`);
@@ -54,8 +54,8 @@ test.describe('signed in', () => {
 		]);
 		await page.goto(`/subnotebooks/${id}?ws=${ws}`);
 		await expect(page.getByRole('treeitem', { name: /^The harbor/ })).toBeVisible();
-		const res = await page.request.post(`/api/v1/notebooks/${ws}/sections`, {
-			data: { title: 'Written by a script', kind: 'scene', subnotebook_id: id },
+		const res = await page.request.post(`/api/v1/notebooks/${ws}/notes`, {
+			data: { title: 'Written by a script', subnotebook_id: id },
 			headers: { Origin: baseURL! }
 		});
 		expect(res.status()).toBe(201);

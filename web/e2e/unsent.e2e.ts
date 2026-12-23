@@ -2,19 +2,19 @@ import { expect, test, type Page } from '@playwright/test';
 import { SERVER } from '../playwright.config';
 import {
 	addSubnotebook,
-	apiCall,
+	atHome,
 	controlled,
 	freshSignIn,
 	linkFromEmail,
-	make,
-	makeSubnotebook,
 	newMember,
 	newOwner,
 	newPerson,
+	noteAt,
+	noteText,
+	noteTitle,
 	openNote,
 	OWNER,
-	pageAt,
-	showDetails,
+	serverNote,
 	SIGNED_OUT,
 	synced
 } from './helpers';
@@ -36,11 +36,10 @@ test('signing out warns of edits not sent yet', async ({ browser, isMobile }) =>
 	const { page: own, context } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Una');
 	await controlled(own);
 	await context.setOffline(true);
-	// A novel, its first chapter and scene: three changes.
 	await addSubnotebook(own, 'Written offline');
 
 	await own.getByRole('button', { name: 'Sign out', exact: true }).click();
-	await expect(own.getByRole('alert').filter({ hasText: '3 changes not sent yet' })).toBeVisible();
+	await expect(own.getByRole('alert').filter({ hasText: '1 change not sent yet' })).toBeVisible();
 	await expect(own.getByRole('button', { name: 'Sign out anyway' })).toBeVisible();
 	await expect(own).not.toHaveURL(/login/);
 
@@ -68,7 +67,7 @@ test('edits outlast a session that ends while the app is open', async ({ browser
 	await context.setOffline(false);
 	await expect(own).toHaveURL(/login/);
 	await expect(
-		own.getByRole('alert').filter({ hasText: 'Sign in again to send 3 changes' })
+		own.getByRole('alert').filter({ hasText: 'Sign in again to send 1 change' })
 	).toBeVisible();
 
 	await signInAs(own, email);
@@ -104,68 +103,54 @@ test('someone else signing in here does not send them', async ({ browser }) => {
 	await expect(own).toHaveURL(/login/);
 
 	await signInAs(own, other);
-	await expect(own.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(own);
 	await expect(own.getByText('Not for Ned')).toHaveCount(0);
 	expect(await own.evaluate(() => localStorage.getItem('preston.unsent'))).toBeNull();
 });
 
-/** A place to write in a new book, and where its words are kept. */
-async function writeIn(page: Page, notebook: string, what: 'note' | 'scene') {
-	const { id } = await makeSubnotebook(page, notebook, { name: 'Low Water' });
-	if (what === 'note') {
-		const at = await openNote(page, notebook, { subnotebook_id: id });
-		await page.getByRole('textbox', { name: 'Note', exact: true }).click();
-		return `/notebooks/${notebook}/pages/${at}`;
-	}
-	const scene = { subnotebook_id: id, kind: 'scene', sort_key: 'aA' };
-	const at = await make(page, notebook, 'sections', scene);
-	await page.goto(`/subnotebooks/${id}?ws=${notebook}&section=${at}`);
-	await page.locator(`.ms-section[data-id="${at}"] .ms-text`).click();
-	return `/notebooks/${notebook}/sections/${at}`;
-}
+test('signing out right after typing sends the last words, or warns', async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'a phone signs out from Settings, which closes the text first');
+	const { page: owner } = await newOwner(browser, 'Owen');
+	await owner.goto('/');
+	const ada = await newMember(owner, () => browser.newContext(SIGNED_OUT), 'Ada');
+	const { page, context, notebook } = ada;
+	const out = page.getByRole('button', { name: 'Sign out', exact: true });
+	const id = await openNote(page, notebook.id);
+	await noteText(page).click();
+	await expect(out).toBeVisible();
+	await page.keyboard.type('Earlier words.');
+	await synced(page);
 
-for (const what of ['note', 'scene'] as const)
-	test(`signing out right after typing in a ${what} sends the last words, or warns`, async ({
-		browser,
-		isMobile
-	}) => {
-		test.skip(isMobile, 'a phone signs out from Settings, which closes the text first');
-		const { page: owner } = await newOwner(browser, 'Owen');
-		await owner.goto('/');
-		const ada = await newMember(owner, () => browser.newContext(SIGNED_OUT), 'Ada');
-		const { page, context, notebook } = ada;
-		const out = page.getByRole('button', { name: 'Sign out', exact: true });
-		const at = await writeIn(page, notebook.id, what);
-		await expect(out).toBeVisible();
-		await page.keyboard.type('Earlier words.');
-		await synced(page);
+	await context.setOffline(true);
+	await page.keyboard.type(' Offline.');
+	await out.click();
+	await expect(page.getByRole('alert').filter({ hasText: 'not sent yet' })).toBeVisible();
+	await context.setOffline(false);
+	await synced(page);
 
-		await context.setOffline(true);
-		await page.keyboard.type(' Offline.');
-		await out.click();
-		await expect(page.getByRole('alert').filter({ hasText: 'not sent yet' })).toBeVisible();
-		await context.setOffline(false);
-		await synced(page);
-
-		const text = what === 'note' ? '.doc-body' : '.ms-text';
-		await page.locator(text).first().click();
-		await page.keyboard.press('End');
-		await page.keyboard.type(' The last sentence.');
-		await out.click();
-		await expect(page).toHaveURL(/login/);
-		const now = await apiCall(owner, 'GET', at);
-		expect(now.body.body).toContain('Earlier words. Offline. The last sentence.');
-	});
+	await noteText(page).click();
+	await page.keyboard.press('End');
+	await page.keyboard.type(' The last sentence.');
+	await out.click();
+	await expect(page).toHaveURL(/login/);
+	expect((await serverNote(owner, notebook.id, id)).body).toContain(
+		'Earlier words. Offline. The last sentence.'
+	);
+});
 
 test('a session that ends while someone types keeps the last words', async ({ browser }) => {
 	const ada = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ada');
 	const { page, context, notebook, email } = ada;
-	const at = await writeIn(page, notebook.id, 'note');
+	const id = await openNote(page, notebook.id);
+	await noteText(page).click();
 	const address = page.url();
 	await page.keyboard.type('Earlier words.');
 	// A phone shows no sync status here.
 	await expect
-		.poll(async () => (await apiCall(page, 'GET', at)).body.body)
+		.poll(async () => (await serverNote(page, notebook.id, id)).body)
 		.toContain('Earlier words.');
 	const ended = await context.request.post('/api/v1/auth/sign-out', {
 		headers: { Origin: SERVER }
@@ -176,37 +161,18 @@ test('a session that ends while someone types keeps the last words', async ({ br
 	await expect(page.getByRole('alert').filter({ hasText: 'Sign in again to send' })).toBeVisible();
 	const back = await freshSignIn(context, email);
 	await back.goto(address);
-	await expect(back.getByRole('textbox', { name: 'Note', exact: true })).toContainText(
-		'Earlier words. The last sentence.'
-	);
+	await expect(noteText(back)).toContainText('Earlier words. The last sentence.');
 });
 
 test('closing the tab right after typing keeps the last words', async ({ browser, isMobile }) => {
 	test.skip(isMobile, 'the same pages on a phone');
 	const ada = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ada');
 	const { context, notebook } = ada;
-	await showDetails(context);
-	const { id, sections } = await makeSubnotebook(ada.page, notebook.id, { name: 'Low Water' }, [
-		{ title: 'The harbor' }
-	]);
-	const other = await makeSubnotebook(ada.page, notebook.id, { name: 'High Water' }, [
-		{ title: 'The gate', kind: 'chapter' }
-	]);
-	const at = await openNote(ada.page, notebook.id, { subnotebook_id: id, title: 'Ines' });
+	const at = noteAt(notebook.id, await openNote(ada.page, notebook.id, { title: 'Ines' }));
 	await synced(ada.page);
-	const book = `/subnotebooks/${id}?ws=${notebook.id}&section=${sections[0]}`;
-	const chapter = `/subnotebooks/${other.id}?ws=${notebook.id}&section=${other.sections[0]}`;
-	const fields: [string, (p: Page) => ReturnType<Page['getByLabel']>][] = [
-		[pageAt(notebook.id, at), (p) => p.getByRole('textbox', { name: 'Note', exact: true })],
-		[pageAt(notebook.id, at), (p) => p.getByLabel('Note title')],
-		[book, (p) => p.locator('.ms-text').first()],
-		// A title on its heading in the text, which is a field once it is clicked.
-		[chapter, (p) => p.locator('.ms-title, .ms-title-input').first()],
-		[book, (p) => p.getByLabel('Synopsis')]
-	];
-	for (const [address, field] of fields) {
+	for (const field of [noteText, noteTitle]) {
 		const page = await context.newPage();
-		await page.goto(address);
+		await page.goto(at);
 		await field(page).click();
 		await page.keyboard.press('ControlOrMeta+End');
 		await page.keyboard.type(' Last words');
@@ -214,7 +180,7 @@ test('closing the tab right after typing keeps the last words', async ({ browser
 		await page.close({ runBeforeUnload: true });
 		await closed;
 		const again = await context.newPage();
-		await again.goto(address);
+		await again.goto(at);
 		const said = field(again);
 		await expect
 			.poll(() => said.evaluate((el) => (el as HTMLInputElement).value ?? el.textContent))

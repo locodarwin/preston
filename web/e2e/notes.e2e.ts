@@ -1,8 +1,9 @@
-// A page of the story bible in use: the path to it, the list and the panel beside
-// it, their widths, the phone's own bar and editing, and two people on one page.
+// A note in use: the path to it, the list and the panel beside it, their widths,
+// the phone's own bar and editing, and two people in one note.
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
 import {
+	noteTitle,
 	apiCall,
 	make,
 	makeNote,
@@ -10,44 +11,44 @@ import {
 	newMember,
 	openNote,
 	OWNER,
-	pageAt,
+	noteAt,
 	SIGNED_OUT,
 	sortKey
 } from './helpers';
 
 test.use({ storageState: OWNER });
 
-/** A notebook of its own, with a subnotebook, so its pages are this test's alone. */
+/** A notebook of its own, with a subnotebook, so its notes are this test's alone. */
 async function seed(page: Page) {
 	await page.goto('/');
-	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Pages ${Date.now()}` }))
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Notes ${Date.now()}` }))
 		.body.id;
 	const { id: subnotebook } = await makeSubnotebook(page, ws, { name: 'House' });
 	return { ws, subnotebook };
 }
 
-const list = (page: Page) => page.getByRole('navigation', { name: 'Subnotebook compendium notes' });
+const list = (page: Page) => page.getByRole('navigation', { name: /^Notes in / });
 const tree = (page: Page) => list(page).getByRole('tree', { name: 'Notes' });
 const item = (page: Page, name: string) => tree(page).getByRole('treeitem', { name, exact: true });
 const body = (page: Page) => page.getByLabel('Note', { exact: true });
 
-/** Makes a page under the one that is open. */
+/** Makes a note under the one that is open. */
 async function noteUnder(page: Page, title: string) {
 	await page.getByRole('button', { name: 'More for this note' }).click();
-	await page.getByRole('button', { name: 'New page under this one' }).click();
+	await page.getByRole('button', { name: 'New note under this one' }).click();
 	const making = page.getByRole('dialog', { name: 'New note' });
 	await making.getByLabel('Title').fill(title);
 	await making.getByRole('button', { name: 'Create note' }).click();
-	await expect(page.getByLabel('Note title')).toHaveValue(title);
+	await expect(noteTitle(page)).toHaveValue(title);
 	await expect(item(page, title)).toBeVisible();
 	await expect(body(page)).toBeFocused();
 }
 
-test.describe('a page and the list beside it', () => {
+test.describe('a note and the list beside it', () => {
 	test.skip(({ isMobile }) => isMobile, 'phones have their own tests below');
 
-	test('notes go under pages, with the path to each', async ({ page }) => {
-		// Room for the whole path beside the toolbar (wikitoolbar.e2e.ts tries a short bar).
+	test('notes go under notes, with the path to each', async ({ page }) => {
+		// Room for the whole path beside the toolbar (notetoolbar.e2e.ts tries a short bar).
 		await page.setViewportSize({ width: 2000, height: 900 });
 		const { ws, subnotebook } = await seed(page);
 		await openNote(page, ws, { title: 'Utilities', subnotebook_id: subnotebook });
@@ -56,10 +57,8 @@ test.describe('a page and the list beside it', () => {
 		await noteUnder(page, 'Water');
 		await expect(item(page, 'Water')).toHaveAttribute('aria-level', '2');
 		await noteUnder(page, 'Well');
-		const path = page.getByRole('navigation', { name: 'Note path' });
-		await expect(path).toHaveText(
-			/Subnotebook compendium\s*\/\s*Utilities\s*\/\s*Water\s*\/\s*Well/
-		);
+		const path = page.getByRole('navigation', { name: 'Where this note is' });
+		await expect(path).toHaveText(/House\s*\/\s*Utilities\s*\/\s*Water\s*\/\s*Well/);
 
 		// It all comes back after a reload, from the server.
 		await page.reload();
@@ -67,7 +66,7 @@ test.describe('a page and the list beside it', () => {
 		await expect(body(page)).toContainText('Where to turn things off.');
 		await expect
 			.poll(async () =>
-				(await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items
+				(await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items
 					.map((p: { title: string }) => p.title)
 					.sort()
 			)
@@ -75,23 +74,23 @@ test.describe('a page and the list beside it', () => {
 		await axe(page);
 	});
 
-	test('the list folds away, and a page shows as Markdown and is deleted with undo', async ({
+	test('the list folds away, and a note shows as Markdown and is deleted with undo', async ({
 		page
 	}) => {
 		const { ws, subnotebook } = await seed(page);
 		await openNote(page, ws, { title: 'Recipes', subnotebook_id: subnotebook });
 		await noteUnder(page, 'Soups');
 		await item(page, 'Recipes').click();
-		await expect(page.getByLabel('Note title')).toHaveValue('Recipes');
+		await expect(noteTitle(page)).toHaveValue('Recipes');
 
 		// The list folds away and comes back, from its button or the keys.
-		await list(page).getByRole('button', { name: 'Hide notes' }).click();
+		await list(page).getByRole('button', { name: 'Hide the list of notes' }).click();
 		await expect(list(page)).toHaveCount(0);
-		await expect(page.getByRole('button', { name: 'Show notes' })).toBeFocused();
+		await expect(page.getByRole('button', { name: 'Show the list of notes' })).toBeFocused();
 		await page.keyboard.press('Control+.');
 		await expect(tree(page)).toBeVisible();
 
-		// The Markdown view edits the page as Markdown.
+		// The Markdown view edits the note as Markdown.
 		await body(page).click();
 		await page.keyboard.type('Weeknight dinners.');
 		await page.getByRole('button', { name: 'Markdown' }).click();
@@ -102,10 +101,12 @@ test.describe('a page and the list beside it', () => {
 		await expect(body(page).getByRole('heading', { name: 'Dinners' })).toBeVisible();
 		await expect(body(page).locator('strong')).toHaveText('chicken');
 
-		// Deleting a page takes its notes under it with it; Undo brings both back.
+		// Deleting a note takes its notes under it with it; Undo brings both back.
 		await page.getByRole('button', { name: 'More for this note' }).click();
-		await page.getByRole('button', { name: 'Delete' }).click();
-		await expect(page.getByText('Deleted "Recipes" and 1 note under it').first()).toBeVisible();
+		await page.getByRole('button', { name: 'Move to the trash' }).click();
+		await expect(
+			page.getByText('Moved "Recipes" and 1 note under it to the trash').first()
+		).toBeVisible();
 		await expect(item(page, 'Recipes')).toHaveCount(0);
 		await page.getByRole('button', { name: 'Undo' }).click();
 		await expect(item(page, 'Recipes')).toBeVisible();
@@ -114,13 +115,13 @@ test.describe('a page and the list beside it', () => {
 		await expect(item(page, 'Soups')).toBeVisible();
 	});
 
-	test('a deleted page waits in the trash with its notes under it', async ({ page }) => {
+	test('a deleted note waits in the trash with its notes under it', async ({ page }) => {
 		const { ws, subnotebook } = await seed(page);
 		const plans = await openNote(page, ws, { title: 'Old plans', subnotebook_id: subnotebook });
 		await noteUnder(page, 'Older plans');
 		await item(page, 'Old plans').click();
 		await page.getByRole('button', { name: 'More for this note' }).click();
-		await page.getByRole('button', { name: 'Delete' }).click();
+		await page.getByRole('button', { name: 'Move to the trash' }).click();
 		await expect(item(page, 'Old plans')).toHaveCount(0);
 
 		await page.goto('/trash');
@@ -133,27 +134,26 @@ test.describe('a page and the list beside it', () => {
 			.getByRole('button', { name: 'Restore' })
 			.click();
 		await expect(page.getByText('Restored Old plans')).toBeVisible();
-		await page.goto(pageAt(ws, plans));
+		await page.goto(noteAt(ws, plans));
 		await item(page, 'Old plans').focus();
 		await page.keyboard.press('ArrowRight');
 		await expect(item(page, 'Older plans')).toBeVisible();
 	});
 });
 
-test('on a phone a page is found by its title once there are many', async ({ page, isMobile }) => {
+test('on a phone a note is found by its title once there are many', async ({ page, isMobile }) => {
 	test.skip(!isMobile);
 	const { ws, subnotebook } = await seed(page);
-	const space = await make(page, ws, 'spaces', { kind: 'bible', subnotebook_id: subnotebook });
-	const pantry = await make(page, ws, 'notes', { space_id: space, title: 'Pantry' });
+	const pantry = await make(page, ws, 'notes', { subnotebook_id: subnotebook, title: 'Pantry' });
 	const foods = ['Apples', 'Bread', 'Cheese', 'Dates', 'Eggs', 'Figs', 'Grapes', 'Honey'];
 	for (const [i, title] of foods.entries())
 		await make(page, ws, 'notes', {
-			space_id: space,
+			subnotebook_id: subnotebook,
 			parent_id: pantry,
 			title,
 			sort_key: sortKey(i)
 		});
-	await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}&tab=bible`);
+	await page.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
 	await expect(item(page, 'Pantry')).toBeVisible();
 	await list(page).getByRole('searchbox', { name: 'Find a note' }).fill('ee');
 	const found = list(page).getByRole('list', { name: 'Notes found' });
@@ -161,8 +161,8 @@ test('on a phone a page is found by its title once there are many', async ({ pag
 	await axe(page);
 	await found.getByRole('button', { name: /^Cheese/ }).click();
 	await expect(list(page)).toHaveCount(0);
-	await expect(page.getByLabel('Note title')).toHaveValue('Cheese');
-	await page.getByRole('button', { name: 'Show notes' }).click();
+	await expect(noteTitle(page)).toHaveValue('Cheese');
+	await page.getByRole('button', { name: 'Show the list of notes' }).click();
 	await expect(list(page)).toBeVisible();
 });
 
@@ -177,7 +177,7 @@ test('on a phone the bar is one row, with Lock and Markdown in More', async ({
 	expect((await bar.boundingBox())!.height).toBeLessThan(60);
 	await expect(bar.getByRole('button', { name: 'Lock this note' })).toHaveCount(0);
 	await expect(bar.getByRole('button', { name: 'Markdown' })).toHaveCount(0);
-	const more = page.getByRole('menu', { name: 'Pantry, page actions' });
+	const more = page.getByRole('menu', { name: 'Pantry, note actions' });
 	const choose = async (name: string) => {
 		await page.getByRole('button', { name: 'More for this note' }).click();
 		await more.getByRole('menuitem', { name, exact: true }).click();
@@ -195,7 +195,7 @@ test('on a phone the bar is one row, with Lock and Markdown in More', async ({
 	await expect(page.getByText(/^Locked by /)).toHaveCount(0);
 });
 
-test('on a phone a page being edited has the whole screen until Done', async ({
+test('on a phone a note being edited has the whole screen until Done', async ({
 	page,
 	isMobile
 }) => {
@@ -204,7 +204,7 @@ test('on a phone a page being edited has the whole screen until Done', async ({
 	await openNote(page, ws, { title: 'Pantry', subnotebook_id: subnotebook });
 	const tabs = page.getByRole('navigation', { name: 'Main' });
 	const parts = page.getByRole('navigation', { name: 'Parts of this subnotebook' });
-	/** Whether the subnotebook's own tabs can be seen and tapped: the page being edited lies over them. */
+	/** Whether the subnotebook's own tabs can be seen and tapped: the note being edited lies over them. */
 	const partsShown = () =>
 		parts.evaluate((el) => {
 			const r = el.getBoundingClientRect();
@@ -232,7 +232,7 @@ test('on a phone a page being edited has the whole screen until Done', async ({
 	await expect(body(page)).toContainText('Pears');
 });
 
-test('the page and the list of pages can be made wider, and stay that way', async ({
+test('the note and the list of notes can be made wider, and stay that way', async ({
 	page,
 	isMobile
 }) => {
@@ -240,8 +240,8 @@ test('the page and the list of pages can be made wider, and stay that way', asyn
 	await page.setViewportSize({ width: 1700, height: 900 });
 	const { ws, subnotebook } = await seed(page);
 	await openNote(page, ws, { subnotebook_id: subnotebook });
-	const doc = page.locator('#notes-note');
-	const pages = page.locator('#space-notes');
+	const doc = page.locator('#note-note');
+	const pages = page.locator('#place-notes');
 	await expect(doc).toBeVisible();
 	const width = async (at: typeof doc) => Math.round((await at.boundingBox())!.width);
 	expect(await width(doc)).toBe(760);
@@ -265,7 +265,7 @@ test('the page and the list of pages can be made wider, and stay that way', asyn
 	expect(await width(pages)).toBe(240 + 16);
 
 	// End goes as wide as leaves the panel beside it its room, and no further,
-	// once the page has measured the room the wider list leaves it.
+	// once the note has measured the room the wider list leaves it.
 	const leaf = (await page.locator('.leaf').boundingBox())!;
 	await expect(edge).toHaveAttribute('aria-valuemax', String(Math.round(leaf.width) - 200));
 	await edge.focus();
@@ -284,7 +284,7 @@ test('the page and the list of pages can be made wider, and stay that way', asyn
 	expect(await width(pages)).toBe(240 + 16);
 });
 
-/** A page long enough to scroll, with headings far apart. */
+/** A note long enough to scroll, with headings far apart. */
 async function longPage(page: Page) {
 	await page.setViewportSize({ width: 1500, height: 800 });
 	await body(page).click();
@@ -304,12 +304,12 @@ test("the note's grip stays on screen, shows the width, and goes back", async ({
 	const { ws, subnotebook } = await seed(page);
 	await openNote(page, ws, { subnotebook_id: subnotebook });
 	await longPage(page);
-	const doc = page.locator('#notes-note');
+	const doc = page.locator('#note-note');
 	const edge = page.getByRole('separator', { name: 'Resize the note' });
 	const grip = edge.locator('.mark');
 	const leaf = page.locator('.leaf');
 
-	// In the note's corner on screen, wherever the page has scrolled to.
+	// In the note's corner on screen, wherever the note has scrolled to.
 	for (const to of [0, 500]) {
 		await leaf.evaluate((el, top) => el.scrollTo({ top }), to);
 		await expect(grip).toBeVisible();
@@ -338,14 +338,14 @@ test("the note's grip stays on screen, shows the width, and goes back", async ({
 	await expect.poll(async () => Math.round((await doc.boundingBox())!.width)).toBe(760);
 });
 
-test('the panel beside a page shows its contents or the notes', async ({ page, isMobile }) => {
-	test.skip(isMobile, 'A phone has no room beside the page.');
+test('the panel beside a note shows its contents or the notes', async ({ page, isMobile }) => {
+	test.skip(isMobile, 'A phone has no room beside the note.');
 	test.slow();
 	const { ws, subnotebook } = await seed(page);
 	await page.setViewportSize({ width: 1500, height: 800 });
 	await openNote(page, ws, { subnotebook_id: subnotebook });
 	const side = page.getByRole('group', { name: 'Beside the note' });
-	await expect(side.getByText('Headings in this page will show here.')).toBeVisible();
+	await expect(side.getByText('Headings in this note will show here.')).toBeVisible();
 
 	// The headings follow what is typed.
 	await longPage(page);
@@ -367,16 +367,16 @@ test('the panel beside a page shows its contents or the notes', async ({ page, i
 	await expect(entry('South fence')).toHaveAttribute('aria-current', 'location');
 	await axe(page);
 
-	// The panel stays on screen as the page scrolls.
+	// The panel stays on screen as the note scrolls.
 	await expect(side).toBeInViewport();
 
 	// Markdown has no headings to go to.
 	await page.getByRole('button', { name: 'Markdown' }).click();
-	await expect(side.getByText('when the page is not showing Markdown')).toBeVisible();
+	await expect(side.getByText('when the note is not showing Markdown')).toBeVisible();
 	await page.getByRole('button', { name: 'Markdown' }).click();
 	await expect(contents).toBeVisible();
 
-	// Or the pages, the same as on the left, and this device remembers.
+	// Or the notes, the same as on the left, and this device remembers.
 	await side.getByRole('button', { name: 'Notes', exact: true }).click();
 	await expect(side.getByRole('button', { name: 'Notes', exact: true })).toHaveAttribute(
 		'aria-pressed',
@@ -387,7 +387,7 @@ test('the panel beside a page shows its contents or the notes', async ({ page, i
 	await page.reload();
 	await expect(side.getByRole('tree', { name: 'Notes' })).toBeVisible();
 
-	// Dragged as wide as it goes, the page leaves the panel its room.
+	// Dragged as wide as it goes, the note leaves the panel its room.
 	const edge = page.getByRole('separator', { name: 'Resize the note' });
 	await edge.focus();
 	await page.keyboard.press('End');
@@ -396,11 +396,11 @@ test('the panel beside a page shows its contents or the notes', async ({ page, i
 	await expect(side).toBeVisible();
 });
 
-test('a page that fits does not scroll, and marks no heading as being read', async ({
+test('a note that fits does not scroll, and marks no heading as being read', async ({
 	page,
 	isMobile
 }) => {
-	test.skip(isMobile, 'A phone has no room beside the page.');
+	test.skip(isMobile, 'A phone has no room beside the note.');
 	const { ws, subnotebook } = await seed(page);
 	await page.setViewportSize({ width: 1500, height: 900 });
 	await openNote(page, ws, { subnotebook_id: subnotebook });
@@ -413,15 +413,15 @@ test('a page that fits does not scroll, and marks no heading as being read', asy
 	await expect(contents.locator('[aria-current]')).toHaveCount(0);
 });
 
-test('hiding the panel gives the page all the room, with no edge to drag', async ({
+test('hiding the panel gives the note all the room, with no edge to drag', async ({
 	page,
 	isMobile
 }) => {
-	test.skip(isMobile, 'A phone has no room beside the page.');
+	test.skip(isMobile, 'A phone has no room beside the note.');
 	const { ws, subnotebook } = await seed(page);
 	await page.setViewportSize({ width: 1500, height: 800 });
 	await openNote(page, ws, { subnotebook_id: subnotebook });
-	const doc = page.locator('#notes-note');
+	const doc = page.locator('#note-note');
 	const leaf = page.locator('.leaf');
 	const side = page.getByRole('group', { name: 'Beside the note' });
 	const hide = page.getByRole('button', { name: 'Hide contents and notes' });
@@ -436,7 +436,7 @@ test('hiding the panel gives the page all the room, with no edge to drag', async
 	await expect(show).toHaveCount(0);
 	expect((await widths()).doc).toBe(760);
 
-	// Hidden, the page has all the room, and focus stays on the button that moved.
+	// Hidden, the note has all the room, and focus stays on the button that moved.
 	await hide.click();
 	await expect(side).toBeHidden();
 	await expect(show).toBeFocused();
@@ -445,16 +445,16 @@ test('hiding the panel gives the page all the room, with no edge to drag', async
 	await expect(edge).toHaveCount(0);
 	await axe(page);
 
-	// Folding the list of pages too gives it more.
+	// Folding the list of notes too gives it more.
 	const before = now.room;
-	await page.getByRole('button', { name: 'Hide notes' }).first().click();
+	await page.getByRole('button', { name: 'Hide the list of notes' }).first().click();
 	await expect.poll(async () => (await widths()).room).toBeGreaterThan(before);
 	const fills = async () => {
 		const { doc, room } = await widths();
 		return doc === room;
 	};
 	await expect.poll(fills).toBe(true);
-	await page.getByRole('button', { name: 'Show notes' }).first().click();
+	await page.getByRole('button', { name: 'Show the list of notes' }).first().click();
 
 	// This device remembers.
 	await page.reload();
@@ -470,7 +470,7 @@ test('hiding the panel gives the page all the room, with no edge to drag', async
 	expect((await widths()).doc).toBe(760);
 	await expect(edge).toBeVisible();
 
-	// Where the window leaves too little room for both, the page has it all and
+	// Where the window leaves too little room for both, the note has it all and
 	// no edge; showing the panel makes the room.
 	await page.setViewportSize({ width: 1300, height: 800 });
 	await expect(side).toBeHidden();
@@ -483,7 +483,7 @@ test('hiding the panel gives the page all the room, with no edge to drag', async
 	await expect(edge).toBeVisible();
 });
 
-test('two people edit one page: each sees the other, and undo leaves both with the same text', async ({
+test('two people edit one note: each sees the other, and undo leaves both with the same text', async ({
 	page,
 	browser,
 	isMobile
@@ -496,7 +496,7 @@ test('two people edit one page: each sees the other, and undo leaves both with t
 	} = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Dana');
 	const id = await makeNote(page, notebook.id, { title: 'Tides', body: 'ab\n\nThe end.' });
 	for (const p of [page, dana]) {
-		await p.goto(pageAt(notebook.id, id));
+		await p.goto(noteAt(notebook.id, id));
 		await expect(body(p)).toContainText('The end.');
 	}
 	const first = body(page).locator('p').first();
@@ -553,13 +553,15 @@ test('the history has what was typed the moment before it was opened', async ({
 		await page.getByRole('button', { name: 'History' }).click();
 	};
 	await open();
-	await expect(history.locator('.diff')).toContainText('Two piers.');
-	await expect(history.getByText('This is how the page reads now.')).toBeVisible();
+	await expect(history.getByRole('region')).toContainText('Two piers.');
+	await history.getByRole('button', { name: 'Compared with now' }).click();
+	await expect(history.getByText('This is how the note reads now.')).toBeVisible();
 	await history.getByRole('button', { name: 'Close' }).click();
 	await body(page).click();
 	await page.keyboard.press('ControlOrMeta+End');
 	await page.keyboard.type(' And a light.');
 	await open();
-	await expect(history.locator('.diff')).toContainText('And a light.');
-	await expect(history.getByText('This is how the page reads now.')).toBeVisible();
+	await expect(history.getByRole('region')).toContainText('And a light.');
+	await history.getByRole('button', { name: 'Compared with now' }).click();
+	await expect(history.getByText('This is how the note reads now.')).toBeVisible();
 });

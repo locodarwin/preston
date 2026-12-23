@@ -10,7 +10,7 @@ import {
 	newPerson,
 	openNote,
 	OWNER,
-	pageAt,
+	noteAt,
 	saved,
 	SIGNED_OUT
 } from './helpers';
@@ -28,16 +28,16 @@ const body = (page: Page) => page.getByLabel('Note', { exact: true });
 const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Format and insert' });
 const tool = (page: Page, name: string) => toolbar(page).getByRole('button', { name, exact: true });
 const markdown = async (page: Page, ws: string) =>
-	(await apiCall(page, 'GET', `/notebooks/${ws}/pages`)).body.items[0]?.body ?? '';
+	(await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items[0]?.body ?? '';
 
-/** Opens a new page of a book's bible, and gives its ID. */
+/** Opens a new note, and gives its ID. */
 async function open(page: Page, ws: string) {
 	const id = await openNote(page, ws);
 	await expect(toolbar(page)).toBeVisible();
 	return id;
 }
 
-test.describe('the page toolbar', () => {
+test.describe('the note toolbar', () => {
 	test.skip(({ isMobile }) => isMobile, 'the toolbar in the bar is tried at the desktop width');
 
 	test('formats, inserts blocks and links, and is kept as Markdown', async ({ page }) => {
@@ -45,7 +45,7 @@ test.describe('the page toolbar', () => {
 		const ws = await seed(page);
 		await open(page, ws);
 
-		// Before the text has had the caret, a button acts at the end of the page.
+		// Before the text has had the caret, a button acts at the end of the note.
 		await tool(page, 'Bold').click();
 		await page.keyboard.type('Planting plan');
 		await expect(body(page).locator('strong')).toHaveText('Planting plan');
@@ -122,14 +122,14 @@ test.describe('the page toolbar', () => {
 		await page.keyboard.press('Escape');
 		await expect(images).toBeHidden();
 
-		// Link to a page or section opens the `[[` list.
+		// Link to a note or section opens the `[[` list.
 		await body(page).locator('p').last().click();
 		await page.keyboard.press('End');
 		await toolbar(page).getByRole('button', { name: 'Insert' }).click();
-		await insert.getByRole('menuitem', { name: 'Link to a page or section' }).click();
+		await insert.getByRole('menuitem', { name: 'Link to a note' }).click();
 		await page.keyboard.type('Compost');
-		const links = page.getByRole('listbox', { name: 'Link to a page or section' });
-		await expect(links.getByRole('option', { name: /New page “Compost”/ })).toBeVisible();
+		const links = page.getByRole('listbox', { name: 'Link to a note' });
+		await expect(links.getByRole('option', { name: /New note “Compost”/ })).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(body(page)).toContainText('[[Compost');
 
@@ -163,7 +163,7 @@ test.describe('the page toolbar', () => {
 		await expect(toolbar(page).getByRole('button', { name: 'Insert' })).toBeFocused();
 		// The menu opens into its first choice from the keys.
 		await page.keyboard.press('Enter');
-		await expect(page.getByRole('menuitem', { name: 'Heading' })).toBeFocused();
+		await expect(page.getByRole('menuitem', { name: 'Heading', exact: true })).toBeFocused();
 		await page.keyboard.press('ArrowDown');
 		await expect(page.getByRole('menuitem', { name: 'Bulleted list' })).toBeFocused();
 		await page.keyboard.press('Escape');
@@ -194,9 +194,9 @@ test.describe('the page toolbar', () => {
 		const beds = await make(garden, 'Raised beds and their soil');
 		const leaf = await make(beds, 'Bed three');
 		await page.setViewportSize({ width: 2400, height: 1000 });
-		await page.goto(pageAt(ws, leaf));
+		await page.goto(noteAt(ws, leaf));
 		await expect(toolbar(page)).toBeVisible();
-		const between = page.getByRole('button', { name: /^Pages between/ });
+		const between = page.getByRole('button', { name: /^Notes above/ });
 		await expect(tool(page, 'Table')).toBeVisible();
 		await expect(between).toBeHidden();
 
@@ -237,10 +237,10 @@ test.describe('the page toolbar', () => {
 		await expect(page.getByRole('menuitemcheckbox', { name: 'Bulleted list' })).toBeVisible();
 		await page.keyboard.press('Escape');
 
-		// The pages between are a menu away.
+		// The notes between are a menu away.
 		await between.click();
 		await page.getByRole('button', { name: 'Raised beds and their soil', exact: true }).click();
-		await expect(page).toHaveURL(new RegExp(`page=${beds}`));
+		await expect(page).toHaveURL(new RegExp(`note=${beds}`));
 
 		// The bar never runs past the window.
 		const bar = await toolbar(page).evaluate((el) => {
@@ -274,7 +274,7 @@ test.describe('the page toolbar', () => {
 		await page.context().close();
 	});
 
-	test('steps aside while the page shows as Markdown', async ({ page }) => {
+	test('steps aside while the note shows as Markdown', async ({ page }) => {
 		await page.setViewportSize({ width: 1600, height: 1000 });
 		const ws = await seed(page);
 		await open(page, ws);
@@ -285,10 +285,10 @@ test.describe('the page toolbar', () => {
 	});
 });
 
-test.describe('the page toolbar on a phone', () => {
+test.describe('the note toolbar on a phone', () => {
 	test.skip(({ isMobile }) => !isMobile, 'the row above the keyboard is a phone’s');
 
-	test('sits above the keyboard while the page is edited', async ({ page }) => {
+	test('sits above the keyboard while the note is edited', async ({ page }) => {
 		const ws = await seed(page);
 		await openNote(page, ws);
 		await expect(toolbar(page)).toBeHidden();

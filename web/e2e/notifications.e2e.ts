@@ -1,6 +1,7 @@
 import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test';
 import { axe } from './axe';
 import {
+	noteTitle,
 	apiCall,
 	emailTo,
 	INVITER,
@@ -9,7 +10,7 @@ import {
 	newMember,
 	newOwner,
 	OWNER,
-	pageAt,
+	noteAt,
 	SIGNED_OUT,
 	newPerson,
 	startThread
@@ -52,17 +53,17 @@ test('a mention reaches the person, live, with a link to the note', async ({ pag
 
 	// Dana looks at her own notebook, so following a link has to switch her.
 	await switcher(dana).click();
-	await dana.getByRole('button', { name: 'My Writing Subnotebooks' }).click();
-	await expect(switcher(dana)).toContainText('My Writing Subnotebooks');
+	await dana.getByRole('button', { name: 'My Notebook' }).click();
+	await expect(switcher(dana)).toContainText('My Notebook');
 	await expect(dana.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
 
 	// A link with the notebook switches the owner to it and drops it from the URL.
-	await page.goto(pageAt(ws, id));
-	await expect(page.getByLabel('Note title')).toHaveValue(title);
+	await page.goto(noteAt(ws, id));
+	await expect(noteTitle(page)).toHaveValue(title);
 	await expect(page).not.toHaveURL(/ws=/);
 
 	// Mention Dana from the keyboard.
-	await page.getByRole('button', { name: /^Comments on this page/ }).click();
+	await page.getByRole('button', { name: /^Comments on this note/ }).click();
 	await page.getByRole('button', { name: 'Comment on the note' }).first().click();
 	const box = page.getByLabel('Your comment on the note');
 	await expect(box).toBeFocused();
@@ -110,7 +111,7 @@ test('a mention reaches the person, live, with a link to the note', async ({ pag
 	// Following it switches notebook, opens the page and marks it read.
 	await item.click();
 	await expect(panel).toBeHidden();
-	await expect(dana.getByLabel('Note title')).toHaveValue(title);
+	await expect(noteTitle(dana)).toHaveValue(title);
 	await expect(dana.getByRole('article', { name: 'Comments on the note' })).toBeVisible();
 	await expect(dana).not.toHaveURL(/[?&](ws|n)=/);
 	await dana.goto('/');
@@ -120,7 +121,7 @@ test('a mention reaches the person, live, with a link to the note', async ({ pag
 	// The email names who, where, and links back.
 	const mail = await emailTo(email, new RegExp(`mentioned you in ${title}`));
 	expect(mail).toContain('> Hey @Dana can you start Monday?');
-	expect(mail).toMatch(new RegExp(`page=${id}`));
+	expect(mail).toMatch(new RegExp(`note=${id}`));
 	expect(mail).toContain('/settings/notifications');
 
 	// One opened from its email is marked read, as a click in the panel
@@ -129,8 +130,8 @@ test('a mention reaches the person, live, with a link to the note', async ({ pag
 	await startThread(page, ws, id, `Also @[Dana](user:${me}) the brushes are in the shed.`);
 	await expect(dana.getByRole('button', { name: 'Notifications, 1 unread' })).toBeVisible();
 	const again = await emailTo(email, new RegExp(`mentioned you in ${title}`), 'the brushes');
-	await dana.goto(again.match(/https?:\/\/\S+page=\S+/)![0]);
-	await expect(dana.getByLabel('Note title')).toHaveValue(title);
+	await dana.goto(again.match(/https?:\/\/\S+note=\S+/)![0]);
+	await expect(noteTitle(dana)).toHaveValue(title);
 	await expect(dana).not.toHaveURL(/[?&](ws|n)=/);
 	await dana.goto('/');
 	await expect(dana.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
@@ -162,7 +163,7 @@ test('notification settings save, and the test email arrives', async ({ browser 
 	await expect(inApp).toBeChecked();
 	await expect(inApp).toHaveAccessibleDescription('Mentions always show in the app.');
 
-	const pageEmail = lee.getByRole('checkbox', { name: 'Comments on pages: email' });
+	const pageEmail = lee.getByRole('checkbox', { name: 'Comments on notes: email' });
 	const inviteEmail = lee.getByRole('checkbox', { name: 'Accepted invites: email' });
 	const mentionEmail = lee.getByRole('checkbox', { name: 'Mentions: email' });
 	await expect(mentionEmail).toBeChecked();
@@ -221,7 +222,7 @@ test('unread notifications go when what they are about is removed, and come back
 	);
 	const ws = notebook.id;
 	const me = (await apiCall(dana, 'GET', '/me')).body.id as string;
-	const subnotebook = await make(page, ws, 'subnotebooks', { type: 'novel', name: 'Porch' });
+	const subnotebook = await make(page, ws, 'subnotebooks', { name: 'Porch' });
 	const id = await makeNote(page, ws, { title: 'Repaint', subnotebook_id: subnotebook });
 	await startThread(page, ws, id, `@[Dana](user:${me}) which color?`);
 
@@ -381,7 +382,7 @@ test('a notebook set to Nothing tells nothing, and In the app only keeps to the 
 	const choice = section.getByRole('combobox', { name: `Notifications from ${notebook.name}` });
 	await expect(choice).toHaveValue('everything');
 	await expect(
-		section.getByRole('combobox', { name: 'Notifications from My Writing Subnotebooks' })
+		section.getByRole('combobox', { name: 'Notifications from My Notebook' })
 	).toBeVisible();
 	await choice.selectOption({ label: 'Nothing' });
 	await expect(dana.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
@@ -396,7 +397,7 @@ test('a notebook set to Nothing tells nothing, and In the app only keeps to the 
 	await expect(quiet.getByRole('img', { name: 'Notifications off' })).toBeVisible();
 	await expect(
 		dana
-			.getByRole('button', { name: 'My Writing Subnotebooks' })
+			.getByRole('button', { name: 'My Notebook' })
 			.getByRole('img', { name: 'Notifications off' })
 	).toHaveCount(0);
 	await dana.keyboard.press('Escape');
@@ -469,7 +470,7 @@ test('read notifications can be hidden, each leaving once its page is left', asy
 	const choose = async (name: string) => {
 		await link(name).click();
 		await expect(panel).toBeHidden();
-		await expect(dana).toHaveURL(new RegExp(`page=${ids[name]}`));
+		await expect(dana).toHaveURL(new RegExp(`note=${ids[name]}`));
 	};
 
 	// Off by default: read ones show.
@@ -503,9 +504,9 @@ test('read notifications can be hidden, each leaving once its page is left', asy
 	await choose('Damson');
 	await dana
 		.getByRole('navigation', { name: 'Main' })
-		.getByRole('link', { name: 'Notebook', exact: true })
+		.getByRole('link', { name: 'Archive', exact: true })
 		.click();
-	await expect(dana).not.toHaveURL(/page=/);
+	await expect(dana).not.toHaveURL(/note=/);
 	await open();
 	await expect(link('Damson')).toHaveCount(0);
 	await expect(link('Cedar')).toHaveCount(0);

@@ -6,8 +6,9 @@ import {
 	newMember,
 	newOwner,
 	OWNER,
-	seeDetails,
-	showDetails,
+	serverNote,
+	noteAt,
+	noteText,
 	SIGNED_OUT
 } from './helpers';
 
@@ -22,10 +23,10 @@ async function guestOf(page: Page, browser: Browser) {
 		'guest'
 	);
 	const ws = notebook.id;
-	const { id: subnotebook, sections } = await makeSubnotebook(page, ws, { name: 'Shared novel' }, [
+	const { id: subnotebook, notes } = await makeSubnotebook(page, ws, { name: 'Shared notes' }, [
 		{ title: 'The harbor' }
 	]);
-	await makeSubnotebook(page, ws, { name: 'Private novel', sort_key: 'a1' });
+	await makeSubnotebook(page, ws, { name: 'Private notes', sort_key: 'a1' });
 	const me = (await apiCall(guest, 'GET', '/me')).body.id as string;
 	const shared = await apiCall(
 		page,
@@ -34,7 +35,7 @@ async function guestOf(page: Page, browser: Browser) {
 	);
 	expect(shared.status).toBeLessThan(300);
 	await guest.reload();
-	return { guest, ws, subnotebook, scene: sections[0]! };
+	return { guest, ws, subnotebook, note: notes[0]! };
 }
 
 test('a guest sees the subnotebooks given to them, and is not offered what the server would refuse', async ({
@@ -45,20 +46,22 @@ test('a guest sees the subnotebooks given to them, and is not offered what the s
 
 	await guest.goto(`/?ws=${ws}`);
 	const main = guest.locator('#main');
-	await expect(main.getByRole('link', { name: 'Shared novel' })).toBeVisible();
-	await expect(guest.getByText('Private novel')).toHaveCount(0);
-	await expect(guest.getByRole('button', { name: 'New writing subnotebook' })).toHaveCount(0);
-	await expect(guest.getByRole('button', { name: 'New series' })).toHaveCount(0);
-	// The key does nothing either.
-	await guest.keyboard.press('n');
+	await expect(main.getByRole('link', { name: 'Shared notes' })).toBeVisible();
+	await expect(guest.getByText('Private notes')).toHaveCount(0);
+	await expect(guest.getByRole('button', { name: 'New subnotebook' })).toHaveCount(0);
+	// Nor does the command palette offer it.
+	await guest.keyboard.press('ControlOrMeta+k');
+	await guest.getByRole('combobox').fill('New subnotebook');
+	await expect(guest.getByRole('option', { name: 'New subnotebook', exact: true })).toHaveCount(0);
+	await guest.keyboard.press('Escape');
 	await expect(guest.getByRole('dialog')).toHaveCount(0);
 
 	await guest.goto(`/subnotebooks/${subnotebook}?ws=${ws}`);
-	await expect(guest.getByRole('heading', { level: 1, name: 'Shared novel' })).toBeVisible();
+	await expect(guest.getByRole('heading', { level: 1, name: 'Shared notes' })).toBeVisible();
 	const more = guest.getByRole('button', { name: 'More for this subnotebook' });
 	if (await more.count()) {
 		await more.click();
-		for (const name of ['Edit…', 'Archive', 'Move to trash'])
+		for (const name of ['Move up', 'Share with guests', 'Move to the trash'])
 			await expect(guest.getByRole('menuitem', { name, exact: true })).toHaveCount(0);
 	}
 
@@ -70,17 +73,12 @@ test('a guest sees the subnotebooks given to them, and is not offered what the s
 });
 
 test('a guest writes in a subnotebook given to them', async ({ page, browser }) => {
-	const { guest, ws, subnotebook, scene } = await guestOf(page, browser);
-	await showDetails(guest);
-	await guest.goto(`/subnotebooks/${subnotebook}?ws=${ws}&section=${scene}`);
-	await seeDetails(guest);
-	const synopsis = guest.getByLabel('Synopsis');
-	await synopsis.fill('The boats come in early.');
-	await synopsis.blur();
+	const { guest, ws, note } = await guestOf(page, browser);
+	await guest.goto(noteAt(ws, note));
+	await noteText(guest).click();
+	await guest.keyboard.type('The boats come in early.');
 	await expect
-		.poll(
-			async () => (await apiCall(page, 'GET', `/notebooks/${ws}/sections/${scene}`)).body.synopsis
-		)
+		.poll(async () => (await serverNote(page, ws, note)).body)
 		.toBe('The boats come in early.');
 });
 

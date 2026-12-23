@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, makeNote, newPerson, pageAt, SIGNED_OUT } from './helpers';
+import { apiCall, makeNote, newPerson, noteAt, SIGNED_OUT } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'the viewer works the same on a phone');
 
@@ -10,13 +10,13 @@ const PNG = Buffer.from(
 	'base64'
 );
 
-/** Someone new with a page that has a picture and a text file attached, open. */
+/** Someone new with a note that has a picture and a text file attached, open. */
 async function noteWithFiles(context: () => Promise<BrowserContext>, name: string) {
 	const person = await newPerson(context, name);
 	const ws = person.notebook.id;
 	const { page } = person;
 	const id = await makeNote(page, ws, { title: 'With pictures' });
-	/** Uploads a file to the page, and gives a link to it. */
+	/** Uploads a file to the note, and gives a link to it. */
 	const attach = (name: string, type: string, data: Buffer) =>
 		page.evaluate(
 			async ({ to, ws, name, type, data }) => {
@@ -27,7 +27,7 @@ async function noteWithFiles(context: () => Promise<BrowserContext>, name: strin
 				return `[${name}](/api/v1/notebooks/${ws}/attachments/${(await res.json()).id}/file)`;
 			},
 			{
-				to: `/api/v1/notebooks/${ws}/pages/${id}/attachments`,
+				to: `/api/v1/notebooks/${ws}/notes/${id}/attachments`,
 				ws,
 				name,
 				type,
@@ -38,8 +38,8 @@ async function noteWithFiles(context: () => Promise<BrowserContext>, name: strin
 		await attach('photo.png', 'image/png', PNG),
 		await attach('notes.txt', 'text/plain', Buffer.from('hi'))
 	];
-	await apiCall(page, 'PATCH', `/notebooks/${ws}/pages/${id}`, { body: links.join('\n\n') });
-	await page.goto(pageAt(ws, id));
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/notes/${id}`, { body: links.join('\n\n') });
+	await page.goto(noteAt(ws, id));
 	await expect(page.getByRole('link', { name: 'notes.txt' })).toBeVisible();
 	return person;
 }
@@ -66,7 +66,7 @@ async function appWindow(browser: Browser) {
 	return context;
 }
 
-test("in the app's window, a picture linked from a page opens over it, and Escape goes back", async ({
+test("in the app's window, a picture linked from a note opens over it, and Escape goes back", async ({
 	browser
 }) => {
 	const { page, context } = await noteWithFiles(() => appWindow(browser), 'Pia');
@@ -119,7 +119,7 @@ test('in a browser, a click on a link opens one tab, in text that is locked too'
 	const link = page.getByRole('link', { name: 'photo.png' });
 	const opens = async () => {
 		const before = context.pages().length;
-		const tab = context.waitForEvent('note');
+		const tab = context.waitForEvent('page');
 		await link.click();
 		await tab;
 		// A second would come with the click, right after the first.

@@ -1,7 +1,7 @@
-// Diagrams: a code block in the language mermaid, drawn in a page.
+// Diagrams: a code block in the language mermaid, drawn in a note.
 // Inserted from the `/` menu, its source shows beside or under
 // the drawing while the caret is in it, a mistake keeps the last drawing, and
-// the page keeps it as a fenced code block.
+// the note keeps it as a fenced code block.
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
 import { apiCall, openNote, OWNER } from './helpers';
@@ -82,7 +82,7 @@ test.describe('diagrams', () => {
 		await full.getByRole('button', { name: 'Close' }).click();
 		await expect(full).toBeHidden();
 
-		// The page keeps it as a fenced code block. A phone has Markdown in More.
+		// The note keeps it as a fenced code block. A phone has Markdown in More.
 		if (isMobile) {
 			await page.getByRole('button', { name: 'More for this note' }).click();
 			await page.getByRole('menuitem', { name: 'Edit as Markdown' }).click();

@@ -231,15 +231,34 @@
 		const n = under(notes, what.id).length;
 		const shown = note && [note, ...above(new Map(notes.map((p) => [p.id, p])), note)];
 		const leaves = shown?.some((p) => p.id === what.id);
+		const next = rowAfter(what.id);
 		const { done, undo } = engine.track(() => deleteNote(ws, what.id));
 		await done;
-		if (leaves) void go({ note: what.parentId, template: null, thread: null }, true);
+		if (leaves) await go({ note: what.parentId, template: null, thread: null }, true);
+		if (next) {
+			await tick();
+			rowOf(next)?.focus();
+		}
 		toasts.show(
 			n
 				? `Moved "${noteTitle(what)}" and ${n} ${n === 1 ? 'note' : 'notes'} under it to the trash`
 				: `Moved "${noteTitle(what)}" to the trash`,
 			{ onundo: () => void undo().then((ok) => (ok && leaves ? open(what.id) : undefined)) }
 		);
+	}
+
+	const rowOf = (id: string) =>
+		document.querySelector<HTMLElement>(`[data-note-row="${CSS.escape(id)}"]`);
+	/** When the keyboard is on a note's row, the row it goes to once that note is gone. */
+	function rowAfter(id: string): string | undefined {
+		if (!rowOf(id)?.contains(document.activeElement)) return;
+		const going = new Set([id, ...under(notes, id).map((p) => p.id)]);
+		const rows = [...document.querySelectorAll<HTMLElement>('[data-note-row]')].map(
+			(el) => el.dataset.noteRow!
+		);
+		const stays = (r: string) => !going.has(r);
+		const at = rows.indexOf(id);
+		return rows.slice(at).find(stays) ?? rows.slice(0, at).findLast(stays);
 	}
 
 	const show = async (id: string, then?: () => void) => {

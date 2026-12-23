@@ -458,6 +458,13 @@
 	}
 	export const showHistory = () => (historyOpen = true);
 
+	/** Goes from the title to the text, once that is there: a note just made is still loading it. */
+	function writeOn(left = 100) {
+		const text = doc?.querySelector<HTMLElement>('.doc-body');
+		if (text && noteEditor?.currentMarkdown() != null) text.focus();
+		else if (left && document.activeElement === titleInput) setTimeout(writeOn, 50, left - 1);
+	}
+
 	// A note just made: its template's text is typed into the live document, so
 	// it is there offline too, and the cursor goes where writing starts.
 	$effect(() => {
@@ -832,7 +839,7 @@
 					if (e.key === 'Enter') {
 						e.preventDefault();
 						saveTitle();
-						doc?.querySelector<HTMLElement>('.doc-body')?.focus();
+						writeOn();
 					}
 				}}
 			/>

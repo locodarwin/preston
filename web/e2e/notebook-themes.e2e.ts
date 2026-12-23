@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
 import {
+	atHome,
 	apiCall,
 	linkFromEmail,
 	newMember,
@@ -60,7 +61,7 @@ test('an admin publishes and suggests a theme; a member uses it, follows it and 
 	await dana.goto(await linkFromEmail(email));
 	await dana.getByLabel('Your name').fill('Dana');
 	await dana.getByRole('button', { name: /^Join/ }).click();
-	await expect(dana.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(dana);
 	for (const p of [ada, dana]) await p.emulateMedia({ colorScheme: 'light' });
 
 	// Ada has two themes of her own: Harbor, and one nobody could read.

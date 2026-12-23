@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { axe, settle } from './axe';
 import { appCode } from './fixtures/totp';
-import { SIGNED_OUT, emailTo, linkFromEmail, newPerson } from './helpers';
+import { atHome, SIGNED_OUT, emailTo, linkFromEmail, newPerson } from './helpers';
 import { addApp, emailLink, recordWebAuthn, webauthnCalls } from './fixtures/secondstep';
 
 // The second step after an email link: an authenticator app's code, a
@@ -43,7 +43,7 @@ test('an authenticator app as the second step, and a recovery code', async ({ br
 	await expect(step.getByText("That code didn't work")).toBeVisible();
 	await step.getByLabel('Code', { exact: true }).fill(appCode(secret, 1));
 	await step.getByRole('button', { name: 'Continue' }).click();
-	await expect(step.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(step);
 
 	// A third: a recovery code instead, which then is used up.
 	const phone = await browser.newContext(SIGNED_OUT);
@@ -51,7 +51,7 @@ test('an authenticator app as the second step, and a recovery code', async ({ br
 	await other.getByRole('button', { name: 'Use a recovery code' }).click();
 	await other.getByLabel('Recovery code').fill(codes[0].toUpperCase());
 	await other.getByRole('button', { name: 'Continue' }).click();
-	await expect(other.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(other);
 	await emailTo(email, /recovery code signed in/);
 
 	await page.reload();
@@ -67,7 +67,7 @@ test('an authenticator app as the second step, and a recovery code', async ({ br
 	await expect(section.locator('.pill').first()).toHaveText('Off');
 	await expect(section.getByText('Come with your first second step')).toBeVisible();
 	const again = await emailLink(await browser.newContext(SIGNED_OUT), email);
-	await expect(again.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(again);
 	for (const c of [context, laptop, phone, again.context()]) await c.close();
 });
 
@@ -110,7 +110,7 @@ test('signed out, the email link asks for the code before signing in', async ({ 
 	expect((await page.request.get('/api/v1/me')).status()).toBe(401);
 	await page.getByLabel('Code', { exact: true }).fill(appCode(secret, 1));
 	await page.getByRole('button', { name: 'Continue' }).click();
-	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(page);
 	expect((await page.request.get('/api/v1/me')).status()).toBe(200);
 	await context.close();
 });
@@ -142,7 +142,7 @@ test('signing in with an authenticator app code alone', async ({ browser }) => {
 	await expect(page.locator('p.error')).toHaveText(refused);
 	await page.getByLabel('Email').fill(email);
 	await page.getByRole('button', { name: 'Continue' }).click();
-	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(page);
 	await page.goto('/settings/security');
 	const activity = page.getByRole('list', { name: 'Recent activity' });
 	await expect(activity).toContainText('Signed in with the authenticator app Phone');
@@ -207,7 +207,7 @@ test('a passkey works as the second step', async ({ browser }) => {
 	await page.goto(await linkFromEmail(email));
 	await expect(page.getByRole('heading', { name: 'One more step' })).toBeVisible();
 	await page.getByRole('button', { name: 'Use a passkey instead' }).click();
-	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(page);
 	// The passkey's request lists the passkey alone, with no hint of a key.
 	const asked = (await webauthnCalls(page)).filter((c) => c.kind === 'get');
 	expect(asked).toEqual([{ kind: 'get', userVerification: 'preferred', allowed: 1 }]);
@@ -273,7 +273,7 @@ test('a security key as the second step', async ({ browser }) => {
 	// The link alone signed nobody in.
 	expect((await page.request.get('/api/v1/me')).status()).toBe(401);
 	await page.getByRole('button', { name: 'Use my security key' }).click();
-	await expect(page.getByRole('heading', { name: 'Notebook', exact: true })).toBeVisible();
+	await atHome(page);
 	const asked = (await webauthnCalls(page)).filter((c) => c.kind === 'get');
 	expect(asked).toEqual([
 		{ kind: 'get', hints: ['security-key'], userVerification: 'discouraged', allowed: 1 }

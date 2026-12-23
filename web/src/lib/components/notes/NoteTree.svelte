@@ -249,12 +249,12 @@
 			if (next) void focusItem(next.note.id);
 		};
 		if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-			const note = Math.max(1, view.to - view.from - 2);
+			const screen = Math.max(1, view.to - view.from - 2);
 			switch (e.key) {
 				case 'PageDown':
-					return go(at + note);
+					return go(at + screen);
 				case 'PageUp':
-					return go(at - note);
+					return go(at - screen);
 				case 'Home':
 					return go(0);
 				case 'End':

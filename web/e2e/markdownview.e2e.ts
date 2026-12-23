@@ -1,9 +1,9 @@
-// A note's Markdown view writes the whole page, so it must not write out what
+// A note's Markdown view writes the whole note, so it must not write out what
 // came in while it was open: a picture still uploading, which it waits for, and
 // what someone else, or this person elsewhere, wrote meanwhile.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, make, makeSubnotebook, OWNER, pageAt, pngBuffer } from './helpers';
+import { apiCall, makeNote, OWNER, noteAt, pngBuffer } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -11,27 +11,25 @@ const body = (page: Page) => page.getByLabel('Note', { exact: true });
 const markdown = (page: Page) => page.getByLabel('Note as Markdown');
 const waiting = (page: Page) => page.getByText('Waiting for a picture to finish uploading.');
 
-async function seed(page: Page, kind: 'bible' | 'notes' = 'bible') {
+async function seed(page: Page) {
 	await page.goto('/');
 	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Uploads ${Date.now()}` }))
 		.body.id;
-	const subnotebook = (await makeSubnotebook(page, ws, { name: 'The book' })).id;
-	const space_id = await make(page, ws, 'spaces', { kind, subnotebook_id: subnotebook });
-	const id = await make(page, ws, 'notes', { title: 'The harbor', space_id, sort_key: 'a0' });
-	await page.goto(pageAt(ws, id));
+	const id = await makeNote(page, ws, { title: 'The harbor' });
+	await page.goto(noteAt(ws, id));
 	await expect(body(page)).toBeVisible();
 	const saved = async () =>
-		(await apiCall(page, 'GET', `/notebooks/${ws}/pages/${id}`)).body.body as string;
+		(await apiCall(page, 'GET', `/notebooks/${ws}/notes/${id}`)).body.body as string;
 	return { ws, id, saved };
 }
 
-/** Holds uploads to pages until let go, to end or to fail, and says when one has begun. */
+/** Holds uploads to notes until let go, to end or to fail, and says when one has begun. */
 async function holdUploads(page: Page, fail = false) {
 	let letGo = () => {};
 	const held = new Promise<void>((done) => (letGo = done));
 	let begun = () => {};
 	const started = new Promise<void>((done) => (begun = done));
-	await page.route('**/pages/*/attachments', async (route) => {
+	await page.route('**/notes/*/attachments', async (route) => {
 		begun();
 		await held;
 		await (fail ? route.abort() : route.continue());
@@ -39,7 +37,7 @@ async function holdUploads(page: Page, fail = false) {
 	return { started, letGo };
 }
 
-/** Pastes a picture into the page, as a screenshot pasted is. */
+/** Pastes a picture into the note, as a screenshot pasted is. */
 async function paste(page: Page) {
 	await body(page).evaluate((el, data) => {
 		const dt = new DataTransfer();
@@ -66,7 +64,7 @@ async function add(page: Page, words: string) {
 	await markdown(page).blur();
 }
 
-test('a pasted picture still uploading is kept when the page is edited as Markdown', async ({
+test('a pasted picture still uploading is kept when the note is edited as Markdown', async ({
 	page,
 	isMobile
 }) => {
@@ -93,7 +91,7 @@ test('a pasted picture still uploading is kept when the page is edited as Markdo
 	await expect(body(page).getByRole('img', { name: 'shot' })).toBeVisible();
 });
 
-test("a drawing's picture still uploading is kept when the page is edited as Markdown", async ({
+test("a drawing's picture still uploading is kept when the note is edited as Markdown", async ({
 	page,
 	isMobile
 }) => {
@@ -164,7 +162,7 @@ test('a picture that never arrives holds nothing up', async ({ page, isMobile })
 	await toggle(page, isMobile);
 	await expect(waiting(page)).toBeVisible();
 
-	// Meanwhile the page itself can be gone back to and written in.
+	// Meanwhile the note itself can be gone back to and written in.
 	await toggle(page, isMobile);
 	await expect(markdown(page)).toBeHidden();
 	await body(page).click();
@@ -197,7 +195,7 @@ test('without a connection, a picture does not hold the Markdown view', async ({
 	await toggle(page, isMobile);
 	await expect(waiting(page)).toBeVisible();
 	// The connection goes in the middle of the upload.
-	await page.unroute('**/pages/*/attachments');
+	await page.unroute('**/notes/*/attachments');
 	await context.setOffline(true);
 	await toggle(page, isMobile);
 	await body(page).click();
@@ -211,11 +209,11 @@ test('without a connection, a picture does not hold the Markdown view', async ({
 	await expect.poll(saved).toContain('Offline.');
 });
 
-/** The same page in another window, or on another device, of the same person. */
+/** The same note in another window, or on another device, of the same person. */
 async function elsewhere(browser: Browser, ws: string, id: string) {
 	const context = await browser.newContext({ storageState: OWNER });
 	const page = await context.newPage();
-	await page.goto(pageAt(ws, id));
+	await page.goto(noteAt(ws, id));
 	await expect(body(page)).toBeVisible();
 	return { context, page };
 }
@@ -228,38 +226,37 @@ async function writeAtEnd(page: Page, words: string, delay = 0) {
 	await page.keyboard.type(words, { delay });
 }
 
-for (const kind of ['bible', 'notes'] as const)
-	test(`what is written elsewhere while the Markdown view is open stays, and shows in it: ${kind}`, async ({
-		page,
-		browser,
-		isMobile
-	}) => {
-		const { ws, id, saved } = await seed(page, kind);
-		await body(page).click();
-		await page.keyboard.type('Before.');
-		await expect.poll(saved).toBe('Before.');
-		const other = await elsewhere(browser, ws, id);
-		await expect(body(other.page)).toContainText('Before.');
+test('what is written elsewhere while the Markdown view is open stays, and shows in it', async ({
+	page,
+	browser,
+	isMobile
+}) => {
+	const { ws, id, saved } = await seed(page);
+	await body(page).click();
+	await page.keyboard.type('Before.');
+	await expect.poll(saved).toBe('Before.');
+	const other = await elsewhere(browser, ws, id);
+	await expect(body(other.page)).toContainText('Before.');
 
-		await toggle(page, isMobile);
-		await expect(markdown(page)).toHaveValue('Before.');
-		await markdown(page).focus();
-		await page.keyboard.press('ControlOrMeta+End');
-		await writeAtEnd(other.page, 'From another window.');
-		await expect(markdown(page)).toHaveValue('Before.\n\nFrom another window.');
-		// The cursor is still where it was.
-		await page.keyboard.type(' More.');
-		await expect.poll(saved).toBe('Before. More.\n\nFrom another window.');
-		await expect(body(other.page)).toContainText('Before. More.');
+	await toggle(page, isMobile);
+	await expect(markdown(page)).toHaveValue('Before.');
+	await markdown(page).focus();
+	await page.keyboard.press('ControlOrMeta+End');
+	await writeAtEnd(other.page, 'From another window.');
+	await expect(markdown(page)).toHaveValue('Before.\n\nFrom another window.');
+	// The cursor is still where it was.
+	await page.keyboard.type(' More.');
+	await expect.poll(saved).toBe('Before. More.\n\nFrom another window.');
+	await expect(body(other.page)).toContainText('Before. More.');
 
-		// Back in the page, Undo takes back what was written here, and only that.
-		await toggle(page, isMobile);
-		await expect(body(page)).toContainText('From another window.');
-		await body(page).click();
-		await page.keyboard.press('ControlOrMeta+z');
-		await expect.poll(saved).toBe('Before.\n\nFrom another window.');
-		await other.context.close();
-	});
+	// Back in the note, Undo takes back what was written here, and only that.
+	await toggle(page, isMobile);
+	await expect(body(page)).toContainText('From another window.');
+	await body(page).click();
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect.poll(saved).toBe('Before.\n\nFrom another window.');
+	await other.context.close();
+});
 
 test('two windows written in at once, one as Markdown, lose no word', async ({
 	page,
@@ -351,7 +348,7 @@ test('what was typed as Markdown survives a reload straight after it', async ({
 });
 
 async function savedBy(page: Page, ws: string, id: string) {
-	return (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${id}`)).body.body as string;
+	return (await apiCall(page, 'GET', `/notebooks/${ws}/notes/${id}`)).body.body as string;
 }
 async function attachments(page: Page, ws: string) {
 	return (await apiCall(page, 'GET', `/notebooks/${ws}/note-attachments`)).body.items as unknown[];

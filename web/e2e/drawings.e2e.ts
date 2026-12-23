@@ -1,5 +1,5 @@
-// Drawings in pages: one made from the / menu opens full screen, takes
-// shapes, words and arrows, moves by keyboard, and closes into the page,
+// Drawings in notes: one made from the / menu opens full screen, takes
+// shapes, words and arrows, moves by keyboard, and closes into the note,
 // which keeps a marker and a picture of it in its Markdown.
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
@@ -109,17 +109,17 @@ test.describe('drawings', () => {
 
 		await axe(page);
 
-		// Done closes it into the page, drawn in the theme's colors.
+		// Done closes it into the note, drawn in the theme's colors.
 		await editor.getByRole('button', { name: 'Done' }).click();
 		await expect(editor).toBeHidden();
 		const drawn = body(page).getByRole('img', { name: 'Flowchart' });
 		await expect(drawn).toBeVisible();
 		if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}/drawing-page.png` });
 
-		// The page keeps a marker and a picture of it. The picture is sent after the
+		// The note keeps a marker and a picture of it. The picture is sent after the
 		// editor closes, and the Markdown view shows the text as it was when it opened.
 		await expect
-			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/pages/${about}`)).body.body)
+			.poll(async () => (await apiCall(page, 'GET', `/notebooks/${ws}/notes/${about}`)).body.body)
 			.toContain('![Flowchart]');
 		await page.getByRole('button', { name: 'Markdown' }).click();
 		const md = page.getByLabel('Note as Markdown');
@@ -129,7 +129,7 @@ test.describe('drawings', () => {
 		);
 	});
 
-	test('anyone who can read the page sees it full screen', async ({ page }) => {
+	test('anyone who can read the note sees it full screen', async ({ page }) => {
 		const { ws } = await seed(page);
 		await openNote(page, ws);
 		await body(page).click();

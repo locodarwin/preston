@@ -1,5 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
+	noteTitle,
+	atHome,
 	apiCall,
 	linkFromEmail,
 	make,
@@ -12,12 +14,12 @@ import {
 } from './helpers';
 import { axe } from './axe';
 
-// Comments on pages: who can be named and mentioned, and what a comment can
+// Comments on notes: who can be named and mentioned, and what a comment can
 // link to and hold.
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => isMobile, 'phone.e2e.ts has the comments of a phone');
 
-/** The box a new thread on the whole page is written in. */
+/** The box a new thread on the whole note is written in. */
 const box = (page: Page) => page.getByLabel('Your comment on the note');
 const list = (page: Page, name: string) => page.getByRole('listbox', { name });
 const comments = (page: Page) => page.getByRole('article', { name: 'Comments on the note' });
@@ -27,20 +29,20 @@ const send = (page: Page) =>
 		.getByRole('button', { name: 'Comment', exact: true })
 		.click();
 
-/** Opens a page with its comments beside it. */
+/** Opens a note with its comments beside it. */
 async function open(page: Page, url: string) {
 	await page.goto(url);
 	await show(page);
 }
 
 async function show(page: Page) {
-	const button = page.getByRole('button', { name: /^Comments on this page/ });
+	const button = page.getByRole('button', { name: /^Comments on this note/ });
 	await expect(button).toBeVisible();
 	if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
 	await expect(page.getByRole('button', { name: 'Comment on the note' }).first()).toBeVisible();
 }
 
-/** Begins a thread on the whole page. */
+/** Begins a thread on the whole note. */
 async function begin(page: Page) {
 	await page.getByRole('button', { name: 'Comment on the note' }).first().click();
 	await expect(box(page)).toBeFocused();
@@ -53,7 +55,7 @@ const bodies = async (page: Page, ws: string) =>
 
 /**
  * A shared notebook with a member, a guest given the Garden subnotebook, and a
- * guest given only another subnotebook; and a page of the Garden's.
+ * guest given only another subnotebook; and a note of the Garden's.
  */
 async function team(page: Page, browser: Browser) {
 	const context = () => browser.newContext(SIGNED_OUT);
@@ -67,17 +69,15 @@ async function team(page: Page, browser: Browser) {
 		await own.goto(await linkFromEmail(email));
 		await own.getByLabel('Your name').fill(name);
 		await own.getByRole('button', { name: /^Join/ }).click();
-		await expect(
-			own.getByRole('heading', { level: 1, name: 'Notebook', exact: true })
-		).toBeVisible();
+		await atHome(own);
 		return own;
 	};
 	const mo = await join('Mo', 'member');
 	const lou = await join('Lou', 'guest');
-	const { id: subnotebook, sections } = await makeSubnotebook(page, ws, { name: 'Garden' }, [
+	const { id: subnotebook, notes } = await makeSubnotebook(page, ws, { name: 'Garden' }, [
 		{ title: 'Paint the shed' }
 	]);
-	const { id: other, sections: hidden } = await makeSubnotebook(
+	const { id: other, notes: hidden } = await makeSubnotebook(
 		page,
 		ws,
 		{ name: 'Elsewhere', sort_key: 'a1' },
@@ -95,11 +95,11 @@ async function team(page: Page, browser: Browser) {
 		ws,
 		subnotebook,
 		beds,
-		scene: sections[0]!,
-		hidden: `/subnotebooks/${other}?section=${hidden[0]}`,
+		shed: notes[0]!,
+		hidden: `/notes?note=${hidden[0]}`,
 		gus,
 		mo,
-		url: `/subnotebooks/${subnotebook}?ws=${ws}&tab=bible&note=${beds}`
+		url: `/subnotebooks/${subnotebook}?ws=${ws}&note=${beds}`
 	};
 }
 
@@ -209,41 +209,38 @@ test('a pasted address becomes a link, and punctuation stays out of it', async (
 });
 
 test('an address of this Preston opens in the app, in the same tab', async ({ page, browser }) => {
-	const { ws, subnotebook, url, scene, mo } = await team(page, browser);
+	const { ws, subnotebook, url, shed, mo } = await team(page, browser);
 	const plan = await makeNote(page, ws, { title: 'The plan', subnotebook_id: subnotebook });
 	await open(mo, url);
 	// Pasted as it was copied from the address bar.
 	const origin = new URL(mo.url()).origin;
-	const toPage = `${origin}/subnotebooks/${subnotebook}?tab=bible&note=${plan}`;
-	const toScene = `${origin}/subnotebooks/${subnotebook}?section=${scene}`;
+	const toPlan = `${origin}/subnotebooks/${subnotebook}?note=${plan}`;
+	const toShed = `${origin}/subnotebooks/${subnotebook}?note=${shed}`;
 	await begin(mo);
-	await box(mo).fill(`The plan: ${toPage} then ${toScene}.`);
+	await box(mo).fill(`The plan: ${toPlan} then ${toShed}.`);
 	await send(mo);
 
-	const link = comments(mo).getByRole('link', { name: toPage });
-	await expect(link).toHaveAttribute('href', toPage);
+	const link = comments(mo).getByRole('link', { name: toPlan });
+	await expect(link).toHaveAttribute('href', toPlan);
 	await expect(link).not.toHaveAttribute('target');
 	await link.click();
-	await expect(mo).toHaveURL(toPage);
-	await expect(mo.getByLabel('Note title')).toHaveValue('The plan');
+	await expect(mo).toHaveURL(toPlan);
+	await expect(noteTitle(mo)).toHaveValue('The plan');
 
 	await open(mo, url);
-	await comments(mo).getByRole('link', { name: toScene }).click();
-	await expect(
-		mo.getByRole('treeitem', { name: /^Paint the shed, /, selected: true })
-	).toBeVisible();
+	await comments(mo).getByRole('link', { name: toShed }).click();
+	await expect(noteTitle(mo)).toHaveValue('Paint the shed');
 	expect(mo.context().pages()).toHaveLength(1);
 });
 
-test('/section refers to a section, follows its title, and opens it', async ({ page, browser }) => {
-	const { ws, subnotebook, url, scene, mo } = await team(page, browser);
+test('/note refers to a note, follows its title, and opens it', async ({ page, browser }) => {
+	const { ws, url, shed, mo } = await team(page, browser);
 	await open(mo, url);
 	await begin(mo);
 	await mo.keyboard.type('/');
-	// At the start of a line, the blocks a comment may hold come after the two commands.
+	// At the start of a line, the blocks a comment may hold come after the command.
 	await expect(list(mo, 'Commands').getByRole('option')).toHaveText([
-		'/section: Refer to a section',
-		'/page: Refer to a note',
+		'/note: Refer to a note',
 		'Heading',
 		'Bulleted list',
 		'Numbered list',
@@ -252,9 +249,9 @@ test('/section refers to a section, follows its title, and opens it', async ({ p
 		'Quote'
 	]);
 	await mo.keyboard.press('Enter');
-	await expect(box(mo)).toHaveText(/^\/section\s$/);
+	await expect(box(mo)).toHaveText(/^\/note\s$/);
 	await mo.keyboard.type('Paint');
-	await list(mo, 'Sections')
+	await list(mo, 'Notes')
 		.getByRole('option', { name: /Paint the shed/ })
 		.click();
 	await expect(box(mo).getByRole('link', { name: 'Paint the shed' })).toBeVisible();
@@ -264,21 +261,19 @@ test('/section refers to a section, follows its title, and opens it', async ({ p
 
 	// Stored without the title, which only those who can open it see, and the
 	// box shows it the same way when edited.
-	await expect
-		.poll(() => bodies(mo, ws))
-		.toContain(`[section](/subnotebooks/${subnotebook}?section=${scene}) comes first`);
+	await expect.poll(() => bodies(mo, ws)).toContain(`[note](/notes?note=${shed}) comes first`);
 	await comments(mo).getByRole('button', { name: 'Edit' }).click();
 	const edit = mo.getByLabel('Edit comment');
 	await expect(edit).toHaveText('Paint the shed comes first');
 	await comments(mo).getByRole('button', { name: 'Cancel' }).click();
 
-	// A renamed section shows its new title.
-	const renamed = await apiCall(page, 'PATCH', `/notebooks/${ws}/sections/${scene}`, {
+	// A renamed note shows its new title.
+	const renamed = await apiCall(page, 'PATCH', `/notebooks/${ws}/notes/${shed}`, {
 		title: 'Paint the barn'
 	});
 	expect(renamed.status).toBeLessThan(300);
 	await comments(mo).getByRole('link', { name: 'Paint the barn' }).click();
-	await expect(mo).toHaveURL(new RegExp(`section=${scene}`));
+	await expect(mo).toHaveURL(new RegExp(`note=${shed}`));
 });
 
 test('a reference someone cannot open does not show its name', async ({ page, browser }) => {
@@ -286,11 +281,11 @@ test('a reference someone cannot open does not show its name', async ({ page, br
 	await startThread(mo, ws, beds, `Waiting on [Secret plans](${hidden})`);
 	await open(gus, url);
 	await expect(comments(gus).getByText('Waiting on')).toBeVisible();
-	await expect(comments(gus)).toContainText('a section');
+	await expect(comments(gus)).toContainText('a note');
 	await expect(comments(gus)).not.toContainText('Secret plans');
 });
 
-test('/page refers to a page or a heading of one, and goes there', async ({ page, browser }) => {
+test('/note refers to a note or a heading of one, and goes there', async ({ page, browser }) => {
 	const { ws, subnotebook, url, mo } = await team(page, browser);
 	const filler = Array.from({ length: 60 }, (_, i) => `Line ${i}`).join('\n\n');
 	await makeNote(page, ws, {
@@ -300,7 +295,7 @@ test('/page refers to a page or a heading of one, and goes there', async ({ page
 	});
 	await open(mo, url);
 	await begin(mo);
-	await mo.keyboard.type('/page Plant');
+	await mo.keyboard.type('/note Plant');
 	await list(mo, 'Notes')
 		.getByRole('option', { name: /Planting guide/ })
 		.click();
@@ -340,14 +335,14 @@ test('an admin can delete what someone else wrote, and take that back', async ({
 	await expect(comments(page)).toContainText('Delete me if you must');
 });
 
-/** A page of the owner's own, in a notebook of its own, its comments open. */
-async function ownPage(page: Page) {
+/** A note of the owner's own, in a notebook of its own, its comments open. */
+async function ownNote(page: Page) {
 	await page.goto('/');
 	const ws = (await apiCall(page, 'POST', '/notebooks', { name: `Markdown ${Date.now()}` })).body
 		.id as string;
-	const subnotebook = await make(page, ws, 'subnotebooks', { type: 'novel', name: 'Kitchen' });
+	const subnotebook = await make(page, ws, 'subnotebooks', { name: 'Kitchen' });
 	const id = await makeNote(page, ws, { title: 'Tiles', subnotebook_id: subnotebook });
-	await open(page, `/subnotebooks/${subnotebook}?ws=${ws}&tab=bible&note=${id}`);
+	await open(page, `/subnotebooks/${subnotebook}?ws=${ws}&note=${id}`);
 	await begin(page);
 	return { ws };
 }
@@ -355,7 +350,7 @@ async function ownPage(page: Page) {
 test('a comment takes Markdown, typed or from the formatting bar, and shows it', async ({
 	page
 }) => {
-	const { ws } = await ownPage(page);
+	const { ws } = await ownNote(page);
 	// Typed as Markdown, each turns into what it makes.
 	await page.keyboard.type('## Plan');
 	await page.keyboard.press('Enter');
@@ -450,11 +445,11 @@ test('only who may change a comment ticks its boxes, and old comments show as th
 
 test('the / menu shows every item, in the window', async ({ page }) => {
 	await page.setViewportSize({ width: 1280, height: 600 });
-	await ownPage(page);
+	await ownNote(page);
 	await page.keyboard.type('/');
 	const menu = list(page, 'Commands');
 	const options = menu.getByRole('option');
-	await expect(options).toHaveCount(8);
+	await expect(options).toHaveCount(7);
 	for (const option of await options.all()) await expect(option).toBeInViewport({ ratio: 1 });
 	// Each is reached by the arrows, and shows when it is the one chosen.
 	const names = await options.allTextContents();
@@ -470,7 +465,7 @@ test('the / menu shows every item, in the window', async ({ page }) => {
 });
 
 test("a comment's checklist boxes sit beside their text's first line", async ({ page }) => {
-	await ownPage(page);
+	await ownNote(page);
 	await page.keyboard.type('Before the list');
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('[ ] water the plants');

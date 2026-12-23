@@ -17,26 +17,23 @@ test.describe.configure({ mode: 'default' });
 interface Seed {
 	ws: string;
 	subnotebook: string;
-	series: string;
-	section: string;
 	island: string;
 }
 const seed = () => JSON.parse(readFileSync(SEED, 'utf8')) as Seed;
 
 const SCREENS: Record<string, (s: Seed) => string> = {
 	notebook: () => '/',
-	series: (s) => `/series/${s.series}`,
-	subnotebook: (s) => `/subnotebooks/${s.subnotebook}?section=${s.section}`,
-	bible: (s) => `/subnotebooks/${s.subnotebook}?tab=bible&note=${s.island}`,
+	note: (s) => `/subnotebooks/${s.subnotebook}?note=${s.island}`,
+	unfiled: () => '/unfiled',
 	files: (s) => `/subnotebooks/${s.subnotebook}?tab=files`,
 	appearance: () => '/settings/appearance'
 };
 const PHONE: typeof SCREENS = {
 	notebook: SCREENS.notebook!,
-	// A phone shows the contents until a section is chosen.
-	contents: (s) => `/subnotebooks/${s.subnotebook}`,
-	section: SCREENS.subnotebook!,
-	bible: SCREENS.bible!,
+	// A phone shows the list until a note is chosen.
+	subnotebook: (s) => `/subnotebooks/${s.subnotebook}`,
+	note: SCREENS.note!,
+	unfiled: SCREENS.unfiled!,
 	files: SCREENS.files!
 };
 
@@ -91,13 +88,7 @@ for (const scheme of ['light', 'dark']) {
 		await page.clock.setFixedTime(TODAY);
 		await page.addInitScript(() => localStorage.setItem('preston.sidebar.collapsed', '1'));
 		await wear(page, 'standard', scheme);
-		await shoot(
-			page,
-			SCREENS.subnotebook!(seed()),
-			`screen-collapsed-${scheme}.png`,
-			'standard',
-			scheme
-		);
+		await shoot(page, SCREENS.note!(seed()), `screen-collapsed-${scheme}.png`, 'standard', scheme);
 	});
 
 	test(`main screens on a phone in ${scheme}`, async ({ page }) => {

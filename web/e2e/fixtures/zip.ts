@@ -1,4 +1,4 @@
-// A small zip writer for the tests' made-up files (documents.ts).
+// Makes small zip files for the tests' made-up files (documents.ts).
 import { crc32, deflateRawSync } from 'node:zlib';
 
 /** A zip of the files given, each deflated, as a workbook is, or stored as it is. */

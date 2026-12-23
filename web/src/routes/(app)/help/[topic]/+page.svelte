@@ -125,7 +125,7 @@
 				</header>
 				<details class="toc narrow">
 					<summary>On this page</summary>
-					<nav aria-label="On this note">{@render contents()}</nav>
+					<nav aria-label="On this page">{@render contents()}</nav>
 				</details>
 				<article class="prose" bind:this={article}>
 					<Body />
@@ -174,7 +174,7 @@
 					{/if}
 				</nav>
 			</div>
-			<nav class="toc wide" aria-label="On this note">
+			<nav class="toc wide" aria-label="On this page">
 				<h2 class="toc-title">On this page</h2>
 				{@render contents()}
 			</nav>
