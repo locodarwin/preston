@@ -160,6 +160,8 @@ When the server answers a pull with a fault of its own (5xx) or that it is too b
 
 When the journal has no room either, the edit is in the page and nowhere else. The journal remembers it there (`onPage`), so that signing out counts it, and tries to keep it again with each try to write. The person is told at once (`sync/noRoom.ts`): that their words go straight to the server, or, if that takes more than two seconds or there is no connection, that they are not being saved, and what to do. The sync dot says so as well, and the browser asks before the page closes. A comment being written (`sync/commentDrafts.ts`) and typing on its way into Recovered text (`keepTyping`) are kept in the page and told of in the same way.
 
+`web/e2e/troubleRandom.e2e.ts` has people write without a pause on devices where all of this happens at random, together with wrong clocks, two windows and no connection, and looks for every word at the end. `PRESTON_SEEDS=1-100` runs more of it than the suite does.
+
 ### Two windows on one device
 
 Every window has the notes in memory for itself, as far as it has heard. IndexedDB and the outbox are shared. So an edit writes only the fields it changed into the stored row, and only where they are newer (`#putParts`), and what a window hears from the server goes into the stored rows field by field too (`#store`). If the stored copy goes further than what the window has heard, its change number stays, and a row that is not in it is not put back.
