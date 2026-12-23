@@ -310,7 +310,7 @@ An SVG can carry scripts, and ask for other files. The app only ever shows one a
 
 **When it can't go**, it is not dropped without a word:
 
-- The connection fails: it waits, the sync dot counts it, and it is tried again after half a minute, then less and less often, up to ten minutes. One that fails goes last, so it holds up no other.
+- The connection fails: it waits, the sync dot counts it, and it is tried again after a second, then less and less often, up to ten minutes. A server that answers that it is busy is left alone for half a minute first. How often it failed counts for all that wait together, so many of them don't mean many tries, and it no longer counts once the connection is back or another picture is added. One that fails goes last, so it holds up no other.
 - The notebook is full: it stays on the device, the person is told, and it is tried each hour and at each start.
 - The note is in the trash or locked: it waits for that to end. If another note has the picture in its text by then, it goes there.
 - The note is gone from this device, the notebook was left, or the server refuses it for good: it goes to Recovered text, whole.

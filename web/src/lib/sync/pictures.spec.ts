@@ -122,6 +122,10 @@ async function keep(...names: string[]): Promise<string[]> {
 	online = true;
 	return srcs;
 }
+/** Until nothing is being sent, without asking for anything to be. */
+const sendingNow = async () => {
+	for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done));
+};
 const waiting = async () => (await local.pictures.toArray()).map((p) => p.name).sort();
 /** Whether a picture's file is in the trash; undefined when there is no file. */
 const trashed = (src: string) => {
@@ -131,8 +135,10 @@ const trashed = (src: string) => {
 };
 const said = () => toasts.items.map((t) => t.message);
 
+/** One for all: what sends pictures listens to it once. */
+const page = new EventTarget();
 beforeEach(async () => {
-	vi.stubGlobal('window', new EventTarget());
+	vi.stubGlobal('window', page);
 	vi.stubGlobal('document', { addEventListener: () => {}, removeEventListener: () => {} });
 	vi.stubGlobal('location', { protocol: 'http:', host: 'localhost' });
 	vi.stubGlobal(
@@ -306,6 +312,82 @@ describe('pictures that wait', () => {
 		await engine.mutate(ws, 'subnotebook', subnotebook, { deleted_at: null });
 		await sendPictures();
 		expect(uploads).toEqual(['boat.png']);
+	});
+});
+
+describe('a picture that fails to go', () => {
+	/** How many seconds have gone by, and when each try was. */
+	let now = 0;
+	let tries: number[] = [];
+	/** Fails each try until told otherwise, in the way given. */
+	const failing = (how: () => Response | Promise<Response>) =>
+		(answer = () => {
+			tries.push(now);
+			return how();
+		});
+	const nothing = () => Promise.reject(new TypeError('Failed to fetch'));
+	const pass = async (seconds: number) => {
+		for (const end = now + seconds; now < end;) {
+			now++;
+			vi.advanceTimersByTime(1000);
+			// What was begun goes on in steps of its own.
+			await sendingNow();
+		}
+	};
+	beforeEach(async () => {
+		now = 0;
+		tries = [];
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	});
+	afterEach(() => void vi.useRealTimers());
+
+	it('as the connection comes back is tried again in a moment', async () => {
+		await keep('boat.png');
+		window.dispatchEvent(new Event('online'));
+		failing(nothing);
+		await sendPictures();
+		expect(tries).toEqual([0]);
+		answer = () => null;
+		await pass(2);
+		expect(uploads).toEqual(['boat.png']);
+	});
+
+	it('is tried less and less often while the server is away, however many wait', async () => {
+		await keep('boat.png', 'map.png', 'inn.png', 'sea.png');
+		window.dispatchEvent(new Event('online'));
+		failing(nothing);
+		await sendPictures();
+		await pass(60);
+		const minute = tries.length;
+		await pass(59 * 60);
+		expect(minute).toBeLessThanOrEqual(8);
+		expect(tries.length).toBeLessThanOrEqual(18);
+		// And never more than ten minutes apart.
+		expect(Math.max(...tries.slice(1).map((t, i) => t - tries[i]))).toBeLessThanOrEqual(601);
+	});
+
+	it('is tried soon again once there is a connection, however long there was none', async () => {
+		await keep('boat.png');
+		failing(nothing);
+		await sendPictures();
+		await pass(3600);
+		tries = [];
+		window.dispatchEvent(new Event('online'));
+		await sendingNow();
+		const back = now;
+		await pass(5);
+		expect(tries.map((t) => t - back)).toEqual([0, 1, 3]);
+	});
+
+	it('is not sent again at once to a server that answers that it is busy', async () => {
+		await keep('boat.png');
+		window.dispatchEvent(new Event('online'));
+		failing(() => new Response('', { status: 502 }));
+		await sendPictures();
+		await pass(29);
+		expect(tries).toEqual([0]);
+		await pass(2);
+		expect(tries).toHaveLength(2);
 	});
 });
 

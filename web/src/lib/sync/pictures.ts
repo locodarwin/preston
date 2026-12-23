@@ -15,7 +15,13 @@ import { engine } from './engine.svelte';
 import type { Replica } from './replica.svelte';
 import { waiting } from './waiting.svelte';
 
-/** How long to wait after a failure that may pass, in milliseconds: twice as long after each, up to the second. */
+/**
+ * How long to wait after a failure that may pass, in milliseconds: twice as long after
+ * each, up to the last of these. With no answer at all the first tries come quickly, since
+ * a connection that is just back can fail for a moment. A server that answers that it
+ * can't take it now is left alone for longer: a picture can be 25 MB.
+ */
+const SOON = 1000;
 const AGAIN = 30_000;
 const LONGEST = 10 * 60_000;
 /** How long until one that the server refused, but may take yet, is sent again. */
@@ -232,6 +238,8 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let listening = false;
 /** When the next try may be, at the soonest, if the server said so. */
 let notBefore = 0;
+/** How many times in a row it went on with nothing sent, since there was a connection. */
+let inVain = 0;
 /** How often each has failed to go: those go last, so that one can't hold up the rest. */
 const failed = new Map<string, number>();
 /** Those the server refused, and until when they are not sent again. */
@@ -244,6 +252,7 @@ onSignOut(() => {
 	clearTimeout(timer);
 	for (const known of [failed, refused, told]) known.clear();
 	notBefore = 0;
+	inVain = 0;
 	saidFull = false;
 });
 
@@ -254,12 +263,19 @@ const isMine = (p: Pick<Picture, 'user'>) => !p.user || p.user === engine.user;
 let sending: Promise<void> | null = null;
 let more = false;
 
-/** Sends the pictures that wait, one tab at a time. Says so when one cannot go. */
-export async function sendPictures(): Promise<void> {
+/**
+ * Sends the pictures that wait, one tab at a time. Says so when one cannot go. With a new
+ * reason to think that they will, how often they did not go before no longer counts.
+ */
+export async function sendPictures(because?: 'new reason'): Promise<void> {
+	if (because) inVain = 0;
 	if (!listening && typeof window !== 'undefined') {
 		listening = true;
 		// What was being sent has ended with the connection, or is about to.
-		window.addEventListener('online', () => void Promise.resolve(sending).then(sendPictures));
+		window.addEventListener(
+			'online',
+			() => void Promise.resolve(sending).then(() => sendPictures('new reason'))
+		);
 	}
 	if (sending) more = true;
 	sending ??= (async () => {
@@ -285,6 +301,8 @@ async function sendAll(): Promise<boolean> {
 	let reached = true;
 	/** How long until the next try; none when there is nothing to try. */
 	let again = Infinity;
+	/** How long that is the first time, if one failed that may go yet. */
+	let first = Infinity;
 	const run = async () => {
 		const turnedDown: { name: string; why: string }[] = [];
 		const lost: { p: Picture; why: string }[] = [];
@@ -303,10 +321,10 @@ async function sendAll(): Promise<boolean> {
 				if (answer === 'sent') {
 					for (const known of [failed, refused, told]) known.delete(id);
 					saidFull = false;
-				} else if (answer === 'later' || answer === 'stop') {
-					const times = (failed.get(id) ?? 0) + 1;
-					failed.set(id, times);
-					again = Math.min(again, LONGEST, AGAIN * 2 ** (times - 1));
+					inVain = 0;
+				} else if (answer === 'later' || answer === 'stop' || answer === 'busy') {
+					failed.set(id, (failed.get(id) ?? 0) + 1);
+					first = Math.min(first, answer === 'busy' ? AGAIN : SOON);
 					if (answer === 'later') continue;
 					reached = false;
 					return;
@@ -331,8 +349,9 @@ async function sendAll(): Promise<boolean> {
 		else await run();
 	} catch (err) {
 		console.warn('Preston: pictures could not be sent:', err);
-		again = Math.min(again, AGAIN);
+		first = Math.min(first, AGAIN);
 	}
+	if (first < Infinity) again = Math.min(again, LONGEST, first * 2 ** inVain++);
 	const wait = Math.max(again, notBefore - Date.now());
 	if (wait < Infinity) timer = setTimeout(() => void sendPictures(), wait);
 	return reached;
@@ -482,10 +501,10 @@ interface Answer {
 	version?: { id?: string };
 }
 /**
- * Sent; to be sent later, and the rest with it when the server can't be reached; or not
- * taken, for good or for now.
+ * Sent; to be sent later, and the rest with it when the server can't be reached or is
+ * busy; or not taken, for good or for now.
  */
-type Sent = 'sent' | 'later' | 'stop' | { refused: string; forGood: boolean };
+type Sent = 'sent' | 'later' | 'stop' | 'busy' | { refused: string; forGood: boolean };
 
 async function send(p: Picture): Promise<Sent> {
 	if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'stop';
@@ -569,7 +588,7 @@ async function send(p: Picture): Promise<Sent> {
 	// It may say how long to leave it: an import's pictures can be more than an hour takes.
 	const wait = Number(res.headers.get('Retry-After'));
 	if (wait > 0) notBefore = Date.now() + Math.min(3600, wait) * 1000;
-	if ([401, 408, 429].includes(res.status) || res.status >= 500 || res.ok) return 'stop';
+	if ([401, 408, 429].includes(res.status) || res.status >= 500 || res.ok) return 'busy';
 	// By someone else, a moment ago: a pull says who, and it waits (waits).
 	if (answer.error === 'note_locked') return 'later';
 	return {

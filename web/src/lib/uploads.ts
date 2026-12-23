@@ -102,7 +102,7 @@ export async function keepImage(ws: string, noteId: string, file: File): Promise
 	makeNote(noteId);
 	try {
 		const id = await keepPicture(ws, noteId, file);
-		void sendPictures();
+		void sendPictures('new reason');
 		return id;
 	} catch (err) {
 		if (!(err instanceof NoRoom) || offline()) throw err;

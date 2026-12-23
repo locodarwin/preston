@@ -113,7 +113,8 @@
 	// and once its note can take it.
 	$effect(() => waiting.follow(session.user?.id));
 	$effect(() => {
-		if (waiting.ready) void import('#lib/sync/pictures.js').then((m) => m.sendPictures());
+		if (waiting.ready)
+			void import('#lib/sync/pictures.js').then((m) => m.sendPictures('new reason'));
 	});
 
 	// The connection going and coming back is said once, not shown as a
