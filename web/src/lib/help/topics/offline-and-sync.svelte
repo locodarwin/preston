@@ -70,6 +70,23 @@
 	delete it, and shows only when you are signed in.
 </p>
 
+<h2 id="restored" tabindex="-1">When the server was restored from a backup</h2>
+<p>
+	What was written since the backup was made is then no longer on the server. A message says so.
+	What this device still had of it is kept in Recovered text, and your notes show what the server
+	has. If a note is open, you can go on typing in it. Copy back what you want to keep.
+</p>
+<p>
+	Look at Recovered text on each device you wrote on. If a note is not shared with you any more,
+	only your own words are kept. The order of notes, folders, uploaded files and settings go back to
+	how they were in the backup.
+</p>
+<p>
+	If you were signed out, sign in again within 30 days with the same account. What you wrote waits
+	on the device until then. If the message says there is no room, free some space on the device and
+	leave Preston open.
+</p>
+
 <h2 id="undo" tabindex="-1">Undo</h2>
 <p>
 	<Keys

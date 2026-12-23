@@ -418,6 +418,11 @@ export const HELP: Topic[] = [
 				title: 'Recovered text',
 				keywords: ['refused', 'could not be saved', 'lost', 'copy', 'locked', 'moved away']
 			},
+			{
+				id: 'restored',
+				title: 'When the server was restored from a backup',
+				keywords: ['backup', 'restore', 'older', 'lost', 'signed out', 'no room', '30 days']
+			},
 			{ id: 'undo', title: 'Undo', keywords: ['undo', 'mistake', 'trash', 'restore'] },
 			{ id: 'updates', title: 'New versions', keywords: ['update', 'reload', 'version'] }
 		],

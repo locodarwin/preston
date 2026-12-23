@@ -237,6 +237,41 @@ A session ends when someone signs out here, in another tab or from another devic
 
 **A comment being written** is in no note until it is posted. The device keeps it as it is typed (`preston.drafts`), and the box shows it again after a reload, a closed tab or signing in again. A comment on something that is gone goes to Recovered text.
 
+## After a restore
+
+A server restored from a backup is older than the devices that use it. What was written since the backup is then only on them, and a device that took the server's copy for the newer one would delete it. So a device finds out first, puts what only it has in Recovered text, and takes the server's copy after that.
+
+**How a device finds out.** The server has a sync epoch, a UUID. `preston restore` marks the database it puts in place, and the server gives it a new epoch at the next start (`backup/prepare.go`, `store.NoteRestore`). A device sends the epoch and the change number of its copy with every pull and every push. If the epoch is another one, or the number is higher than the server's, the answer is 410 and nothing of a push is taken. That is so for a device that was open, closed, offline or asleep, and for each of its tabs. A server that only stopped, was updated or can't be reached has the same epoch as before.
+
+**A database file copied back by hand** has the epoch it had. So the server counts its starts, clean stops and backups, in the database and in `database-count.json` beside it (`backup/byhand.go`). A database that is behind the file is an older one, and gets a new epoch. That can't tell when the whole data folder or disk is put back, or when nothing was counted between the copy and a crash. A device then still notices for as long as the server's change number is lower than its own.
+
+**What the device does** (`#bootstrap` in `sync/engine.svelte.ts`, `recovered/restored.ts`):
+
+1. It loads the server's rows, and compares them with its copy, field by field. For a note's text it takes the parts of the live document that the server lacks.
+2. It asks what became of the rows the server did not send (`POST /notebooks/{id}/sync/held`, `syncer/held.go`). Such a row was lost with the restore, or it is there and not this person's to see, or it was deleted before the backup was made. The server only answers about rows whose clocks the device names, which shows that it was sent them once.
+3. It puts what is lost in Recovered text: names, titles, texts, fields, comments, templates, words, and drawings with a picture of how they looked.
+4. It keeps the unsent changes that still have a place, and sends them. Those on something that is gone, and typing that builds on text the server lacks, go to Recovered text with the rest.
+5. In one write, the server's copy takes the place of the device's, and what was recovered leaves the outbox. An open editor shows the server's text, with the cursor where it was, and what is typed meanwhile goes on in it.
+
+Nothing is put back into notes. The device can't know what else was lost, or whether the text was replaced on purpose, and two devices would each put back their own. A person can.
+
+Every step can be done again. What is kept is named by the row and its clock, so another tab, a second try after a closed page, or a restore to the same backup keeps nothing twice. If Recovered text can't be written, for want of room, the copy stays as it is, nothing is sent, and a message says so. It is tried again each minute. A large notebook is worked through in short turns, and the app can be used meanwhile.
+
+**Who may see what** is as the restored server has it.
+
+- Of a note, subnotebook or notebook that is closed to a person now, the device keeps their own words only. The message says that what others wrote was left out. In doubt it counts as closed.
+- What was deleted before the backup was made is not brought back, except for the person's own words.
+- Unsent words are not sent to where more people can read them than when they were typed: a note that is in another subnotebook again, or in a subnotebook that was private and is open again. They go to Recovered text. A note in the person's own Unfiled takes them.
+- Someone taken out of a private subnotebook since the backup is in it again. That is for its owner to look at (docs/hosting.md).
+
+**A notebook the backup does not have** is no longer in the person's list. Its copy goes only once the server has answered, so not while offline, and after what was in it is kept.
+
+**A session the server doesn't know.** Someone who signed in after the backup is signed out. The device can't ask what they may see until they are back, so the copy waits for them, for 30 days (`signout.ts`). If someone else signs in here first, what the first person wrote on this device since the backup goes to their Recovered text, and the copy goes. An account that was made after the backup is gone with it. One made again, with the same address too, is another account and can't open what the first one left.
+
+**What goes back as it was in the backup** without being kept: the order of things, where they are, folders, files that were uploaded, names of notebooks, who is in them, and settings.
+
+**What it can't tell.** Something made after the backup and then taken out of a person's sight, on a device that had not heard of that by the restore, looks like something lost, and is kept there. Something a person wrote and deleted for good shortly before the backup may turn up in their own Recovered text.
+
 ## Live documents
 
 Each note is its own Yjs document. The server merges updates in Go and writes the result as Markdown beside them. A document's rows are read in the order of their IDs or of when they came, which need not be the order they were written in. `shared/row-vectors.json` holds the app and the server to the same text whatever the order. The server merges a document's rows into one only if that one says all that they do.

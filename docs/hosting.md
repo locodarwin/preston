@@ -223,6 +223,14 @@ docker compose start preston
 
 The database as it was is backed up before it is replaced.
 
+What was written since the backup is not in the restored database, but it may still be on the computers and phones people use. Each finds out that the server was restored before it sends anything, puts what the server no longer has in that person's Recovered text, and says so. Nothing goes back into the notes by itself. So after a restore:
+
+- Ask people to open Preston on every device they wrote on, and to look at Recovered text there, in the left pane.
+- Someone who signed in after the backup was made has to sign in again, with the same account. Their writing waits on the device for 30 days.
+- Someone whose account was made after the backup has to be invited again. That is a new account, and it can't open what the old one left on the device.
+
+Use `preston restore` rather than copying a database file into place. If you do copy one, stop Preston first, and delete `preston.db-wal` and `preston.db-shm` along with the old `preston.db`. Leave `database-count.json` where it is: Preston sees by it that the database is an older one. It can't see that if the whole data folder or disk is put back as it was, or if Preston has not been stopped or started, or made a backup, since the copy was made. Devices then notice only while less has been written on the server than they had, and newer writing on them can be lost. To be sure in that case, put back the data folder and then run `preston restore` with the newest file in its `backups`.
+
 A restore brings back who may see what as well. A subnotebook made private since the backup was made is open to its notebook again, someone taken out of a subnotebook since is back in it, and a note is where it was then.
 
 ## Upgrading

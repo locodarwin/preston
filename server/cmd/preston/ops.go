@@ -141,7 +141,7 @@ func restore(args []string) error {
 		fmt.Printf("The database as it was is in %s.\n", filepath.Join(cfg.BackupDir, safety.Name))
 	}
 	fmt.Println("Attachments are not in backups: if files are missing, restore the attachments folder from your own copy of it.")
-	fmt.Println("Start the server again; every device reloads its copy, keeping edits it had not sent.")
+	fmt.Println("Start the server again. Every device loads its notebooks afresh, and puts writing that is newer than the backup in Recovered text there.")
 	return nil
 }
 
