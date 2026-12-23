@@ -5,6 +5,7 @@
 	import { copyText } from '../clipboard';
 	import Button from '../components/Button.svelte';
 	import EmptyState from '../components/EmptyState.svelte';
+	import { letGoOf, pictureAddress, saveBlob } from '../pictureAddress';
 	import { session } from '../session.svelte';
 	import { follow } from '../sync/follow';
 	import { relative } from '../time';
@@ -59,25 +60,28 @@
 				.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
 				.trim()
 				.slice(0, 80) || 'Recovered text';
-		download(new Blob([textOf(r) + '\n'], { type: 'text/plain' }), `${name}.txt`);
-	}
-
-	function download(what: Blob, name: string) {
-		const url = URL.createObjectURL(what);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = name;
-		a.click();
-		setTimeout(() => URL.revokeObjectURL(url), 10_000);
+		saveBlob(new Blob([textOf(r) + '\n']), `${name}.txt`);
 	}
 
 	const blobOf = (f: RecoveredFile) =>
 		f.bytes instanceof Blob ? f.bytes : new Blob([f.bytes], { type: f.mime });
 	/** Shows a picture that is kept here. */
 	function picture(img: HTMLImageElement, f: RecoveredFile) {
-		const url = URL.createObjectURL(blobOf(f));
-		img.src = url;
-		return { destroy: () => URL.revokeObjectURL(url) };
+		let url: string | undefined;
+		let stale = false;
+		pictureAddress(blobOf(f)).then(
+			(made) => {
+				if (stale) return letGoOf(made);
+				img.src = url = made;
+			},
+			(err) => console.warn('Preston: a recovered picture could not be read:', err)
+		);
+		return {
+			destroy: () => {
+				stale = true;
+				letGoOf(url);
+			}
+		};
 	}
 
 	let list = $state<HTMLElement>();
@@ -135,7 +139,7 @@
 								<Button
 									size="sm"
 									aria-label="Save the file {file.name}"
-									onclick={() => download(blobOf(file), file.name)}>Save the file</Button
+									onclick={() => saveBlob(blobOf(file), file.name)}>Save the file</Button
 								>
 							{/if}
 							<Button

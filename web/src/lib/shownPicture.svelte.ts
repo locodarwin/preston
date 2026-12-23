@@ -6,6 +6,7 @@
 import './styles/picturewords.css';
 import { keptAt } from './attachmentUrl';
 import { onSignOut } from './forgetting';
+import { letGoOf, pictureAddress } from './pictureAddress';
 import { blobOf, local } from './sync/db';
 import { engine } from './sync/engine.svelte';
 import { waiting } from './sync/waiting.svelte';
@@ -20,7 +21,7 @@ const AGAIN = [2_000, 10_000, 60_000];
 /** How long an address of a picture here lasts once nothing shows it: a text drawn anew asks again. */
 const LINGER = 5_000;
 
-/** The addresses the browser gave pictures that wait here, and how many show each. */
+/** The addresses made for pictures that wait here, and how many show each. */
 // eslint-disable-next-line svelte/prefer-svelte-reactivity -- plain: nothing is drawn from it
 const lent = new Map<
 	string,
@@ -32,12 +33,13 @@ function letGo(id: string) {
 	const one = lent.get(id);
 	clearTimeout(one?.timer);
 	lent.delete(id);
-	void one?.url.then((url) => url && URL.revokeObjectURL(url));
+	void one?.url.then(letGoOf);
 }
 
 async function read(id: string): Promise<string | null> {
 	const p = await local.pictures.get(id).catch(() => undefined);
-	return p && p.user === (engine.user ?? '') ? URL.createObjectURL(blobOf(p)) : null;
+	if (!p || p.user !== (engine.user ?? '')) return null;
+	return pictureAddress(blobOf(p)).catch(() => null);
 }
 
 /** Borrows the address of a picture that waits here; null when there is none. Give it back. */

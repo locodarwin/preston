@@ -4,7 +4,7 @@
 // file itself waits here to be sent, offline as well. What shows one is
 // shownPicture.svelte.ts.
 import { fileUrl, keptAt } from '../attachmentUrl';
-import { FILES_CACHE } from '../fileCache';
+import { asServed, FILES_CACHE } from '../fileCache';
 import { versionUrl } from '../files';
 import { onSignOut } from '../forgetting';
 import { shownName } from '../noteName';
@@ -582,15 +582,9 @@ async function send(p: Picture): Promise<Sent> {
 /** Leaves a sent picture where the service worker looks for files when there is no network. */
 async function keepInCache(p: Picture) {
 	try {
-		const file = blobOf(p);
 		if (typeof caches === 'undefined') return;
 		const cache = await caches.open(FILES_CACHE);
-		await cache.put(
-			addressOf(p),
-			new Response(file, {
-				headers: { 'Content-Type': p.mime, 'Content-Length': String(file.size) }
-			})
-		);
+		await cache.put(addressOf(p), asServed(blobOf(p), p.mime));
 	} catch {
 		// No room, or storage blocked: it comes from the server.
 	}

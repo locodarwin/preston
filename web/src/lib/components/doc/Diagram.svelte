@@ -16,6 +16,7 @@
 	import { announce } from '../../announce.svelte';
 	import { copyText } from '../../clipboard';
 	import { accessibleText, kindName, mistakeOf, sourceKind } from '../../docs/diagrams';
+	import { pictureAddress, saveBlob } from '../../pictureAddress';
 	import { anchored } from '../../popover';
 	import { toasts } from '../../toasts.svelte';
 	import { uuid } from '../../uuid';
@@ -148,27 +149,17 @@
 		return `${base}.${ext}`;
 	}
 
-	function save(blob: Blob, file: string) {
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = file;
-		a.click();
-		setTimeout(() => URL.revokeObjectURL(url), 1000);
-	}
-
 	const menuId = `diagram-menu-${uuid()}`;
 	const descId = `diagram-desc-${uuid()}`;
 	let menu = $state<HTMLDivElement>();
-	function download(format: 'svg' | 'png') {
+	async function download(format: 'svg' | 'png') {
 		menu?.hidePopover();
 		const s = standalone();
 		if (!s) return;
 		const blob = new Blob([s.markup], { type: 'image/svg+xml' });
-		if (format === 'svg') return save(blob, fileName('svg'));
+		if (format === 'svg') return saveBlob(blob, fileName('svg'));
 		const scale = 2;
 		const img = new Image();
-		const url = URL.createObjectURL(blob);
 		img.onload = () => {
 			const canvas = document.createElement('canvas');
 			canvas.width = s.width * scale;
@@ -176,17 +167,13 @@
 			const ctx = canvas.getContext('2d');
 			ctx?.scale(scale, scale);
 			ctx?.drawImage(img, 0, 0, s.width, s.height);
-			URL.revokeObjectURL(url);
 			canvas.toBlob((png) => {
-				if (png) save(png, fileName('png'));
+				if (png) saveBlob(png, fileName('png'));
 				else toasts.error('The picture could not be made.');
 			}, 'image/png');
 		};
-		img.onerror = () => {
-			URL.revokeObjectURL(url);
-			toasts.error('The picture could not be made.');
-		};
-		img.src = url;
+		img.onerror = () => toasts.error('The picture could not be made.');
+		img.src = await pictureAddress(blob);
 	}
 
 	// Full screen: the drawing as large as the window allows, zoomed and moved

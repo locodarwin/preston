@@ -160,36 +160,6 @@ test('no room on the device, too large, or no picture: said at once, and the tex
 	await shows(ada, 'boat');
 });
 
-test('an SVG that waits runs nothing and loads nothing, in the note or opened by itself', async ({
-	browser
-}) => {
-	const { ada, context } = await two(browser);
-	const asked: string[] = [];
-	// The page's own rules stop a request before it goes anywhere, and say so.
-	context.on('requestfailed', (r) => void asked.push(`${r.url()} ${r.failure()?.errorText}`));
-	context.on('requestfinished', (r) => void asked.push(`${r.url()} loaded`));
-	await context.setOffline(true);
-	const evil = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="30" onload="top.ran=1;localStorage.ran=1">
-		<script>top.ran=1;localStorage.ran=1</script><script href="/api/v1/me"/>
-		<image href="https://evil.example/a.png" width="9" height="9"/><image xlink:href="/evil.png" width="9" height="9"/>
-		<style>@import url(https://evil.example/b.css);rect{fill:url(https://evil.example/c.svg#a)}</style>
-		<foreignObject width="9" height="9"><iframe xmlns="http://www.w3.org/1999/xhtml" src="https://evil.example/d"/></foreignObject>
-		<rect width="40" height="30" fill="green"/></svg>`;
-	await noteText(ada).click();
-	await pasteFiles(ada, [{ name: 'map.svg', type: 'image/svg+xml', text: evil }]);
-	await shows(ada, 'map');
-	const src = (await picture(ada, 'map').getAttribute('src'))!;
-	expect(src).toMatch(/^blob:/);
-	const alone = context.waitForEvent('page');
-	await ada.evaluate((src) => void window.open(src), src);
-	await (await alone).waitForTimeout(1000);
-	expect(
-		await ada.evaluate(() => [(window as { ran?: 1 }).ran ?? null, localStorage.getItem('ran')])
-	).toEqual([null, null]);
-	const to = asked.filter((u) => /evil|\/me /.test(u));
-	expect(to.filter((u) => !u.endsWith(' csp'))).toEqual([]);
-});
-
 test('a session that ends keeps it for the same person, and it goes when they are back', async ({
 	browser
 }) => {

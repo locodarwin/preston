@@ -304,7 +304,7 @@ A picture in a note's text works with no connection. There is one way for it, wi
 
 `shownPicture.svelte.ts` shows a picture wherever it is. For one that waits here it borrows an address from the browser, and gives it back when nothing shows the picture. For one that is not here, others see that it is on its way. The attachment's row tells them it has come, so nobody asks the server for it before that. After an hour, which the ID tells, the words say that it has not come and may still be on the device it was added on.
 
-An SVG that waits is only ever shown as an image, in which nothing runs and nothing is loaded. Opened by itself it is held to the app's own rules (CSP), which let no script of its own run and nothing load from another site.
+An SVG can carry scripts, and ask for other files. The app only ever shows one as an image, in which nothing runs and nothing is loaded. A photo that waits here gets a `blob:` address, which is one of the app's own: what is opened at it is a page of this Preston. So an SVG, and whatever else might be read as a page, gets a `data:` address instead (`pictureAddress.ts`), which has no origin and which a page can't open in a tab. That is so in notes, in Recovered text and in Files. At its own address the server sends an SVG with rules that let nothing in it run or load, and the copy a device keeps of it has the same (`asServed` in `fileCache.ts`).
 
 **When it can't go**, it is not dropped without a word:
 

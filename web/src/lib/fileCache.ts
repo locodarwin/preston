@@ -14,6 +14,27 @@ const FILE_PATH = /^\/api\/v1\/notebooks\/([^/]+)\/(?:attachments|file-versions)
 
 export const isFilePath = (path: string) => FILE_PATH.test(path);
 
+/** What the server shows in a tab of its own. Everything else is only ever a download. */
+const SHOWN =
+	/^(?:image\/(?:png|jpeg|gif|webp|svg\+xml)|application\/pdf|(?:audio|video)\/[\w.+-]+)$/;
+
+/**
+ * A file put in the cache by the app, as the server would send it (its sync.go): never
+ * a page of this Preston, whatever it says it is, and nothing in it runs or loads anything.
+ */
+export function asServed(file: Blob, mime: string): Response {
+	const isShown = SHOWN.test(mime);
+	return new Response(file, {
+		headers: {
+			'Content-Type': isShown ? mime : 'application/octet-stream',
+			'Content-Length': String(file.size),
+			'Content-Disposition': isShown ? 'inline' : 'attachment',
+			'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+			'X-Content-Type-Options': 'nosniff'
+		}
+	});
+}
+
 /** What to let go of, given what is held, oldest first, to come within the limit. */
 export function overLimit<T extends { size: number }>(held: T[], limit = FILES_LIMIT): T[] {
 	let total = held.reduce((sum, f) => sum + f.size, 0);

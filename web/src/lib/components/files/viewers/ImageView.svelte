@@ -7,6 +7,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { kindOf } from '../../../files';
+	import { letGoOf, pictureAddress } from '../../../pictureAddress';
 	import { engine } from '../../../sync/engine.svelte';
 	import type { StoredFile } from '../../../sync/entities';
 	import Button from '../../Button.svelte';
@@ -39,7 +40,8 @@
 				const blob = await res.blob();
 				if (stale) return;
 				// The type the server keeps, so an SVG shows even when it was sent as bytes.
-				made = URL.createObjectURL(new Blob([blob], { type: mime || blob.type }));
+				made = await pictureAddress(new Blob([blob], { type: mime || blob.type }));
+				if (stale) return letGoOf(made);
 				url = made;
 			} catch {
 				if (!stale) onfail?.();
@@ -47,7 +49,7 @@
 		})();
 		return () => {
 			stale = true;
-			if (made) URL.revokeObjectURL(made);
+			letGoOf(made);
 		};
 	});
 

@@ -192,6 +192,36 @@ describe('pictures that wait', () => {
 		expect(said()).toEqual([]);
 	});
 
+	it('are held to the server’s own rules where this device keeps them once they are sent', async () => {
+		const held = new Map<string, Response>();
+		vi.stubGlobal('caches', {
+			open: async () => ({ put: async (at: string, r: Response) => void held.set(at, r) })
+		});
+		online = false;
+		const kinds = {
+			'map.svg': 'image/svg+xml',
+			'page.html': 'text/html',
+			'tide.mp3': 'audio/mpeg'
+		};
+		for (const [name, mime] of Object.entries(kinds))
+			await keepFile(ws, { name, mime, bytes: new Blob(['x']), subnotebook, folder: null });
+		online = true;
+		await sendPictures();
+		const headers = [...held.values()].map((r) => r.headers);
+		expect(headers.map((h) => h.get('Content-Type')).sort()).toEqual([
+			'application/octet-stream',
+			'audio/mpeg',
+			'image/svg+xml'
+		]);
+		for (const h of headers) {
+			expect(h.get('Content-Security-Policy')).toMatch(/default-src 'none'.*sandbox/);
+			expect(h.get('Content-Security-Policy')).not.toMatch(/img-src|script/);
+			expect(h.get('X-Content-Type-Options')).toBe('nosniff');
+			const isPage = h.get('Content-Type') === 'application/octet-stream';
+			expect(h.get('Content-Disposition')).toBe(isPage ? 'attachment' : 'inline');
+		}
+	});
+
 	it('go after a subnotebook the server does not have yet', async () => {
 		online = false;
 		subnotebook = await createSubnotebook(ws, { name: 'New' });
