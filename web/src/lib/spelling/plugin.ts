@@ -572,11 +572,14 @@ export async function goToMisspelling(
 		);
 		return null;
 	}
+	const wasIn = view.hasFocus();
 	// Someone may type, or an edit arrive, while paragraphs are looked at.
 	for (let tries = 0; tries < 5; tries++) {
 		const { doc } = view.state;
 		const found = await search(view, direction);
 		if (view.isDestroyed) return null;
+		// They have gone on to something else, and are not to be fetched back.
+		if (wasIn && !view.hasFocus()) return null;
 		if (view.state.doc !== doc) continue;
 		if (!found) {
 			announce?.('No misspellings');

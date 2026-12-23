@@ -4,7 +4,7 @@
 	// what had it before. On a phone it is a sheet from the bottom, or, when
 	// it starts in a text field (top), a card at the top, where the keyboard
 	// coming up leaves it in view.
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import Announcer from '../Announcer.svelte';
 
 	interface Props {
@@ -28,7 +28,10 @@
 		// What had focus before: a dialog taken away while open (Cancel, Save)
 		// drops focus to the page, where the browser's Escape would have put it back.
 		const opener = document.activeElement;
-		dialog.showModal();
+		// What had focus hears of losing it in here, and may read state of its own: were
+		// that watched, a change to it would end this while the dialog is still open.
+		const shown = dialog;
+		untrack(() => shown.showModal());
 		// The browser starts on the first control, which in a set of choices
 		// may be one not chosen: start on the one that is, as Tab would.
 		const first = document.activeElement;
@@ -42,7 +45,9 @@
 			queueMicrotask(() => {
 				const now = document.activeElement;
 				if ((!now || now === document.body) && opener instanceof HTMLElement && opener.isConnected)
-					opener.focus();
+					// A field in here took the browser's selection with it: a long text would
+					// scroll to its start before the editor puts the cursor back.
+					opener.focus({ preventScroll: opener.isContentEditable });
 			});
 		};
 	});

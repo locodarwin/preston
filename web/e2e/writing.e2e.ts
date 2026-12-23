@@ -389,6 +389,43 @@ test("a misspelling's menu opens for the key pressed right after F7", async ({ b
 	await expect(page.getByRole('menuitem', { name: 'Add to my words' })).toBeVisible();
 });
 
+test('and stays shut for someone who has left the text by then', async ({ browser }) => {
+	const { page, at } = await aNote(() => browser.newContext(SIGNED_OUT));
+	await write(page, at());
+	await page.keyboard.type('A Wendelbo came. ');
+	await expect(noteText(page).locator('.misspelled')).toHaveCount(1, { timeout: 15_000 });
+	await noteTitle(page).evaluate((title) => {
+		for (const key of [{ key: 'F7' }, { key: 'F10', shiftKey: true }])
+			document.activeElement!.dispatchEvent(
+				new KeyboardEvent('keydown', { ...key, bubbles: true, cancelable: true })
+			);
+		title.focus();
+	});
+	await page.waitForTimeout(1000);
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	await expect(noteTitle(page)).toBeFocused();
+});
+
+test('a dialog gives back the words that were selected, and the keys', async ({ browser }) => {
+	const { page, at } = await aNote(() => browser.newContext(SIGNED_OUT));
+	await write(page, at());
+	await page.keyboard.type('Boats at low water');
+	await page.keyboard.press('Control+Shift+ArrowLeft');
+	await page.keyboard.press('Control+k');
+	await page.keyboard.type('new subnotebook');
+	await page
+		.getByRole('option', { name: /^New subnotebook/ })
+		.first()
+		.click();
+	const dialog = page.getByRole('dialog', { name: 'New subnotebook' });
+	await expect(dialog).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await expect(noteText(page)).toBeFocused();
+	await page.keyboard.type('tide');
+	await reads(page, ['Boats at low tide']);
+});
+
 test('a misspelled word has its menu, by mouse and by F7', async ({ browser }) => {
 	const { page, at } = await aNote(() => browser.newContext(SIGNED_OUT));
 	await write(page, at());
