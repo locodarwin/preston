@@ -378,7 +378,7 @@ test('a sign-in link for another account asks before switching', async ({ browse
 	await context.close();
 });
 
-test('switching accounts by link leaves nothing of the first on the device', async ({
+test("switching accounts by link leaves none of the first one's notebooks on the device", async ({
 	browser
 }) => {
 	const {
@@ -408,7 +408,7 @@ test('switching accounts by link leaves nothing of the first on the device', asy
 	expect(res.status).toBe(204);
 	await dana.goto(await linkFromEmail(eli.email));
 	await expect(dana.getByRole('heading', { name: 'Switch accounts?' })).toBeVisible();
-	await expect(dana.getByText(/1 change not sent yet included/)).toBeVisible();
+	await expect(dana.getByText(/1 change not sent yet goes to their Recovered text/)).toBeVisible();
 	await context.unroute('**/api/v1/notebooks/*/sync/push');
 	await dana.getByRole('button', { name: `Sign in to ${eli.email}` }).click();
 	await atHome(dana);

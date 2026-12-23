@@ -68,6 +68,9 @@
 		await goto(takeNext(), { replaceState: true });
 	}
 
+	const waits = (n: number) =>
+		`${n === 1 ? '1 change not sent yet goes' : `${n} changes not sent yet go`} to their Recovered text here, which only they see when they sign in.`;
+
 	const daysLeft = (at: string) =>
 		Math.max(1, Math.ceil((Date.parse(at) - Date.now()) / 86_400_000));
 
@@ -114,9 +117,8 @@
 			<strong>{switching.from}</strong>.
 		</p>
 		<p>
-			Switching deletes what this device holds for {switching.from}{switching.unsent
-				? `, ${switching.unsent === 1 ? '1 change' : `${switching.unsent} changes`} not sent yet included`
-				: ''}, as signing out does.
+			Switching removes the notebooks of {switching.from} from this device, as signing out does.
+			{#if switching.unsent}{waits(switching.unsent)}{/if}
 		</p>
 		<Button variant="primary" onclick={signIn}>Sign in to {switching.to}</Button>
 		<a class="link" href={resolve('/(app)')}>Stay signed in to {switching.from}</a>
