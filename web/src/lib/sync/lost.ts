@@ -59,7 +59,7 @@ function textsIn(type: Y.AbstractType<unknown>, out: Letter[][] = []): Letter[][
  * Who first typed a letter. Undo brings words back as copies, under the name of
  * whoever undid, and only while this document is open is it known of what.
  */
-function writers(doc: Y.Doc): (l: Letter) => number {
+function typists(doc: Y.Doc): (l: Letter) => number {
 	const copies = new Map<number, (Range & { of: Y.ID })[]>();
 	for (const list of doc.store.clients.values())
 		for (const s of list) {
@@ -85,7 +85,7 @@ function passages(
 	text: Letter[],
 	isNew: (l: Letter) => boolean,
 	arrived: boolean,
-	writer: (l: Letter) => number = (l) => l.client
+	typist: (l: Letter) => number = (l) => l.client
 ): Dropped[] {
 	const inWord = (i: number) =>
 		i > 0 && i < text.length && LETTER.test(text[i - 1].char) && LETTER.test(text[i].char);
@@ -96,10 +96,10 @@ function passages(
 			continue;
 		}
 		const { client } = text[i];
-		const by = writer(text[i]);
+		const by = typist(text[i]);
 		let first = text[i].clock;
 		let to = i;
-		const same = (l: Letter) => l.client === client && isNew(l) && writer(l) === by;
+		const same = (l: Letter) => l.client === client && isNew(l) && typist(l) === by;
 		for (; to < text.length && same(text[to]); to++) first = Math.min(first, text[to].clock);
 		let from = i;
 		i = to;
@@ -151,7 +151,7 @@ export function receive(doc: Y.Doc, update: Uint8Array, origin: unknown): Droppe
 
 	// Already here, inside something the update deletes, and not named by it.
 	const here: Dropped[] = [];
-	let writer: ReturnType<typeof writers> | undefined;
+	let typist: ReturnType<typeof typists> | undefined;
 	const seen = new Set<string>();
 	for (const [client, ranges] of says) {
 		const list = doc.store.clients.get(client);
@@ -168,8 +168,8 @@ export function receive(doc: Y.Doc, update: Uint8Array, origin: unknown): Droppe
 					const name = keyOf(text[0].client, text[0].clock);
 					if (seen.has(name)) continue;
 					seen.add(name);
-					writer ??= writers(doc);
-					here.push(...passages(text, (l) => !isNamed(says, l.client, l.clock), false, writer));
+					typist ??= typists(doc);
+					here.push(...passages(text, (l) => !isNamed(says, l.client, l.clock), false, typist));
 				}
 			}
 		}

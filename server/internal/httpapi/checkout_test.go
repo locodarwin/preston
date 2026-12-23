@@ -50,17 +50,17 @@ func TestCheckingAFileOutAndIn(t *testing.T) {
 		}
 		code, out = w.s.uploadFile(t, w.owner, base+"files/"+file+"/versions", nil, "Plan.docx", "PK2")
 		refused("the owner's new version", code, out)
-		code, out = tokenCall(t, w.s, w.writer, "DELETE", base+"files/"+file, "", nil)
+		code, out = tokenCall(t, w.s, w.changer, "DELETE", base+"files/"+file, "", nil)
 		refused("a REST delete", code, out)
-		code, out = tokenCall(t, w.s, w.writer, "POST", out1, "", nil)
+		code, out = tokenCall(t, w.s, w.changer, "POST", out1, "", nil)
 		refused("taking the check-out", code, out)
-		code, out = tokenCall(t, w.s, w.writer, "POST", in1, "", nil)
+		code, out = tokenCall(t, w.s, w.changer, "POST", in1, "", nil)
 		refused("checking in Dana's check-out", code, out)
 		if out["field"] != "release" {
 			t.Errorf("checking in Dana's names no way on: %v", out)
 		}
 		// Renaming is anyone's.
-		if code, out := tokenCall(t, w.s, w.writer, "PATCH", base+"files/"+file, `{"name":"Plan v2.docx"}`, nil); code != 200 {
+		if code, out := tokenCall(t, w.s, w.changer, "PATCH", base+"files/"+file, `{"name":"Plan v2.docx"}`, nil); code != 200 {
 			t.Errorf("rename = %d %v", code, out)
 		}
 
@@ -75,14 +75,14 @@ func TestCheckingAFileOutAndIn(t *testing.T) {
 
 		// An owner releases someone else's, when they say so.
 		dana.do("POST", out1, nil)
-		if code, out := tokenCall(t, w.s, w.writer, "POST", in1, `{"release":true}`, nil); code != 200 || named(out["file"], "checked_out_by") != "" {
+		if code, out := tokenCall(t, w.s, w.changer, "POST", in1, `{"release":true}`, nil); code != 200 || named(out["file"], "checked_out_by") != "" {
 			t.Errorf("release = %d %v", code, out)
 		}
 		// A read-only token takes nothing; one that writes gets the newest version.
 		if code, out := tokenCall(t, w.s, w.reader, "POST", out1, "", nil); code != 403 {
 			t.Errorf("check out with read only = %d %v", code, out)
 		}
-		code, out = tokenCall(t, w.s, w.writer, "POST", out1, "", nil)
+		code, out = tokenCall(t, w.s, w.changer, "POST", out1, "", nil)
 		if code != 200 || named(out["file"], "checked_out_by") != w.owner.userID() || out["version"].(map[string]any)["number"] != float64(2) {
 			t.Fatalf("check out by token = %d %v", code, out)
 		}
@@ -90,17 +90,17 @@ func TestCheckingAFileOutAndIn(t *testing.T) {
 		if resp, out := dana.do("POST", in1, map[string]any{"release": true}); resp.StatusCode != 409 {
 			t.Errorf("a member releasing = %d %v", resp.StatusCode, out)
 		}
-		if code, out := tokenCall(t, w.s, w.writer, "POST", in1, "", nil); code != 200 || named(out["file"], "checked_out_by") != "" {
+		if code, out := tokenCall(t, w.s, w.changer, "POST", in1, "", nil); code != 200 || named(out["file"], "checked_out_by") != "" {
 			t.Errorf("check in = %d %v", code, out)
 		}
 		// Nor does a file in the trash, or one that never was, go out.
-		if code, _ := tokenCall(t, w.s, w.writer, "DELETE", base+"files/"+file, "", nil); code != 204 {
+		if code, _ := tokenCall(t, w.s, w.changer, "DELETE", base+"files/"+file, "", nil); code != 204 {
 			t.Fatalf("delete = %d", code)
 		}
-		if code, out := tokenCall(t, w.s, w.writer, "POST", out1, "", nil); code != 400 {
+		if code, out := tokenCall(t, w.s, w.changer, "POST", out1, "", nil); code != 400 {
 			t.Errorf("one in the trash = %d %v", code, out)
 		}
-		if code, _ := tokenCall(t, w.s, w.writer, "POST", base+"files/none/check-out", "", nil); code != 404 {
+		if code, _ := tokenCall(t, w.s, w.changer, "POST", base+"files/none/check-out", "", nil); code != 404 {
 			t.Errorf("no such file = %d", code)
 		}
 	})

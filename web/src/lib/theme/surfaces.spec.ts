@@ -115,11 +115,11 @@ describe('control contrast', () => {
 						.match(/oklch\(([^)]+)\)/)![1]
 						.split(/\s+/)
 						.map(Number);
-					const series = oklchToLinearSrgb(l, c, h);
+					const color = oklchToLinearSrgb(l, c, h);
 					for (const [i, surface] of surfaces(character, scheme).entries())
 						expect(
-							contrastRatio(series, surface),
-							`series ${n} on surface-${i}`
+							contrastRatio(color, surface),
+							`chart color ${n} on surface-${i}`
 						).toBeGreaterThanOrEqual(3);
 				}
 			});

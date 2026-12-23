@@ -53,7 +53,7 @@ export interface Recorded {
 }
 
 /** Whether a record would not say of everything typed here that it was: the app may close at any moment. */
-export const lacksWriter = (record: Written | undefined, clients: ReadonlySet<number>) =>
+export const lacksClient = (record: Written | undefined, clients: ReadonlySet<number>) =>
 	!record || [...clients].some((c) => !record.clients.includes(c));
 
 /** Records a document as it is now. */

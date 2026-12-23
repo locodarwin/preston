@@ -17,7 +17,7 @@ func TestALockedNoteRefusesTheAPI(t *testing.T) {
 		owner := w.owner.userID()
 		patch := func(body string) (int, map[string]any) {
 			t.Helper()
-			return tokenCall(t, w.s, w.writer, "PATCH", note, body, nil)
+			return tokenCall(t, w.s, w.changer, "PATCH", note, body, nil)
 		}
 
 		// Locking through REST names oneself; when is filled in.
@@ -39,7 +39,7 @@ func TestALockedNoteRefusesTheAPI(t *testing.T) {
 		refused("a rename", code, out)
 		code, out = patch(`{"body":"More."}`)
 		refused("new text", code, out)
-		code, out = tokenCall(t, w.s, w.writer, "DELETE", note, "", nil)
+		code, out = tokenCall(t, w.s, w.changer, "DELETE", note, "", nil)
 		refused("a delete", code, out)
 
 		// Unlocked, it takes the change.

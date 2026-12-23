@@ -14,7 +14,7 @@ import { noteUndo, undoOf } from './undo';
 //   5. "g" typed after the first d        adgdb
 //   6. the paragraph deleted
 //   7. undo
-// By Yjs alone the writer now has "adgdb" and the other device "addgb", for
+// By Yjs alone the device that typed now has "adgdb" and the other device "addgb", for
 // good. Mended, both have "adgdb".
 //
 // Two people, clients 1 and 2, from "ab": the second types "e" between them;

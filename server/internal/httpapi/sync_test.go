@@ -238,7 +238,7 @@ func TestNoteVersionsOverHTTP(t *testing.T) {
 		subnotebook := w.owner.subnotebook(w.ws, "Garden")
 		note := w.owner.note(w.ws, subnotebook, "The storm")
 		at := "/notebooks/" + w.ws + "/notes/" + note
-		if code, out := tokenCall(t, w.s, w.writer, "PATCH", at, `{"title":"The flood","body":"It rained."}`, nil); code != 200 || out["body"] != "It rained." {
+		if code, out := tokenCall(t, w.s, w.changer, "PATCH", at, `{"title":"The flood","body":"It rained."}`, nil); code != 200 || out["body"] != "It rained." {
 			t.Fatalf("patch = %d %v", code, out)
 		}
 		if resp, versions := w.owner.doList("GET", at+"/versions"); resp.StatusCode != 200 || len(versions) == 0 || versions[0]["actorName"] != "Shawn" {

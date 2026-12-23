@@ -147,7 +147,7 @@ func TestRESTIfMatch(t *testing.T) {
 			t.Fatalf("a refused write logged %d changes", n-logged)
 		}
 
-		// Writers with the same version at once: exactly one wins. On
+		// Writes with the same version at once: exactly one wins. On
 		// Postgres this needs the row lock; SQLite's writes take turns.
 		for round := range 5 {
 			current, err := w.svc.Get(context.Background(), w.users["owner"], w.ws, "note", note.ID)

@@ -918,7 +918,7 @@ func (f *fuzz) checkWords() {
 
 // movedByServer are the fields the server may set after the newest write a
 // device made: where a note is, what a new one could not be given, what follows
-// from a lock, and a word that was for a list its writer no longer has.
+// from a lock, and a word that was for a list its maker no longer has.
 func movedByServer(entity, name string) bool {
 	return entity == "dictionary_word" || slices.Contains([]string{"parent_id", "subnotebook_id", "unfiled_by", "sort_key", "template_id", "locked_at"}, name)
 }

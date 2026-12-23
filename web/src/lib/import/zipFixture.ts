@@ -1,4 +1,4 @@
-// A small zip writer for the specs, which make their files up.
+// Makes a small zip for the specs, whose files are made up.
 import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
 
 /** A zip of the files given, each deflated, or stored as it is. */

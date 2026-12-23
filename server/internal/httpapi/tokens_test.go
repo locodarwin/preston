@@ -67,7 +67,7 @@ func TestAPITokens(t *testing.T) {
 			return secret
 		}
 		reader := make(map[string]any{"name": "Reader", "canWrite": false})
-		writer := make(map[string]any{"name": "Zapier", "canWrite": true, "notebookId": wsID, "expiresInDays": 90})
+		changer := make(map[string]any{"name": "Zapier", "canWrite": true, "notebookId": wsID, "expiresInDays": 90})
 
 		// The list never holds the secret.
 		resp, list := owner.doList("GET", "/me/tokens")
@@ -97,16 +97,16 @@ func TestAPITokens(t *testing.T) {
 		if code, body := asToken(t, s, reader, "POST", subnotebooks, `{"name":"No"}`); code != 403 || !strings.Contains(body, "read only") {
 			t.Fatalf("write with read only = %d %s", code, body)
 		}
-		code, body := asToken(t, s, writer, "POST", subnotebooks, `{"name":"From a script"}`)
+		code, body := asToken(t, s, changer, "POST", subnotebooks, `{"name":"From a script"}`)
 		if code != 201 {
 			t.Fatalf("write = %d %s", code, body)
 		}
 
 		// One notebook means that one.
-		if code, _ := asToken(t, s, writer, "GET", "/notebooks/"+otherID+"/subnotebooks", ""); code != 403 {
+		if code, _ := asToken(t, s, changer, "GET", "/notebooks/"+otherID+"/subnotebooks", ""); code != 403 {
 			t.Fatalf("other notebook = %d", code)
 		}
-		if code, body := asToken(t, s, writer, "GET", "/notebooks", ""); code != 200 || strings.Contains(body, otherID) || !strings.Contains(body, wsID) {
+		if code, body := asToken(t, s, changer, "GET", "/notebooks", ""); code != 200 || strings.Contains(body, otherID) || !strings.Contains(body, wsID) {
 			t.Fatalf("notebooks = %d %s", code, body)
 		}
 		if code, body := asToken(t, s, reader, "GET", "/notebooks", ""); code != 200 || !strings.Contains(body, otherID) {

@@ -18,7 +18,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
-// What is in Unfiled is its writer's alone: nothing tells anyone else, an owner
+// What is in Unfiled is its maker's alone: nothing tells anyone else, an owner
 // included, what it says or that it is there.
 func TestUnfiledIsPrivate(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
@@ -33,10 +33,10 @@ func TestUnfiledIsPrivate(t *testing.T) {
 		s.all("guest", op("note", guests, s.at(1, "g"), newNote(nil, nil, "Too slow here")))
 		s.all("member", op("note", note, s.at(2, "b"), map[string]any{"title": "Ansel in part two"}))
 		if got := s.sees("member")[note]; got["title"] != "Ansel in part two" || got["unfiled_by"] != s.users["member"] {
-			t.Fatalf("its writer reads %v", got)
+			t.Fatalf("its maker reads %v", got)
 		}
 		if told := s.pulled("member", after); !strings.Contains(told, "Ansel") || strings.Contains(told, "Too slow") {
-			t.Error("the writer's other device is told wrong")
+			t.Error("the maker's other device is told wrong")
 		}
 		for round, deleted := range []any{nil, s.now} {
 			s.all("member", op("note", note, s.at(3+round, "b"), map[string]any{"deleted_at": deleted}))
@@ -71,7 +71,7 @@ func TestUnfiledIsPrivate(t *testing.T) {
 		trash, err := s.svc.Trash(ctx, s.users["member"], s.ws)
 		must(t, err)
 		if !strings.Contains(string(mustJSON(t, trash)), "Ansel") {
-			t.Error("its writer cannot bring it back")
+			t.Error("its maker cannot bring it back")
 		}
 		// Where their own go is worked out from their own alone.
 		for _, role := range []string{"owner", "guest"} {
@@ -498,7 +498,7 @@ func TestAFieldWrittenKeepsItsNote(t *testing.T) {
 
 // Someone who leaves a notebook takes what is in their Unfiled there to their
 // own, with everything on it and its history.
-func TestUnfiledGoesHomeWithItsWriter(t *testing.T) {
+func TestUnfiledGoesHomeWithItsMaker(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)

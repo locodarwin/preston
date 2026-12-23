@@ -46,7 +46,7 @@ type tokenWorld struct {
 	s              *testServer
 	owner          *client
 	ws             string
-	writer, reader string
+	changer, reader string
 }
 
 func newTokenWorld(t *testing.T, d *db.DB) tokenWorld {
@@ -59,7 +59,7 @@ func newTokenWorld(t *testing.T, d *db.DB) tokenWorld {
 	for _, tok := range []struct {
 		into  *string
 		write bool
-	}{{&w.writer, true}, {&w.reader, false}} {
+	}{{&w.changer, true}, {&w.reader, false}} {
 		resp, made := owner.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": tok.write, "notebookId": w.ws})
 		if resp.StatusCode != 201 {
 			t.Fatalf("token = %d %v", resp.StatusCode, made)

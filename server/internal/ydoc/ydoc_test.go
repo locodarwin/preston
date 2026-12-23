@@ -609,7 +609,7 @@ func TestImagesKeepTheirSizeSideAndCaption(t *testing.T) {
 	}
 }
 
-// A line that starts with white space, as writers indent a paragraph with
+// A line that starts with white space, as people indent a paragraph with
 // Tab, keeps it and is never code: at the start of a paragraph, after a hard
 // break, and in whatever holds the paragraph.
 func TestIndentedTextIsNoCode(t *testing.T) {

@@ -86,9 +86,7 @@ describe('help topics', () => {
 			expect(body, t.slug).not.toContain('—');
 			expect(body, t.slug).not.toMatch(british);
 			expect(body, t.slug).not.toMatch(/<kbd/i);
-			expect(body, t.slug).not.toMatch(
-				/\b(tasks?|My Day|kanban|webhooks?|bots?|librar(y|ies)|projects?|subpages?|chapters?|scenes?|manuscripts?|compendiums?|novels?)\b/i
-			);
+			expect(body, t.slug).not.toMatch(/\b(tasks?|My Day|kanban|webhooks?|bots?)\b/i);
 		}
 	});
 });

@@ -11,7 +11,7 @@ import {
 	forgetWritten,
 	isOld,
 	keepWritten,
-	lacksWriter,
+	lacksClient,
 	lostSince,
 	recordOf,
 	wordsUnheard
@@ -213,7 +213,7 @@ export function watchNote(ws: string, doc: LiveDoc): (refused?: boolean) => void
 		const had = notes.records.get(id);
 		// The first time at once, on each visit: were the app closed before the rest,
 		// whose words these are is known.
-		if (here && lacksWriter(had, clients)) return record();
+		if (here && lacksClient(had, clients)) return record();
 		if (!had) return;
 		clearTimeout(timer);
 		timer = setTimeout(record, RECORD_AFTER);

@@ -180,14 +180,14 @@ func TestCommentsInUnfiledTellNobody(t *testing.T) {
 		filed(w.subnotebook)
 		want(t, w.inbox("owner"), "mention: Dana mentioned you in Roasting schedule")
 
-		// Its writer's own list leads to it in Unfiled.
+		// Its maker's own list leads to it in Unfiled.
 		w.threadComment("owner", note, thread, "Tuesday")
 		w.run()
 		filed(nil)
 		list, err := w.svc.List(w.ctx, w.users["member"], "", 10)
 		must(t, err)
 		if len(list.Items) != 1 || !strings.HasPrefix(list.Items[0].URL, "/unfiled?") && !strings.Contains(list.Items[0].URL, "/unfiled?") {
-			t.Errorf("the writer is told %+v", list.Items)
+			t.Errorf("its maker is told %+v", list.Items)
 		}
 	})
 }

@@ -43,7 +43,7 @@ export interface Box {
 	h: number;
 }
 
-/** Fills are the theme's soft colors; lines the charts' series. */
+/** Fills are the theme's soft colors; lines the charts' colors. */
 export const FILLS = ['yellow', 'green', 'blue', 'pink', 'gray'] as const;
 /** The token each fill is drawn in: the colors highlights had while themes set them. */
 export const FILL_TOKENS: Record<(typeof FILLS)[number], string> = {

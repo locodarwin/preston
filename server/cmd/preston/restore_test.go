@@ -38,10 +38,10 @@ func TestBackupAndRestoreOfNotes(t *testing.T) {
 			t.Fatalf("Ben has %s", ben)
 		}
 		for who := range h.people {
-			for _, writer := range []string{"Ana", "Ben"} {
+			for _, person := range []string{"Ana", "Ben"} {
 				all := strings.Join(was[who], "\n")
-				if strings.Contains(all, "Only "+writer+" reads this.") != (who == writer) || strings.Contains(all, "A slip of only "+writer+"'s") != (who == writer) {
-					t.Fatalf("what is in %s's Unfiled, as %s sees it: %s", writer, who, all)
+				if strings.Contains(all, "Only "+person+" reads this.") != (who == person) || strings.Contains(all, "A slip of only "+person+"'s") != (who == person) {
+					t.Fatalf("what is in %s's Unfiled, as %s sees it: %s", person, who, all)
 				}
 			}
 		}

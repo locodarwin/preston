@@ -18,7 +18,7 @@ import (
 // Writing Markdown. The rule is that the editor reads back what is
 // written as the same document (TestRenderReadsBack, docVectors.spec.ts),
 // not that the text matches what the editor itself writes: the editor's
-// writer leaves some text that reads back differently ("# not a heading"
+// Markdown leaves some text that reads back differently ("# not a heading"
 // comes back as a heading), which the server's escapes.
 
 // languagePattern is a code block's language as the editor keeps it
