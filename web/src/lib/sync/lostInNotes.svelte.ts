@@ -215,8 +215,7 @@ export function watchNote(ws: string, doc: LiveDoc): (refused?: boolean) => void
 		// whose words these are is known.
 		if (here && lacksClient(had, clients)) return record();
 		if (!had) return;
-		clearTimeout(timer);
-		timer = setTimeout(record, RECORD_AFTER);
+		timer ??= setTimeout(record, RECORD_AFTER);
 	};
 	void notes.ready.then(() => {
 		if (closed) return;

@@ -233,6 +233,12 @@ One that is emptied again is deleted with an op that says `ifBlank`. The server 
 
 What is picked in a list is kept by `components/notes/picking.svelte.ts`, on this device and for this visit only. Moves and deletions all go through `moveNotes` and `deleteNotes` (`sync/notes.ts`), whether they come from the bar, a key, a menu or a drag. They take the outermost of the notes given, with all that is under them, leave out locked ones and say which, and write in one step, so one Undo takes it all back. A drag to the left pane (`carrying.svelte.ts`) only chooses the place.
 
+## Saving what is typed
+
+Everything typed is saved on the device half a second after the first key that is not saved yet, and again each half second for as long as someone types (`Steady` in `sync/openTexts.ts`). A clock that starts anew at each key would save nothing until they paused, and a tab that dies takes all of that along. A comment being written is kept the same way. Leaving a field, a note or the page saves at once.
+
+A field's saves while someone types without a pause are one step of the app's undo (`goesOn` in `sync/steps.ts`). It ends when they pause, leave the field or do something else. A note's text has an undo of its own, which saving has no part in.
+
 ## Leaving a device
 
 A session ends when someone signs out here, in another tab or from another device, or when it gets too old. The device's copy of the notebooks goes then. What the person wrote and never sent does not go with it unless they said so. The code is `web/src/lib/signout.ts`.

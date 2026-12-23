@@ -23,7 +23,7 @@
 	import StickyNote from '@lucide/svelte/icons/sticky-note';
 	import Type from '@lucide/svelte/icons/type';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
-	import { onMount, tick, type Component } from 'svelte';
+	import { onMount, tick, untrack, type Component } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { announce } from '../../announce.svelte';
 	import {
@@ -75,12 +75,13 @@
 		type Change
 	} from '../../sync/drawings.svelte';
 	import { engine } from '../../sync/engine.svelte';
-	import { openText } from '../../sync/openTexts';
+	import { openText, Steady } from '../../sync/openTexts';
 	import { keyBetween } from '../../sync/sortkey';
 	import { tokenVar } from '../../theme/css';
 	import { toasts } from '../../toasts.svelte';
 	import { uuid } from '../../uuid';
 	import Announcer from '../Announcer.svelte';
+	import { Draft } from '../notes/draft.svelte';
 
 	interface Props {
 		ws: string;
@@ -625,27 +626,41 @@
 	}
 
 	// Text in a shape: a field over it while it is written.
-	let editing = $state<{ id: string; value: string } | null>(null);
+	let editing = $state<{ id: string; value: string; was: Shape } | null>(null);
 	let field = $state<HTMLTextAreaElement>();
 	async function startEditing(sid: string) {
 		await tick();
 		const s = byId.get(sid);
 		if (!s || readonly || s.kind === 'pen' || s.kind === 'image') return;
-		editing = { id: sid, value: s.text };
+		editing = { id: sid, value: s.text, was: s };
 		await tick();
 		field?.focus();
 		field?.select();
 	}
-	async function stopEditing(keep: boolean) {
+	const saving = new Steady(() => void saveWords());
+	/** Saves the words as they stand, and says what the shape was and is with them. */
+	function saveWords(): { was: Shape; now: Shape } | null {
+		saving.stop();
 		const e = editing;
+		const s = e && byId.get(e.id);
+		if (!s) return null;
+		const text = e.value.slice(0, MAX_TEXT);
+		const was = { ...s, text: e.was.text, box: { ...s.box, h: e.was.box.h } };
+		const now = { ...s, text };
+		now.box = { ...s.box, h: text === was.text ? was.box.h : heightFor(now, paint.measure) };
+		history.keep(diff(s, now, noteId));
+		return { was, now };
+	}
+	function stopEditing() {
+		if (!editing) return;
+		const saved = saveWords();
+		const { id: sid } = editing;
 		editing = null;
-		if (!e) return;
-		const s = byId.get(e.id);
-		focusShape(e.id);
-		if (!keep || !s || s.text === e.value) return;
-		const next = { ...s, text: e.value.slice(0, MAX_TEXT) };
-		next.box = { ...next.box, h: heightFor(next, paint.measure) };
-		await commit([s], [next], `Changed the words of ${shapeLabel(next, byId)}`);
+		focusShape(sid);
+		const step = saved && diff(saved.was, saved.now, noteId);
+		if (!step) return;
+		history.note([step]);
+		announce(`Changed the words of ${shapeLabel(saved.now, byId)}`);
 	}
 	const editBox = $derived.by(() => {
 		if (!editing) return null;
@@ -928,19 +943,14 @@
 	}
 
 	const name = $derived(drawing?.name ?? '');
-	let nameField = $derived(name);
-	function saveName() {
-		if (nameField.trim() !== name) void renameDrawing(ws, id, nameField);
-	}
-	$effect(() =>
-		openText({
-			save: () => {
-				saveName();
-				void stopEditing(true);
-			},
-			leaving: true
-		})
-	);
+	const nameDraft = new Draft((typed) => void renameDrawing(ws, id, typed, { typing: true }));
+	$effect(() => {
+		const stored = name;
+		untrack(() => nameDraft.follow(stored));
+	});
+	$effect(() => () => nameDraft.flush());
+	$effect(() => openText({ save: stopEditing, leaving: true }));
+	$effect(() => openText({ save: () => saving.save() }));
 
 	const boxKinds = $derived(picked.filter((s) => !isLine(s.kind) && s.kind !== 'image'));
 	const lineKinds = $derived(picked.filter((s) => s.kind === 'arrow' || s.kind === 'line'));
@@ -969,10 +979,11 @@
 				<span class="visually-hidden">Drawing name</span>
 				<input
 					type="text"
-					bind:value={nameField}
+					value={nameDraft.text}
+					oninput={(e) => nameDraft.typed(e.currentTarget.value)}
 					maxlength="200"
 					placeholder="Untitled drawing"
-					onblur={saveName}
+					onblur={() => nameDraft.left()}
 					onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
 				/>
 			</label>
@@ -1233,15 +1244,16 @@
 					style:font-size="{editBox.size}px"
 					style:font-weight={editBox.bold ? 600 : 400}
 					style:font-style={editBox.italic ? 'italic' : 'normal'}
-					onblur={() => stopEditing(true)}
+					oninput={() => saving.typed()}
+					onblur={stopEditing}
 					onkeydown={(e) => {
 						if (e.key === 'Escape') {
 							e.preventDefault();
 							e.stopPropagation();
-							void stopEditing(true);
+							stopEditing();
 						} else if (e.key === 'Enter' && !e.shiftKey) {
 							e.preventDefault();
-							void stopEditing(true);
+							stopEditing();
 						}
 					}}></textarea>
 			{/if}

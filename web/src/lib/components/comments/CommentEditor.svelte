@@ -13,7 +13,7 @@
 	import type { DocToolsApi } from '../../docs/toolbar';
 	import type { LinkTarget } from '../../links';
 	import { draftAt, keepDraft, type DraftPlace } from '../../sync/commentDrafts';
-	import { openText } from '../../sync/openTexts';
+	import { openText, Steady } from '../../sync/openTexts';
 	import { session } from '../../session.svelte';
 	import { imageShows, type ReferenceSource } from './commentSources';
 
@@ -105,7 +105,7 @@
 		drop();
 	}
 
-	// What is in the box is kept on the device a moment after the last key, and at once
+	// What is in the box is kept on the device as it is typed, and at once
 	// when the box or the page goes. The place is the one it was opened for: by the
 	// time it goes, another note may be showing.
 	const place = untrack(() => {
@@ -113,20 +113,15 @@
 		return keep && user ? { user, ws, note: noteId, ...keep } : null;
 	});
 	const start = untrack(() => initial);
-	let keeping: ReturnType<typeof setTimeout> | undefined;
-	function keepNow() {
-		if (keeping === undefined || !place) return;
-		clearTimeout(keeping);
-		keeping = undefined;
-		keepDraft(place, start && unchanged(start) ? '' : markdown());
-	}
+	const keeping = new Steady(() => {
+		if (place) keepDraft(place, start && unchanged(start) ? '' : markdown());
+	});
 	/** Forgets what was kept: it is posted, or not wanted. */
 	export function drop() {
-		clearTimeout(keeping);
-		keeping = undefined;
+		keeping.stop();
 		if (place) keepDraft(place, '');
 	}
-	$effect(() => openText({ save: keepNow }));
+	$effect(() => openText(keeping));
 
 	export function focus() {
 		editor?.commands.focus('end');
@@ -233,8 +228,7 @@
 						version++;
 						empty = ed.isEmpty;
 						if (!transaction.docChanged || !place) return;
-						clearTimeout(keeping);
-						keeping = setTimeout(keepNow, 300);
+						keeping.typed();
 					},
 					onFocus: () => (focused = true),
 					onBlur: () => (focused = false)
@@ -247,7 +241,7 @@
 		);
 		return () => {
 			destroyed = true;
-			keepNow();
+			keeping.save();
 			if (editor === made) editor = undefined;
 			if (shownEditor === made) shownEditor = undefined;
 			focused = false;

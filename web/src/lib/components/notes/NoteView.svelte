@@ -35,7 +35,7 @@
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { FieldKind, Note, NoteTemplate } from '../../sync/entities';
-	import { openText } from '../../sync/openTexts';
+	import { openText, Steady } from '../../sync/openTexts';
 	import {
 		addNoteField,
 		setNoteLock,
@@ -370,7 +370,7 @@
 	// The title, saved as it is typed.
 	let draft = $state('');
 	let titleInput = $state<HTMLInputElement>();
-	let saving: ReturnType<typeof setTimeout> | undefined;
+	const saving = new Steady(saveTitle);
 	// It follows the note shown, and a rename from another device while
 	// the title is not being edited; never what is being typed.
 	let titleOfShown = '';
@@ -380,7 +380,7 @@
 		untrack(() => {
 			if (id !== titleOfShown) {
 				// Another note: what was typed for the last one is saved first.
-				if (saving) saveTitle();
+				saving.save();
 				draft = title;
 			} else if (document.activeElement !== titleInput) draft = title;
 			titleOfShown = id;
@@ -391,18 +391,17 @@
 	// time it is saved.
 	let typedFor = '';
 	function saveTitle() {
-		clearTimeout(saving);
+		saving.stop();
 		const p = replica?.note(typedFor);
-		saving = undefined;
 		if (p && !isLocked(p) && editable && draft.trim() !== p.title)
-			void setNoteTitle(ws, p.id, draft);
+			void setNoteTitle(ws, p.id, draft, { typing: true });
 	}
 
-	$effect(() => openText({ save: () => saving && saveTitle() }));
+	$effect(() => openText({ save: () => saving.save() }));
 
 	/** Saves what was typed here, before a lock that would refuse its last words. */
 	export async function flush() {
-		if (saving) saveTitle();
+		saving.save();
 		await noteEditor?.flush();
 	}
 	async function toggleLock() {
@@ -835,11 +834,11 @@
 				title={locked ? 'This note is locked. Unlock it to rename it.' : undefined}
 				bind:this={titleInput}
 				bind:value={draft}
-				oninput={() => {
-					clearTimeout(saving);
-					saving = setTimeout(saveTitle, 600);
+				oninput={() => saving.typed()}
+				onblur={() => {
+					saveTitle();
+					engine.typed();
 				}}
-				onblur={saveTitle}
 				onkeydown={(e) => {
 					if (e.key === 'Enter') {
 						e.preventDefault();

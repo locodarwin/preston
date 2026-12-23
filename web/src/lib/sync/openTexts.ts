@@ -3,7 +3,48 @@
 // before something reads the rows or the page goes. Small, and loads neither Yjs
 // nor the editor.
 
+/** How long what is typed waits before it is saved, at most, in milliseconds. */
+export const SAVE_EVERY = 500;
+
+/**
+ * Saves what is being typed, again and again for as long as it goes on: the time runs from
+ * the first key that is not saved yet. A clock started anew at each key would save nothing
+ * until someone paused, and a page that ended before that would take all of it along.
+ */
+export class Steady {
+	#timer: ReturnType<typeof setTimeout> | undefined;
+
+	constructor(
+		readonly run: () => void,
+		readonly every = SAVE_EVERY
+	) {}
+
+	/** Whether something typed waits to be saved. */
+	get waits() {
+		return this.#timer !== undefined;
+	}
+
+	/** Something was typed. */
+	typed() {
+		this.#timer ??= setTimeout(() => this.save(), this.every);
+	}
+
+	/** Saves what waits at once, if anything does. */
+	save() {
+		if (!this.waits) return;
+		this.stop();
+		this.run();
+	}
+
+	/** What waits is saved some other way, or is not wanted. */
+	stop() {
+		clearTimeout(this.#timer);
+		this.#timer = undefined;
+	}
+}
+
 interface OpenText {
+	/** Saves what is typed and not saved yet, if anything is. */
 	save: () => void;
 	/** Saved when the field is left, and so only as the note or the person goes. */
 	leaving?: boolean;

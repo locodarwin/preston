@@ -124,6 +124,27 @@ describe('saving preferences', () => {
 		expect(patch).toHaveBeenCalledTimes(2);
 	});
 
+	it('saves while a slider moves, and not once for each step of it', async () => {
+		let saved = DEFAULT_PREFERENCES;
+		vi.spyOn(api, 'GET').mockImplementation(() => answer(200, { preferences: saved }) as never);
+		const patch = vi.spyOn(api, 'PATCH').mockImplementation(((_: string, { body }: never) => {
+			saved = { ...saved, ...(body as object) };
+			// Each save has the server say that settings changed, here too (engine.onSettings).
+			setTimeout(() => void preferences.refresh(), 5);
+			return answer(200, saved);
+		}) as never);
+		preferences.connect('u1', null);
+		for (let i = 0; i < 60; i++) {
+			preferences.set({ accentHue: i });
+			await vi.advanceTimersByTimeAsync(50);
+			expect(preferences.current.accentHue).toBe(i);
+		}
+		expect(patch.mock.calls.length).toBeGreaterThanOrEqual(5);
+		expect(patch.mock.calls.length).toBeLessThanOrEqual(7);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(patch.mock.lastCall?.[1]).toEqual({ body: { accentHue: 59 } });
+	});
+
 	it('keeps a change the server could not take for now', async () => {
 		const patch = vi
 			.spyOn(api, 'PATCH')

@@ -19,7 +19,7 @@
 	import { saysNothing } from '../../sync/blankNotes';
 	import { docKey, editable, FRAGMENT } from '../../sync/liveBody';
 	import { arriving } from '../../docs/arriving.svelte';
-	import { openText } from '../../sync/openTexts';
+	import { openText, Steady } from '../../sync/openTexts';
 	import { engine } from '../../sync/engine.svelte';
 	import { resetsNow, resetsOf } from '../../sync/docResets.svelte';
 	import { PALETTE } from '../../theme/palette';
@@ -647,8 +647,8 @@
 	});
 
 	// The Markdown view: the document as Markdown, from the editor as it
-	// is; what is changed goes back into the document when the view closes
-	// or typing stops, and nothing does if nothing changed. It is written through
+	// is; what is changed goes back into the document as it is typed and
+	// when the view closes, and nothing does if nothing changed. It is written through
 	// a copy of the document as old as the text (docs/markdownCopy.ts), so what
 	// came in since from elsewhere stays, and the text is read again, with that in
 	// it, as soon as nothing typed is waiting. While a picture is still on its way
@@ -657,12 +657,13 @@
 	let text = $state('');
 	/** The text as last read or written, and as the note writes the same thing. */
 	let shown = '';
-	let plain = '';
+	/** The second is written out only when it is asked for: in a long note that takes a while. */
+	let plain = () => '';
 	/** Whether the document has changed from elsewhere since the text was read. */
 	let stale = false;
 	let composing = false;
 	let area = $state<HTMLTextAreaElement>();
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	const saving = new Steady(apply);
 	let copy: MarkdownCopy | undefined;
 	/** What the view needs of the open editor, loaded with it. */
 	let view:
@@ -683,16 +684,19 @@
 	function read() {
 		letGo();
 		stale = false;
-		text = shown = plain = trimmed(editor?.getMarkdown() ?? markdown);
+		const now = trimmed(editor?.getMarkdown() ?? markdown);
+		text = shown = now;
+		plain = () => now;
 		copy = view?.copy();
 	}
 	function apply() {
-		clearTimeout(timer);
+		saving.stop();
 		if (!copy || !editor?.markdown || text === shown) return;
 		const json = editor.markdown.parse(text);
 		view?.take(() => copy?.write(json));
 		shown = text;
-		plain = trimmed(editor.markdown.serialize(json));
+		const { markdown: asMarkdown } = editor;
+		plain = () => trimmed(asMarkdown.serialize(json));
 		reread();
 	}
 	/** Reads the text again after a change from elsewhere, unless that would disturb what is being typed. */
@@ -701,12 +705,13 @@
 		const typing = !!area && document.activeElement === area;
 		// Half of a list or a link is not yet what the note would write: left as it
 		// is typed. Blank lines at the end are kept too.
-		if (typing && trimmed(text) !== plain) return;
+		if (typing && trimmed(text) !== plain()) return;
 		stale = false;
 		copy.catchUp();
 		const before = text;
-		plain = trimmed(editor.getMarkdown());
-		text = shown = typing ? plain + before.slice(trimmed(before).length) : plain;
+		const now = trimmed(editor.getMarkdown());
+		plain = () => now;
+		text = shown = typing ? now + before.slice(trimmed(before).length) : now;
 		if (!typing || !area || !view) return;
 		// The cursor stays by its words.
 		const { selectionStart, selectionEnd, selectionDirection, scrollTop } = area;
@@ -772,10 +777,7 @@
 		bind:value={text}
 		readonly={locked || waiting || !shownEditor}
 		disabled={!live && !locked}
-		oninput={() => {
-			clearTimeout(timer);
-			timer = setTimeout(apply, 800);
-		}}
+		oninput={() => saving.typed()}
 		oncompositionstart={() => (composing = true)}
 		oncompositionend={() => (composing = false)}
 		onblur={() => {

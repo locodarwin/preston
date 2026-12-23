@@ -32,7 +32,7 @@
 	const notes = $derived(notesByTemplate(replica?.allNotes() ?? []).get(template.id) ?? []);
 
 	const name = new Draft((text) => {
-		if (text.trim()) void updateTemplate(ws, template.id, { name: text.trim() });
+		if (text.trim()) void updateTemplate(ws, template.id, { name: text.trim() }, { typing: true });
 	});
 	$effect(() => {
 		const stored = template.name;
@@ -132,7 +132,7 @@
 				autocomplete="off"
 				value={name.text}
 				oninput={(e) => name.typed(e.currentTarget.value)}
-				onblur={() => name.flush()}
+				onblur={() => name.left()}
 			/>
 		</label>
 		<fieldset>
@@ -234,7 +234,7 @@
 				<TemplateText
 					label="Text notes start with"
 					markdown={template.body}
-					onchange={(body) => void updateTemplate(ws, template.id, { body })}
+					onchange={(body) => void updateTemplate(ws, template.id, { body }, { typing: true })}
 				/>
 			{/key}
 		{/await}

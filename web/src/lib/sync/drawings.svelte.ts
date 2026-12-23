@@ -5,7 +5,7 @@
 import { readBox, shapeOf, inOrder, type DrawingStarter, type Shape } from '../drawing';
 import { uuid } from '../uuid';
 import { makeNote } from './blankNotes';
-import { engine } from './engine.svelte';
+import { engine, type EditOptions } from './engine.svelte';
 import type { Values } from './entities';
 import { keyBetween } from './sortkey';
 
@@ -67,8 +67,8 @@ export async function makeDrawing(
 	return id;
 }
 
-export function renameDrawing(ws: string, id: string, name: string) {
-	return engine.mutate(ws, 'note_drawing', id, { name: name.trim().slice(0, 200) });
+export function renameDrawing(ws: string, id: string, name: string, opts?: EditOptions) {
+	return engine.mutate(ws, 'note_drawing', id, { name: name.trim().slice(0, 200) }, opts);
 }
 
 export function setDrawingOption(ws: string, id: string, option: 'grid' | 'snap', on: boolean) {
@@ -143,12 +143,25 @@ export class DrawingHistory {
 
 	async apply(changes: Change[]) {
 		if (!changes.length) return;
+		this.note(changes);
+		await write(this.ws, changes, 'after');
+	}
+
+	/** Saves a change that goes on, as words being typed do. note() makes one step of all of it. */
+	keep(change: Change | null) {
+		if (!change) return;
+		this.changed = true;
+		void write(this.ws, [change], 'after');
+	}
+
+	/** Adds a step for changes that are saved. */
+	note(changes: Change[]) {
+		if (!changes.length) return;
 		this.#done.push(changes);
 		if (this.#done.length > 100) this.#done.shift();
 		this.#undone = [];
 		this.#update();
 		this.changed = true;
-		await write(this.ws, changes, 'after');
 	}
 
 	async undo(): Promise<boolean> {

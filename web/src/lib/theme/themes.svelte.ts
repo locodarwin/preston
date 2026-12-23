@@ -99,7 +99,7 @@ export function canonical(v: unknown): string {
 
 const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 
-/** How long to wait after a change before saving it: longer while the editor is open. */
+/** How long a change waits before it is saved, at most: longer while the editor is open. */
 export const SAVE_DELAY = { editing: 1000, idle: 500 };
 
 class ThemesState {
@@ -182,7 +182,7 @@ class ThemesState {
 
 	/**
 	 * Adds or changes a theme here at once, and saves it for the person's
-	 * other devices after a moment (so a slider saves once).
+	 * other devices as it goes on (a slider saves once a second).
 	 */
 	put(doc: ThemeDoc) {
 		const copy = $state.snapshot(doc) as ThemeDoc;
@@ -277,10 +277,13 @@ class ThemesState {
 	}
 
 	#schedule(id: string, delay: number) {
-		clearTimeout(this.#timers.get(id));
-		this.#timers.delete(id);
-		if (!this.#user || this.#waiting) return;
-		if (!this.#unsaved.has(id) && !this.#deleted.has(id)) return;
+		const isWanted =
+			!!this.#user && !this.#waiting && (this.#unsaved.has(id) || this.#deleted.has(id));
+		if (!isWanted || !delay) {
+			clearTimeout(this.#timers.get(id));
+			this.#timers.delete(id);
+		}
+		if (!isWanted || this.#timers.has(id)) return;
 		this.#timers.set(
 			id,
 			setTimeout(() => {

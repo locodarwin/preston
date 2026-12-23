@@ -32,7 +32,7 @@
 			return;
 		}
 		wrong = '';
-		save(value);
+		void setFieldValue(ws, field.id, value, { typing: true });
 	});
 	$effect(() => {
 		const stored = field.value;
@@ -61,7 +61,7 @@
 		readonly={locked}
 		value={draft.text}
 		oninput={(e) => draft.typed(e.currentTarget.value)}
-		onblur={() => draft.flush()}></textarea>
+		onblur={() => draft.left()}></textarea>
 {:else if field.kind === 'choice' && choices.length}
 	<select
 		aria-label={field.name}
@@ -148,7 +148,7 @@
 		readonly={locked}
 		value={draft.text}
 		oninput={(e) => draft.typed(e.currentTarget.value)}
-		onblur={() => draft.flush()}
+		onblur={() => draft.left()}
 	/>
 	{#if wrong}<p class="wrong" id="{uid}-wrong" role="alert">{wrong}</p>{/if}
 {/if}

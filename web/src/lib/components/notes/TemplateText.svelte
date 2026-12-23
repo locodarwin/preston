@@ -3,7 +3,8 @@
 	// when it is shown, with the editor.
 	import type { Editor } from '@tiptap/core';
 	import { untrack } from 'svelte';
-	import { openText } from '../../sync/openTexts';
+	import { engine } from '../../sync/engine.svelte';
+	import { openText, Steady } from '../../sync/openTexts';
 	import '../../styles/doctext.css';
 
 	interface Props {
@@ -16,20 +17,18 @@
 	let editor = $state.raw<Editor>();
 	/** What was last saved from here, so its own echo changes nothing. */
 	let said = '';
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	const saving = new Steady(save);
 	let putTogether: typeof import('../../docs/markdownCopy').putTogether | undefined;
 
 	function save() {
-		clearTimeout(timer);
-		if (timer === undefined || !editor || editor.isDestroyed) return;
-		timer = undefined;
+		if (!editor || editor.isDestroyed) return;
 		const now = editor.isEmpty ? '' : editor.getMarkdown();
 		if (now === said) return;
 		said = now;
 		onchange(said);
 	}
 
-	$effect(() => openText({ save }));
+	$effect(() => openText(saving));
 
 	$effect(() => {
 		const el = element;
@@ -74,17 +73,17 @@
 							class: 'doc-body'
 						}
 					},
-					onUpdate: () => {
-						clearTimeout(timer);
-						timer = setTimeout(save, 600);
-					},
-					onBlur: save
+					onUpdate: () => saving.typed(),
+					onBlur: () => {
+						saving.save();
+						engine.typed();
+					}
 				});
 			}
 		);
 		return () => {
 			gone = true;
-			untrack(save);
+			saving.save();
 			made?.destroy();
 			editor = undefined;
 		};
@@ -95,7 +94,7 @@
 		const now = markdown;
 		const ed = editor;
 		if (!ed?.markdown || ed.isDestroyed || now === said) return;
-		if (!ed.isFocused && timer === undefined) {
+		if (!ed.isFocused && !saving.waits) {
 			said = now;
 			ed.commands.setContent(now, { contentType: 'markdown', emitUpdate: false });
 			return;

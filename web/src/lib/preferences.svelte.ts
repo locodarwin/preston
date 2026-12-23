@@ -147,7 +147,7 @@ function refused(err: unknown): boolean {
 	return err instanceof ApiError && (err.status === 400 || err.status === 422);
 }
 
-/** How long to wait after a change before saving it, so a slider saves once. */
+/** How long a change waits before it is saved, at most, so that a slider saves twice a second. */
 const SAVE_DELAY = 500;
 
 class PreferencesState {
@@ -231,16 +231,24 @@ class PreferencesState {
 		this.#user = null;
 		this.#owner = null;
 		this.#waiting = false;
-		clearTimeout(this.#timer);
+		this.#stopTimer();
 		this.#unsaved.clear();
 		this.#write();
 	}
 
-	#schedule(delay = SAVE_DELAY) {
+	#stopTimer() {
 		clearTimeout(this.#timer);
-		if (this.#user && this.#unsaved.size && !this.#waiting) {
-			this.#timer = setTimeout(() => void this.save(), delay);
-		}
+		this.#timer = undefined;
+	}
+
+	#schedule(delay = SAVE_DELAY) {
+		const isWanted = !!this.#user && this.#unsaved.size > 0 && !this.#waiting;
+		if (!isWanted || !delay) this.#stopTimer();
+		if (!isWanted) return;
+		this.#timer ??= setTimeout(() => {
+			this.#timer = undefined;
+			void this.save();
+		}, delay);
 	}
 
 	/**
@@ -250,6 +258,7 @@ class PreferencesState {
 	 */
 	async save(): Promise<void> {
 		if (this.#saving) return this.#saving;
+		this.#stopTimer();
 		if (!this.#user || !this.#unsaved.size) return;
 		const keys = [...this.#unsaved];
 		const sent = Object.fromEntries(keys.map((k) => [k, this.current[k]])) as Partial<Preferences>;
@@ -284,7 +293,9 @@ class PreferencesState {
 	async refresh() {
 		if (!this.#user) return;
 		this.#waiting = false;
-		await this.save();
+		// What is being changed right now goes in its own time: each save is answered with a
+		// word that settings changed, and saving again at once would go round and round.
+		if (this.#timer === undefined) await this.save();
 		try {
 			const me = await call(api.GET('/me'));
 			this.adopt(me.preferences);

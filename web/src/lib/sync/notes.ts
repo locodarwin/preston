@@ -9,7 +9,7 @@ import { session } from '../session.svelte';
 import { comeBack, outermost, under } from '../tree';
 import { uuid } from '../uuid';
 import { keyAfter, keyIn, replicaOf, setDeleted, setSubnotebookDeleted } from './data';
-import { engine } from './engine.svelte';
+import { engine, type EditOptions } from './engine.svelte';
 import type { FieldKind, Note, NoteTemplate, TemplateField, Values } from './entities';
 import { noteFieldId } from './workedids';
 
@@ -88,8 +88,8 @@ function addFields(ws: string, noteId: string, fields: TemplateField[]) {
 	}
 }
 
-export function setNoteTitle(ws: string, noteId: string, title: string) {
-	return engine.mutate(ws, 'note', noteId, { title: title.trim() });
+export function setNoteTitle(ws: string, noteId: string, title: string, opts?: EditOptions) {
+	return engine.mutate(ws, 'note', noteId, { title: title.trim() }, opts);
 }
 
 /**
@@ -249,8 +249,8 @@ export function setPicture(ws: string, noteId: string, attachmentId: string | nu
 	return engine.mutate(ws, 'note', noteId, { picture_id: attachmentId });
 }
 
-export function setFieldValue(ws: string, fieldId: string, value: string) {
-	return engine.mutate(ws, 'note_field', fieldId, { value });
+export function setFieldValue(ws: string, fieldId: string, value: string, opts?: EditOptions) {
+	return engine.mutate(ws, 'note_field', fieldId, { value }, opts);
 }
 
 export function renameField(ws: string, fieldId: string, name: string) {
@@ -329,8 +329,8 @@ export async function createTemplate(ws: string, name: string): Promise<string> 
 }
 
 /** Changes a template. No note made from it changes. */
-export function updateTemplate(ws: string, id: string, change: TemplateChange) {
-	return engine.mutate(ws, 'note_template', id, { ...change });
+export function updateTemplate(ws: string, id: string, change: TemplateChange, opts?: EditOptions) {
+	return engine.mutate(ws, 'note_template', id, { ...change }, opts);
 }
 
 export function deleteTemplate(ws: string, id: string) {

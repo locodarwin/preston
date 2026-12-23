@@ -14,7 +14,30 @@ export interface Step {
 	/** The row as it left it, and when. */
 	after: Values;
 	hlc: string;
+	/** When it was made, for one of a field being typed in: what is typed next belongs to it. */
+	typed?: number;
 }
+
+/**
+ * How soon after a step what is typed in the same field is part of it, in milliseconds. A
+ * field is saved each half second while someone types, and their undo takes back all they
+ * typed until they paused.
+ */
+const GOES_ON = 1100;
+
+/** Whether an edit goes on with the typing a step is of. */
+export const goesOn = (
+	step: Step | undefined,
+	next: Pick<Step, 'ws' | 'entity' | 'id'>,
+	fields: Values,
+	now: number
+): step is Step =>
+	step?.typed !== undefined &&
+	now - step.typed < GOES_ON &&
+	step.ws === next.ws &&
+	step.entity === next.entity &&
+	step.id === next.id &&
+	Object.keys(fields).join() === Object.keys(step.before ?? {}).join();
 /** What people write in a row itself. The text of notes is in rows of its own. */
 const WORDS = ['title', 'name', 'description', 'value', 'text', 'aliases', 'fields', 'picture_id'];
 

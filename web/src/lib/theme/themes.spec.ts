@@ -51,6 +51,21 @@ describe('the themes store', () => {
 		expect(themes.get(t.id)?.name).toBe('Night shift');
 	});
 
+	it('saves while the editor changes a theme without a pause', async () => {
+		vi.spyOn(api, 'GET').mockImplementation(() => answer(200, { themes: [] }));
+		const put = vi
+			.spyOn(api, 'PUT')
+			.mockImplementation(((_: string, { body }: never) => answer(200, body)) as never);
+		themes.connect('u1');
+		const t = theme();
+		for (let i = 0; i < 60; i++) {
+			themes.put({ ...t, name: `Night ${i}` });
+			await vi.advanceTimersByTimeAsync(50);
+		}
+		expect(put.mock.calls.length).toBeGreaterThanOrEqual(5);
+		expect(put.mock.calls.length).toBeLessThanOrEqual(7);
+	});
+
 	it('tries once offline, then waits for the reconnect', async () => {
 		vi.spyOn(api, 'GET').mockImplementation(offline);
 		const put = vi.spyOn(api, 'PUT').mockImplementation(offline);

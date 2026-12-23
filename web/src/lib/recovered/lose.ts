@@ -28,8 +28,8 @@ export function loseWords(...words: LostWords[]) {
 	const { user } = engine;
 	if (!user || !words.length) return;
 	lost.push(...words);
-	clearTimeout(losing);
-	losing = setTimeout(async () => {
+	losing ??= setTimeout(async () => {
+		losing = undefined;
 		const all = lost;
 		lost = [];
 		try {

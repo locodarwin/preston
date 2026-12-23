@@ -16,11 +16,12 @@ import { isUnmade, makeNote, saysNothing } from './blankNotes';
 import { engine } from './engine.svelte';
 import { keepTyping } from '../recovered/keep';
 import { docRows, fromBase64, merged, putIn, toBase64, type DocRow } from './docRows';
-import { docKey, FRAGMENT, SEND_EVERY } from './liveBody';
+import { docKey, FRAGMENT } from './liveBody';
 import { receive, type Dropped } from './lost';
+import { Steady } from './openTexts';
 import type { Row } from './replica.svelte';
 
-export { editable, FRAGMENT, SEND_EVERY } from './liveBody';
+export { editable, FRAGMENT } from './liveBody';
 export { fromBase64, toBase64 } from './docRows';
 
 /** Marks updates that came from rows, so they are not sent back. */
@@ -39,7 +40,7 @@ export class LiveDoc {
 	/** Hears of each row made here. */
 	onsend: ((rowId: string) => void) | undefined;
 	#pending: Uint8Array[] = [];
-	#timer: ReturnType<typeof setTimeout> | undefined;
+	#saving = new Steady(() => void this.flush());
 	#closed = false;
 	// A page going away (a reload, a closed tab, a phone putting it aside) never
 	// reaches the next send, so what was typed goes now: engine.mutate keeps it on
@@ -68,8 +69,7 @@ export class LiveDoc {
 			// The Markdown view writes through a copy, which has a client of its own.
 			for (const { id } of Y.decodeUpdate(update).structs) this.clients.add(id.client);
 			this.onchange?.(true);
-			clearTimeout(this.#timer);
-			this.#timer = setTimeout(() => void this.flush(), SEND_EVERY);
+			this.#saving.typed();
 		});
 		if (typeof window !== 'undefined') {
 			window.addEventListener('pagehide', this.#leaving);
@@ -121,8 +121,7 @@ export class LiveDoc {
 	 * stays here.
 	 */
 	async flush() {
-		clearTimeout(this.#timer);
-		this.#timer = undefined;
+		this.#saving.stop();
 		if (!this.#pending.length) return;
 		if (isUnmade(this.id)) {
 			if (saysNothing(this.ydoc)) return;
@@ -153,7 +152,7 @@ export class LiveDoc {
 	 * text with the rest.
 	 */
 	discard() {
-		clearTimeout(this.#timer);
+		this.#saving.stop();
 		if (this.#pending.length) {
 			const left = toBase64(Y.mergeUpdates(this.#pending));
 			const user = engine.user ?? '';

@@ -5,9 +5,6 @@ import type { Row } from './replica.svelte';
 /** The fragment y-tiptap keeps a document under. */
 export const FRAGMENT = 'default';
 
-/** How long typing gathers before it is sent, in milliseconds. */
-export const SEND_EVERY = 500;
-
 /** What a note's document is known by, where documents are told apart by a name. */
 export const docKey = (noteId: string): string => `note:${noteId}`;
 

@@ -1,8 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createSubnotebook } from './data';
 import { engine } from './engine.svelte';
 import type { Entity, Values } from './entities';
-import { createNote, deleteNote, moveNotes, restoreNote, setFieldValue } from './notes';
+import {
+	createNote,
+	deleteNote,
+	moveNotes,
+	restoreNote,
+	setFieldValue,
+	setNoteTitle
+} from './notes';
 
 // A sample notebook keeps edits in memory, so the engine runs without a
 // database or a server.
@@ -24,6 +31,43 @@ describe('undo', () => {
 		expect(await engine.undo()).toBe(true);
 		expect(title('a')).toBe('A2');
 		engine.dropSample(ws);
+	});
+
+	it('takes back a title typed without a pause as one, and no more', async () => {
+		vi.useFakeTimers();
+		try {
+			const { ws, title } = notebook();
+			const type = async (...saved: string[]) => {
+				for (const words of saved) {
+					await setNoteTitle(ws, 'a', words, { typing: true });
+					vi.advanceTimersByTime(600);
+				}
+			};
+			await engine.mutate(ws, 'note', 'a', { title: 'Boats', sort_key: 'a0' });
+			await type('Boats a', 'Boats at', 'Boats at sea');
+			// Someone thinks about it, and goes on.
+			vi.advanceTimersByTime(1000);
+			await type('Boats at sea, a', 'Boats at sea, again');
+			// Another edit between is another step, however soon it comes.
+			await engine.mutate(ws, 'note', 'a', { color: 'blue' });
+			await type('Boats');
+			// So is what is typed after the field was left, though it is the same field.
+			engine.typed();
+			await type('Boa', 'Bo');
+			for (const before of [
+				'Boats',
+				'Boats at sea, again',
+				'Boats at sea, again',
+				'Boats at sea',
+				'Boats'
+			]) {
+				expect(await engine.undo()).toBe(true);
+				expect(title('a')).toBe(before);
+			}
+			engine.dropSample(ws);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("a tracked edit's undo reverses that edit alone, whatever came after", async () => {

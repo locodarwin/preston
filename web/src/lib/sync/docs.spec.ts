@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { editable, fromBase64, LiveDoc, toBase64 } from './docs';
 import type { Row } from './replica.svelte';
@@ -52,6 +52,31 @@ describe('a live document', () => {
 		(p.get(0) as Y.XmlText).insert(0, '!');
 		await doc.close();
 		expect(sent).toHaveLength(2);
+	});
+
+	it('sends what is typed at least every half second, however long nobody pauses', async () => {
+		vi.useFakeTimers();
+		try {
+			const sent: { at: number; data: string }[] = [];
+			const doc = new LiveDoc('w', 'p1', async (_, data) => {
+				sent.push({ at: Date.now(), data });
+			});
+			doc.sync(typed('.', 7).map((u, i) => row(`r${i}`, u)));
+			const p = doc.fragment.get(0) as Y.XmlElement;
+			const start = Date.now();
+			for (let i = 0; i < 50; i++) {
+				(p.get(0) as Y.XmlText).insert(i, 'a');
+				await vi.advanceTimersByTimeAsync(100);
+				// Were the page to end here, this much would be gone.
+				const last = sent.at(-1)?.at ?? start;
+				expect(Date.now() - last).toBeLessThanOrEqual(600);
+			}
+			// And not a row for each key.
+			expect(sent.length).toBeLessThanOrEqual(10);
+			await doc.close();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('keeps text without a document read-only until its document arrives', () => {

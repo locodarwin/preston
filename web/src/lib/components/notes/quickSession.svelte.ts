@@ -3,10 +3,9 @@
 // What is typed before the editor has loaded goes into its live document here.
 import { mayEdit } from '../../subnotebookRole';
 import { hasOnlyText, isUnmade, letGoOfBlank, makeNote, notMadeYet } from '../../sync/blankNotes';
-import { SEND_EVERY } from '../../sync/liveBody';
 import { engine } from '../../sync/engine.svelte';
 import type { Note } from '../../sync/entities';
-import { openText } from '../../sync/openTexts';
+import { openText, Steady } from '../../sync/openTexts';
 import { createNote } from '../../sync/notes';
 import { PlainDoc } from '../../sync/plainDoc';
 import { uuid } from '../../uuid';
@@ -21,7 +20,7 @@ export class QuickSession {
 	#titleTyped = false;
 	/** Whether the editor has taken the plain field's place, and all that was in it. */
 	#taken = false;
-	#timer: ReturnType<typeof setTimeout> | undefined;
+	readonly #saving = new Steady(() => this.save());
 	/** The rows of its text made here. */
 	#rows: string[] = [];
 	/** Whether it was deleted here, for having nothing in it. */
@@ -91,7 +90,7 @@ export class QuickSession {
 	typed(text: string) {
 		this.plain.set(text);
 		if (isUnmade(this.id)) return this.save();
-		this.#later();
+		this.#saving.typed();
 	}
 
 	/** What the title says now. */
@@ -99,17 +98,12 @@ export class QuickSession {
 		this.#title = title;
 		this.#titleTyped = true;
 		if (isUnmade(this.id)) return this.save();
-		this.#later();
-	}
-
-	#later() {
-		this.#timer ??= setTimeout(() => this.save(), SEND_EVERY);
+		this.#saving.typed();
 	}
 
 	/** Saves what is typed in the title and in the plain field, once there is something to keep. */
 	save() {
-		clearTimeout(this.#timer);
-		this.#timer = undefined;
+		this.#saving.stop();
 		const { ws, id } = this;
 		if (!engine.replica(ws)) return;
 		if (isUnmade(id) && !this.#title.trim() && (this.#taken || !this.plain.text.trim())) return;
@@ -161,7 +155,7 @@ export class QuickSession {
 
 	/** Is over, once the editor has let go of the note: nothing more is made. */
 	end() {
-		clearTimeout(this.#timer);
+		this.#saving.stop();
 		this.#closed();
 		setTimeout(() => this.#waiting());
 	}

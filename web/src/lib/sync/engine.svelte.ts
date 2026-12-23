@@ -16,7 +16,7 @@ import { forgetFiles, forgetNoteFiles } from '../fileCache';
 import { markSynced } from '../perf';
 import { toasts } from '../toasts.svelte';
 import { Replica, rowKey, takeBack, type Op, type OpResult, type Row } from './replica.svelte';
-import { isAbout, writtenSince, type Step } from './steps';
+import { goesOn, isAbout, writtenSince, type Step } from './steps';
 import { resetDoc } from './docResets.svelte';
 import { docKey } from './liveBody';
 import { keep, NO_REASON, noteOf, type Refused } from '../recovered/keep';
@@ -66,6 +66,14 @@ const oneNotebook = (err: unknown) =>
 
 /** What only this device has could not be put in Recovered text, so the copy it is in stays. */
 class NotKept extends Error {}
+
+/** What else an edit says of itself: see mutate(). */
+export interface EditOptions {
+	undoable?: boolean;
+	restore?: boolean;
+	ifBlank?: boolean;
+	typing?: boolean;
+}
 
 /** What this page has taken in and IndexedDB has not. */
 interface Owed {
@@ -188,6 +196,7 @@ class SyncEngine {
 		window.removeEventListener('online', this.#onlineListener);
 		clearTimeout(this.#retryTimer);
 		clearTimeout(this.#flushTimer);
+		this.#flushTimer = undefined;
 		clearTimeout(this.#leaveTimer);
 		this.#retry = 0;
 		this.#refusedElsewhere?.();
@@ -682,6 +691,11 @@ class SyncEngine {
 	}
 	canUndo = $state(false);
 
+	/** The field being typed in was left: what is typed there next is another step. */
+	typed() {
+		delete this.#undo.at(-1)?.typed;
+	}
+
 	/** Forgets steps about what this device no longer has. */
 	#forgetSteps(which: (s: Step) => boolean) {
 		this.#undo = this.#undo.filter((s) => !which(s));
@@ -845,14 +859,16 @@ class SyncEngine {
 	 * the edit shows and is kept; if the journal could not keep it, once
 	 * IndexedDB has it, as flush() waits for. An edit that puts back an earlier
 	 * text says so with restore, so that the text's history keeps what it was, and
-	 * one that deletes a note only if it is blank says that with ifBlank.
+	 * one that deletes a note only if it is blank says that with ifBlank. One made while
+	 * someone types in a field says so with typing: one undo takes back what was typed
+	 * without a pause.
 	 */
 	mutate(
 		ws: string,
 		entity: Entity,
 		id: string,
 		fields: Values | ((replica: Replica) => Values),
-		opts: { undoable?: boolean; restore?: boolean; ifBlank?: boolean } = {}
+		opts: EditOptions = {}
 	): Promise<void> {
 		const group = this.#group || this.#nextGroup++;
 		let staged: { op: Op; row: Row };
@@ -875,7 +891,11 @@ class SyncEngine {
 					? Object.fromEntries(Object.keys(values).map((k) => [k, old.values[k] ?? null]))
 					: null;
 				const { row, op } = staged;
-				this.#undo.push({ ws, entity, id, before, group, after: row.values, hlc: op.hlc });
+				const now = Date.now();
+				const last = this.#undo.at(-1);
+				const made = { after: row.values, hlc: op.hlc, ...(opts.typing ? { typed: now } : {}) };
+				if (opts.typing && goesOn(last, { ws, entity, id }, values, now)) Object.assign(last, made);
+				else this.#undo.push({ ws, entity, id, before, group, ...made });
 				this.#trimUndo();
 				this.canUndo = true;
 			} else {
@@ -996,8 +1016,10 @@ class SyncEngine {
 	}
 
 	#scheduleFlush() {
-		clearTimeout(this.#flushTimer);
-		this.#flushTimer = setTimeout(() => void this.flush(), 50);
+		this.#flushTimer ??= setTimeout(() => {
+			this.#flushTimer = undefined;
+			void this.flush();
+		}, 50);
 	}
 
 	/** The edits not yet sent, once those on their way into IndexedDB are in. */
