@@ -81,6 +81,45 @@ export function typedText(rows: string[], typed: string[], manager = reader()): 
 	return [...out, ...unread].join('\n\n');
 }
 
+/**
+ * Those of the earlier edits that some typing builds on, and that those build on in turn:
+ * it goes on after one, or stands beside or inside what one wrote.
+ */
+function needed(typed: string[], earlier: string[]): string[] {
+	const read = (data: string) => {
+		try {
+			return Y.decodeUpdate(fromBase64(data)).structs.filter((s) => !(s instanceof Y.Skip));
+		} catch {
+			// Kept as it is, and builds on nothing (typedText).
+			return [];
+		}
+	};
+	type Structs = ReturnType<typeof read>;
+	const before = (structs: Structs): Y.ID[] =>
+		structs.flatMap((s) => {
+			const ids = s.id.clock ? [Y.createID(s.id.client, s.id.clock - 1)] : [];
+			if (s instanceof Y.Item)
+				for (const id of [s.origin, s.rightOrigin, s.parent]) if (id instanceof Y.ID) ids.push(id);
+			return ids;
+		});
+	const left = earlier.map((data) => ({ data, structs: read(data) }));
+	const found = new Set<string>();
+	for (let ids = typed.flatMap((t) => before(read(t))); ids.length;) {
+		const next = left.filter(
+			({ data, structs }) =>
+				!found.has(data) &&
+				structs.some(({ id, length }) =>
+					ids.some(
+						(x) => x.client === id.client && x.clock >= id.clock && x.clock < id.clock + length
+					)
+				)
+		);
+		for (const { data } of next) found.add(data);
+		ids = next.flatMap(({ structs }) => before(structs));
+	}
+	return earlier.filter((data) => found.has(data));
+}
+
 /** Whether one text has every line of another. */
 const covers = (whole: string, part: string) =>
 	part.split('\n').every((line) => !line.trim() || whole.includes(line));
@@ -155,11 +194,18 @@ async function readOne(r: Recovered, before: Recovered[], manager: MarkdownManag
 	delete next.fresh;
 	delete next.rows;
 	if (r.updates.length) {
-		// It may build on typing refused before it. What a restore of the server took is
+		// It may build on typing refused before it, or on none: after a refusal the note is
+		// built again without it. What a restore of the server took is
 		// not in what the next one took: each has all that was on the device by then.
 		const isRestored = (x: Recovered) => x.ops.some((op) => op.startsWith('restored:'));
 		const builds = isRestored(r) ? before.filter((x) => !isRestored(x)) : before;
-		const typed = [...builds.flatMap((x) => x.updates), ...r.updates];
+		const typed = [
+			...needed(
+				r.updates,
+				builds.flatMap((x) => x.updates)
+			),
+			...r.updates
+		];
 		const text = typedText(r.rows ?? [], typed, manager);
 		if (text) {
 			const same = next.parts.find((p) => p.label === 'Text');

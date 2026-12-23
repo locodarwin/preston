@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { toBase64 } from '../sync/docs';
 import { FRAGMENT } from '../sync/liveBody';
 import { Shelf, typingOf } from './keep';
-import { join, typedText } from './read';
+import { join, readFresh, typedText } from './read';
 import { recoveredDB, type Recovered } from './store';
 
 /** Someone's document, and each change to it as the row it goes out as. */
@@ -123,4 +123,51 @@ it('what two tabs keep at once is kept once', async () => {
 	expect(await one.add([typingOf(one, 'w', 's', typing)])).toBe(1);
 	expect(await other.add([typingOf(other, 'w', 's', typing)])).toBe(0);
 	expect(await recoveredDB.texts.count()).toBe(1);
+});
+
+describe('typing refused again and again in one note', () => {
+	/** Keeps each of these as refused, one after the other, and gives the texts they come to. */
+	async function refused(user: string, rows: string[], ...typing: string[]) {
+		const shelf = await Shelf.of(user);
+		for (const [i, typed] of typing.entries()) {
+			await shelf.add([
+				typingOf(shelf, 'w', 's', { op: `${i}`, at: `${i}`, typed, rows, why: '' })
+			]);
+			await readFresh(user);
+		}
+		const all = await recoveredDB.texts.where('user').equals(user).sortBy('n');
+		return all.map((r) => r.parts.map((p) => p.text).join('|'));
+	}
+
+	it('leaves in each entry only what was typed since the note was built again', async () => {
+		const saved = person();
+		saved.say('The tide was out.');
+		// Each time the note is built again from its rows, and has nothing of the refused.
+		const typing = [' At six.', ' A gull called.', ' Fog came in.'].map((words) => {
+			const again = person(saved.rows);
+			const line = (again.text.get(0) as Y.XmlElement).get(0) as Y.XmlText;
+			line.insert(line.length, words);
+			return again.rows[0];
+		});
+		expect(await refused('bea', saved.rows, ...typing)).toEqual([
+			'The tide was out. At six.',
+			'The tide was out. A gull called.',
+			'The tide was out. Fog came in.'
+		]);
+	});
+
+	it('reads what builds on refused words with those, however far back', async () => {
+		const a = person();
+		const line = a.say('First');
+		line.insert(line.length, ', then');
+		line.insert(line.length, ', and last.');
+		const other = person();
+		other.say('Elsewhere.');
+		const [one, two, three] = a.rows;
+		expect(await refused('cy', [], one, other.rows[0], two, three)).toEqual([
+			'First',
+			'Elsewhere.',
+			'First, then, and last.'
+		]);
+	});
 });
