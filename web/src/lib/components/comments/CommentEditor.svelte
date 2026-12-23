@@ -132,6 +132,10 @@
 		editor?.commands.focus('end');
 	}
 
+	/** Whether a key sends the comment: Ctrl+Enter, or Cmd+Enter on a Mac. */
+	const sends = (e: KeyboardEvent) =>
+		e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
+
 	$effect(() => {
 		if (!element) return;
 		const el = element;
@@ -196,9 +200,23 @@
 							'aria-multiline': 'true',
 							class: 'comment-body doc-text comment-text'
 						},
+						// Chrome on Android gives handleKeyDown no Enter, since a keyboard on the
+						// screen sends confused ones. This hears of every key first.
+						handleDOMEvents: {
+							keydown: (view, e) => {
+								if (!sends(e) || !/Android/.test(navigator.userAgent)) return false;
+								e.preventDefault();
+								// A word still being composed, as nearly every word is there, is read first.
+								(
+									view as unknown as { domObserver: { forceFlush(): void } }
+								).domObserver.forceFlush();
+								onsend?.();
+								return true;
+							}
+						},
 						handleKeyDown: (_view, e) => {
 							if (tools?.keydown(e)) return true;
-							if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+							if (sends(e)) {
 								e.preventDefault();
 								onsend?.();
 								return true;
