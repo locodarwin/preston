@@ -61,7 +61,18 @@ func TestAFullDiskLosesNothing(t *testing.T) {
 			jar, _ := cookiejar.New(nil)
 			window := &http.Client{Jar: jar}
 			if round > 0 {
-				if code, err := k.signIn(window); err != nil || code != http.StatusServiceUnavailable {
+				code, err := k.signIn(window)
+				// The database's log can have room for it within itself, whatever the
+				// disk has. The key is used then, and only a start gives another.
+				for n := 0; err == nil && code == http.StatusOK && n < 20; n++ {
+					k.kill()
+					if err := k.start(); err != nil {
+						t.Fatalf("with a full disk %v", err)
+					}
+					window.Jar, _ = cookiejar.New(nil)
+					code, err = k.signIn(window)
+				}
+				if err != nil || code != http.StatusServiceUnavailable {
 					t.Errorf("signing in with a full disk = %d %v", code, err)
 				}
 			}
