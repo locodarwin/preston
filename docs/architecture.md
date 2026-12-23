@@ -187,6 +187,8 @@ What the server says when it refuses an edit is shown to a person. A message tha
 
 **Words typed offline on a note that was moved out of your sight.** The server refuses them with `not_allowed`, in the same words as for a note that never existed. The device keeps them in Recovered text, whether the refusal or `gone` comes first.
 
+**A drawing made or changed offline on such a note.** Recovered text has a picture of it, as an SVG file to save, and its words (`recovered/drawings.ts`). A drawing this person began is kept whole. Of someone else's it has the shapes that this person changed.
+
 **An old change of place that arrives after a newer one.** Each field keeps its newest value by clock, so an older place is ignored. The words sent with it are kept.
 
 **Two people move one note to two places, offline.** While both still see it, the newer move wins, on every device. If the first to arrive took the note out of the other's sight (to an Unfiled, or a subnotebook the other isn't in), the other's move is refused, even when it is newer: someone who cannot see a note cannot fetch it back. Their device then gets `gone`. Either way the note is in one place everywhere, and words are in the note or in Recovered text.

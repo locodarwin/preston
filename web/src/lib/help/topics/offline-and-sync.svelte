@@ -73,7 +73,10 @@
 	you wrote is then kept in Recovered text. A message says so, and a link shows under the sync dot,
 	or in the top bar on a phone.
 </p>
-<p>A picture that can't be sent to its note goes there too, and you can save it as a file.</p>
+<p>
+	A picture that can't be sent to its note goes there too, and so does a drawing you made or
+	changed, with the words in it. You can save either as a file.
+</p>
 <p>
 	Each entry shows what you wrote, where it was, when, and why it wasn't saved. You can copy it,
 	save it as a text file or delete it. It stays on this device, even after you sign out, until you

@@ -1,5 +1,6 @@
-// A comment being written on something that goes away: the box can't stay, so what was
-// written is in Recovered text and the person is told, right then.
+// A comment being written, or a drawing made, on something that goes away: it can't stay,
+// so it is in Recovered text and the person is told, right then.
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './test';
 import {
 	apiCall,
@@ -9,7 +10,8 @@ import {
 	noteAt,
 	noteText,
 	SIGNED_OUT,
-	startThread
+	startThread,
+	synced
 } from './helpers';
 
 const kept = async (page: Page, words: string) => {
@@ -61,4 +63,62 @@ test('a reply in a thread that is deleted while it is written', async ({ browser
 	await expect(card).toBeHidden();
 	await expect(noteText(page)).toContainText('Ships.');
 	await kept(page, 'The old one, by the bridge');
+});
+
+test('a drawing made offline on a note that is moved out of sight', async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'drawn with a mouse at the desktop width');
+	const { owner, page, ws, id } = await begin(browser);
+	await page.goto(noteAt(ws, id));
+	await expect(noteText(page)).toContainText('Ships.');
+	await synced(page);
+	await page.context().setOffline(true);
+	await noteText(page).click();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('/draw');
+	await page.getByRole('option', { name: 'Drawing' }).click();
+	const picker = page.getByRole('dialog', { name: 'Insert a drawing' });
+	await picker.getByRole('button', { name: /Blank/ }).click();
+	const editor = page.getByRole('dialog', { name: /^Edit/ });
+	const stage = editor.getByRole('application');
+	const area = (await stage.boundingBox())!;
+	const tools = editor.getByRole('toolbar', { name: 'Tools' });
+	for (const [i, words] of ['Pier', 'Bridge', 'Mill'].entries()) {
+		await tools.getByRole('button', { name: 'Box' }).click();
+		await page.mouse.click(area.x + area.width * (0.25 + i * 0.25), area.y + area.height / 2);
+		await stage.getByRole('button', { name: 'Box', exact: true }).dblclick();
+		await editor.getByLabel('Words in the shape').fill(words);
+		await page.keyboard.press('Enter');
+		await expect(stage.getByRole('button', { name: `Box: ${words}` })).toBeVisible();
+	}
+	await editor.getByRole('button', { name: 'Done' }).click();
+	await expect(editor).toBeHidden();
+	const res = await apiCall(owner, 'POST', `/notebooks/${ws}/note-moves`, { note_ids: [id] });
+	expect(res.status).toBe(200);
+	await page.context().setOffline(false);
+	await expect(noteText(page)).toBeHidden({ timeout: 20_000 });
+	await expect(
+		page.getByRole('alert').filter({ hasText: 'kept in Recovered text' }).first()
+	).toBeVisible();
+
+	await page.goto('/recovered');
+	const item = page.getByRole('article').filter({ hasText: 'Drawing in a note' });
+	await expect(item).toHaveCount(1);
+	await expect(item.getByRole('group')).toContainText('Pier\nBridge\nMill');
+	const picture = item.getByRole('img');
+	await expect
+		.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+		.toBeGreaterThan(50);
+	expect(await picture.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+	const saving = page.waitForEvent('download');
+	await item.getByRole('button', { name: /^Save the file/ }).click();
+	const file = await saving;
+	expect(file.suggestedFilename()).toMatch(/\.svg$/);
+	const svg = readFileSync((await file.path())!, 'utf8');
+	for (const words of ['Pier', 'Bridge', 'Mill']) expect(svg).toContain(words);
+	// Nor does the note's own text show a marker that says nothing to anyone.
+	await expect(page.getByRole('main')).not.toContainText('preston:drawing');
 });

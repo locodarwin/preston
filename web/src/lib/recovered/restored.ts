@@ -18,6 +18,7 @@ import { Replica, rowKey, type Op, type Row } from '../sync/replica.svelte';
 import { epochTime, RESTORED_KEY } from '../owner';
 import { toasts } from '../toasts.svelte';
 import { askHeld, fateOf, newest, timeOf, type Fate, type Held } from './held';
+import { pictureFile, wordsOf } from './drawings';
 import { keep, lostFile, Shelf, typingOf, WRITTEN, type Names, type Refused } from './keep';
 import { asEdit } from './others';
 import { toRecovered } from './show';
@@ -447,9 +448,7 @@ export class Restored {
 			const fields: Row['values'] = {
 				note_id: (row ?? shapes[0]).values.note_id,
 				name: row && !theirs(row, 'name') ? row.values.name : '',
-				text: inReadingOrder(said.filter((s) => !theirs(s, 'text')))
-					.map((s) => text(s.values.text))
-					.join('\n')
+				text: wordsOf(said.filter((s) => !theirs(s, 'text')))
 			};
 			const changed = isNamed ? [row, ...lacking] : lacking;
 			const at = changed
@@ -457,8 +456,8 @@ export class Restored {
 				.sort()
 				.at(-1)!;
 			const name = text(fields.name);
-			const picture = seen.length ? await this.#pictureOf(seen, name) : undefined;
-			if (!fields.text && !name && !picture) continue;
+			const file = await pictureFile(this.b.ws, seen, name).catch(() => undefined);
+			if (!fields.text && !name && !file) continue;
 			lost.push({
 				op: {
 					opId: `restored:note_drawing:${id}:${at}`,
@@ -468,26 +467,10 @@ export class Restored {
 					fields
 				},
 				why: what === 'closed' ? GONE : WHY,
-				...(picture
-					? { file: { name: `${name || 'Drawing'}.svg`, mime: 'image/svg+xml', bytes: picture } }
-					: {})
+				...(file ? { file } : {})
 			});
 		}
 		await this.#keep(lost);
-	}
-
-	async #pictureOf(shapes: Row[], name: string): Promise<string | undefined> {
-		try {
-			const [{ pictureOf }, { inOrder, shapeOf }] = await Promise.all([
-				import('../drawingPaint'),
-				import('../drawing')
-			]);
-			const all = inOrder(shapes.map((r) => shapeOf(r.id, r.values)));
-			return await pictureOf(this.b.ws, all, name);
-		} catch (err) {
-			console.warn('Preston: a drawing is kept without its picture:', err);
-			return undefined;
-		}
 	}
 
 	/** Comments not posted yet, on what is gone. */
@@ -553,7 +536,8 @@ function namedByMe(replica: Replica, device: string): Names {
 			return { ...row, values };
 		},
 		noteUpdates: () => [],
-		gone: new Map()
+		gone: new Map(),
+		rows: new Map()
 	};
 }
 
@@ -563,13 +547,6 @@ function asOp(row: Row, fields: Row['values']): Op {
 	const { entity, id } = row;
 	return { opId: `restored:${entity}:${id}:${hlc}`, entity, id, hlc, fields };
 }
-
-/** From the top left on, as a drawing's words are read. */
-function inReadingOrder(shapes: Row[]): Row[] {
-	const at = (r: Row, side: 'x' | 'y') => Number((r.values.box as Values | null)?.[side]) || 0;
-	return [...shapes].sort((a, b) => at(a, 'y') - at(b, 'y') || at(a, 'x') - at(b, 'x'));
-}
-type Values = Row['values'];
 
 interface Doc {
 	/** The note's. */

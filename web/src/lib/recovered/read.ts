@@ -34,6 +34,9 @@ function blocksOf(doc: Y.Doc, manager: MarkdownManager): string[] {
 	const json = yXmlFragmentToProsemirrorJSON(doc.getXmlFragment(FRAGMENT)) as JSONContent;
 	return (json.content ?? []).map((block) => {
 		let text = '';
+		// The drawing is kept by itself, or is on the server: its marker says nothing to a person.
+		if (block.type === 'drawingEmbed')
+			return block.attrs?.name ? `(Drawing: ${block.attrs.name})` : '(Drawing)';
 		try {
 			text = manager.serialize({ type: 'doc', content: [block] });
 		} catch {

@@ -57,7 +57,10 @@ function standardProbe(): HTMLElement {
 
 async function asDataUrl(url: string): Promise<string | null> {
 	try {
-		const res = await fetch(url);
+		// What the device holds first: the server gives no picture of a note that has gone.
+		const held =
+			typeof caches === 'undefined' ? undefined : await caches.match(url, { ignoreVary: true });
+		const res = held ?? (await fetch(url));
 		if (!res.ok) return null;
 		const blob = await res.blob();
 		if (blob.size > 2 * 1024 * 1024) return null;

@@ -6,8 +6,9 @@ import type { Entity, Values } from '../sync/entities';
 import type { Picture } from '../sync/db';
 import { docKey } from '../sync/liveBody';
 import { sayNoRoom } from '../sync/noRoom';
-import type { Edit, Op, Replica } from '../sync/replica.svelte';
+import type { Edit, Op, Replica, Row } from '../sync/replica.svelte';
 import { madeAt } from '../uuid';
+import type { DrawnRow } from './drawings';
 import {
 	recoveredDB,
 	type Part,
@@ -55,7 +56,9 @@ export function lostFile(p: Picture, why: string): Refused {
 }
 
 /** What is asked of a copy: what things are called, and the rest of a document. */
-export type Names = Pick<Replica, 'get' | 'noteUpdates' | 'gone'>;
+export type Names = Pick<Replica, 'get' | 'noteUpdates' | 'gone'> & {
+	readonly rows: ReadonlyMap<string, Row>;
+};
 
 /** The note an op types in, or null for any other edit. */
 export function typingIn(op: Edit, replica?: Names): string | null {
@@ -202,9 +205,17 @@ export async function keep(
 		return e;
 	};
 
+	const drawings = new Map<string, Refused[]>();
 	for (const r of refused) {
 		const { op } = r;
 		if (known.has(op.opId)) continue;
+		// One that was put together already has its picture and its words (restored.ts).
+		const isWhole = !!r.file || op.opId.startsWith('restored:');
+		const drawing = isWhole ? '' : drawingOf(op, valuesOf(op.entity, op.id));
+		if (drawing) {
+			drawings.set(drawing, [...(drawings.get(drawing) ?? []), r]);
+			continue;
+		}
 		const note = typingIn(op, replica);
 		if (note) {
 			const data = str(op.fields.data);
@@ -242,8 +253,60 @@ export async function keep(
 		put(e, parts);
 		if (r.file) e.file = r.file;
 	}
+	for (const [id, edits] of drawings) {
+		const { note, name, shapes } = drawn(user, id, edits, replica);
+		const text = shapes.length ? (await import('./drawings')).wordsOf(shapes) : '';
+		const file = shapes.length
+			? await (await import('./drawings')).pictureFile(ws, shapes, name)
+			: undefined;
+		if (!file && !name.trim() && !text) continue;
+		for (const r of edits) {
+			const e = entry('drawing', id, nameOf('note', note), '', r);
+			put(e, [
+				...(name.trim() ? [{ label: 'Name', text: name }] : []),
+				...(text ? [{ label: 'Text', text }] : [])
+			]);
+			if (file) e.file = file;
+		}
+	}
 	await shelf.add([...made.values()]);
 	return made.size;
+}
+
+/** The drawing an edit is to, or empty. */
+function drawingOf(op: Edit, row?: Values): string {
+	if (op.entity === 'note_drawing') return op.id;
+	return op.entity === 'drawing_shape' ? str(op.fields.drawing_id ?? row?.drawing_id) : '';
+}
+
+/**
+ * What to keep of a drawing for the edits to it: the shapes they made or changed, as they
+ * are by now. One that this person began is kept whole, with what was sent before.
+ */
+function drawn(user: string, id: string, edits: Refused[], replica?: Names) {
+	const rows = new Map<string, DrawnRow>();
+	const held = replica?.get('note_drawing', id)?.values;
+	const made = edits.find((r) => r.op.entity === 'note_drawing' && r.op.fields.note_id)?.op.fields;
+	const isTouched = edits.some((r) => r.op.entity === 'drawing_shape');
+	if (made || (isTouched && held?.made_by === user))
+		for (const r of replica?.rows.values() ?? [])
+			if (r.entity === 'drawing_shape' && r.values.drawing_id === id) rows.set(r.id, r);
+	let name = str(made?.name);
+	let note = str(made?.note_id ?? held?.note_id);
+	for (const { op } of edits) {
+		if (op.entity === 'note_drawing') {
+			name = str(op.fields.name) || name;
+			continue;
+		}
+		const values = rows.get(op.id)?.values ?? replica?.get(op.entity, op.id)?.values;
+		note ||= str(op.fields.note_id ?? values?.note_id);
+		rows.set(op.id, { id: op.id, values: { ...values, ...op.fields } });
+	}
+	// A change of a shape that is not here says too little to draw it by, but for its words.
+	const shapes = [...rows.values()].filter(
+		(r) => r.values.deleted_at == null && (r.values.kind || str(r.values.text).trim())
+	);
+	return { note, name, shapes };
 }
 
 /** What was written in a field of a note, under the field's name; a link by the note's name. */
