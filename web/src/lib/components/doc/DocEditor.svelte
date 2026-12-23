@@ -320,7 +320,7 @@
 			import('../../docs/extensions'),
 			import('@tiptap/extensions'),
 			import('@tiptap/markdown'),
-			import('@tiptap/extension-collaboration'),
+			import('../../docs/liveText'),
 			import('@tiptap/extension-collaboration-caret'),
 			import('../../sync/docs'),
 			readOnly ? null : import('./DocTools.svelte'),
@@ -343,7 +343,7 @@
 				{ docExtensions },
 				{ Placeholder },
 				{ Markdown },
-				{ default: Collaboration },
+				{ LiveText },
 				{ default: CollaborationCaret },
 				{ LiveDoc, DocPresence },
 				toolsModule,
@@ -417,7 +417,7 @@
 									})
 								]
 							: []),
-						Collaboration.configure({
+						LiveText.configure({
 							document: d.ydoc,
 							field: FRAGMENT,
 							yUndoOptions: { undoManager }

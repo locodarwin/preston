@@ -16,6 +16,7 @@ import type { Schema } from '@tiptap/pm/model';
 import { Transform } from '@tiptap/pm/transform';
 import * as Y from 'yjs';
 import { FRAGMENT } from '../sync/liveBody';
+import { fillLines } from './fillLines';
 
 export class MarkdownCopy {
 	#copy = new Y.Doc();
@@ -45,7 +46,11 @@ export class MarkdownCopy {
 			? schema.nodeFromJSON(json)
 			: schema.topNodeType.createAndFill()!;
 		const { doc } = new Transform(note).replaceWith(0, note.content.size, said.content);
-		this.#copy.transact(() => updateYFragment(this.#copy, fragment, doc, meta));
+		const from = Y.getState(this.#copy.store, this.#copy.clientID);
+		this.#copy.transact(() => {
+			updateYFragment(this.#copy, fragment, doc, meta);
+			fillLines(this.#copy, from, schema);
+		});
 		// The origin the editor's own typing has, so that Undo takes it back.
 		Y.applyUpdate(this.note, Y.encodeStateAsUpdate(this.#copy, before), ySyncPluginKey);
 	}

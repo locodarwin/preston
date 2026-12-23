@@ -168,7 +168,9 @@ function create(child: Child): Y.XmlElement | Y.XmlText {
 	const el = new Y.XmlElement(child.type.name);
 	for (const [key, value] of Object.entries(child.attrs))
 		if (value !== null && value !== undefined) el.setAttribute(key, value as string);
-	el.insert(0, childrenOf(child).map(create));
+	const inside = childrenOf(child).map(create);
+	// An empty line has its text, for two people who begin in it at once to share.
+	el.insert(0, inside.length || !child.isTextblock ? inside : [new Y.XmlText()]);
 	return el;
 }
 

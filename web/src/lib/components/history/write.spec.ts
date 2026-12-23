@@ -51,6 +51,13 @@ const says = (doc: Y.Doc) => {
 	return s.textBetween(0, s.content.size, '|', '\n');
 };
 
+it('gives an empty line its text, for two who begin in it at once to share', () => {
+	const doc = docOf(of(p('one'), p(), bulletList.create(null, listItem.create(null, p()))));
+	const isLine = (x: unknown) => x instanceof Y.XmlElement && x.nodeName === 'paragraph';
+	const lines = [...fragOf(doc).createTreeWalker(isLine)] as Y.XmlElement[];
+	expect(lines.map((x) => x.length)).toEqual([1, 1, 1]);
+});
+
 describe('writing a text', () => {
 	/** A text of anything a note holds, by chance. */
 	function chance(r: () => number): PNode {

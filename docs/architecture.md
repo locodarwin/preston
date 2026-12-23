@@ -243,6 +243,14 @@ Each note is its own Yjs document. The server merges updates in Go and writes th
 
 People with a note open are in a room together, for their cursors and names. The room goes by who sees the note and by who may know of whom.
 
+Whoever makes a line in a note makes its text with it, empty as it is: the editor (`docs/liveText.ts`), the Markdown view, a restore from history and the server. Two people who begin to write in that line at once then write in one text. With none there, each would make their own, and the editor would copy one into the other on both sides, so letters were there twice.
+
+### Undo
+
+Undo is each person's own and lives with the open note: it takes back and brings back only what they did there, still works when the note is moved while it is open, and starts anew after a reload. `docs/undo.ts` is Yjs's undo with its faults put right, and every live text uses it.
+
+When nobody else has taken away, moved or written in what a step changed, the step goes back exactly. Otherwise it is looked at first (`docs/undoLook.ts`). What it brings back goes beside the words it stood by, wherever those are now. A step that would put words there twice, take away what somebody else wrote, or leave a list or table the editor would clear away is passed over, and undo goes on to the one before.
+
 ## History
 
 A note's history has a version for each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most) and one for each body written whole. It thins with age. `web/src/lib/components/history` compares two of them (`compare.ts`): paragraphs first, then words within a pair of paragraphs.

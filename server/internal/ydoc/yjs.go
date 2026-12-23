@@ -206,6 +206,10 @@ func build(txn *crdt.Transaction, parent inserter, index int, content []*Node) {
 			}
 			if len(n.Content) > 0 {
 				build(txn, e, 0, n.Content)
+			} else if textblocks[n.Type] {
+				// Its text, for two people who begin in it at once to share: with
+				// none there, each would make their own.
+				e.InsertText(txn, 0, crdt.NewYXmlText())
 			}
 			i++
 		}
