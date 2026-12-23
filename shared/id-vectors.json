@@ -1,0 +1,199 @@
+{
+	"_comment": "Rows whose ID is worked out from their fields, so that devices apart make one row, and the ID each gets: a version 8 UUID over the first 16 bytes of a SHA-256. Checked by server/internal/syncer/workedids_test.go, and by the web app's own derivation. templates are the IDs of the built-in page templates in the library.",
+	"rows": [
+		{
+			"entity": "page_file",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"page_id": "0193a000-0000-7000-8000-00000000000e",
+				"file_id": "0193a000-0000-7000-8000-00000000000f"
+			},
+			"id": "f0a788b5-f4e1-81f0-80d4-f2df0d4d8f89"
+		},
+		{
+			"entity": "page_file",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"page_id": "0193a000-0000-7000-8000-00000000000f",
+				"file_id": "0193a000-0000-7000-8000-00000000000e"
+			},
+			"id": "13085704-949f-8419-9fab-5232c8b6704a"
+		},
+		{
+			"entity": "space",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"project_id": "0193a000-0000-7000-8000-00000000000b",
+				"kind": "bible"
+			},
+			"id": "74a3bd94-0753-87a9-8c95-b389b35835f8"
+		},
+		{
+			"entity": "space",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"series_id": "0193a000-0000-7000-8000-00000000000c",
+				"kind": "bible"
+			},
+			"id": "434f8331-d3c3-8137-ab6b-08081215285d"
+		},
+		{
+			"entity": "space",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"project_id": "0193a000-0000-7000-8000-00000000000b",
+				"kind": "notes"
+			},
+			"id": "0f9c9dc0-9f36-8f19-86f8-89398a7b9e61"
+		},
+		{
+			"entity": "space",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"series_id": "0193a000-0000-7000-8000-00000000000c",
+				"kind": "notes"
+			},
+			"id": "26b2ea7a-bb40-84ec-9799-de40f7fa66a6"
+		},
+		{
+			"entity": "space_link",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"space_id": "74a3bd94-0753-87a9-8c95-b389b35835f8",
+				"series_id": "0193a000-0000-7000-8000-00000000000c"
+			},
+			"id": "e27692c5-c775-844a-8484-7067e3f3ff18"
+		},
+		{
+			"entity": "space_link",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"space_id": "74a3bd94-0753-87a9-8c95-b389b35835f8",
+				"project_id": "0193a000-0000-7000-8000-00000000000f"
+			},
+			"id": "f9ab47b6-4090-8597-92a3-59791753584e"
+		},
+		{
+			"entity": "page_field",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"page_id": "0193a000-0000-7000-8000-00000000000e",
+				"field_id": "character-born"
+			},
+			"id": "b7f88b1e-693f-8a96-bdbd-8d465ec030a9"
+		},
+		{
+			"entity": "dictionary_word",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"user_id": "0193a000-0000-7000-8000-00000000000d",
+				"word": "Mara"
+			},
+			"id": "40910bb1-b5a0-808c-8dff-1bd9622bc632"
+		},
+		{
+			"entity": "dictionary_word",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"user_id": "0193a000-0000-7000-8000-00000000000d",
+				"word": "mara"
+			},
+			"id": "5753eed4-20d4-8fb6-a22b-3f2a03486431"
+		},
+		{
+			"entity": "dictionary_word",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"user_id": "0193a000-0000-7000-8000-00000000000d",
+				"word": "\u00c9owyn"
+			},
+			"id": "41e3dabc-e0be-8e86-bce7-2688cb64f2e3"
+		},
+		{
+			"entity": "dictionary_word",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"user_id": "0193a000-0000-7000-8000-00000000000d",
+				"word": "E\u0301owyn"
+			},
+			"id": "3666669e-c0e3-89c1-b635-863d33d098e0"
+		},
+		{
+			"entity": "dictionary_word",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"user_id": "0193a000-0000-7000-8000-00000000000d",
+				"word": "don\u2019t"
+			},
+			"id": "0528813e-0658-8dee-821d-7e87dc192f48"
+		},
+		{
+			"entity": "dictionary_word",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"user_id": "0193a000-0000-7000-8000-00000000000d",
+				"word": "na\u00efve caf\u00e9"
+			},
+			"id": "f1e26441-3d38-8968-baaf-777ae4cc5564"
+		},
+		{
+			"entity": "dictionary_word",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"user_id": "0193a000-0000-7000-8000-00000000000d",
+				"word": "\u9f8d"
+			},
+			"id": "eb74cb6a-e4e3-80e5-bfca-8596d5f3f292"
+		},
+		{
+			"entity": "dictionary_word",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"project_id": "0193a000-0000-7000-8000-00000000000b",
+				"word": "Mara"
+			},
+			"id": "15daba94-42c9-8c6f-b8cb-f38a5f4e6657"
+		},
+		{
+			"entity": "dictionary_word",
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"series_id": "0193a000-0000-7000-8000-00000000000c",
+				"word": "Mara"
+			},
+			"id": "d5db080c-7c8f-8f04-952e-50c80f64cd12"
+		}
+	],
+	"templates": [
+		{
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"key": "character",
+			"id": "202af41a-f2ba-8077-ae27-b11e7e504dc0"
+		},
+		{
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"key": "minor-character",
+			"id": "95eda3c6-8838-8688-9a0c-8698e05aa530"
+		},
+		{
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"key": "place",
+			"id": "a46ed976-b70c-8d6a-8848-3c21cd167872"
+		},
+		{
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"key": "faction",
+			"id": "504fb0e5-16a7-8ba2-b489-b8230e363976"
+		},
+		{
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"key": "object",
+			"id": "ddc3d366-7af6-8004-973f-e8d21bce15a3"
+		},
+		{
+			"library_id": "0193a000-0000-7000-8000-00000000000a",
+			"key": "event",
+			"id": "e783ff1c-f5f0-8780-bda1-b430be177677"
+		}
+	]
+}

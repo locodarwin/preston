@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { settingsNav } from './settingsNav';
+
+const library = {
+	id: 'w1',
+	name: 'Garden',
+	slug: 'garden',
+	role: 'owner' as 'owner' | 'guest',
+	isPersonal: false
+};
+
+const labels = (local: boolean, instanceAdmin = true) =>
+	settingsNav({ library, local, instanceAdmin }).flatMap((g) => g.items.map((i) => i.label));
+
+describe('settingsNav', () => {
+	it('offers tokens on this computer, for a program working there', () => {
+		const here = labels(true);
+		for (const label of ['Security', 'API tokens']) expect(here).toContain(label);
+		expect(here).not.toContain('Admin');
+	});
+
+	it('offers Admin on a server, to its admins only', () => {
+		expect(labels(false)).toContain('Admin');
+		expect(labels(false, false)).not.toContain('Admin');
+	});
+
+	it("shows a library's people to its members, and not to guests or in a personal one", () => {
+		const of = (w: Partial<typeof library>) =>
+			settingsNav({ library: { ...library, ...w }, local: false, instanceAdmin: false })
+				.find((g) => g.id === 'library')
+				?.items.map((i) => i.label);
+		expect(of({})).toEqual(['General', 'People', 'Library themes']);
+		expect(of({ role: 'guest' })).toEqual(['General', 'Library themes']);
+		expect(of({ isPersonal: true })).toEqual(['General']);
+	});
+});

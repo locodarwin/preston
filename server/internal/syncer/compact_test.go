@@ -1,0 +1,161 @@
+package syncer_test
+
+import (
+	"context"
+	"os"
+	"regexp"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/locodarwin/preston/server/internal/apperr"
+	"github.com/locodarwin/preston/server/internal/db"
+	"github.com/locodarwin/preston/server/internal/dbtest"
+	"github.com/locodarwin/preston/server/internal/store"
+	"github.com/locodarwin/preston/server/internal/syncer"
+)
+
+// TestCompactionSendsLateDevicesBack has a laptop go offline with an
+// edit unsent while the log moves on and is compacted. When it comes
+// back it pushes, is told to bootstrap, and its edit is in what it gets;
+// a device that kept up is not disturbed.
+func TestCompactionSendsLateDevicesBack(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		w := newWorld(t, d)
+		owner := w.users["owner"]
+		project, section := uuid.NewString(), uuid.NewString()
+		now := time.Now()
+		for _, r := range w.push("owner",
+			op("project", project, hlcAt(now, "own1"), newProject("Garden")),
+			op("section", section, hlcAt(now.Add(time.Millisecond), "own1"), newSection(project, "Water")),
+		) {
+			wantStatus(t, r, "applied")
+		}
+		snap, err := w.svc.Bootstrap(ctx, owner, w.ws)
+		must(t, err)
+		laptopSeq := snap.Seq
+		// Made offline, sent only when the laptop is back.
+		unsent := op("section", section, hlcAt(now.Add(2*time.Millisecond), "lap1"), map[string]any{"title": "Water the beans"})
+
+		for _, r := range w.push("owner",
+			op("section", uuid.NewString(), hlcAt(now.Add(3*time.Millisecond), "own1"), newSection(project, "Weed")),
+			op("section", section, hlcAt(now.Add(4*time.Millisecond), "own1"), map[string]any{"synopsis": "Before noon"}),
+		) {
+			wantStatus(t, r, "applied")
+		}
+		current, err := w.st.GetChangeSeq(ctx, w.ws)
+		must(t, err)
+
+		// Nothing is old enough yet.
+		got, err := w.svc.Compact(ctx, time.Now())
+		must(t, err)
+		if got.Changes != 0 {
+			t.Fatalf("compacted %d fresh changes", got.Changes)
+		}
+		got, err = w.svc.Compact(ctx, time.Now().Add(syncer.LogKeep+time.Hour))
+		must(t, err)
+		if got.Changes != current {
+			t.Fatalf("compacted %d changes, want %d", got.Changes, current)
+		}
+
+		// A device that had pulled everything carries on.
+		if _, err := w.svc.Pull(ctx, owner, w.ws, current); err != nil {
+			t.Fatalf("pull from the top of the log: %v", err)
+		}
+		// The laptop sends its edit first, as the app does on reconnect,
+		// then is told it is too far behind.
+		wantStatus(t, w.push("owner", unsent)[0], "applied")
+		if _, err := w.svc.Pull(ctx, owner, w.ws, laptopSeq); apperr.KindOf(err) != apperr.Gone {
+			t.Fatalf("pull from below the floor = %v, want Gone", err)
+		}
+		snap, err = w.svc.Bootstrap(ctx, owner, w.ws)
+		must(t, err)
+		var title, synopsis any
+		for _, r := range snap.Rows {
+			if r.ID == section {
+				title, synopsis = r.Fields["title"], r.Fields["synopsis"]
+			}
+		}
+		if title != "Water the beans" || synopsis != "Before noon" {
+			t.Fatalf("after bootstrapping again the section is %q / %q, want the laptop's title and the owner's synopsis", title, synopsis)
+		}
+		if _, err := w.svc.Pull(ctx, owner, w.ws, snap.Seq); err != nil {
+			t.Fatalf("pull after bootstrapping again: %v", err)
+		}
+
+		// Long after, the op IDs are forgotten too; the laptop's edit sent
+		// again (its answer lost) still changes nothing.
+		got, err = w.svc.Compact(ctx, time.Now().Add(100*24*time.Hour))
+		must(t, err)
+		if got.Ops == 0 {
+			t.Fatal("no op IDs were forgotten")
+		}
+		before, err := w.st.GetChangeSeq(ctx, w.ws)
+		must(t, err)
+		wantStatus(t, w.push("owner", unsent)[0], "applied")
+		if after, err := w.st.GetChangeSeq(ctx, w.ws); err != nil || after != before {
+			t.Fatalf("an op sent again logged a change: seq %d -> %d (%v)", before, after, err)
+		}
+	})
+}
+
+func TestEpoch(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		w := newWorld(t, d)
+		snap, err := w.svc.Bootstrap(ctx, w.users["owner"], w.ws)
+		must(t, err)
+		if snap.Epoch == "" {
+			t.Fatal("bootstrap gave no epoch")
+		}
+		must(t, w.svc.CheckEpoch(ctx, snap.Epoch))
+		for _, e := range []string{"", "another"} {
+			if err := w.svc.CheckEpoch(ctx, e); apperr.KindOf(err) != apperr.Gone {
+				t.Errorf("epoch %q: %v, want Gone", e, err)
+			}
+		}
+		// A restore writes a new one, which a restarted server reads.
+		must(t, w.st.SetInstanceSetting(ctx, store.SyncEpochKey, "restored"))
+		fresh := syncer.New(w.st, nil, nil)
+		if err := fresh.CheckEpoch(ctx, snap.Epoch); apperr.KindOf(err) != apperr.Gone {
+			t.Errorf("old epoch after a restore: %v, want Gone", err)
+		}
+	})
+}
+
+func TestCheckSchema(t *testing.T) {
+	if err := syncer.CheckSchema(syncer.Schema); err != nil {
+		t.Errorf("current schema: %v", err)
+	}
+	// 0 is a request that names none.
+	for _, v := range []int{0, syncer.Schema - 1, syncer.Schema + 1} {
+		if err := syncer.CheckSchema(v); apperr.KindOf(err) != apperr.UpdateRequired {
+			t.Errorf("schema %d: %v, want UpdateRequired", v, err)
+		}
+	}
+}
+
+// fingerprints records the synced fields each schema version had. When
+// this test fails, the fields have changed: if an app from before the
+// change could send ops this server refuses or misreads (a new required
+// field, a renamed one), raise syncer.Schema and SYNC_SCHEMA in
+// web/src/lib/sync/entities.ts and add the new fingerprint; otherwise
+// update the current one.
+var fingerprints = map[int]string{
+	1: "82abc222a908bc33",
+}
+
+func TestSchemaFingerprint(t *testing.T) {
+	if got := syncer.Fingerprint(); fingerprints[syncer.Schema] != got {
+		t.Errorf("the synced fields changed (fingerprint %s, recorded %q for schema %d); see fingerprints", got, fingerprints[syncer.Schema], syncer.Schema)
+	}
+	src, err := os.ReadFile("../../../web/src/lib/sync/entities.ts")
+	must(t, err)
+	m := regexp.MustCompile(`export const SYNC_SCHEMA = (\d+);`).FindSubmatch(src)
+	if m == nil || string(m[1]) != strconv.Itoa(syncer.Schema) {
+		t.Errorf("entities.ts has SYNC_SCHEMA %q, want %d", m, syncer.Schema)
+	}
+}

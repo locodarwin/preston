@@ -1,0 +1,35 @@
+<script lang="ts">
+	import Tip from '../../components/help/Tip.svelte';
+	import { resolve } from '$app/paths';
+</script>
+
+<p>A token lets a script or another app use Preston as you. Nothing else in Preston needs one.</p>
+
+<h2 id="tokens" tabindex="-1">API tokens</h2>
+<p>
+	In Settings, API tokens, give the token a name, choose what it can do, which libraries it reaches
+	and when it expires, then choose Make a token. Preston shows it once, so copy it then. Send it
+	with each request in a header: <code>Authorization: Bearer</code>, then the token. The
+	<a href={resolve('/api/docs')}>API reference</a> lists every endpoint.
+</p>
+<p>
+	A token can never do more than you can. It cannot sign in, manage your account or other tokens,
+	change who is in a library, or use admin powers. Its changes count as yours.
+</p>
+<p>
+	Change, beside a token, chooses which libraries it reaches. The token itself stays the same. If
+	you leave a library, your tokens stop reaching it.
+</p>
+<p>If someone else may have seen a token, choose Revoke. It stops working at once.</p>
+
+<h2 id="this-computer" tabindex="-1">Programs on this computer</h2>
+<p>
+	In a library the desktop app keeps on this computer, Settings, API tokens shows the address a
+	script on the same computer can use. It works only while the app is open. The app keeps the same
+	port unless another program has taken it, so check the address again if a script can't connect.
+	Use
+	<code>127.0.0.1</code> as shown.
+</p>
+<Tip
+	>Any program running as you can use a token it can read. Keep tokens in files only you can read.</Tip
+>

@@ -1,0 +1,782 @@
+<script lang="ts">
+	import { goto, onNavigate } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { untrack, type Component } from 'svelte';
+	import Archive from '@lucide/svelte/icons/archive';
+	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
+	import LifeBuoy from '@lucide/svelte/icons/life-buoy';
+	import LibraryBig from '@lucide/svelte/icons/library-big';
+	import LogOut from '@lucide/svelte/icons/log-out';
+	import Palette from '@lucide/svelte/icons/palette';
+	import PanelLeft from '@lucide/svelte/icons/panel-left';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Settings from '@lucide/svelte/icons/settings';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import { messageOf } from '#lib/api/client.js';
+	import NotificationBell from '#lib/components/NotificationBell.svelte';
+	import { notifications, placeOf } from '#lib/notifications.svelte.js';
+	import SidebarLink from '#lib/components/SidebarLink.svelte';
+	import SyncDot from '#lib/components/SyncDot.svelte';
+	import LibrarySwitcher from '#lib/components/LibrarySwitcher.svelte';
+	import ProjectNav from '#lib/components/ProjectNav.svelte';
+	import SeriesNav from '#lib/components/SeriesNav.svelte';
+	import TabBar from '#lib/components/TabBar.svelte';
+	import Splitter from '#lib/components/Splitter.svelte';
+	import { layout, SIDEBAR } from '#lib/layout.svelte.js';
+	import { arrive } from '#lib/motion.js';
+	import { contextMenu } from '#lib/contextMenu.svelte.js';
+	import { phoneChrome, typing, ui } from '#lib/ui.svelte.js';
+	import { ACTIONS } from '#lib/keys/actions.js';
+	import { keymap } from '#lib/keys/keymap.svelte.js';
+	import { followElsewhere, notePlace } from '#lib/places.svelte.js';
+	import { preferences } from '#lib/preferences.svelte.js';
+	import { session } from '#lib/session.svelte.js';
+	import { canOrganize } from '#lib/roles.js';
+	import { isDesktop, keepLinksInWindow } from '#lib/desktop.js';
+	import { leave } from '#lib/leave.js';
+	import { recovered } from '#lib/recovered/recovered.svelte.js';
+	import { engine } from '#lib/sync/engine.svelte.js';
+	import { followOffered, followLibraryTheme, themeNotice } from '#lib/theme/follow.svelte.js';
+	import { presets } from '#lib/theme/presets.svelte.js';
+	import { toasts } from '#lib/toasts.svelte.js';
+	import { announce } from '#lib/announce.svelte.js';
+	import type { LayoutProps } from './$types';
+
+	let { children }: LayoutProps = $props();
+
+	// The sidebar's collapse and width are remembered per device (layout.svelte.ts).
+	const collapsed = $derived(layout.collapsed);
+
+	// The palette is not part of a first load: it comes when the browser has a
+	// moment, so opening it is still immediate, or at once if asked for first.
+	let CommandPalette = $state.raw<Component | null>(null);
+	const loadPalette = () =>
+		void import('#lib/components/CommandPalette.svelte').then((m) => (CommandPalette = m.default));
+	$effect(() => {
+		if (ui.overlay === 'palette') untrack(loadPalette);
+	});
+	// The shortcut sheet and the dialogs for a project and a series the same way.
+	let ShortcutHelp = $state.raw<Component | null>(null);
+	let ProjectDialog = $state.raw<Component | null>(null);
+	let SeriesDialog = $state.raw<Component | null>(null);
+	let ShareDialog = $state.raw<Component | null>(null);
+	let ExportDialog =
+		$state.raw<typeof import('#lib/components/exchange/ExportDialog.svelte').default>();
+	const loadHelp = () =>
+		void import('#lib/components/ShortcutHelp.svelte').then((m) => (ShortcutHelp = m.default));
+	const loadDialogs = () => {
+		void import('#lib/components/library/ProjectDialog.svelte').then(
+			(m) => (ProjectDialog = m.default)
+		);
+		void import('#lib/components/library/SeriesDialog.svelte').then(
+			(m) => (SeriesDialog = m.default)
+		);
+	};
+	const loadShare = () =>
+		void import('#lib/components/library/ShareDialog.svelte').then(
+			(m) => (ShareDialog = m.default)
+		);
+	let ImportBookDialog =
+		$state.raw<typeof import('#lib/components/exchange/ImportBookDialog.svelte').default>();
+	const loadImport = () =>
+		void import('#lib/components/exchange/ImportBookDialog.svelte').then(
+			(m) => (ImportBookDialog = m.default)
+		);
+	let ExportLibraryDialog =
+		$state.raw<typeof import('#lib/components/exchange/ExportLibraryDialog.svelte').default>();
+	const loadExportLibrary = () =>
+		void import('#lib/components/exchange/ExportLibraryDialog.svelte').then(
+			(m) => (ExportLibraryDialog = m.default)
+		);
+	let FolderDialog =
+		$state.raw<typeof import('#lib/components/exchange/FolderDialog.svelte').default>();
+	const loadFolder = () =>
+		void import('#lib/components/exchange/FolderDialog.svelte').then(
+			(m) => (FolderDialog = m.default)
+		);
+	const loadExport = () =>
+		void import('#lib/components/exchange/ExportDialog.svelte').then(
+			(m) => (ExportDialog = m.default)
+		);
+	let DraftDialog = $state.raw<Component | null>(null);
+	const loadDraft = () =>
+		void import('#lib/components/history/DraftDialog.svelte').then(
+			(m) => (DraftDialog = m.default)
+		);
+	$effect(() => {
+		if (ui.overlay === 'help') untrack(loadHelp);
+		else if (ui.overlay === 'project' || ui.overlay === 'series') untrack(loadDialogs);
+		else if (ui.overlay === 'share') untrack(loadShare);
+		else if (ui.overlay === 'export') untrack(loadExport);
+		else if (ui.overlay === 'export-library') untrack(loadExportLibrary);
+		else if (ui.overlay === 'import') untrack(loadImport);
+		else if (ui.overlay === 'folder') untrack(loadFolder);
+		else if (ui.overlay === 'draft') untrack(loadDraft);
+	});
+	// The notification panel the same way: when the browser has a moment, or
+	// at once if a bell is pressed first, which then opens it.
+	let NotificationPanel =
+		$state.raw<typeof import('#lib/components/NotificationPanel.svelte').default>();
+	const loadPanel = () =>
+		import('#lib/components/NotificationPanel.svelte').then((m) => (NotificationPanel = m.default));
+	let resizing = $state(false);
+	// A library theme in use follows its library's copy; the theme
+	// notice is the library's suggestion, or that the theme went away.
+	$effect(followLibraryTheme);
+	$effect(followOffered);
+	// A theme made from Omarchy's keeps this version's copy, and comes when chosen on another device.
+	$effect(() => presets.follow(preferences.current.customTheme));
+	const notice = $derived(themeNotice());
+	// Each of these comes once the browser has a moment, all in one go, so
+	// opening any of them is still immediate.
+	$effect(() => {
+		const all = () => {
+			loadPalette();
+			loadHelp();
+			loadDialogs();
+			void loadPanel();
+			// Pictures of a book that wait on this device, one refused before among them.
+			void import('#lib/sync/book/pictures.js').then((m) => m.sendPictures());
+			// The desktop app's readable copy of each project.
+			if (isDesktop())
+				void import('#lib/markdownFolder/folders.svelte.js').then((m) => m.keepFolders());
+		};
+		if (typeof requestIdleCallback !== 'function') return void setTimeout(all, 1000);
+		const idle = requestIdleCallback(all);
+		return () => cancelIdleCallback(idle);
+	});
+
+	// The connection going and coming back is said once, not shown as a
+	// toast: the sync dot shows it all the time.
+	let lastState = engine.state;
+	$effect(() => {
+		const now = engine.state;
+		untrack(() => {
+			if (now === 'offline' && lastState !== 'offline')
+				announce('Offline. Changes are kept here and sync when the connection is back.');
+			// Paused is said by the update toast, which stays on screen.
+			else if (now !== 'offline' && now !== 'paused' && lastState === 'offline')
+				announce(
+					engine.pending
+						? 'Back online. Syncing your changes.'
+						: 'Back online. Everything is synced.'
+				);
+			lastState = now;
+		});
+	});
+
+	// Moving between views: the new page rises a little and fades in (only
+	// fades with reduced motion; arrive in motion.ts). The sidebar and
+	// tab bar stay put. Opening a section or tidying the query is not a new view.
+	onNavigate((nav) => {
+		if (!nav.to || nav.from?.url.pathname === nav.to.url.pathname) return;
+		nav.complete.then(
+			() => {
+				const main = document.getElementById('main');
+				if (main) arrive(main);
+			},
+			() => {}
+		);
+	});
+
+	$effect(() => {
+		if (session.library) session.loadMembers(session.library.id);
+	});
+
+	// Hiding read notifications: the one opened goes once the person leaves where it led.
+	const place = $derived(placeOf(page.url));
+	$effect(() => {
+		const here = place;
+		untrack(() => notifications.at(here));
+	});
+
+	// Links from notifications and emails carry the library (&ws=<id>):
+	// switch to it if the user belongs to it, then drop it from the URL. One
+	// from an email also names its notification (&n=<id>), which opening it
+	// marks read.
+	const linkedLibrary = $derived(page.url.searchParams.get('ws'));
+	const linkedNotice = $derived(page.url.searchParams.get('n'));
+	$effect(() => {
+		const n = linkedNotice;
+		if (n) untrack(() => void notifications.readOpened(n));
+	});
+	$effect(() => {
+		const ws = linkedLibrary;
+		if (ws) untrack(() => void followLibraryLink(ws));
+	});
+
+	// Where the person is in each library, for switching back to it; and a
+	// link to another library's project, series or section switches to it.
+	$effect(() => notePlace(page.url));
+	$effect(() => followElsewhere(page.url));
+
+	async function followLibraryLink(ws: string) {
+		if (!session.libraries.some((w) => w.id === ws)) {
+			// Maybe joined since the list was loaded.
+			await session.loadLibraries().catch(() => {});
+		}
+		if (session.libraries.some((w) => w.id === ws)) session.select(ws);
+		else toasts.error('That link is for a library you are not a member of.');
+		const u = new URL(page.url.href);
+		if (u.searchParams.get('ws') !== ws) return;
+		u.searchParams.delete('ws');
+		u.searchParams.delete('n');
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- same page, one query parameter fewer
+		await goto(u, { replace: true, reset: false });
+	}
+
+	// The app's keyboard: the commands that work anywhere (COMMANDS in
+	// keys/commands.ts), as the person has them. Keys typed into a field,
+	// an overlay or a dialog belong to it, except the palette's; so do
+	// keys a focused row took first.
+	function keys(e: KeyboardEvent) {
+		const field =
+			typing(e) || ui.overlay !== null || !!(e.target as Element | null)?.closest?.('dialog[open]');
+		const id = keymap.match('anywhere', e, { field, handled: e.defaultPrevented });
+		const run = id && ACTIONS[id];
+		if (run) {
+			e.preventDefault();
+			void run();
+		}
+	}
+
+	// One library switcher at a time: in the sidebar, or on phones (where
+	// the sidebar is hidden) in a bar above the page.
+	const phoneQuery = matchMedia('(max-width: 720px)');
+	let phone = $state(phoneQuery.matches);
+	// The height of the phone's bar and the theme notice over the page.
+	let above = $state(0);
+	$effect(() => {
+		const update = (e: MediaQueryListEvent) => (phone = e.matches);
+		phoneQuery.addEventListener('change', update);
+		return () => phoneQuery.removeEventListener('change', update);
+	});
+
+	const nav = [
+		{ href: resolve('/(app)'), label: 'Library', icon: LibraryBig },
+		{ href: resolve('/(app)/archive'), label: 'Archive', icon: Archive },
+		{ href: resolve('/(app)/trash'), label: 'Trash', icon: Trash2 }
+	];
+	const organize = $derived(!session.library || canOrganize(session.library.role));
+	// Writing the server refused, kept on this device (lib/recovered).
+	const recoveredHref = resolve('/(app)/recovered');
+	const recoveredLabel = $derived(`Recovered text (${recovered.count})`);
+	$effect(() => recovered.follow(session.user?.id));
+	const settingsHref = resolve('/(app)/settings');
+	const inSettings = $derived(page.url.pathname.startsWith(settingsHref));
+	const helpHref = resolve('/(app)/help');
+	const inHelp = $derived(page.url.pathname.startsWith(helpHref));
+
+	$effect(keepLinksInWindow);
+</script>
+
+<svelte:window onkeydown={keys} />
+{#if CommandPalette}<CommandPalette />{/if}
+
+<!-- The first stop for Tab: past the sidebar, straight to the page. -->
+<a
+	class="skip"
+	href="#main"
+	onclick={(e) => {
+		// Focus without the router or a #main left in the address.
+		e.preventDefault();
+		document.getElementById('main')?.focus();
+	}}>Skip to content</a
+>
+<!-- After the skip link, which must come before the page's first link
+     (the sheet's All shortcuts) for screen readers and axe to treat it as one. -->
+{#if ShortcutHelp}<ShortcutHelp />{/if}
+{#if ProjectDialog && ui.overlay === 'project'}<ProjectDialog />{/if}
+{#if SeriesDialog && ui.overlay === 'series'}<SeriesDialog />{/if}
+{#if DraftDialog && ui.overlay === 'draft'}<DraftDialog />{/if}
+{#if ShareDialog && ui.overlay === 'share'}<ShareDialog />{/if}
+{#if ExportDialog && ui.overlay === 'export' && session.library}
+	<ExportDialog ws={session.library.id} {...ui.exporting} onclose={() => ui.close()} />
+{/if}
+{#if ExportLibraryDialog && ui.overlay === 'export-library' && session.library}
+	<ExportLibraryDialog
+		ws={session.library.id}
+		name={session.library.name}
+		onclose={() => ui.close()}
+	/>
+{/if}
+{#if FolderDialog && ui.overlay === 'folder' && session.library}
+	{@const project = engine.replica(session.library.id)?.project(ui.foldering)}
+	{#if project}<FolderDialog {project} onclose={() => ui.close()} />{/if}
+{/if}
+{#if ImportBookDialog && ui.overlay === 'import' && session.library}
+	<ImportBookDialog
+		ws={session.library.id}
+		{...ui.importing}
+		onclose={() => ui.close()}
+		ondone={(id) => void goto(resolve('/(app)/projects/[id]', { id }))}
+	/>
+{/if}
+
+<div
+	class="shell"
+	class:collapsed
+	class:resizing
+	style:--sidebar-width={collapsed ? undefined : `${layout.sidebarWidth}px`}
+>
+	<nav class="sidebar" id="sidebar" aria-label="Main">
+		<!-- The part that scrolls; the resize edge stays put beside it. -->
+		<div class="sidebar-body">
+			<div class="top">
+				{#if !phone}<LibrarySwitcher />{/if}
+				<button
+					class="icon"
+					type="button"
+					aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+					aria-expanded={!collapsed}
+					onclick={() => layout.toggleSidebar()}
+				>
+					<PanelLeft size={16} />
+				</button>
+			</div>
+
+			{#if organize}
+				<button
+					class="new-project"
+					type="button"
+					title={collapsed ? 'New writing project' : undefined}
+					aria-keyshortcuts={keymap.aria('project.new')}
+					onclick={() => ui.newProject()}
+				>
+					<Plus size={16} /><span class="name">New writing project</span>
+					{#if keymap.label('project.new') && !collapsed}<kbd aria-hidden="true"
+							>{keymap.label('project.new')}</kbd
+						>{/if}
+				</button>
+			{/if}
+
+			<ul class="links">
+				{#each nav as item (item.href)}
+					<li>
+						<SidebarLink
+							href={item.href}
+							label={item.label}
+							icon={item.icon}
+							current={page.url.pathname === item.href}
+							{collapsed}
+						/>
+					</li>
+				{/each}
+				{#if !phone}
+					<li>
+						<NotificationBell
+							unread={notifications.unread}
+							target="notifications"
+							load={loadPanel}
+						/>
+					</li>
+				{/if}
+			</ul>
+
+			<SeriesNav />
+			<ProjectNav />
+
+			<footer>
+				{#if !phone}<SyncDot state={engine.state} pending={engine.pending} />{/if}
+				{#if recovered.count}
+					<a
+						class="footer-link recovered"
+						href={recoveredHref}
+						aria-current={page.url.pathname === recoveredHref ? 'page' : undefined}
+						title={collapsed ? recoveredLabel : undefined}
+						><LifeBuoy size={16} /><span class="name">{recoveredLabel}</span></a
+					>
+				{/if}
+				<a
+					class="footer-link"
+					href={settingsHref}
+					aria-current={inSettings ? 'page' : undefined}
+					title={collapsed ? 'Settings' : session.user?.email}
+					><Settings size={16} /><span class="name">{session.user?.name ?? 'Settings'}</span></a
+				>
+				<a
+					class="footer-link"
+					href={helpHref}
+					aria-current={inHelp ? 'page' : undefined}
+					title={collapsed ? 'Help' : undefined}
+					><CircleQuestionMark size={16} /><span class="name">Help</span></a
+				>
+				{#if !session.local}
+					<button
+						class="footer-link"
+						type="button"
+						title={collapsed ? 'Sign out' : undefined}
+						onclick={() => void leave()}
+					>
+						<LogOut size={16} /><span class="name">Sign out</span>
+					</button>
+				{/if}
+				{#if import.meta.env.DEV}
+					<a class="footer-link" href={resolve('/dev/ui')}
+						><Palette size={16} /><span class="name">Style guide</span></a
+					>
+				{/if}
+			</footer>
+		</div>
+		{#if !phone && !collapsed}
+			<div class="sidebar-edge">
+				<Splitter
+					label="Resize sidebar"
+					controls="sidebar"
+					value={layout.sidebarWidth}
+					min={SIDEBAR.min}
+					max={SIDEBAR.max}
+					grows="right"
+					onresize={(px) => layout.setSidebarWidth(px)}
+					ondragging={(on) => (resizing = on)}
+				/>
+			</div>
+		{/if}
+	</nav>
+
+	<!-- tabindex: the skip link's target, and where focus goes when what had it is gone. -->
+	<main id="main" tabindex="-1" style:--above="{phone || notice ? above : 0}px">
+		{#if phone || notice}
+			<!-- What sits over the page: a page one screen tall takes its height
+			     from what is left (--above), so main never scrolls with it. -->
+			<div class="above" bind:offsetHeight={above}>
+				{#if phone && !phoneChrome.immersive}
+					<div class="phone-bar">
+						<LibrarySwitcher />
+						<SyncDot state={engine.state} pending={engine.pending} compact />
+						{#if recovered.count}
+							<a
+								class="gear recovered"
+								href={recoveredHref}
+								aria-label={recoveredLabel}
+								aria-current={page.url.pathname === recoveredHref ? 'page' : undefined}
+								><LifeBuoy size={20} /></a
+							>
+						{/if}
+						<NotificationBell
+							unread={notifications.unread}
+							target="notifications"
+							variant="icon"
+							load={loadPanel}
+						/>
+						<a
+							class="gear"
+							href={helpHref}
+							aria-label="Help"
+							aria-current={inHelp ? 'page' : undefined}><CircleQuestionMark size={20} /></a
+						>
+						<a
+							class="gear"
+							href={settingsHref}
+							aria-label="Settings"
+							aria-current={inSettings ? 'page' : undefined}><Settings size={20} /></a
+						>
+					</div>
+				{/if}
+				{#if notice}
+					{#await import('#lib/components/themes/ThemeNotice.svelte') then { default: ThemeNotice }}
+						<ThemeNotice {notice} />
+					{/await}
+				{/if}
+			</div>
+		{/if}
+		{@render children()}
+	</main>
+
+	{#if contextMenu.open}
+		<!-- Right-click menus: drawn the first time one opens. -->
+		{#await import('#lib/components/ContextMenu.svelte') then { default: ContextMenu }}
+			<ContextMenu open={contextMenu.open} />
+		{/await}
+	{/if}
+
+	{#if NotificationPanel}
+		<NotificationPanel
+			id="notifications"
+			items={notifications.visible(preferences.current.hideRead)}
+			unread={notifications.unread}
+			hasMore={notifications.next !== null}
+			hideRead={preferences.current.hideRead}
+			onhideread={(on) => preferences.set({ hideRead: on })}
+			onshow={() => void notifications.refresh()}
+			onhide={() => notifications.panelClosed()}
+			onopen={(n) => {
+				notifications.opened(n, placeOf(page.url));
+				void notifications.read(n.id);
+			}}
+			onreadall={() => void notifications.readAll()}
+			onclear={(n) => void notifications.clear(n.id).catch((err) => toasts.error(messageOf(err)))}
+			onclearall={() => void notifications.clearAll().catch((err) => toasts.error(messageOf(err)))}
+			onmore={() =>
+				notifications
+					.more(preferences.current.hideRead)
+					.catch((err) => void toasts.error(messageOf(err)))}
+		/>
+	{/if}
+
+	{#if !(phone && phoneChrome.immersive)}
+		<TabBar />
+	{/if}
+</div>
+
+<style>
+	.shell {
+		--sidebar-width: 248px;
+		position: relative;
+		display: grid;
+		grid-template-columns: var(--sidebar-width) 1fr;
+		/* One screen tall: each column scrolls on its own, never the page. */
+		grid-template-rows: minmax(0, 1fr);
+		height: 100dvh;
+		/* A page arriving slides up from a little below (arrive in motion.ts), and
+		   what is moved still counts toward the page's size: unclipped, the page grew
+		   by those pixels for the length of the move, and Windows drew a scrollbar
+		   for it. */
+		overflow: clip;
+		transition: grid-template-columns var(--dur-panel) var(--ease);
+	}
+	/* Columns that change width move: under reduced motion they jump. */
+	@media (prefers-reduced-motion: reduce) {
+		.shell {
+			transition: none;
+		}
+	}
+	.shell.resizing {
+		transition: none;
+		cursor: col-resize;
+		user-select: none;
+	}
+	.sidebar-edge {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+	}
+	.shell.collapsed {
+		--sidebar-width: 56px;
+	}
+	.sidebar {
+		position: relative;
+		display: flex;
+		min-height: 0;
+		background: var(--sidebar-bg);
+		border-right: var(--border-width) solid var(--sidebar-border);
+	}
+	.sidebar-body {
+		/* Holds the sync dot's hidden text, which otherwise hangs off the
+		   page once enough projects push the footer below the fold. */
+		position: relative;
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: var(--space-4);
+		min-width: 0;
+		padding: var(--space-3) var(--space-2);
+		overflow: hidden auto;
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.icon:hover {
+		background: var(--sidebar-item-hover);
+	}
+	.icon {
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 28px;
+		border: none;
+		border-radius: var(--radius-md);
+		background: none;
+		color: var(--sidebar-text);
+		cursor: pointer;
+	}
+	.links {
+		display: grid;
+		gap: 2px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.footer-link {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		height: calc(32px * var(--control-scale));
+		padding: 0 var(--space-2);
+		border-radius: var(--radius-md);
+		color: var(--sidebar-text);
+		white-space: nowrap;
+		transition: background-color var(--dur-micro) var(--ease);
+	}
+	.footer-link:hover,
+	.footer-link[aria-current='page'] {
+		background: var(--sidebar-item-hover);
+		color: var(--sidebar-text-active);
+	}
+	footer {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		margin-top: auto;
+		padding: 0 var(--space-2);
+	}
+	.footer-link {
+		width: 100%;
+		margin: 0 calc(-1 * var(--space-2));
+		border: none;
+		background: none;
+		font-size: var(--text-sm);
+		cursor: pointer;
+	}
+	/* Collapsed, the names go out of sight but not out of the page: screen
+	   readers and voice control still find each link by them, and a
+	   tooltip shows them on hover. The sections' headings go the same way. */
+	.collapsed .sidebar :global(.name),
+	.collapsed .sidebar :global(.section h2),
+	.collapsed .sidebar :global(.section > p),
+	.collapsed :global(.sync .text) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.collapsed :global(.trigger svg) {
+		display: none;
+	}
+	/* Collapsed, the sidebar is too narrow for the library button beside
+	   the one that expands it: that one goes on top, the library's below
+	   (GitHub issue #3). The order in the page stays, so the button keeps
+	   focus as it is pressed. */
+	.collapsed .top {
+		flex-direction: column-reverse;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.collapsed .top :global(.trigger) {
+		flex: none;
+		justify-content: center;
+		padding-inline: var(--space-2);
+	}
+	.collapsed .sidebar :global(.section .heading) {
+		justify-content: center;
+		padding: 0;
+	}
+	/* Everything on one line down the middle of the collapsed sidebar. */
+	.collapsed footer {
+		padding: 0;
+	}
+	.collapsed .footer-link {
+		margin: 0;
+	}
+	.collapsed .footer-link,
+	.collapsed .new-project,
+	.collapsed :global(.sidebar-link),
+	.collapsed .sidebar :global(.bell),
+	.collapsed .sidebar :global(.section a),
+	.collapsed .sidebar :global(.section form) {
+		justify-content: center;
+		padding: 0;
+	}
+	.collapsed :global(.sync) {
+		justify-content: center;
+	}
+	.skip {
+		position: fixed;
+		top: var(--space-2);
+		left: var(--space-2);
+		z-index: 300;
+		padding: var(--space-2) var(--space-4);
+		border-radius: var(--radius-md);
+		background: var(--surface-0);
+		color: var(--accent-text);
+		font-weight: 600;
+		transform: translateY(calc(-100% - var(--space-4)));
+	}
+	/* The shadow only while it shows: hidden above the page, its blur
+	   still reached down into the corner. */
+	.skip:focus-visible {
+		box-shadow: var(--shadow-lg);
+		transform: none;
+	}
+	/* Focused only as a starting point; what is in it shows its own focus. */
+	main:focus-visible {
+		outline: none;
+		box-shadow: none;
+	}
+	main {
+		position: relative;
+		min-width: 0;
+		overflow: auto;
+		/* A focused row is scrolled clear of the toasts at the bottom. */
+		scroll-padding-bottom: calc(var(--space-7) + var(--space-5));
+	}
+	.new-project {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		height: calc(32px * var(--control-scale));
+		padding: 0 var(--space-2);
+		border: none;
+		border-radius: var(--radius-md);
+		background: none;
+		color: var(--accent-text);
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.new-project:hover {
+		background: var(--sidebar-item-hover);
+	}
+	.new-project kbd {
+		margin-left: auto;
+		font-family: var(--font-ui);
+		font-size: var(--text-xs);
+		color: var(--text-muted);
+	}
+	/* Margins inside count toward its height. */
+	.above {
+		display: flow-root;
+	}
+	.phone-bar {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-2) var(--space-3) 0;
+		padding-top: calc(var(--space-2) + env(safe-area-inset-top));
+	}
+	.gear {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: var(--touch-target);
+		height: var(--touch-target);
+		border-radius: var(--radius-md);
+		color: var(--text-secondary);
+	}
+	.recovered:not([aria-current='page']) {
+		color: var(--danger);
+	}
+	.gear[aria-current='page'] {
+		color: var(--accent-text);
+	}
+
+	/* Phone: the sidebar becomes a bottom tab bar. */
+	@media (max-width: 720px) {
+		/* The page and the tabs. */
+		.shell,
+		.shell.collapsed {
+			grid-template-columns: 1fr;
+			grid-template-rows: minmax(0, 1fr) auto;
+		}
+		.sidebar {
+			display: none;
+		}
+	}
+</style>

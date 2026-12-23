@@ -1,0 +1,79 @@
+// The steps the app's undo goes back over, and which of them it must not take
+// back by a key alone. The undo itself is the engine's.
+import type { Entity, Values } from './entities';
+import type { Replica, Row } from './replica.svelte';
+
+/** One edit, as undo keeps it. */
+export interface Step {
+	ws: string;
+	entity: Entity;
+	id: string;
+	/** The values it replaced, or null for a new row, which is undone by deleting it. */
+	before: Values | null;
+	group: number;
+	/** The row as it left it, and when. */
+	after: Values;
+	hlc: string;
+}
+/** What people write in a row itself. The text of sections and pages is in rows of its own. */
+const WORDS = [
+	'title',
+	'name',
+	'subtitle',
+	'synopsis',
+	'description',
+	'value',
+	'text',
+	'aliases',
+	'fields',
+	'picture_id'
+];
+
+/**
+ * Whether reversing these steps would delete something that has been written in
+ * since, here or by anyone else: a book just made, a page, an import, or a
+ * scene brought back from the trash.
+ */
+export function writtenSince(
+	steps: Step[],
+	replicaOf: (ws: string) => Replica | undefined
+): boolean {
+	const until = steps.reduce((max, s) => (s.hlc > max ? s.hlc : max), '');
+	for (const ws of new Set(steps.map((s) => s.ws))) {
+		const replica = replicaOf(ws);
+		if (!replica) continue;
+		const here = steps.filter((s) => s.ws === ws);
+		// The last of several to one row is how the step left it.
+		const own = new Map(here.map((s) => [s.id, s]));
+		const gone = new Set<string>();
+		for (const s of here) {
+			if (s.before && !s.before.deleted_at) continue;
+			gone.add(s.id);
+			const now = replica.get(s.entity, s.id)?.values;
+			const { after } = own.get(s.id)!;
+			if (WORDS.some((k) => JSON.stringify(now?.[k]) !== JSON.stringify(after[k]))) return true;
+		}
+		if (!gone.size) continue;
+		// What is in each thing, by the IDs its rows name.
+		const inside = new Map<string, Row[]>();
+		for (const row of replica.rows.values()) {
+			if (row.values.deleted_at) continue;
+			for (const [key, value] of Object.entries(row.values))
+				if (typeof value === 'string' && key.endsWith('_id')) {
+					const list = inside.get(value);
+					if (list) list.push(row);
+					else inside.set(value, [row]);
+				}
+		}
+		// The set grows as it is gone through.
+		for (const id of gone)
+			for (const row of inside.get(id) ?? []) {
+				if (gone.has(row.id)) continue;
+				// A bible or notes are made by looking at them.
+				const later = Object.values(row.clocks).some((hlc) => hlc > until);
+				if (later && row.entity !== 'space' && !own.has(row.id)) return true;
+				gone.add(row.id);
+			}
+	}
+	return false;
+}

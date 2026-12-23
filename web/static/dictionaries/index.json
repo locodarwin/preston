@@ -1,0 +1,46 @@
+{
+	"languages": [
+		{
+			"tag": "en-US",
+			"name": "English (United States)",
+			"script": "Latin",
+			"affixes": "en-US/en-US.aff.txt",
+			"words": [
+				"en-US/en-US.dic.txt",
+				"en/accents.dic.txt",
+				"en/extra.dic.txt"
+			],
+			"common": "en/common.txt",
+			"license": "en-US/LICENSE.txt"
+		},
+		{
+			"tag": "en-GB",
+			"name": "English (United Kingdom)",
+			"script": "Latin",
+			"affixes": "en-GB/en-GB.aff.txt",
+			"words": [
+				"en-GB/en-GB.dic.txt",
+				"en-GB/extra.dic.txt",
+				"en/accents.dic.txt",
+				"en/extra.dic.txt"
+			],
+			"common": "en/common.txt",
+			"license": "en-GB/LICENSE.txt"
+		},
+		{
+			"tag": "en-GB-oxendict",
+			"name": "English (United Kingdom, -ize allowed)",
+			"script": "Latin",
+			"affixes": "en-GB/en-GB.aff.txt",
+			"words": [
+				"en-GB/en-GB.dic.txt",
+				"en-GB/extra.dic.txt",
+				"en-GB/ize.dic.txt",
+				"en/accents.dic.txt",
+				"en/extra.dic.txt"
+			],
+			"common": "en/common.txt",
+			"license": "en-GB/LICENSE.txt"
+		}
+	]
+}

@@ -1,0 +1,65 @@
+# Self-hosting behind a reverse proxy you already run (Nginx Proxy
+# Manager, Traefik, nginx, a Caddy of your own): Preston alone, no Caddy.
+# docs/hosting.md walks through it.
+#
+#   cp .env.example .env                        # set PRESTON_DOMAIN
+#   docker compose -f compose.proxy.yaml up -d  # or: podman compose
+#
+# Preston answers on 127.0.0.1:8094 of this machine; PRESTON_BIND and
+# PRESTON_PORT in .env change that. Point the proxy at it with WebSockets on.
+# Changing PRESTON_BIND means setting PRESTON_TRUSTED_PROXIES too (see it below).
+
+# Its own name, so its containers and volumes never mix with those of
+# another app started from a folder that is also called deploy.
+name: preston
+
+services:
+  preston:
+    image: ${PRESTON_IMAGE:-ghcr.io/locodarwin/preston:latest}
+    restart: unless-stopped
+    # Preston needs no privileges and writes only to /data, and to /tmp for
+    # large uploads on their way in.
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    ports:
+      - "${PRESTON_BIND:-127.0.0.1}:${PRESTON_PORT:-8094}:8094"
+    environment:
+      PRESTON_BASE_URL: https://${PRESTON_DOMAIN:?set PRESTON_DOMAIN in .env}
+      PRESTON_DATABASE_URL: ${PRESTON_DATABASE_URL:-}
+      PRESTON_SMTP_URL: ${PRESTON_SMTP_URL:-}
+      PRESTON_MAIL_FROM: ${PRESTON_MAIL_FROM:-}
+      PRESTON_BACKUP_HOUR: ${PRESTON_BACKUP_HOUR:-3}
+      # Requests through the published port come from this network's
+      # gateway, which is this machine: so a proxy on this machine is
+      # trusted, and so is anything else running here. A proxy in a
+      # container on this network has an address of its own; put it here
+      # instead. If Preston's log says a proxy is not trusted, put the address
+      # it names here.
+      #
+      # This holds only while PRESTON_BIND is 127.0.0.1. Under a rootless
+      # engine (Podman, rootless Docker) every request through the published
+      # port reaches Preston from one address of the engine's own, from
+      # whatever machine it came. With PRESTON_BIND opened to the network,
+      # that address is every visitor, so believing it lets anyone say where
+      # they come from. So whenever you change PRESTON_BIND, set
+      # PRESTON_TRUSTED_PROXIES in .env too: to your proxy's own address where
+      # Preston sees it, or, under a rootless engine, to nothing
+      # (PRESTON_TRUSTED_PROXIES= on a line of its own) to believe no one.
+      PRESTON_TRUSTED_PROXIES: ${PRESTON_TRUSTED_PROXIES-172.30.90.1/32}
+    volumes:
+      - preston-data:/data
+
+# A network of Preston's own, at a fixed address, so the gateway trusted above
+# is this machine and no other container's network. PRESTON_SUBNET and
+# PRESTON_GATEWAY in .env change it, should it clash with one already here.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${PRESTON_SUBNET:-172.30.90.0/24}
+          gateway: ${PRESTON_GATEWAY:-172.30.90.1}
+
+volumes:
+  preston-data:

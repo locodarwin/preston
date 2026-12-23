@@ -1,0 +1,30 @@
+# Words that are right in British English and that the British word list
+# leaves out or gives only one spelling of. Written for Preston.
+acknowledgment/SM
+adaptor/SM
+among
+burqa/SM
+chequed
+colouration/M
+discolouration/SM
+encyclopaedia/SM
+encyclopaedic
+gipsies
+gipsy/M
+gotten
+inflection/SM
+inquire/DRSZG
+inquiry/SM
+judgment/SM
+lambaste/DSG
+leant
+learned
+onward
+percent/SM
+preexist/DSG
+spelled
+spilled
+spoiled
+sunburnt
+waked
+yogurt/SM

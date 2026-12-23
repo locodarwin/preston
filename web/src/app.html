@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="color-scheme" content="light dark" />
+		<!-- The page color (surface-0) of the Standard theme in each scheme;
+		     apply() in appearance.svelte.ts keeps them in step with the theme. -->
+		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#141917" media="(prefers-color-scheme: dark)" />
+		<meta name="text-scale" content="scale" />
+		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
+		<link rel="manifest" href="%sveltekit.assets%/manifest.json" />
+		<title>Preston</title>
+		<script>
+			// Applies the saved theme before first paint. Keep in step with
+			// apply() in src/lib/theme/appearance.svelte.ts.
+			try {
+				var a = JSON.parse(localStorage.getItem('preston.appearance') || '{}') || {};
+				var d = document.documentElement.dataset;
+				var s = a.scheme === 'light' || a.scheme === 'dark' ? a.scheme : null;
+				d.theme = a.character || 'standard';
+				d.scheme = s || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+				d.density = a.density || 'comfortable';
+				d.fontSize = a.fontSize || 'm';
+				var x = a.accent && a.accent[d.scheme];
+				var hue = a.accentHue;
+				// A custom theme, as apply() last built it (CACHE_VERSION 1).
+				var c = a.custom;
+				if (c && c.v === 1 && typeof c.css === 'string') {
+					var el = document.createElement('style');
+					el.id = 'preston-theme';
+					el.textContent = c.css;
+					document.head.appendChild(el);
+					d.theme = c.base || d.theme;
+					d.customTheme = c.id;
+					hue = c.hue;
+					x = c.accent && c.accent[d.scheme];
+					var p = c.page && c.page[d.scheme];
+					if (p)
+						document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+							m.content = p;
+						});
+				}
+				if (x) {
+					var st = document.documentElement.style;
+					if (typeof hue === 'number') st.setProperty('--accent-hue', hue);
+					st.setProperty('--accent-l', x.l);
+					st.setProperty('--accent-c', x.c);
+					st.setProperty('--accent-text-l', x.textL);
+					st.setProperty('--accent-text-c', x.textC);
+				}
+				// The theme's fonts, fetched now rather than once the stylesheet
+				// and the page have asked for them, so text does not reflow when
+				// they arrive. scripts/first-paint.mjs fills in the files.
+				var fonts = /* preston:fonts */ {};
+				var want = { calm: ['inter', 'serif'], playful: ['nunito'] }[d.theme] || ['inter'];
+				want.forEach(function (f) {
+					if (!fonts[f]) return;
+					var l = document.createElement('link');
+					l.rel = 'preload';
+					l.as = 'font';
+					l.type = 'font/woff2';
+					l.crossOrigin = 'anonymous';
+					l.href = fonts[f];
+					document.head.appendChild(l);
+				});
+				// The app's frame (#preston-frame), on the app's own pages, with the
+				// sidebar as wide as layout.svelte.ts will make it.
+				// Other pages have only the mark in it.
+				d.frame = 'page';
+				if (!/^\/(dev|login|setup|invite|auth|api)(\/|$)/.test(location.pathname)) {
+					var saved = localStorage.getItem('preston.sidebar.width');
+					var w = saved !== null && isFinite(Number(saved)) ? Number(saved) : 248;
+					w = Math.round(Math.min(420, Math.max(180, w)));
+					if (localStorage.getItem('preston.sidebar.collapsed') === '1') w = 56;
+					d.frame = 'app';
+					document.documentElement.style.setProperty('--frame-sidebar', w + 'px');
+				}
+			} catch (e) {}
+			// Who is signed in, and their libraries, asked for now so the
+			// answers cross the network while the scripts do (src/lib/api/early.ts).
+			(function () {
+				// Only on the app's own pages: a sign-in page would sign someone
+				// in after the answers were given.
+				if (/^\/(dev|login|setup|invite|auth)(\/|$)/.test(location.pathname) || !window.fetch)
+					return;
+				var get = function (p) {
+					var r = fetch('/api/v1' + p, { credentials: 'same-origin' });
+					r.catch(function () {});
+					return r;
+				};
+				window.prestonEarly = {
+					'/auth/state': get('/auth/state'),
+					'/libraries': get('/libraries')
+				};
+			})();
+			(function () {
+				// The scripts and styles of the page asked for, now rather than once
+				// the first scripts have run (scripts/first-paint.mjs fills them in).
+				// After the data above: a browser that asks for a few things at a time
+				// would leave that until last.
+				var first = /* preston:first */ {};
+				var at = location.pathname;
+				var files =
+					document.documentElement.dataset.frame === 'app'
+						? (first.app || []).concat(
+								(at === '/' ? first.library : /^\/projects\/[^/]+$/.test(at) ? first.project : 0) ||
+									[]
+							)
+						: (at === '/login' && first.signIn) || [];
+				files.forEach(function (f) {
+					var l = document.createElement('link');
+					var js = /\.js$/.test(f);
+					l.rel = js ? 'modulepreload' : 'preload';
+					if (!js) {
+						l.as = 'style';
+						// As the app's loader asks for them, or they would be fetched twice.
+						l.crossOrigin = '';
+					}
+					l.href = f;
+					document.head.appendChild(l);
+				});
+			})();
+		</script>
+		%sveltekit.head%
+		<style>
+			/* preston:tokens */
+			html,
+			body {
+				margin: 0;
+				background: var(--surface-0);
+			}
+			/* The app's frame, painted from this page while the scripts load:
+			   the sidebar, or on a phone the tab bar, and Preston's mark. The
+			   root layout removes it once the app has drawn
+			   (src/routes/+layout.svelte). */
+			#preston-frame {
+				display: none;
+			}
+			[data-frame] #preston-frame {
+				position: fixed;
+				inset: 0;
+				display: grid;
+			}
+			[data-frame='app'] #preston-frame {
+				grid-template-columns: var(--frame-sidebar, 248px) 1fr;
+			}
+			[data-frame='page'] #preston-frame .side {
+				display: none;
+			}
+			#preston-frame .side {
+				background: var(--sidebar-bg);
+				border-right: var(--border-width) solid var(--sidebar-border);
+			}
+			#preston-frame .main {
+				display: grid;
+				place-items: center;
+			}
+			#preston-frame svg {
+				width: 40px;
+				height: 40px;
+				opacity: 0.6;
+			}
+			/* Preston's mark (static/favicon.svg) in the theme's accent. */
+			#preston-frame rect {
+				fill: var(--accent);
+			}
+			#preston-frame path {
+				fill: var(--accent-contrast);
+			}
+			#preston-frame .stem {
+				fill: none;
+				stroke: var(--accent-contrast);
+				stroke-width: 1.5;
+				stroke-linecap: round;
+			}
+			@media (max-width: 720px) {
+				[data-frame='app'] #preston-frame {
+					grid-template-columns: 1fr;
+					grid-template-rows: 1fr calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+				}
+				#preston-frame .side {
+					grid-row: 2;
+					background: var(--tabbar-bg);
+					border-right: none;
+					border-top: var(--border-width) solid var(--border);
+				}
+			}
+		</style>
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div id="preston-frame" aria-hidden="true">
+			<div class="side"></div>
+			<div class="main">
+				<svg viewBox="0 0 32 32">
+					<rect width="32" height="32" rx="8" />
+					<path
+						d="M10.8 22.7Q12.9 17.6 7.5 14.7Q5.7 20.6 10.8 22.7ZM10.8 22.7Q15.5 25.5 19.1 20.6Q13.6 17.9 10.8 22.7ZM13.7 17.9Q16.4 13.4 11.7 9.9Q9.2 15.2 13.7 17.9ZM13.7 17.9Q17.7 21.2 21.8 17.1Q17.0 13.9 13.7 17.9ZM17.1 13.6Q20.0 10.0 16.2 6.5Q13.4 10.8 17.1 13.6ZM17.1 13.6Q20.2 17.0 24.3 13.8Q20.4 10.4 17.1 13.6ZM20.7 10.1Q25.4 10.3 26.2 5.2Q21.0 5.4 20.7 10.1Z"
+					/>
+					<path class="stem" d="M9.2 26.2Q12.6 17.2 21.2 9.6" />
+				</svg>
+			</div>
+		</div>
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

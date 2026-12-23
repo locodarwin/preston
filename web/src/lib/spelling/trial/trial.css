@@ -1,0 +1,30 @@
+body {
+	margin: 0;
+	font:
+		18px/1.6 Georgia,
+		serif;
+}
+
+#said {
+	position: fixed;
+	inset: 0 0 auto 0;
+	z-index: 1;
+	margin: 0;
+	background: white;
+	font-size: 12px;
+	min-height: 1.6em;
+}
+
+#page {
+	max-width: 42rem;
+	margin: 3rem auto;
+}
+
+.ProseMirror {
+	outline: none;
+	white-space: pre-wrap;
+}
+
+.scene {
+	content-visibility: auto;
+}

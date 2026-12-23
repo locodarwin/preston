@@ -1,0 +1,7 @@
+/bin/
+/tmp/
+/deploy/.env
+/server/internal/webui/dist/*
+!/server/internal/webui/dist/.gitkeep
+__pycache__/
+/server/preston

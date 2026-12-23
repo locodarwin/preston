@@ -1,0 +1,244 @@
+/* The manuscript as it is written: the page, its headings, and the marks over
+   the text. Component styles are in the .svelte files; these are for what the
+   editor draws itself. Loaded by Manuscript.svelte. */
+
+.manuscript .doc-body {
+	outline: none;
+	max-width: var(--ms-width);
+	margin: 0 auto;
+	padding: var(--space-6) 0 45vh;
+	font-family: var(--ms-font);
+	font-size: var(--ms-size);
+	line-height: var(--ms-leading);
+	text-align: var(--ms-align);
+	color: var(--text-primary);
+	overflow-wrap: break-word;
+	white-space: pre-wrap;
+	-webkit-font-smoothing: auto;
+}
+.manuscript.typewriter .doc-body {
+	padding-top: 42vh;
+	padding-bottom: 58vh;
+}
+
+/* The cursor says where the focus is; a ring around a whole book would not. */
+.manuscript .doc-body:focus-visible {
+	outline: none;
+	box-shadow: none;
+}
+
+/* Sections off the screen are not laid out; the guess keeps the scrollbar
+   honest until they have been. The one with the cursor always is: WebKit
+   loses what is typed into one that is not. */
+.manuscript .ms-section {
+	content-visibility: auto;
+	contain-intrinsic-height: auto var(--ms-guess, 600px);
+}
+.manuscript .ms-section.here {
+	content-visibility: visible;
+}
+
+.manuscript .ms-text > * {
+	margin: 0;
+}
+.manuscript .ms-text > * + * {
+	margin-top: var(--ms-gap);
+}
+.manuscript .ms-text > p + p {
+	text-indent: var(--ms-indent);
+}
+.manuscript .ms-text > :is(ul, ol, pre, table, .tableWrapper, figure, img, h1, h2, h3, h4, h5, h6) {
+	margin-top: 0.8em;
+	margin-bottom: 0.8em;
+}
+.manuscript .ms-text > blockquote {
+	margin: 0.8em 0;
+	padding-left: 1.4em;
+	border-left: none;
+	color: inherit;
+}
+.manuscript .ms-text > blockquote p {
+	margin: 0;
+}
+.manuscript .ms-text :is(h1, h2, h3, h4, h5, h6) {
+	font-size: 1.1em;
+	text-align: start;
+}
+/* A scene break in the text, and the mark between two scenes, look the same. */
+.manuscript .ms-text hr,
+.manuscript .ms-separator {
+	height: auto;
+	margin: 1.2em 0;
+	border: none;
+	text-align: center;
+	line-height: 1.4;
+}
+.manuscript .ms-text hr::before,
+.manuscript .ms-separator::before {
+	content: '* * *';
+	color: var(--text-secondary);
+}
+.manuscript .ms-text hr.ProseMirror-selectednode {
+	outline: 2px solid var(--focus-ring-color);
+	border-radius: var(--radius-sm);
+}
+
+.manuscript .ms-head {
+	user-select: none;
+	-webkit-user-select: none;
+	text-align: center;
+	white-space: normal;
+}
+.manuscript .ms-heading {
+	margin: 0;
+	padding: calc(2.6 * var(--ms-size)) 0 calc(1.4 * var(--ms-size));
+	color: inherit;
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: 600;
+}
+.manuscript .ms-heading + .ms-heading {
+	padding-top: calc(0.6 * var(--ms-size));
+}
+.manuscript .ms-heading.ms-part {
+	padding-top: calc(4 * var(--ms-size));
+}
+.manuscript .ms-heading.ms-scene {
+	padding: calc(1.2 * var(--ms-size)) 0 calc(0.8 * var(--ms-size));
+}
+.manuscript .ms-label {
+	display: block;
+	font-weight: 400;
+	font-family: var(--font-ui);
+	font-size: var(--text-sm);
+	color: var(--text-secondary);
+}
+.manuscript .ms-title {
+	display: block;
+	margin: 0.15em 0 0;
+	line-height: 1.25;
+}
+.manuscript .ms-title-input {
+	width: 100%;
+	margin: 0.15em 0 0;
+	padding: 0;
+	border: none;
+	border-bottom: 2px solid var(--accent);
+	outline: none;
+	background: none;
+	color: inherit;
+	font: inherit;
+	line-height: 1.25;
+	text-align: center;
+}
+.manuscript .ms-part :is(.ms-title, .ms-title-input) {
+	font-size: 2em;
+}
+.manuscript :is(.ms-chapter, .ms-matter) :is(.ms-title, .ms-title-input) {
+	font-size: 1.6em;
+}
+.manuscript .ms-scene :is(.ms-title, .ms-title-input) {
+	font-size: 1.05em;
+}
+.manuscript:not(.readonly) .ms-title {
+	cursor: text;
+}
+.manuscript .ms-title.untitled {
+	color: var(--text-secondary);
+	font-weight: 400;
+}
+/* Shown only where someone may add one, and only when they are near it. */
+.manuscript .ms-title.untitled:empty::before {
+	content: attr(data-hint);
+	position: absolute;
+	right: 0;
+	left: 0;
+	opacity: 0;
+	font-size: var(--text-sm);
+}
+.manuscript .ms-heading {
+	position: relative;
+}
+.manuscript:not(.readonly) .ms-heading:hover .ms-title.untitled:empty::before {
+	opacity: 1;
+}
+.manuscript .ms-excluded {
+	display: inline-block;
+	margin: var(--space-2) 0;
+	padding: 0 var(--space-2);
+	border-radius: var(--radius-full);
+	background: var(--surface-2);
+	color: var(--text-secondary);
+	font-family: var(--font-ui);
+	font-size: var(--text-xs);
+}
+.manuscript .ms-section.excluded {
+	box-shadow: -18px 0 0 -15px var(--border-strong);
+}
+.manuscript .ms-section.excluded :is(.ms-text, .ms-heading) {
+	color: var(--text-secondary);
+}
+
+/* An empty scene says so. Never in the document, and gone with the first letter. */
+.manuscript .ms-text.blank > p:first-child::before {
+	content: 'Empty scene';
+	float: left;
+	height: 0;
+	color: var(--text-secondary);
+	opacity: 0.7;
+	pointer-events: none;
+}
+
+/* Everything but the paragraph or sentence being written. */
+.manuscript.dimmed .doc-body {
+	color: color-mix(in srgb, var(--text-primary) 38%, var(--ms-paper));
+}
+.manuscript.dimmed .ms-bright {
+	color: var(--text-primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.manuscript.dimmed .ms-text > * {
+		transition: color 150ms;
+	}
+}
+
+.manuscript .ms-match {
+	border-radius: 2px;
+	background: var(--highlight-yellow);
+	color: var(--highlight-text);
+}
+.manuscript .ms-match-now {
+	background: var(--highlight-orange);
+	outline: 2px solid var(--focus-ring-color);
+}
+
+.manuscript .peer-caret {
+	position: relative;
+	margin: 0 -1px;
+	border-left: 2px solid var(--peer);
+	word-break: normal;
+	pointer-events: none;
+	user-select: none;
+}
+.manuscript .peer-name::after {
+	content: attr(data-name);
+}
+.manuscript .peer-name {
+	position: absolute;
+	left: -2px;
+	bottom: 100%;
+	padding: 0 4px;
+	border-radius: var(--radius-sm) var(--radius-sm) var(--radius-sm) 0;
+	background: var(--peer);
+	color: var(--surface-0);
+	font-family: var(--font-ui);
+	font-size: var(--text-xs);
+	font-weight: 600;
+	line-height: 1.4;
+	text-indent: 0;
+	white-space: nowrap;
+	user-select: none;
+}
+.manuscript .peer-selection {
+	background: var(--peer);
+}

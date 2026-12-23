@@ -1,0 +1,14 @@
+.git
+.github
+bin
+tmp
+web/node_modules
+web/build
+web/.svelte-kit
+web/test-results
+server/internal/webui/dist
+HANDOFF.md
+desktop
+docs
+stage
+server/preston

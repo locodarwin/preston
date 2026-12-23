@@ -1,0 +1,103 @@
+/* A comment's Markdown, in its box (CommentEditor.svelte) and as it shows
+   (CommentText.svelte): the notes' own look (styles/doctext.css) in the app's
+   type, with a comment's spacing. Lines keep their spaces, as plain comments did. */
+
+.comment-text {
+	--doc-font: var(--font-ui);
+	--doc-heading-font: var(--font-ui);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.comment-text :is(p, h1, h2, h3, h4, h5, h6, li) {
+	white-space: pre-wrap;
+}
+.comment-text > * + *,
+.comment-text :is(li, blockquote) > * + * {
+	margin-top: 0.5em;
+}
+.comment-text :is(ul, ol) {
+	margin: 0;
+}
+.comment-text pre {
+	padding: var(--space-2);
+	white-space: pre;
+}
+.comment-text .mention {
+	padding: 0 var(--space-1);
+	border-radius: var(--radius-sm);
+	background: var(--accent-soft);
+	color: var(--text-primary);
+	font-weight: 550;
+	white-space: nowrap;
+}
+.comment-text .unknown {
+	color: var(--text-secondary);
+	font-style: italic;
+}
+
+/* Checklists: the box beside its text, as in the notes, its middle on the
+   text's first line. */
+.comment-text ul[data-type='taskList'] {
+	padding-left: 0.2em;
+	list-style: none;
+}
+.comment-text ul[data-type='taskList'] > li {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-2);
+}
+/* Boxes apart as the notes' are, and nothing more before or after the list. */
+.comment-text ul[data-type='taskList'] > li + li {
+	margin-top: 4px;
+}
+.comment-text ul[data-type='taskList'] > li > label {
+	display: flex;
+	flex: none;
+}
+.comment-text ul[data-type='taskList'] > li > label input {
+	/* At least 24px, the smallest target WCAG allows here. */
+	width: max(var(--tap-min), 24px);
+	height: max(var(--tap-min), 24px);
+	margin: 0;
+}
+.comment-text ul[data-type='taskList'] > li > label input:not(:disabled) {
+	cursor: pointer;
+}
+/* Beside the box, not under it: none of the space between a list item's parts. */
+.comment-text ul[data-type='taskList'] > li > div {
+	flex: 1;
+	min-width: 0;
+	margin-top: 0;
+	padding-top: max(0px, (max(var(--tap-min), 24px) - 1.5em) / 2);
+}
+.comment-text ul[data-type='taskList'] > li[data-checked='true'] > div > p {
+	color: var(--text-secondary);
+	text-decoration: line-through;
+}
+
+/* An image of the page's files: as wide as the comment at most. */
+.comment-text img {
+	display: inline-block;
+	max-width: 100%;
+	max-height: 24em;
+	vertical-align: bottom;
+	border-radius: var(--radius-sm);
+}
+.comment-text img.ProseMirror-selectednode,
+.comment-text .doc-image.ProseMirror-selectednode img {
+	outline: 2px solid var(--accent);
+}
+/* Given a size, a share of the comment's width, its height following
+   (docs/comments.ts); in the box, the image and its handles (docs/imageView.ts). */
+.comment-text img[data-size] {
+	max-height: none;
+}
+.comment-text .doc-image {
+	display: inline-block;
+	max-width: 100%;
+	vertical-align: bottom;
+}
+.comment-text .doc-image[data-size] img {
+	width: 100%;
+	max-height: none;
+}

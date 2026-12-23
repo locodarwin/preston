@@ -1,0 +1,386 @@
+package httpapi
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	mimelib "mime"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/locodarwin/preston/server/internal/files"
+
+	"github.com/locodarwin/preston/server/internal/httpapi/api"
+	"github.com/locodarwin/preston/server/internal/syncer"
+)
+
+func (h *handlers) SyncBootstrap(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, params api.SyncBootstrapParams) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	if err := syncer.CheckSchema(schemaOf(params.Schema)); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	// The rows are written as they are read, a row at a time: a large
+	// library's snapshot is megabytes of JSON, and encoding it whole
+	// would hold all of it, and its copy, in memory at once.
+	started, first := false, true
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	err := h.sync.StreamBootstrap(r.Context(), a.User.ID, libraryID, func(head syncer.SnapshotHead) error {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusOK)
+		started = true
+		raw, err := json.Marshal(head)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(w, `%s,"rows":[`, bytes.TrimSuffix(raw, []byte("}")))
+		return err
+	}, func(row syncer.Row) error {
+		buf.Reset()
+		if !first {
+			buf.WriteByte(',')
+		}
+		first = false
+		if err := enc.Encode(row); err != nil {
+			return err
+		}
+		_, err := w.Write(buf.Bytes())
+		return err
+	})
+	switch {
+	case err != nil && !started:
+		h.fail(w, r, err)
+	case err != nil:
+		// The answer is cut short, and must not look whole.
+		h.log.Warn("bootstrap cut short", "err", err)
+		panic(http.ErrAbortHandler)
+	default:
+		_, _ = w.Write([]byte("]}\n"))
+	}
+}
+
+func (h *handlers) SyncChanges(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, params api.SyncChangesParams) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	if err := syncer.CheckSchema(schemaOf(params.Schema)); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	epoch := ""
+	if params.Epoch != nil {
+		epoch = *params.Epoch
+	}
+	if err := h.sync.CheckEpoch(r.Context(), epoch); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	changes, err := h.sync.Pull(r.Context(), a.User.ID, libraryID, params.After)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, changes)
+}
+
+// schemaOf is the schema version a read names, 0 when it names none, which
+// is no version this server syncs.
+func schemaOf(v *api.SyncSchema) int {
+	if v == nil {
+		return 0
+	}
+	return *v
+}
+
+type pushBody struct {
+	// Schema is the app's version of the synced entities, 0 when it names none.
+	Schema int `json:"schema"`
+	// User is whom the app made the ops as; another account signed in
+	// since, in another tab, must not send them as its own.
+	User string `json:"user"`
+	// Seq is the change number the app has pulled up to, nil from one that
+	// does not say.
+	Seq *int64      `json:"seq"`
+	Ops []syncer.Op `json:"ops"`
+}
+
+type pushResult struct {
+	Results []syncer.Result `json:"results"`
+	Seq     int64           `json:"seq"`
+}
+
+// maxPush is the most a push may send: any one row fits (a document's holds up
+// to 4.4 million characters), so that an edit is refused for what it is and
+// not kept on its device for good, with all that came after it.
+const maxPush = 8 << 20
+
+func (h *handlers) SyncPush(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+	a := h.requireUser(w, r)
+	var body pushBody
+	if a == nil || !h.decodeLimit(w, r, &body, maxPush) {
+		return
+	}
+	if err := syncer.CheckSchema(body.Schema); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if body.User != "" && body.User != a.User.ID {
+		writeError(w, http.StatusConflict, "other_user", "These changes were made by someone else signed in on this device.")
+		return
+	}
+	if !h.spend(w, r, a.User.ID, opsSize(body.Ops)) {
+		return
+	}
+	at := int64(syncer.NoSeq)
+	if body.Seq != nil {
+		at = max(0, *body.Seq)
+	}
+	results, seq, err := h.sync.PushFrom(r.Context(), a.User.ID, libraryID, at, body.Ops)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, pushResult{Results: results, Seq: seq})
+}
+
+// syncSocket upgrades to the WebSocket that nudges clients to pull.
+func (h *handlers) syncSocket(w http.ResponseWriter, r *http.Request) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	h.hub.Serve(w, r, a.User.ID, a.Session.ID, h.originHosts)
+}
+
+func (h *handlers) ListTrash(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	rows, err := h.sync.Trash(r.Context(), a.User.ID, libraryID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rows)
+}
+
+func (h *handlers) ListPageVersions(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, pageID api.PageId) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	versions, err := h.sync.PageVersions(r.Context(), a.User.ID, libraryID, pageID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, versions)
+}
+
+func (h *handlers) ListSectionVersions(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, sectionID api.SectionId) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	versions, err := h.sync.SectionVersions(r.Context(), a.User.ID, libraryID, sectionID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, versions)
+}
+
+func (h *handlers) ListActivity(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, sectionID api.SectionId) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	events, err := h.sync.Activity(r.Context(), a.User.ID, libraryID, sectionID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, events)
+}
+
+// MaxUpload is the largest attachment accepted.
+const MaxUpload = 25 << 20
+
+func (h *handlers) UploadPageAttachment(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, pageID api.PageId) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	if err := h.sync.CanEditPage(r.Context(), a.User.ID, libraryID, pageID); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.upload(w, r, a.User.ID, libraryID, syncer.NewAttachment{PageID: pageID})
+}
+
+// upload saves the file a request sends and adds it to the page the
+// attachment names.
+func (h *handlers) upload(w http.ResponseWriter, r *http.Request, userID, libraryID string, to syncer.NewAttachment) {
+	if !h.uploadLimit.Allow(userID) {
+		w.Header().Set("Retry-After", "120")
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many files uploaded. Try again later.")
+		return
+	}
+	done, ok := h.uploadTurn(w, userID)
+	if !ok {
+		return
+	}
+	defer done()
+	if err := h.files.Room(); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, MaxUpload+1<<20)
+	reader, err := r.MultipartReader()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid", "Send the file as multipart/form-data in a field named file.")
+		return
+	}
+	given := false
+	for {
+		part, err := reader.NextPart()
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid", "No file was sent.")
+			return
+		}
+		if part.FormName() == "attachment_id" {
+			to.ID = formField(part)
+			given = true
+			continue
+		}
+		if part.FormName() != "file" {
+			continue
+		}
+		if !given {
+			to.ID = uuid.NewString()
+		} else if before, err := h.sync.AttachedBefore(r.Context(), userID, libraryID, to.PageID, to.ID); err != nil {
+			h.fail(w, r, err)
+			return
+		} else if before != nil {
+			at, _ := before.Fields["storage_key"].(string)
+			same, err := h.files.Holds(at, part)
+			if err == nil && !same {
+				err = syncer.ErrOtherAttachment
+			}
+			if err != nil {
+				h.fail(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusCreated, before)
+			return
+		}
+		hold, err := h.files.Hold(userID, heldFor(r, MaxUpload))
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		defer hold.Release()
+		key, size, head, err := hold.Save(part, MaxUpload)
+		if errors.Is(err, files.ErrTooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, "too_large", "Files can be at most 25 MB.")
+			return
+		}
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		to.Filename = cleanFilename(part.FileName())
+		to.Mime, to.StorageKey, to.Size = mediaType(part.Header.Get("Content-Type"), head), key, size
+		row, err := h.sync.CreateAttachment(r.Context(), userID, libraryID, to)
+		if err != nil {
+			h.dropRefused(key, err)
+			h.fail(w, r, err)
+			return
+		}
+		if kept, _ := row.Fields["storage_key"].(string); kept != key {
+			// Sent twice at once, and the other came first.
+			same, err := h.sameFile(kept, key)
+			h.dropUpload(key)
+			if err == nil && !same {
+				err = syncer.ErrOtherAttachment
+			}
+			if err != nil {
+				h.fail(w, r, err)
+				return
+			}
+		}
+		writeJSON(w, http.StatusCreated, row)
+		return
+	}
+}
+
+// inlineTypes are shown in the browser; everything else downloads. An SVG
+// can carry script and links, so it is shown only under a policy that runs
+// and loads nothing: the app draws one as an <img>, which never does, and one
+// opened on its own is sandboxed with nothing allowed.
+var inlineTypes = map[string]bool{
+	"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true, "image/svg+xml": true,
+}
+
+const (
+	fileCSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+	svgCSP  = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+)
+
+func (h *handlers) DownloadAttachment(w http.ResponseWriter, r *http.Request, libraryID api.LibraryId, attachmentID api.AttachmentId) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	libraryID, err := h.where(r, a, libraryID, "page_attachment", attachmentID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	row, err := h.sync.Attachment(r.Context(), a.User.ID, libraryID, attachmentID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	f, err := h.files.Open(row.Fields["storage_key"].(string))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	defer func() { _ = f.Close() }()
+	mime, _ := row.Fields["mime"].(string)
+	name, _ := row.Fields["filename"].(string)
+	hdr := w.Header()
+	// Served files are never trusted as pages, whatever they claim to be.
+	if mime == "image/svg+xml" {
+		hdr.Set("Content-Security-Policy", svgCSP)
+	} else {
+		hdr.Set("Content-Security-Policy", fileCSP)
+	}
+	hdr.Set("Cache-Control", "private, max-age=3600")
+	disposition := "attachment"
+	if inlineTypes[mime] {
+		disposition = "inline"
+		hdr.Set("Content-Type", mime)
+	} else {
+		hdr.Set("Content-Type", "application/octet-stream")
+	}
+	hdr.Set("Content-Disposition", mimelib.FormatMediaType(disposition, map[string]string{"filename": name}))
+	http.ServeContent(w, r, "", time.Time{}, f)
+}
+
+func cleanFilename(name string) string { return files.CleanName(name) }
+
+// mediaType trusts the browser's type only if it is well formed, and
+// otherwise sniffs the bytes.
+func mediaType(declared string, head []byte) string { return files.MediaType(declared, head) }

@@ -1,0 +1,70 @@
+#!/bin/bash
+# Deploys one image of Preston to the staging server. The runner's staging job
+# runs it over SSH as the prestondeploy user, whose key may run nothing else (a
+# forced command in its authorized_keys):
+#
+#   ssh prestondeploy@<host> "<image> <registry user>" < <registry token>
+#
+# The image must be ghcr.io/locodarwin/preston, by digest. The token is the
+# workflow's own, good for that run only; the login lives in a folder that is
+# deleted when the deploy ends, so no credential stays on the server.
+#
+# As that user on the server, `preston-deploy --loaded` starts the image tagged
+# preston:loaded, one put there with `docker load`.
+#
+# An image that doesn't answer is replaced by the one before it. The database
+# stays as it is, so one the new image has upgraded may refuse the old image.
+set -euo pipefail
+
+cd /srv/preston
+request=${SSH_ORIGINAL_COMMAND:-}
+if [[ -z $request && ${1:-} == --loaded ]]; then
+	image=preston:loaded
+	docker image inspect "$image" >/dev/null
+	# By its ID, so that loading another later doesn't change what runs.
+	image=$(docker image inspect -f '{{.Id}}' "$image")
+else
+	read -r image user extra <<<"$request"
+	if [[ -n ${extra:-} || ! $image =~ ^ghcr\.io/locodarwin/preston@sha256:[0-9a-f]{64}$ || ! ${user:-} =~ ^[A-Za-z0-9-]{1,39}$ ]]; then
+		echo "usage: <ghcr.io/locodarwin/preston@sha256:digest> <registry user>, token on stdin" >&2
+		exit 2
+	fi
+	DOCKER_CONFIG=$(mktemp -d)
+	export DOCKER_CONFIG
+	trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+	docker login ghcr.io -u "$user" --password-stdin >/dev/null
+	docker pull -q "$image" >/dev/null
+	docker logout ghcr.io >/dev/null
+fi
+
+domain=$(sed -n 's/^PRESTON_DOMAIN=//p' .env)
+port=$(sed -n 's/^PRESTON_PORT=//p' .env)
+before=$(sed -n 's/^PRESTON_IMAGE=//p' .env)
+
+# The image stays named in .env, so a reboot or `docker compose up -d` by
+# hand brings back this one.
+start() {
+	sed -i "s|^PRESTON_IMAGE=.*|PRESTON_IMAGE=$1|" .env
+	docker compose up -d --remove-orphans --pull never --quiet-pull
+}
+answers() {
+	for _ in $(seq 30); do
+		curl -fsS -H "Host: $domain" "http://127.0.0.1:${port:-8094}/readyz" >/dev/null 2>&1 && return 0
+		sleep 2
+	done
+	return 1
+}
+
+start "$image"
+if answers; then
+	echo "deployed $image"
+	exit 0
+fi
+# Not the log itself: this goes to the workflow's log, and Preston's log can
+# hold sign-in links.
+echo "$image doesn't answer on /readyz; see docker compose logs preston on the server" >&2
+if [[ -n $before && $before != "$image" ]]; then
+	start "$before"
+	if answers; then echo "the image before it is back" >&2; else echo "the image before it doesn't answer either" >&2; fi
+fi
+exit 1

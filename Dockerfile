@@ -1,0 +1,43 @@
+# Preston as a single static binary on a distroless base.
+#   podman build -t preston .   (or docker build)
+#
+# The web and Go stages run on the building machine and Go cross-compiles,
+# so an image for another architecture (docker buildx --platform
+# linux/arm64) needs no emulation.
+
+FROM --platform=$BUILDPLATFORM docker.io/library/node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS web
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY shared/ /src/shared/
+COPY web/ ./
+RUN npm run build
+
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.26-alpine@sha256:7092ef53ed1c692a612acc4547cd4f7779deff8936f5e12bd0da12e61fc06b95 AS server
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG TARGETOS=linux
+ARG TARGETARCH
+WORKDIR /src/server
+COPY server/go.mod server/go.sum ./
+RUN go mod download
+COPY server/ ./
+COPY --from=web /src/web/build/ ./internal/webui/dist/
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+    -ldflags "-s -w -X github.com/locodarwin/preston/server/internal/version.Version=${VERSION} -X github.com/locodarwin/preston/server/internal/version.Commit=${COMMIT}" \
+    -o /out/preston ./cmd/preston
+# An empty data folder for the image, so a new volume mounted there
+# starts out owned by the user Preston runs as (distroless nonroot, 65532).
+RUN mkdir /out/data
+
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+COPY --from=server /out/preston /usr/local/bin/preston
+COPY LICENSE /usr/share/doc/preston/LICENSE
+COPY --from=server --chown=65532:65532 /out/data /data
+ENV PRESTON_LISTEN=:8094 \
+    PRESTON_DATA_DIR=/data
+VOLUME /data
+EXPOSE 8094
+USER nonroot:nonroot
+ENTRYPOINT ["/usr/local/bin/preston"]
+CMD ["serve"]

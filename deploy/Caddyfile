@@ -1,0 +1,5 @@
+# Preston's site. Caddy gets its certificate.
+{$PRESTON_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy preston:8094
+}
