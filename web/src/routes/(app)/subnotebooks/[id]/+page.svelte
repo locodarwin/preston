@@ -28,7 +28,7 @@
 		if (session.local || !subnotebook) return '';
 		return session.notebook?.isPersonal ? 'Only you' : subnotebook.private ? 'Private' : '';
 	});
-	/** A note open on a phone has the screen, with its own way back to the list. */
+	/** A note open on a phone has the screen, with its own way back to the list, and is what the page is about. */
 	const reading = $derived(phone.current && tab === 'notes' && !!(asked || template));
 
 	/** Goes elsewhere in the subnotebook, by its address. */
@@ -99,7 +99,14 @@
 			{:else}
 				{#await pagePart(() => import('#lib/components/notes/Notes.svelte')) then { default: Notes }}
 					{#key subnotebook.id}
-						<Notes {ws} subnotebookId={subnotebook.id} noteId={asked} {template} {go} />
+						<Notes
+							{ws}
+							subnotebookId={subnotebook.id}
+							noteId={asked}
+							{template}
+							heading={reading ? 'h1' : 'h2'}
+							{go}
+						/>
 					{/key}
 				{/await}
 			{/if}

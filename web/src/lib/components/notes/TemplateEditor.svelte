@@ -24,6 +24,8 @@
 		onclose: () => void;
 	}
 	let { ws, template, heading, onclose }: Props = $props();
+	/** The headings of its parts, one level under its own. */
+	const part = $derived(heading === 'h1' ? 'h2' : 'h3');
 	const uid = $props.id();
 	const replica = $derived(engine.replica(ws));
 	const notes = $derived(notesByTemplate(replica?.allNotes() ?? []).get(template.id) ?? []);
@@ -143,7 +145,7 @@
 	</div>
 
 	<section aria-labelledby="{uid}-fields">
-		<h3 id="{uid}-fields">Fields</h3>
+		<svelte:element this={part} id="{uid}-fields">Fields</svelte:element>
 		{#if template.fields.length}
 			<ol>
 				{#each template.fields as f, i (f.id)}
@@ -215,7 +217,7 @@
 	</section>
 
 	<section aria-labelledby="{uid}-text">
-		<h3 id="{uid}-text">Text</h3>
+		<svelte:element this={part} id="{uid}-text">Text</svelte:element>
 		{#await import('./TemplateText.svelte') then { default: TemplateText }}
 			{#key template.id}
 				<TemplateText
@@ -272,7 +274,7 @@
 	section > :global(.text) {
 		width: 100%;
 	}
-	h3 {
+	section > :global(:is(h2, h3)) {
 		font-size: var(--text-md);
 	}
 	.basics {

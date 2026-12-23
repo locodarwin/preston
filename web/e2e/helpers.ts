@@ -373,11 +373,35 @@ export async function anotherDevice(context: BrowserContext) {
 	return { other, page: await other.newPage() };
 }
 
+/** How much of the copy the device holds: rows and edits not sent yet. */
+export const held = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<{ rows: number; outbox: number }>((done, fail) => {
+				const open = indexedDB.open('preston');
+				open.onerror = () => fail(open.error);
+				open.onsuccess = () => {
+					const db = open.result;
+					if (!db.objectStoreNames.contains('rows')) return done({ rows: 0, outbox: 0 });
+					const tx = db.transaction(['rows', 'outbox']);
+					const rows = tx.objectStore('rows').count();
+					const outbox = tx.objectStore('outbox').count();
+					tx.oncomplete = () => {
+						db.close();
+						done({ rows: rows.result, outbox: outbox.result });
+					};
+				};
+			})
+	);
+
 /** Waits until the server has every edit made on this device. */
 export async function synced(page: Page) {
 	// An edit counts as waiting once it is on the device, a moment after it shows.
 	await page.waitForTimeout(150);
-	await expect(page.locator('.sync.synced').first()).toBeAttached();
+	// A phone has no room for the dot while a note is being written.
+	if (await page.locator('.sync').count())
+		await expect(page.locator('.sync.synced').first()).toBeAttached();
+	else await expect.poll(async () => (await held(page)).outbox).toBe(0);
 }
 
 /** A finger held still on an element, which brings its menu up as a sheet. */

@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { addSubnotebook, newPerson, SIGNED_OUT } from './helpers';
+import { addSubnotebook, newPerson, SIGNED_OUT, held } from './helpers';
 
 /** A window as the app's: its bridge gives the sign-in's code and secret, once. */
 async function appWindow(
@@ -269,27 +269,6 @@ async function forgetWindow(context: BrowserContext, ask: boolean | null) {
 /** What the page answered the app. */
 const answers = (page: Page) =>
 	page.evaluate(() => (window as unknown as { prestonAnswers: unknown[] }).prestonAnswers);
-
-/** How much of the copy the device holds: rows and edits not sent yet. */
-const held = (page: Page) =>
-	page.evaluate(
-		() =>
-			new Promise<{ rows: number; outbox: number }>((done, fail) => {
-				const open = indexedDB.open('preston');
-				open.onerror = () => fail(open.error);
-				open.onsuccess = () => {
-					const db = open.result;
-					if (!db.objectStoreNames.contains('rows')) return done({ rows: 0, outbox: 0 });
-					const tx = db.transaction(['rows', 'outbox']);
-					const rows = tx.objectStore('rows').count();
-					const outbox = tx.objectStore('outbox').count();
-					tx.oncomplete = () => {
-						db.close();
-						done({ rows: rows.result, outbox: outbox.result });
-					};
-				};
-			})
-	);
 
 /** A subnotebook of the person's, sent, so the copy holds something and nothing waits. */
 async function copied(page: Page) {

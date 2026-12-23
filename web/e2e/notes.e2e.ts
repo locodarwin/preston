@@ -204,21 +204,12 @@ test('on a phone a note being edited has the whole screen until Done', async ({
 	await openNote(page, ws, { title: 'Pantry', subnotebook_id: subnotebook });
 	const tabs = page.getByRole('navigation', { name: 'Main' });
 	const parts = page.getByRole('navigation', { name: 'Parts of this subnotebook' });
-	/** Whether the subnotebook's own tabs can be seen and tapped: the note being edited lies over them. */
-	const partsShown = () =>
-		parts.evaluate((el) => {
-			const r = el.getBoundingClientRect();
-			const at = [0.1, 0.5, 0.9].map((part) =>
-				document.elementFromPoint(r.left + part * r.width, r.top + r.height / 2)
-			);
-			return at.some((hit) => el.contains(hit));
-		});
 	await expect(tabs).toBeVisible();
-	expect(await partsShown()).toBe(true);
+	// The subnotebook's tabs are over its list, not over a note.
+	await expect(parts).toHaveCount(0);
 	await body(page).tap();
 	await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
 	await expect(tabs).toHaveCount(0);
-	expect(await partsShown()).toBe(false);
 	await expect(page.getByRole('toolbar', { name: 'Format and insert' })).toBeVisible();
 	const shown = (await page.locator('.leaf').boundingBox())!;
 	expect(shown.y).toBe(0);
@@ -227,9 +218,10 @@ test('on a phone a note being edited has the whole screen until Done', async ({
 	await page.getByRole('button', { name: 'Done' }).tap();
 	await expect(tabs).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0);
-	expect(await partsShown()).toBe(true);
 	await expect(page.getByRole('toolbar', { name: 'Format and insert' })).toBeHidden();
 	await expect(body(page)).toContainText('Pears');
+	await page.getByRole('button', { name: 'Show the list of notes' }).tap();
+	await expect(parts).toBeVisible();
 });
 
 test('the note and the list of notes can be made wider, and stay that way', async ({

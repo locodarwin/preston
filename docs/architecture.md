@@ -233,7 +233,7 @@ Taking a notebook or subnotebook out whole and bringing it into another notebook
 
 The build gathers what the app starts with into a few files (`web/scripts/startup-chunks.mjs`) and has `index.html` ask for them at once (`web/scripts/first-paint.mjs`). What only some people open loads when it is asked for. `web/scripts/size-budget.mjs` holds each note to 200 KB in 30 files.
 
-A server that is updated no longer has the files of the build before. An app left open says that a new version is ready. Going to another note, or to a tab of a subnotebook (`web/src/lib/pagePart.ts`), starts it again there in the new build.
+A server that is updated no longer has the files of the build before. An app left open says that a new version is ready. Going to another page, or to a tab of a subnotebook (`web/src/lib/pagePart.ts`), starts it again there in the new build.
 
 ## Limits
 

@@ -206,7 +206,8 @@ test('without a connection, a picture does not hold the Markdown view', async ({
 	await paste(page);
 	await expect(page.getByText('Adding an image needs a connection.')).toBeVisible();
 	await context.setOffline(false);
-	await expect.poll(saved).toContain('Offline.');
+	// The first question can go out before the connection is back.
+	await expect.poll(() => saved().catch(() => '')).toContain('Offline.');
 });
 
 /** The same note in another window, or on another device, of the same person. */

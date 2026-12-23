@@ -39,7 +39,14 @@
 		{/if}
 		<div class="body">
 			{#await pagePart(() => import('#lib/components/notes/Notes.svelte')) then { default: Notes }}
-				{#key ws}<Notes {ws} subnotebookId={null} noteId={asked} {template} {go} />{/key}
+				{#key ws}<Notes
+						{ws}
+						subnotebookId={null}
+						noteId={asked}
+						{template}
+						heading={reading ? 'h1' : 'h2'}
+						{go}
+					/>{/key}
 			{/await}
 		</div>
 	</div>

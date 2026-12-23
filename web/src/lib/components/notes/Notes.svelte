@@ -510,7 +510,11 @@
 				</p>
 			{/if}
 			{#if noteId && missing?.deletedAt}
-				<EmptyState title="This note is in the trash" hint="Restore it to open it again." />
+				<EmptyState
+					page={heading === 'h1'}
+					title="This note is in the trash"
+					hint="Restore it to open it again."
+				/>
 				{#if mayEdit(ws, missing.subnotebookId)}
 					<p class="restore">
 						<Button onclick={() => void restoreNote(ws, missing.id)}>Restore</Button>
@@ -518,6 +522,7 @@
 				{/if}
 			{:else if noteId && missing}
 				<EmptyState
+					page={heading === 'h1'}
 					title="This note is somewhere else now"
 					hint={`It is in ${whereIs(replica!, missing)}.`}
 				/>
@@ -528,6 +533,7 @@
 			{:else if noteId}
 				{#if engine.hasCopy(ws)}
 					<EmptyState
+						page={heading === 'h1'}
 						title="Note not found"
 						hint="It may have been deleted, or not be shared with you."
 					/>
