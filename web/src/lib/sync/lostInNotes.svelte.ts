@@ -17,6 +17,7 @@ import {
 	wordsUnheard
 } from './written';
 import { local, type Written } from './db';
+import { isFrom } from './deviceClock';
 import { docRows, putIn, type DocRow } from './docRows';
 import type { LiveDoc } from './docs';
 import { engine } from './engine.svelte';
@@ -151,7 +152,7 @@ class NotesIn {
 			else if (!this.#trashed.has(note)) {
 				this.#trashed.add(note);
 				// By this device: whoever did it saw what was there.
-				if (row.clocks.deleted_at?.endsWith(`-${replica.clock.node}`)) continue;
+				if (isFrom(row.clocks.deleted_at, engine.device)) continue;
 				lose(this.ws, note, wordsUnheard(this.#rows(note), ours), 'note-removed');
 			}
 		}

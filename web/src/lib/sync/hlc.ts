@@ -1,6 +1,6 @@
 // Hybrid logical clocks: "<13-digit ms>-<4 hex counter>-<device>". They
 // sort as strings in the order events happened, as far as any device can
-// tell, and every device's are distinct. A device moves its clock past
+// tell, and every device's are distinct (deviceClock.ts). A device moves its clock past
 // every HLC it sees, so its next edit always outranks what it has seen.
 // The server's checks are in server/internal/syncer/hlc.go.
 
@@ -12,8 +12,9 @@ export class Clock {
 
 	constructor(readonly node: string) {}
 
-	/** The HLC for a new local event. */
-	tick(now = Date.now()): string {
+	/** The HLC for a new local event, later than that of what it replaces. */
+	tick(now = Date.now(), after = ''): string {
+		this.observe(after);
 		if (now > this.ms) {
 			this.ms = now;
 			this.counter = 0;

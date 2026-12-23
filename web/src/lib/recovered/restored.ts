@@ -10,6 +10,7 @@ import { draftId, draftsOf, dropDrafts } from '../sync/commentDrafts';
 import { local, type Pending } from '../sync/db';
 import { fromBase64, merged, putIn, toBase64, type DocRow } from '../sync/docRows';
 import type { Entity } from '../sync/entities';
+import { isFrom } from '../sync/deviceClock';
 import { Clock } from '../sync/hlc';
 import { docKey } from '../sync/liveBody';
 import { upgrade } from '../sync/outbox';
@@ -202,7 +203,7 @@ export class Restored {
 		const clock = r.clocks[name];
 		if (timeOf(clock) < (this.held?.since ?? 0)) return false;
 		return (
-			!!clock?.endsWith(`-${this.b.device}`) ||
+			isFrom(clock, this.b.device) ||
 			(r.entity === 'note_comment' && r.values.author_id === this.b.user)
 		);
 	}
@@ -393,7 +394,7 @@ export class Restored {
 		const since = this.held?.since ?? 0;
 		const note = await local.written.get([ws, doc.id]).catch(() => undefined);
 		const clients = new Set(note?.clients);
-		const mine = doc.lacks.filter((r) => r.at.endsWith(`-${device}`));
+		const mine = doc.lacks.filter((r) => isFrom(r.at, device));
 		for (const row of [...mine, ...doc.unsent])
 			for (const s of structsOf(row)) clients.add(s.id.client);
 		const builds = new Set(doc.unsent.map((r) => r.op));
@@ -548,7 +549,7 @@ function namedByMe(replica: Replica, device: string): Names {
 			if (!row) return undefined;
 			const values = { ...row.values };
 			for (const name of ['name', 'title', 'body'])
-				if (!row.clocks[name]?.endsWith(`-${device}`)) delete values[name];
+				if (!isFrom(row.clocks[name], device)) delete values[name];
 			return { ...row, values };
 		},
 		noteUpdates: () => [],

@@ -465,3 +465,28 @@ describe('a window that has not heard yet what is new', () => {
 		});
 	});
 });
+
+describe('edits made in two windows', () => {
+	const clockOf = (w: Window) => w.engine.replica(ws)!.get('note', 's')!.clocks.title;
+
+	it('come in the order they were made, though someone else’s clock is ahead of both', async () => {
+		const ahead = `${Date.now() + 30_000}-0000-elsewhere`;
+		for (const w of [a, b])
+			w.engine.replica(ws)!.remote('note', 's', { title: 'Theirs' }, { title: ahead });
+		await edit(a, 'note', 's', { title: 'First' });
+		await edit(b, 'note', 's', { title: 'Second' });
+		expect(clockOf(b) > clockOf(a)).toBe(true);
+		expect(await storedTitle()).toBe('Second');
+	});
+
+	it('never have one clock, even with no way to know of each other', async () => {
+		vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+			throw new DOMException('No room.', 'QuotaExceededError');
+		});
+		const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+		await edit(a, 'note', 's', { title: 'First' });
+		await edit(b, 'note', 's', { title: 'Second' });
+		now.mockRestore();
+		expect(clockOf(b)).not.toBe(clockOf(a));
+	});
+});

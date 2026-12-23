@@ -11,6 +11,7 @@ import { shownName } from '../noteName';
 import { keep, lostFile, Shelf } from '../recovered/keep';
 import { timedUuid, uuid } from '../uuid';
 import { blobOf, local, picturesHere, type Picture } from './db';
+import { isFrom } from './deviceClock';
 import { engine } from './engine.svelte';
 import type { Replica } from './replica.svelte';
 import { waiting } from './waiting.svelte';
@@ -385,7 +386,7 @@ async function waits(p: Picture): Promise<boolean> {
 				? ['deleted_at', 'is in the trash. It is sent if the note is brought back.']
 				: ['locked_by', 'is locked. It is sent when the note is unlocked.'];
 		// Whoever did that here knows.
-		if (!row.clocks[field]?.endsWith(`-${engine.device}`)) await sayWaits(p, replica, why);
+		if (!isFrom(row.clocks[field], engine.device)) await sayWaits(p, replica, why);
 		return true;
 	}
 	if (!p.since) await setAside([{ p, why: GONE }], replica);

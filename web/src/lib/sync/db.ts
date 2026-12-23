@@ -118,6 +118,7 @@ class LocalDB extends Dexie {
 					})
 			);
 		this.version(3).stores({ takenBack: '++n, ws, edit.hlc' });
+		this.version(4).stores({ takenBack: '++n, ws, edit.opId' });
 	}
 }
 

@@ -183,7 +183,7 @@ export interface OpResult {
 }
 
 /** What of an op says which fields it set: the values don't matter. */
-export type Edit = Pick<Op, 'entity' | 'id' | 'hlc' | 'fields'>;
+export type Edit = Pick<Op, 'opId' | 'entity' | 'id' | 'hlc' | 'fields'>;
 
 /**
  * A row without a rejected op: each field it was the last local write to goes
@@ -336,8 +336,9 @@ export class Replica {
 		const fields: Values = Object.fromEntries(
 			Object.entries(given).map(([k, v]) => [k, typeof v === 'string' ? v.replaceAll('\0', '') : v])
 		);
-		const hlc = this.clock.tick();
 		const old = this.get(entity, id);
+		const before = Object.keys(fields).map((name) => old?.clocks[name] ?? '');
+		const hlc = this.clock.tick(undefined, before.sort().at(-1));
 		const values = { ...(old?.values ?? DEFAULTS[entity]) };
 		const clocks = { ...(old?.clocks ?? {}) };
 		for (const [name, value] of Object.entries(fields)) {

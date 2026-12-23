@@ -1,7 +1,6 @@
 // The sync engine: keeps every notebook's replica in IndexedDB, sends
 // local edits from the outbox, pulls changes when the server pokes, and
 // carries on offline.
-import { uuid } from '../uuid';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { api, ApiError, call } from '../api/client';
 import type { components } from '../api/schema';
@@ -17,7 +16,7 @@ import {
 import * as journal from './journal';
 import { saveTyping } from './openTexts';
 import { SYNC_SCHEMA, type Entity, type Values } from './entities';
-import { Clock } from './hlc';
+import { DeviceClock } from './deviceClock';
 import { sayNoRoom } from './noRoom';
 import { onePush, PUSH_BATCH, upgrade } from './outbox';
 import { follow } from './follow';
@@ -42,7 +41,6 @@ import type { Restored } from '../recovered/restored';
 import { shownName } from '../noteName';
 import type { SubnotebookRole } from '../roles';
 
-const DEVICE_KEY = 'preston.device';
 /** Why what was written on a note that has gone is in Recovered text. */
 const MOVED_AWAY = 'This note was moved to a place you can’t see, or deleted for good.';
 
@@ -53,19 +51,6 @@ const REFUSED_FOR = 90 * 24 * 3600 * 1000;
 
 /** How many undo steps are kept: a step is one edit, or a group of them. */
 const UNDO_STEPS = 100;
-
-function deviceId(): string {
-	try {
-		let id = localStorage.getItem(DEVICE_KEY);
-		if (!id) {
-			id = uuid().replaceAll('-', '').slice(0, 12);
-			localStorage.setItem(DEVICE_KEY, id);
-		}
-		return id;
-	} catch {
-		return uuid().replaceAll('-', '').slice(0, 12);
-	}
-}
 
 // paused: the server wants a newer app, and nothing is sent until a reload.
 // waiting: the server answers but has not taken the last edits, and they are
@@ -124,7 +109,7 @@ interface Owed {
 	edits: Set<string>;
 	/** Notes that have gone, with their attachments: whatever is kept of those here goes. */
 	notes: Map<string, string[]>;
-	/** Edits the server refused, for every window to undo; and, by clock, any it took after all. */
+	/** Edits the server refused, for every window to undo; and any it took after all. */
 	back: Set<TakenBack>;
 	taken: Set<string>;
 	/**
@@ -195,10 +180,10 @@ class SyncEngine {
 	 */
 	onOtherUser: () => void = () => this.stop();
 
-	#clock = new Clock(deviceId());
+	#clock = new DeviceClock();
 	/** This device, as the clocks of its edits name it. */
 	get device() {
-		return this.#clock.node;
+		return this.#clock.device;
 	}
 	#socket: WebSocket | null = null;
 	#retry = 0;
@@ -539,7 +524,7 @@ class SyncEngine {
 	async #tellRefused({ back, taken }: { back: TakenBack[]; taken: string[] }) {
 		if (back.length) await local.takenBack.bulkAdd(back);
 		// One can be sent twice (journal.ts), and taken the second time.
-		if (taken.length) await local.takenBack.where('edit.hlc').anyOf(taken).delete();
+		if (taken.length) await local.takenBack.where('edit.opId').anyOf(taken).delete();
 	}
 
 	/** Takes notes that have gone out of the rows, with what any window wrote on them. */
@@ -592,7 +577,7 @@ class SyncEngine {
 		for (const [id, files] of paid.notes) if (notes.get(id) === files) notes.delete(id);
 		for (const op of paid.edits) edits.delete(op);
 		for (const t of paid.back) back.delete(t);
-		for (const hlc of paid.taken) taken.delete(hlc);
+		for (const op of paid.taken) taken.delete(op);
 		if (![rows, notes, edits, back, taken].some((x) => x.size)) this.#owed.delete(ws);
 		if (paid.notes.size) void this.#forgetNotes(ws, paid.notes);
 	}
@@ -1385,13 +1370,13 @@ class SyncEngine {
 		for (const [i, op] of sent.entries()) {
 			const result = results[i] as OpResult;
 			if (result.status !== 'rejected') continue;
-			const { entity, id, hlc } = op;
+			const { opId, entity, id, hlc } = op;
 			const isLacking = result.code === 'not_allowed' && !result.row;
 			if (isLacking) lacking.add(op);
 			back.push({
 				ws,
 				edit: {
-					...{ entity, id, hlc },
+					...{ opId, entity, id, hlc },
 					fields: Object.fromEntries(Object.keys(op.fields).map((k) => [k, null]))
 				},
 				note: noteOf(op, replica),
@@ -1426,7 +1411,7 @@ class SyncEngine {
 		this.#owe(ws, [...lacking]);
 		for (const t of back) owed.back.add(t);
 		for (const [i, op] of sent.entries())
-			if (results[i]?.status !== 'rejected') owed.taken.add(op.hlc);
+			if (results[i]?.status !== 'rejected') owed.taken.add(op.opId);
 		this.#finish(ws, [...batch.map((p) => p.op.opId), ...rest.edits]);
 		this.#closed(ws, left, rest.words, kept > 0);
 		// The edit showed at once and has just been taken back: say so.
