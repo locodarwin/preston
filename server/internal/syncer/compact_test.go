@@ -145,7 +145,7 @@ func TestCheckSchema(t *testing.T) {
 // web/src/lib/sync/entities.ts and add the new fingerprint; otherwise
 // update the current one.
 var fingerprints = map[int]string{
-	1: "82abc222a908bc33",
+	1: "384afbfbb8b57bb5",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

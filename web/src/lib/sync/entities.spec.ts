@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULTS, FIELD_KINDS, pairId, SPACE_KINDS, type Entity } from './entities';
+import { DEFAULTS, FIELD_KINDS, pairId, type Entity } from './entities';
 
 // The defaults a REST create fills in come from the server's registry
 // (server/internal/syncer/entities.go), which a Go test holds to the
@@ -25,7 +25,7 @@ describe('DEFAULTS', () => {
 		for (const entity of Object.keys(DEFAULTS) as Entity[]) {
 			// A document's rows are not offered by the REST API, which reads
 			// and writes the document as Markdown, through the body.
-			if (entity === 'section_update' || entity === 'page_update') continue;
+			if (entity === 'page_update') continue;
 			const row = schemas[typeName(entity)];
 			expect(row, entity).toBeDefined();
 			// Attachments are made only by an upload, so there is no create.
@@ -65,9 +65,8 @@ describe("the server's registry", () => {
 		}
 	});
 
-	it('has the same kinds of space and of field', () => {
+	it('has the same kinds of field', () => {
 		const kindOf = (entity: string) => spec.components.schemas[entity].properties.kind.enum;
-		expect(SPACE_KINDS).toEqual(kindOf('Space'));
 		expect(FIELD_KINDS).toEqual(kindOf('PageField'));
 	});
 });

@@ -6,7 +6,6 @@
 // REST API logs every field. entities.spec.ts holds
 // DEFAULTS to the defaults the API's reference states.
 
-import type { SectionKind, SectionRole } from '../book/types';
 import { hashId } from '../hashid';
 
 /**
@@ -18,12 +17,7 @@ import { hashId } from '../hashid';
 export const SYNC_SCHEMA = 1;
 
 export type Entity =
-	| 'series'
 	| 'project'
-	| 'section'
-	| 'section_update'
-	| 'space'
-	| 'space_link'
 	| 'page_template'
 	| 'page'
 	| 'page_update'
@@ -37,28 +31,17 @@ export type Entity =
 	| 'file'
 	| 'file_version'
 	| 'page_file'
-	| 'jot'
 	| 'dictionary_word'
-	| 'draft'
 	| 'library_theme';
 export type Values = Record<string, unknown>;
 
 /** What a new row of each entity holds, parents before what hangs off them. */
 export const DEFAULTS: Record<Entity, Values> = {
-	// An optional group of projects. Guests never receive one.
-	series: { name: '', description: '', sort_key: '', deleted_at: null },
 	project: {
 		name: '',
-		subtitle: '',
-		author_name: '',
-		// Required: whoever makes a project picks one.
-		type: 'other',
-		status: 'drafting',
-		language: 'en-US',
 		description: '',
 		color: 'blue',
-		series_id: null,
-		series_number: '',
+		language: 'en-US',
 		sort_key: '',
 		archived_at: null,
 		// Whose it is and whether it is hidden from the rest of the library.
@@ -67,54 +50,28 @@ export const DEFAULTS: Record<Entity, Values> = {
 		private: false,
 		deleted_at: null
 	},
-	// A part, chapter, scene, or page of front or back matter: one tree in
-	// each project. body is Markdown the server writes from the live document.
-	section: {
-		project_id: '',
-		parent_id: null,
-		kind: 'scene',
-		role: '',
-		title: '',
-		synopsis: '',
-		body: '',
-		numbered: true,
-		included: true,
-		sort_key: '',
-		deleted_at: null
-	},
-	// One Yjs update to a section's body, as base64 (docs.ts).
-	section_update: { section_id: '', data: '', deleted_at: null },
-	// The bible or the notes of a project or a series: a tree of pages. Its
-	// ID is worked out from its owner and kind (spaces.ts).
-	space: {
-		// Required: which of the two it is.
-		kind: 'bible',
-		project_id: null,
-		series_id: null,
-		name: '',
-		moved_to_id: null,
-		deleted_at: null
-	},
-	// Another project or series that uses a bible. Guests never receive one.
-	space_link: { space_id: '', project_id: null, series_id: null, deleted_at: null },
 	// What a new page can start from. Guests never receive one.
 	page_template: {
 		name: '',
 		color: 'blue',
-		recognized: false,
 		fields: [],
 		body: '',
 		sort_key: '',
 		deleted_at: null
 	},
+	// A page is in a project, or in one person's Unfiled: exactly one of
+	// project_id and unfiled_by is set, and nobody but that person receives an
+	// unfiled one.
 	page: {
-		space_id: '',
+		project_id: null,
+		unfiled_by: null,
 		parent_id: null,
+		// Required: who made it.
+		created_by: '',
 		template_id: null,
 		title: '',
 		body: '',
 		aliases: [],
-		recognized: null,
 		picture_id: null,
 		sort_key: '',
 		deleted_at: null,
@@ -122,7 +79,7 @@ export const DEFAULTS: Record<Entity, Values> = {
 		locked_by: null,
 		locked_at: null
 	},
-	// One Yjs update to a page's body, as a section_update is to a section's.
+	// One Yjs update to a page's body, as base64 (docs.ts).
 	page_update: { page_id: '', data: '', deleted_at: null },
 	page_thread: {
 		page_id: '',
@@ -192,9 +149,6 @@ export const DEFAULTS: Record<Entity, Values> = {
 		folder_id: null,
 		name: '',
 		uploaded_by: '',
-		// Whether it is a picture in the text, which whoever reads the text
-		// sees. The server alone sets it.
-		in_text: false,
 		deleted_at: null,
 		// Held by one person while they change it elsewhere (checkout.ts).
 		checked_out_by: null,
@@ -210,30 +164,14 @@ export const DEFAULTS: Record<Entity, Values> = {
 		deleted_at: null
 	},
 	page_file: { page_id: '', file_id: '', added_by: '', deleted_at: null },
-	// A quick note. Nobody but its writer receives it.
-	jot: { project_id: null, created_by: '', body: '', sort_key: '', deleted_at: null },
-	// A word the spell checker accepts, in a person's own list, a project's or
-	// a series'. Nobody but that person receives one of their own list.
+	// A word the spell checker accepts, in a person's own list, a project's or,
+	// with neither, the library's. Nobody but that person receives one of their
+	// own list, and guests none of the library's.
 	dictionary_word: {
 		user_id: null,
 		project_id: null,
-		series_id: null,
 		word: '',
 		ignored: false,
-		deleted_at: null
-	},
-	// A whole book as it was at one moment (lib/drafts). The server makes the
-	// row, and what is in the draft does not sync.
-	draft: {
-		project_id: '',
-		name: '',
-		note: '',
-		created_by: '',
-		made_at: '',
-		words: 0,
-		sections: 0,
-		book: {},
-		automatic: false,
 		deleted_at: null
 	},
 	// A theme the library offers (lib/theme/libraryThemes.svelte.ts).
@@ -249,102 +187,21 @@ export const DEFAULTS: Record<Entity, Values> = {
 	}
 };
 
-export const PROJECT_TYPES = [
-	'novel',
-	'novella',
-	'short_story',
-	'collection',
-	'memoir',
-	'nonfiction',
-	'essay',
-	'poetry',
-	'screenplay',
-	'stage_play',
-	'comic',
-	'other'
-] as const;
-export type ProjectType = (typeof PROJECT_TYPES)[number];
-
-export const PROJECT_STATUSES = [
-	'idea',
-	'planning',
-	'drafting',
-	'revising',
-	'finished',
-	'published'
-] as const;
-export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
-
-/** One piece of work, with a type chosen when it is made. */
+/** What pages and files are filed in. */
 export interface Project {
 	id: string;
 	name: string;
-	subtitle: string;
-	authorName: string;
-	type: ProjectType;
-	status: ProjectStatus;
-	/** A BCP 47 tag, such as "en-US". */
-	language: string;
 	description: string;
 	color: string;
-	/** The series it is in, or null. A guest may not have the series. */
-	seriesId: string | null;
-	/** Its place in the series as written: text, so "2.5" works. */
-	seriesNumber: string;
+	/** A BCP 47 tag, such as "en-US", or empty. */
+	language: string;
 	sortKey: string;
 	archivedAt: string | null;
+	/** Whose it is, or null until the server says. */
+	ownerId: string | null;
+	/** Whether only those who are in it themselves see it. */
+	private: boolean;
 	deletedAt: string | null;
-}
-
-export interface Series {
-	id: string;
-	name: string;
-	description: string;
-	sortKey: string;
-	deletedAt: string | null;
-}
-
-/** A part, chapter, scene, or page of front or back matter. */
-export interface Section {
-	id: string;
-	projectId: string;
-	parentId: string | null;
-	kind: SectionKind;
-	role: SectionRole;
-	title: string;
-	synopsis: string;
-	/** The text as Markdown, rendered by the server from its live document. */
-	body: string;
-	/** Whether a chapter or part takes a number. */
-	numbered: boolean;
-	/** False leaves the section, and everything in it, out of exports. */
-	included: boolean;
-	sortKey: string;
-	deletedAt: string | null;
-}
-
-export const SPACE_KINDS = ['bible', 'notes'] as const;
-export type SpaceKind = (typeof SPACE_KINDS)[number];
-
-/** The bible or the notes of a project or of a series, one of the two. */
-export interface Space {
-	id: string;
-	kind: SpaceKind;
-	projectId: string | null;
-	seriesId: string | null;
-	/** A name of its own, or empty to go by its kind. */
-	name: string;
-	/** The series' space its pages went to, or null. New pages go there too. */
-	movedToId: string | null;
-	deletedAt: string | null;
-}
-
-/** A project or a series that uses a bible of another's. */
-export interface SpaceLink {
-	id: string;
-	spaceId: string;
-	projectId: string | null;
-	seriesId: string | null;
 }
 
 export const FIELD_KINDS = [
@@ -373,8 +230,6 @@ export interface PageTemplate {
 	id: string;
 	name: string;
 	color: string;
-	/** Whether the names of its pages are picked out in the text of the books. */
-	recognized: boolean;
 	fields: TemplateField[];
 	body: string;
 	sortKey: string;
@@ -394,40 +249,36 @@ export interface PageField {
 	sortKey: string;
 }
 
-/** A quick note, for whoever wrote it alone. */
-export interface Jot {
-	id: string;
-	projectId: string | null;
-	createdBy: string;
-	body: string;
-	sortKey: string;
-	deletedAt: string | null;
-}
-
-/** A word the spell checker accepts, in one list: a person's, a project's or a series'. */
+/** A word the spell checker accepts, in one list: a person's, a project's, or the library's when it has neither. */
 export interface DictionaryWord {
 	id: string;
 	userId: string | null;
 	projectId: string | null;
-	seriesId: string | null;
 	word: string;
 	/** True for a word to pass over, rather than one to learn. */
 	ignored: boolean;
 }
 
-/** A page of a space, at its top level or under another page of it. */
+/**
+ * A page of a project, or of its owner's Unfiled while projectId is null, at
+ * the top there or under another page of the same place.
+ */
 export interface Page {
 	id: string;
-	spaceId: string;
+	projectId: string | null;
+	/** Whose Unfiled it is in, which is whoever this device is signed in as; null in a project. */
+	unfiledBy: string | null;
 	parentId: string | null;
+	createdBy: string;
+	/** When it was made. */
+	createdAt: string;
 	templateId: string | null;
+	/** As it was given, often empty: noteName.ts says what the page is called. */
 	title: string;
 	/** The page as Markdown, rendered by the server from its live document. */
 	body: string;
 	/** Other names for what the page is about. */
 	aliases: string[];
-	/** Whether its names are picked out in the books, or null to go by its template. */
-	recognized: boolean | null;
 	/** Its picture, one of its own attachments. */
 	pictureId: string | null;
 	sortKey: string;
@@ -531,7 +382,7 @@ export interface StoredFile {
  * of the two IDs in order, so the same pair makes the same row on every
  * device, and nobody can choose two IDs of their own that make another's.
  * server/internal/ids holds the same, and ids_test.go and entities.spec.ts
- * the same answers. spaces.ts has what each entity's IDs are made from.
+ * the same answers. workedids.ts has what each entity's IDs are made from.
  */
 export function pairId(a: string, b: string): string {
 	return a && b ? hashId(`${a}/${b}`) : '';
