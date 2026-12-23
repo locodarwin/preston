@@ -16,6 +16,10 @@
 	You see what you could see before it was deleted. Notes from your Unfiled show only in your own
 	trash.
 </p>
+<p>
+	If you copied text with a picture in it to another note, the picture stays there when the first
+	note is deleted for good.
+</p>
 
 <h2 id="restoring" tabindex="-1">Restoring something</h2>
 <p>

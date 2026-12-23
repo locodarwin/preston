@@ -217,6 +217,8 @@ What was deleted stays 30 days. Some of it stays longer (`heldInTrash` in `synce
 - A note or folder stays while anything under it is live, or was deleted less than 30 days ago. A note also stays for 30 days after a field on it was written.
 - A subnotebook stays for 30 days after the last write to anything in it.
 
+A picture is a file on one note, and a copy of that note's text in another note shows it from there. When the note goes for good while the text of something that stays still shows one of its pictures, everything it said goes, and the note itself stays in the database, deleted, empty and in its old place, with that picture on it (`syncer/keptpictures.go`). So exactly the people who got the picture before still get it, wherever it is shown. A subnotebook that goes for good with such a note in it stays in the same way, without its name. The trash lists neither, and to a device that still has something to send there they are gone. Each purge looks again, and once nothing shows the picture they go too. What shows it can be a note in any notebook, in the trash or not, or a template. A picture in an older version of a note, in its history, doesn't count.
+
 The trash shows a person what they can see: what is in the subnotebooks they are in, and in their own Unfiled.
 
 ## Quick notes

@@ -35,7 +35,8 @@ var loosened = []struct{ entity, field string }{
 // device or script that deleted it sent, which may be days old (a device
 // that was offline) or any time at all, and must not cut the stay short.
 // Rows hanging off a purged one go with it, so one with something under it
-// that is not due stays (heldInTrash).
+// that is not due stays (heldInTrash), and one with a picture that is shown
+// elsewhere stays without the rest of it (keepPictures).
 func (s *Service) Purge(ctx context.Context) (int64, error) {
 	d := s.st.DB()
 	now := s.now()
@@ -90,12 +91,20 @@ func (s *Service) purgeNotebook(ctx context.Context, notebookID string, before, 
 				naming[i][id] = true
 			}
 		}
+		kept, err := s.keepPictures(ctx, q, tx, notebookID, before, now)
+		if err != nil {
+			return err
+		}
+		told = kept.told
 		for _, name := range slices.Backward(syncOrder) {
-			query, args := "DELETE FROM "+entities[name].table+" WHERE notebook_id = ? AND deleted_at IS NOT NULL AND updated_at < ?", []any{notebookID, before}
-			if held, more := heldInTrash(entities[name], before); held != "" {
-				query, args = query+" AND NOT "+held, append(args, more...)
+			where, args := dueToGo(entities[name], notebookID, before)
+			if stay := kept.of(name); len(stay) > 0 {
+				where += " AND id NOT IN (" + marks(len(stay)) + ")"
+				for _, id := range stay {
+					args = append(args, id)
+				}
 			}
-			res, err := tx.ExecContext(ctx, rebind(d.Dialect, query), args...)
+			res, err := tx.ExecContext(ctx, rebind(d.Dialect, "DELETE FROM "+entities[name].table+" WHERE "+where), args...)
 			if err != nil {
 				return err
 			}

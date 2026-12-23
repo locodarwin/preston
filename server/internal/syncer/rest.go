@@ -201,7 +201,7 @@ func (s *Service) Get(ctx context.Context, userID, notebookID, entity, id string
 	if err != nil {
 		return nil, err
 	}
-	if len(recs) == 0 || recs[0].notebookID != notebookID {
+	if len(recs) == 0 || recs[0].notebookID != notebookID || isEmptied(e, recs[0].row) {
 		return nil, noSuch(e)
 	}
 	in, err := scopeOf(ctx, d, d.Dialect, e, recs[0].row)

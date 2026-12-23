@@ -848,6 +848,12 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		return err
 	}
 	taken := false
+	if r.exists && r.notebookID == notebookID && isEmptied(e, r) {
+		// Gone for good, but for a picture: what is written in it is refused as for
+		// any other that is gone, and the device keeps it.
+		taken, before = true, members
+		r = &row{id: op.ID, values: map[string]any{}, clocks: map[string]string{}}
+	}
 	if r.exists && (e.privateTo != "" || r.notebookID == notebookID) && !v.sees(before) {
 		// Nobody is to learn what is in a list of someone else's, or a
 		// subnotebook they are not in, where the ID of a word can be worked out to ask
