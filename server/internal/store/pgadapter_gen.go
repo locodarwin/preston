@@ -272,6 +272,10 @@ func (p pgQueries) DeleteProjectPerson(ctx context.Context, arg sqlitedb.DeleteP
 	return p.q.DeleteProjectPerson(ctx, pgdb.DeleteProjectPersonParams(arg))
 }
 
+func (p pgQueries) DeleteScopeChanges(ctx context.Context, arg sqlitedb.DeleteScopeChangesParams) error {
+	return p.q.DeleteScopeChanges(ctx, pgdb.DeleteScopeChangesParams(arg))
+}
+
 func (p pgQueries) DeleteSecondStep(ctx context.Context, arg sqlitedb.DeleteSecondStepParams) (int64, error) {
 	return p.q.DeleteSecondStep(ctx, pgdb.DeleteSecondStepParams(arg))
 }
@@ -294,10 +298,6 @@ func (p pgQueries) DeleteUserDesktopCodes(ctx context.Context, userID string) er
 
 func (p pgQueries) DeleteUserEmailChanges(ctx context.Context, userID string) error {
 	return p.q.DeleteUserEmailChanges(ctx, userID)
-}
-
-func (p pgQueries) DeleteUserJots(ctx context.Context, userID string) error {
-	return p.q.DeleteUserJots(ctx, userID)
 }
 
 func (p pgQueries) DeleteUserKnownDevices(ctx context.Context, userID string) error {
@@ -366,6 +366,10 @@ func (p pgQueries) DeleteUserTheme(ctx context.Context, arg sqlitedb.DeleteUserT
 
 func (p pgQueries) DeleteUserThemes(ctx context.Context, userID string) error {
 	return p.q.DeleteUserThemes(ctx, userID)
+}
+
+func (p pgQueries) DeleteUserUnfiled(ctx context.Context, userID sql.NullString) error {
+	return p.q.DeleteUserUnfiled(ctx, userID)
 }
 
 func (p pgQueries) DeleteUserWords(ctx context.Context, userID sql.NullString) error {
@@ -647,46 +651,6 @@ func (p pgQueries) ListApiTokens(ctx context.Context, userID string) ([]sqlitedb
 	return out, err
 }
 
-func (p pgQueries) ListBookPeople(ctx context.Context, libraryID string) ([]sqlitedb.ListBookPeopleRow, error) {
-	v, err := p.q.ListBookPeople(ctx, libraryID)
-	out := make([]sqlitedb.ListBookPeopleRow, len(v))
-	for i := range v {
-		out[i] = sqlitedb.ListBookPeopleRow(v[i])
-	}
-	return out, err
-}
-
-func (p pgQueries) ListBooks(ctx context.Context, libraryID string) ([]sqlitedb.ListBooksRow, error) {
-	v, err := p.q.ListBooks(ctx, libraryID)
-	out := make([]sqlitedb.ListBooksRow, len(v))
-	for i := range v {
-		out[i] = sqlitedb.ListBooksRow(v[i])
-	}
-	return out, err
-}
-
-func (p pgQueries) ListBooksAdrift(ctx context.Context, libraryID string) ([]string, error) {
-	return p.q.ListBooksAdrift(ctx, libraryID)
-}
-
-func (p pgQueries) ListBooksForServer(ctx context.Context, userID sql.NullString) ([]sqlitedb.ListBooksForServerRow, error) {
-	v, err := p.q.ListBooksForServer(ctx, userID)
-	out := make([]sqlitedb.ListBooksForServerRow, len(v))
-	for i := range v {
-		out[i] = sqlitedb.ListBooksForServerRow(v[i])
-	}
-	return out, err
-}
-
-func (p pgQueries) ListBooksOf(ctx context.Context, arg sqlitedb.ListBooksOfParams) ([]sqlitedb.ListBooksOfRow, error) {
-	v, err := p.q.ListBooksOf(ctx, pgdb.ListBooksOfParams(arg))
-	out := make([]sqlitedb.ListBooksOfRow, len(v))
-	for i := range v {
-		out[i] = sqlitedb.ListBooksOfRow(v[i])
-	}
-	return out, err
-}
-
 func (p pgQueries) ListChangedScopes(ctx context.Context, arg sqlitedb.ListChangedScopesParams) ([]sql.NullString, error) {
 	return p.q.ListChangedScopes(ctx, pgdb.ListChangedScopesParams(arg))
 }
@@ -721,8 +685,8 @@ func (p pgQueries) ListDueJobsOfLane(ctx context.Context, arg sqlitedb.ListDueJo
 	return p.q.ListDueJobsOfLane(ctx, pgdb.ListDueJobsOfLaneParams(arg))
 }
 
-func (p pgQueries) ListFormerMembers(ctx context.Context, libraryID string) ([]sqlitedb.ListFormerMembersRow, error) {
-	v, err := p.q.ListFormerMembers(ctx, libraryID)
+func (p pgQueries) ListFormerMembers(ctx context.Context, arg sqlitedb.ListFormerMembersParams) ([]sqlitedb.ListFormerMembersRow, error) {
+	v, err := p.q.ListFormerMembers(ctx, pgdb.ListFormerMembersParams(arg))
 	out := make([]sqlitedb.ListFormerMembersRow, len(v))
 	for i := range v {
 		out[i] = sqlitedb.ListFormerMembersRow(v[i])
@@ -831,20 +795,20 @@ func (p pgQueries) ListPendingInvites(ctx context.Context, arg sqlitedb.ListPend
 	return out, err
 }
 
-func (p pgQueries) ListPrivateBooks(ctx context.Context, libraryID string) ([]sqlitedb.ListPrivateBooksRow, error) {
-	v, err := p.q.ListPrivateBooks(ctx, libraryID)
-	out := make([]sqlitedb.ListPrivateBooksRow, len(v))
+func (p pgQueries) ListPrivateProjects(ctx context.Context, libraryID string) ([]sqlitedb.ListPrivateProjectsRow, error) {
+	v, err := p.q.ListPrivateProjects(ctx, libraryID)
+	out := make([]sqlitedb.ListPrivateProjectsRow, len(v))
 	for i := range v {
-		out[i] = sqlitedb.ListPrivateBooksRow(v[i])
+		out[i] = sqlitedb.ListPrivateProjectsRow(v[i])
 	}
 	return out, err
 }
 
-func (p pgQueries) ListPrivateBooksOf(ctx context.Context, userID sql.NullString) ([]sqlitedb.ListPrivateBooksOfRow, error) {
-	v, err := p.q.ListPrivateBooksOf(ctx, userID)
-	out := make([]sqlitedb.ListPrivateBooksOfRow, len(v))
+func (p pgQueries) ListPrivateProjectsOf(ctx context.Context, userID sql.NullString) ([]sqlitedb.ListPrivateProjectsOfRow, error) {
+	v, err := p.q.ListPrivateProjectsOf(ctx, userID)
+	out := make([]sqlitedb.ListPrivateProjectsOfRow, len(v))
 	for i := range v {
-		out[i] = sqlitedb.ListPrivateBooksOfRow(v[i])
+		out[i] = sqlitedb.ListPrivateProjectsOfRow(v[i])
 	}
 	return out, err
 }
@@ -854,6 +818,46 @@ func (p pgQueries) ListProjectGuests(ctx context.Context, arg sqlitedb.ListProje
 	out := make([]sqlitedb.ListProjectGuestsRow, len(v))
 	for i := range v {
 		out[i] = sqlitedb.ListProjectGuestsRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListProjectPeople(ctx context.Context, libraryID string) ([]sqlitedb.ListProjectPeopleRow, error) {
+	v, err := p.q.ListProjectPeople(ctx, libraryID)
+	out := make([]sqlitedb.ListProjectPeopleRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListProjectPeopleRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListProjects(ctx context.Context, libraryID string) ([]sqlitedb.ListProjectsRow, error) {
+	v, err := p.q.ListProjects(ctx, libraryID)
+	out := make([]sqlitedb.ListProjectsRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListProjectsRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListProjectsAdrift(ctx context.Context, libraryID string) ([]string, error) {
+	return p.q.ListProjectsAdrift(ctx, libraryID)
+}
+
+func (p pgQueries) ListProjectsForServer(ctx context.Context, userID sql.NullString) ([]sqlitedb.ListProjectsForServerRow, error) {
+	v, err := p.q.ListProjectsForServer(ctx, userID)
+	out := make([]sqlitedb.ListProjectsForServerRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListProjectsForServerRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListProjectsOf(ctx context.Context, arg sqlitedb.ListProjectsOfParams) ([]sqlitedb.ListProjectsOfRow, error) {
+	v, err := p.q.ListProjectsOf(ctx, pgdb.ListProjectsOfParams(arg))
+	out := make([]sqlitedb.ListProjectsOfRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListProjectsOfRow(v[i])
 	}
 	return out, err
 }
@@ -896,6 +900,23 @@ func (p pgQueries) ListSessionActivity(ctx context.Context) ([]sqlitedb.ListSess
 
 func (p pgQueries) ListStorageKeys(ctx context.Context) ([]string, error) {
 	return p.q.ListStorageKeys(ctx)
+}
+
+func (p pgQueries) ListUnfiledAdrift(ctx context.Context) ([]sqlitedb.ListUnfiledAdriftRow, error) {
+	v, err := p.q.ListUnfiledAdrift(ctx)
+	out := make([]sqlitedb.ListUnfiledAdriftRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListUnfiledAdriftRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListUnfiledOf(ctx context.Context, arg sqlitedb.ListUnfiledOfParams) ([]string, error) {
+	return p.q.ListUnfiledOf(ctx, pgdb.ListUnfiledOfParams(arg))
+}
+
+func (p pgQueries) ListUnfilers(ctx context.Context, libraryID string) ([]string, error) {
+	return p.q.ListUnfilers(ctx, libraryID)
 }
 
 func (p pgQueries) ListUnusedRecoveryCodes(ctx context.Context, userID string) ([]string, error) {

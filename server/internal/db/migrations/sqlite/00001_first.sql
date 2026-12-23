@@ -2,9 +2,10 @@
 -- Preston's whole schema. Column order and types match the Postgres
 -- migration exactly, so both dialects generate the same Go types.
 --
--- Synced rows are the tables from series to library_themes. Each carries
--- clocks: a JSON map from field name to the HLC of the write that set it,
--- which is how concurrent edits are merged. A delete is the deleted_at
+-- Synced rows are the tables from projects to library_themes, but for
+-- project_people and file_checkout_reminders. Each carries clocks: a JSON
+-- map from field name to the HLC of the write that set it, which is how
+-- concurrent edits are merged. A delete is the deleted_at
 -- field like any other, so it syncs too.
 
 -- Instance
@@ -329,6 +330,9 @@ CREATE UNIQUE INDEX oidc_links_subject ON oidc_links (issuer, client_id, subject
 
 -- Libraries
 
+-- What people belong to. A personal library is one person's own: nobody is
+-- ever invited to it, and nothing in it can be shared.
+--
 -- Each library numbers its own changes. A write increments change_seq
 -- inside its transaction, holding the row lock until commit, so sequence
 -- order is commit order and a client pulling "after N" can never miss a
@@ -361,21 +365,22 @@ CREATE TABLE memberships (
 );
 CREATE INDEX memberships_user ON memberships (user_id);
 
--- An invitation to one book names it in project_id, with what the person is
--- to be there in book_role; role is then guest.
+-- An invitation to one project names it in project_id, with what the person
+-- is to be there in project_role; role is then guest. A personal library has
+-- none.
 CREATE TABLE invites (
-    id          TEXT PRIMARY KEY,
-    library_id  TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    email       TEXT NOT NULL,
-    role        TEXT NOT NULL,
-    token_hash  TEXT NOT NULL UNIQUE,
-    invited_by  TEXT NOT NULL REFERENCES users (id),
-    created_at  TIMESTAMP NOT NULL,
-    expires_at  TIMESTAMP NOT NULL,
-    accepted_at TIMESTAMP,
-    revoked_at  TIMESTAMP,
-    project_id  TEXT,
-    book_role   TEXT
+    id           TEXT PRIMARY KEY,
+    library_id   TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
+    email        TEXT NOT NULL,
+    role         TEXT NOT NULL,
+    token_hash   TEXT NOT NULL UNIQUE,
+    invited_by   TEXT NOT NULL REFERENCES users (id),
+    created_at   TIMESTAMP NOT NULL,
+    expires_at   TIMESTAMP NOT NULL,
+    accepted_at  TIMESTAMP,
+    revoked_at   TIMESTAMP,
+    project_id   TEXT,
+    project_role TEXT
 );
 CREATE INDEX invites_library ON invites (library_id);
 
@@ -404,51 +409,30 @@ CREATE TABLE api_token_libraries (
 );
 CREATE INDEX api_token_libraries_library ON api_token_libraries (library_id);
 
--- Books
+-- Projects
 
--- An optional group of projects. Members see it, guests never do.
-CREATE TABLE series (
+-- What pages are filed in. language is for the spell checker. owner_id is
+-- whose it is, and private hides it from everyone in the library who is not
+-- in it themselves (authz.InProject).
+CREATE TABLE projects (
     id          TEXT PRIMARY KEY,
     library_id  TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
     name        TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
+    color       TEXT NOT NULL DEFAULT 'blue',
+    language    TEXT NOT NULL DEFAULT 'en-US',
     sort_key    TEXT NOT NULL,
+    archived_at TIMESTAMP,
+    owner_id    TEXT REFERENCES users (id) ON DELETE SET NULL,
+    private     BOOLEAN NOT NULL DEFAULT FALSE,
     deleted_at  TIMESTAMP,
     clocks      TEXT NOT NULL,
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL
 );
-CREATE INDEX series_library ON series (library_id);
-
--- One piece of work. series_number is text, so "2.5" works. A project whose
--- series is purged stands on its own. owner_id is whose it is, and private
--- hides it from everyone in the library who is not in it (authz.InBook).
-CREATE TABLE projects (
-    id            TEXT PRIMARY KEY,
-    library_id    TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    name          TEXT NOT NULL,
-    subtitle      TEXT NOT NULL DEFAULT '',
-    author_name   TEXT NOT NULL DEFAULT '',
-    type          TEXT NOT NULL,
-    status        TEXT NOT NULL DEFAULT 'drafting',
-    language      TEXT NOT NULL DEFAULT 'en-US',
-    description   TEXT NOT NULL DEFAULT '',
-    color         TEXT NOT NULL DEFAULT 'blue',
-    series_id     TEXT REFERENCES series (id) ON DELETE SET NULL,
-    series_number TEXT NOT NULL DEFAULT '',
-    sort_key      TEXT NOT NULL,
-    archived_at   TIMESTAMP,
-    owner_id      TEXT REFERENCES users (id) ON DELETE SET NULL,
-    private       BOOLEAN NOT NULL DEFAULT FALSE,
-    deleted_at    TIMESTAMP,
-    clocks        TEXT NOT NULL,
-    created_at    TIMESTAMP NOT NULL,
-    updated_at    TIMESTAMP NOT NULL
-);
 CREATE INDEX projects_library ON projects (library_id);
-CREATE INDEX projects_series ON projects (series_id);
 
--- Who was given a role in a project (co_author, editor, commenter, reader).
+-- Who was given a role in a project (editor, commenter, reader).
 -- Its owner is in owner_id, and the library's members need none here.
 CREATE TABLE project_people (
     project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
@@ -460,87 +444,7 @@ CREATE TABLE project_people (
 );
 CREATE INDEX project_people_user ON project_people (user_id);
 
--- A project's parts, chapters, scenes, and front and back matter: one tree,
--- at most six deep. body is the section's live document rendered as
--- Markdown; the document itself is section_updates.
-CREATE TABLE sections (
-    id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
-    parent_id  TEXT REFERENCES sections (id) ON DELETE CASCADE,
-    kind       TEXT NOT NULL,
-    role       TEXT NOT NULL DEFAULT '',
-    title      TEXT NOT NULL DEFAULT '',
-    synopsis   TEXT NOT NULL DEFAULT '',
-    body       TEXT NOT NULL DEFAULT '',
-    numbered   BOOLEAN NOT NULL DEFAULT TRUE,
-    included   BOOLEAN NOT NULL DEFAULT TRUE,
-    sort_key   TEXT NOT NULL,
-    deleted_at TIMESTAMP,
-    clocks     TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP NOT NULL
-);
-CREATE INDEX sections_library ON sections (library_id);
-CREATE INDEX sections_project ON sections (project_id);
-CREATE INDEX sections_parent ON sections (parent_id);
-
--- Live documents: each row is one Yjs update to a section's body, as
--- base64. Rows are never changed, only deleted when the server merges a
--- document's rows into one.
-CREATE TABLE section_updates (
-    id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    section_id TEXT NOT NULL REFERENCES sections (id) ON DELETE CASCADE,
-    data       TEXT NOT NULL,
-    deleted_at TIMESTAMP,
-    clocks     TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP NOT NULL
-);
-CREATE INDEX section_updates_section ON section_updates (section_id);
-
 -- Pages
-
--- A tree of pages: a project's or a series' bible or notes. At most one of
--- each kind for each, since a space's ID is made from its owner's and its
--- kind. A project's story bible that became its series' bible names that in
--- moved_to_id: its pages went there, and pages still sent for it follow.
-CREATE TABLE spaces (
-    id          TEXT PRIMARY KEY,
-    library_id  TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    kind        TEXT NOT NULL,
-    project_id  TEXT REFERENCES projects (id) ON DELETE CASCADE,
-    series_id   TEXT REFERENCES series (id) ON DELETE CASCADE,
-    name        TEXT NOT NULL DEFAULT '',
-    moved_to_id TEXT REFERENCES spaces (id) ON DELETE SET NULL,
-    deleted_at  TIMESTAMP,
-    clocks      TEXT NOT NULL,
-    created_at  TIMESTAMP NOT NULL,
-    updated_at  TIMESTAMP NOT NULL,
-    CHECK ((project_id IS NULL) <> (series_id IS NULL))
-);
-CREATE INDEX spaces_library ON spaces (library_id);
-CREATE INDEX spaces_project ON spaces (project_id);
-CREATE INDEX spaces_series ON spaces (series_id);
-CREATE INDEX spaces_moved_to ON spaces (moved_to_id);
-
--- Another project or series that uses a bible too. It shows the bible to
--- nobody who could not see it already.
-CREATE TABLE space_links (
-    id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    space_id   TEXT NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
-    project_id TEXT REFERENCES projects (id) ON DELETE CASCADE,
-    series_id  TEXT REFERENCES series (id) ON DELETE CASCADE,
-    deleted_at TIMESTAMP,
-    clocks     TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP NOT NULL,
-    CHECK ((project_id IS NULL) <> (series_id IS NULL))
-);
-CREATE INDEX space_links_library ON space_links (library_id);
-CREATE INDEX space_links_space ON space_links (space_id);
 
 -- What a new page can start from: fields, as a JSON list, and Markdown. The
 -- pages made from it keep what they have when it changes or goes.
@@ -549,7 +453,6 @@ CREATE TABLE page_templates (
     library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
     name       TEXT NOT NULL,
     color      TEXT NOT NULL DEFAULT 'blue',
-    recognized BOOLEAN NOT NULL DEFAULT FALSE,
     fields     TEXT NOT NULL DEFAULT '[]',
     body       TEXT NOT NULL DEFAULT '',
     sort_key   TEXT NOT NULL,
@@ -560,36 +463,42 @@ CREATE TABLE page_templates (
 );
 CREATE INDEX page_templates_library ON page_templates (library_id);
 
--- Free-form pages, each in a space, whose project or series says who sees
--- it. A page with a parent is in its parent's space. body is the page's
--- live document rendered as Markdown; the document itself is page_updates.
--- While locked_by names someone, nobody changes the page, moves it, deletes
--- it or comments on it until it is unlocked: a guard against accidents,
--- which anyone who may edit the page may lift. aliases is a JSON list of
--- other names; recognized null follows the template. picture_id names one of
--- the page's own attachments and holds no reference, since those rows
--- reference this one.
+-- Pages: each is in a project, or in one person's Unfiled, which nobody else
+-- sees or is told of. project_id names the project and is null for an unfiled
+-- page; unfiled_by names whose Unfiled it is in and is null for a filed one.
+-- A page with a parent is in the same place as its parent. created_by is who
+-- made it, wherever it went since. title is empty while nobody gave it one:
+-- the app shows the first line of its text then, worked out and never stored.
+-- body is the page's live document rendered as Markdown; the document itself
+-- is page_updates. While locked_by names someone, nobody changes the page,
+-- moves it, deletes it or comments on it until it is unlocked: a guard
+-- against accidents, which anyone who may edit the page may lift. aliases is
+-- a JSON list of other names. picture_id names one of the page's own
+-- attachments and holds no reference, since those rows reference this one.
 CREATE TABLE pages (
     id          TEXT PRIMARY KEY,
     library_id  TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    space_id    TEXT NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
+    project_id  TEXT REFERENCES projects (id) ON DELETE CASCADE,
+    unfiled_by  TEXT REFERENCES users (id) ON DELETE CASCADE,
     parent_id   TEXT REFERENCES pages (id) ON DELETE CASCADE,
+    created_by  TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     template_id TEXT REFERENCES page_templates (id) ON DELETE SET NULL,
     title       TEXT NOT NULL DEFAULT '',
     body        TEXT NOT NULL DEFAULT '',
     aliases     TEXT NOT NULL DEFAULT '[]',
-    recognized  BOOLEAN,
     picture_id  TEXT,
     sort_key    TEXT NOT NULL,
     deleted_at  TIMESTAMP,
+    locked_by   TEXT REFERENCES users (id) ON DELETE SET NULL,
+    locked_at   TIMESTAMP,
     clocks      TEXT NOT NULL,
     created_at  TIMESTAMP NOT NULL,
     updated_at  TIMESTAMP NOT NULL,
-    locked_by   TEXT REFERENCES users (id) ON DELETE SET NULL,
-    locked_at   TIMESTAMP
+    CHECK ((project_id IS NULL) <> (unfiled_by IS NULL))
 );
 CREATE INDEX pages_library ON pages (library_id);
-CREATE INDEX pages_space ON pages (space_id);
+CREATE INDEX pages_project ON pages (project_id);
+CREATE INDEX pages_unfiled ON pages (unfiled_by, library_id);
 CREATE INDEX pages_parent ON pages (parent_id);
 CREATE INDEX pages_template ON pages (template_id);
 
@@ -615,6 +524,9 @@ CREATE TABLE page_fields (
 CREATE INDEX page_fields_library ON page_fields (library_id);
 CREATE INDEX page_fields_page ON page_fields (page_id);
 
+-- Live documents: each row is one Yjs update to a page's body, as base64.
+-- Rows are never changed, only deleted when the server merges a document's
+-- rows into one.
 CREATE TABLE page_updates (
     id         TEXT PRIMARY KEY,
     library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
@@ -739,6 +651,7 @@ CREATE TABLE folders (
     updated_at TIMESTAMP NOT NULL
 );
 CREATE INDEX folders_library ON folders (library_id);
+CREATE INDEX folders_project ON folders (project_id);
 CREATE INDEX folders_parent ON folders (parent_id);
 
 -- While checked_out_by names someone, only they add versions of the file,
@@ -751,7 +664,6 @@ CREATE TABLE files (
     folder_id      TEXT REFERENCES folders (id) ON DELETE SET NULL,
     name           TEXT NOT NULL,
     uploaded_by    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    in_text        BOOLEAN NOT NULL DEFAULT FALSE,
     deleted_at     TIMESTAMP,
     clocks         TEXT NOT NULL,
     created_at     TIMESTAMP NOT NULL,
@@ -760,6 +672,7 @@ CREATE TABLE files (
     checked_out_at TIMESTAMP
 );
 CREATE INDEX files_library ON files (library_id);
+CREATE INDEX files_project ON files (project_id);
 CREATE INDEX files_folder ON files (folder_id);
 
 -- A file's bytes are its versions, the newest live one its current; old
@@ -806,40 +719,23 @@ CREATE TABLE file_checkout_reminders (
     reminded_at TIMESTAMP NOT NULL
 );
 
--- Jots and words
+-- Words and themes
 
--- Quick notes, each seen only by whoever wrote it.
-CREATE TABLE jots (
-    id         TEXT PRIMARY KEY,
-    library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    project_id TEXT REFERENCES projects (id) ON DELETE SET NULL,
-    created_by TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    body       TEXT NOT NULL,
-    sort_key   TEXT NOT NULL,
-    deleted_at TIMESTAMP,
-    clocks     TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP NOT NULL
-);
-CREATE INDEX jots_library ON jots (library_id, created_by);
-CREATE INDEX jots_project ON jots (project_id);
-
--- Words the spell checker accepts, on one person's own list, a project's or
--- a series'. A row's ID is made from its list and its word.
+-- Words the spell checker accepts, on one person's own list (user_id), a
+-- project's (project_id) or the library's (neither). A row's ID is made from
+-- its list and its word.
 CREATE TABLE dictionary_words (
     id         TEXT PRIMARY KEY,
     library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
     user_id    TEXT REFERENCES users (id) ON DELETE CASCADE,
     project_id TEXT REFERENCES projects (id) ON DELETE CASCADE,
-    series_id  TEXT REFERENCES series (id) ON DELETE CASCADE,
     word       TEXT NOT NULL,
     ignored    BOOLEAN NOT NULL DEFAULT FALSE,
     deleted_at TIMESTAMP,
     clocks     TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL,
-    CHECK (CASE WHEN user_id IS NULL THEN 0 ELSE 1 END + CASE WHEN project_id IS NULL THEN 0 ELSE 1 END
-        + CASE WHEN series_id IS NULL THEN 0 ELSE 1 END = 1)
+    CHECK (user_id IS NULL OR project_id IS NULL)
 );
 CREATE INDEX dictionary_words_library ON dictionary_words (library_id);
 
@@ -868,21 +764,32 @@ CREATE INDEX library_themes_library ON library_themes (library_id);
 -- Sync
 
 -- One row per accepted op. data maps each field the op changed to its new
--- value and HLC. project_id lets pulls skip what the one pulling can't see: a
--- project, null for members only, * for everyone, or user:<id> for one person.
--- Compacted after 30 days.
+-- value and HLC. scope says who may be told of it: a project's ID, for whoever
+-- is in that project; null for members only; * for everyone; or user:<id> for
+-- one person. page_id is the page a change is about, the page's own and those
+-- of what hangs off it: a pull leaves a change out once the one pulling may
+-- not see that page any more.
+--
+-- moved marks a page that went from one scope to another: one row under the
+-- scope it left and one under the scope it came to, whose data names the other
+-- one and nothing of the page. A pull answers it with the page as it is now,
+-- whole, or with word that it is gone (syncer/moved.go). Compacted after 30
+-- days.
 CREATE TABLE change_log (
     library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
     seq        BIGINT NOT NULL,
     entity     TEXT NOT NULL,
     entity_id  TEXT NOT NULL,
-    project_id TEXT,
+    scope      TEXT,
+    page_id    TEXT,
+    moved      BOOLEAN NOT NULL DEFAULT FALSE,
     data       TEXT NOT NULL,
     actor_id   TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL,
     PRIMARY KEY (library_id, seq)
 );
 CREATE INDEX change_log_created ON change_log (library_id, created_at);
+CREATE INDEX change_log_scope ON change_log (scope, library_id);
 
 -- Op IDs already applied, so a retried push changes nothing twice.
 CREATE TABLE applied_ops (
@@ -892,60 +799,49 @@ CREATE TABLE applied_ops (
 );
 CREATE INDEX applied_ops_created ON applied_ops (created_at);
 
--- What happened to each section (made, renamed, moved, deleted, restored),
--- for its history; kept, unlike the change log. What its text said is in
--- doc_versions.
+-- What happened to a project itself, for its people: that it went to someone
+-- else, was made private or opened again, or came from another library. Kept,
+-- unlike the change log.
 CREATE TABLE activity (
     id         TEXT PRIMARY KEY,
     library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    section_id TEXT NOT NULL,
+    project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
     actor_id   TEXT NOT NULL,
-    entity     TEXT NOT NULL,
-    entity_id  TEXT NOT NULL,
     kind       TEXT NOT NULL,
     data       TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL
 );
-CREATE INDEX activity_section ON activity (section_id, created_at);
+CREATE INDEX activity_project ON activity (project_id, created_at);
 
--- The history of a section's or a page's text: its body after each editing
--- session. A session is one person's edits with no gap of more than five
--- minutes; a body written whole (a restore, a REST write) is a version of
--- its own. actor_id is null for the body it had before its history began.
--- event is locked or unlocked for a page's locks and unlocks, which are
--- kept among its versions with an empty body. Each row belongs to a section
--- or a page, never both, and goes with it.
-CREATE TABLE doc_versions (
+-- The history of a page's text: its body after each editing session. A
+-- session is one person's edits with no gap of more than five minutes; a body
+-- written whole (a restore, a REST write) is a version of its own. actor_id is
+-- null for the body it had before its history began. event is locked or
+-- unlocked for a page's locks and unlocks, which are kept among its versions
+-- with an empty body.
+CREATE TABLE page_versions (
     id         TEXT PRIMARY KEY,
     library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    section_id TEXT REFERENCES sections (id) ON DELETE CASCADE,
-    page_id    TEXT REFERENCES pages (id) ON DELETE CASCADE,
+    page_id    TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
     actor_id   TEXT REFERENCES users (id) ON DELETE SET NULL,
     body       TEXT NOT NULL,
     event      TEXT NOT NULL DEFAULT '',
     created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP NOT NULL,
-    CHECK ((section_id IS NULL) <> (page_id IS NULL))
+    updated_at TIMESTAMP NOT NULL
 );
-CREATE INDEX doc_versions_section ON doc_versions (section_id, created_at);
-CREATE INDEX doc_versions_page ON doc_versions (page_id, created_at);
+CREATE INDEX page_versions_page ON page_versions (page_id, created_at);
 
--- The links a section's or a page's body holds to sections and pages, one
--- row per document and target, kept by the server whenever the body is
--- written. target is what the link names (section or page). Renaming one
--- reads this to find the documents whose links take the new name. Each row
--- names its document in section_id or page_id, never both, and goes with it.
-CREATE TABLE doc_links (
+-- The links a page's body holds to other pages, one row for each page linked
+-- to, kept by the server whenever the body is written. Renaming a page reads
+-- this to find the pages whose links take the new name. target_id may name a
+-- page that is gone, or in another library since.
+CREATE TABLE page_links (
     library_id TEXT NOT NULL REFERENCES libraries (id) ON DELETE CASCADE,
-    section_id TEXT REFERENCES sections (id) ON DELETE CASCADE,
-    page_id    TEXT REFERENCES pages (id) ON DELETE CASCADE,
-    target     TEXT NOT NULL,
+    page_id    TEXT NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
     target_id  TEXT NOT NULL,
-    CHECK ((section_id IS NULL) <> (page_id IS NULL))
+    PRIMARY KEY (page_id, target_id)
 );
-CREATE UNIQUE INDEX doc_links_section ON doc_links (section_id, target, target_id);
-CREATE UNIQUE INDEX doc_links_page ON doc_links (page_id, target, target_id);
-CREATE INDEX doc_links_target ON doc_links (target_id);
+CREATE INDEX page_links_target ON page_links (target_id);
 
 -- Notifications
 
@@ -971,14 +867,13 @@ CREATE INDEX notifications_user ON notifications (user_id, created_at);
 
 -- +goose Down
 DROP TABLE notifications;
-DROP TABLE doc_links;
-DROP TABLE doc_versions;
+DROP TABLE page_links;
+DROP TABLE page_versions;
 DROP TABLE activity;
 DROP TABLE applied_ops;
 DROP TABLE change_log;
 DROP TABLE library_themes;
 DROP TABLE dictionary_words;
-DROP TABLE jots;
 DROP TABLE file_checkout_reminders;
 DROP TABLE page_files;
 DROP TABLE file_versions;
@@ -993,13 +888,8 @@ DROP TABLE page_updates;
 DROP TABLE page_fields;
 DROP TABLE pages;
 DROP TABLE page_templates;
-DROP TABLE space_links;
-DROP TABLE spaces;
-DROP TABLE section_updates;
-DROP TABLE sections;
 DROP TABLE project_people;
 DROP TABLE projects;
-DROP TABLE series;
 DROP TABLE api_token_libraries;
 DROP TABLE api_tokens;
 DROP TABLE invites;

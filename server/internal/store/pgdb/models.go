@@ -12,10 +12,8 @@ import (
 type Activity struct {
 	ID        string
 	LibraryID string
-	SectionID string
+	ProjectID string
 	ActorID   string
-	Entity    string
-	EntityID  string
 	Kind      string
 	Data      string
 	CreatedAt time.Time
@@ -63,7 +61,9 @@ type ChangeLog struct {
 	Seq       int64
 	Entity    string
 	EntityID  string
-	ProjectID sql.NullString
+	Scope     sql.NullString
+	PageID    sql.NullString
+	Moved     bool
 	Data      string
 	ActorID   string
 	CreatedAt time.Time
@@ -83,84 +83,12 @@ type DictionaryWord struct {
 	LibraryID string
 	UserID    sql.NullString
 	ProjectID sql.NullString
-	SeriesID  sql.NullString
 	Word      string
 	Ignored   bool
 	DeletedAt sql.NullTime
 	Clocks    string
 	CreatedAt time.Time
 	UpdatedAt time.Time
-}
-
-type DocLink struct {
-	LibraryID string
-	SectionID sql.NullString
-	PageID    sql.NullString
-	Target    string
-	TargetID  string
-}
-
-type DocVersion struct {
-	ID        string
-	LibraryID string
-	SectionID sql.NullString
-	PageID    sql.NullString
-	ActorID   sql.NullString
-	Body      string
-	Event     string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type Draft struct {
-	ID        string
-	LibraryID string
-	ProjectID string
-	Name      string
-	Note      string
-	CreatedBy string
-	MadeAt    time.Time
-	Words     int64
-	Sections  int64
-	Book      string
-	Automatic bool
-	Asked     string
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type DraftPicture struct {
-	ProjectID string
-	Hash      string
-	VersionID string
-	Shown     bool
-}
-
-type DraftSection struct {
-	DraftID      string
-	SectionID    string
-	ProjectID    string
-	ParentID     sql.NullString
-	Position     int64
-	Kind         string
-	Role         string
-	Title        string
-	SynopsisHash string
-	Numbered     bool
-	Included     bool
-	SortKey      string
-	TextHash     string
-	Trashed      bool
-}
-
-type DraftText struct {
-	ProjectID string
-	Hash      string
-	Body      string
-	Words     int64
-	CreatedAt time.Time
 }
 
 type DrawingShape struct {
@@ -200,7 +128,6 @@ type File struct {
 	FolderID     sql.NullString
 	Name         string
 	UploadedBy   string
-	InText       bool
 	DeletedAt    sql.NullTime
 	Clocks       string
 	CreatedAt    time.Time
@@ -249,18 +176,18 @@ type InstanceSetting struct {
 }
 
 type Invite struct {
-	ID         string
-	LibraryID  string
-	Email      string
-	Role       string
-	TokenHash  string
-	InvitedBy  string
-	CreatedAt  time.Time
-	ExpiresAt  time.Time
-	AcceptedAt sql.NullTime
-	RevokedAt  sql.NullTime
-	ProjectID  sql.NullString
-	BookRole   sql.NullString
+	ID          string
+	LibraryID   string
+	Email       string
+	Role        string
+	TokenHash   string
+	InvitedBy   string
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+	AcceptedAt  sql.NullTime
+	RevokedAt   sql.NullTime
+	ProjectID   sql.NullString
+	ProjectRole sql.NullString
 }
 
 type Job struct {
@@ -273,19 +200,6 @@ type Job struct {
 	LockedUntil sql.NullTime
 	DoneAt      sql.NullTime
 	CreatedAt   time.Time
-}
-
-type Jot struct {
-	ID        string
-	LibraryID string
-	ProjectID sql.NullString
-	CreatedBy string
-	Body      string
-	SortKey   string
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
 }
 
 type KnownDevice struct {
@@ -383,21 +297,22 @@ type OidcSignin struct {
 type Page struct {
 	ID         string
 	LibraryID  string
-	SpaceID    string
+	ProjectID  sql.NullString
+	UnfiledBy  sql.NullString
 	ParentID   sql.NullString
+	CreatedBy  string
 	TemplateID sql.NullString
 	Title      string
 	Body       string
 	Aliases    string
-	Recognized sql.NullBool
 	PictureID  sql.NullString
 	SortKey    string
 	DeletedAt  sql.NullTime
+	LockedBy   sql.NullString
+	LockedAt   sql.NullTime
 	Clocks     string
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
-	LockedBy   sql.NullString
-	LockedAt   sql.NullTime
 }
 
 type PageAttachment struct {
@@ -470,19 +385,24 @@ type PageFile struct {
 	UpdatedAt time.Time
 }
 
+type PageLink struct {
+	LibraryID string
+	PageID    string
+	TargetID  string
+}
+
 type PageTemplate struct {
-	ID         string
-	LibraryID  string
-	Name       string
-	Color      string
-	Recognized bool
-	Fields     string
-	Body       string
-	SortKey    string
-	DeletedAt  sql.NullTime
-	Clocks     string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	ID        string
+	LibraryID string
+	Name      string
+	Color     string
+	Fields    string
+	Body      string
+	SortKey   string
+	DeletedAt sql.NullTime
+	Clocks    string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type PageThread struct {
@@ -510,6 +430,17 @@ type PageUpdate struct {
 	UpdatedAt time.Time
 }
 
+type PageVersion struct {
+	ID        string
+	LibraryID string
+	PageID    string
+	ActorID   sql.NullString
+	Body      string
+	Event     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type Passkey struct {
 	ID           string
 	UserID       string
@@ -521,26 +452,20 @@ type Passkey struct {
 }
 
 type Project struct {
-	ID           string
-	LibraryID    string
-	Name         string
-	Subtitle     string
-	AuthorName   string
-	Type         string
-	Status       string
-	Language     string
-	Description  string
-	Color        string
-	SeriesID     sql.NullString
-	SeriesNumber string
-	SortKey      string
-	ArchivedAt   sql.NullTime
-	OwnerID      sql.NullString
-	Private      bool
-	DeletedAt    sql.NullTime
-	Clocks       string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID          string
+	LibraryID   string
+	Name        string
+	Description string
+	Color       string
+	Language    string
+	SortKey     string
+	ArchivedAt  sql.NullTime
+	OwnerID     sql.NullString
+	Private     bool
+	DeletedAt   sql.NullTime
+	Clocks      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type ProjectPerson struct {
@@ -590,36 +515,6 @@ type SecondStepReset struct {
 	EndsAt  sql.NullTime
 }
 
-type Section struct {
-	ID        string
-	LibraryID string
-	ProjectID string
-	ParentID  sql.NullString
-	Kind      string
-	Role      string
-	Title     string
-	Synopsis  string
-	Body      string
-	Numbered  bool
-	Included  bool
-	SortKey   string
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type SectionUpdate struct {
-	ID        string
-	LibraryID string
-	SectionID string
-	Data      string
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
 type SecurityEvent struct {
 	ID        string
 	UserID    string
@@ -630,18 +525,6 @@ type SecurityEvent struct {
 	Ip        string
 	UserAgent string
 	CreatedAt time.Time
-}
-
-type Series struct {
-	ID          string
-	LibraryID   string
-	Name        string
-	Description string
-	SortKey     string
-	DeletedAt   sql.NullTime
-	Clocks      string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
 }
 
 type Session struct {
@@ -664,32 +547,6 @@ type SignInStep struct {
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	Tries     int64
-}
-
-type Space struct {
-	ID        string
-	LibraryID string
-	Kind      string
-	ProjectID sql.NullString
-	SeriesID  sql.NullString
-	Name      string
-	MovedToID sql.NullString
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
-
-type SpaceLink struct {
-	ID        string
-	LibraryID string
-	SpaceID   string
-	ProjectID sql.NullString
-	SeriesID  sql.NullString
-	DeletedAt sql.NullTime
-	Clocks    string
-	CreatedAt time.Time
-	UpdatedAt time.Time
 }
 
 type User struct {

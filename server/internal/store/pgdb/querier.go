@@ -112,6 +112,9 @@ type Querier interface {
 	// Takes the library's members out of a project's own list, leaving its guests.
 	DeleteProjectMembers(ctx context.Context, projectID string) error
 	DeleteProjectPerson(ctx context.Context, arg DeleteProjectPersonParams) (int64, error)
+	// What a library's log says of a project that left it, or of the Unfiled of
+	// someone who did.
+	DeleteScopeChanges(ctx context.Context, arg DeleteScopeChangesParams) error
 	DeleteSecondStep(ctx context.Context, arg DeleteSecondStepParams) (int64, error)
 	DeleteUserApiTokens(ctx context.Context, userID string) error
 	// DeleteUserAppCodeState forgets the person's wrong codes in a row and any
@@ -120,7 +123,6 @@ type Querier interface {
 	DeleteUserChallenges(ctx context.Context, userID sql.NullString) error
 	DeleteUserDesktopCodes(ctx context.Context, userID string) error
 	DeleteUserEmailChanges(ctx context.Context, userID string) error
-	DeleteUserJots(ctx context.Context, userID string) error
 	DeleteUserKnownDevices(ctx context.Context, userID string) error
 	DeleteUserMemberships(ctx context.Context, userID string) error
 	DeleteUserNotifications(ctx context.Context, userID string) error
@@ -138,6 +140,8 @@ type Querier interface {
 	DeleteUserSignInSteps(ctx context.Context, userID string) error
 	DeleteUserTheme(ctx context.Context, arg DeleteUserThemeParams) (int64, error)
 	DeleteUserThemes(ctx context.Context, userID string) error
+	// What is in someone's Unfiled, in every library, as their account goes.
+	DeleteUserUnfiled(ctx context.Context, userID sql.NullString) error
 	DeleteUserWords(ctx context.Context, userID sql.NullString) error
 	// Ends a user's open changes, when a newer one replaces them.
 	EndEmailChanges(ctx context.Context, arg EndEmailChangesParams) error
@@ -173,7 +177,7 @@ type Querier interface {
 	// The account a subject is linked to.
 	GetOIDCLinkOwner(ctx context.Context, arg GetOIDCLinkOwnerParams) (string, error)
 	GetPasskeyByCredentialID(ctx context.Context, credentialID []byte) (Passkey, error)
-	// One to a book that is in the trash or gone is none.
+	// One to a project that is in the trash or gone is none.
 	GetPendingInvite(ctx context.Context, arg GetPendingInviteParams) (GetPendingInviteRow, error)
 	GetProject(ctx context.Context, id string) (GetProjectRow, error)
 	GetSecondStepByCredentialID(ctx context.Context, credentialID []byte) (SecondStep, error)
@@ -186,7 +190,7 @@ type Querier interface {
 	GetUserSession(ctx context.Context, arg GetUserSessionParams) (Session, error)
 	GetUserTheme(ctx context.Context, arg GetUserThemeParams) (UserTheme, error)
 	GivenInProject(ctx context.Context, arg GivenInProjectParams) (string, error)
-	// Activity: what happened to each section, kept forever.
+	// Activity: what happened to a project itself, kept as long as it is.
 	InsertActivity(ctx context.Context, arg InsertActivityParams) error
 	// API tokens
 	InsertApiToken(ctx context.Context, arg InsertApiTokenParams) error
@@ -201,11 +205,11 @@ type Querier interface {
 	// Notifications
 	//
 	// What a user reads back counts only where they can still see it: they are
-	// still a member, and in the part of the book it is about
-	// (the rule in syncer's viewer.sees, which the notifier asks). Access lost later hides the rest.
-	// Nor does one about something removed: a deleted library, page, thread or
-	// file, or one in a deleted project, series, bible or notes.
-	// These are hidden and not deleted, so restoring it brings them back.
+	// still a member, and see what it is about (the rule in syncer's viewer.sees,
+	// which the notifier asks). Access lost later, or a page moved out of their
+	// sight, hides the rest. Nor does one about something removed: a deleted
+	// library, page, thread or file, or one in a deleted project. These are hidden
+	// and not deleted, so restoring it brings them back.
 	InsertNotification(ctx context.Context, arg InsertNotificationParams) error
 	// Signing in with an organization (OpenID Connect)
 	InsertOIDCSignIn(ctx context.Context, arg InsertOIDCSignInParams) error
@@ -234,18 +238,6 @@ type Querier interface {
 	ListApiTokenLibraries(ctx context.Context, tokenID string) ([]string, error)
 	// Someone's tokens not revoked, newest first; those expired stay until revoked.
 	ListApiTokens(ctx context.Context, userID string) ([]ApiToken, error)
-	// Everyone given a role in a project of a library.
-	ListBookPeople(ctx context.Context, libraryID string) ([]ListBookPeopleRow, error)
-	ListBooks(ctx context.Context, libraryID string) ([]ListBooksRow, error)
-	// The projects of a library whose owner is not in it any more, or is a guest
-	// there now, who can own a private one only.
-	ListBooksAdrift(ctx context.Context, libraryID string) ([]string, error)
-	// Someone's projects as whoever runs the server is told of them: no titles.
-	ListBooksForServer(ctx context.Context, userID sql.NullString) ([]ListBooksForServerRow, error)
-	// The projects of a library in which someone's role is not only what the
-	// library makes them: private ones, their own, and those they were given a
-	// role in (internal/access).
-	ListBooksOf(ctx context.Context, arg ListBooksOfParams) ([]ListBooksOfRow, error)
 	// Whom a stretch of changes is for: each scope in it, once (syncer's scope).
 	ListChangedScopes(ctx context.Context, arg ListChangedScopesParams) ([]sql.NullString, error)
 	ListChanges(ctx context.Context, arg ListChangesParams) ([]ChangeLog, error)
@@ -257,9 +249,10 @@ type Querier interface {
 	ListDueJobsOfKind(ctx context.Context, arg ListDueJobsOfKindParams) ([]string, error)
 	// Jobs in the slow lane (backups), whose kinds share a prefix.
 	ListDueJobsOfLane(ctx context.Context, arg ListDueJobsOfLaneParams) ([]string, error)
-	// People whose work is in a library (comments and files)
-	// but who are no longer members: those who left, and deleted accounts.
-	ListFormerMembers(ctx context.Context, libraryID string) ([]ListFormerMembersRow, error)
+	// People whose work is in a library (pages, comments and files) but who are no
+	// longer members: those who left, and deleted accounts. What is in someone
+	// else's Unfiled says nothing here.
+	ListFormerMembers(ctx context.Context, arg ListFormerMembersParams) ([]ListFormerMembersRow, error)
 	ListInstanceAdmins(ctx context.Context) ([]User, error)
 	// The libraries that have such projects.
 	ListLibrariesAdrift(ctx context.Context) ([]string, error)
@@ -279,12 +272,24 @@ type Querier interface {
 	ListOIDCTries(ctx context.Context, arg ListOIDCTriesParams) ([]string, error)
 	ListPasskeys(ctx context.Context, userID string) ([]Passkey, error)
 	ListPendingInvites(ctx context.Context, arg ListPendingInvitesParams) ([]Invite, error)
-	ListPrivateBooks(ctx context.Context, libraryID string) ([]ListPrivateBooksRow, error)
-	// Someone's private projects in the libraries they share, and whether a
-	// co-author there would take each over from them.
-	ListPrivateBooksOf(ctx context.Context, userID sql.NullString) ([]ListPrivateBooksOfRow, error)
+	ListPrivateProjects(ctx context.Context, libraryID string) ([]ListPrivateProjectsRow, error)
+	// Someone's private projects in the libraries they share, and whether an
+	// editor there would take each over from them.
+	ListPrivateProjectsOf(ctx context.Context, userID sql.NullString) ([]ListPrivateProjectsOfRow, error)
 	// A library's guests, and what each was given in the project.
 	ListProjectGuests(ctx context.Context, arg ListProjectGuestsParams) ([]ListProjectGuestsRow, error)
+	// Everyone given a role in a project of a library.
+	ListProjectPeople(ctx context.Context, libraryID string) ([]ListProjectPeopleRow, error)
+	ListProjects(ctx context.Context, libraryID string) ([]ListProjectsRow, error)
+	// The projects of a library whose owner is not in it any more, or is a guest
+	// there now, who can own a private one only.
+	ListProjectsAdrift(ctx context.Context, libraryID string) ([]string, error)
+	// Someone's projects as whoever runs the server is told of them: no names.
+	ListProjectsForServer(ctx context.Context, userID sql.NullString) ([]ListProjectsForServerRow, error)
+	// The projects of a library in which someone's role is not only what the
+	// library makes them: private ones, their own, and those they were given a
+	// role in (internal/access).
+	ListProjectsOf(ctx context.Context, arg ListProjectsOfParams) ([]ListProjectsOfRow, error)
 	ListSecondStepDue(ctx context.Context) ([]SecondStepDue, error)
 	ListSecondSteps(ctx context.Context, userID string) ([]SecondStep, error)
 	// A user's security log, newest first, a page at a time: IDs grow with
@@ -294,6 +299,14 @@ type Querier interface {
 	// counts of signed-in devices.
 	ListSessionActivity(ctx context.Context) ([]ListSessionActivityRow, error)
 	ListStorageKeys(ctx context.Context) ([]string, error)
+	// Whoever has something in their Unfiled in a library they are not in any
+	// more: it is on its way to their own.
+	ListUnfiledAdrift(ctx context.Context) ([]ListUnfiledAdriftRow, error)
+	// Unfiled: a person's pages in no project, which nobody else sees.
+	// Every page in someone's Unfiled in a library, those in the trash too.
+	ListUnfiledOf(ctx context.Context, arg ListUnfiledOfParams) ([]string, error)
+	// Whoever has something in their Unfiled in a library.
+	ListUnfilers(ctx context.Context, libraryID string) ([]string, error)
 	ListUnusedRecoveryCodes(ctx context.Context, userID string) ([]string, error)
 	// The libraries each of someone's tokens reaches, for the list of them.
 	ListUserApiTokenLibraries(ctx context.Context, userID string) ([]ApiTokenLibrary, error)
@@ -303,19 +316,19 @@ type Querier interface {
 	ListUserMemberships(ctx context.Context, userID string) ([]ListUserMembershipsRow, error)
 	ListUserThemes(ctx context.Context, userID string) ([]UserTheme, error)
 	ListUsers(ctx context.Context) ([]User, error)
-	// Who holds a notification about a page's thread, or about one in a space,
-	// a project or a series.
+	// Who holds a notification about a page's thread, or about one in a project.
 	ListUsersNotifiedAbout(ctx context.Context, id string) ([]string, error)
 	// Everyone who has done something in a library that people are shown their
-	// name on, with the project and the part of it they would see it in
-	// (authz.Part); no project for what is the library's or a series'.
+	// name on, and where they would see it: the project it is in, or for what is
+	// in an Unfiled whose that is, who alone may be told; neither for what is the
+	// library's.
 	ListWorkers(ctx context.Context, libraryID string) ([]ListWorkersRow, error)
 	// Holds every admin's row until the transaction ends, so two admins
 	// taking each other's rights at once on Postgres cannot leave none: the
 	// second waits, then counts again. SQLite transactions are serialized
 	// already.
 	LockInstanceAdmins(ctx context.Context) error
-	// Sync bookkeeping. Synced rows themselves (projects, sections, pages) are
+	// Sync bookkeeping. Synced rows themselves (projects, pages, files) are
 	// read and written by the sync package from its entity table, because
 	// merging works field by field across every entity.
 	// Holds a library's row until the transaction ends, so that on Postgres
@@ -340,8 +353,8 @@ type Querier interface {
 	MarkCheckoutReminded(ctx context.Context, arg MarkCheckoutRemindedParams) error
 	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (int64, error)
 	MarkOIDCTried(ctx context.Context, arg MarkOIDCTriedParams) error
-	// Who a private project goes to when its owner leaves: the co-author who is a
-	// member of the library and has been in the book the longest.
+	// Who a private project goes to when its owner leaves: the editor who is a
+	// member of the library and has been in the project the longest.
 	NextOwner(ctx context.Context, projectID string) (string, error)
 	PauseAppCode(ctx context.Context, arg PauseAppCodeParams) error
 	// A ceremony's server half without spending it: setting up an

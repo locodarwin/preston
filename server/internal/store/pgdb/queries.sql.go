@@ -297,16 +297,13 @@ const countUnreadNotifications = `-- name: CountUnreadNotifications :many
 SELECT n.library_id, n.page_thread_id, n.file_id, COUNT(*) AS unread FROM notifications n
 LEFT JOIN page_threads th ON th.id = n.page_thread_id
 LEFT JOIN pages g ON g.id = th.page_id
-LEFT JOIN spaces s ON s.id = g.space_id
-LEFT JOIN projects p ON p.id = s.project_id
-LEFT JOIN series r ON r.id = s.series_id
+LEFT JOIN projects p ON p.id = g.project_id
 LEFT JOIN files f ON f.id = n.file_id
 LEFT JOIN projects fp ON fp.id = f.project_id
 WHERE n.user_id = $1 AND n.in_app = TRUE AND n.read_at IS NULL
   AND EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = n.library_id AND m.user_id = n.user_id)
   AND EXISTS (SELECT 1 FROM libraries w WHERE w.id = n.library_id AND w.deleted_at IS NULL)
-  AND (n.page_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND s.deleted_at IS NULL
-       AND p.deleted_at IS NULL AND r.deleted_at IS NULL)
+  AND (n.page_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND p.deleted_at IS NULL)
   AND (n.file_id IS NULL OR f.id IS NOT NULL AND f.deleted_at IS NULL AND fp.deleted_at IS NULL)
 GROUP BY n.library_id, n.page_thread_id, n.file_id
 `
@@ -459,22 +456,22 @@ func (q *Queries) CreateEmailChange(ctx context.Context, arg CreateEmailChangePa
 
 const createInvite = `-- name: CreateInvite :exec
 
-INSERT INTO invites (id, library_id, email, role, token_hash, invited_by, created_at, expires_at, project_id, book_role)
+INSERT INTO invites (id, library_id, email, role, token_hash, invited_by, created_at, expires_at, project_id, project_role)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
         $9, $10)
 `
 
 type CreateInviteParams struct {
-	ID        string
-	LibraryID string
-	Email     string
-	Role      string
-	TokenHash string
-	InvitedBy string
-	Now       time.Time
-	ExpiresAt time.Time
-	ProjectID sql.NullString
-	BookRole  sql.NullString
+	ID          string
+	LibraryID   string
+	Email       string
+	Role        string
+	TokenHash   string
+	InvitedBy   string
+	Now         time.Time
+	ExpiresAt   time.Time
+	ProjectID   sql.NullString
+	ProjectRole sql.NullString
 }
 
 // Invites
@@ -489,7 +486,7 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) erro
 		arg.Now,
 		arg.ExpiresAt,
 		arg.ProjectID,
-		arg.BookRole,
+		arg.ProjectRole,
 	)
 	return err
 }
@@ -800,7 +797,7 @@ func (q *Queries) DeleteExpiredChallenges(ctx context.Context, before time.Time)
 const deleteGuestProjectNotifications = `-- name: DeleteGuestProjectNotifications :exec
 DELETE FROM notifications WHERE user_id = $1
     AND (page_thread_id IN (SELECT page_threads.id FROM page_threads WHERE page_threads.page_id IN (
-            SELECT pages.id FROM pages JOIN spaces ON spaces.id = pages.space_id WHERE spaces.project_id = $2))
+            SELECT pages.id FROM pages WHERE pages.project_id = $2))
          OR file_id IN (SELECT files.id FROM files WHERE files.project_id = $2))
 `
 
@@ -1053,7 +1050,7 @@ func (q *Queries) DeletePasskey(ctx context.Context, arg DeletePasskeyParams) (i
 }
 
 const deletePrivateChanges = `-- name: DeletePrivateChanges :exec
-DELETE FROM change_log WHERE project_id = $1
+DELETE FROM change_log WHERE scope = $1
 `
 
 // What the log says of rows one person alone could see (store.PrivateScope).
@@ -1089,6 +1086,22 @@ func (q *Queries) DeleteProjectPerson(ctx context.Context, arg DeleteProjectPers
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const deleteScopeChanges = `-- name: DeleteScopeChanges :exec
+DELETE FROM change_log WHERE library_id = $1 AND scope = $2
+`
+
+type DeleteScopeChangesParams struct {
+	LibraryID string
+	Scope     sql.NullString
+}
+
+// What a library's log says of a project that left it, or of the Unfiled of
+// someone who did.
+func (q *Queries) DeleteScopeChanges(ctx context.Context, arg DeleteScopeChangesParams) error {
+	_, err := q.db.ExecContext(ctx, deleteScopeChanges, arg.LibraryID, arg.Scope)
+	return err
 }
 
 const deleteSecondStep = `-- name: DeleteSecondStep :execrows
@@ -1152,15 +1165,6 @@ DELETE FROM email_changes WHERE user_id = $1
 
 func (q *Queries) DeleteUserEmailChanges(ctx context.Context, userID string) error {
 	_, err := q.db.ExecContext(ctx, deleteUserEmailChanges, userID)
-	return err
-}
-
-const deleteUserJots = `-- name: DeleteUserJots :exec
-DELETE FROM jots WHERE created_by = $1
-`
-
-func (q *Queries) DeleteUserJots(ctx context.Context, userID string) error {
-	_, err := q.db.ExecContext(ctx, deleteUserJots, userID)
 	return err
 }
 
@@ -1325,6 +1329,16 @@ DELETE FROM user_themes WHERE user_id = $1
 
 func (q *Queries) DeleteUserThemes(ctx context.Context, userID string) error {
 	_, err := q.db.ExecContext(ctx, deleteUserThemes, userID)
+	return err
+}
+
+const deleteUserUnfiled = `-- name: DeleteUserUnfiled :exec
+DELETE FROM pages WHERE unfiled_by = $1
+`
+
+// What is in someone's Unfiled, in every library, as their account goes.
+func (q *Queries) DeleteUserUnfiled(ctx context.Context, userID sql.NullString) error {
+	_, err := q.db.ExecContext(ctx, deleteUserUnfiled, userID)
 	return err
 }
 
@@ -1734,7 +1748,7 @@ func (q *Queries) GetPasskeyByCredentialID(ctx context.Context, credentialID []b
 
 const getPendingInvite = `-- name: GetPendingInvite :one
 SELECT i.id, i.library_id, i.email, i.role, i.expires_at, i.invited_by, w.name AS library_name, u.name AS invited_by_name,
-       i.project_id, i.book_role, p.name AS project_name
+       i.project_id, i.project_role, p.name AS project_name
 FROM invites i
 JOIN libraries w ON w.id = i.library_id
 JOIN users u ON u.id = i.invited_by
@@ -1758,11 +1772,11 @@ type GetPendingInviteRow struct {
 	LibraryName   string
 	InvitedByName string
 	ProjectID     sql.NullString
-	BookRole      sql.NullString
+	ProjectRole   sql.NullString
 	ProjectName   sql.NullString
 }
 
-// One to a book that is in the trash or gone is none.
+// One to a project that is in the trash or gone is none.
 func (q *Queries) GetPendingInvite(ctx context.Context, arg GetPendingInviteParams) (GetPendingInviteRow, error) {
 	row := q.db.QueryRowContext(ctx, getPendingInvite, arg.TokenHash, arg.Now)
 	var i GetPendingInviteRow
@@ -1776,7 +1790,7 @@ func (q *Queries) GetPendingInvite(ctx context.Context, arg GetPendingInvitePara
 		&i.LibraryName,
 		&i.InvitedByName,
 		&i.ProjectID,
-		&i.BookRole,
+		&i.ProjectRole,
 		&i.ProjectName,
 	)
 	return i, err
@@ -2007,31 +2021,27 @@ func (q *Queries) GivenInProject(ctx context.Context, arg GivenInProjectParams) 
 
 const insertActivity = `-- name: InsertActivity :exec
 
-INSERT INTO activity (id, library_id, section_id, actor_id, entity, entity_id, kind, data, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO activity (id, library_id, project_id, actor_id, kind, data, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertActivityParams struct {
 	ID        string
 	LibraryID string
-	SectionID string
+	ProjectID string
 	ActorID   string
-	Entity    string
-	EntityID  string
 	Kind      string
 	Data      string
 	Now       time.Time
 }
 
-// Activity: what happened to each section, kept forever.
+// Activity: what happened to a project itself, kept as long as it is.
 func (q *Queries) InsertActivity(ctx context.Context, arg InsertActivityParams) error {
 	_, err := q.db.ExecContext(ctx, insertActivity,
 		arg.ID,
 		arg.LibraryID,
-		arg.SectionID,
+		arg.ProjectID,
 		arg.ActorID,
-		arg.Entity,
-		arg.EntityID,
 		arg.Kind,
 		arg.Data,
 		arg.Now,
@@ -2087,8 +2097,9 @@ func (q *Queries) InsertApiTokenLibrary(ctx context.Context, arg InsertApiTokenL
 }
 
 const insertChange = `-- name: InsertChange :exec
-INSERT INTO change_log (library_id, seq, entity, entity_id, project_id, data, actor_id, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO change_log (library_id, seq, entity, entity_id, scope, page_id, moved, data, actor_id, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+        $8, $9, $10)
 `
 
 type InsertChangeParams struct {
@@ -2096,7 +2107,9 @@ type InsertChangeParams struct {
 	Seq       int64
 	Entity    string
 	EntityID  string
-	ProjectID sql.NullString
+	Scope     sql.NullString
+	PageID    sql.NullString
+	Moved     bool
 	Data      string
 	ActorID   string
 	Now       time.Time
@@ -2108,7 +2121,9 @@ func (q *Queries) InsertChange(ctx context.Context, arg InsertChangeParams) erro
 		arg.Seq,
 		arg.Entity,
 		arg.EntityID,
-		arg.ProjectID,
+		arg.Scope,
+		arg.PageID,
+		arg.Moved,
 		arg.Data,
 		arg.ActorID,
 		arg.Now,
@@ -2228,11 +2243,11 @@ type InsertNotificationParams struct {
 // Notifications
 //
 // What a user reads back counts only where they can still see it: they are
-// still a member, and in the part of the book it is about
-// (the rule in syncer's viewer.sees, which the notifier asks). Access lost later hides the rest.
-// Nor does one about something removed: a deleted library, page, thread or
-// file, or one in a deleted project, series, bible or notes.
-// These are hidden and not deleted, so restoring it brings them back.
+// still a member, and see what it is about (the rule in syncer's viewer.sees,
+// which the notifier asks). Access lost later, or a page moved out of their
+// sight, hides the rest. Nor does one about something removed: a deleted
+// library, page, thread or file, or one in a deleted project. These are hidden
+// and not deleted, so restoring it brings them back.
 func (q *Queries) InsertNotification(ctx context.Context, arg InsertNotificationParams) error {
 	_, err := q.db.ExecContext(ctx, insertNotification,
 		arg.ID,
@@ -2288,22 +2303,21 @@ func (q *Queries) InsertOIDCSignIn(ctx context.Context, arg InsertOIDCSignInPara
 }
 
 const insertPageTemplate = `-- name: InsertPageTemplate :exec
-INSERT INTO page_templates (id, library_id, name, color, recognized, fields, body, sort_key, clocks, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10, $10)
+INSERT INTO page_templates (id, library_id, name, color, fields, body, sort_key, clocks, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5,
+        $6, $7, $8, $9, $9)
 `
 
 type InsertPageTemplateParams struct {
-	ID         string
-	LibraryID  string
-	Name       string
-	Color      string
-	Recognized bool
-	Fields     string
-	Body       string
-	SortKey    string
-	Clocks     string
-	Now        time.Time
+	ID        string
+	LibraryID string
+	Name      string
+	Color     string
+	Fields    string
+	Body      string
+	SortKey   string
+	Clocks    string
+	Now       time.Time
 }
 
 // A built-in page template, made with its library.
@@ -2313,7 +2327,6 @@ func (q *Queries) InsertPageTemplate(ctx context.Context, arg InsertPageTemplate
 		arg.LibraryID,
 		arg.Name,
 		arg.Color,
-		arg.Recognized,
 		arg.Fields,
 		arg.Body,
 		arg.SortKey,
@@ -2468,16 +2481,16 @@ func (q *Queries) ListActiveSessions(ctx context.Context, arg ListActiveSessions
 }
 
 const listActivity = `-- name: ListActivity :many
-SELECT a.id, a.actor_id, COALESCE(u.name, '') AS actor_name, a.entity, a.entity_id, a.kind, a.data, a.created_at
+SELECT a.id, a.actor_id, COALESCE(u.name, '') AS actor_name, a.kind, a.data, a.created_at
 FROM activity a LEFT JOIN users u ON u.id = a.actor_id
-WHERE a.library_id = $1 AND a.section_id = $2
+WHERE a.library_id = $1 AND a.project_id = $2
 ORDER BY a.created_at DESC, a.id DESC
 LIMIT CAST($3 AS BIGINT)
 `
 
 type ListActivityParams struct {
 	LibraryID string
-	SectionID string
+	ProjectID string
 	MaxRows   int64
 }
 
@@ -2485,15 +2498,13 @@ type ListActivityRow struct {
 	ID        string
 	ActorID   string
 	ActorName string
-	Entity    string
-	EntityID  string
 	Kind      string
 	Data      string
 	CreatedAt time.Time
 }
 
 func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]ListActivityRow, error) {
-	rows, err := q.db.QueryContext(ctx, listActivity, arg.LibraryID, arg.SectionID, arg.MaxRows)
+	rows, err := q.db.QueryContext(ctx, listActivity, arg.LibraryID, arg.ProjectID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -2505,8 +2516,6 @@ func (q *Queries) ListActivity(ctx context.Context, arg ListActivityParams) ([]L
 			&i.ID,
 			&i.ActorID,
 			&i.ActorName,
-			&i.Entity,
-			&i.EntityID,
 			&i.Kind,
 			&i.Data,
 			&i.CreatedAt,
@@ -2747,209 +2756,8 @@ func (q *Queries) ListApiTokens(ctx context.Context, userID string) ([]ApiToken,
 	return items, nil
 }
 
-const listBookPeople = `-- name: ListBookPeople :many
-SELECT pp.project_id, pp.user_id, pp.role FROM project_people pp
-WHERE pp.project_id IN (SELECT p.id FROM projects p WHERE p.library_id = $1)
-ORDER BY pp.project_id, pp.user_id
-`
-
-type ListBookPeopleRow struct {
-	ProjectID string
-	UserID    string
-	Role      string
-}
-
-// Everyone given a role in a project of a library.
-func (q *Queries) ListBookPeople(ctx context.Context, libraryID string) ([]ListBookPeopleRow, error) {
-	rows, err := q.db.QueryContext(ctx, listBookPeople, libraryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListBookPeopleRow
-	for rows.Next() {
-		var i ListBookPeopleRow
-		if err := rows.Scan(&i.ProjectID, &i.UserID, &i.Role); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listBooks = `-- name: ListBooks :many
-SELECT id, private, owner_id FROM projects WHERE library_id = $1
-`
-
-type ListBooksRow struct {
-	ID      string
-	Private bool
-	OwnerID sql.NullString
-}
-
-func (q *Queries) ListBooks(ctx context.Context, libraryID string) ([]ListBooksRow, error) {
-	rows, err := q.db.QueryContext(ctx, listBooks, libraryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListBooksRow
-	for rows.Next() {
-		var i ListBooksRow
-		if err := rows.Scan(&i.ID, &i.Private, &i.OwnerID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listBooksAdrift = `-- name: ListBooksAdrift :many
-SELECT p.id FROM projects p JOIN libraries l ON l.id = p.library_id
-WHERE p.library_id = $1 AND l.deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = p.library_id AND m.user_id = p.owner_id AND (p.private = TRUE OR m.role <> 'guest'))
-ORDER BY p.id
-`
-
-// The projects of a library whose owner is not in it any more, or is a guest
-// there now, who can own a private one only.
-func (q *Queries) ListBooksAdrift(ctx context.Context, libraryID string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listBooksAdrift, libraryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listBooksForServer = `-- name: ListBooksForServer :many
-SELECT p.id, l.name AS library_name, p.private, p.created_at, CAST(
-    COALESCE((SELECT SUM(fv.size) FROM file_versions fv JOIN files f ON f.id = fv.file_id WHERE f.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(a.size) FROM page_attachments a JOIN pages g ON g.id = a.page_id JOIN spaces s ON s.id = g.space_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(u.data)) FROM section_updates u JOIN sections s ON s.id = u.section_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(v.body)) FROM doc_versions v JOIN sections s ON s.id = v.section_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(t.body)) FROM draft_texts t WHERE t.project_id = p.id), 0)
- AS BIGINT) AS bytes
-FROM projects p JOIN libraries l ON l.id = p.library_id
-WHERE p.owner_id = $1 AND p.deleted_at IS NULL AND l.deleted_at IS NULL
-ORDER BY l.name, p.created_at, p.id
-`
-
-type ListBooksForServerRow struct {
-	ID          string
-	LibraryName string
-	Private     bool
-	CreatedAt   time.Time
-	Bytes       int64
-}
-
-// Someone's projects as whoever runs the server is told of them: no titles.
-func (q *Queries) ListBooksForServer(ctx context.Context, userID sql.NullString) ([]ListBooksForServerRow, error) {
-	rows, err := q.db.QueryContext(ctx, listBooksForServer, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListBooksForServerRow
-	for rows.Next() {
-		var i ListBooksForServerRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.LibraryName,
-			&i.Private,
-			&i.CreatedAt,
-			&i.Bytes,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listBooksOf = `-- name: ListBooksOf :many
-SELECT p.id, p.private, p.owner_id, pp.role AS given
-FROM projects p LEFT JOIN project_people pp ON pp.project_id = p.id AND pp.user_id = $1
-WHERE p.library_id = $2 AND (p.private = TRUE OR p.owner_id = $1 OR pp.user_id IS NOT NULL)
-`
-
-type ListBooksOfParams struct {
-	UserID    string
-	LibraryID string
-}
-
-type ListBooksOfRow struct {
-	ID      string
-	Private bool
-	OwnerID sql.NullString
-	Given   sql.NullString
-}
-
-// The projects of a library in which someone's role is not only what the
-// library makes them: private ones, their own, and those they were given a
-// role in (internal/access).
-func (q *Queries) ListBooksOf(ctx context.Context, arg ListBooksOfParams) ([]ListBooksOfRow, error) {
-	rows, err := q.db.QueryContext(ctx, listBooksOf, arg.UserID, arg.LibraryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListBooksOfRow
-	for rows.Next() {
-		var i ListBooksOfRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Private,
-			&i.OwnerID,
-			&i.Given,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listChangedScopes = `-- name: ListChangedScopes :many
-SELECT DISTINCT project_id FROM change_log WHERE library_id = $1 AND seq > $2 AND seq <= $3
+SELECT DISTINCT scope FROM change_log WHERE library_id = $1 AND seq > $2 AND seq <= $3
 `
 
 type ListChangedScopesParams struct {
@@ -2967,11 +2775,11 @@ func (q *Queries) ListChangedScopes(ctx context.Context, arg ListChangedScopesPa
 	defer rows.Close()
 	var items []sql.NullString
 	for rows.Next() {
-		var project_id sql.NullString
-		if err := rows.Scan(&project_id); err != nil {
+		var scope sql.NullString
+		if err := rows.Scan(&scope); err != nil {
 			return nil, err
 		}
-		items = append(items, project_id)
+		items = append(items, scope)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -2983,7 +2791,7 @@ func (q *Queries) ListChangedScopes(ctx context.Context, arg ListChangedScopesPa
 }
 
 const listChanges = `-- name: ListChanges :many
-SELECT library_id, seq, entity, entity_id, project_id, data, actor_id, created_at FROM change_log
+SELECT library_id, seq, entity, entity_id, scope, page_id, moved, data, actor_id, created_at FROM change_log
 WHERE library_id = $1 AND seq > $2
 ORDER BY seq
 LIMIT CAST($3 AS BIGINT)
@@ -3009,7 +2817,9 @@ func (q *Queries) ListChanges(ctx context.Context, arg ListChangesParams) ([]Cha
 			&i.Seq,
 			&i.Entity,
 			&i.EntityID,
-			&i.ProjectID,
+			&i.Scope,
+			&i.PageID,
+			&i.Moved,
 			&i.Data,
 			&i.ActorID,
 			&i.CreatedAt,
@@ -3202,14 +3012,23 @@ func (q *Queries) ListDueJobsOfLane(ctx context.Context, arg ListDueJobsOfLanePa
 const listFormerMembers = `-- name: ListFormerMembers :many
 SELECT u.id, u.name, u.deleted_at FROM users u
 WHERE u.id IN (
-    SELECT pc.author_id FROM page_comments pc WHERE pc.library_id = $1
-    UNION SELECT pt.created_by FROM page_threads pt WHERE pt.library_id = $1
-    UNION SELECT a.uploaded_by FROM page_attachments a WHERE a.library_id = $1
+    SELECT g.created_by FROM pages g WHERE g.library_id = $1 AND (g.unfiled_by IS NULL OR g.unfiled_by = $2)
+    UNION SELECT pc.author_id FROM page_comments pc JOIN pages g ON g.id = pc.page_id
+        WHERE pc.library_id = $1 AND (g.unfiled_by IS NULL OR g.unfiled_by = $2)
+    UNION SELECT pt.created_by FROM page_threads pt JOIN pages g ON g.id = pt.page_id
+        WHERE pt.library_id = $1 AND (g.unfiled_by IS NULL OR g.unfiled_by = $2)
+    UNION SELECT a.uploaded_by FROM page_attachments a JOIN pages g ON g.id = a.page_id
+        WHERE a.library_id = $1 AND (g.unfiled_by IS NULL OR g.unfiled_by = $2)
     UNION SELECT fv.uploaded_by FROM file_versions fv WHERE fv.library_id = $1
 )
 AND u.id NOT IN (SELECT m.user_id FROM memberships m WHERE m.library_id = $1)
 ORDER BY u.name, u.id
 `
+
+type ListFormerMembersParams struct {
+	LibraryID string
+	ViewerID  sql.NullString
+}
 
 type ListFormerMembersRow struct {
 	ID        string
@@ -3217,10 +3036,11 @@ type ListFormerMembersRow struct {
 	DeletedAt sql.NullTime
 }
 
-// People whose work is in a library (comments and files)
-// but who are no longer members: those who left, and deleted accounts.
-func (q *Queries) ListFormerMembers(ctx context.Context, libraryID string) ([]ListFormerMembersRow, error) {
-	rows, err := q.db.QueryContext(ctx, listFormerMembers, libraryID)
+// People whose work is in a library (pages, comments and files) but who are no
+// longer members: those who left, and deleted accounts. What is in someone
+// else's Unfiled says nothing here.
+func (q *Queries) ListFormerMembers(ctx context.Context, arg ListFormerMembersParams) ([]ListFormerMembersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFormerMembers, arg.LibraryID, arg.ViewerID)
 	if err != nil {
 		return nil, err
 	}
@@ -3564,17 +3384,14 @@ SELECT n.id, n.library_id, n.kind, n.page_thread_id, n.file_id, n.actor_id, COAL
 FROM notifications n LEFT JOIN users u ON u.id = n.actor_id
 LEFT JOIN page_threads th ON th.id = n.page_thread_id
 LEFT JOIN pages g ON g.id = th.page_id
-LEFT JOIN spaces s ON s.id = g.space_id
-LEFT JOIN projects p ON p.id = s.project_id
-LEFT JOIN series r ON r.id = s.series_id
+LEFT JOIN projects p ON p.id = g.project_id
 LEFT JOIN files f ON f.id = n.file_id
 LEFT JOIN projects fp ON fp.id = f.project_id
 WHERE n.user_id = $1 AND n.in_app = TRUE
   AND (n.created_at < $2 OR (n.created_at = $2 AND n.id < $3))
   AND EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = n.library_id AND m.user_id = n.user_id)
   AND EXISTS (SELECT 1 FROM libraries w WHERE w.id = n.library_id AND w.deleted_at IS NULL)
-  AND (n.page_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND s.deleted_at IS NULL
-       AND p.deleted_at IS NULL AND r.deleted_at IS NULL)
+  AND (n.page_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND p.deleted_at IS NULL)
   AND (n.file_id IS NULL OR f.id IS NOT NULL AND f.deleted_at IS NULL AND fp.deleted_at IS NULL)
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT CAST($4 AS BIGINT)
@@ -3747,7 +3564,7 @@ func (q *Queries) ListPasskeys(ctx context.Context, userID string) ([]Passkey, e
 }
 
 const listPendingInvites = `-- name: ListPendingInvites :many
-SELECT id, library_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, revoked_at, project_id, book_role FROM invites
+SELECT id, library_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, revoked_at, project_id, project_role FROM invites
 WHERE library_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $2
 ORDER BY created_at
 `
@@ -3778,7 +3595,7 @@ func (q *Queries) ListPendingInvites(ctx context.Context, arg ListPendingInvites
 			&i.AcceptedAt,
 			&i.RevokedAt,
 			&i.ProjectID,
-			&i.BookRole,
+			&i.ProjectRole,
 		); err != nil {
 			return nil, err
 		}
@@ -3793,24 +3610,24 @@ func (q *Queries) ListPendingInvites(ctx context.Context, arg ListPendingInvites
 	return items, nil
 }
 
-const listPrivateBooks = `-- name: ListPrivateBooks :many
+const listPrivateProjects = `-- name: ListPrivateProjects :many
 SELECT id, owner_id FROM projects WHERE library_id = $1 AND private = TRUE ORDER BY id
 `
 
-type ListPrivateBooksRow struct {
+type ListPrivateProjectsRow struct {
 	ID      string
 	OwnerID sql.NullString
 }
 
-func (q *Queries) ListPrivateBooks(ctx context.Context, libraryID string) ([]ListPrivateBooksRow, error) {
-	rows, err := q.db.QueryContext(ctx, listPrivateBooks, libraryID)
+func (q *Queries) ListPrivateProjects(ctx context.Context, libraryID string) ([]ListPrivateProjectsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPrivateProjects, libraryID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListPrivateBooksRow
+	var items []ListPrivateProjectsRow
 	for rows.Next() {
-		var i ListPrivateBooksRow
+		var i ListPrivateProjectsRow
 		if err := rows.Scan(&i.ID, &i.OwnerID); err != nil {
 			return nil, err
 		}
@@ -3825,16 +3642,16 @@ func (q *Queries) ListPrivateBooks(ctx context.Context, libraryID string) ([]Lis
 	return items, nil
 }
 
-const listPrivateBooksOf = `-- name: ListPrivateBooksOf :many
+const listPrivateProjectsOf = `-- name: ListPrivateProjectsOf :many
 SELECT p.id, p.library_id, p.name, p.deleted_at, EXISTS (
     SELECT 1 FROM project_people pp JOIN memberships m ON m.library_id = p.library_id AND m.user_id = pp.user_id
-    WHERE pp.project_id = p.id AND pp.role = 'co_author' AND m.role <> 'guest' AND pp.user_id <> p.owner_id) AS taken_over
+    WHERE pp.project_id = p.id AND pp.role = 'editor' AND m.role <> 'guest' AND pp.user_id <> p.owner_id) AS taken_over
 FROM projects p JOIN libraries l ON l.id = p.library_id
 WHERE p.owner_id = $1 AND p.private = TRUE AND l.deleted_at IS NULL
 ORDER BY p.name, p.id
 `
 
-type ListPrivateBooksOfRow struct {
+type ListPrivateProjectsOfRow struct {
 	ID        string
 	LibraryID string
 	Name      string
@@ -3842,17 +3659,17 @@ type ListPrivateBooksOfRow struct {
 	TakenOver bool
 }
 
-// Someone's private projects in the libraries they share, and whether a
-// co-author there would take each over from them.
-func (q *Queries) ListPrivateBooksOf(ctx context.Context, userID sql.NullString) ([]ListPrivateBooksOfRow, error) {
-	rows, err := q.db.QueryContext(ctx, listPrivateBooksOf, userID)
+// Someone's private projects in the libraries they share, and whether an
+// editor there would take each over from them.
+func (q *Queries) ListPrivateProjectsOf(ctx context.Context, userID sql.NullString) ([]ListPrivateProjectsOfRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPrivateProjectsOf, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListPrivateBooksOfRow
+	var items []ListPrivateProjectsOfRow
 	for rows.Next() {
-		var i ListPrivateBooksOfRow
+		var i ListPrivateProjectsOfRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.LibraryID,
@@ -3911,6 +3728,206 @@ func (q *Queries) ListProjectGuests(ctx context.Context, arg ListProjectGuestsPa
 			&i.Email,
 			&i.SharedAt,
 			&i.Avatar,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectPeople = `-- name: ListProjectPeople :many
+SELECT pp.project_id, pp.user_id, pp.role FROM project_people pp
+WHERE pp.project_id IN (SELECT p.id FROM projects p WHERE p.library_id = $1)
+ORDER BY pp.project_id, pp.user_id
+`
+
+type ListProjectPeopleRow struct {
+	ProjectID string
+	UserID    string
+	Role      string
+}
+
+// Everyone given a role in a project of a library.
+func (q *Queries) ListProjectPeople(ctx context.Context, libraryID string) ([]ListProjectPeopleRow, error) {
+	rows, err := q.db.QueryContext(ctx, listProjectPeople, libraryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProjectPeopleRow
+	for rows.Next() {
+		var i ListProjectPeopleRow
+		if err := rows.Scan(&i.ProjectID, &i.UserID, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjects = `-- name: ListProjects :many
+SELECT id, private, owner_id FROM projects WHERE library_id = $1
+`
+
+type ListProjectsRow struct {
+	ID      string
+	Private bool
+	OwnerID sql.NullString
+}
+
+func (q *Queries) ListProjects(ctx context.Context, libraryID string) ([]ListProjectsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listProjects, libraryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProjectsRow
+	for rows.Next() {
+		var i ListProjectsRow
+		if err := rows.Scan(&i.ID, &i.Private, &i.OwnerID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectsAdrift = `-- name: ListProjectsAdrift :many
+SELECT p.id FROM projects p JOIN libraries l ON l.id = p.library_id
+WHERE p.library_id = $1 AND l.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = p.library_id AND m.user_id = p.owner_id AND (p.private = TRUE OR m.role <> 'guest'))
+ORDER BY p.id
+`
+
+// The projects of a library whose owner is not in it any more, or is a guest
+// there now, who can own a private one only.
+func (q *Queries) ListProjectsAdrift(ctx context.Context, libraryID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listProjectsAdrift, libraryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectsForServer = `-- name: ListProjectsForServer :many
+SELECT p.id, l.name AS library_name, p.private, p.created_at, CAST(
+    COALESCE((SELECT SUM(fv.size) FROM file_versions fv JOIN files f ON f.id = fv.file_id WHERE f.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(a.size) FROM page_attachments a JOIN pages g ON g.id = a.page_id WHERE g.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(u.data)) FROM page_updates u JOIN pages g ON g.id = u.page_id WHERE g.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(v.body)) FROM page_versions v JOIN pages g ON g.id = v.page_id WHERE g.project_id = p.id), 0)
+ AS BIGINT) AS bytes
+FROM projects p JOIN libraries l ON l.id = p.library_id
+WHERE p.owner_id = $1 AND p.deleted_at IS NULL AND l.deleted_at IS NULL
+ORDER BY l.name, p.created_at, p.id
+`
+
+type ListProjectsForServerRow struct {
+	ID          string
+	LibraryName string
+	Private     bool
+	CreatedAt   time.Time
+	Bytes       int64
+}
+
+// Someone's projects as whoever runs the server is told of them: no names.
+func (q *Queries) ListProjectsForServer(ctx context.Context, userID sql.NullString) ([]ListProjectsForServerRow, error) {
+	rows, err := q.db.QueryContext(ctx, listProjectsForServer, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProjectsForServerRow
+	for rows.Next() {
+		var i ListProjectsForServerRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.LibraryName,
+			&i.Private,
+			&i.CreatedAt,
+			&i.Bytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectsOf = `-- name: ListProjectsOf :many
+SELECT p.id, p.private, p.owner_id, pp.role AS given
+FROM projects p LEFT JOIN project_people pp ON pp.project_id = p.id AND pp.user_id = $1
+WHERE p.library_id = $2 AND (p.private = TRUE OR p.owner_id = $1 OR pp.user_id IS NOT NULL)
+`
+
+type ListProjectsOfParams struct {
+	UserID    string
+	LibraryID string
+}
+
+type ListProjectsOfRow struct {
+	ID      string
+	Private bool
+	OwnerID sql.NullString
+	Given   sql.NullString
+}
+
+// The projects of a library in which someone's role is not only what the
+// library makes them: private ones, their own, and those they were given a
+// role in (internal/access).
+func (q *Queries) ListProjectsOf(ctx context.Context, arg ListProjectsOfParams) ([]ListProjectsOfRow, error) {
+	rows, err := q.db.QueryContext(ctx, listProjectsOf, arg.UserID, arg.LibraryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProjectsOfRow
+	for rows.Next() {
+		var i ListProjectsOfRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Private,
+			&i.OwnerID,
+			&i.Given,
 		); err != nil {
 			return nil, err
 		}
@@ -4108,6 +4125,106 @@ func (q *Queries) ListStorageKeys(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const listUnfiledAdrift = `-- name: ListUnfiledAdrift :many
+SELECT DISTINCT p.library_id, CAST(p.unfiled_by AS TEXT) AS user_id FROM pages p
+WHERE p.unfiled_by IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = p.library_id AND m.user_id = p.unfiled_by)
+ORDER BY p.library_id, user_id
+`
+
+type ListUnfiledAdriftRow struct {
+	LibraryID string
+	UserID    string
+}
+
+// Whoever has something in their Unfiled in a library they are not in any
+// more: it is on its way to their own.
+func (q *Queries) ListUnfiledAdrift(ctx context.Context) ([]ListUnfiledAdriftRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUnfiledAdrift)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUnfiledAdriftRow
+	for rows.Next() {
+		var i ListUnfiledAdriftRow
+		if err := rows.Scan(&i.LibraryID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnfiledOf = `-- name: ListUnfiledOf :many
+
+SELECT id FROM pages WHERE library_id = $1 AND unfiled_by = $2 ORDER BY id
+`
+
+type ListUnfiledOfParams struct {
+	LibraryID string
+	UserID    sql.NullString
+}
+
+// Unfiled: a person's pages in no project, which nobody else sees.
+// Every page in someone's Unfiled in a library, those in the trash too.
+func (q *Queries) ListUnfiledOf(ctx context.Context, arg ListUnfiledOfParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listUnfiledOf, arg.LibraryID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnfilers = `-- name: ListUnfilers :many
+SELECT DISTINCT CAST(unfiled_by AS TEXT) AS user_id FROM pages WHERE library_id = $1 AND unfiled_by IS NOT NULL ORDER BY user_id
+`
+
+// Whoever has something in their Unfiled in a library.
+func (q *Queries) ListUnfilers(ctx context.Context, libraryID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listUnfilers, libraryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUnusedRecoveryCodes = `-- name: ListUnusedRecoveryCodes :many
 SELECT code_hash FROM recovery_codes WHERE user_id = $1 AND used_at IS NULL
 `
@@ -4293,12 +4410,11 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 
 const listUsersNotifiedAbout = `-- name: ListUsersNotifiedAbout :many
 SELECT DISTINCT n.user_id FROM notifications n JOIN page_threads th ON th.id = n.page_thread_id
-JOIN pages g ON g.id = th.page_id JOIN spaces s ON s.id = g.space_id
-WHERE g.id = $1 OR s.id = $1 OR s.project_id = $1 OR s.series_id = $1
+JOIN pages g ON g.id = th.page_id
+WHERE g.id = $1 OR g.project_id = $1
 `
 
-// Who holds a notification about a page's thread, or about one in a space,
-// a project or a series.
+// Who holds a notification about a page's thread, or about one in a project.
 func (q *Queries) ListUsersNotifiedAbout(ctx context.Context, id string) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, listUsersNotifiedAbout, id)
 	if err != nil {
@@ -4323,33 +4439,30 @@ func (q *Queries) ListUsersNotifiedAbout(ctx context.Context, id string) ([]stri
 }
 
 const listWorkers = `-- name: ListWorkers :many
-SELECT DISTINCT CAST(COALESCE(w.project_id, '') AS TEXT) AS project_id, CAST(w.part AS TEXT) AS part, CAST(w.user_id AS TEXT) AS user_id FROM (
-    SELECT s.project_id, 'text' AS part, v.actor_id AS user_id FROM doc_versions v JOIN sections s ON s.id = v.section_id WHERE v.library_id = $1
-    UNION SELECT s.project_id, 'text', a.actor_id FROM activity a JOIN sections s ON s.id = a.section_id WHERE a.library_id = $1
-    UNION SELECT sp.project_id, sp.kind, v.actor_id FROM doc_versions v JOIN pages g ON g.id = v.page_id JOIN spaces sp ON sp.id = g.space_id
-        WHERE v.library_id = $1
-    UNION SELECT sp.project_id, sp.kind, c.author_id FROM page_comments c JOIN pages g ON g.id = c.page_id JOIN spaces sp ON sp.id = g.space_id
-        WHERE c.library_id = $1
-    UNION SELECT sp.project_id, sp.kind, t.created_by FROM page_threads t JOIN pages g ON g.id = t.page_id JOIN spaces sp ON sp.id = g.space_id
-        WHERE t.library_id = $1
-    UNION SELECT sp.project_id, sp.kind, a.uploaded_by FROM page_attachments a JOIN pages g ON g.id = a.page_id JOIN spaces sp ON sp.id = g.space_id
-        WHERE a.library_id = $1
-    UNION SELECT f.project_id, 'notes', f.uploaded_by FROM files f WHERE f.library_id = $1
-    UNION SELECT f.project_id, 'notes', f.checked_out_by FROM files f WHERE f.library_id = $1
-    UNION SELECT f.project_id, 'notes', v.uploaded_by FROM file_versions v JOIN files f ON f.id = v.file_id WHERE v.library_id = $1
-    UNION SELECT d.project_id, 'desk', d.created_by FROM drafts d WHERE d.library_id = $1
+SELECT DISTINCT CAST(COALESCE(w.project_id, '') AS TEXT) AS project_id, CAST(COALESCE(w.unfiled_by, '') AS TEXT) AS unfiled_by, CAST(w.user_id AS TEXT) AS user_id FROM (
+    SELECT g.project_id, g.unfiled_by, g.created_by AS user_id FROM pages g WHERE g.library_id = $1
+    UNION SELECT g.project_id, g.unfiled_by, g.locked_by FROM pages g WHERE g.library_id = $1
+    UNION SELECT g.project_id, g.unfiled_by, v.actor_id FROM page_versions v JOIN pages g ON g.id = v.page_id WHERE v.library_id = $1
+    UNION SELECT g.project_id, g.unfiled_by, c.author_id FROM page_comments c JOIN pages g ON g.id = c.page_id WHERE c.library_id = $1
+    UNION SELECT g.project_id, g.unfiled_by, t.created_by FROM page_threads t JOIN pages g ON g.id = t.page_id WHERE t.library_id = $1
+    UNION SELECT g.project_id, g.unfiled_by, a.uploaded_by FROM page_attachments a JOIN pages g ON g.id = a.page_id WHERE a.library_id = $1
+    UNION SELECT a.project_id, NULL, a.actor_id FROM activity a WHERE a.library_id = $1
+    UNION SELECT f.project_id, NULL, f.uploaded_by FROM files f WHERE f.library_id = $1
+    UNION SELECT f.project_id, NULL, f.checked_out_by FROM files f WHERE f.library_id = $1
+    UNION SELECT f.project_id, NULL, v.uploaded_by FROM file_versions v JOIN files f ON f.id = v.file_id WHERE v.library_id = $1
 ) w WHERE w.user_id IS NOT NULL
 `
 
 type ListWorkersRow struct {
 	ProjectID string
-	Part      string
+	UnfiledBy string
 	UserID    string
 }
 
 // Everyone who has done something in a library that people are shown their
-// name on, with the project and the part of it they would see it in
-// (authz.Part); no project for what is the library's or a series'.
+// name on, and where they would see it: the project it is in, or for what is
+// in an Unfiled whose that is, who alone may be told; neither for what is the
+// library's.
 func (q *Queries) ListWorkers(ctx context.Context, libraryID string) ([]ListWorkersRow, error) {
 	rows, err := q.db.QueryContext(ctx, listWorkers, libraryID)
 	if err != nil {
@@ -4359,7 +4472,7 @@ func (q *Queries) ListWorkers(ctx context.Context, libraryID string) ([]ListWork
 	var items []ListWorkersRow
 	for rows.Next() {
 		var i ListWorkersRow
-		if err := rows.Scan(&i.ProjectID, &i.Part, &i.UserID); err != nil {
+		if err := rows.Scan(&i.ProjectID, &i.UnfiledBy, &i.UserID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -4391,7 +4504,7 @@ const lockLibrary = `-- name: LockLibrary :exec
 UPDATE libraries SET change_seq = change_seq WHERE id = $1
 `
 
-// Sync bookkeeping. Synced rows themselves (projects, sections, pages) are
+// Sync bookkeeping. Synced rows themselves (projects, pages, files) are
 // read and written by the sync package from its entity table, because
 // merging works field by field across every entity.
 // Holds a library's row until the transaction ends, so that on Postgres
@@ -4507,12 +4620,12 @@ func (q *Queries) MarkOIDCTried(ctx context.Context, arg MarkOIDCTriedParams) er
 const nextOwner = `-- name: NextOwner :one
 SELECT pp.user_id FROM project_people pp JOIN projects p ON p.id = pp.project_id
 JOIN memberships m ON m.library_id = p.library_id AND m.user_id = pp.user_id
-WHERE pp.project_id = $1 AND pp.role = 'co_author' AND m.role <> 'guest'
+WHERE pp.project_id = $1 AND pp.role = 'editor' AND m.role <> 'guest'
 ORDER BY pp.created_at, pp.user_id LIMIT 1
 `
 
-// Who a private project goes to when its owner leaves: the co-author who is a
-// member of the library and has been in the book the longest.
+// Who a private project goes to when its owner leaves: the editor who is a
+// member of the library and has been in the project the longest.
 func (q *Queries) NextOwner(ctx context.Context, projectID string) (string, error) {
 	row := q.db.QueryRowContext(ctx, nextOwner, projectID)
 	var user_id string
@@ -4616,26 +4729,25 @@ func (q *Queries) PersonalLibraryOf(ctx context.Context, userID string) (string,
 }
 
 const privateUse = `-- name: PrivateUse :one
-SELECT COUNT(*) AS books, CAST(COALESCE(SUM(
+SELECT COUNT(*) AS projects, CAST(COALESCE(SUM(
     COALESCE((SELECT SUM(fv.size) FROM file_versions fv JOIN files f ON f.id = fv.file_id WHERE f.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(a.size) FROM page_attachments a JOIN pages g ON g.id = a.page_id JOIN spaces s ON s.id = g.space_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(u.data)) FROM section_updates u JOIN sections s ON s.id = u.section_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(v.body)) FROM doc_versions v JOIN sections s ON s.id = v.section_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(t.body)) FROM draft_texts t WHERE t.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(a.size) FROM page_attachments a JOIN pages g ON g.id = a.page_id WHERE g.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(u.data)) FROM page_updates u JOIN pages g ON g.id = u.page_id WHERE g.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(v.body)) FROM page_versions v JOIN pages g ON g.id = v.page_id WHERE g.project_id = p.id), 0)
 ), 0) AS BIGINT) AS bytes
 FROM projects p WHERE p.library_id = $1 AND p.private = TRUE
 `
 
 type PrivateUseRow struct {
-	Books int64
-	Bytes int64
+	Projects int64
+	Bytes    int64
 }
 
 // How many private projects a library holds, and the bytes in them.
 func (q *Queries) PrivateUse(ctx context.Context, libraryID string) (PrivateUseRow, error) {
 	row := q.db.QueryRowContext(ctx, privateUse, libraryID)
 	var i PrivateUseRow
-	err := row.Scan(&i.Books, &i.Bytes)
+	err := row.Scan(&i.Projects, &i.Bytes)
 	return i, err
 }
 

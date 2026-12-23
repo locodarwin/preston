@@ -467,9 +467,9 @@ DELETE FROM memberships WHERE library_id = sqlc.arg(library_id) AND user_id = sq
 -- Invites
 
 -- name: CreateInvite :exec
-INSERT INTO invites (id, library_id, email, role, token_hash, invited_by, created_at, expires_at, project_id, book_role)
+INSERT INTO invites (id, library_id, email, role, token_hash, invited_by, created_at, expires_at, project_id, project_role)
 VALUES (sqlc.arg(id), sqlc.arg(library_id), sqlc.arg(email), sqlc.arg(role), sqlc.arg(token_hash), sqlc.arg(invited_by), sqlc.arg(now), sqlc.arg(expires_at),
-        sqlc.narg(project_id), sqlc.narg(book_role));
+        sqlc.narg(project_id), sqlc.narg(project_role));
 
 -- name: ListPendingInvites :many
 SELECT * FROM invites
@@ -477,9 +477,9 @@ WHERE library_id = sqlc.arg(library_id) AND accepted_at IS NULL AND revoked_at I
 ORDER BY created_at;
 
 -- name: GetPendingInvite :one
--- One to a book that is in the trash or gone is none.
+-- One to a project that is in the trash or gone is none.
 SELECT i.id, i.library_id, i.email, i.role, i.expires_at, i.invited_by, w.name AS library_name, u.name AS invited_by_name,
-       i.project_id, i.book_role, p.name AS project_name
+       i.project_id, i.project_role, p.name AS project_name
 FROM invites i
 JOIN libraries w ON w.id = i.library_id
 JOIN users u ON u.id = i.invited_by
@@ -514,7 +514,7 @@ WHERE invited_by = sqlc.arg(invited_by) AND accepted_at IS NULL AND revoked_at I
 UPDATE invites SET revoked_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND library_id = sqlc.arg(library_id) AND accepted_at IS NULL AND revoked_at IS NULL;
 
--- Sync bookkeeping. Synced rows themselves (projects, sections, pages) are
+-- Sync bookkeeping. Synced rows themselves (projects, pages, files) are
 -- read and written by the sync package from its entity table, because
 -- merging works field by field across every entity.
 
@@ -528,8 +528,8 @@ UPDATE libraries SET change_seq = change_seq WHERE id = sqlc.arg(id);
 
 -- name: InsertPageTemplate :exec
 -- A built-in page template, made with its library.
-INSERT INTO page_templates (id, library_id, name, color, recognized, fields, body, sort_key, clocks, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(library_id), sqlc.arg(name), sqlc.arg(color), sqlc.arg(recognized), sqlc.arg(fields),
+INSERT INTO page_templates (id, library_id, name, color, fields, body, sort_key, clocks, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(library_id), sqlc.arg(name), sqlc.arg(color), sqlc.arg(fields),
         sqlc.arg(body), sqlc.arg(sort_key), sqlc.arg(clocks), sqlc.arg(now), sqlc.arg(now));
 
 -- name: BumpChangeSeq :one
@@ -539,8 +539,9 @@ UPDATE libraries SET change_seq = change_seq + 1 WHERE id = sqlc.arg(id) RETURNI
 SELECT change_seq FROM libraries WHERE id = sqlc.arg(id);
 
 -- name: InsertChange :exec
-INSERT INTO change_log (library_id, seq, entity, entity_id, project_id, data, actor_id, created_at)
-VALUES (sqlc.arg(library_id), sqlc.arg(seq), sqlc.arg(entity), sqlc.arg(entity_id), sqlc.narg(project_id), sqlc.arg(data), sqlc.arg(actor_id), sqlc.arg(now));
+INSERT INTO change_log (library_id, seq, entity, entity_id, scope, page_id, moved, data, actor_id, created_at)
+VALUES (sqlc.arg(library_id), sqlc.arg(seq), sqlc.arg(entity), sqlc.arg(entity_id), sqlc.narg(scope), sqlc.narg(page_id), sqlc.arg(moved),
+        sqlc.arg(data), sqlc.arg(actor_id), sqlc.arg(now));
 
 -- name: ListChanges :many
 SELECT * FROM change_log
@@ -574,12 +575,17 @@ DELETE FROM change_log WHERE library_id = sqlc.arg(library_id) AND seq <= sqlc.a
 
 -- name: ListChangedScopes :many
 -- Whom a stretch of changes is for: each scope in it, once (syncer's scope).
-SELECT DISTINCT project_id FROM change_log WHERE library_id = sqlc.arg(library_id) AND seq > sqlc.arg(after) AND seq <= sqlc.arg(up_to);
+SELECT DISTINCT scope FROM change_log WHERE library_id = sqlc.arg(library_id) AND seq > sqlc.arg(after) AND seq <= sqlc.arg(up_to);
+
+-- name: DeleteScopeChanges :exec
+-- What a library's log says of a project that left it, or of the Unfiled of
+-- someone who did.
+DELETE FROM change_log WHERE library_id = sqlc.arg(library_id) AND scope = sqlc.arg(scope);
 
 -- name: DeleteOldAppliedOps :execrows
 DELETE FROM applied_ops WHERE created_at < sqlc.arg(before);
 
--- name: ListBooksOf :many
+-- name: ListProjectsOf :many
 -- The projects of a library in which someone's role is not only what the
 -- library makes them: private ones, their own, and those they were given a
 -- role in (internal/access).
@@ -587,10 +593,10 @@ SELECT p.id, p.private, p.owner_id, pp.role AS given
 FROM projects p LEFT JOIN project_people pp ON pp.project_id = p.id AND pp.user_id = sqlc.arg(user_id)
 WHERE p.library_id = sqlc.arg(library_id) AND (p.private = TRUE OR p.owner_id = sqlc.arg(user_id) OR pp.user_id IS NOT NULL);
 
--- name: ListBooks :many
+-- name: ListProjects :many
 SELECT id, private, owner_id FROM projects WHERE library_id = sqlc.arg(library_id);
 
--- name: ListBookPeople :many
+-- name: ListProjectPeople :many
 -- Everyone given a role in a project of a library.
 SELECT pp.project_id, pp.user_id, pp.role FROM project_people pp
 WHERE pp.project_id IN (SELECT p.id FROM projects p WHERE p.library_id = sqlc.arg(library_id))
@@ -606,23 +612,20 @@ ORDER BY created_at, user_id LIMIT 1;
 
 -- name: ListWorkers :many
 -- Everyone who has done something in a library that people are shown their
--- name on, with the project and the part of it they would see it in
--- (authz.Part); no project for what is the library's or a series'.
-SELECT DISTINCT CAST(COALESCE(w.project_id, '') AS TEXT) AS project_id, CAST(w.part AS TEXT) AS part, CAST(w.user_id AS TEXT) AS user_id FROM (
-    SELECT s.project_id, 'text' AS part, v.actor_id AS user_id FROM doc_versions v JOIN sections s ON s.id = v.section_id WHERE v.library_id = sqlc.arg(library_id)
-    UNION SELECT s.project_id, 'text', a.actor_id FROM activity a JOIN sections s ON s.id = a.section_id WHERE a.library_id = sqlc.arg(library_id)
-    UNION SELECT sp.project_id, sp.kind, v.actor_id FROM doc_versions v JOIN pages g ON g.id = v.page_id JOIN spaces sp ON sp.id = g.space_id
-        WHERE v.library_id = sqlc.arg(library_id)
-    UNION SELECT sp.project_id, sp.kind, c.author_id FROM page_comments c JOIN pages g ON g.id = c.page_id JOIN spaces sp ON sp.id = g.space_id
-        WHERE c.library_id = sqlc.arg(library_id)
-    UNION SELECT sp.project_id, sp.kind, t.created_by FROM page_threads t JOIN pages g ON g.id = t.page_id JOIN spaces sp ON sp.id = g.space_id
-        WHERE t.library_id = sqlc.arg(library_id)
-    UNION SELECT sp.project_id, sp.kind, a.uploaded_by FROM page_attachments a JOIN pages g ON g.id = a.page_id JOIN spaces sp ON sp.id = g.space_id
-        WHERE a.library_id = sqlc.arg(library_id)
-    UNION SELECT f.project_id, 'notes', f.uploaded_by FROM files f WHERE f.library_id = sqlc.arg(library_id)
-    UNION SELECT f.project_id, 'notes', f.checked_out_by FROM files f WHERE f.library_id = sqlc.arg(library_id)
-    UNION SELECT f.project_id, 'notes', v.uploaded_by FROM file_versions v JOIN files f ON f.id = v.file_id WHERE v.library_id = sqlc.arg(library_id)
-    UNION SELECT d.project_id, 'desk', d.created_by FROM drafts d WHERE d.library_id = sqlc.arg(library_id)
+-- name on, and where they would see it: the project it is in, or for what is
+-- in an Unfiled whose that is, who alone may be told; neither for what is the
+-- library's.
+SELECT DISTINCT CAST(COALESCE(w.project_id, '') AS TEXT) AS project_id, CAST(COALESCE(w.unfiled_by, '') AS TEXT) AS unfiled_by, CAST(w.user_id AS TEXT) AS user_id FROM (
+    SELECT g.project_id, g.unfiled_by, g.created_by AS user_id FROM pages g WHERE g.library_id = sqlc.arg(library_id)
+    UNION SELECT g.project_id, g.unfiled_by, g.locked_by FROM pages g WHERE g.library_id = sqlc.arg(library_id)
+    UNION SELECT g.project_id, g.unfiled_by, v.actor_id FROM page_versions v JOIN pages g ON g.id = v.page_id WHERE v.library_id = sqlc.arg(library_id)
+    UNION SELECT g.project_id, g.unfiled_by, c.author_id FROM page_comments c JOIN pages g ON g.id = c.page_id WHERE c.library_id = sqlc.arg(library_id)
+    UNION SELECT g.project_id, g.unfiled_by, t.created_by FROM page_threads t JOIN pages g ON g.id = t.page_id WHERE t.library_id = sqlc.arg(library_id)
+    UNION SELECT g.project_id, g.unfiled_by, a.uploaded_by FROM page_attachments a JOIN pages g ON g.id = a.page_id WHERE a.library_id = sqlc.arg(library_id)
+    UNION SELECT a.project_id, NULL, a.actor_id FROM activity a WHERE a.library_id = sqlc.arg(library_id)
+    UNION SELECT f.project_id, NULL, f.uploaded_by FROM files f WHERE f.library_id = sqlc.arg(library_id)
+    UNION SELECT f.project_id, NULL, f.checked_out_by FROM files f WHERE f.library_id = sqlc.arg(library_id)
+    UNION SELECT f.project_id, NULL, v.uploaded_by FROM file_versions v JOIN files f ON f.id = v.file_id WHERE v.library_id = sqlc.arg(library_id)
 ) w WHERE w.user_id IS NOT NULL;
 
 -- name: PersonalLibraryOf :one
@@ -630,7 +633,7 @@ SELECT DISTINCT CAST(COALESCE(w.project_id, '') AS TEXT) AS project_id, CAST(w.p
 SELECT l.id FROM libraries l JOIN memberships m ON m.library_id = l.id
 WHERE m.user_id = sqlc.arg(user_id) AND m.role = 'owner' AND l.is_personal = TRUE AND l.deleted_at IS NULL;
 
--- name: ListBooksAdrift :many
+-- name: ListProjectsAdrift :many
 -- The projects of a library whose owner is not in it any more, or is a guest
 -- there now, who can own a private one only.
 SELECT p.id FROM projects p JOIN libraries l ON l.id = p.library_id
@@ -646,45 +649,43 @@ WHERE l.deleted_at IS NULL
 ORDER BY p.library_id;
 
 -- name: NextOwner :one
--- Who a private project goes to when its owner leaves: the co-author who is a
--- member of the library and has been in the book the longest.
+-- Who a private project goes to when its owner leaves: the editor who is a
+-- member of the library and has been in the project the longest.
 SELECT pp.user_id FROM project_people pp JOIN projects p ON p.id = pp.project_id
 JOIN memberships m ON m.library_id = p.library_id AND m.user_id = pp.user_id
-WHERE pp.project_id = sqlc.arg(project_id) AND pp.role = 'co_author' AND m.role <> 'guest'
+WHERE pp.project_id = sqlc.arg(project_id) AND pp.role = 'editor' AND m.role <> 'guest'
 ORDER BY pp.created_at, pp.user_id LIMIT 1;
 
--- name: ListPrivateBooksOf :many
--- Someone's private projects in the libraries they share, and whether a
--- co-author there would take each over from them.
+-- name: ListPrivateProjectsOf :many
+-- Someone's private projects in the libraries they share, and whether an
+-- editor there would take each over from them.
 SELECT p.id, p.library_id, p.name, p.deleted_at, EXISTS (
     SELECT 1 FROM project_people pp JOIN memberships m ON m.library_id = p.library_id AND m.user_id = pp.user_id
-    WHERE pp.project_id = p.id AND pp.role = 'co_author' AND m.role <> 'guest' AND pp.user_id <> p.owner_id) AS taken_over
+    WHERE pp.project_id = p.id AND pp.role = 'editor' AND m.role <> 'guest' AND pp.user_id <> p.owner_id) AS taken_over
 FROM projects p JOIN libraries l ON l.id = p.library_id
 WHERE p.owner_id = sqlc.arg(user_id) AND p.private = TRUE AND l.deleted_at IS NULL
 ORDER BY p.name, p.id;
 
--- name: ListPrivateBooks :many
+-- name: ListPrivateProjects :many
 SELECT id, owner_id FROM projects WHERE library_id = sqlc.arg(library_id) AND private = TRUE ORDER BY id;
 
 -- name: PrivateUse :one
 -- How many private projects a library holds, and the bytes in them.
-SELECT COUNT(*) AS books, CAST(COALESCE(SUM(
+SELECT COUNT(*) AS projects, CAST(COALESCE(SUM(
     COALESCE((SELECT SUM(fv.size) FROM file_versions fv JOIN files f ON f.id = fv.file_id WHERE f.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(a.size) FROM page_attachments a JOIN pages g ON g.id = a.page_id JOIN spaces s ON s.id = g.space_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(u.data)) FROM section_updates u JOIN sections s ON s.id = u.section_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(v.body)) FROM doc_versions v JOIN sections s ON s.id = v.section_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(t.body)) FROM draft_texts t WHERE t.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(a.size) FROM page_attachments a JOIN pages g ON g.id = a.page_id WHERE g.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(u.data)) FROM page_updates u JOIN pages g ON g.id = u.page_id WHERE g.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(v.body)) FROM page_versions v JOIN pages g ON g.id = v.page_id WHERE g.project_id = p.id), 0)
 ), 0) AS BIGINT) AS bytes
 FROM projects p WHERE p.library_id = sqlc.arg(library_id) AND p.private = TRUE;
 
--- name: ListBooksForServer :many
--- Someone's projects as whoever runs the server is told of them: no titles.
+-- name: ListProjectsForServer :many
+-- Someone's projects as whoever runs the server is told of them: no names.
 SELECT p.id, l.name AS library_name, p.private, p.created_at, CAST(
     COALESCE((SELECT SUM(fv.size) FROM file_versions fv JOIN files f ON f.id = fv.file_id WHERE f.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(a.size) FROM page_attachments a JOIN pages g ON g.id = a.page_id JOIN spaces s ON s.id = g.space_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(u.data)) FROM section_updates u JOIN sections s ON s.id = u.section_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(v.body)) FROM doc_versions v JOIN sections s ON s.id = v.section_id WHERE s.project_id = p.id), 0)
-  + COALESCE((SELECT SUM(octet_length(t.body)) FROM draft_texts t WHERE t.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(a.size) FROM page_attachments a JOIN pages g ON g.id = a.page_id WHERE g.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(u.data)) FROM page_updates u JOIN pages g ON g.id = u.page_id WHERE g.project_id = p.id), 0)
+  + COALESCE((SELECT SUM(octet_length(v.body)) FROM page_versions v JOIN pages g ON g.id = v.page_id WHERE g.project_id = p.id), 0)
  AS BIGINT) AS bytes
 FROM projects p JOIN libraries l ON l.id = p.library_id
 WHERE p.owner_id = sqlc.arg(user_id) AND p.deleted_at IS NULL AND l.deleted_at IS NULL
@@ -751,16 +752,34 @@ WHERE m.library_id = sqlc.arg(library_id);
 -- name: ListLibraryThemeIDs :many
 SELECT id FROM library_themes WHERE library_id = sqlc.arg(library_id) AND deleted_at IS NULL;
 
--- Activity: what happened to each section, kept forever.
+-- Unfiled: a person's pages in no project, which nobody else sees.
+
+-- name: ListUnfiledOf :many
+-- Every page in someone's Unfiled in a library, those in the trash too.
+SELECT id FROM pages WHERE library_id = sqlc.arg(library_id) AND unfiled_by = sqlc.arg(user_id) ORDER BY id;
+
+-- name: ListUnfilers :many
+-- Whoever has something in their Unfiled in a library.
+SELECT DISTINCT CAST(unfiled_by AS TEXT) AS user_id FROM pages WHERE library_id = sqlc.arg(library_id) AND unfiled_by IS NOT NULL ORDER BY user_id;
+
+-- name: ListUnfiledAdrift :many
+-- Whoever has something in their Unfiled in a library they are not in any
+-- more: it is on its way to their own.
+SELECT DISTINCT p.library_id, CAST(p.unfiled_by AS TEXT) AS user_id FROM pages p
+WHERE p.unfiled_by IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = p.library_id AND m.user_id = p.unfiled_by)
+ORDER BY p.library_id, user_id;
+
+-- Activity: what happened to a project itself, kept as long as it is.
 
 -- name: InsertActivity :exec
-INSERT INTO activity (id, library_id, section_id, actor_id, entity, entity_id, kind, data, created_at)
-VALUES (sqlc.arg(id), sqlc.arg(library_id), sqlc.arg(section_id), sqlc.arg(actor_id), sqlc.arg(entity), sqlc.arg(entity_id), sqlc.arg(kind), sqlc.arg(data), sqlc.arg(now));
+INSERT INTO activity (id, library_id, project_id, actor_id, kind, data, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(library_id), sqlc.arg(project_id), sqlc.arg(actor_id), sqlc.arg(kind), sqlc.arg(data), sqlc.arg(now));
 
 -- name: ListActivity :many
-SELECT a.id, a.actor_id, COALESCE(u.name, '') AS actor_name, a.entity, a.entity_id, a.kind, a.data, a.created_at
+SELECT a.id, a.actor_id, COALESCE(u.name, '') AS actor_name, a.kind, a.data, a.created_at
 FROM activity a LEFT JOIN users u ON u.id = a.actor_id
-WHERE a.library_id = sqlc.arg(library_id) AND a.section_id = sqlc.arg(section_id)
+WHERE a.library_id = sqlc.arg(library_id) AND a.project_id = sqlc.arg(project_id)
 ORDER BY a.created_at DESC, a.id DESC
 LIMIT CAST(sqlc.arg(max_rows) AS BIGINT);
 
@@ -815,11 +834,11 @@ WHERE (done_at IS NOT NULL AND done_at < sqlc.arg(done_before))
 -- Notifications
 --
 -- What a user reads back counts only where they can still see it: they are
--- still a member, and in the part of the book it is about
--- (the rule in syncer's viewer.sees, which the notifier asks). Access lost later hides the rest.
--- Nor does one about something removed: a deleted library, page, thread or
--- file, or one in a deleted project, series, bible or notes.
--- These are hidden and not deleted, so restoring it brings them back.
+-- still a member, and see what it is about (the rule in syncer's viewer.sees,
+-- which the notifier asks). Access lost later, or a page moved out of their
+-- sight, hides the rest. Nor does one about something removed: a deleted
+-- library, page, thread or file, or one in a deleted project. These are hidden
+-- and not deleted, so restoring it brings them back.
 
 -- name: InsertNotification :exec
 INSERT INTO notifications (id, user_id, library_id, kind, page_thread_id, actor_id, title, body, in_app, created_at, file_id)
@@ -835,17 +854,14 @@ SELECT n.id, n.library_id, n.kind, n.page_thread_id, n.file_id, n.actor_id, COAL
 FROM notifications n LEFT JOIN users u ON u.id = n.actor_id
 LEFT JOIN page_threads th ON th.id = n.page_thread_id
 LEFT JOIN pages g ON g.id = th.page_id
-LEFT JOIN spaces s ON s.id = g.space_id
-LEFT JOIN projects p ON p.id = s.project_id
-LEFT JOIN series r ON r.id = s.series_id
+LEFT JOIN projects p ON p.id = g.project_id
 LEFT JOIN files f ON f.id = n.file_id
 LEFT JOIN projects fp ON fp.id = f.project_id
 WHERE n.user_id = sqlc.arg(user_id) AND n.in_app = TRUE
   AND (n.created_at < sqlc.arg(before_at) OR (n.created_at = sqlc.arg(before_at) AND n.id < sqlc.arg(before_id)))
   AND EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = n.library_id AND m.user_id = n.user_id)
   AND EXISTS (SELECT 1 FROM libraries w WHERE w.id = n.library_id AND w.deleted_at IS NULL)
-  AND (n.page_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND s.deleted_at IS NULL
-       AND p.deleted_at IS NULL AND r.deleted_at IS NULL)
+  AND (n.page_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND p.deleted_at IS NULL)
   AND (n.file_id IS NULL OR f.id IS NOT NULL AND f.deleted_at IS NULL AND fp.deleted_at IS NULL)
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT CAST(sqlc.arg(max_rows) AS BIGINT);
@@ -857,16 +873,13 @@ LIMIT CAST(sqlc.arg(max_rows) AS BIGINT);
 SELECT n.library_id, n.page_thread_id, n.file_id, COUNT(*) AS unread FROM notifications n
 LEFT JOIN page_threads th ON th.id = n.page_thread_id
 LEFT JOIN pages g ON g.id = th.page_id
-LEFT JOIN spaces s ON s.id = g.space_id
-LEFT JOIN projects p ON p.id = s.project_id
-LEFT JOIN series r ON r.id = s.series_id
+LEFT JOIN projects p ON p.id = g.project_id
 LEFT JOIN files f ON f.id = n.file_id
 LEFT JOIN projects fp ON fp.id = f.project_id
 WHERE n.user_id = sqlc.arg(user_id) AND n.in_app = TRUE AND n.read_at IS NULL
   AND EXISTS (SELECT 1 FROM memberships m WHERE m.library_id = n.library_id AND m.user_id = n.user_id)
   AND EXISTS (SELECT 1 FROM libraries w WHERE w.id = n.library_id AND w.deleted_at IS NULL)
-  AND (n.page_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND s.deleted_at IS NULL
-       AND p.deleted_at IS NULL AND r.deleted_at IS NULL)
+  AND (n.page_thread_id IS NULL OR th.id IS NOT NULL AND th.deleted_at IS NULL AND g.deleted_at IS NULL AND p.deleted_at IS NULL)
   AND (n.file_id IS NULL OR f.id IS NOT NULL AND f.deleted_at IS NULL AND fp.deleted_at IS NULL)
 GROUP BY n.library_id, n.page_thread_id, n.file_id;
 
@@ -877,11 +890,10 @@ INSERT INTO file_checkout_reminders (file_id, reminded_at) VALUES (sqlc.arg(file
 ON CONFLICT (file_id) DO UPDATE SET reminded_at = excluded.reminded_at;
 
 -- name: ListUsersNotifiedAbout :many
--- Who holds a notification about a page's thread, or about one in a space,
--- a project or a series.
+-- Who holds a notification about a page's thread, or about one in a project.
 SELECT DISTINCT n.user_id FROM notifications n JOIN page_threads th ON th.id = n.page_thread_id
-JOIN pages g ON g.id = th.page_id JOIN spaces s ON s.id = g.space_id
-WHERE g.id = sqlc.arg(id) OR s.id = sqlc.arg(id) OR s.project_id = sqlc.arg(id) OR s.series_id = sqlc.arg(id);
+JOIN pages g ON g.id = th.page_id
+WHERE g.id = sqlc.arg(id) OR g.project_id = sqlc.arg(id);
 
 -- name: MarkNotificationRead :execrows
 UPDATE notifications SET read_at = sqlc.arg(now)
@@ -981,21 +993,22 @@ DELETE FROM notifications WHERE user_id = sqlc.arg(user_id) AND library_id = sql
 -- What a guest was told about a project no longer shared with them.
 DELETE FROM notifications WHERE user_id = sqlc.arg(user_id)
     AND (page_thread_id IN (SELECT page_threads.id FROM page_threads WHERE page_threads.page_id IN (
-            SELECT pages.id FROM pages JOIN spaces ON spaces.id = pages.space_id WHERE spaces.project_id = sqlc.arg(project_id)))
+            SELECT pages.id FROM pages WHERE pages.project_id = sqlc.arg(project_id)))
          OR file_id IN (SELECT files.id FROM files WHERE files.project_id = sqlc.arg(project_id)));
 
 -- name: DeleteUserEmailChanges :exec
 DELETE FROM email_changes WHERE user_id = sqlc.arg(user_id);
 
--- name: DeleteUserJots :exec
-DELETE FROM jots WHERE created_by = sqlc.arg(user_id);
+-- name: DeleteUserUnfiled :exec
+-- What is in someone's Unfiled, in every library, as their account goes.
+DELETE FROM pages WHERE unfiled_by = sqlc.arg(user_id);
 
 -- name: DeleteUserWords :exec
 DELETE FROM dictionary_words WHERE user_id = sqlc.arg(user_id);
 
 -- name: DeletePrivateChanges :exec
 -- What the log says of rows one person alone could see (store.PrivateScope).
-DELETE FROM change_log WHERE project_id = sqlc.arg(scope);
+DELETE FROM change_log WHERE scope = sqlc.arg(scope);
 
 -- name: DeleteUserMemberships :exec
 DELETE FROM memberships WHERE user_id = sqlc.arg(user_id);
@@ -1036,13 +1049,18 @@ DELETE FROM user_themes WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
 DELETE FROM user_themes WHERE user_id = sqlc.arg(user_id);
 
 -- name: ListFormerMembers :many
--- People whose work is in a library (comments and files)
--- but who are no longer members: those who left, and deleted accounts.
+-- People whose work is in a library (pages, comments and files) but who are no
+-- longer members: those who left, and deleted accounts. What is in someone
+-- else's Unfiled says nothing here.
 SELECT u.id, u.name, u.deleted_at FROM users u
 WHERE u.id IN (
-    SELECT pc.author_id FROM page_comments pc WHERE pc.library_id = sqlc.arg(library_id)
-    UNION SELECT pt.created_by FROM page_threads pt WHERE pt.library_id = sqlc.arg(library_id)
-    UNION SELECT a.uploaded_by FROM page_attachments a WHERE a.library_id = sqlc.arg(library_id)
+    SELECT g.created_by FROM pages g WHERE g.library_id = sqlc.arg(library_id) AND (g.unfiled_by IS NULL OR g.unfiled_by = sqlc.arg(viewer_id))
+    UNION SELECT pc.author_id FROM page_comments pc JOIN pages g ON g.id = pc.page_id
+        WHERE pc.library_id = sqlc.arg(library_id) AND (g.unfiled_by IS NULL OR g.unfiled_by = sqlc.arg(viewer_id))
+    UNION SELECT pt.created_by FROM page_threads pt JOIN pages g ON g.id = pt.page_id
+        WHERE pt.library_id = sqlc.arg(library_id) AND (g.unfiled_by IS NULL OR g.unfiled_by = sqlc.arg(viewer_id))
+    UNION SELECT a.uploaded_by FROM page_attachments a JOIN pages g ON g.id = a.page_id
+        WHERE a.library_id = sqlc.arg(library_id) AND (g.unfiled_by IS NULL OR g.unfiled_by = sqlc.arg(viewer_id))
     UNION SELECT fv.uploaded_by FROM file_versions fv WHERE fv.library_id = sqlc.arg(library_id)
 )
 AND u.id NOT IN (SELECT m.user_id FROM memberships m WHERE m.library_id = sqlc.arg(library_id))
