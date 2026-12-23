@@ -30,6 +30,7 @@ import {
 } from './formatting';
 import { common, createLowlight } from 'lowlight';
 import { safeLanguage } from './diagrams';
+import { ListJoin } from './listJoin';
 import { OrderedList } from './orderedList';
 import { plainHeading, plainLines } from './plainLines';
 
@@ -287,6 +288,7 @@ export function docExtensions(
 			orderedList: false
 		}),
 		OrderedList,
+		ListJoin,
 		SafeHeading,
 		SafeLink.configure({ openOnClick: false }),
 		Paragraph,

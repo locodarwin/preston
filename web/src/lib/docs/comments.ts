@@ -27,6 +27,7 @@ import { linkTarget, type LinkTarget } from '../links';
 import { SECTION_MARK, type Person } from '../mentions';
 import { attachmentOf } from '../attachmentUrl';
 import { Paragraph, SafeCodeBlock, SafeLink } from './extensions';
+import { ListJoin } from './listJoin';
 import { markdownReader, type MarkdownManager } from './ownMarkdown';
 import { IMAGE_MARKER, imageExtras, imageSize } from './formatting';
 import { OrderedList } from './orderedList';
@@ -156,6 +157,7 @@ export function commentExtensions(views: { image?: NodeViewRenderer } = {}): Any
 			orderedList: false
 		}),
 		OrderedList,
+		ListJoin,
 		SafeLink.configure({ openOnClick: false, autolink: true }),
 		Paragraph.configure({ captions: false }),
 		SafeCodeBlock,
@@ -176,7 +178,7 @@ export function commentExtensions(views: { image?: NodeViewRenderer } = {}): Any
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
 
 /**
- * A Markdown reader of its own for comments (the notes' is shared): GitHub's
+ * A Markdown reader for comments, not the notes' one: GitHub's
  * Markdown with a line break kept as one, and no HTML, tables, indented code,
  * underlined headings, or images but those of an attachment of this Preston,
  * which stay as the words typed. Whether an attachment's image shows is for
