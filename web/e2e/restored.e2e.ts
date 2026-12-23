@@ -149,6 +149,16 @@ test('nothing written since the backup is lost, of any kind', async ({ browser }
 		.filter((w) => !kept.includes(w));
 	expect(lost, 'words that are nowhere any more').toEqual([]);
 	await axe(page);
+	// The drawing is there to look at, and to save.
+	const picture = page.getByRole('img', { name: 'Drawingword' });
+	await picture.scrollIntoViewIfNeeded();
+	const width = () => picture.evaluate((img: HTMLImageElement) => img.naturalWidth);
+	await expect.poll(width).toBeGreaterThan(0);
+	const [file] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: 'Save the file Drawingword.svg' }).click()
+	]);
+	expect(file.suggestedFilename()).toBe('Drawingword.svg');
 	await context.close();
 });
 

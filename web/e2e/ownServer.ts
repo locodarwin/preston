@@ -91,9 +91,14 @@ export class OwnServer {
 		const address = ['--listen', `127.0.0.1:${this.port}`, '--base-url', this.url];
 		const more = ['--update-check', 'off', '--sign-in-rate', '1000', '--log-format', 'text'];
 		const mail = ['--smtp-url', `file://${this.dir}/mail`];
-		this.#process = spawn(BIN, ['serve', ...address, ...this.#data(), ...more, ...mail], {
+		const made = spawn(BIN, ['serve', ...address, ...this.#data(), ...more, ...mail], {
 			stdio: ['ignore', log, log]
 		});
+		this.#process = made;
+		// A test that runs out of time never gets to end().
+		const kill = () => void made.kill();
+		process.once('exit', kill);
+		made.once('exit', () => process.off('exit', kill));
 		closeSync(log);
 		await expect
 			.poll(
@@ -142,8 +147,12 @@ export class OwnServer {
 			}
 		};
 		const had = files();
-		this.#run('backup', 'now');
-		const made = files().find((f) => !had.includes(f))!;
+		// Of several in one second, a later one can be let go of at once in place of the one before.
+		let made: string | undefined;
+		while (!made) {
+			this.#run('backup', 'now');
+			made = files().find((f) => !had.includes(f));
+		}
 		mkdirSync(join(this.dir, 'kept'), { recursive: true });
 		const kept = join(this.dir, 'kept', `${++this.#backups}-${made}`);
 		copyFileSync(join(this.dir, 'data/backups', made), kept);
