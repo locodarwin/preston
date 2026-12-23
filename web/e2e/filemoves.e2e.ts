@@ -451,6 +451,8 @@ test.describe('Files menus and moving', () => {
 		await put(page, ws, 'z.txt', 'z', { path: 'Later/z.txt' });
 		await page.reload();
 		await expect(row(page, 'note.txt')).toBeVisible();
+		// The copy on the device may have the first and not this one yet.
+		await expect(row(page, 'Later')).toBeVisible();
 		await context.setOffline(true);
 		await dragOnto(
 			page,
