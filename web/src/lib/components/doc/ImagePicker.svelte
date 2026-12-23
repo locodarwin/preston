@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Choosing an image for a note: one of the note's own image files, or a new one uploaded to it, picked or
+	// Choosing an image for a note: one of the note's own image files, or a new one put on it, picked or
 	// dropped on the dialog (several dropped go in, in order); an image in
 	// Files, copied into the note's files as it is now
 	// (ImageFiles, loaded when that source is opened); or one from another
@@ -9,14 +9,18 @@
 	import { onDestroy, type Component } from 'svelte';
 	import { versionUrl } from '../../files';
 	import { untilIn } from '../../docs/arriving.svelte';
+	import { showPicture } from '../../shownPicture.svelte';
+	import { local } from '../../sync/db';
 	import { engine } from '../../sync/engine.svelte';
 	import type { StoredFile } from '../../sync/entities';
+	import { waiting } from '../../sync/waiting.svelte';
 	import { toasts } from '../../toasts.svelte';
 	import {
 		altOf,
 		fetchImage,
 		fileUrl,
 		IMAGE_TYPES,
+		keepImage,
 		MAX_UPLOAD,
 		offline,
 		uploadFile,
@@ -32,6 +36,8 @@
 		open: boolean;
 		/** Choosing what something looks like, a note or a field, rather than an image for the text. */
 		picture?: boolean;
+		/** For what only the server's own files can be put in: a new one must be there first. */
+		first?: boolean;
 		/**
 		 * Puts the images chosen in the document, in order: each one's address and alt text.
 		 * Late, when the dialog was closed before they were here: they go in all the same.
@@ -41,13 +47,39 @@
 		onend?: () => void;
 	}
 
-	let { ws, noteId, open = $bindable(), picture = false, onpick, onend }: Props = $props();
+	let {
+		ws,
+		noteId,
+		open = $bindable(),
+		picture = false,
+		first = picture,
+		onpick,
+		onend
+	}: Props = $props();
 	const uid = $props.id();
 	let dialog = $state<HTMLDialogElement>();
 	let busy = $state(false);
 	const images = $derived(
 		(engine.replica(ws)?.noteAttachments(noteId) ?? []).filter((f) => IMAGE_TYPES.includes(f.mime))
 	);
+	// With those that wait on this device to be sent: they can go in the text as well.
+	let here = $state.raw<{ id: string; filename: string }[]>([]);
+	$effect(() => {
+		const ids = first ? [] : waiting.idsOn(noteId);
+		void namesHere(ids).then((all) => (here = all));
+	});
+	async function namesHere(ids: string[]) {
+		const found = ids.length ? await local.pictures.bulkGet(ids) : [];
+		return found.flatMap((p) => (p ? [{ id: p.id, filename: p.name }] : []));
+	}
+	const all = $derived([
+		...images,
+		...here.filter((p) => waiting.has(p.id) && !images.some((i) => i.id === p.id))
+	]);
+	/** Shows a picture in the list, wherever it is. */
+	function thumb(id: string) {
+		return (img: HTMLImageElement) => showPicture(img, fileUrl(ws, id)).destroy;
+	}
 	const subnotebookId = $derived(engine.replica(ws)?.note(noteId)?.subnotebookId ?? null);
 
 	/** Where the images come from: the note's own, or Files. */
@@ -93,13 +125,13 @@
 		onpick([{ src: fileUrl(ws, id), alt: altOf(filename) }]);
 	}
 
-	/** Uploads the images among `files`, in order, and puts in each one uploaded. */
+	/** Takes the images among `files`, in order, and puts in each one taken. */
 	async function put(files: File[]) {
 		if (busy || !files.length) return;
 		const done = waitFor();
 		let images: Awaited<ReturnType<typeof uploadImages>> = [];
 		try {
-			images = await uploadImages(ws, noteId, files);
+			images = await uploadImages(ws, noteId, files, first);
 		} finally {
 			done(images);
 		}
@@ -113,22 +145,22 @@
 			toasts.error('Images can be at most 25 MB.');
 			return;
 		}
-		if (offline()) {
-			toasts.error('Adding an image needs a connection.');
-			return;
-		}
 		const done = waitFor();
 		let image: { id: string; name: string }[] = [];
 		try {
+			// One opened here before is here without a connection too.
 			const res = await fetch(versionUrl(ws, v.id));
-			if (!res.ok) throw new Error('That file could not be read.');
+			if (!res.ok) {
+				if (offline()) throw new TypeError('offline');
+				throw new Error('That file could not be read.');
+			}
 			const file = new File([await res.blob()], f.name, { type: v.mime });
-			const id = await uploadFile(ws, noteId, file);
+			const id = await (first ? uploadFile : keepImage)(ws, noteId, file);
 			image = [{ id, name: f.name }];
 		} catch (err) {
 			toasts.error(
 				err instanceof TypeError
-					? 'Adding an image needs a connection.'
+					? 'That image is not on this device. Getting it needs a connection.'
 					: err instanceof Error
 						? err.message
 						: 'The image could not be copied.'
@@ -231,12 +263,12 @@
 				onpick={(f: StoredFile) => void untilIn(noteId, () => copy(f))}
 			/>
 		{/if}
-	{:else if images.length}
+	{:else if all.length}
 		<ul class="grid" aria-label="Images on this note">
-			{#each images as img (img.id)}
+			{#each all as img (img.id)}
 				<li>
 					<button type="button" onclick={() => pick(img.id, img.filename)}>
-						<img src={fileUrl(ws, img.id)} alt="" loading="lazy" draggable="false" />
+						<img alt="" loading="lazy" draggable="false" {@attach thumb(img.id)} />
 						<span>{img.filename}</span>
 					</button>
 				</li>

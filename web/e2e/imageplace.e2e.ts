@@ -1,4 +1,4 @@
-// Where a picture goes that takes a while to upload, with the person writing on and
+// Where a picture goes that takes a while to read, as a large one from a slow disk, with the person writing on and
 // somebody else writing in the same line: where it was asked for. Longer random runs
 // are in src/lib/docs/imagePlace.spec.ts.
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -31,16 +31,22 @@ async function open(browser: Browser, body: string) {
 	return { ws, id, page, there, close: () => Promise.all([other.close(), context.close()]) };
 }
 
-/** Holds each upload until it is let go, by its number; or has it fail. */
-async function holdUploads(page: Page) {
-	const held: ((ok: boolean) => void)[] = [];
-	await page.route('**/notes/*/attachments', async (route) => {
-		const ok = await new Promise<boolean>((go) => held.push(go));
-		await (ok ? route.continue() : route.abort());
+type Held = { held?: ((ok: boolean) => void)[] };
+/** Holds the reading of each file until it is let go, by its number; or has it fail. */
+async function holdFiles(page: Page) {
+	await page.evaluate(() => {
+		const held: ((ok: boolean) => void)[] = ((window as Held).held = []);
+		const read = File.prototype.arrayBuffer;
+		File.prototype.arrayBuffer = async function () {
+			if (await new Promise<boolean>((go) => held.push(go))) return read.call(this);
+			throw new DOMException('The file could not be read', 'NotReadableError');
+		};
 	});
 	return {
-		begun: (n: number) => expect.poll(() => held.length).toBe(n),
-		letGo: (i: number, ok = true) => held[i](ok)
+		begun: (n: number) =>
+			expect.poll(() => page.evaluate(() => (window as Held).held!.length)).toBe(n),
+		letGo: (i: number, ok = true) =>
+			page.evaluate(([i, ok]) => (window as Held).held![i as number](ok as boolean), [i, ok])
 	};
 }
 
@@ -123,7 +129,7 @@ async function are(pages: Page[], want: string[]) {
 
 test('pasted: where the caret was, with both writing on in the line', async ({ browser }) => {
 	const { page, there, close } = await open(browser, 'The grey shell on the sand');
-	const { begun, letGo } = await holdUploads(page);
+	const { begun, letGo } = await holdFiles(page);
 	await caret(page, 'shell');
 	await give(page, ['shot.png']);
 	await begun(1);
@@ -134,7 +140,7 @@ test('pasted: where the caret was, with both writing on in the line', async ({ b
 	await expect(noteText(page)).toContainText('wet sand');
 	await type(page, 'The', 'So. ');
 	await expect(noteText(there)).toContainText('So. The');
-	letGo(0);
+	await letGo(0);
 	await are([page, there], ['So. The very grey [shot]', 'small shell on the wet sand']);
 	// The caret is where the person took it.
 	await page.keyboard.type('Then. ');
@@ -144,7 +150,7 @@ test('pasted: where the caret was, with both writing on in the line', async ({ b
 
 test('several: each at its own place, in the order they were pasted', async ({ browser }) => {
 	const { page, there, close } = await open(browser, 'One two three four');
-	const { begun, letGo } = await holdUploads(page);
+	const { begun, letGo } = await holdFiles(page);
 	await caret(page, 'three');
 	await give(page, ['a.png']);
 	await give(page, ['b.png']);
@@ -153,19 +159,19 @@ test('several: each at its own place, in the order they were pasted', async ({ b
 	await begun(3);
 	await type(there, 'two', 'and ');
 	await expect(noteText(page)).toContainText('One and two');
-	for (const i of [2, 1, 0]) letGo(i);
+	for (const i of [2, 1, 0]) await letGo(i);
 	await are([page, there], ['One and two [a]', '[b]', 'three [c]', 'four']);
 	await close();
 });
 
 test('dropped: before the word it was dropped at', async ({ browser }) => {
 	const { page, there, close } = await open(browser, 'The grey shell on the sand');
-	const { begun, letGo } = await holdUploads(page);
+	const { begun, letGo } = await holdFiles(page);
 	await give(page, ['shot.png'], 'shell');
 	await begun(1);
 	await type(there, 'grey', 'very ');
 	await expect(noteText(page)).toContainText('very grey');
-	letGo(0);
+	await letGo(0);
 	await are([page, there], ['The very grey [shot]', 'shell on the sand']);
 	await close();
 });
@@ -175,7 +181,7 @@ test('in a list and in a table', async ({ browser }) => {
 		browser,
 		'- red weed\n- green weed\n\n| Kind | Found |\n| --- | --- |\n| Crab | under stones |'
 	);
-	const { begun, letGo } = await holdUploads(page);
+	const { begun, letGo } = await holdFiles(page);
 	await caret(page, 'weed');
 	await give(page, ['weed.png']);
 	await caret(page, 'stones');
@@ -184,8 +190,8 @@ test('in a list and in a table', async ({ browser }) => {
 	await type(there, 'red', 'dark ');
 	await type(there, 'under', 'mostly ');
 	await expect(noteText(page)).toContainText('mostly under');
-	letGo(1);
-	letGo(0);
+	await letGo(1);
+	await letGo(0);
 	await are(
 		[page, there],
 		[
@@ -202,17 +208,17 @@ test('in a list and in a table', async ({ browser }) => {
 	await close();
 });
 
-test('an upload that fails leaves the words, and one that comes too late says so', async ({
+test('a picture that can’t be read leaves the words, and one that comes too late says so', async ({
 	browser
 }) => {
 	const { page, there, close } = await open(browser, 'The grey shell on the sand');
-	const { begun, letGo } = await holdUploads(page);
+	const { begun, letGo } = await holdFiles(page);
 	await caret(page, 'shell');
 	await give(page, ['shot.png']);
 	await begun(1);
 	await type(there, 'grey', 'very ');
 	await expect(noteText(page)).toContainText('very grey');
-	letGo(0, false);
+	await letGo(0, false);
 	await expect(page.getByRole('alert').first()).toBeVisible();
 	await are([page, there], ['The very grey shell on the sand']);
 
@@ -222,7 +228,7 @@ test('an upload that fails leaves the words, and one that comes too late says so
 	const others = page.locator('a[href="/trash"], a[href^="/subnotebooks/"]');
 	await others.first().evaluate((a: HTMLElement) => a.click());
 	await expect(noteText(page)).toBeHidden();
-	letGo(1);
+	await letGo(1);
 	await expect(page.getByText('came too late to go in the text').first()).toBeAttached();
 	await are([there], ['The very grey shell on the sand']);
 	await close();
@@ -232,7 +238,7 @@ test('chosen in the dialog: where the caret was when it opened, also when it clo
 	browser
 }) => {
 	const { page, there, close } = await open(browser, 'The grey shell on the sand');
-	const { begun, letGo } = await holdUploads(page);
+	const { begun, letGo } = await holdFiles(page);
 	const picker = page.getByRole('dialog', { name: 'Insert an image' });
 	const choose = async (name: string) => {
 		await type(page, 'The', '/image');
@@ -251,7 +257,7 @@ test('chosen in the dialog: where the caret was when it opened, also when it clo
 	await choose('yes.png');
 	await begun(2);
 	// The first one goes in where it was asked for, and leaves the dialog open now alone.
-	letGo(0);
+	await letGo(0);
 	await are([page, there], ['[early]', 'The grey shell on the sand']);
 	await expect(picker).toBeVisible();
 	// The other writes in the line, and one above it.
@@ -261,7 +267,7 @@ test('chosen in the dialog: where the caret was when it opened, also when it clo
 	await there.keyboard.press('ArrowUp');
 	await there.keyboard.type('Today:');
 	await expect(noteText(page)).toContainText('Today:');
-	letGo(1);
+	await letGo(1);
 	await expect(picker).toBeHidden();
 	await are([page, there], ['[early]', 'Today:', '[yes]', 'The very grey shell on the sand']);
 	await page.keyboard.type('Oh. ');

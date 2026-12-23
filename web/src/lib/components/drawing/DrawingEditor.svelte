@@ -1498,6 +1498,7 @@
 		<Picker
 			{ws}
 			{noteId}
+			first
 			bind:open={choosingPicture}
 			onpick={(images) => images.forEach((i) => placePicture(i.src))}
 		/>

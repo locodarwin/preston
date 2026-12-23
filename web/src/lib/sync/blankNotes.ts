@@ -5,6 +5,7 @@ import type { Doc, XmlFragment } from 'yjs';
 import { arriving } from '../docs/arriving.svelte';
 import { engine } from './engine.svelte';
 import { FRAGMENT } from './liveBody';
+import { waiting } from './waiting.svelte';
 
 /** What makes each note that is open and not made yet. */
 const unmade = new Map<string, () => void>();
@@ -75,6 +76,7 @@ export function hasOnlyText(ws: string, noteId: string): boolean {
 		!note.pictureId &&
 		!note.lockedBy &&
 		!arriving(noteId) &&
+		!waiting.on(noteId) &&
 		!replica
 			.rowsOnNote(noteId)
 			.some((r) => r.entity !== 'note_update' && r.values.deleted_at == null) &&

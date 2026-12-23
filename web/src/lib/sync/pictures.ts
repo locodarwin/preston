@@ -1,29 +1,35 @@
-// Pictures and other files an import brings, on their way to the server. Each
+// Pictures put in a note, and files an import brings, on their way to the server. Each
 // becomes a note's own, or a file in Files. Its address is known at once, since
 // the device chooses its ID, so the text can hold it and be saved while the
-// file itself waits here to be sent, offline as well.
-import { fileUrl } from '../attachmentUrl';
+// file itself waits here to be sent, offline as well. What shows one is
+// shownPicture.svelte.ts.
+import { fileUrl, keptAt } from '../attachmentUrl';
 import { FILES_CACHE } from '../fileCache';
 import { versionUrl } from '../files';
 import { onSignOut } from '../forgetting';
-import { uuid } from '../uuid';
-import { local, type Picture } from './db';
+import { shownName } from '../noteName';
+import { keep, lostFile, Shelf } from '../recovered/keep';
+import { timedUuid, uuid } from '../uuid';
+import { blobOf, local, picturesHere, type Picture } from './db';
 import { engine } from './engine.svelte';
+import type { Replica } from './replica.svelte';
+import { waiting } from './waiting.svelte';
 
-/** How long to wait after a failure that may pass, in milliseconds. */
+/** How long to wait after a failure that may pass, in milliseconds: twice as long after each, up to the second. */
 const AGAIN = 30_000;
+const LONGEST = 10 * 60_000;
+/** How long until one that the server refused, but may take yet, is sent again. */
+const REFUSED = 60 * 60_000;
 /** How long an import may take to write what its files belong to, in milliseconds. */
 const ABANDONED = 24 * 60 * 60 * 1000;
 
-const ADDRESS = /^\/api\/v1\/notebooks\/([\w-]{1,64})\/file-versions\/([\w-]{1,64})\/file$/;
-
 /** The notebook and version an address of this app's names, or null for any other. */
 export function versionOf(src: string): { ws: string; id: string } | null {
-	const m = ADDRESS.exec(src);
-	return m && { ws: m[1], id: m[2] };
+	const at = keptAt(src);
+	return at?.entity === 'file_version' ? { ws: at.ws, id: at.id } : null;
 }
 
-/** What a picture is by how it begins, whatever it says it is. */
+/** What a picture is by how it begins, whatever it says it is. An SVG is words, and has to be asked for. */
 export function kindOfPicture(b: Uint8Array): string | null {
 	const is = (at: number, ...bytes: number[]) => bytes.every((x, i) => b[at + i] === x);
 	if (is(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
@@ -33,17 +39,17 @@ export function kindOfPicture(b: Uint8Array): string | null {
 	return null;
 }
 
-/** Pictures waiting to be sent, by address, as the note can show them. */
-const shown = new Map<string, string>();
-/** An address the note can load a waiting picture from, or null when it is not one. */
-export const waitingUrl = (src: string): string | null => shown.get(src) ?? null;
-
 const addressOf = (p: Pick<Picture, 'ws' | 'id' | 'note'>) =>
 	p.note ? fileUrl(p.ws, p.id) : versionUrl(p.ws, p.id);
 
-/** A waiting picture's bytes, however this browser stores them. */
-const blobOf = (p: Picture): Blob =>
-	p.bytes instanceof Blob ? p.bytes : new Blob([p.bytes], { type: p.mime });
+/** Whether bytes are one of the images a note can show: an SVG by its first element, as in linkimage.go. */
+function isImage(b: Uint8Array): boolean {
+	if (kindOfPicture(b)) return true;
+	const start = new TextDecoder().decode(b.subarray(0, 4096));
+	return /^\s*(<\?xml[^>]*\?>)?(\s|<!--[^]*?-->|<!DOCTYPE[^>[]*(\[[^\]]*\])?\s*>)*<([\w-]+:)?svg[\s>]/i.test(
+		start
+	);
+}
 
 /** Keeps pictures on this device: as Blobs, or as bytes where no Blob can be stored. */
 export async function storePictures(rows: Picture[]): Promise<void> {
@@ -59,25 +65,43 @@ export async function storePictures(rows: Picture[]): Promise<void> {
 	}
 }
 
-function show(p: Picture) {
-	const src = addressOf(p);
-	if (p.mime.startsWith('image/') && !shown.has(src))
-		shown.set(src, URL.createObjectURL(blobOf(p)));
-}
+/** Why a picture was not taken in, in words for people. */
+export class NotTaken extends Error {}
+/** There is no room for it on this device. */
+export class NoRoom extends NotTaken {}
 
-function forgetShown() {
-	for (const url of shown.values()) URL.revokeObjectURL(url);
-	shown.clear();
-}
-onSignOut(forgetShown);
-
-/** Makes the waiting pictures of a notebook ready to be shown, before its text is. */
-export async function readWaiting(ws: string): Promise<void> {
+/**
+ * Takes a picture in for a note that is there. It is on this device when this resolves,
+ * and is sent when it can be: call sendPictures. Its ID says when that was, so that
+ * others, who may have the text before the file, can tell one on its way from one that
+ * never came.
+ */
+export async function keepPicture(ws: string, note: string, file: File): Promise<string> {
+	let bytes: ArrayBuffer;
 	try {
-		for (const p of await local.pictures.where('ws').equals(ws).toArray()) show(p);
+		// Read whole, and here: the file it came from may be moved or deleted.
+		bytes = await file.arrayBuffer();
 	} catch (err) {
-		console.warn('Preston: pictures waiting to be sent could not be read:', err);
+		console.warn('Preston: a picture could not be read:', err);
+		throw new NotTaken(`${file.name} could not be read.`);
 	}
+	if (!isImage(new Uint8Array(bytes)))
+		throw new NotTaken(`${file.name} is not a picture that Preston can show.`);
+	const id = timedUuid();
+	const user = engine.user ?? '';
+	const { name, type: mime } = file;
+	const blob = new Blob([bytes], { type: mime });
+	const p: Picture = { id, ws, user, file: '', subnotebook: '', note, name, mime, bytes: blob };
+	try {
+		await storePictures([p]);
+	} catch (err) {
+		console.warn('Preston: a picture could not be kept on this device:', err);
+		throw new NoRoom(
+			`${name} could not be added. This device has no room to keep it until it is sent.`
+		);
+	}
+	waiting.add({ id, user, ws, note });
+	return id;
 }
 
 /** A file for a note, still to be put in local.pictures, and where it will be. */
@@ -86,7 +110,17 @@ export function fileOfNote(
 	note: string,
 	f: { name: string; mime: string; bytes: Blob }
 ): { picture: Picture; src: string } {
-	const picture = { id: uuid(), ws, file: '', subnotebook: '', note, since: Date.now(), ...f };
+	const user = engine.user ?? '';
+	const picture = {
+		id: timedUuid(),
+		ws,
+		user,
+		file: '',
+		subnotebook: '',
+		note,
+		since: Date.now(),
+		...f
+	};
 	return { picture, src: addressOf(picture) };
 }
 
@@ -104,7 +138,9 @@ export async function keepFile(
 	const p: Picture = {
 		id: uuid(),
 		ws,
+		user: engine.user ?? '',
 		file: uuid(),
+		note: '',
 		subnotebook: f.subnotebook,
 		...(f.folder ? { folder: f.folder } : {}),
 		name: f.name,
@@ -114,7 +150,6 @@ export async function keepFile(
 		since: Date.now()
 	};
 	await storePictures([p]);
-	if (kind) show(p);
 	return { file: p.file, src: addressOf(p) };
 }
 
@@ -144,12 +179,15 @@ async function settle(srcs: string[], at: string, drop: boolean) {
 }
 
 /** Takes a picture off the list of those that wait, and says how it stood. */
-const take = (id: string): Promise<Picture | undefined> =>
-	local.transaction('rw', local.pictures, async () => {
+async function take(id: string): Promise<Picture | undefined> {
+	const was = await local.transaction('rw', local.pictures, async () => {
 		const p = await local.pictures.get(id);
 		await local.pictures.delete(id);
 		return p;
 	});
+	waiting.drop(id);
+	return was;
+}
 
 async function trashFile(ws: string, version: string, at: string) {
 	const replica = engine.replica(ws);
@@ -192,17 +230,29 @@ export async function readFile(src: string): Promise<Blob | null> {
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let listening = false;
-/** How long until the next try. */
-let again = AGAIN;
-/** Those the server refused: not sent again until the app is next opened. */
-const refused = new Set<string>();
+/** When the next try may be, at the soonest, if the server said so. */
+let notBefore = 0;
+/** How often each has failed to go: those go last, so that one can't hold up the rest. */
+const failed = new Map<string, number>();
+/** Those the server refused, and until when they are not sent again. */
+const refused = new Map<string, number>();
+/** Those the person has heard cannot go for now, and why. */
+const told = new Map<string, string>();
 /** Whether the person has heard that the server takes no pictures for now. */
 let saidFull = false;
 onSignOut(() => {
 	clearTimeout(timer);
-	refused.clear();
+	for (const known of [failed, refused, told]) known.clear();
+	notBefore = 0;
 	saidFull = false;
 });
+
+/** Whether a picture is that of whoever is signed in. */
+const isMine = (p: Pick<Picture, 'user'>) => !p.user || p.user === engine.user;
+
+/** What is being sent, and whether it was asked for again meanwhile. */
+let sending: Promise<void> | null = null;
+let more = false;
 
 /** Sends the pictures that wait, one tab at a time. Says so when one cannot go. */
 export async function sendPictures(): Promise<void> {
@@ -210,28 +260,63 @@ export async function sendPictures(): Promise<void> {
 		listening = true;
 		window.addEventListener('online', () => void sendPictures());
 	}
+	if (sending) more = true;
+	sending ??= (async () => {
+		do {
+			more = false;
+			await sendAll();
+		} while (more);
+	})().finally(() => (sending = null));
+	return sending;
+}
+
+async function sendAll(): Promise<void> {
 	clearTimeout(timer);
-	let later = false;
-	again = AGAIN;
+	// Signed out: whoever signs in next starts it again.
+	if (!engine.running) return;
+	const pause = notBefore - Date.now();
+	if (pause > 0) {
+		timer = setTimeout(() => void sendPictures(), pause);
+		return;
+	}
+	/** How long until the next try; none when there is nothing to try. */
+	let again = Infinity;
 	const run = async () => {
 		const turnedDown: { name: string; why: string }[] = [];
+		const lost: { p: Picture; why: string }[] = [];
 		try {
 			// One at a time: each can be 25 MB.
-			for (const id of await local.pictures.toCollection().primaryKeys()) {
-				const p = refused.has(id) ? undefined : await local.pictures.get(id);
-				if (!p || (await waits(p))) continue;
-				const answer = await send(p);
-				if (answer === 'sent') continue;
-				if (answer === 'later') {
-					later = true;
-					return;
+			const all = await local.pictures.toCollection().primaryKeys();
+			for (const id of all.sort((a, b) => (failed.get(a) ?? 0) - (failed.get(b) ?? 0))) {
+				const until = refused.get(id) ?? 0;
+				if (until > Date.now()) {
+					again = Math.min(again, until - Date.now());
+					continue;
 				}
-				refused.add(id);
-				turnedDown.push({ name: p.name, why: answer.refused });
+				const p = await local.pictures.get(id);
+				if (!p || !isMine(p) || (await waits(p))) continue;
+				const answer = await send(p);
+				if (answer === 'sent') {
+					for (const known of [failed, refused, told]) known.delete(id);
+					saidFull = false;
+				} else if (answer === 'later' || answer === 'stop') {
+					const times = (failed.get(id) ?? 0) + 1;
+					failed.set(id, times);
+					again = Math.min(again, LONGEST, AGAIN * 2 ** (times - 1));
+					if (answer === 'stop') return;
+				} else if (answer.forGood) {
+					if (!(await waits(p))) lost.push({ p, why: answer.refused });
+				} else {
+					refused.set(id, Date.now() + REFUSED);
+					again = Math.min(again, REFUSED);
+					if (told.get(id) !== answer.refused)
+						turnedDown.push({ name: p.name, why: answer.refused });
+					told.set(id, answer.refused);
+				}
 			}
-			saidFull = false;
 		} finally {
 			if (turnedDown.length) await sayRefused(turnedDown);
+			await setAside(lost);
 		}
 	};
 	try {
@@ -240,12 +325,17 @@ export async function sendPictures(): Promise<void> {
 		else await run();
 	} catch (err) {
 		console.warn('Preston: pictures could not be sent:', err);
-		later = true;
+		again = Math.min(again, AGAIN);
 	}
-	if (later) timer = setTimeout(() => void sendPictures(), again);
+	const wait = Math.max(again, notBefore - Date.now());
+	if (wait < Infinity) timer = setTimeout(() => void sendPictures(), wait);
 }
 
-/** Whether what a picture belongs to is in the trash, and may come back, or is not written yet. */
+/**
+ * Whether what a picture belongs to can't take it now, but may yet: it is in the trash,
+ * locked, or not written yet. One whose note is gone goes to another note that has it in
+ * its text, or to Recovered text.
+ */
 async function waits(p: Picture): Promise<boolean> {
 	const replica = engine.replica(p.ws);
 	if (!p.note) {
@@ -254,15 +344,103 @@ async function waits(p: Picture): Promise<boolean> {
 		if (subnotebook?.deletedAt || folder?.deletedAt) return true;
 		if (!p.since || (subnotebook !== undefined && folder !== undefined)) return false;
 		// Its import has still to write the subnotebook or the folder, or never did.
-		if (engine.hasCopy(p.ws) && Date.now() - p.since > ABANDONED) await local.pictures.delete(p.id);
+		if (engine.hasCopy(p.ws) && Date.now() - p.since > ABANDONED) await take(p.id);
 		return true;
 	}
-	const note = replica?.note(p.note);
-	if (note) return !!note.deletedAt;
+	// Until the notebook is here, there is no telling.
+	if (!replica || !engine.hasCopy(p.ws)) return true;
+	const row = replica.get('note', p.note);
+	const note = row?.values;
+	if (note && note.deleted_at == null && !note.locked_by) return false;
+	if (await moveTo(p, replica, new Set([p.note]))) return false;
+	if (row) {
+		const [field, why] =
+			note?.deleted_at != null
+				? ['deleted_at', 'is in the trash. It is sent if the note is brought back.']
+				: ['locked_by', 'is locked. It is sent when the note is unlocked.'];
+		// Whoever did that here knows.
+		if (!row.clocks[field]?.endsWith(`-${engine.device}`)) await sayWaits(p, replica, why);
+		return true;
+	}
+	if (!p.since) await setAside([{ p, why: GONE }], replica);
 	// Its import has still to write the note, or never did.
-	const late = !p.since || Date.now() - p.since > ABANDONED;
-	if (late && engine.hasCopy(p.ws)) await local.pictures.delete(p.id);
+	else if (Date.now() - p.since > ABANDONED) await take(p.id);
 	return true;
+}
+
+/** Makes a picture that of another note with it in its text, copied there while it waited. */
+async function moveTo(p: Picture, replica: Replica, but: ReadonlySet<string>): Promise<boolean> {
+	const src = addressOf(p);
+	const other = [...replica.rows.values()].find(
+		(r) =>
+			r.entity === 'note' &&
+			!but.has(r.id) &&
+			r.values.deleted_at == null &&
+			!r.values.locked_by &&
+			typeof r.values.body === 'string' &&
+			r.values.body.includes(src)
+	);
+	if (!other) return false;
+	p.note = other.id;
+	return (await local.pictures.update(p.id, { note: other.id })) > 0;
+}
+
+const GONE = 'The note it was in was moved to a place you can’t see, or deleted for good.';
+const LEFT = 'You are no longer in the notebook it was in.';
+
+/**
+ * Puts pictures that can't be sent in Recovered text, and says so. It rejects if they
+ * could not be kept there, and those are here still.
+ */
+async function setAside(lost: { p: Picture; why: string }[], replica?: Replica): Promise<void> {
+	if (!lost.length) return;
+	const user = engine.user ?? '';
+	const shelf = await Shelf.of(user);
+	const kept: typeof lost = [];
+	try {
+		for (const one of lost) {
+			const { p, why } = one;
+			const from = replica ?? engine.replica(p.ws);
+			if (await keep(user, p.ws, [lostFile(p, why)], from, shelf)) kept.push(one);
+			await take(p.id);
+		}
+	} finally {
+		if (kept.length) await sayAside(user, kept);
+	}
+}
+
+async function sayAside(user: string, kept: { p: Picture; why: string }[]) {
+	const { length: n } = kept;
+	const what = `${n === 1 ? kept[0].p.name : `${n} pictures`} could not be uploaded. ${kept[0].why}`;
+	const where = n === 1 ? 'It is' : 'They are';
+	try {
+		await (await import('../recovered/notice')).sayRecovered(user, what, where);
+	} catch (err) {
+		// What gives the way there can't be loaded, or its list read: said all the same.
+		console.warn('Preston: said without the way to it:', err);
+		const { toasts } = await import('../toasts.svelte');
+		toasts.error(`${what} ${where} kept in Recovered text.`);
+	}
+}
+
+/**
+ * Puts this person's pictures still waiting for notes that are leaving this device in
+ * Recovered text, but for those that another note has too. It rejects as setAside does.
+ */
+export async function leaveNotes(
+	ws: string,
+	notes: ReadonlySet<string> | 'all',
+	replica = engine.replica(ws)
+): Promise<void> {
+	const lost: { p: Picture; why: string }[] = [];
+	for (const { id, note } of await picturesHere(ws, engine.user ?? '')) {
+		if (notes !== 'all' && !notes.has(note)) continue;
+		const p = await local.pictures.get(id);
+		if (!p) continue;
+		if (notes !== 'all' && replica && (await moveTo(p, replica, notes))) continue;
+		lost.push({ p, why: notes === 'all' ? LEFT : GONE });
+	}
+	await setAside(lost, replica);
 }
 
 async function sayRefused(all: { name: string; why: string }[]) {
@@ -275,10 +453,35 @@ async function sayRefused(all: { name: string; why: string }[]) {
 	);
 }
 
-async function send(p: Picture): Promise<'sent' | 'later' | { refused: string }> {
-	if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'later';
-	// Signed out, or as someone else, since: not theirs to send.
-	if (!engine.running) return 'later';
+/** Says, once, that a picture waits for its note. */
+async function sayWaits(p: Picture, replica: Replica, why: string) {
+	if (told.get(p.id) === why) return;
+	told.set(p.id, why);
+	const { toasts } = await import('../toasts.svelte');
+	const note = replica.note(p.note);
+	toasts.show(`${p.name} is not uploaded yet: "${note ? shownName(note) : ''}" ${why}`, {
+		sticky: true,
+		closable: true
+	});
+}
+
+/** What the server answers an upload with. */
+interface Answer {
+	/** Preston's own name for what is wrong. A proxy's answer has none. */
+	error?: string;
+	message?: string;
+	/** A note's file is answered as its row, another with its version. */
+	id?: string;
+	version?: { id?: string };
+}
+/**
+ * Sent; to be sent later, and the rest with it when the server can't be reached; or not
+ * taken, for good or for now.
+ */
+type Sent = 'sent' | 'later' | 'stop' | { refused: string; forGood: boolean };
+
+async function send(p: Picture): Promise<Sent> {
+	if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'stop';
 	// Its subnotebook or note may be as new as it is, and the server must have that first.
 	await engine.flush();
 	const unsent = await local.outbox
@@ -302,23 +505,41 @@ async function send(p: Picture): Promise<'sent' | 'later' | { refused: string }>
 	}
 	const file = blobOf(p);
 	body.append('file', file, p.name);
+	// The browser may have signed in as someone else since, in another tab.
+	const by = p.user ? `?user=${encodeURIComponent(p.user)}` : '';
+	const to = p.note ? `notes/${p.note}/attachments${by}` : 'file-uploads';
+	// One that hangs ends some day, and with the connection it is on. One that is only
+	// slow gets there.
+	const end = new AbortController();
+	const cut = () => end.abort();
+	const late = setTimeout(cut, 60_000 + file.size / 10);
+	window.addEventListener('offline', cut);
 	let res: Response;
+	let answer: Answer;
 	try {
-		const to = p.note ? `notes/${p.note}/attachments` : 'file-uploads';
-		res = await fetch(`/api/v1/notebooks/${p.ws}/${to}`, { method: 'POST', body });
-	} catch {
-		return 'later';
+		const url = `/api/v1/notebooks/${p.ws}/${to}`;
+		res = await fetch(url, { method: 'POST', body, signal: end.signal });
+		answer = await res.json().catch((err) => {
+			// Not JSON, from something in between; or it broke off, and may have been taken.
+			if (end.signal.aborted || res.ok) throw err;
+			return {};
+		});
+	} catch (err) {
+		console.warn('Preston: a picture is sent again later:', err);
+		return 'stop';
+	} finally {
+		clearTimeout(late);
+		window.removeEventListener('offline', cut);
 	}
-	const answer = (await res.json().catch(() => ({}))) as {
-		message?: string;
-		/** A note's file is answered as its row, another with its version. */
-		id?: string;
-		version?: { id?: string };
-	};
+	if (answer.error === 'other_user') {
+		engine.onOtherUser();
+		return 'stop';
+	}
 	const took = p.note ? answer.id : answer.version?.id;
 	const there = () => engine.replica(p.ws)?.get(p.note ? 'note_attachment' : 'file_version', p.id);
-	// Sent before and moved to another subnotebook since, it is in use, by itself.
-	if (res.status === 409) await engine.pull(p.ws);
+	// Sent before and moved to another subnotebook since, it is in use, by itself. And a
+	// note the server doesn't have, or not for this person, may have gone meanwhile.
+	if ([403, 404, 409].includes(res.status)) await engine.pull(p.ws);
 	if ((res.ok && took === p.id) || (res.status === 409 && there())) {
 		await keepInCache(p);
 		if (!there()) await engine.pull(p.ws);
@@ -340,9 +561,15 @@ async function send(p: Picture): Promise<'sent' | 'later' | { refused: string }>
 	}
 	// It may say how long to leave it: an import's pictures can be more than an hour takes.
 	const wait = Number(res.headers.get('Retry-After'));
-	if (wait > 0) again = Math.min(3600, wait) * 1000;
-	if ([401, 408, 429].includes(res.status) || res.status >= 500 || res.ok) return 'later';
-	return { refused: answer.message ?? 'The server did not take it.' };
+	if (wait > 0) notBefore = Date.now() + Math.min(3600, wait) * 1000;
+	if ([401, 408, 429].includes(res.status) || res.status >= 500 || res.ok) return 'stop';
+	// By someone else, a moment ago: a pull says who, and it waits (waits).
+	if (answer.error === 'note_locked') return 'later';
+	return {
+		refused: answer.message ?? 'The server did not take it.',
+		// What another program in between says of it need not last.
+		forGood: !!answer.error && !!p.note && res.status !== 413
+	};
 }
 
 /** Leaves a sent picture where the service worker looks for files when there is no network. */

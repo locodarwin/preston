@@ -4,8 +4,8 @@
 // this server's own pictures show, and a link is its words.
 import type { Node as PNode, Schema } from '@tiptap/pm/model';
 import { DOMSerializer, Fragment } from '@tiptap/pm/model';
-import { attachmentOf } from '../../attachmentUrl';
-import { versionOf, waitingUrl } from '../../sync/pictures';
+import { keptAt } from '../../attachmentUrl';
+import { showPicture } from '../../shownPicture.svelte';
 import type { Change } from '../../wordDiff';
 import { BREAK, childrenOf, type Row } from './compare';
 
@@ -28,9 +28,8 @@ function serializerOf(schema: Schema): DOMSerializer {
 function picture(n: PNode): HTMLElement {
 	const src = String(n.attrs.src ?? '');
 	const alt = String(n.attrs.alt ?? '');
-	const waiting = waitingUrl(src);
 	// Not any address of this server: only one that a picture is kept at.
-	if (!waiting && !versionOf(src) && !attachmentOf(src)) {
+	if (!keptAt(src)) {
 		const words = document.createElement('span');
 		words.className = 'hist-thing';
 		words.textContent = `Picture${alt ? `: ${alt}` : ''}`;
@@ -39,8 +38,23 @@ function picture(n: PNode): HTMLElement {
 	const img = document.createElement('img');
 	img.loading = 'lazy';
 	img.alt = alt;
-	img.src = waiting ?? src;
-	return img;
+	drawn.push(showPicture(img, src));
+	// Its words, if it is not here, go beside it.
+	const box = document.createElement('span');
+	box.append(img);
+	return box;
+}
+
+/** What fills the pictures drawn since they were last taken. */
+let drawn: ReturnType<typeof showPicture>[] = [];
+
+/** Runs what draws, and gives with it how to let go of the pictures in it once it is not shown. */
+export function withPictures<T>(draw: () => T): { nodes: T; letGo: () => void } {
+	drawn = [];
+	const nodes = draw();
+	const all = drawn;
+	drawn = [];
+	return { nodes, letGo: () => all.forEach((p) => p.destroy()) };
 }
 
 const said = (words: string) => {

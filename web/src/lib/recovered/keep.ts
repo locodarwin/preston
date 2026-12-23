@@ -3,8 +3,10 @@
 // read.ts does that afterward, and can be tried again if it fails.
 import { noteName } from '../noteName';
 import type { Entity, Values } from '../sync/entities';
+import type { Picture } from '../sync/db';
 import { docKey } from '../sync/liveBody';
 import type { Op, Replica } from '../sync/replica.svelte';
+import { madeAt } from '../uuid';
 import {
 	recoveredDB,
 	type Part,
@@ -39,6 +41,18 @@ export interface Refused {
 	file?: RecoveredFile;
 }
 
+/** A picture or file that waited here and can't be sent, for keep(), named so that it is kept once. */
+export function lostFile(p: Picture, why: string): Refused {
+	const { id, name, mime, bytes } = p;
+	const at = madeAt(id) ?? p.since ?? Date.now();
+	const hlc = `${String(at).padStart(13, '0')}-0000-file`;
+	return {
+		op: { opId: `file:${id}`, entity: 'file', id, hlc, fields: { name } },
+		why,
+		file: { name, mime, bytes }
+	};
+}
+
 /** What is asked of a copy: what things are called, and the rest of a document. */
 export type Names = Pick<Replica, 'get' | 'noteUpdates' | 'gone'>;
 
@@ -66,7 +80,7 @@ const wordsIn = (v: unknown): string =>
 		: str(v);
 
 /** When an edit was made: its clock starts with the time. */
-const madeAt = (op: Op) => new Date(Number(op.hlc.slice(0, 13)) || Date.now()).toISOString();
+const writtenAt = (op: Op) => new Date(Number(op.hlc.slice(0, 13)) || Date.now()).toISOString();
 
 /** What has a name of its own. */
 type Named = 'subnotebook' | 'note' | 'template';
@@ -172,7 +186,7 @@ export async function keep(
 				kind,
 				name,
 				where,
-				at: madeAt(r.op),
+				at: writtenAt(r.op),
 				why: r.why || NO_REASON,
 				parts: [],
 				ops: [],
@@ -182,7 +196,7 @@ export async function keep(
 			made.set(key, e);
 		}
 		e.ops.push(r.op.opId);
-		const at = madeAt(r.op);
+		const at = writtenAt(r.op);
 		if (at > e.at) e.at = at;
 		return e;
 	};

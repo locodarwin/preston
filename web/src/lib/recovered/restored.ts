@@ -17,7 +17,7 @@ import { Replica, rowKey, type Op, type Row } from '../sync/replica.svelte';
 import { epochTime, RESTORED_KEY } from '../owner';
 import { toasts } from '../toasts.svelte';
 import { askHeld, fateOf, newest, timeOf, type Fate, type Held } from './held';
-import { keep, Shelf, typingOf, WRITTEN, type Names, type Refused } from './keep';
+import { keep, lostFile, Shelf, typingOf, WRITTEN, type Names, type Refused } from './keep';
 import { asEdit } from './others';
 import { toRecovered } from './show';
 import { recoveredFor, type Recovered } from './store';
@@ -518,9 +518,9 @@ export class Restored {
 		const waiting = local.pictures.where('ws').equals(ws);
 		for (const id of await waiting.primaryKeys().catch(() => [])) {
 			const p = await local.pictures.get(id);
-			if (!p) continue;
+			if (!p || (p.user && p.user !== this.b.user)) continue;
 			const entity = p.note ? 'note' : 'subnotebook';
-			const on = replica.get(entity, p.note ?? p.subnotebook);
+			const on = replica.get(entity, p.note || p.subnotebook);
 			// What an import has still to write is not gone.
 			if (rows && !on) continue;
 			const stays =
@@ -529,15 +529,8 @@ export class Restored {
 				!(p.folder && replica.get('folder', p.folder) && this.#isGone('folder', p.folder)) &&
 				this.#isWhereItWas(entity, on.id, on.values);
 			if (stays) continue;
-			const hlc = `${String(p.since ?? Date.now()).padStart(13, '0')}-0000-file`;
-			const { name, mime, bytes } = p;
-			await this.#keep([
-				{
-					op: { opId: `restored:file:${id}`, entity: 'file', id, hlc, fields: { name } },
-					why: on && this.#fate(on) === 'closed' ? GONE : WHY,
-					file: { name, mime, bytes }
-				}
-			]);
+			const why = on && this.#fate(on) === 'closed' ? GONE : WHY;
+			await this.#keep([lostFile(p, why)]);
 			this.pictures.push(id);
 		}
 	}

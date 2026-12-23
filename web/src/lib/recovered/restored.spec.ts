@@ -850,14 +850,16 @@ it('a file not uploaded yet goes along with the note it was for', async () => {
 	await pull();
 	const file = { ws, file: '', subnotebook: '', name: 'wall.png', mime: 'image/png' };
 	const bytes = new Uint8Array([1, 2, 3]).buffer;
-	await local.pictures.put({ ...file, id: 'p1', note: 'paint', bytes });
-	await local.pictures.put({ ...file, id: 'p2', note: 'hose', bytes });
+	await local.pictures.put({ ...file, user: 'ada', id: 'p1', note: 'paint', bytes });
+	await local.pictures.put({ ...file, user: 'ada', id: 'p2', note: 'hose', bytes });
+	// Whoever was signed in here before: it is not Ada's to be given.
+	await local.pictures.put({ ...file, user: 'dana', id: 'p3', note: 'paint', bytes });
 	restore(backup);
 	await pull();
 	const all = (await kept()).filter((r) => r.kind === 'file');
 	expect(all.map((r) => [r.name, r.file?.name])).toEqual([['wall.png', 'wall.png']]);
 	expect([...new Uint8Array(all[0].file!.bytes as ArrayBuffer)]).toEqual([1, 2, 3]);
-	expect(await local.pictures.toCollection().primaryKeys()).toEqual(['p2']);
+	expect(await local.pictures.toCollection().primaryKeys()).toEqual(['p2', 'p3']);
 });
 
 it('for someone whose copy waits, only what they wrote since the backup is kept', async () => {

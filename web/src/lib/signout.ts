@@ -6,7 +6,7 @@ import { tick } from 'svelte';
 import { APP_CACHE } from './appCache';
 import { engine } from './sync/engine.svelte';
 import { draftId, draftsOf, draftsOfOthers, dropDrafts } from './sync/commentDrafts';
-import { leftUnsent, local, once, wipeLocal } from './sync/db';
+import { leftUnsent, local, once, picturesHere, wipeLocal, type Waits } from './sync/db';
 import { dropHeld, held, heldFor, hold, namesOf, release } from './sync/held';
 import { saveTyping } from './sync/openTexts';
 import { toasts } from './toasts.svelte';
@@ -56,12 +56,14 @@ async function endCopy(user: string | null, agreed: Agreed) {
 	await engine.kept();
 	await engine.lastWords();
 	if (user && agreed !== 'all') await othersFirst(user);
-	const pictures = (await waitingPictures()).filter((id) => !may(agreed, id)).length;
+	// A picture stays where it is for whoever added it, who alone is shown it or sends it.
+	const staying = (p: Waits) => !!p.user && (p.user !== user || !may(agreed, pictureId(p)));
+	const pictures = (await picturesOf(user)).filter(staying).length;
 	const rows = user && agreed !== 'all' ? await namesOf(await leftUnsent()) : [];
 	engine.stop();
 	// Another tab hears of this, and saves its own last words after this one is done.
 	setOwner(null);
-	const left = await wipeLocal();
+	const left = await wipeLocal(staying);
 	await clearCaches();
 	session.forget();
 	notifications.forget();
@@ -109,6 +111,7 @@ async function othersFirst(user: string) {
 	const others =
 		(waits !== null && waits.user !== user) ||
 		draftsOfOthers(user).length > 0 ||
+		(await picturesHere().catch(() => [])).some((p) => p.user && p.user !== user) ||
 		(await leftUnsent()).some((p) => (p.user ?? owner ?? user) !== user);
 	if (!others) return;
 	try {
@@ -213,14 +216,10 @@ export async function signOutHere(
 	}
 }
 
-/** Files an import brought that are not uploaded yet: they go with the device's copy. */
-const waitingPictures = async (): Promise<string[]> => {
-	const ids = await local.pictures
-		.toCollection()
-		.primaryKeys()
-		.catch(() => []);
-	return ids.map((id) => `picture ${id}`);
-};
+/** A person's pictures that are not uploaded yet. */
+const picturesOf = async (user: string | null): Promise<Waits[]> =>
+	(await picturesHere().catch(() => [])).filter((p) => !p.user || p.user === user);
+const pictureId = (p: Waits) => `picture ${p.id}`;
 
 let unsentNotice: number | undefined;
 
@@ -239,7 +238,7 @@ type Counts = Pick<Waiting, 'changes' | 'comments' | 'restored'>;
 export async function waitingHere(): Promise<Waiting> {
 	const user = session.user?.id ?? deviceOwner();
 	const edits = (await leftUnsent()).filter((p) => !user || !p.user || p.user === user);
-	const pictures = await waitingPictures();
+	const pictures = (await picturesOf(user)).map(pictureId);
 	const comments = user ? draftsOf(user) : [];
 	return {
 		changes: edits.length + pictures.length,
@@ -294,6 +293,7 @@ export async function warnOfUnsent(
 	await engine.flush();
 	await engine.lastWords();
 	await commentsOnNothing();
+	await lastPictures();
 	const waits = await waitingHere();
 	if ([...waits.ids].every((id) => may(agreed, id))) return false;
 	if (unsentNotice !== undefined) toasts.dismiss(unsentNotice);
@@ -304,6 +304,13 @@ export async function warnOfUnsent(
 		action: { label, run: () => anyway(waits.ids) }
 	});
 	return true;
+}
+
+/** Sends the pictures that wait, as far as that goes in a moment. */
+async function lastPictures() {
+	if (!engine.running || !(await picturesOf(session.user?.id ?? null)).length) return;
+	const { sendPictures } = await import('./sync/pictures');
+	await Promise.race([sendPictures(), new Promise((done) => setTimeout(done, 5000))]);
 }
 
 /** Comments being written on what is gone since can't be posted: they go to Recovered text. */
@@ -488,19 +495,13 @@ async function endedFor(user: string | null, waited = false) {
 function saySignedOut(edits: number, kept: boolean, pictures: number, comments: number) {
 	if (!edits && !pictures && !comments) return;
 	const said = ['You were signed out.'];
-	if (edits)
-		said.push(
-			kept
-				? `Sign in again to send ${changes(edits)} not sent yet.`
-				: `${changes(edits)} not sent yet could not be kept.`
-		);
+	const count = pictures === 1 ? '1 picture' : `${pictures} pictures`;
+	const waits = [kept && edits && changes(edits), pictures && count].filter(Boolean);
+	if (waits.length) said.push(`Sign in again to send ${waits.join(' and ')} not sent yet.`);
+	if (edits && !kept) said.push(`${changes(edits)} not sent yet could not be kept.`);
 	if (comments)
 		said.push(
 			`${comments === 1 ? 'A comment' : `${comments} comments`} you had not posted will be there when you sign in again.`
-		);
-	if (pictures)
-		said.push(
-			`${pictures === 1 ? 'A picture' : `${pictures} pictures`} not uploaded yet could not be kept.`
 		);
 	if (endedNotice !== undefined) toasts.dismiss(endedNotice);
 	endedNotice = toasts.show(said.join(' '), { tone: 'error', sticky: true, closable: true });

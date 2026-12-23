@@ -1,7 +1,9 @@
-// Uploading a file to a note. Uploads need the network;
-// the new row also arrives by sync, and is pulled at once so it shows.
+// Putting files on a note. A picture for its text is kept on the device and goes up by
+// itself (sync/pictures.ts), so it needs no connection. Any other must be on the server
+// before it can be used, and does: the new row is pulled at once so it shows.
 import { makeNote } from './sync/blankNotes';
 import { engine } from './sync/engine.svelte';
+import { keepPicture, NoRoom, sendPictures } from './sync/pictures';
 import { toasts } from './toasts.svelte';
 export { altOf, attachmentOf, fileUrl, imageAddress, outsideImage } from './attachmentUrl';
 
@@ -49,10 +51,16 @@ export interface PutImage {
 }
 
 /**
- * Uploads the images among `files` to a note, in order, saying in a
- * toast what was left out or went wrong, and returns those uploaded.
+ * Puts the images among `files` on a note, in order, saying in a toast what was left
+ * out or went wrong, and returns those put there. They are on this device then, and go
+ * up when they can; with `first`, for what the server must have at once, they are there.
  */
-export async function uploadImages(ws: string, noteId: string, files: File[]): Promise<PutImage[]> {
+export async function uploadImages(
+	ws: string,
+	noteId: string,
+	files: File[],
+	first = false
+): Promise<PutImage[]> {
 	if (!files.length) return [];
 	const wanted = files.filter((f) => IMAGE_TYPES.includes(f.type));
 	if (wanted.length < files.length)
@@ -62,18 +70,46 @@ export async function uploadImages(ws: string, noteId: string, files: File[]): P
 				: 'Images can be PNG, JPEG, GIF, WebP or SVG.'
 		);
 	if (!wanted.length) return [];
-	if (offline()) {
-		toasts.error('Adding an image needs a connection.');
+	if (first && offline()) {
+		toasts.error(NEEDS_CONNECTION);
 		return [];
 	}
 	const done: PutImage[] = [];
-	try {
-		for (const file of wanted)
-			done.push({ id: await uploadFile(ws, noteId, file), name: file.name });
-	} catch (err) {
-		toasts.error(err instanceof Error ? err.message : 'The upload failed.');
-	}
+	const wrong: string[] = [];
+	const put = first ? uploadFile : keepImage;
+	// One at a time: each can be 25 MB.
+	for (const file of wanted)
+		try {
+			done.push({ id: await put(ws, noteId, file), name: file.name });
+		} catch (err) {
+			wrong.push(err instanceof Error ? err.message : 'The upload failed.');
+			// What went wrong with this one is wrong with the rest.
+			if (first || err instanceof NoRoom) break;
+		}
+	if (wrong.length) toasts.error([...new Set(wrong)].join(' '));
 	return done;
+}
+
+const NEEDS_CONNECTION =
+	'This picture needs a connection. Pictures in a note’s text can be added without one.';
+
+/**
+ * Keeps an image on this device for a note, to go up by itself. One the device has no
+ * room for goes up now, if it can. Returns its attachment's ID.
+ */
+export async function keepImage(ws: string, noteId: string, file: File): Promise<string> {
+	if (file.size > MAX_UPLOAD) throw new UploadError(`${file.name} is too large: 25 MB at most.`);
+	makeNote(noteId);
+	try {
+		const id = await keepPicture(ws, noteId, file);
+		void sendPictures();
+		return id;
+	} catch (err) {
+		if (!(err instanceof NoRoom) || offline()) throw err;
+		return await uploadFile(ws, noteId, file).catch(() => {
+			throw err;
+		});
+	}
 }
 
 /**

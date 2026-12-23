@@ -3,6 +3,8 @@ import { linkChoices } from '../../docs/mentions';
 import { headingsIn, slugOf } from '../../mentions';
 import { attachmentOf } from '../../attachmentUrl';
 import { engine } from '../../sync/engine.svelte';
+import { waiting } from '../../sync/waiting.svelte';
+import { madeAt } from '../../uuid';
 import type { LinkTarget } from '../../links';
 import { noteTitle } from '../../notes';
 
@@ -44,17 +46,22 @@ export function referenceSection(ws: string) {
 		headingsIn(engine.replica(ws)?.note(noteId)?.body).find((h) => slugOf(h) === slug);
 }
 
+/** How long a comment's picture may be on its way, in milliseconds: then it is only the words written. */
+const ON_ITS_WAY = 30 * 24 * 60 * 60_000;
+
 /**
  * Which images a comment on a note shows: those of that note's own files,
- * in this notebook. Any other stays the words written.
+ * in this notebook, or on their way there. Any other stays the words written.
  */
 export function imageShows(ws: string, noteId: string) {
 	return (src: string): boolean => {
 		const a = attachmentOf(src);
 		if (!a || a.ws !== ws) return false;
-		return !!engine
-			.replica(ws)
-			?.noteAttachments(noteId)
-			.some((f) => f.id === a.id);
+		const replica = engine.replica(ws);
+		if (replica?.noteAttachments(noteId).some((f) => f.id === a.id)) return true;
+		// Of another note, or taken out.
+		if (replica?.get('note_attachment', a.id)) return false;
+		const made = madeAt(a.id);
+		return waiting.has(a.id) || (made !== null && Date.now() - made < ON_ITS_WAY);
 	};
 }

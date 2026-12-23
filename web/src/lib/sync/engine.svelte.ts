@@ -5,7 +5,7 @@ import { uuid } from '../uuid';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { api, ApiError, call } from '../api/client';
 import type { components } from '../api/schema';
-import { local, type Pending } from './db';
+import { local, picturesHere, type Pending } from './db';
 import * as journal from './journal';
 import { saveTyping } from './openTexts';
 import { SYNC_SCHEMA, type Entity, type Values } from './entities';
@@ -296,8 +296,11 @@ class SyncEngine {
 				}
 			} else await this.keepUnsent(ws, unsent, replica);
 		}
-		const { meta, rows, outbox, written, pictures } = local;
-		const tables = [rows, outbox, written, pictures];
+		// Anyone else's pictures here are not this person's to do away with.
+		if ((await picturesHere(ws, this.user ?? '')).length)
+			await (await import('./pictures')).leaveNotes(ws, 'all', replica);
+		const { meta, rows, outbox, written } = local;
+		const tables = [rows, outbox, written];
 		await local.transaction('rw', [meta, ...tables], async () => {
 			await meta.delete(ws);
 			for (const table of tables) await table.where('ws').equals(ws).delete();
@@ -1146,15 +1149,14 @@ class SyncEngine {
 	async #forgetNotes(ws: string, notes: string[], rows: Row[]) {
 		try {
 			await local.written.bulkDelete(notes.map((id) => [ws, id] as [string, string]));
-			await local.pictures
-				.where('ws')
-				.equals(ws)
-				.filter((p) => notes.includes(p.note ?? ''))
-				.delete();
 			await forgetNoteFiles(
 				ws,
 				rows.filter((r) => r.entity === 'note_attachment').map((r) => r.id)
 			);
+			// Pictures that waited for them. Cut short, those are found the next time any is sent.
+			const gone = new Set(notes);
+			if ((await picturesHere(ws, this.user ?? '')).some((p) => gone.has(p.note)))
+				await (await import('./pictures')).leaveNotes(ws, gone);
 		} catch (err) {
 			console.warn('Preston: something of a note that has gone stays on this device:', err);
 		}

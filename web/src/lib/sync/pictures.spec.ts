@@ -12,6 +12,8 @@ let uploads: string[] = [];
 /** Answers an upload in place of taking it. */
 let answer: (name: string) => Response | Promise<Response> | null = () => null;
 let online = true;
+/** What ends the upload that was begun last. */
+let signal: AbortSignal | undefined;
 let clock = 0;
 
 function change(entity: string, id: string, fields: Record<string, unknown>, hlc?: string) {
@@ -47,27 +49,37 @@ const { local, wipeLocal } = await import('./db');
 const { toasts } = await import('../toasts.svelte');
 const { createSubnotebook } = await import('./data');
 const { forgetRegistered } = await import('../forgetting');
+const { recoveredDB } = await import('../recovered/store');
+const { fileUrl } = await import('../attachmentUrl');
+const { madeAt } = await import('../uuid');
 const {
 	dropPictures,
 	keepFile,
 	fileOfNote,
 	readFile,
 	restoreFiles,
+	keepPicture,
+	leaveNotes,
 	sendPictures,
 	trashPictures,
-	versionOf,
-	waitingUrl
+	versionOf
 } = await import('./pictures');
 
 /** Takes a file, as the server does, or answers as it was told to. */
-async function upload(url: string, init: { body: FormData }): Promise<Response> {
+async function upload(
+	url: string,
+	init: { body: FormData; signal: AbortSignal }
+): Promise<Response> {
+	signal = init.signal;
 	if (!online) throw new TypeError('offline');
 	const field = (name: string) => String(init.body.get(name));
 	const { name } = init.body.get('file') as File;
 	const other = await answer(name);
 	if (other) return other;
 	uploads.push(name);
-	const note = /^\/api\/v1\/notebooks\/w1\/notes\/([\w-]+)\/attachments$/.exec(url)?.[1];
+	const [, note, by] =
+		/^\/api\/v1\/notebooks\/w1\/notes\/([\w-]+)\/attachments(?:\?user=(\w+))?$/.exec(url) ?? [];
+	if (by) expect(by).toBe(engine.user);
 	if (note) {
 		// The server has the note before it takes a file of it.
 		expect(changes.some((c) => c.entity === 'note' && c.id === note)).toBe(true);
@@ -120,7 +132,7 @@ const trashed = (src: string) => {
 const said = () => toasts.items.map((t) => t.message);
 
 beforeEach(async () => {
-	vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
+	vi.stubGlobal('window', new EventTarget());
 	vi.stubGlobal('document', { addEventListener: () => {}, removeEventListener: () => {} });
 	vi.stubGlobal('location', { protocol: 'http:', host: 'localhost' });
 	vi.stubGlobal(
@@ -135,6 +147,7 @@ beforeEach(async () => {
 	changes = [];
 	uploads = [];
 	answer = () => null;
+	signal = undefined;
 	online = true;
 	toasts.items = [];
 	await engine.start([ws]);
@@ -146,6 +159,7 @@ afterEach(async () => {
 	// What is on its way is let through, or it would find the next test's wipe under it.
 	await engine.flush();
 	engine.stop();
+	engine.user = null;
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
@@ -159,7 +173,6 @@ describe('pictures that wait', () => {
 				: put(rows as never)) as never);
 		const [boat] = await keep('boat.png');
 		expect((await local.pictures.toArray())[0].bytes).toBeInstanceOf(ArrayBuffer);
-		expect(waitingUrl(boat)).toMatch(/^blob:/);
 		const read = await readFile(boat);
 		expect(read!.type).toBe('image/png');
 		expect(new Uint8Array(await read!.arrayBuffer())).toEqual(picture('boat.png').bytes);
@@ -354,5 +367,183 @@ describe('files of a note', () => {
 		await engine.mutate(ws, 'note', 'note-1', { deleted_at: null });
 		await sendPictures();
 		expect(uploads).toEqual(['sam.png']);
+	});
+});
+
+describe('pictures put in a note', () => {
+	const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+	const file = (name: string, what: BlobPart = new Uint8Array(PNG), type = 'image/png') =>
+		new File([what], name, { type });
+	const write = (note: string, values: Record<string, unknown> = {}) =>
+		engine.mutate(ws, 'note', note, { title: 'Harbor', sort_key: 'a0', ...values });
+	/** Puts pictures in a note with no connection. */
+	async function put(note: string, ...names: string[]) {
+		online = false;
+		const ids: string[] = [];
+		for (const name of names) ids.push(await keepPicture(ws, note, file(name)));
+		online = true;
+		return ids;
+	}
+	const recovered = async (user = 'ada') =>
+		(await recoveredDB.texts.toArray())
+			.filter((r) => r.user === user)
+			.map((r) => [r.name, r.file?.name, r.why]);
+	/** Another device of someone else's changes a note, each time later. */
+	let others = 0;
+	const elsewhere = async (note: string, fields: Record<string, unknown>) => {
+		const at = Date.now() + 60_000 * ++others;
+		change('note', note, fields, `${String(at).padStart(15, '0')}-0000-other`);
+		await engine.pull(ws);
+	};
+
+	beforeEach(async () => {
+		engine.user = 'ada';
+		await recoveredDB.texts.clear();
+		await write('note-1');
+		await engine.flush();
+	});
+
+	it('are here at once, know when they were taken in, and go up as that person’s', async () => {
+		const [id] = await put('note-1', 'boat.png');
+		expect(Date.now() - madeAt(id)!).toBeLessThan(5000);
+		expect(await local.pictures.get(id)).toMatchObject({ user: 'ada', note: 'note-1' });
+		await sendPictures();
+		expect(uploads).toEqual(['boat.png']);
+		expect(await waiting()).toEqual([]);
+		expect(engine.replica(ws)!.get('note_attachment', id)?.values.note_id).toBe('note-1');
+	});
+
+	it('are pictures by what they hold, whatever they say they are', async () => {
+		const svg = (words: string) => file('map.svg', words, 'image/svg+xml');
+		for (const good of [
+			'<svg xmlns="http://www.w3.org/2000/svg"/>',
+			'\ufeff<?xml version="1.0"?>\n<!-- a <b> -->\n<!DOCTYPE svg PUBLIC "x" "y">\n<svg>'
+		])
+			await expect(keepPicture(ws, 'note-1', svg(good))).resolves.toBeTruthy();
+		for (const bad of ['<html><svg/></html>', 'svg', '', '<!-- <svg> --> words', '<svgx>'])
+			await expect(keepPicture(ws, 'note-1', svg(bad))).rejects.toThrow(
+				'map.svg is not a picture that Preston can show.'
+			);
+		await expect(keepPicture(ws, 'note-1', file('fake.png', '<script>'))).rejects.toThrow(
+			'fake.png is not a picture'
+		);
+		expect(await waiting()).toEqual(['map.svg', 'map.svg']);
+	});
+
+	it('are not taken in when they can’t be read, or there is no room, and it is said', async () => {
+		const gone = file('gone.png');
+		gone.arrayBuffer = () => Promise.reject(new DOMException('moved', 'NotReadableError'));
+		await expect(keepPicture(ws, 'note-1', gone)).rejects.toThrow('gone.png could not be read.');
+		vi.spyOn(local.pictures, 'bulkPut').mockImplementation((() =>
+			Promise.reject(new DOMException('full', 'QuotaExceededError'))) as never);
+		await expect(keepPicture(ws, 'note-1', file('big.png'))).rejects.toThrow(
+			'big.png could not be added. This device has no room'
+		);
+		expect(await waiting()).toEqual([]);
+	});
+
+	it('of someone else are neither sent nor put anywhere', async () => {
+		const [id] = await put('note-1', 'boat.png');
+		await local.pictures.update(id, { user: 'dana' });
+		await sendPictures();
+		await leaveNotes(ws, 'all');
+		expect(uploads).toEqual([]);
+		expect(await waiting()).toEqual(['boat.png']);
+		expect(await recovered()).toEqual([]);
+	});
+
+	it('stay when the browser has signed in as someone else', async () => {
+		await put('note-1', 'boat.png', 'map.png');
+		const other = vi.spyOn(engine, 'onOtherUser').mockImplementation(() => {});
+		answer = () => Response.json({ error: 'other_user', message: 'No.' }, { status: 409 });
+		await sendPictures();
+		expect(other).toHaveBeenCalledTimes(1);
+		expect(await waiting()).toEqual(['boat.png', 'map.png']);
+		expect(said()).toEqual([]);
+	});
+
+	it('are sent once, asked for twice at a time, also where there are no locks', async () => {
+		vi.stubGlobal('navigator', {});
+		await put('note-1', 'boat.png', 'map.png');
+		await Promise.all([sendPictures(), sendPictures(), sendPictures()]);
+		expect(uploads.sort()).toEqual(['boat.png', 'map.png']);
+	});
+
+	it('wait for a note someone else locked or deleted, and it is said once', async () => {
+		await put('note-1', 'boat.png');
+		await elsewhere('note-1', { locked_by: 'owen', locked_at: '2027-01-01T00:00:00Z' });
+		await sendPictures();
+		await sendPictures();
+		expect(uploads).toEqual([]);
+		expect(said()).toEqual([
+			'boat.png is not uploaded yet: "Harbor" is locked. It is sent when the note is unlocked.'
+		]);
+		await elsewhere('note-1', { locked_by: null, deleted_at: '2027-01-01T00:00:00Z' });
+		await sendPictures();
+		expect(said()[1]).toContain('is in the trash. It is sent if the note is brought back.');
+		await elsewhere('note-1', { deleted_at: null });
+		await sendPictures();
+		expect(uploads).toEqual(['boat.png']);
+	});
+
+	it('go to Recovered text with the note, but not one that another note has too', async () => {
+		const [, map] = await put('note-1', 'boat.png', 'map.png');
+		await write('note-2', { body: `![map](${fileUrl(ws, map)})` });
+		await engine.flush();
+		changes.push({ entity: 'note', id: 'note-1', fields: {}, clocks: {}, gone: true } as never);
+		await engine.pull(ws);
+		await vi.waitFor(async () => expect(await waiting()).toEqual(['map.png']));
+		expect(await recovered()).toEqual([['boat.png', 'boat.png', expect.stringContaining('moved')]]);
+		await vi.waitFor(() =>
+			expect(said()).toEqual([
+				expect.stringMatching(/^boat\.png could not be uploaded\..*It is kept in Recovered text\.$/)
+			])
+		);
+		await sendPictures();
+		expect(uploads).toEqual(['map.png']);
+		expect(engine.replica(ws)!.get('note_attachment', map)?.values.note_id).toBe('note-2');
+	});
+
+	it('the server does not take for good go to Recovered text, and what is in between is not it', async () => {
+		await put('note-1', 'boat.png');
+		// A sign-in page of the network's, say.
+		answer = () => new Response('<html>', { status: 403 });
+		await sendPictures();
+		expect(await waiting()).toEqual(['boat.png']);
+		expect(await recovered()).toEqual([]);
+		forgetRegistered();
+		answer = () =>
+			Response.json({ error: 'not_allowed', message: 'You may only read here.' }, { status: 403 });
+		await sendPictures();
+		expect(await waiting()).toEqual([]);
+		expect(await recovered()).toEqual([['boat.png', 'boat.png', 'You may only read here.']]);
+	});
+
+	it('that could not go are tried after the others', async () => {
+		await put('note-1', 'huge.png', 'boat.png', 'map.png');
+		answer = (name) => {
+			if (name === 'huge.png') throw new TypeError('cut off');
+			return null;
+		};
+		await sendPictures();
+		await sendPictures();
+		expect(uploads.sort()).toEqual(['boat.png', 'map.png']);
+		answer = () => null;
+		await sendPictures();
+		expect(await waiting()).toEqual([]);
+	});
+
+	it('end with the connection they were going up on, and go again', async () => {
+		await put('note-1', 'boat.png');
+		answer = () =>
+			new Promise((_, no) => signal!.addEventListener('abort', () => no(new Error('ended'))));
+		const sent = sendPictures();
+		await vi.waitFor(() => expect(signal?.aborted).toBe(false));
+		window.dispatchEvent(new Event('offline'));
+		await sent;
+		expect(await waiting()).toEqual(['boat.png']);
+		answer = () => null;
+		await sendPictures();
+		expect(uploads).toEqual(['boat.png']);
 	});
 });

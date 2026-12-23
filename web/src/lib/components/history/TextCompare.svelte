@@ -8,7 +8,7 @@
 	import type { Node as PNode } from '@tiptap/pm/model';
 	import { tick } from 'svelte';
 	import type { Comparison, Row } from './compare';
-	import { drawRow } from './draw';
+	import { drawRow, withPictures } from './draw';
 
 	interface Props {
 		then: PNode[];
@@ -37,7 +37,9 @@
 
 	function draw(row: Row) {
 		return (el: HTMLElement) => {
-			el.replaceChildren(...drawRow(row, then, now));
+			const { nodes, letGo } = withPictures(() => drawRow(row, then, now));
+			el.replaceChildren(...nodes);
+			return letGo;
 		};
 	}
 

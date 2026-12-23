@@ -7,6 +7,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { NodeSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { announce } from '../announce.svelte';
 import { imageSource } from '../attachmentUrl';
+import { showPicture } from '../shownPicture.svelte';
 import { IMAGE_MIN, imageSize } from './formatting';
 import { dragSize } from './imageResize';
 
@@ -93,7 +94,9 @@ export const imageView: NodeViewRenderer = ({ node, editor, getPos }) => {
 		moved: boolean;
 	} | null = null;
 
-	const shown = () => img.parentNode === frame;
+	const shown = () => img.parentNode === frame && !img.hidden;
+	/** What fills the image, while it is one of this Preston's. */
+	let picture: ReturnType<typeof showPicture> | null = null;
 
 	/** The size and side as they are drawn: the node's, or the drag's while it lasts. */
 	const drawSize = (size: number | null, side: string | null) => {
@@ -114,11 +117,16 @@ export const imageView: NodeViewRenderer = ({ node, editor, getPos }) => {
 		const a = current.attrs;
 		const src = String(a.src ?? '');
 		const at = imageSource(src);
+		img.alt = a.alt ?? '';
 		if (at.kind === 'own') {
 			if (link.parentNode === frame) link.replaceWith(img);
 			if (words.parentNode === frame) words.replaceWith(img);
-			img.src = at.href;
+			picture ??= showPicture(img, src);
+			picture.update(src);
 		} else {
+			picture?.destroy();
+			picture = null;
+			img.hidden = false;
 			img.removeAttribute('src');
 			// Another site's is a link to it; anything else, its words alone.
 			const out = at.kind === 'outside' ? link : words;
@@ -130,7 +138,6 @@ export const imageView: NodeViewRenderer = ({ node, editor, getPos }) => {
 			for (const other of [img, link, words])
 				if (other !== out && other.parentNode === frame) other.replaceWith(out);
 		}
-		img.alt = a.alt ?? '';
 		if (a.title) img.title = a.title;
 		else img.removeAttribute('title');
 		if (!dragging) drawSize(imageSize(a.size), (a.side as string | null) ?? null);
@@ -249,6 +256,7 @@ export const imageView: NodeViewRenderer = ({ node, editor, getPos }) => {
 		ignoreMutation: (m) => m.type !== 'selection',
 		destroy() {
 			dragging = null;
+			picture?.destroy();
 		}
 	};
 };

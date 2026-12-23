@@ -42,6 +42,7 @@
 	import { leave } from '#lib/leave.js';
 	import { recovered } from '#lib/recovered/recovered.svelte.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
+	import { waiting } from '#lib/sync/waiting.svelte.js';
 	import { followOffered, followNotebookTheme, themeNotice } from '#lib/theme/follow.svelte.js';
 	import { presets } from '#lib/theme/presets.svelte.js';
 	import { toasts } from '#lib/toasts.svelte.js';
@@ -102,12 +103,19 @@
 			loadHelp();
 			loadDialog();
 			void loadPanel();
-			// Pictures that wait on this device, one refused before among them.
+			// Files that wait on this device, one refused before among them.
 			void import('#lib/sync/pictures.js').then((m) => m.sendPictures());
 		};
 		if (typeof requestIdleCallback !== 'function') return void setTimeout(all, 1000);
 		const idle = requestIdleCallback(all);
 		return () => cancelIdleCallback(idle);
+	});
+
+	// A picture that waits here goes once there is a connection, whatever page is open,
+	// and once its note can take it.
+	$effect(() => waiting.follow(session.user?.id));
+	$effect(() => {
+		if (waiting.ready) void import('#lib/sync/pictures.js').then((m) => m.sendPictures());
 	});
 
 	// The connection going and coming back is said once, not shown as a
@@ -121,7 +129,7 @@
 			// Paused is said by the update toast, which stays on screen.
 			else if (now !== 'offline' && now !== 'paused' && lastState === 'offline')
 				announce(
-					engine.pending
+					engine.pending || waiting.count
 						? 'Back online. Syncing your changes.'
 						: 'Back online. Everything is synced.'
 				);
@@ -347,7 +355,11 @@
 			<SubnotebookNav />
 
 			<footer>
-				{#if !phone}<SyncDot state={engine.state} pending={engine.pending} />{/if}
+				{#if !phone}<SyncDot
+						state={engine.state}
+						pending={engine.pending}
+						pictures={waiting.count}
+					/>{/if}
 				{#if recovered.count}
 					<a
 						class="footer-link recovered"
@@ -413,7 +425,12 @@
 				{#if phone && !phoneChrome.immersive}
 					<div class="phone-bar">
 						<NotebookSwitcher />
-						<SyncDot state={engine.state} pending={engine.pending} compact />
+						<SyncDot
+							state={engine.state}
+							pending={engine.pending}
+							pictures={waiting.count}
+							compact
+						/>
 						{#if recovered.count}
 							<a
 								class="gear recovered"

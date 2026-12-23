@@ -4,13 +4,22 @@
 	// compact: the phone's top bar, with room only for a short word.
 	let {
 		state,
-		pending = 0,
+		pending: edits = 0,
+		pictures = 0,
 		compact = false
-	}: { state: SyncState; pending?: number; compact?: boolean } = $props();
+	}: { state: SyncState; pending?: number; pictures?: number; compact?: boolean } = $props();
+
+	// Pictures wait like edits do. By themselves, with a connection, they are named: one
+	// may take a while, or be refused for now.
+	const pending = $derived(edits + pictures);
+	const waits = $derived(state === 'synced' && pictures > 0);
+	const count = $derived(pictures === 1 ? '1 picture' : `${pictures} pictures`);
 
 	const label = $derived(
 		state === 'synced'
-			? 'Synced'
+			? waits
+				? `${count} not sent yet`
+				: 'Synced'
 			: state === 'syncing'
 				? 'Syncing'
 				: state === 'waiting'
@@ -25,15 +34,17 @@
 	);
 	// The phone's top bar has room for the count or the state, not both.
 	const short = $derived(
-		state === 'paused' || state === 'waiting'
-			? pending
-				? `${pending} not sent`
-				: state === 'paused'
-					? 'Update needed'
-					: 'Not saved yet'
-			: pending
-				? `${pending} pending`
-				: 'Offline'
+		waits
+			? count
+			: state === 'paused' || state === 'waiting'
+				? pending
+					? `${pending} not sent`
+					: state === 'paused'
+						? 'Update needed'
+						: 'Not saved yet'
+				: pending
+					? `${pending} pending`
+					: 'Offline'
 	);
 </script>
 
@@ -41,9 +52,9 @@
      as a row of its footer. The phone's top bar has room only for the dot
      when all is synced, and a short word otherwise. Changes are announced
      by the app layout. -->
-<span class="sync {state}" class:compact title={label}>
+<span class="sync {state}" class:compact class:waits title={label}>
 	<span class="mark" aria-hidden="true"><span class="dot"></span></span>
-	{#if compact && state === 'synced'}
+	{#if compact && state === 'synced' && !waits}
 		<span class="visually-hidden">All changes synced</span>
 	{:else if compact}
 		<span class="text" aria-hidden="true">{short}</span>
@@ -95,6 +106,9 @@
 	.syncing .dot {
 		background: var(--accent);
 		animation: pulse 1.2s var(--ease) infinite;
+	}
+	.waits .dot {
+		background: var(--accent);
 	}
 	.offline .dot {
 		background: var(--text-muted);

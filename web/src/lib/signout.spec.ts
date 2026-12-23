@@ -49,6 +49,7 @@ const {
 	claimDevice,
 	forgetEnded,
 	notSentBeforeDeleting,
+	releaseHeld,
 	sayLeft,
 	sessionEnded,
 	signOutHere,
@@ -277,6 +278,79 @@ describe('the way out', () => {
 		expect(titles(await local.outbox.toArray())).toEqual(['Left']);
 		full.mockRestore();
 		warned.mockRestore();
+	});
+});
+
+describe('leaving with pictures not uploaded yet', () => {
+	/** Someone's picture that waits here. */
+	const add = (id: string, user = 'ada', notebook = ws) => {
+		const what = { file: '', subnotebook: '', note: 'p1', name: `${id}.png`, mime: 'image/png' };
+		const bytes = new Uint8Array([1, 2, 3]).buffer;
+		return local.pictures.put({ id, ws: notebook, user, ...what, bytes });
+	};
+	const here = () => local.pictures.toCollection().primaryKeys();
+	const files = async (user: string) => (await recoveredFor(user)).map((r) => r.file?.name);
+	beforeEach(async () => {
+		session.user = { id: 'ada' } as typeof session.user;
+		setOwner('ada');
+		await engine.mutate(ws, 'note', 'p1', { title: 'The quay' });
+		await engine.flush();
+		offline = true;
+	});
+
+	it('counts them in the warning, and deletes those agreed to and no others', async () => {
+		await add('boat');
+		let agreed: Parameters<typeof signOutHere>[0];
+		expect(await warnOfUnsent((ids) => (agreed = ids))).toBe(true);
+		expect(said()).toEqual(['1 change not sent yet. Signing out here deletes it.']);
+		toasts.items[0].action!.run();
+		await add('map');
+		await signOutHere(agreed, async () => {});
+		expect(await here()).toEqual(['map']);
+		expect(said()).toContain('You were signed out. Sign in again to send 1 picture not sent yet.');
+	});
+
+	it('leaves them for the same person when the session ends, with what else waits', async () => {
+		await engine.mutate(ws, 'note', 'p1', { title: 'The harbor' });
+		await add('boat');
+		await add('map');
+		await sessionEnded();
+		expect(await here()).toEqual(['boat', 'map']);
+		expect(await local.rows.count()).toBe(0);
+		expect(said()).toEqual([
+			'You were signed out. Sign in again to send 1 change and 2 pictures not sent yet.'
+		]);
+		expect(await claimDevice('ada')).toBe(false);
+		expect(await here()).toEqual(['boat', 'map']);
+	});
+
+	it('gives those of a notebook left since to Recovered text when they are back', async () => {
+		await add('boat');
+		await add('map', 'ada', 'w2');
+		await sessionEnded();
+		engine.user = 'ada';
+		await releaseHeld('ada', [ws]);
+		expect(await here()).toEqual(['boat']);
+		expect(await files('ada')).toEqual(['map.png']);
+	});
+
+	it.each([true, false])(
+		'gives them to whoever added them when someone else signs in, ended before: %s',
+		async (ended) => {
+			await add('boat');
+			if (ended) await sessionEnded();
+			expect(await claimDevice('ned')).toBe(!ended);
+			expect(await here()).toEqual([]);
+			expect(await files('ada')).toEqual(['boat.png']);
+			expect(await files('ned')).toEqual([]);
+		}
+	);
+
+	it('goes with the account, but not what is someone else’s', async () => {
+		await add('boat');
+		await add('theirs', 'ned');
+		await signOutHere('all', async () => {});
+		expect(await here()).toEqual(['theirs']);
 	});
 });
 

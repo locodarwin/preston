@@ -15,6 +15,22 @@ export function attachmentOf(src: string): { ws: string; id: string } | null {
 	return m ? { ws: m[1], id: m[2] } : null;
 }
 
+/** Which row an address of this Preston's files is that of: a note's file, or a version of one in Files. */
+export function keptAt(
+	src: string
+): { ws: string; id: string; entity: 'note_attachment' | 'file_version' } | null {
+	const m =
+		/^\/api\/v1\/notebooks\/([\w-]{1,64})\/(attachments|file-versions)\/([\w-]{1,64})\/file$/.exec(
+			src
+		);
+	if (!m) return null;
+	return {
+		ws: m[1],
+		id: m[3],
+		entity: m[2] === 'attachments' ? 'note_attachment' : 'file_version'
+	};
+}
+
 /** A note's file, as far as replacing its picture goes: whose note, and whether it is gone. */
 export interface PictureRow {
 	note_id?: unknown;

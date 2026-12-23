@@ -1,0 +1,16 @@
+/* What stands in a picture's place until it is here (shownPicture.svelte.ts). */
+.picture-words {
+	display: inline-block;
+	max-width: 100%;
+	padding: var(--space-3) var(--space-4);
+	border-radius: var(--radius-md);
+	background: var(--surface-2);
+	color: var(--text-secondary);
+	font-size: var(--text-sm);
+	font-style: normal;
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+img[hidden]:has(+ .picture-words) {
+	display: none !important;
+}

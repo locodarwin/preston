@@ -2,6 +2,7 @@
 // has pulled, in IndexedDB. Signing out deletes it all, and the edits
 // journal.ts keeps on their way in.
 import Dexie, { type Table } from 'dexie';
+import { deviceOwner } from '../owner';
 import * as journal from './journal';
 import type { Op, Row } from './replica.svelte';
 import type { SubnotebookRole } from '../roles';
@@ -31,10 +32,12 @@ export interface Written {
 	at: number;
 }
 
-/** A file an import brought that is not uploaded yet: one of Files, or a note's own. */
+/** A picture put in a note, or a file an import brought, that is not uploaded yet. */
 export interface Picture {
 	id: string;
 	ws: string;
+	/** Whoever added it: nobody else is shown it, or sends it. */
+	user: string;
 	file: string;
 	/** The subnotebook it is a file of; empty for one that is a note's own. */
 	subnotebook: string;
@@ -42,8 +45,8 @@ export interface Picture {
 	folder?: string;
 	/** When it was kept, for one kept before what it belongs to was written. */
 	since?: number;
-	/** The note it is a file of: its ID is then the attachment's. */
-	note?: string;
+	/** The note it is a file of: its ID is then the attachment's. Empty for one of Files. */
+	note: string;
 	name: string;
 	mime: string;
 	/** A Blob, which stays on disk, or its bytes where the browser stores no Blob (WebKit's private windows). */
@@ -82,16 +85,51 @@ class LocalDB extends Dexie {
 			written: '[ws+note], ws',
 			pictures: 'id, ws'
 		});
+		// What is known of one without reading it.
+		this.version(2)
+			.stores({ pictures: 'id, ws, [user+ws+note]' })
+			.upgrade((tx) =>
+				tx
+					.table<Picture>('pictures')
+					.toCollection()
+					.modify((p) => {
+						p.user = deviceOwner() ?? '';
+						p.note ??= '';
+					})
+			);
 	}
 }
 
 export const local = new LocalDB();
 
+/** What is known of a picture that waits here without reading it. */
+export interface Waits {
+	id: string;
+	user: string;
+	ws: string;
+	note: string;
+}
+
+/** A waiting picture's bytes, however this browser stores them. */
+export const blobOf = (p: Picture): Blob =>
+	p.bytes instanceof Blob ? p.bytes : new Blob([p.bytes], { type: p.mime });
+
+/** The pictures waiting here, or a person's in one notebook, without reading them: each may be 25 MB. */
+export async function picturesHere(ws?: string, user?: string): Promise<Waits[]> {
+	const all: Waits[] = [];
+	await local.pictures.orderBy('[user+ws+note]').eachKey((key, { primaryKey: id }) => {
+		const [user, ws, note] = key as unknown as string[];
+		all.push({ id, user, ws, note });
+	});
+	return all.filter((p) => (ws ?? p.ws) === p.ws && (user ?? p.user) === p.user);
+}
+
 /**
  * Deletes everything this device holds, and returns the edits that were in it. They
  * are read as they go: what another tab saves after that is still here for it to find.
+ * A picture that is to stay for whoever added it is left where it is.
  */
-export async function wipeLocal(): Promise<Pending[]> {
+export async function wipeLocal(stays: (p: Waits) => boolean = () => false): Promise<Pending[]> {
 	const kept = journal.edits();
 	journal.clear();
 	try {
@@ -99,7 +137,10 @@ export async function wipeLocal(): Promise<Pending[]> {
 		const tables = [rows, meta, outbox, written, pictures];
 		const waiting = await local.transaction('rw', tables, async () => {
 			const all = await outbox.orderBy('n').toArray();
-			for (const table of tables) await table.clear();
+			const stay = new Set((await picturesHere()).filter(stays).map((p) => p.id));
+			const going = await pictures.toCollection().primaryKeys();
+			await pictures.bulkDelete(going.filter((id) => !stay.has(id)));
+			for (const table of tables) if (table !== pictures) await table.clear();
 			return all;
 		});
 		return once([...waiting, ...kept]);

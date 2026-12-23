@@ -12,6 +12,7 @@
 	import '../../styles/doctext.css';
 	import '../../styles/commenttext.css';
 	import type { LinkTarget } from '../../links';
+	import { showPicture } from '../../shownPicture.svelte';
 	import { toasts } from '../../toasts.svelte';
 
 	interface Props {
@@ -56,10 +57,13 @@
 		const m = lib;
 		if (!el || !m) return;
 		const fragment = m.renderComment(body, document, images);
-		for (const img of fragment.querySelectorAll('img')) {
+		const pictures = [...fragment.querySelectorAll('img')].map((img) => {
 			img.loading = 'lazy';
 			img.draggable = false;
-		}
+			const src = img.getAttribute('src') ?? '';
+			img.removeAttribute('src');
+			return showPicture(img, src);
+		});
 		for (const span of fragment.querySelectorAll<HTMLElement>('span[data-mention]')) {
 			const id = span.dataset.userId ?? '';
 			const name = id ? nameOf(id) : undefined;
@@ -111,6 +115,7 @@
 			: undefined;
 		el.replaceChildren(fragment);
 		if (had !== undefined) el.querySelector<HTMLElement>(`input[data-index="${had}"]`)?.focus();
+		return () => pictures.forEach((p) => p.destroy());
 	});
 
 	/**

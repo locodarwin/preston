@@ -76,7 +76,8 @@ test('a pasted or dropped image goes into a note as its own file', async ({ brow
 	await page.keyboard.type('Before ');
 	await pasteImage(body(page));
 	await expect(body(page).getByRole('img', { name: 'shot' })).toBeVisible();
-	expect((await sources(body(page)))[0]).toMatch(ATTACHMENT);
+	// From this device at first, and from the server once it is there.
+	await expect.poll(async () => (await sources(body(page)))[0]).toMatch(ATTACHMENT);
 	const files = await ownFiles(page, ws);
 	expect(files.map((f) => f.filename)).toEqual(['shot.png']);
 	await expect
@@ -102,7 +103,7 @@ test('a pasted or dropped image goes into a note as its own file', async ({ brow
 	await expect(page.getByText('Only the images went in')).toBeVisible();
 });
 
-test('offline, a pasted image says so and leaves the text', async ({ browser }) => {
+test('offline, a pasted image goes in beside what was typed', async ({ browser }) => {
 	const { page, context } = await person(browser, 'Tern');
 	const { ws, subnotebook } = await seed(page);
 	await openNote(page, ws, { subnotebook_id: subnotebook });
@@ -110,10 +111,12 @@ test('offline, a pasted image says so and leaves the text', async ({ browser }) 
 	await page.keyboard.type('Kept as typed');
 	await context.setOffline(true);
 	await pasteImage(body(page));
-	await expect(page.getByText('Adding an image needs a connection.')).toBeVisible();
-	await expect(pictures(body(page))).toHaveCount(0);
+	await expect(body(page).getByRole('img', { name: 'shot' })).toBeVisible();
 	await expect(body(page)).toHaveText('Kept as typed');
 	await context.setOffline(false);
+	await expect
+		.poll(async () => (await ownFiles(page, ws)).map((f) => f.filename))
+		.toEqual(['shot.png']);
 });
 
 test('a note’s comment shows an image pasted in', async ({ browser }) => {
@@ -129,9 +132,8 @@ test('a note’s comment shows an image pasted in', async ({ browser }) => {
 	await page.keyboard.press('ControlOrMeta+Enter');
 	const thread = page.getByRole('article', { name: 'Comments on the note' });
 	await expect(thread.getByRole('img', { name: 'reeds' })).toBeVisible();
-	const noteFiles = (await apiCall(page, 'GET', `/notebooks/${ws}/note-attachments`)).body.items;
-	expect(noteFiles.map((f: { filename: string }) => f.filename)).toEqual(['reeds.png']);
-	expect((await sources(thread))[0]).toMatch(ATTACHMENT);
+	await expect.poll(async () => (await sources(thread))[0]).toMatch(ATTACHMENT);
+	expect((await ownFiles(page, ws)).map((f) => f.filename)).toEqual(['reeds.png']);
 
 	// An image that is not the note's own shows as the words written.
 	await startThread(
@@ -198,6 +200,7 @@ test('Insert an image picks from Files, copying the file as it is now', async ({
 	await expect(picker).toBeHidden();
 	await expect(body(page).getByRole('img', { name: 'egret' })).toBeVisible();
 	// A copy, the note's own: a later version of the file leaves it as it was.
+	await expect.poll(async () => (await sources(body(page)))[0]).toMatch(ATTACHMENT);
 	const files = await ownFiles(page, ws);
 	expect(files.map((f) => f.filename)).toEqual(['egret.png']);
 	expect((await sources(body(page)))[0]).toMatch(

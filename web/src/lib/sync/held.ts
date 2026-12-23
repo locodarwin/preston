@@ -3,7 +3,7 @@
 // else: they wait here for the same person to sign in again, and go to that
 // person's Recovered text when anyone else does. Only what the person wrote, with
 // the names of the notes it was in, and only until then.
-import { local, once, type Pending, type StoredRow } from './db';
+import { local, once, picturesHere, type Pending, type StoredRow } from './db';
 import { engine } from './engine.svelte';
 
 const KEY = 'preston.unsent';
@@ -100,5 +100,8 @@ export async function release(user: string, notebooks: string[]): Promise<number
 			left.filter((p) => p.ws === ws)
 		);
 	dropHeld();
+	// Pictures stayed where they were, and go by themselves.
+	for (const ws of new Set((await picturesHere()).map((p) => p.ws)))
+		if (!notebooks.includes(ws)) await (await import('./pictures')).leaveNotes(ws, 'all');
 	return edits.length;
 }

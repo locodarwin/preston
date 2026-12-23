@@ -1,7 +1,7 @@
 // What someone else wrote on this device and never sent, when another person signs
 // in: it is not theirs to send or to see, so it goes to Recovered text, where only
 // whoever wrote it finds it. Loaded only when there is some.
-import { leftUnsent, local, once, type Pending, type StoredRow } from '../sync/db';
+import { leftUnsent, local, once, picturesHere, type Pending, type StoredRow } from '../sync/db';
 import {
 	draftId,
 	draftsOf,
@@ -15,7 +15,7 @@ import { Clock } from '../sync/hlc';
 import * as journal from '../sync/journal';
 import { upgrade } from '../sync/outbox';
 import { Replica } from '../sync/replica.svelte';
-import { keep } from './keep';
+import { keep, lostFile } from './keep';
 
 const NOT_SENT = 'Someone else signed in on this device before it was sent.';
 const NOT_POSTED = 'Someone else signed in on this device before it was posted.';
@@ -79,6 +79,12 @@ export async function keepOthers(me: string, owner: string | null): Promise<void
 	if (heldBack.length) dropHeld();
 	if (drafts.length) dropDrafts((d) => d.user !== me);
 	await dropEdits(theirs);
+	for (const { id, user, ws } of await picturesHere()) {
+		if (!user || user === me) continue;
+		const p = await local.pictures.get(id);
+		if (p) await keep(user, ws, [lostFile(p, NOT_SENT)]);
+		await local.pictures.delete(id);
+	}
 }
 
 /** Takes edits that are kept in Recovered text from where they wait to be sent. */
