@@ -5,7 +5,11 @@
 // (server/internal/ydoc), so that reader is left out and Markdown's own is
 // used, here and for text that is pasted. Pasted or imported HTML that says it
 // is a lettered list is still one.
-import type { MarkdownToken } from '@tiptap/core';
+//
+// Typed or pasted as plain words, a number starts a list only where it can be a
+// count: "1984. It was a hard year." keeps its year. Written as Markdown, in a
+// file or the Markdown view, it is a list that starts at 1984, as Markdown has it.
+import { InputRule, type MarkdownToken } from '@tiptap/core';
 import { OrderedList as BaseOrderedList } from '@tiptap/extension-list';
 import { Plugin } from '@tiptap/pm/state';
 
@@ -36,6 +40,10 @@ function plainItem(item: MarkdownToken): MarkdownToken {
 /** A first item with nothing in it but the spaces after its marker, as the editor writes one. */
 const EMPTY_FIRST = /^( {0,3}\d{1,9}[.)])[ \t]+(?=\n|$)/;
 
+/** What starts a list as it is typed, and what the first of several pasted lines starts with. */
+const TYPED = /^(\d{1,3})\.\s$/;
+const PASTED = /^\s*\d{1,3}[.)]\s/;
+
 export const OrderedList = BaseOrderedList.extend({
 	markdownTokenizer: {
 		name: 'orderedList',
@@ -56,6 +64,11 @@ export const OrderedList = BaseOrderedList.extend({
 	parseMarkdown(token, helpers) {
 		return this.parent!({ ...token, items: token.items?.map(plainItem) }, helpers);
 	},
+	addInputRules() {
+		return (this.parent?.() ?? []).map(
+			({ handler, undoable }) => new InputRule({ find: TYPED, handler, undoable })
+		);
+	},
 	// The package's paste makes a list of plain lines that are all numbered in
 	// turn, "I." and "a)" among them. Lines are a list here by digits alone.
 	addProseMirrorPlugins() {
@@ -66,8 +79,10 @@ export const OrderedList = BaseOrderedList.extend({
 				props: {
 					...theirs.spec.props,
 					handlePaste(view, event, slice) {
-						const lines = (event.clipboardData?.getData('text/plain') ?? '').split('\n');
-						if (lines.some((l) => l.trim() && !/^\s*\d/.test(l))) return false;
+						const text = event.clipboardData?.getData('text/plain') ?? '';
+						const lines = text.split('\n').filter((l) => l.trim());
+						if (!lines.length || !PASTED.test(lines[0])) return false;
+						if (lines.some((l) => !/^\s*\d/.test(l))) return false;
 						return handlePaste?.call(theirs, view, event, slice);
 					}
 				}

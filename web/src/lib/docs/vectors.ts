@@ -76,6 +76,10 @@ const HAND: [string, string][] = [
 	],
 	['paragraph beginning with a Roman numeral', 'IV. The gate\n\nxii) the coast'],
 	['paragraph beginning with two letters', 'ok. then\n\nSt. Ives was far.'],
+	[
+		'paragraphs beginning with short words and a dot',
+		'e.g. the tide\n\nvs. the wind\n\nA. A. Milne wrote it.\n\nM. Dupont came.\n\nC. difficile'
+	],
 	['No. after a list', '1. one\n2. two\n\nNo. She would not.'],
 	['Mr. on the next line of an item', '1. one\nMr. Vale\n2. two'],
 	['No. inside an item', '1. one\n\n   No. She would not.\n2. two'],

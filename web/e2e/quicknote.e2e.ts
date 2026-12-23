@@ -213,6 +213,33 @@ test('not a letter is lost as the editor takes over from the field', async ({ br
 	}
 });
 
+test('words that begin with a dot after them stay words, from the plain field to the list', async ({
+	browser
+}) => {
+	const { page, notebook, asked, go } = await slowly(browser);
+	await open(page);
+	await asked();
+	// In the plain field, then on from there in the editor.
+	const before = ['Mr. Vale waited.', '1984. It was a hard year.'];
+	const after = ['No. She would not.', '2024. It rained.'];
+	await page.keyboard.type(before.join('\n'));
+	go();
+	await expect(editor(page)).toBeFocused();
+	for (const words of after) {
+		await page.keyboard.press('Enter');
+		await page.keyboard.type(words);
+	}
+	expect(await says(page)).toBe([...before, ...after].join('\n'));
+	await expect(editor(page).locator('ol')).toHaveCount(0);
+	await done(page).click();
+	await expect
+		.poll(async () => (await bodies(page, notebook.id)).map((b) => b.trim()))
+		.toEqual([[...before, ...after].join('\n\n').replace(/^(\d+)\./gm, '$1\\.')]);
+	// The note is called by its first line, all of it.
+	await page.goto(`/unfiled?ws=${notebook.id}`);
+	await expect(page.getByText('Mr. Vale waited.').first()).toBeVisible();
+});
+
 test('a reload right after a letter keeps it, with the editor there or still coming', async ({
 	browser
 }) => {

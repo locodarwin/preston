@@ -41,13 +41,13 @@
 				"width": null
 			},
 			"listItem": {},
-			"orderedList": {
-				"start": 1,
-				"type": null
-			},
 			"noteStyle": {
 				"font": null,
 				"size": null
+			},
+			"orderedList": {
+				"start": 1,
+				"type": null
 			},
 			"paragraph": {},
 			"table": {},
@@ -982,6 +982,60 @@
 							{
 								"type": "text",
 								"text": "St. Ives was far."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "paragraphs beginning with short words and a dot",
+			"md": "e.g. the tide\n\nvs. the wind\n\nA. A. Milne wrote it.\n\nM. Dupont came.\n\nC. difficile",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "e.g. the tide"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "vs. the wind"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "A. A. Milne wrote it."
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "M. Dupont came."
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "C. difficile"
 							}
 						]
 					}
@@ -12100,6 +12154,60 @@
 				]
 			},
 			"md": "ok. then\n\nSt. Ives was far."
+		},
+		{
+			"name": "read from paragraphs beginning with short words and a dot",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "e.g. the tide"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "vs. the wind"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "A. A. Milne wrote it."
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "M. Dupont came."
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "C. difficile"
+							}
+						]
+					}
+				]
+			},
+			"md": "e.g. the tide\n\nvs. the wind\n\nA. A. Milne wrote it.\n\nM. Dupont came.\n\nC. difficile"
 		},
 		{
 			"name": "read from No. after a list",

@@ -25,8 +25,20 @@ const OPENINGS = [
 	'IV. The gate',
 	'xii) the porch',
 	'a) or b), she said.',
-	'ok. Then we go.'
+	'ok. Then we go.',
+	'A. Vale signed it.',
+	'A. A. Milne wrote it.',
+	'e.g. the tide',
+	'vs. the wind',
+	'Prof. Lind spoke.',
+	'M. Dupont came.',
+	'C. difficile',
+	'V. good, she wrote.',
+	'II. The bridge',
+	'mm. Yes.'
 ];
+/** A number that counts nothing. Markdown has it for a list, but nobody typing means one. */
+const YEARS = ['1984. It was a hard year.', '2024. A year of rain', '01234. The old code'];
 // Every way the app reads Markdown.
 const manager = new MarkdownManager({ extensions: docExtensions() });
 const readers: Record<string, (md: string) => Promise<JSONContent> | JSONContent> = {
@@ -104,27 +116,31 @@ describe('pasted and typed', () => {
 			);
 		return made as JSONContent | null;
 	}
-	it.each(OPENINGS)('leaves "%s" as it was pasted', (text) => {
+	it.each([...OPENINGS, ...YEARS])('leaves "%s" as it was pasted', (text) => {
 		expect(paste(text)).toBeNull();
 	});
 	it('leaves lines numbered by letters or in Roman', () => {
 		expect(paste('I. She came.\nII. She left.')).toBeNull();
 		expect(paste('1. She came.\nI. Compton left.')).toBeNull();
+		expect(paste('1984. The flood.\n1985. The drought.')).toBeNull();
 	});
 	it('makes a list of numbered lines', () => {
 		expect(paste('1. one\n2. two')).toMatchObject({ type: 'orderedList' });
+		expect(paste('\n999. one\r\n1000. two')).toMatchObject({ attrs: { start: 999 } });
 		expect(paste('1. one', '<p>1. one</p>')).toBeNull();
 	});
 	it('makes a list while typing after a number and nothing else', () => {
-		const theirs = OrderedList.parent!.config.addInputRules! as (
-			this: unknown
-		) => { find: RegExp }[];
-		const rules = theirs.call({
+		const context = {
 			options: { keepMarks: false, keepAttributes: false },
 			type: schema.nodes.orderedList
-		});
+		};
+		const rules = OrderedList.config.addInputRules!.call({
+			...context,
+			parent: OrderedList.parent!.config.addInputRules!.bind(context as never)
+		} as never) as unknown as { find: RegExp }[];
 		const typed = (s: string) => rules.some((r) => r.find.test(s));
-		expect(typed('1. ')).toBe(true);
-		for (const s of ['No. ', 'Mr. ', 'I. ', 'a. ', 'iv. ', 'a) ']) expect(typed(s), s).toBe(false);
+		for (const s of ['1. ', '42. ']) expect(typed(s), s).toBe(true);
+		for (const s of [...OPENINGS, ...YEARS, 'a) b'])
+			for (let i = 1; i <= s.length; i++) expect(typed(s.slice(0, i)), s).toBe(false);
 	});
 });
