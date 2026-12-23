@@ -5,6 +5,7 @@
 	// and written as it ends, so others see it at once and two people
 	// editing different shapes keep both. Opened from DrawingView; with
 	// readonly, it only shows the drawing large.
+	import { rightNow } from '../../sync/deviceClock';
 	import Circle from '@lucide/svelte/icons/circle';
 	import Cylinder from '@lucide/svelte/icons/cylinder';
 	import Diamond from '@lucide/svelte/icons/diamond';
@@ -706,7 +707,7 @@
 		// Lines on a shape that goes go with it.
 		for (const s of stored)
 			if ((s.fromId && gone.has(s.fromId)) || (s.toId && gone.has(s.toId))) gone.add(s.id);
-		const now = new Date().toISOString();
+		const now = rightNow();
 		await history.apply(
 			[...gone].map((sid) => ({
 				id: sid,

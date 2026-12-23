@@ -39,6 +39,11 @@ export interface TakenBack {
 	lacking: boolean;
 	/** The server did not say what it has: the notebook's copy is made again. */
 	unsaid: boolean;
+	/**
+	 * It was not refused, but taken with this clock in place of its own, which was wrong. What
+	 * came for its fields meanwhile was held against the wrong one, so the copy is made again.
+	 */
+	redated?: string;
 	at: number;
 }
 

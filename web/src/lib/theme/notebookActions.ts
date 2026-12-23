@@ -3,6 +3,7 @@
 // suggest and unpublish; everyone uses one, duplicates it, and answers
 // a suggestion. Loaded with Settings, Notebook themes, the theme picker, the
 // palette's theme entries and the theme notice, never up front.
+import { rightNow } from '../sync/deviceClock';
 import { preferences } from '../preferences.svelte';
 import { session } from '../session.svelte';
 import { engine } from '../sync/engine.svelte';
@@ -22,7 +23,6 @@ import {
 	type Kept
 } from './notebookThemes.svelte';
 
-const now = () => new Date().toISOString();
 const me = () => session.user?.id ?? null;
 const snapshot = (doc: ThemeDoc) => JSON.parse(JSON.stringify(doc)) as ThemeDoc;
 
@@ -61,7 +61,7 @@ export async function publish(
 	const why = cannotPublish(doc);
 	if (why) return { error: why };
 	const id = uuid();
-	const at = now();
+	const at = rightNow();
 	await engine.group(async () => {
 		await engine.mutate(ws, 'notebook_theme', id, (r) => ({
 			name,
@@ -102,7 +102,7 @@ export async function updateFrom(
 		body: bodyOf(doc, t.id, t.name),
 		source_id: doc.id,
 		published_by: me(),
-		published_at: now()
+		published_at: rightNow()
 	});
 	return null;
 }
@@ -117,7 +117,7 @@ export async function rename(ws: string, t: NotebookTheme, name: string): Promis
 /** Suggests a theme to everyone, which stops suggesting any other; or stops. */
 export async function suggest(ws: string, t: NotebookTheme, on: boolean) {
 	await engine.group(async () => {
-		await engine.mutate(ws, 'notebook_theme', t.id, { suggested_at: on ? now() : null });
+		await engine.mutate(ws, 'notebook_theme', t.id, { suggested_at: on ? rightNow() : null });
 		if (on) await stopOthers(ws, t.id);
 	});
 	if (on) answer(t.id);
@@ -126,7 +126,7 @@ export async function suggest(ws: string, t: NotebookTheme, on: boolean) {
 /** Unpublishes a theme, with a toast to undo it. */
 export function unpublish(ws: string, t: NotebookTheme) {
 	const { undo } = engine.track(() =>
-		engine.mutate(ws, 'notebook_theme', t.id, { deleted_at: now(), suggested_at: null })
+		engine.mutate(ws, 'notebook_theme', t.id, { deleted_at: rightNow(), suggested_at: null })
 	);
 	toasts.show(`Unpublished ${t.name}. Anyone using it keeps it until they choose another.`, {
 		onundo: () => void undo()

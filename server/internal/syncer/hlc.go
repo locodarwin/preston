@@ -1,6 +1,7 @@
 package syncer
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -28,7 +29,7 @@ func checkHLC(h string, now time.Time) error {
 	}
 	ms, _ := strconv.ParseInt(m[1], 10, 64)
 	if time.UnixMilli(ms).After(now.Add(maxClockSkew)) {
-		return fmt.Errorf("HLC %s is more than a minute ahead of the server; check this device's clock", h)
+		return errors.New("This device's clock is ahead of the server's. Set it to the right time.") //nolint:staticcheck // the app shows it
 	}
 	return nil
 }

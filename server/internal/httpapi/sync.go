@@ -155,10 +155,21 @@ func (h *handlers) SyncPush(w http.ResponseWriter, r *http.Request, notebookID a
 	if body.Seq != nil {
 		at = max(0, *body.Seq)
 	}
+	if err := syncer.CheckClocks(body.Ops, time.Now()); err != nil {
+		h.fail(w, r, err)
+		return
+	}
 	results, seq, err := h.sync.PushFrom(r.Context(), a.User.ID, notebookID, at, body.Ops)
 	if err != nil {
 		h.fail(w, r, err)
 		return
+	}
+	for i, res := range results {
+		said, was := res.ForApp()
+		if was != "" {
+			h.log.Warn("sync: an edit was refused", "op", res.OpID, "why", was)
+		}
+		results[i] = said
 	}
 	writeJSON(w, http.StatusOK, pushResult{Results: results, Seq: seq})
 }

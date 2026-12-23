@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -185,6 +186,19 @@ func recoverPanics(next http.Handler, log *slog.Logger) http.Handler {
 				http.Error(w, "internal error", http.StatusInternalServerError)
 			}
 		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// TimeHeader has the server's time in milliseconds, on every answer of the API: a device
+// whose clock is wrong dates what is written on it by this.
+const TimeHeader = "Preston-Time"
+
+func tellTime(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set(TimeHeader, strconv.FormatInt(time.Now().UnixMilli(), 10))
+		}
 		next.ServeHTTP(w, r)
 	})
 }

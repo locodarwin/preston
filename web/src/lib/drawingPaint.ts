@@ -2,6 +2,7 @@
 // theme's colors through its tokens, and as the picture saved with the
 // note for other apps and exports, in the Standard light theme's colors
 // written out. Loaded only with a drawing.
+import { rightNow } from './sync/deviceClock';
 import { DRAWING_TOKENS, drawingSvg, type Measure, type Paint, type Shape } from './drawing';
 import { resolveTokens } from './theme/resolve';
 import { colorCss, tokenVar } from './theme/css';
@@ -151,12 +152,6 @@ export async function refreshPicture(
 		return null;
 	}
 	if (old && old !== id)
-		void engine.mutate(
-			ws,
-			'note_attachment',
-			old,
-			{ deleted_at: new Date().toISOString() },
-			{ undoable: false }
-		);
+		void engine.mutate(ws, 'note_attachment', old, { deleted_at: rightNow() }, { undoable: false });
 	return fileUrl(ws, id);
 }

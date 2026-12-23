@@ -3,6 +3,7 @@
 // and the templates. Apart from data.ts, so what never shows a note never
 // loads it. A note is in a subnotebook or in its owner's Unfiled, and what is
 // under it is always in the same place.
+import { rightNow } from './deviceClock';
 import { lockedUnder } from '../noteLock';
 import { PALETTE } from '../theme/palette';
 import { session } from '../session.svelte';
@@ -12,8 +13,6 @@ import { keyAfter, keyIn, replicaOf, setDeleted, setSubnotebookDeleted } from '.
 import { engine, type EditOptions } from './engine.svelte';
 import type { FieldKind, Note, NoteTemplate, TemplateField, Values } from './entities';
 import { noteFieldId } from './workedids';
-
-const now = () => new Date().toISOString();
 
 /** Whoever is signed in. */
 const me = () => engine.user ?? session.user?.id ?? '';
@@ -100,7 +99,7 @@ export function setNoteLock(ws: string, noteId: string, locked: boolean) {
 	const who = locked ? me() || null : null;
 	return engine.mutate(ws, 'note', noteId, {
 		locked_by: who,
-		locked_at: who ? now() : null
+		locked_at: who ? rightNow() : null
 	});
 }
 
@@ -196,7 +195,12 @@ export function deleteNote(ws: string, noteId: string) {
 	const replica = replicaOf(ws);
 	const note = replica.note(noteId);
 	if (!note) return Promise.resolve();
-	return setDeleted(ws, 'note', [note, ...under(replica.notes(note.subnotebookId), noteId)], now());
+	return setDeleted(
+		ws,
+		'note',
+		[note, ...under(replica.notes(note.subnotebookId), noteId)],
+		rightNow()
+	);
 }
 
 /**
@@ -207,7 +211,7 @@ export async function deleteNotes(ws: string, noteIds: Iterable<string>): Promis
 	const replica = replicaOf(ws);
 	const out = whatGoes(ws, noteIds);
 	const rows = out.moved.flatMap((p) => [p, ...under(replica.notes(p.subnotebookId), p.id)]);
-	if (rows.length) await setDeleted(ws, 'note', rows, now());
+	if (rows.length) await setDeleted(ws, 'note', rows, rightNow());
 	return out;
 }
 
@@ -277,7 +281,7 @@ export async function addNoteField(
 }
 
 export function deleteNoteField(ws: string, fieldId: string) {
-	return engine.mutate(ws, 'note_field', fieldId, { deleted_at: now() });
+	return engine.mutate(ws, 'note_field', fieldId, { deleted_at: rightNow() });
 }
 
 /** The sort key that takes one of a list a step earlier (-1) or later (1), or null at an end. */
@@ -334,7 +338,7 @@ export function updateTemplate(ws: string, id: string, change: TemplateChange, o
 }
 
 export function deleteTemplate(ws: string, id: string) {
-	return engine.mutate(ws, 'note_template', id, { deleted_at: now() });
+	return engine.mutate(ws, 'note_template', id, { deleted_at: rightNow() });
 }
 
 export async function moveTemplate(ws: string, id: string, by: -1 | 1) {

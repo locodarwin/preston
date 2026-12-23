@@ -2,14 +2,13 @@
 // with a drawing. Each change in the editor is a step of its own history
 // (undo and redo there), written through engine.mutate a row at a time, so
 // two people editing different shapes keep both.
+import { rightNow } from './deviceClock';
 import { readBox, shapeOf, inOrder, type DrawingStarter, type Shape } from '../drawing';
 import { uuid } from '../uuid';
 import { makeNote } from './blankNotes';
 import { engine, type EditOptions } from './engine.svelte';
 import type { Values } from './entities';
 import { keyBetween } from './sortkey';
-
-const now = () => new Date().toISOString();
 
 /** A drawing's shapes as they are on this device. */
 export function shapesOf(ws: string, noteId: string, drawingId: string): Shape[] {
@@ -119,7 +118,7 @@ export function diff(before: Shape, after: Shape, noteId: string): Change | null
 
 async function write(ws: string, changes: Change[], which: 'before' | 'after') {
 	for (const c of changes) {
-		const values = which === 'after' ? c.after : (c.before ?? { deleted_at: now() });
+		const values = which === 'after' ? c.after : (c.before ?? { deleted_at: rightNow() });
 		// A new shape undone is deleted; done again, it comes back.
 		const fields =
 			which === 'after' && c.before === null ? { ...values, deleted_at: null } : values;

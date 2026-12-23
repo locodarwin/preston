@@ -1,6 +1,7 @@
 // Notes with nothing in them. A quick note is not made until there is something to
 // keep, and one emptied again leaves nothing behind. Small: it loads neither Yjs nor
 // the editor, only looks at what they made.
+import { rightNow } from './deviceClock';
 import type { Doc, XmlFragment } from 'yjs';
 import { arriving } from '../docs/arriving.svelte';
 import { engine } from './engine.svelte';
@@ -93,7 +94,7 @@ export function letGoOfBlank(ws: string, noteId: string) {
 		ws,
 		'note',
 		noteId,
-		{ deleted_at: new Date().toISOString() },
+		{ deleted_at: rightNow() },
 		{ undoable: false, ifBlank: true }
 	);
 }

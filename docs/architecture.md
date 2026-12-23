@@ -168,6 +168,17 @@ One window sends what all of them wrote. So a window can be refused an edit that
 
 An editor goes and comes back as its note is built again after a refusal, or is locked and unlocked. Someone may be writing in it right then. `web/src/lib/docs/heldCursor.ts` keeps where the cursor was and hears the keys until the editor is back. After a refusal they are typed into the new one, by the same words. While a note is locked they do nothing, and are never taken for shortcuts. The cursor is let go of when the person clicks or moves the focus elsewhere.
 
+### When a device's clock is wrong
+
+The newest edit of a field stays, so the clock on an edit matters. A device can't know that its own is wrong, but every answer of the API has the server's time in it (`Preston-Time`). The device's clock is held against that and put right (`learn` in `sync/deviceClock.ts`), and the correction is kept for the next start, also one with no connection.
+
+- **Written before that was known.** Each edit has with it, on the device only, how far the clock had been corrected when it was made. As it is sent, its clock is moved by what was learned since (`asSent`). All edits move by the same, so they keep their order. The note's stored copy gets the clock that was sent, in every window.
+- **The clock is set back while the app is open.** Time goes on from where it was, so what is written next is still later than what was written before.
+- **The clock is set ahead while the app is open.** That looks like a device that was asleep, so it is believed until the server says better. The edits from before it are then moved back too. They keep their order, but can count as older than they are beside what someone else wrote in that time. This only matters for a field two people changed while one of them had no connection and changed the clock.
+- **An edit from the future.** The server takes nothing more than a minute ahead of it, or one device would win every conflict. It refuses the whole push with the code `clock_ahead` and none of its edits. The app has the time from that answer and sends them again. If that fails too, the edits wait on the device and the person is told to set the clock.
+
+What the server says when it refuses an edit is shown to a person. A message that names a field, an ID or a format is for scripts, so `Result.ForApp` in `syncer/plain.go` puts it in plain words for the app and the log has the first one.
+
 ### Hard cases
 
 **Filing while others are offline.** Their devices get the note whole on the next pull, however long after, up to the 30 days the log is kept. After that they load the notebook, with the note in it.

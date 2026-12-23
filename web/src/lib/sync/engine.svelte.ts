@@ -16,7 +16,7 @@ import {
 import * as journal from './journal';
 import { saveTyping } from './openTexts';
 import { SYNC_SCHEMA, type Entity, type Values } from './entities';
-import { DeviceClock } from './deviceClock';
+import { deviceClock, rightNow } from './deviceClock';
 import { sayNoRoom } from './noRoom';
 import { onePush, PUSH_BATCH, upgrade } from './outbox';
 import { follow } from './follow';
@@ -25,6 +25,7 @@ import { markSynced } from '../perf';
 import { toasts } from '../toasts.svelte';
 import {
 	Replica,
+	redate,
 	rowKey,
 	stillIn,
 	takeBack,
@@ -180,7 +181,7 @@ class SyncEngine {
 	 */
 	onOtherUser: () => void = () => this.stop();
 
-	#clock = new DeviceClock();
+	#clock = deviceClock;
 	/** This device, as the clocks of its edits name it. */
 	get device() {
 		return this.#clock.device;
@@ -217,6 +218,7 @@ class SyncEngine {
 	/** Loads and syncs the given notebooks, and stays connected. */
 	async start(notebookIds: string[]) {
 		this.#running = true;
+		this.#isAsked = false;
 		window.addEventListener('online', this.#onlineListener);
 		await this.#recover();
 		await this.setNotebooks(notebookIds);
@@ -522,9 +524,9 @@ class SyncEngine {
 	 * rows: were this window to close then, the others still would.
 	 */
 	async #tellRefused({ back, taken }: { back: TakenBack[]; taken: string[] }) {
-		if (back.length) await local.takenBack.bulkAdd(back);
 		// One can be sent twice (journal.ts), and taken the second time.
 		if (taken.length) await local.takenBack.where('edit.opId').anyOf(taken).delete();
+		if (back.length) await local.takenBack.bulkAdd(back);
 	}
 
 	/** Takes notes that have gone out of the rows, with what any window wrote on them. */
@@ -597,7 +599,7 @@ class SyncEngine {
 		for (const t of back) {
 			const key = keyOf(t).join('/');
 			const row = rows.get(key);
-			const next = row && takeBack(row, t.edit, t.server);
+			const next = row && settled(row, t);
 			if (!row || next === undefined) continue;
 			rows.set(key, t.lacking ? null : next);
 			changed.add(key);
@@ -626,7 +628,13 @@ class SyncEngine {
 			const { entity, id } = t.edit;
 			const row = replica.get(entity, id);
 			if (!row) return false;
-			const isIn = takeBack(row, t.edit, t.server) !== undefined;
+			const next = settled(row, t);
+			const isIn = next !== undefined;
+			if (t.redated) {
+				if (next) replica.apply(next);
+				for (const s of this.#undo) if (s.hlc === t.edit.hlc) s.hlc = t.redated;
+				return isIn;
+			}
 			if (!isIn && !(sure && t.lacking)) return false;
 			// Taking out one edit alone would leave the rest of the row as if it were there.
 			if (t.lacking) replica.forget(entity, id);
@@ -877,7 +885,7 @@ class SyncEngine {
 		this.#undo = this.#undo.filter((s) => s.group !== group);
 		this.canUndo = this.#undo.length > 0;
 		// Deleted at one time, so the trash brings back a note with those under it.
-		const deleted = { deleted_at: new Date().toISOString() };
+		const deleted = { deleted_at: rightNow() };
 		for (const ws of new Set(steps.map((s) => s.ws)))
 			await this.together(
 				ws,
@@ -1216,6 +1224,9 @@ class SyncEngine {
 	/** Whether an edit is this person's to send, and not one left by whoever was here before. */
 	#mine = (p: Pending) => !p.user || !this.user || p.user === this.user;
 
+	/** Whether the server was asked for the time since the start. */
+	#isAsked = false;
+
 	/** Sends unsent edits, oldest first. One tab at a time does this. */
 	async flush() {
 		if (!this.#running || this.updateRequired) return;
@@ -1227,6 +1238,7 @@ class SyncEngine {
 			// The window that sent them until now may have closed before it told of these.
 			for (const ws of this.replicas.keys()) if (await this.#undoRefused(ws)) void this.pull(ws);
 			let most = PUSH_BATCH;
+			let early = false;
 			// Notebooks whose edits are not taken now: the others' still go.
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this run
 			const stuck = new Map<string, unknown>();
@@ -1243,6 +1255,11 @@ class SyncEngine {
 					batch = onePush(this.#queued().filter(goes).slice(0, most));
 				if (batch.length === 0) break;
 				const ws = batch[0].ws;
+				// A wrong clock is set right before anything goes out with it.
+				if (!this.#clock.isSet && !this.#isAsked) {
+					this.#isAsked = true;
+					await this.epochNow();
+				}
 				try {
 					await this.#push(ws, batch);
 					most = Math.min(PUSH_BATCH, most * 2);
@@ -1254,6 +1271,8 @@ class SyncEngine {
 						again.add(ws);
 						await this.pull(ws);
 					}
+					// It has said what time it is with that.
+					else if (err instanceof ApiError && err.code === 'clock_ahead' && !early) early = true;
 					// Refused whole for one of them: sent in smaller lots until that one is
 					// alone, so it can't hold up the rest for good.
 					else if (unreadable(err) && batch.length > 1) most = batch.length >> 1;
@@ -1299,10 +1318,8 @@ class SyncEngine {
 		const op = upgrade(edit)!;
 		const result: OpResult = { opId: op.opId, status: 'rejected', message };
 		await this.#alone(() => {
-			// It did not say what the row holds there, so the copy is made again.
-			this.#epoch.delete(ws);
-			const again = { ws, seq: this.#seq.get(ws) ?? 0, was: this.replicas.get(ws)?.epoch };
-			return this.#answered(ws, [edit], [op], [result], again);
+			// It did not say what the row holds there.
+			return this.#answered(ws, [edit], [op], [result], this.#afresh(ws));
 		});
 		await this.pull(ws);
 	}
@@ -1330,9 +1347,24 @@ class SyncEngine {
 		if (ops.includes(null)) {
 			throw new ApiError('update_required', 'A newer version of Preston made these edits.', 426);
 		}
-		const sent = ops as Op[];
+		const made = ops as Op[];
+		const sent = made.map((op) => this.#clock.asSent(op));
 		const { results } = await this.#send(ws, sent);
-		await this.#alone(() => this.#answered(ws, batch, sent, results));
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
+		const redated = new Map<string, string>();
+		for (const [i, op] of sent.entries()) if (op.hlc !== made[i].hlc) redated.set(op.opId, op.hlc);
+		await this.#alone(() => {
+			if (!redated.size) return this.#answered(ws, batch, made, results);
+			const again = this.#afresh(ws);
+			return this.#answered(ws, batch, made, results, again, redated);
+		});
+		if (redated.size) await this.pull(ws);
+	}
+
+	/** Has the copy made again, with the next pull or at the next start: what to put down of it. */
+	#afresh(ws: string): Meta {
+		this.#epoch.delete(ws);
+		return { ws, seq: this.#seq.get(ws) ?? 0, was: this.replicas.get(ws)?.epoch };
 	}
 
 	/**
@@ -1359,7 +1391,8 @@ class SyncEngine {
 		batch: Pending[],
 		sent: Op[],
 		results: OpResult[],
-		again?: { ws: string; seq: number; was?: string }
+		again?: Meta,
+		redated: ReadonlyMap<string, string> = new Map()
 	) {
 		const replica = this.replicas.get(ws);
 		const refused: Refused[] = [];
@@ -1369,9 +1402,11 @@ class SyncEngine {
 		const lacking = new Set<Op>();
 		for (const [i, op] of sent.entries()) {
 			const result = results[i] as OpResult;
-			if (result.status !== 'rejected') continue;
+			const isTaken = result.status !== 'rejected';
+			const as = redated.get(op.opId);
+			if (isTaken && !as) continue;
 			const { opId, entity, id, hlc } = op;
-			const isLacking = result.code === 'not_allowed' && !result.row;
+			const isLacking = !isTaken && result.code === 'not_allowed' && !result.row;
 			if (isLacking) lacking.add(op);
 			back.push({
 				ws,
@@ -1380,6 +1415,7 @@ class SyncEngine {
 					fields: Object.fromEntries(Object.keys(op.fields).map((k) => [k, null]))
 				},
 				note: noteOf(op, replica),
+				...(isTaken ? { redated: as } : {}),
 				server: result.row && {
 					...result.row,
 					fields: only(result.row.fields, op),
@@ -1389,6 +1425,7 @@ class SyncEngine {
 				unsaid: !!again,
 				at: Date.now()
 			});
+			if (isTaken) continue;
 			// What it held is saved in another row, which the next pull brings.
 			if (result.code === 'placed_elsewhere') continue;
 			refused.push({ op, why: result.message ?? '' });
@@ -1411,7 +1448,7 @@ class SyncEngine {
 		this.#owe(ws, [...lacking]);
 		for (const t of back) owed.back.add(t);
 		for (const [i, op] of sent.entries())
-			if (results[i]?.status !== 'rejected') owed.taken.add(op.opId);
+			if (results[i]?.status !== 'rejected' && !redated.has(op.opId)) owed.taken.add(op.opId);
 		this.#finish(ws, [...batch.map((p) => p.op.opId), ...rest.edits]);
 		this.#closed(ws, left, rest.words, kept > 0);
 		// The edit showed at once and has just been taken back: say so.
@@ -2002,6 +2039,10 @@ class SyncEngine {
 		}, wait);
 	}
 }
+
+/** A row once an edit in it is undone, or has another clock: as takeBack. */
+const settled = (row: Row, t: TakenBack): Row | null | undefined =>
+	t.redated ? redate(row, t.edit, t.redated) : takeBack(row, t.edit, t.server);
 
 /** The values of the fields an op set. */
 function only<T>(values: Record<string, T>, op: Op): Record<string, T> {

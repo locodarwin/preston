@@ -1,5 +1,6 @@
 // The words a person teaches the spell checker: rows like any other, so they
 // are there on every device, and a word added offline on two is one word.
+import { rightNow } from './deviceClock';
 import { session } from '../session.svelte';
 import type { ListOf } from '../spelling/lists';
 import { engine } from './engine.svelte';
@@ -32,6 +33,6 @@ export function setWord(
 					subnotebook_id: list === 'subnotebook' ? owner : null
 				}),
 		...(on ? { ignored: false } : {}),
-		deleted_at: on ? null : new Date().toISOString()
+		deleted_at: on ? null : rightNow()
 	});
 }

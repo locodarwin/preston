@@ -11,7 +11,7 @@ import { shownName } from '../noteName';
 import { keep, lostFile, Shelf } from '../recovered/keep';
 import { timedUuid, uuid } from '../uuid';
 import { blobOf, local, picturesHere, type Picture } from './db';
-import { isFrom } from './deviceClock';
+import { isFrom, rightNow } from './deviceClock';
 import { engine } from './engine.svelte';
 import type { Replica } from './replica.svelte';
 import { waiting } from './waiting.svelte';
@@ -162,7 +162,7 @@ export async function keepFile(
 
 /** Takes back pictures whose text was never saved. One already sent goes to the trash. */
 export async function dropPictures(srcs: string[]): Promise<void> {
-	await settle(srcs, new Date().toISOString(), true);
+	await settle(srcs, rightNow(), true);
 }
 
 /**
@@ -575,8 +575,7 @@ async function send(p: Picture): Promise<Sent> {
 		const now = await take(p.id);
 		// Undone while it was on its way, or taken back altogether.
 		// A note's own goes with its note.
-		if (!p.note && (!now || now.trash))
-			await trashFile(p.ws, p.id, now?.trash ?? new Date().toISOString());
+		if (!p.note && (!now || now.trash)) await trashFile(p.ws, p.id, now?.trash ?? rightNow());
 		return 'sent';
 	}
 	if (res.status === 503 && answer.message && !saidFull) {

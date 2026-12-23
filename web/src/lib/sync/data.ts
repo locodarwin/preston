@@ -1,13 +1,12 @@
 // What the UI can do to a notebook's data. Each call is a local edit that
 // syncs in the background; calls that make several edits undo as one.
+import { rightNow } from './deviceClock';
 import { nextColor } from '../subnotebookColor';
 import { keyToPlace } from '../reorder';
 import { uuid } from '../uuid';
 import { engine } from './engine.svelte';
 import type { Entity, Values } from './entities';
 import { keyBetween } from './sortkey';
-
-const now = () => new Date().toISOString();
 
 /** The notebook's copy here, which has to be loaded. */
 export function replicaOf(ws: string) {
@@ -71,12 +70,16 @@ export function renameSubnotebook(ws: string, subnotebookId: string, name: strin
 }
 
 export function setSubnotebookDeleted(ws: string, subnotebookId: string, deleted: boolean) {
-	return engine.mutate(ws, 'subnotebook', subnotebookId, { deleted_at: deleted ? now() : null });
+	return engine.mutate(ws, 'subnotebook', subnotebookId, {
+		deleted_at: deleted ? rightNow() : null
+	});
 }
 
 /** Archiving takes a subnotebook out of the notebook's lists, keeping everything in it. */
 export function setSubnotebookArchived(ws: string, subnotebookId: string, archived: boolean) {
-	return engine.mutate(ws, 'subnotebook', subnotebookId, { archived_at: archived ? now() : null });
+	return engine.mutate(ws, 'subnotebook', subnotebookId, {
+		archived_at: archived ? rightNow() : null
+	});
 }
 
 /**

@@ -1,6 +1,7 @@
 // The typed API client. Types come from shared/openapi.yaml through
 // `npm run generate`; never edit schema.d.ts by hand.
 import createClient from 'openapi-fetch';
+import { deviceClock } from '../sync/deviceClock';
 import type { components, paths } from './schema';
 
 export type Schemas = components['schemas'];
@@ -31,12 +32,15 @@ export async function call<T>(
 	request: Promise<{ data?: T; error?: unknown; response: Response }>
 ): Promise<T> {
 	let result: { data?: T; error?: unknown; response: Response };
+	const began = Date.now();
 	try {
 		result = await request;
 	} catch {
 		throw new ApiError('network', 'Preston could not reach the server. Check your connection.', 0);
 	}
 	const { data, error, response } = result;
+	const time = response.headers.get('Preston-Time');
+	if (time) deviceClock.learn(Number(time), began);
 	if (!response.ok) {
 		const e = (error ?? {}) as Partial<Schemas['Error']>;
 		const wait = Number(response.headers.get('Retry-After') ?? NaN);

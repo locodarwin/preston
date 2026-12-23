@@ -221,6 +221,7 @@ func New(d Deps) (http.Handler, error) {
 	root = checkOrigin(root, d.Origin)
 	root = withClientIP(root, d.TrustedProxies, d.Log)
 	root = securityHeaders(root, spa.scriptHashes, d.HTTPS)
+	root = tellTime(root)
 	root = compressJSON(root)
 	root = logRequests(root, d.Log)
 	root = readDeadlines(root)

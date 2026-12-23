@@ -5,7 +5,7 @@
 import { uuid } from '../uuid';
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import type { Clock } from './hlc';
+import type { Clock, Made } from './hlc';
 import { linksIn } from '../links';
 import { bySortKey } from './sortkey';
 import {
@@ -161,6 +161,8 @@ export interface Op {
 	id: string;
 	hlc: string;
 	fields: Values;
+	/** Kept on the device only: see deviceClock.ts. */
+	made?: Made;
 	/** A row of a document that puts back what a text said before, and is no typing. */
 	restore?: true;
 	/** Puts a note in the trash only if the server finds nothing in it. */
@@ -214,6 +216,13 @@ export function stillIn(row: Row, part: Part): Part {
 	const left = (of: Record<string, unknown>) =>
 		Object.fromEntries(Object.entries(of).filter(([name]) => !taken.includes(name)));
 	return { ...part, values: left(part.values), clocks: left(part.clocks) as Row['clocks'] };
+}
+
+/** A row in which an edit has another clock, or undefined when the edit is not in it. */
+export function redate(row: Row, op: Edit, hlc: string): Row | undefined {
+	const mine = Object.keys(op.fields).filter((name) => row.clocks[name] === op.hlc);
+	if (!mine.length) return undefined;
+	return { ...row, clocks: { ...row.clocks, ...Object.fromEntries(mine.map((k) => [k, hlc])) } };
 }
 
 export const rowKey = (entity: string, id: string) => `${entity}/${id}`;
@@ -338,7 +347,9 @@ export class Replica {
 		);
 		const old = this.get(entity, id);
 		const before = Object.keys(fields).map((name) => old?.clocks[name] ?? '');
-		const hlc = this.clock.tick(undefined, before.sort().at(-1));
+		const after = before.sort().at(-1) ?? '';
+		const hlc = this.clock.tick(undefined, after);
+		const made = this.clock.mark(after);
 		const values = { ...(old?.values ?? DEFAULTS[entity]) };
 		const clocks = { ...(old?.clocks ?? {}) };
 		for (const [name, value] of Object.entries(fields)) {
@@ -346,7 +357,7 @@ export class Replica {
 			clocks[name] = hlc;
 		}
 		return {
-			op: { opId: uuid(), entity, id, hlc, fields },
+			op: { opId: uuid(), entity, id, hlc, fields, ...(made ? { made } : {}) },
 			row: { entity, id, values, clocks },
 			part: {
 				...{ entity, id },

@@ -4,6 +4,7 @@
 // network, uploads and new versions. Apart from
 // data.ts, so notes that never show Files never load it.
 
+import { rightNow } from './deviceClock';
 import { session } from '../session.svelte';
 import { uuid } from '../uuid';
 import { foldersUnder, freeName } from '../files';
@@ -11,7 +12,6 @@ import { pairId, type Folder, type StoredFile } from './entities';
 import { engine } from './engine.svelte';
 import type { Replica } from './replica.svelte';
 
-const now = () => new Date().toISOString();
 const me = () => session.user?.id ?? '';
 
 function replicaOf(ws: string): Replica {
@@ -161,7 +161,7 @@ export async function moveItems(ws: string, items: Item[], to: FilesPlace): Prom
 /** Sends folders (with what they hold) and files to the trash, as one undo. */
 export function deleteItems(ws: string, items: Item[]) {
 	const replica = replicaOf(ws);
-	const at = now();
+	const at = rightNow();
 	return engine.group(async () => {
 		for (const item of items) {
 			if (item.kind === 'file') {
@@ -221,12 +221,12 @@ export function linkFile(ws: string, noteId: string, fileId: string) {
 }
 
 export function unlinkFile(ws: string, noteId: string, fileId: string) {
-	return engine.mutate(ws, 'note_file', pairId(noteId, fileId), { deleted_at: now() });
+	return engine.mutate(ws, 'note_file', pairId(noteId, fileId), { deleted_at: rightNow() });
 }
 
 /** Deletes an old version, which frees its room; the file keeps its others. */
 export function deleteVersion(ws: string, versionId: string) {
-	return engine.mutate(ws, 'file_version', versionId, { deleted_at: now() });
+	return engine.mutate(ws, 'file_version', versionId, { deleted_at: rightNow() });
 }
 
 /** An upload that failed, with words for people, and whether it was over a limit. */

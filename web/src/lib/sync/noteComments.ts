@@ -1,9 +1,8 @@
 // Comments pinned to text in a note: what the panel
 // beside the note may do. Apart from data.ts, so first loads do not carry it.
+import { rightNow } from './deviceClock';
 import { uuid } from '../uuid';
 import { engine } from './engine.svelte';
-
-const now = () => new Date().toISOString();
 
 /** A new thread on some words, with its first comment, undone as one. */
 export function startThread(
@@ -48,15 +47,15 @@ export function replyToThread(
 }
 
 export function editNoteComment(ws: string, id: string, body: string) {
-	return engine.mutate(ws, 'note_comment', id, { body: body.trim(), edited_at: now() });
+	return engine.mutate(ws, 'note_comment', id, { body: body.trim(), edited_at: rightNow() });
 }
 
 export function deleteNoteComment(ws: string, id: string) {
-	return engine.mutate(ws, 'note_comment', id, { deleted_at: now() });
+	return engine.mutate(ws, 'note_comment', id, { deleted_at: rightNow() });
 }
 
 export function resolveThread(ws: string, thread: string) {
-	return engine.mutate(ws, 'note_thread', thread, { resolved_at: now() });
+	return engine.mutate(ws, 'note_thread', thread, { resolved_at: rightNow() });
 }
 
 export function reopenThread(ws: string, thread: string) {
