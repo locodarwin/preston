@@ -55,6 +55,7 @@ const {
 	signOutHere,
 	warnOfUnsent
 } = await import('./signout');
+const { rememberNext } = await import('./next');
 const { recoveredDB, recoveredFor, textOf } = await import('./recovered/store');
 const { toasts } = await import('./toasts.svelte');
 
@@ -418,5 +419,12 @@ describe('signed out because the server was restored from a backup', () => {
 		expect(JSON.stringify(theirs)).not.toContain('By Ben');
 		sayLeft('ben');
 		expect(said().join()).toContain('Only that account can open it');
+	});
+
+	it('says nothing of where an email link was to lead, and leaves that for the link', () => {
+		rememberNext('/settings');
+		sayLeft('ada');
+		expect(said()).toEqual([]);
+		expect(localStorage.getItem('preston.next')).toContain('/settings');
 	});
 });

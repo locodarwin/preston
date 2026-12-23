@@ -171,7 +171,7 @@ async function setAside(owner: string): Promise<string> {
 	}
 }
 
-const NEXT_KEY = 'preston.next';
+const NEXT_KEY = 'preston.tosay';
 
 /** Leaves a message for the page that comes after this one. */
 function sayNext(message: string) {
