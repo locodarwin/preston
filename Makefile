@@ -115,20 +115,25 @@ test-pg:
 test-web: web/node_modules
 	cd web && npx vitest --run
 
-# In E2E_SHARDS parts at once, each with a server and a new folder of its own under tmp/.
+# Each screen size in E2E_SHARDS parts, all at once, each with a server and a new folder of
+# its own under tmp/. Tests that change how everyone signs in (last) have a server to themselves.
 # One file: make test-e2e E2E=e2e/sync.e2e.ts E2E_SHARDS=1
-E2E_SHARDS ?= 4
+E2E_SHARDS ?= 2
+E2E_PORT ?= 4273
 E2E ?=
 E2E_RUN := $(shell date +%Y%m%dT%H%M%S)-$(shell echo $$PPID)
 test-e2e: build
 	mkdir -p tmp
-	cd web && pids=; for i in $$(seq $(E2E_SHARDS)); do \
-		PRESTON_E2E_DIR=tmp/e2e-$(E2E_RUN)-$$i PRESTON_E2E_PORT=$$(($(E2E_PORT) + i)) \
-			npx playwright test --workers=4 --shard=$$i/$(E2E_SHARDS) $(E2E) >../tmp/e2e-$(E2E_RUN)-$$i.log 2>&1 & \
-		pids="$$pids $$!"; done; \
+	cd web && export PRESTON_E2E_LAST=alone; pids=; n=0; \
+	part() { n=$$((n + 1)); \
+		PRESTON_E2E_DIR=tmp/e2e-$(E2E_RUN)-$$n PRESTON_E2E_PORT=$$(($(E2E_PORT) + n)) \
+			npx playwright test --workers=4 --pass-with-no-tests "$$@" $(E2E) >../tmp/e2e-$(E2E_RUN)-$$n.log 2>&1 & \
+		pids="$$pids $$!"; }; \
+	for size in desktop phone; do for i in $$(seq $(E2E_SHARDS)); do \
+		part --project=$$size --shard=$$i/$(E2E_SHARDS); done; done; \
+	[ -n "$(E2E)" ] || part --project=last; \
 	bad=0; for p in $$pids; do wait $$p || bad=1; done; \
 	grep -hE '^ +[0-9]+ (passed|failed|flaky|did not run)|^    \[(desktop|phone|last|setup)\]' ../tmp/e2e-$(E2E_RUN)-*.log; exit $$bad
-E2E_PORT ?= 4273
 
 # The performance budgets, every one, on this machine: initial JavaScript,
 # the server's API p95 and bootstrap on SQLite and Postgres, idle memory,
