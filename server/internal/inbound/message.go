@@ -5,6 +5,8 @@ package inbound
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"regexp"
@@ -34,6 +36,11 @@ const (
 	maxHeaderRead = 256 << 10
 	// maxSubjectRead keeps the work of tidying a subject in proportion.
 	maxSubjectRead = 4 << 10
+	// Longer than these, a header is taken for missing. Some of what reads them takes the
+	// square of their length, and no mail program writes them so long.
+	maxFromRead = 4 << 10
+	maxDateRead = 200
+	maxIDRead   = 1000
 	// maxFiles is how many files of one message are kept.
 	maxFiles = 20
 	// A message is refused before any parsing for more structure than mail has:
@@ -102,8 +109,12 @@ type Message struct {
 	Size int64
 	// TooLarge says the message is not to be read.
 	TooLarge bool
+	// Lost says, a line for each, what of the message could not be read whole.
+	Lost []string
 
 	header mail.Header
+	// raw is a fingerprint of the headers as they came, where only those were read.
+	raw string
 }
 
 // clean makes text safe to store: valid UTF-8 with no NUL, which Postgres refuses.
@@ -111,85 +122,163 @@ func clean(s string) string {
 	return strings.ReplaceAll(strings.ToValidUTF8(s, "�"), "\x00", "")
 }
 
-// Parse reads an email. A part it cannot read is left out rather than losing the rest.
+// lose notes what could not be read, each thing once.
+func (m *Message) lose(line string) {
+	if !slices.Contains(m.Lost, line) && len(m.Lost) < maxFiles {
+		m.Lost = append(m.Lost, line)
+	}
+}
+
+const (
+	lostEnd     = "This email ended before it should have, so something may be missing."
+	lostPart    = "A part of this email could not be read, so it is not here."
+	lostRest    = "The rest of this email was too long to keep here."
+	lostLetters = "Some letters of this email may be wrong, as Preston doesn't know the character set it is in."
+	lostWords   = "Some of this email's text may be wrong or missing, as it could not all be read."
+)
+
+// Parse reads an email. A part it cannot read is left out rather than losing the rest, and
+// is said in Lost.
 func Parse(r io.Reader) (*Message, error) {
-	mr, err := mail.CreateReader(r)
-	if err != nil && !message.IsUnknownCharset(err) {
+	e, err := message.Read(r)
+	if e == nil {
+		if err == nil {
+			err = errors.New("not an email")
+		}
 		return nil, err
 	}
-	if mr == nil {
-		return nil, errors.New("not an email")
-	}
-	defer func() { _ = mr.Close() }()
-	m := &Message{header: mr.Header}
+	header := mail.Header{Header: e.Header}
+	m := &Message{header: header}
 	// One From header holding one address. With more, which one a provider checked
 	// is anyone's guess.
-	froms := mr.Header.FieldsByKey("From")
+	froms := header.FieldsByKey("From")
 	count := 0
 	for froms.Next() {
 		count++
 	}
-	if from, err := mr.Header.AddressList("From"); err == nil && len(from) == 1 && count == 1 {
-		m.From = strings.ToLower(clean(strings.TrimSpace(from[0].Address)))
+	if count == 1 && len(header.Get("From")) <= maxFromRead {
+		if from, err := header.AddressList("From"); err == nil && len(from) == 1 {
+			m.From = strings.ToLower(clean(strings.TrimSpace(from[0].Address)))
+		}
 	}
-	m.MessageID, _ = mr.Header.MessageID()
-	m.MessageID = clean(m.MessageID)
-	if s, err := mr.Header.Subject(); err == nil || message.IsUnknownCharset(err) {
+	m.MessageID = messageID(header.Get("Message-Id"))
+	if s, err := header.Subject(); err == nil || message.IsUnknownCharset(err) {
 		if len(s) > maxSubjectRead {
 			s = s[:maxSubjectRead]
 		}
 		m.Subject = clean(s)
 	}
-	if d, err := mr.Header.Date(); err == nil {
-		m.Date = d
+	if len(header.Get("Date")) <= maxDateRead {
+		if d, err := header.Date(); err == nil {
+			m.Date = d
+		}
 	}
 	var plain, rich strings.Builder
-	for {
-		part, err := mr.NextPart()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			if message.IsUnknownCharset(err) && part != nil {
-				continue
-			}
-			break // What came before it is still worth having.
-		}
-		switch h := part.Header.(type) {
-		case *mail.InlineHeader:
-			kind, _, _ := h.ContentType()
-			name := ""
-			if _, params, err := h.ContentDisposition(); err == nil {
-				name = params["filename"]
-			}
-			if name == "" {
-				_, params, _ := h.ContentType()
-				name = params["name"]
-			}
-			switch {
-			case kind == "text/plain" && name == "":
-				_, params, _ := h.ContentType()
-				readText(&plain, part.Body, maxPlainRead, strings.EqualFold(params["format"], "flowed"))
-			case kind == "text/html" && name == "":
-				readText(&rich, part.Body, maxHTMLRead, false)
-			default:
-				m.keep(readFile(name, kind, h.Get("Content-Id"), part.Body))
-			}
-		case *mail.AttachmentHeader:
-			kind, _, _ := h.ContentType()
-			name, _ := h.Filename()
-			m.keep(readFile(name, kind, h.Get("Content-Id"), part.Body))
-		}
-	}
+	m.walk(e, err, &plain, &rich)
 	m.Text, m.HTML = clean(plain.String()), clean(rich.String())
 	return m, nil
 }
 
-// keep holds on to a file, up to the number kept.
-func (m *Message) keep(a Attachment, ok bool) {
-	if !ok {
+// messageID is what stands between the marks of a Message-ID header. It is read here and not
+// by the mail library, whose reading of comments takes the square of their length, and this
+// is read before anything is known of the sender.
+func messageID(raw string) string {
+	if len(raw) > maxIDRead {
+		return ""
+	}
+	if _, after, ok := strings.Cut(raw, "<"); ok {
+		raw, _, _ = strings.Cut(after, ">")
+	}
+	return clean(strings.TrimSpace(raw))
+}
+
+// walk reads a message or a part of one, and the parts in it. err is what the library said
+// against it, which it can be read in spite of. How deep parts go was seen to before
+// (checkStructure).
+func (m *Message) walk(e *message.Entity, err error, plain, rich *strings.Builder) {
+	parts := e.MultipartReader()
+	if parts == nil {
+		m.leaf(e, err, plain, rich)
 		return
 	}
+	if _, params, _ := e.Header.ContentType(); params["boundary"] == "" {
+		// Nothing tells its parts apart, so it is all words.
+		m.lose(lostWords)
+		if all, _ := readText(plain, e.Body, maxPlainRead, false); !all {
+			m.lose(lostRest)
+		}
+		return
+	}
+	bad := false
+	for {
+		part, err := parts.NextPart()
+		if errors.Is(err, io.EOF) {
+			return
+		}
+		if part != nil {
+			bad = false
+			m.walk(part, err, plain, rich)
+			continue
+		}
+		// The library gives the end of the bytes only as words.
+		if err == nil || strings.HasSuffix(err.Error(), "EOF") {
+			m.lose(lostEnd)
+			return
+		}
+		// Headers that don't read. Asked again, it goes on a line at a time, to the next part.
+		if !bad {
+			m.lose(lostPart)
+		}
+		bad = true
+	}
+}
+
+// leaf reads a part with none in it: words, or a file.
+func (m *Message) leaf(e *message.Entity, problem error, plain, rich *strings.Builder) {
+	kind, params, _ := e.Header.ContentType()
+	disposition, with, _ := e.Header.ContentDisposition()
+	name := with["filename"]
+	if name == "" {
+		name = params["name"]
+	}
+	attached := disposition == "attachment" || disposition != "inline" && !strings.HasPrefix(kind, "text/")
+	encoded := message.IsUnknownEncoding(problem)
+	if attached || name != "" || kind != "text/plain" && kind != "text/html" {
+		a, whole := readFile(name, kind, e.Header.Get("Content-Id"), e.Body)
+		switch {
+		case encoded || !whole && len(a.Data) == 0:
+			m.lose("Not kept, as it could not be read: " + shownName(a.Name))
+			return
+		case !whole:
+			m.lose("Damaged, and kept as far as it could be read: " + shownName(a.Name))
+		}
+		m.keep(a)
+		return
+	}
+	switch {
+	case encoded:
+		m.lose(lostWords)
+	case message.IsUnknownCharset(problem):
+		m.lose(lostLetters)
+	}
+	to, limit := plain, int64(maxPlainRead)
+	if kind == "text/html" {
+		to, limit = rich, maxHTMLRead
+	}
+	all, err := readText(to, e.Body, limit, kind == "text/plain" && strings.EqualFold(params["format"], "flowed"))
+	switch {
+	case errors.Is(err, io.ErrUnexpectedEOF):
+		m.lose(lostEnd)
+	case err != nil:
+		m.lose(lostWords)
+	}
+	if !all {
+		m.lose(lostRest)
+	}
+}
+
+// keep holds on to a file, up to the number kept.
+func (m *Message) keep(a Attachment) {
 	if len(m.Attachments) == maxFiles {
 		m.MoreFiles++
 		return
@@ -197,24 +286,26 @@ func (m *Message) keep(a Attachment, ok bool) {
 	m.Attachments = append(m.Attachments, a)
 }
 
-// readText adds a part's text, up to limit for all of them together.
-func readText(to *strings.Builder, r io.Reader, limit int64, flowed bool) {
-	room := limit - int64(to.Len())
-	if room <= 0 {
-		return
+// readText adds a part's text, up to limit for all of them together, and says whether that was
+// all of it.
+func readText(to *strings.Builder, r io.Reader, limit int64, flowed bool) (all bool, err error) {
+	room := max(0, limit-int64(to.Len()))
+	body, err := io.ReadAll(io.LimitReader(r, room+1))
+	if all = int64(len(body)) <= room; !all {
+		body = bytes.ToValidUTF8(body[:room], nil)
 	}
-	body, err := io.ReadAll(io.LimitReader(r, room))
-	if err != nil && len(body) == 0 {
-		return
+	if len(body) == 0 {
+		return all, err
 	}
 	if to.Len() > 0 {
 		to.WriteString("\n\n")
 	}
 	if flowed {
 		to.WriteString(unflow(string(body)))
-		return
+	} else {
+		to.Write(body)
 	}
-	to.Write(body)
+	return all, err
 }
 
 // unflow puts together the lines that a mail program broke only to keep them short, which
@@ -232,8 +323,9 @@ func unflow(text string) string {
 	return b.String()
 }
 
-// readFile reads a file, keeping its size only if too large to keep. A file's
-// name comes from whoever sent it, so it is cleaned where it is stored.
+// readFile reads a file, keeping its size only if too large to keep, and says whether all of
+// it could be read. A file's name comes from whoever sent it, so it is cleaned where it is
+// stored.
 func readFile(name, kind, id string, r io.Reader) (Attachment, bool) {
 	a := Attachment{Name: clean(name), Type: kind, ID: strings.Trim(strings.TrimSpace(clean(id)), "<>")}
 	if a.Name == "" {
@@ -242,16 +334,13 @@ func readFile(name, kind, id string, r io.Reader) (Attachment, bool) {
 		}
 	}
 	data, err := io.ReadAll(io.LimitReader(r, maxFile+1))
-	if err != nil && len(data) == 0 {
-		return a, false
-	}
 	if len(data) > maxFile {
 		n, _ := io.Copy(io.Discard, r)
 		a.Size = int64(len(data)) + n
 		return a, true
 	}
 	a.Data = data
-	return a, true
+	return a, err == nil
 }
 
 // Automatic says the mail is a machine's answer to other mail, such as that someone is
@@ -287,10 +376,12 @@ func (m *Message) Spam() bool {
 // needs what DMARC would have wanted: SPF passing for an envelope sender at
 // the From address's organizational domain, or a DKIM signature of that
 // domain that passed. SPF on its own says nothing, since the sender chooses
-// the envelope sender, and anyone can sign with a domain of their own. A
-// server that writes no results at all leaves nothing to go on, and the
-// mail passes; behind such a server a sender's own header would be read
-// instead, so the secret address remains the real gate.
+// the envelope sender, and anyone can sign with a domain of their own. So a
+// header with none of the three, or that says "none", proves nothing, and
+// the mail is turned away. With no such header at all the server writes
+// none, and the mail passes: turning it away would keep nobody out, since
+// behind such a server a sender's own header is the one read, so there the
+// secret address is the only gate (docs/hosting.md).
 func (m *Message) Forged() bool {
 	top, below, ok := m.receivedChecks()
 	if !ok {
@@ -298,7 +389,7 @@ func (m *Message) Forged() bool {
 	}
 	top, below = senderChecks(top), senderChecks(below)
 	if len(top)+len(below) == 0 {
-		return false
+		return m.header.Has("Authentication-Results")
 	}
 	// One message has one envelope sender and one DMARC answer; DKIM has a
 	// result for each signature.
@@ -482,14 +573,17 @@ func parseHeaders(raw []byte, size int64) (*Message, error) {
 		raw = raw[:i]
 	}
 	// Without its parts, a multipart message's headers read as an empty message.
-	m, err := Parse(bytes.NewReader(append(bytes.TrimRight(raw, "\r\n"), "\r\n\r\n"...)))
+	raw = bytes.TrimRight(raw, "\r\n")
+	m, err := Parse(io.MultiReader(bytes.NewReader(raw), strings.NewReader("\r\n\r\n")))
 	if err != nil {
 		return nil, err
 	}
+	sum := sha256.Sum256(raw)
+	m.raw = hex.EncodeToString(sum[:])
 	m.Size = size
 	m.TooLarge = size > maxMessage
 	m.Text, m.HTML = "", ""
-	m.Attachments = nil
+	m.Attachments, m.Lost = nil, nil
 	return m, nil
 }
 

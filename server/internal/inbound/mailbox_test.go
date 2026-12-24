@@ -26,13 +26,19 @@ type mailbox struct {
 
 func newMailbox(t *testing.T) *mailbox {
 	t.Helper()
+	return mailboxWith(t, func(_ *imapserver.Conn, s imapserver.Session) imapserver.Session { return s })
+}
+
+// mailboxWith is a mailbox whose sessions are changed by with.
+func mailboxWith(t *testing.T, with func(*imapserver.Conn, imapserver.Session) imapserver.Session) *mailbox {
+	t.Helper()
 	mem := imapmemserver.New()
 	user := imapmemserver.NewUser("notes@example.com", "s3cret-pass")
 	must(t, user.Create("INBOX", nil))
 	mem.AddUser(user)
 	server := imapserver.New(&imapserver.Options{
-		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-			return mem.NewSession(), nil, nil
+		NewSession: func(c *imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
+			return with(c, mem.NewSession()), nil, nil
 		},
 		Caps:         imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapUIDPlus: {}},
 		InsecureAuth: true,
@@ -94,13 +100,13 @@ func TestReadingAMailbox(t *testing.T) {
 			t.Fatalf("%d left, %d unread", all, unread)
 		}
 
-		// Told to delete, it deletes what was for Preston and nothing else.
+		// Told to delete, it deletes what it made a note of and nothing else.
 		tidy, err := inbound.NewReader(w.svc, box.url("s3cret-pass"), time.Hour, true)
 		must(t, err)
 		box.add(simple(ann.email, ann.address, "newer"))
 		box.add(simple("stranger@example.net", ann.address, "refused"))
 		must(t, tidy.CheckOnce(w.ctx))
-		if all, _ := box.left(); all != 3 || len(w.rows(ann, "note")) != 2 {
+		if all, _ := box.left(); all != 4 || len(w.rows(ann, "note")) != 2 {
 			t.Fatalf("%d left, %d notes", all, len(w.rows(ann, "note")))
 		}
 
@@ -108,7 +114,7 @@ func TestReadingAMailbox(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "refused the sign-in") || strings.Contains(err.Error(), "wrong-pass-value") {
 			t.Fatalf("%v", err)
 		}
-		if what, err := inbound.CheckMailbox(w.ctx, box.url("s3cret-pass")); err != nil || !strings.Contains(what, "3 messages") {
+		if what, err := inbound.CheckMailbox(w.ctx, box.url("s3cret-pass")); err != nil || !strings.Contains(what, "4 messages") {
 			t.Fatalf("%q, %v", what, err)
 		}
 	})

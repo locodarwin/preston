@@ -1361,14 +1361,14 @@ UPDATE inbound_addresses SET senders = sqlc.arg(senders) WHERE user_id = sqlc.ar
 DELETE FROM inbound_addresses WHERE user_id = sqlc.arg(user_id);
 
 -- name: InsertInboundMail :exec
-INSERT INTO inbound_mail (id, user_id, note_id, from_address, subject, outcome, size, received_at)
-VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.narg(note_id), sqlc.arg(from_address), sqlc.arg(subject), sqlc.arg(outcome), sqlc.arg(size), sqlc.arg(now));
+INSERT INTO inbound_mail (id, user_id, note_id, from_address, subject, outcome, size, partial, received_at)
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.narg(note_id), sqlc.arg(from_address), sqlc.arg(subject), sqlc.arg(outcome), sqlc.arg(size), sqlc.arg(partial), sqlc.arg(now));
 
 -- name: ListInboundMail :many
 SELECT * FROM inbound_mail WHERE user_id = sqlc.arg(user_id) ORDER BY received_at DESC, id DESC LIMIT 30;
 
--- name: CountInboundMailOfNote :one
-SELECT COUNT(*) FROM inbound_mail WHERE user_id = sqlc.arg(user_id) AND note_id = sqlc.arg(note_id);
+-- name: InboundMailOfNote :one
+SELECT * FROM inbound_mail WHERE user_id = sqlc.arg(user_id) AND note_id = sqlc.arg(note_id) ORDER BY received_at LIMIT 1;
 
 -- name: InboundMailSince :one
 -- What an address took and what it turned away since a time.

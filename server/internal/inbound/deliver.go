@@ -3,8 +3,12 @@ package inbound
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +20,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -55,6 +60,8 @@ const (
 	maxFromShown     = 254
 	maxTitle         = 200
 	keepMail         = 30 * 24 * time.Hour
+	// secretKey holds what the notes' IDs are worked out with (noteID).
+	secretKey = "inbound_secret"
 )
 
 // Service makes notes of mail.
@@ -65,6 +72,11 @@ type Service struct {
 	files   *files.Store
 	pattern *regexp.Regexp
 	now     func() time.Time
+	// attach adds a file's row to its note.
+	attach func(ctx context.Context, userID, notebookID string, a syncer.NewAttachment) (*syncer.Row, error)
+
+	secretMu sync.Mutex
+	secret   []byte
 }
 
 // AddressPattern finds a person's token in a header, from the address the server's
@@ -75,8 +87,8 @@ func AddressPattern(template string) *regexp.Regexp {
 }
 
 // New makes the service, for addresses that look like template.
-func New(st *store.Store, log *slog.Logger, sync *syncer.Service, fs *files.Store, template string) *Service {
-	return &Service{st: st, log: log, sync: sync, files: fs, pattern: AddressPattern(template), now: store.Now}
+func New(st *store.Store, log *slog.Logger, notes *syncer.Service, fs *files.Store, template string) *Service {
+	return &Service{st: st, log: log, sync: notes, files: fs, pattern: AddressPattern(template), now: store.Now, attach: notes.CreateAttachment}
 }
 
 // screened is someone's address that takes a message, to be read in full now.
@@ -88,42 +100,48 @@ type screened struct {
 	note     string
 }
 
-// Screen decides about a message from its headers alone, so that mail from a stranger
-// never costs more than reading those. It returns whom it is taken for, and whether it
-// named an address at all. An error means trying again later may help.
-func (s *Service) Screen(ctx context.Context, m *Message) (ok []screened, named bool, err error) {
-	for _, token := range m.RecipientsMatching(s.pattern) {
-		named = true
-		to, err := s.screenFor(ctx, token, m)
-		if err != nil {
-			return nil, true, err
-		}
-		if to != nil {
-			ok = append(ok, *to)
-		}
-	}
-	return ok, named, nil
+// screening is what a message's headers say is to become of it.
+type screening struct {
+	// ok is whom it is still to be made a note for.
+	ok []screened
+	// made says there is a note of it already, and partial that such a note lacks something.
+	made, partial bool
+	// later says someone's address has taken all it takes in a day.
+	later bool
 }
 
-func (s *Service) screenFor(ctx context.Context, token string, m *Message) (*screened, error) {
+// Screen decides about a message from its headers alone, so that mail from a stranger
+// never costs more than reading those. again says it was screened before, so what it is
+// refused for is listed already. An error means trying again later may help.
+func (s *Service) Screen(ctx context.Context, m *Message, again bool) (screening, error) {
+	var out screening
+	for _, token := range m.RecipientsMatching(s.pattern) {
+		if err := s.screenFor(ctx, token, m, again, &out); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) screenFor(ctx context.Context, token string, m *Message, again bool, out *screening) error {
 	addr, err := s.st.GetInboundAddressByHash(ctx, accounts.InboundTokenHash(token))
 	if errors.Is(err, sql.ErrNoRows) {
 		// An address turned off and one that never was are the same to a sender.
-		return nil, nil
+		return nil
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	user, err := s.st.GetUser(ctx, addr.UserID)
 	if err != nil || user.DeletedAt.Valid {
-		return nil, err
+		return err
 	}
 	notebook, err := s.st.PersonalNotebookOf(ctx, addr.UserID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+		return nil
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	why := ""
 	switch {
@@ -138,25 +156,40 @@ func (s *Service) screenFor(ctx context.Context, token string, m *Message) (*scr
 	case m.TooLarge:
 		why = RefusedTooLarge
 	}
+	list := func(why string) error {
+		if again {
+			return nil
+		}
+		return s.refuse(ctx, addr, m, why)
+	}
 	if why != "" {
-		return nil, s.refuse(ctx, addr, m, why)
+		return list(why)
 	}
 	// The same message always makes the same note, so one delivered again finds it was
 	// made, even if it is gone since. One cut short has no line in the list, and is
 	// finished now.
-	to := &screened{addr: addr, user: user, notebook: notebook, note: noteID(addr.UserID, m)}
-	n, err := s.st.CountInboundMailOfNote(ctx, sqlitedb.CountInboundMailOfNoteParams{UserID: addr.UserID, NoteID: sql.NullString{String: to.note, Valid: true}})
-	if err != nil || n > 0 {
-		return nil, err
+	note, err := s.noteID(ctx, addr.UserID, m)
+	if err != nil {
+		return err
+	}
+	was, err := s.st.InboundMailOfNote(ctx, sqlitedb.InboundMailOfNoteParams{UserID: addr.UserID, NoteID: sql.NullString{String: note, Valid: true}})
+	if err == nil {
+		out.made, out.partial = true, out.partial || was.Partial
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
 	}
 	day, err := s.lately(ctx, addr)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if day.Made >= maxPerDay || day.Bytes+m.Size > maxBytesPerDay {
-		return nil, s.refuse(ctx, addr, m, RefusedLimit)
+		out.later = true
+		return list(RefusedLimit)
 	}
-	return to, nil
+	out.ok = append(out.ok, screened{addr: addr, user: user, notebook: notebook, note: note})
+	return nil
 }
 
 func (s *Service) lately(ctx context.Context, addr sqlitedb.InboundAddress) (sqlitedb.InboundMailSinceRow, error) {
@@ -169,22 +202,28 @@ func (s *Service) refuse(ctx context.Context, addr sqlitedb.InboundAddress, m *M
 	if err != nil || day.Refused >= maxRefusedListed {
 		return err
 	}
-	return s.record(ctx, addr, m, outcome, "")
+	return s.record(ctx, addr, m, outcome, "", false)
 }
 
-// accept makes the note of a message that passed Screen, read in full now.
-func (s *Service) accept(ctx context.Context, to screened, m *Message) error {
-	if err := s.makeNote(ctx, to, m); err != nil {
-		if ctx.Err() != nil || apperr.KindOf(err) == 0 {
-			return err
+// accept makes the note of a message that passed Screen, read in full now, and says whether
+// it was made and whether it lacks something of the message.
+func (s *Service) accept(ctx context.Context, to screened, m *Message) (made, partial bool, err error) {
+	partial, err = s.makeNote(ctx, to, m)
+	if err != nil {
+		// A full disk is not the message's fault (noRoom).
+		if ctx.Err() != nil || apperr.KindOf(err) == 0 || noRoom(err) {
+			return false, false, err
 		}
 		// Refused by the rules for notes, which trying again will not change.
 		s.log.Warn("email to notes: a note was refused", "err", err)
-		return s.record(ctx, to.addr, m, Failed, "")
+		return false, false, s.refuse(ctx, to.addr, m, Failed)
 	}
 	// Written last, so that a delivery cut short before it is finished the next time.
-	return s.record(ctx, to.addr, m, Made, to.note)
+	return true, partial, s.record(ctx, to.addr, m, Made, to.note, partial)
 }
+
+// noRoom says the server has no room for a file now, which may be otherwise later.
+func noRoom(err error) bool { return apperr.KindOf(err) == apperr.Unavailable }
 
 func accepts(addr sqlitedb.InboundAddress, user store.User, from string) bool {
 	if from == "" {
@@ -198,13 +237,38 @@ func accepts(addr sqlitedb.InboundAddress, user store.User, from string) bool {
 	return slices.Contains(listed, from)
 }
 
-// noteID is a message's note, the same for the same message to the same person.
-func noteID(userID string, m *Message) string {
-	key := m.MessageID
-	if key == "" {
-		key = m.From + "\x00" + m.Subject + "\x00" + m.Date.UTC().Format(time.RFC3339)
+// noteID is a message's note, the same for the same message to the same person. A secret of
+// this server is in it, so nobody who knows the message can take the ID first. A message
+// without a Message-ID goes by all of its headers and its size.
+func (s *Service) noteID(ctx context.Context, userID string, m *Message) (string, error) {
+	secret, err := s.theSecret(ctx)
+	if err != nil {
+		return "", err
 	}
-	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("emailed\x00"+userID+"\x00"+key)).String()
+	key := "id\x00" + m.MessageID
+	if m.MessageID == "" {
+		key = fmt.Sprintf("raw\x00%s\x00%d", m.raw, m.Size)
+	}
+	sum := hmac.New(sha256.New, secret)
+	sum.Write([]byte("emailed\x00" + userID + "\x00" + key))
+	return uuid.NewSHA1(uuid.NameSpaceOID, sum.Sum(nil)).String(), nil
+}
+
+// theSecret is what noteID mixes in, made the first time. It is kept in the database, so
+// that a message is still the same note after a restore.
+func (s *Service) theSecret(ctx context.Context) ([]byte, error) {
+	s.secretMu.Lock()
+	defer s.secretMu.Unlock()
+	if s.secret == nil {
+		fresh := make([]byte, 32)
+		_, _ = rand.Read(fresh)
+		kept, err := s.st.InitInstanceSetting(ctx, secretKey, hex.EncodeToString(fresh))
+		if err != nil {
+			return nil, err
+		}
+		s.secret = []byte(kept)
+	}
+	return s.secret, nil
 }
 
 // file is one that came with a message, saved and not yet named by any row.
@@ -237,9 +301,13 @@ func typeOf(a Attachment) string {
 	return said
 }
 
-// makeNote makes a message's note and its files. Every step can be done again, so a
-// delivery cut short can be finished by running it once more.
-func (s *Service) makeNote(ctx context.Context, to screened, m *Message) error {
+// shownName is a file's name as a note gives it.
+func shownName(name string) string { return files.CleanName(plainly(name)) }
+
+// makeNote makes a message's note and its files, and says whether something of the message
+// is not in it. Every step can be done again, so a delivery cut short can be finished by
+// running it once more.
+func (s *Service) makeNote(ctx context.Context, to screened, m *Message) (partial bool, err error) {
 	var kept []*file
 	defer func() {
 		// Bytes that no row came to name.
@@ -256,21 +324,22 @@ func (s *Service) makeNote(ctx context.Context, to screened, m *Message) error {
 		}
 		f := &file{
 			id:   uuid.NewSHA1(uuid.NameSpaceOID, fmt.Appendf(nil, "%s\x00file\x00%d", to.note, len(kept))).String(),
-			name: files.CleanName(plainly(a.Name)), mime: typeOf(a), key: key, size: size,
+			name: shownName(a.Name), mime: typeOf(a), key: key, size: size,
 		}
 		kept = append(kept, f)
 		return f, nil
 	}
-	var left []string
+	// What of the message is not here, said at the end of the note.
+	left := slices.Clone(m.Lost)
 	named := map[string]*file{}
 	for _, a := range m.Attachments {
 		if a.Size > 0 {
-			left = append(left, fmt.Sprintf("Not kept, larger than %d MB: %s (%d MB)", maxFile>>20, files.CleanName(plainly(a.Name)), a.Size>>20))
+			left = append(left, fmt.Sprintf("Not kept, larger than %d MB: %s (%d MB)", maxFile>>20, shownName(a.Name), a.Size>>20))
 			continue
 		}
 		f, err := keep(a)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if a.ID != "" && named[a.ID] == nil {
 			named[a.ID] = f
@@ -305,15 +374,16 @@ func (s *Service) makeNote(ctx context.Context, to screened, m *Message) error {
 		body = r.readHTML(m.HTML)
 	}
 	if failed != nil {
-		return failed
+		return false, failed
 	}
 	if len(body) == 0 {
-		body = readPlain(m.Text)
+		body = r.readPlain(m.Text)
 	}
 	body, all := (&room{nodes: maxNodes, chars: maxChars}).cut(body)
-	if !all {
-		left = append(left, "The rest of this email was too long to keep here.")
+	if (!all || r.full) && !slices.Contains(left, lostRest) {
+		left = append(left, lostRest)
 	}
+	partial = len(left) > 0
 	if r.away == 1 {
 		left = append(left, "Not fetched, as it is on the web and not in the email: 1 picture")
 	} else if r.away > 1 {
@@ -322,53 +392,97 @@ func (s *Service) makeNote(ctx context.Context, to screened, m *Message) error {
 	if !strings.EqualFold(m.From, to.user.Email) {
 		body = slices.Insert(body, 0, para(text("Emailed by "+plainly(m.From))))
 	}
-	for _, f := range kept {
-		switch {
-		case f.shown:
-		case f.isPicture():
-			body = append(body, para(&ydoc.Node{Type: "image", Attrs: map[string]any{"src": address(f), "alt": f.name}}))
-		case strings.HasPrefix(f.mime, "audio/"):
-			// What makes a link a player (web/src/lib/docs/audioLine.ts).
-			body = append(body, para(link(f.name, address(f), "Audio")))
-		default:
-			body = append(body, para(link(f.name, address(f), "")))
+	// written is the note's text, without the files in refused.
+	written := func(refused []*file) string {
+		out := body
+		lines := left
+		for _, f := range refused {
+			out = without(out, address(f))
+			lines = append(slices.Clone(lines), "Not kept, as it could not be added to this note: "+f.name)
 		}
-	}
-	for _, line := range left {
-		body = append(body, para(text(line)))
-	}
-
-	fields := map[string]json.RawMessage{}
-	for k, v := range map[string]any{"title": titleOf(m), "body": ydoc.Markdown(ydoc.Doc(body...)), "unfiled_by": to.user.ID, "subnotebook_id": nil} {
-		raw, err := json.Marshal(v)
-		if err != nil {
-			return err
+		out = slices.Clone(out)
+		for _, f := range kept {
+			switch {
+			case f.shown || slices.Contains(refused, f):
+			case f.isPicture():
+				out = append(out, para(&ydoc.Node{Type: "image", Attrs: map[string]any{"src": address(f), "alt": f.name}}))
+			case strings.HasPrefix(f.mime, "audio/"):
+				// What makes a link a player (web/src/lib/docs/audioLine.ts).
+				out = append(out, para(link(f.name, address(f), "Audio")))
+			default:
+				out = append(out, para(link(f.name, address(f), "")))
+			}
 		}
-		fields[k] = raw
+		for _, line := range lines {
+			out = append(out, para(text(line)))
+		}
+		return ydoc.Markdown(ydoc.Doc(out...))
 	}
-	_, _, err := s.sync.Write(ctx, to.user.ID, to.notebook, syncer.Write{Entity: "note", ID: to.note, Mode: syncer.Create, Fields: fields})
-	// There already, from a delivery that was cut short.
-	if err != nil && apperr.KindOf(err) != apperr.Conflict {
+	write := func(mode syncer.WriteMode, values map[string]any) error {
+		fields := map[string]json.RawMessage{}
+		for k, v := range values {
+			raw, err := json.Marshal(v)
+			if err != nil {
+				return err
+			}
+			fields[k] = raw
+		}
+		_, _, err := s.sync.Write(ctx, to.user.ID, to.notebook, syncer.Write{Entity: "note", ID: to.note, Mode: mode, Fields: fields})
 		return err
 	}
+
+	err = write(syncer.Create, map[string]any{"title": titleOf(m), "body": written(nil), "unfiled_by": to.user.ID, "subnotebook_id": nil})
+	// There already, from a delivery that was cut short. Its text may be changed since.
+	there := err != nil && apperr.KindOf(err) == apperr.Conflict
+	if err != nil && !there {
+		return false, err
+	}
+	var refused []*file
 	for _, f := range kept {
-		row, err := s.sync.CreateAttachment(ctx, to.user.ID, to.notebook, syncer.NewAttachment{
+		row, err := s.attach(ctx, to.user.ID, to.notebook, syncer.NewAttachment{
 			ID: f.id, NoteID: to.note, Filename: f.name, Mime: f.mime, StorageKey: f.key, Size: f.size,
 		})
 		if err != nil && apperr.KindOf(err) != 0 {
 			s.log.Warn("email to notes: a file was refused", "err", err)
+			refused = append(refused, f)
 			continue
 		}
 		if err != nil {
 			// Its row may be there all the same. The sweep takes bytes that none names.
 			f.key = ""
-			return err
+			return false, err
 		}
 		if row.Fields["storage_key"] == f.key {
 			f.key = ""
 		}
 	}
-	return nil
+	if len(refused) == 0 {
+		return partial, nil
+	}
+	if !there {
+		// The note was written with links to them.
+		if err := write(syncer.Update, map[string]any{"body": written(refused)}); err != nil {
+			return true, err
+		}
+	}
+	return true, nil
+}
+
+// without is blocks without the pictures at an address.
+func without(nodes []*ydoc.Node, src string) []*ydoc.Node {
+	var out []*ydoc.Node
+	for _, n := range nodes {
+		if n.Type == "image" && n.Attrs["src"] == src {
+			continue
+		}
+		if len(n.Content) > 0 {
+			with := *n
+			with.Content = without(n.Content, src)
+			n = &with
+		}
+		out = append(out, n)
+	}
+	return out
 }
 
 func cutFold(s, prefix string) (string, bool) {
@@ -396,7 +510,7 @@ func pictureIn(src string) (Attachment, bool) {
 	return Attachment{Name: "picture." + strings.TrimPrefix(seen, "image/"), Data: raw}, true
 }
 
-func (s *Service) record(ctx context.Context, addr sqlitedb.InboundAddress, m *Message, outcome, note string) error {
+func (s *Service) record(ctx context.Context, addr sqlitedb.InboundAddress, m *Message, outcome, note string, partial bool) error {
 	cut := func(text string, n int) string {
 		text = strings.Join(strings.Fields(plainly(text)), " ")
 		if utf8.RuneCountInString(text) > n {
@@ -406,7 +520,7 @@ func (s *Service) record(ctx context.Context, addr sqlitedb.InboundAddress, m *M
 	}
 	return s.st.InsertInboundMail(ctx, sqlitedb.InsertInboundMailParams{
 		ID: uuid.NewString(), UserID: addr.UserID, NoteID: sql.NullString{String: note, Valid: note != ""},
-		FromAddress: cut(m.From, maxFromShown), Subject: cut(m.Subject, maxSubject), Outcome: outcome, Size: m.Size, Now: s.now(),
+		FromAddress: cut(m.From, maxFromShown), Subject: cut(m.Subject, maxSubject), Outcome: outcome, Size: m.Size, Partial: partial, Now: s.now(),
 	})
 }
 

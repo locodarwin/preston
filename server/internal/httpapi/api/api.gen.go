@@ -3897,12 +3897,12 @@ type EmailedIn struct {
 	// NoteId The note it made.
 	NoteId *string `json:"noteId,omitempty"`
 
-	// Outcome made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day, too large, or not readable.
+	// Outcome made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day (tried again later), too large, or not readable.
 	Outcome EmailedInOutcome `json:"outcome"`
 	Subject string           `json:"subject"`
 }
 
-// EmailedInOutcome made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day, too large, or not readable.
+// EmailedInOutcome made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day (tried again later), too large, or not readable.
 type EmailedInOutcome string
 
 // Error defines model for Error.

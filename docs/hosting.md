@@ -174,7 +174,7 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_IMAP_URL` | none | The mailbox people [email notes to](#emailing-notes-in), such as `imaps://user:password@host:993/INBOX`. |
 | `PRESTON_INBOUND_ADDRESS` | none | What a person's address there looks like, such as `preston+{token}@example.com`. |
 | `PRESTON_IMAP_POLL` | `60` | How often to look in that mailbox, in seconds. |
-| `PRESTON_IMAP_AFTER` | `keep` | `delete` deletes mail for Preston from it once dealt with. |
+| `PRESTON_IMAP_AFTER` | `keep` | `delete` deletes mail from it that is a note now, whole. |
 | `PRESTON_TRUSTED_PROXIES` | none | Addresses or networks, separated by commas, whose `X-Forwarded-For` is believed. |
 | `PRESTON_TLS_DOMAIN` | none: HTTPS is a proxy's | The domain Preston gets its own certificate for. |
 | `PRESTON_TLS_EMAIL` | none | An address Let's Encrypt writes to about the certificate. |
@@ -219,9 +219,19 @@ Each person then makes their address in Settings, Email to notes. `preston confi
 
 **The mailbox.** `imaps://` is encrypted from the start, usually on port 993. `imap://` turns to it with STARTTLS, usually on port 143. Write characters such as `@` in the user name or password as `%40`. The path names the folder. Preston signs in with a password: many providers want an app password for that, made in the account's settings. Outlook.com and Microsoft 365 take no password over IMAP, so they don't work. For a certificate of your own that no authority signed, add `?verify=off`. On the same machine with no encryption, add `?tls=none`.
 
-A mailbox of its own is best. In one with other mail, Preston reads the headers of everything to find its own addresses, and the rest of a message only when someone here takes mail from its sender. It starts from the newest mail, marks nothing as read and leaves everything there, unless `PRESTON_IMAP_AFTER=delete`.
+A mailbox of its own is best. In one with other mail, Preston reads the headers of everything to find its own addresses, and the rest of a message only when someone here takes mail from its sender. It starts from the newest mail, marks nothing as read and leaves everything there.
 
-**What keeps strangers out.** The From line of an email can be faked. Preston goes by the checks that the receiving mail server writes on each message (Authentication-Results), and turns away what fails them. A server that writes none leaves only the private address itself to go by, so pick a provider that does. Mail to an address nobody has is dropped, and nobody is ever answered. An address makes at most 50 notes a day, of 200 MB together.
+With `PRESTON_IMAP_AFTER=delete` it deletes the mail that became a note with all that was in it. The rest stays in the mailbox: what was turned away, what could not be read, and mail that something is missing of in its note, which says so at the end.
+
+**What is tried again.** Mail over someone's daily limit, and mail with files while the disk is almost full, is tried again every hour, for up to 30 days. A message that the mail server can't hand over is tried three times, over more than an hour, and is then passed over and listed as not made a note. Other mail does not wait for any of these. A connection that breaks never counts against a message.
+
+**What keeps strangers out.** The From line of an email can be faked. Preston goes by the checks that the receiving mail server writes on each message (Authentication-Results), and turns away what fails them:
+
+- Mail that passes, for the domain it says it is from, is taken.
+- Mail with such a header that proves nothing is turned away, as is mail that fails. That is a header without a result for SPF, DKIM or DMARC, one that says `none`, and one whose results are for another domain. If mail from a sender you know is turned away like this, their domain has none of the three set up.
+- Mail with no such header at all is taken. The mail server does not write any then, and a sender could add one, so turning it away would keep nobody out. That leaves only the private address itself to go by, so pick a provider that writes the header.
+
+Mail to an address nobody has is dropped, and nobody is ever answered. An address makes at most 50 notes a day, of 200 MB together.
 
 The addresses are sealed in the database with `secret.key`. The mailbox's password is only in Preston's settings.
 

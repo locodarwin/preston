@@ -34,7 +34,6 @@ type Querier interface {
 	// The last change number logged before the cutoff.
 	CompactionFloor(ctx context.Context, arg CompactionFloorParams) (int64, error)
 	CountApiTokens(ctx context.Context, userID string) (int64, error)
-	CountInboundMailOfNote(ctx context.Context, arg CountInboundMailOfNoteParams) (int64, error)
 	CountInstanceAdmins(ctx context.Context) (int64, error)
 	CountKnownDevices(ctx context.Context, userID string) (int64, error)
 	CountNotebooksByID(ctx context.Context, id string) (int64, error)
@@ -215,6 +214,7 @@ type Querier interface {
 	GetUserTheme(ctx context.Context, arg GetUserThemeParams) (UserTheme, error)
 	GiveAskingConsent(ctx context.Context, arg GiveAskingConsentParams) error
 	GivenInSubnotebook(ctx context.Context, arg GivenInSubnotebookParams) (string, error)
+	InboundMailOfNote(ctx context.Context, arg InboundMailOfNoteParams) (InboundMail, error)
 	// What an address took and what it turned away since a time.
 	InboundMailSince(ctx context.Context, arg InboundMailSinceParams) (InboundMailSinceRow, error)
 	// Activity: what happened to a subnotebook itself, kept as long as it is.

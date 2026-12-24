@@ -247,6 +247,7 @@ type InboundMail struct {
 	Subject     string
 	Outcome     string
 	Size        int64
+	Partial     bool
 	ReceivedAt  time.Time
 }
 

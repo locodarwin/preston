@@ -29,14 +29,25 @@ const (
 	// perCheck is how much mail one check looks at; the rest waits for the next.
 	// Mail not for anyone costs only its headers, so this outpaces any flood.
 	perCheck = 500
-	// checkTimeout bounds one check, large messages included.
-	checkTimeout = 10 * time.Minute
+	// checkTimeout bounds one check, large messages on a slow line included, and
+	// silence how long the server may take over one answer, which is a piece of
+	// a message at most.
+	checkTimeout = time.Hour
+	silence      = 5 * time.Minute
+	piece        = 1 << 20
 	// slowest is the longest wait after failures. A mailbox that refuses a
 	// password would otherwise be asked again every minute, and providers lock
 	// accounts for that.
 	slowest = 30 * time.Minute
 	// positionKey holds how far through the mailbox Preston has read.
 	positionKey = "inbound_position"
+	// maxRefusals is how often the server is asked for a message it answers it can't
+	// give, before that is passed over.
+	maxRefusals = 3
+	// maxWaiting is how much mail is remembered to be tried again, and maxLimited how
+	// much of that is over what an address takes in a day.
+	maxWaiting = 500
+	maxLimited = 400
 )
 
 // position is how far through a mailbox Preston has read. Reading from a place of
@@ -45,6 +56,30 @@ type position struct {
 	Mailbox     string `json:"mailbox"`
 	UIDValidity uint32 `json:"uidValidity"`
 	LastUID     uint32 `json:"lastUid"`
+	// Trying is the message being read, saved before: one still here at the
+	// next start ended the server.
+	Trying uint32 `json:"trying,omitempty"`
+	// Waiting is the mail up to LastUID that is to be tried again. Nothing waits for it.
+	Waiting []waiting `json:"waiting,omitempty"`
+}
+
+// waiting is one message to be tried again.
+type waiting struct {
+	UID uint32 `json:"uid"`
+	// Tries is how often it was tried, and Refused how often the server answered
+	// that it can't give it, or ended over it.
+	Tries   int `json:"tries"`
+	Refused int `json:"refused,omitempty"`
+	// Limited says it is over what an address takes in a day.
+	Limited bool `json:"limited,omitempty"`
+	// Screened says that what it was refused for is listed already.
+	Screened bool      `json:"screened,omitempty"`
+	Since    time.Time `json:"since"`
+	Next     time.Time `json:"next"`
+}
+
+func (at *position) find(uid uint32) int {
+	return slices.IndexFunc(at.Waiting, func(w waiting) bool { return w.UID == uid })
 }
 
 // Status is how checking the mailbox is going, for the admin's page.
@@ -61,6 +96,10 @@ type Reader struct {
 	source *url.URL
 	poll   time.Duration
 	delete bool
+	// timeout and silence are checkTimeout and silence, but in tests.
+	timeout, silence time.Duration
+	// left are the files of a folder that were tried and are to be again.
+	left map[string]bool
 
 	mu     sync.Mutex
 	status Status
@@ -72,7 +111,7 @@ func NewReader(svc *Service, imapURL string, poll time.Duration, deleteAfter boo
 	if err != nil {
 		return nil, errors.New("imap_url is not a URL")
 	}
-	return &Reader{svc: svc, source: u, poll: poll, delete: deleteAfter}, nil
+	return &Reader{svc: svc, source: u, poll: poll, delete: deleteAfter, timeout: checkTimeout, silence: silence, left: map[string]bool{}}, nil
 }
 
 // Status says how the last check went.
@@ -136,6 +175,8 @@ func (r *Reader) CheckOnce(ctx context.Context) (err error) {
 }
 
 func (r *Reader) check(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
 	if r.source.Scheme == "file" {
 		return r.checkFolder(ctx)
 	}
@@ -149,37 +190,40 @@ func (r *Reader) checkFolder(ctx context.Context) error {
 		return err
 	}
 	slices.Sort(names)
+	var failed error
 	for _, name := range names {
 		if ctx.Err() != nil {
-			return nil
+			break
 		}
-		named, err := r.deliverFile(ctx, name)
-		_ = named
-		if err != nil {
-			return err
+		got, err := r.deliverFile(ctx, name)
+		if err != nil || got.waits() {
+			failed = errors.Join(failed, err)
+			r.left[name] = true
+			continue
 		}
+		delete(r.left, name)
 		if err := os.Remove(name); err != nil {
 			return err
 		}
 	}
-	return nil
+	return failed
 }
 
-func (r *Reader) deliverFile(ctx context.Context, name string) (bool, error) {
+func (r *Reader) deliverFile(ctx context.Context, name string) (fate, error) {
 	f, err := os.Open(name)
 	if err != nil {
-		return false, err
+		return fate{}, err
 	}
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil {
-		return false, err
+		return fate{}, err
 	}
 	head, err := io.ReadAll(io.LimitReader(f, maxHeaderRead))
 	if err != nil {
-		return false, err
+		return fate{}, err
 	}
-	return r.deliverParts(ctx, head, info.Size(), func() ([]byte, error) {
+	return r.deliverParts(ctx, head, info.Size(), r.left[name], func() ([]byte, error) {
 		if _, err := f.Seek(0, io.SeekStart); err != nil {
 			return nil, err
 		}
@@ -187,55 +231,107 @@ func (r *Reader) deliverFile(ctx context.Context, name string) (bool, error) {
 	})
 }
 
+// fate is what became of a message.
+type fate struct {
+	// made says there is a note of it, made now or before.
+	made bool
+	// partial says that a note lacks something of it, and failed that someone it was taken
+	// for has none and won't.
+	partial, failed bool
+	// limited and noRoom say why it is to be tried again: an address that takes no more
+	// today, or a full disk.
+	limited, noRoom bool
+	// screened says its headers were read, and what it was refused for listed.
+	screened bool
+}
+
+func (f fate) waits() bool { return f.limited || f.noRoom }
+
+// isKept says all of the message is in notes, so that the mail itself may go.
+func (f fate) isKept() bool { return f.made && !f.partial && !f.failed && !f.waits() }
+
 // deliverParts deals with one message: its headers first, and only if they pass,
 // all of it. A message that can't be read is passed over, since it would otherwise
-// stop everything after it for good.
-func (r *Reader) deliverParts(ctx context.Context, head []byte, size int64, body func() ([]byte, error)) (named bool, err error) {
+// stop everything after it for good. again says it was screened before.
+func (r *Reader) deliverParts(ctx context.Context, head []byte, size int64, again bool, body func() ([]byte, error)) (got fate, err error) {
+	var headers *Message
+	var seen screening
+	refuse := func(outcome string) error {
+		got.failed = true
+		for _, to := range seen.ok {
+			if err := r.svc.refuse(ctx, to.addr, headers, outcome); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	defer func() {
 		if p := recover(); p != nil {
 			r.svc.log.Error("email to notes: a message could not be read", "panic", p)
-			named, err = false, nil
+			err = refuse(Failed)
 		}
 	}()
-	headers, err := parseHeaders(head, size)
+	headers, err = parseHeaders(head, size)
 	if err != nil {
 		r.svc.log.Warn("email to notes: a message could not be read")
-		return false, nil
+		return fate{failed: true}, nil
 	}
-	ok, named, err := r.svc.Screen(ctx, headers)
-	if len(ok) == 0 || err != nil {
-		return named, err
-	}
-	refuse := func(outcome string) (bool, error) {
-		for _, to := range ok {
-			if err := r.svc.refuse(ctx, to.addr, headers, outcome); err != nil {
-				return named, err
-			}
-		}
-		return named, nil
+	seen, err = r.svc.Screen(ctx, headers, again)
+	got = fate{made: seen.made, partial: seen.partial, limited: seen.later, screened: err == nil}
+	if len(seen.ok) == 0 || err != nil {
+		return got, err
 	}
 	raw, err := body()
 	if err != nil {
-		return named, err
+		return got, err
 	}
 	if checkStructure(raw) != nil {
-		return refuse(RefusedTooLarge)
+		return got, refuse(RefusedTooLarge)
 	}
 	m, err := Parse(bytes.NewReader(raw))
 	if err != nil {
-		return refuse(Failed)
+		return got, refuse(Failed)
 	}
 	m.Size = size
-	for _, to := range ok {
-		if err := r.svc.accept(ctx, to, m); err != nil {
-			return named, err
+	for _, to := range seen.ok {
+		made, partial, err := r.svc.accept(ctx, to, m)
+		switch {
+		case err != nil && ctx.Err() == nil && noRoom(err):
+			r.svc.log.Warn("email to notes: no room on the disk for a message, so it is tried again later")
+			got.noRoom = true
+		case err != nil:
+			return got, err
+		case made:
+			got.made, got.partial = true, got.partial || partial
+		default:
+			got.failed = true
 		}
 	}
-	return named, nil
+	return got, nil
+}
+
+// session is a mailbox signed in to. A server that says nothing for too long is hung up on,
+// since the library waits for an answer without end.
+type session struct {
+	*imapclient.Client
+	silence time.Duration
+	hangUp  *time.Timer
+	stop    func() bool
+}
+
+// heard says the server answered, so it has as long again for the next.
+func (s *session) heard() { s.hangUp.Reset(s.silence) }
+
+func (s *session) close() {
+	s.heard()
+	_ = s.Logout().Wait()
+	_ = s.Close()
+	s.stop()
+	s.hangUp.Stop()
 }
 
 // connect signs in. Its errors never name the password; only the host is added.
-func (r *Reader) connect(ctx context.Context) (*imapclient.Client, func(), error) {
+func (r *Reader) connect(ctx context.Context) (*session, error) {
 	host := r.source.Host
 	query := r.source.Query()
 	if r.source.Port() == "" {
@@ -248,16 +344,17 @@ func (r *Reader) connect(ctx context.Context) (*imapclient.Client, func(), error
 	dialer := net.Dialer{Timeout: 30 * time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp", host)
 	if err != nil {
-		return nil, nil, &mailer.Failure{Say: "Preston couldn't reach " + host}
+		return nil, &mailer.Failure{Say: "Preston couldn't reach " + host}
 	}
-	_ = conn.SetDeadline(time.Now().Add(checkTimeout))
 	// A server stopping must not wait out a slow mailbox, or a silent one.
 	raw := conn
 	stop := context.AfterFunc(ctx, func() { _ = raw.Close() })
-	fail := func(err error) (*imapclient.Client, func(), error) {
+	hangUp := time.AfterFunc(r.silence, func() { _ = raw.Close() })
+	fail := func(err error) (*session, error) {
 		stop()
+		hangUp.Stop()
 		_ = raw.Close()
-		return nil, nil, err
+		return nil, err
 	}
 	config := &tls.Config{ServerName: r.source.Hostname(), MinVersion: tls.VersionTLS12}
 	// For a server of one's own with a certificate no authority signed, as a
@@ -291,7 +388,9 @@ func (r *Reader) connect(ctx context.Context) (*imapclient.Client, func(), error
 		_ = client.Close()
 		return fail(&mailer.Failure{Say: host + " refused the sign-in; check the user and the password, or the app password"})
 	}
-	return client, func() { stop() }, nil
+	s := &session{Client: client, silence: r.silence, hangUp: hangUp, stop: stop}
+	s.heard()
+	return s, nil
 }
 
 // CheckMailbox signs in to the mailbox imap_url names and opens it to read
@@ -309,16 +408,12 @@ func CheckMailbox(ctx context.Context, imapURL string) (string, error) {
 		}
 		return "reads .eml files from " + dir + " (for tests)", nil
 	}
-	r := &Reader{source: u}
-	client, stop, err := r.connect(ctx)
+	r := &Reader{source: u, silence: silence}
+	client, err := r.connect(ctx)
 	if err != nil {
 		return "", err
 	}
-	defer func() {
-		stop()
-		_ = client.Logout().Wait()
-		_ = client.Close()
-	}()
+	defer client.close()
 	name := r.mailboxName()
 	selected, err := client.Select(name, &imap.SelectOptions{ReadOnly: true}).Wait()
 	if err != nil {
@@ -346,15 +441,11 @@ func (r *Reader) mailboxName() string {
 }
 
 func (r *Reader) checkIMAP(ctx context.Context) error {
-	client, stop, err := r.connect(ctx)
+	client, err := r.connect(ctx)
 	if err != nil {
 		return err
 	}
-	defer func() {
-		stop()
-		_ = client.Logout().Wait()
-		_ = client.Close()
-	}()
+	defer client.close()
 
 	name := r.mailboxName()
 	// Which mailbox it is, wherever it is.
@@ -364,6 +455,7 @@ func (r *Reader) checkIMAP(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("could not open the mailbox %q", name)
 	}
+	client.heard()
 	at, known, err := r.loadPosition(ctx)
 	if err != nil {
 		return err
@@ -382,8 +474,19 @@ func (r *Reader) checkIMAP(ctx context.Context) error {
 		at = position{Mailbox: where, UIDValidity: selected.UIDValidity, LastUID: uint32(selected.UIDNext) - 1}
 		return r.savePosition(ctx, at)
 	}
+	if at.Trying != 0 {
+		// Reading it ended the server, or the server was ended meanwhile.
+		uid := at.Trying
+		if err := r.settle(ctx, client, &at, uid, fate{}, errRefused); err != nil && !errors.Is(err, errRefused) {
+			return err
+		}
+	}
 	if selected.NumMessages == 0 {
-		return nil
+		if len(at.Waiting) == 0 {
+			return nil
+		}
+		at.Waiting = nil
+		return r.savePosition(ctx, at)
 	}
 	found, err := client.UIDSearch(&imap.SearchCriteria{
 		UID: []imap.UIDSet{{imap.UIDRange{Start: imap.UID(at.LastUID + 1), Stop: 0}}},
@@ -391,62 +494,237 @@ func (r *Reader) checkIMAP(ctx context.Context) error {
 	if err != nil {
 		return errors.New("could not search the mailbox")
 	}
-	uids := found.AllUIDs()
-	slices.Sort(uids)
-	done := 0
-	for _, uid := range uids {
+	client.heard()
+	var uids []uint32
+	for _, uid := range found.AllUIDs() {
 		// A range to * also answers with the newest message, even if already read.
-		if uint32(uid) <= at.LastUID {
-			continue
+		if uint32(uid) > at.LastUID {
+			uids = append(uids, uint32(uid))
 		}
-		if done == perCheck || ctx.Err() != nil {
+	}
+	slices.Sort(uids)
+	uids = uids[:min(len(uids), perCheck)]
+	// What waits comes after what is new, so that it holds nobody up.
+	now := r.svc.now()
+	for _, w := range at.Waiting {
+		if !w.Next.After(now) {
+			uids = append(uids, w.UID)
+		}
+	}
+	refused := 0
+	for _, uid := range uids {
+		if ctx.Err() != nil {
 			break
 		}
-		done++
-		named, err := r.deliverUID(ctx, client, uid)
-		if err != nil {
-			return err
+		err := r.try(ctx, client, &at, uid)
+		if !errors.Is(err, errRefused) {
+			refused = 0
+			if err != nil {
+				return err
+			}
+			continue
 		}
-		at.LastUID = uint32(uid)
-		if err := r.savePosition(ctx, at); err != nil {
-			return err
-		}
-		if named && r.delete {
-			r.remove(client, uid)
+		// So many one after the other is trouble with the server and not with them.
+		if refused++; refused == maxRefusals {
+			return errRead
 		}
 	}
 	return nil
 }
 
-// deliverUID deals with one message: fetching its headers, and all of it only if
-// they pass, so a stranger's mail costs next to nothing however large.
-func (r *Reader) deliverUID(ctx context.Context, client *imapclient.Client, uid imap.UID) (bool, error) {
-	set := imap.UIDSetNum(uid)
-	section := &imap.FetchItemBodySection{Peek: true, Specifier: imap.PartSpecifierHeader, Partial: &imap.SectionPartial{Size: maxHeaderRead}}
-	first, err := client.Fetch(set, &imap.FetchOptions{UID: true, RFC822Size: true, BodySection: []*imap.FetchItemBodySection{section}}).Collect()
+var (
+	errRead = errors.New("could not read from the mailbox")
+	// errRefused says the server answered that it can't give a message, over a connection
+	// that is as good as before.
+	errRefused = errors.New("the mail server could not hand over a message")
+	errGone    = errors.New("a message went while being read")
+)
+
+// asRefused is an error of the server's: errRefused if it is about the message asked for, and
+// errRead for a connection that broke or a server that is busy.
+func asRefused(err error) error {
+	var said *imap.Error
+	if !errors.As(err, &said) || said.Type != imap.StatusResponseTypeNo && said.Type != imap.StatusResponseTypeBad {
+		return errRead
+	}
+	switch said.Code {
+	case imap.ResponseCodeUnavailable, imap.ResponseCodeInUse, imap.ResponseCodeLimit:
+		return errRead
+	}
+	return errRefused
+}
+
+// try deals with one message, new or waiting.
+func (r *Reader) try(ctx context.Context, client *session, at *position, uid uint32) error {
+	at.Trying = uid
+	if err := r.savePosition(ctx, *at); err != nil {
+		return err
+	}
+	i := at.find(uid)
+	got, err := r.deliverUID(ctx, client, imap.UID(uid), i >= 0 && at.Waiting[i].Screened)
+	if err != nil && errors.Is(ctx.Err(), context.Canceled) {
+		// Preston is stopping. It is tried again as if it never was.
+		at.Trying = 0
+		return errors.Join(err, r.savePosition(ctx, *at))
+	}
+	return r.settle(ctx, client, at, uid, got, err)
+}
+
+// settle writes down what became of a message: done with, or to be tried again. It returns
+// problem, or what went wrong in here.
+func (r *Reader) settle(ctx context.Context, client *session, at *position, uid uint32, got fate, problem error) error {
+	now := r.svc.now()
+	w := waiting{UID: uid, Since: now}
+	i := at.find(uid)
+	if i >= 0 {
+		w = at.Waiting[i]
+	}
+	w.Tries++
+	w.Limited = got.limited
+	w.Screened = w.Screened || got.screened
+	w.Next = now.Add(time.Hour)
+	again, gaveUp := problem != nil || got.waits(), false
+	switch {
+	case errors.Is(problem, errRefused):
+		w.Refused++
+		if w.Tries == 1 {
+			w.Next = now.Add(10 * time.Minute)
+		}
+		gaveUp = w.Refused >= maxRefusals
+	case problem != nil && w.Tries < 3:
+		// The connection or the database, and not the message's fault.
+		w.Next = now
+	}
+	if again && now.Sub(w.Since) > keepMail {
+		gaveUp = true
+	}
+	if i < 0 && again && !gaveUp {
+		limited := 0
+		for _, other := range at.Waiting {
+			if other.Limited {
+				limited++
+			}
+		}
+		switch {
+		case w.Limited && problem == nil && !got.noRoom && limited >= maxLimited:
+			r.svc.log.Warn("email to notes: too much mail over the daily limit, so some is left in the mailbox")
+			again = false
+		case len(at.Waiting) >= maxWaiting:
+			// Not passed over, so the mail after it waits too.
+			at.Trying = 0
+			return errors.Join(errors.New("too much mail is waiting to be tried again"), problem, r.savePosition(ctx, *at))
+		}
+	}
+	switch {
+	case !again || gaveUp:
+		if i >= 0 {
+			at.Waiting = slices.Delete(at.Waiting, i, i+1)
+		}
+	case i >= 0:
+		at.Waiting[i] = w
+	default:
+		at.Waiting = append(at.Waiting, w)
+	}
+	at.Trying = 0
+	at.LastUID = max(at.LastUID, uid)
+	if err := r.savePosition(ctx, *at); err != nil {
+		return err
+	}
+	if gaveUp {
+		r.svc.log.Warn("email to notes: a message is passed over, after trying it again and again. It stays in the mailbox", "uid", uid)
+		r.giveUp(ctx, client, imap.UID(uid))
+	}
+	if problem == nil && r.delete && got.isKept() {
+		r.remove(client, imap.UID(uid))
+	}
+	return problem
+}
+
+// giveUp lists a message that is passed over with whomever it was for, as far as its headers
+// can still be read.
+func (r *Reader) giveUp(ctx context.Context, client *session, uid imap.UID) {
+	head, size, err := r.headOf(client, uid)
 	if err != nil {
-		return false, errors.New("could not read from the mailbox")
+		return
+	}
+	m, err := parseHeaders(head, size)
+	if err != nil {
+		return
+	}
+	seen, err := r.svc.Screen(ctx, m, true)
+	for _, to := range seen.ok {
+		err = errors.Join(err, r.svc.refuse(ctx, to.addr, m, Failed))
+	}
+	if err != nil {
+		r.svc.log.Warn("email to notes: could not list a message passed over", "err", err)
+	}
+}
+
+// headOf fetches a message's headers, and its size.
+func (r *Reader) headOf(client *session, uid imap.UID) ([]byte, int64, error) {
+	section := &imap.FetchItemBodySection{Peek: true, Specifier: imap.PartSpecifierHeader, Partial: &imap.SectionPartial{Size: maxHeaderRead}}
+	first, err := client.Fetch(imap.UIDSetNum(uid), &imap.FetchOptions{UID: true, RFC822Size: true, BodySection: []*imap.FetchItemBodySection{section}}).Collect()
+	client.heard()
+	if err != nil {
+		return nil, 0, asRefused(err)
 	}
 	if len(first) == 0 {
-		return false, nil // Gone since the search.
+		return nil, 0, errGone
 	}
-	return r.deliverParts(ctx, first[0].FindBodySection(section), first[0].RFC822Size, func() ([]byte, error) {
-		whole := &imap.FetchItemBodySection{Peek: true}
-		fetched, err := client.Fetch(set, &imap.FetchOptions{UID: true, BodySection: []*imap.FetchItemBodySection{whole}}).Collect()
+	head := first[0].FindBodySection(section)
+	if head == nil {
+		return nil, 0, errRefused
+	}
+	return head, first[0].RFC822Size, nil
+}
+
+// deliverUID deals with one message: fetching its headers, and all of it only if
+// they pass, so a stranger's mail costs next to nothing however large.
+func (r *Reader) deliverUID(ctx context.Context, client *session, uid imap.UID, again bool) (fate, error) {
+	head, size, err := r.headOf(client, uid)
+	if errors.Is(err, errGone) {
+		return fate{}, nil // Since the search.
+	}
+	if err != nil {
+		return fate{}, err
+	}
+	got, err := r.deliverParts(ctx, head, size, again, func() ([]byte, error) { return r.bodyOf(client, uid, size) })
+	if errors.Is(err, errGone) {
+		return got, nil
+	}
+	return got, err
+}
+
+// bodyOf fetches a whole message, a piece at a time: a line may be slow, but each piece has
+// to come.
+func (r *Reader) bodyOf(client *session, uid imap.UID, size int64) ([]byte, error) {
+	var raw []byte
+	for {
+		section := &imap.FetchItemBodySection{Peek: true, Partial: &imap.SectionPartial{Offset: int64(len(raw)), Size: piece}}
+		fetched, err := client.Fetch(imap.UIDSetNum(uid), &imap.FetchOptions{UID: true, BodySection: []*imap.FetchItemBodySection{section}}).Collect()
+		client.heard()
 		if err != nil {
-			return nil, errors.New("could not read from the mailbox")
+			return nil, asRefused(err)
 		}
 		if len(fetched) == 0 {
-			return nil, errors.New("a message went while being read")
+			return nil, errGone
 		}
-		return fetched[0].FindBodySection(whole), nil
-	})
+		more := fetched[0].FindBodySection(section)
+		raw = append(raw, more...)
+		if len(raw) == 0 {
+			return nil, errRefused
+		}
+		// A server may give the size otherwise than it is, or less than was asked for.
+		if len(more) == 0 || len(more) < piece && int64(len(raw)) >= size || len(raw) > maxMessage {
+			return raw, nil
+		}
+	}
 }
 
 // remove deletes a message dealt with, and only that one. Without UIDPLUS the
 // only way to finish would also delete whatever else was marked for deletion,
 // so it stays.
-func (r *Reader) remove(client *imapclient.Client, uid imap.UID) {
+func (r *Reader) remove(client *session, uid imap.UID) {
 	if !client.Caps().Has(imap.CapUIDPlus) {
 		r.svc.log.Warn("email to notes: this mail server cannot delete one message alone, so mail is being kept")
 		return
@@ -459,6 +737,7 @@ func (r *Reader) remove(client *imapclient.Client, uid imap.UID) {
 	if err := client.UIDExpunge(set).Close(); err != nil {
 		r.svc.log.Warn("email to notes: could not delete a message")
 	}
+	client.heard()
 }
 
 func (r *Reader) loadPosition(ctx context.Context) (position, bool, error) {

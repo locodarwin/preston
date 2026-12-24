@@ -5052,7 +5052,7 @@ export interface components {
 			from: string;
 			subject: string;
 			/**
-			 * @description made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day, too large, or not readable.
+			 * @description made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day (tried again later), too large, or not readable.
 			 * @enum {string}
 			 */
 			outcome:

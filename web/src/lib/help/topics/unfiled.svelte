@@ -71,8 +71,9 @@
 <p>
 	Nothing in an email is run. Pictures that are on the web rather than in the email are left out,
 	since fetching one tells its sender that you read it. A file can be up to 25 MB, an email up to 36
-	MB with 20 files, and one address makes at most 50 notes a day. The page lists what came in the
-	last month and why something was turned away.
+	MB with 20 files, and one address makes at most 50 notes a day. What comes after that is tried
+	again until there is room. If a part of an email could not be kept, its note says so at the end.
+	The page lists what came in the last month and why something was turned away.
 </p>
 
 <h2 id="private" tabindex="-1">Only you see it</h2>
