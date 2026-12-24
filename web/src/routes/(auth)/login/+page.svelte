@@ -44,13 +44,15 @@
 				await forgetEnded();
 			})
 			.catch(() => {});
-		loaded.then(() => {
+		const show = () => {
 			canPasskey = session.passkeys && browserSupportsWebAuthn();
 			organization = session.organization;
 			if (session.user && again) email ||= session.user.email;
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- next is a checked same-site path
 			else if (session.user) goto(next, { replaceState: true });
-		});
+		};
+		// With no answer the form stands as it is, and signing in says what is wrong.
+		loaded.then(show, () => {});
 	});
 
 	async function withPasskey() {

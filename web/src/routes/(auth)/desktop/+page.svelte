@@ -30,7 +30,7 @@
 	const back = `${resolve('/(auth)/desktop')}${page.url.search}`;
 
 	$effect(() => {
-		session.load().then(() => {
+		const show = () => {
 			loaded = true;
 			if (valid && !session.user) {
 				// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a query
@@ -38,7 +38,8 @@
 					replaceState: true
 				});
 			}
-		});
+		};
+		session.load().then(show, (err) => (error = messageOf(err)));
 	});
 
 	async function allow() {
@@ -87,6 +88,9 @@
 		<Button variant="primary" disabled={busy} onclick={allow}>Sign in to the app</Button>
 		<Button variant="ghost" onclick={() => (canceled = true)}>Cancel</Button>
 	</div>
+{:else if error}
+	<h1>Sign in to the Preston app</h1>
+	<p class="error" role="alert">{error}</p>
 {/if}
 
 <style>
