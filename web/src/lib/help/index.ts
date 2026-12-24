@@ -161,6 +161,11 @@ export const HELP: Topic[] = [
 				keywords: ['off', 'turn on', 'allow', 'notebook', 'unfiled', 'private subnotebook']
 			},
 			{
+				id: 'close',
+				title: 'Close in meaning',
+				keywords: ['similar', 'like', 'find', 'search', 'other words']
+			},
+			{
 				id: 'sent',
 				title: 'What leaves Preston',
 				keywords: ['privacy', 'sent', 'address', 'service', 'secret']

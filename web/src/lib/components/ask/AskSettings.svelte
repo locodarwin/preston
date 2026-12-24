@@ -124,5 +124,6 @@
 <style>
 	a {
 		color: var(--accent-text);
+		text-decoration: underline;
 	}
 </style>

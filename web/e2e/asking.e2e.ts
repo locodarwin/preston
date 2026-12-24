@@ -1,0 +1,105 @@
+// A language model finds notes by what they mean, answers questions from them and sums them
+// up: set up by the admin, turned on by whoever owns the notebook. On a server of the test's
+// own, for the model is everyone's there.
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import { axe } from './axe';
+import { standInModel, type Model } from './fixtures/model';
+import { apiCall, controlled, make, synced } from './helpers';
+import { OwnServer } from './ownServer';
+import { expect, test, type Page } from './test';
+
+/** Has the notes changed an hour ago, so that they have rested. Only while it is stopped. */
+function anHourAgo(server: OwnServer) {
+	const db = new DatabaseSync(join(server.dir, 'data/preston.db'));
+	const { updated_at: at } = db.prepare('SELECT updated_at FROM notes LIMIT 1').get()!;
+	const earlier = new Date(Date.parse(String(at)) - 3_600_000).toISOString().slice(0, 13);
+	db.prepare('UPDATE notes SET updated_at = replace(updated_at, ?, ?)').run(
+		String(at).slice(0, 13),
+		String(at).includes('T') ? earlier : earlier.replace('T', ' ')
+	);
+	db.close();
+}
+
+const search = (page: Page) => page.getByRole('dialog', { name: 'Search', exact: true });
+async function lookFor(page: Page, words: string, phone: boolean) {
+	await expect(async () => {
+		if (!(await search(page).isVisible()))
+			await (
+				phone
+					? page.locator('nav.tabs').getByRole('button', { name: 'Search' })
+					: page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Search' })
+			).click({ timeout: 1000 });
+		await expect(search(page)).toBeVisible({ timeout: 1000 });
+	}).toPass();
+	await search(page).getByRole('combobox').fill(words);
+}
+
+test('a model is set up and turned on, and finds notes by what they mean', async ({
+	browser,
+	isMobile
+}, info) => {
+	test.setTimeout(90_000);
+	const server = await OwnServer.start(`${info.project.name}-${info.testId}`);
+	const model: Model = await standInModel();
+	try {
+		const { page } = await server.setUp(browser);
+		const made = await apiCall(page, 'POST', '/notebooks', { name: 'House' });
+		const ws = made.body.id as string;
+		const note = (title: string, body: string) =>
+			make(page, ws, 'notes', { subnotebook_id: null, sort_key: 'a0', title, body });
+		await note('Tuesday', 'Took the vehicle in.\n\nNew brakes and tires, 300 all told.');
+		await note('Sunday', 'Onions, and an hour in the oven.');
+		await server.stop();
+		anHourAgo(server);
+		await server.start();
+
+		// The admin tries it, and saves.
+		await page.goto('/settings/admin/model');
+		const answers = page.getByRole('group', { name: 'For answers' });
+		const meaning = page.getByRole('group', { name: 'For meaning' });
+		for (const part of [answers, meaning]) {
+			await part.getByLabel('Address').fill(model.address);
+			await part.getByLabel('Name of the model').fill('small');
+		}
+		await page.getByRole('button', { name: 'Try it' }).click();
+		await expect(answers.getByText('It answers.')).toBeVisible();
+		await expect(meaning.getByText('It says what a text means.')).toBeVisible();
+		await axe(page);
+		await page.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
+		// Nothing goes there until they turn it on, and they are told where it goes.
+		model.sent.length = 0;
+		await page.goto('/settings/asking');
+		await expect(page.getByText('a language model at 127.0.0.1')).toBeVisible();
+		await axe(page);
+		await page.getByText('Send my Unfiled and my private subnotebooks to 127.0.0.1').click();
+		expect(model.sent).toEqual([]);
+		await page.getByText('Send what is in House to 127.0.0.1').click();
+		await expect(page.getByRole('checkbox', { name: 'Send what is in House' })).toBeChecked();
+		await expect.poll(() => model.sent.join('\n')).toContain('New brakes');
+
+		// Search finds by words, and by meaning once asked.
+		await page.goto(`/notes?ws=${ws}`);
+		await synced(page);
+		await controlled(page);
+		await lookFor(page, 'car', isMobile);
+		await expect(search(page).getByText('No notes found.')).toBeVisible();
+		await expect(async () => {
+			const more = search(page).getByRole('button', { name: 'Close in meaning' });
+			if (await more.isVisible()) await more.click({ timeout: 1000 });
+			await expect(search(page).getByRole('button', { name: 'Tuesday' })).toBeVisible({
+				timeout: 1000
+			});
+		}).toPass();
+		await expect(search(page).getByRole('button', { name: 'Sunday' })).toHaveCount(0);
+		await axe(page);
+		await search(page).getByRole('combobox').fill('dinner');
+		await search(page).getByRole('button', { name: 'Sunday' }).click();
+		await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Sunday');
+	} finally {
+		await model.close();
+		await server.end();
+	}
+});

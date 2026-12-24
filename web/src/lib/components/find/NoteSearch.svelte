@@ -11,6 +11,7 @@
 	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { announce } from '../../announce.svelte';
+	import { about } from '../../ask/about.svelte';
 	import { asking } from '../../find/asking.svelte';
 	import { atMatch } from '../../find/atMatch.svelte';
 	import { peopleIn, placesIn, readAhead, type Hit } from '../../find/finder';
@@ -19,6 +20,7 @@
 	import { MAX_QUERY } from '../../find/query';
 	import { Growing } from '../../growing.svelte';
 	import { noteHref, UNFILED } from '../../notes';
+	import { part } from '../../part';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import { inTree } from '../../tagWords';
@@ -80,6 +82,7 @@
 			input?.select();
 			ahead = new AbortController();
 			void readAhead(notebook, ahead.signal);
+			if (!sample) void about.look();
 		});
 		return () => {
 			ahead?.abort();
@@ -109,6 +112,15 @@
 		counted = now;
 		announce(shown.length ? howMany(shown.length) : 'No notes found', 500);
 	});
+	/** Whether notes here are found by what they mean too: the server does that, for a whole
+	 *  notebook or a subnotebook. */
+	const byMeaning = $derived(
+		!sample &&
+			about.now.meaning &&
+			about.isOn(ws) &&
+			asking.words.trim() !== '' &&
+			asking.filters.every((f) => f.kind === 'in' && f.id !== null)
+	);
 	const howMany = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'note' : 'notes'}`;
 
 	function go(hit: Hit | undefined) {
@@ -253,24 +265,38 @@
 		{#if done && !shown.length}
 			<p class="none">{asks ? 'No notes found.' : 'There are no notes yet.'}</p>
 		{/if}
-		<ul id="{uid}-results" role="listbox" aria-label="Notes">
-			{#each shown.slice(0, growing.limit) as hit, i (hit.id)}
-				<!-- The field has the keys. -->
-				<!-- svelte-ignore a11y_click_events_have_key_events -->
-				<li
-					id={optionId(hit)}
-					role="option"
-					aria-selected={i === active}
-					class:typed={asks}
-					onclick={() => go(hit)}
-					onpointermove={() => (chosen = hit.id)}
-				>
-					<FileText size={16} />
-					<FoundNote replica={replica!} row={hit.row} words={found.words} changed={hit.changed} />
-				</li>
-			{/each}
-			<li class="end" role="presentation" use:growing.more></li>
-		</ul>
+		<div class="found">
+			<ul id="{uid}-results" role="listbox" aria-label="Notes">
+				{#each shown.slice(0, growing.limit) as hit, i (hit.id)}
+					<!-- The field has the keys. -->
+					<!-- svelte-ignore a11y_click_events_have_key_events -->
+					<li
+						id={optionId(hit)}
+						role="option"
+						aria-selected={i === active}
+						class:typed={asks}
+						onclick={() => go(hit)}
+						onpointermove={() => (chosen = hit.id)}
+					>
+						<FileText size={16} />
+						<FoundNote replica={replica!} row={hit.row} words={found.words} changed={hit.changed} />
+					</li>
+				{/each}
+				<li class="end" role="presentation" use:growing.more></li>
+			</ul>
+			{#if byMeaning}
+				{#await part(() => import('../ask/CloseInMeaning.svelte')) then { default: CloseInMeaning }}
+					{@const place = of('in')}
+					<CloseInMeaning
+						{ws}
+						replica={replica!}
+						words={asking.words.trim()}
+						subnotebook={place?.id ?? null}
+						without={done ? shown : null}
+					/>
+				{/await}
+			{/if}
+		</div>
 		<footer>
 			<span class="count"
 				>{done || shown.length ? `${howMany(shown.length)}, from this device` : ''}</span
@@ -419,11 +445,13 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	ul {
+	.found {
 		max-height: min(420px, 52vh);
+		overflow-y: auto;
+	}
+	ul {
 		margin: 0;
 		padding: var(--space-2);
-		overflow-y: auto;
 		list-style: none;
 	}
 	li[role='option'] {
@@ -546,9 +574,11 @@
 			overflow: hidden;
 			clip-path: inset(50%);
 		}
-		ul {
+		.found {
 			flex: 1;
 			max-height: none;
+		}
+		ul {
 			padding: 0;
 		}
 		li[role='option'] {

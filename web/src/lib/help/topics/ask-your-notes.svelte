@@ -19,6 +19,20 @@
 	</li>
 </ul>
 
+<h2 id="close" tabindex="-1">Close in meaning</h2>
+<p>
+	Search finds the notes that have your words. Under those, choose Close in meaning, and it lists
+	notes that say something like it in other words: car finds the note about the garage bill. Each
+	shows its closest paragraph, and opens there. Until you close search it goes on looking as you
+	type, a moment after you stop. What is found by words never waits for it.
+</p>
+<p>
+	For this, Preston has each note read once, and again some minutes after it changes. A new or
+	changed note is found this way a little later. In a big notebook that was just turned on, the
+	first time can take hours. Close in meaning shows with no filters picked, or with a subnotebook,
+	and needs a connection.
+</p>
+
 <h2 id="sent" tabindex="-1">What leaves Preston</h2>
 <p>
 	What you ask, and the pieces of your notes that are read for it, go to the language model's
