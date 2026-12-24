@@ -420,3 +420,51 @@ test("the app's settings change the keys for a quick note from any program", asy
 		.toBe(true);
 	await context.close();
 });
+
+test("a note opens in a window of the app's own, which can stay on top", async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'the desktop app is on a desktop');
+	const { context, page } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ola');
+	/** A window of the app: the main one, or one for a note, by its label. */
+	const bridge = (label: string) => {
+		const w = window as unknown as Record<string, unknown>;
+		const asked: unknown[] = [];
+		let onTop = false;
+		w.asked = asked;
+		w.__TAURI_INTERNALS__ = {
+			metadata: { currentWindow: { label } },
+			invoke: async (command: string, args?: { on: boolean | null }) => {
+				if (command === 'desktop_open_note') asked.push(args);
+				if (command === 'desktop_on_top') return (onTop = args!.on ?? onTop);
+				return undefined;
+			}
+		};
+	};
+	await page.addInitScript(bridge, 'main');
+	await page.goto('/unfiled');
+	await page.getByRole('button', { name: 'New note' }).first().click();
+	await page.keyboard.type('Kept in sight');
+	await expect(page).toHaveURL(/note=/);
+	const id = new URL(page.url()).searchParams.get('note');
+	await page.getByRole('button', { name: 'More for this note' }).click();
+	await page.getByRole('button', { name: 'Open in its own window' }).click();
+	await expect
+		.poll(() => page.evaluate(() => (window as unknown as { asked: unknown[] }).asked))
+		.toEqual([{ id }]);
+
+	const own = await context.newPage();
+	await own.setViewportSize({ width: 560, height: 640 });
+	await own.addInitScript(bridge, 'note-1');
+	await own.goto(`/notes?note=${id}`);
+	await expect(own.getByRole('heading', { name: 'Kept in sight' })).toBeVisible();
+	await expect(own).toHaveTitle('Kept in sight');
+	await expect(own.getByRole('navigation', { name: 'Main' })).toBeHidden();
+	await expect(own.getByRole('button', { name: 'Show the list of notes' })).toHaveCount(0);
+	const pin = own.getByRole('button', { name: 'Keep this window on top' });
+	await expect(pin).toHaveAttribute('aria-pressed', 'false');
+	await pin.click();
+	await expect(pin).toHaveAttribute('aria-pressed', 'true');
+	await context.close();
+});

@@ -23,6 +23,8 @@ fn main() {
             "desktop_settings",
             "desktop_set_quick_keys",
             "desktop_set_keep_running",
+            "desktop_open_note",
+            "desktop_on_top",
             "smoke_report",
         ])),
     )

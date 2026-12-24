@@ -31,10 +31,11 @@
 	import { layout, SIDEBAR } from '#lib/layout.svelte.js';
 	import { arrive } from '#lib/motion.js';
 	import { contextMenu } from '#lib/contextMenu.svelte.js';
-	import { phoneChrome, typing, ui } from '#lib/ui.svelte.js';
+	import { immersive, phoneChrome, typing, ui } from '#lib/ui.svelte.js';
 	import { ACTIONS } from '#lib/keys/actions.js';
 	import { keymap } from '#lib/keys/keymap.svelte.js';
 	import { UNFILED } from '#lib/notes.js';
+	import { noteByItself } from '#lib/noteWindow.js';
 	import { notesGone } from '#lib/notesGone.js';
 	import { followElsewhere, notePlace } from '#lib/places.svelte.js';
 	import { preferences } from '#lib/preferences.svelte.js';
@@ -281,6 +282,11 @@
 	const inHelp = $derived(page.url.pathname.startsWith(helpHref));
 
 	$effect(keepLinksInWindow);
+	// The app's window for one note has nothing around it: no sidebar, and no phone's bars.
+	const byItself = $derived(noteByItself());
+	$effect(() => {
+		if (byItself) return immersive();
+	});
 	$effect(() => followQuickNote(quickNote, () => ui.overlay === 'quick' && ui.close()));
 </script>
 
@@ -317,6 +323,7 @@
 	class="shell"
 	class:collapsed
 	class:resizing
+	class:by-itself={byItself}
 	style:--sidebar-width={collapsed ? undefined : `${layout.sidebarWidth}px`}
 >
 	<nav class="sidebar" id="sidebar" aria-label="Main">
@@ -559,6 +566,12 @@
 		.shell {
 			transition: none;
 		}
+	}
+	.shell.by-itself {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.by-itself > .sidebar {
+		display: none;
 	}
 	.shell.resizing {
 		transition: none;

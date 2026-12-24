@@ -5,6 +5,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { onMount, untrack } from 'svelte';
+	import { noteByItself } from '../../noteWindow';
 	import { subnotebookActions, type MenuItem } from '../../contextMenu.svelte';
 	import { DAILY_NAME } from '../../daily/ids';
 	import { DaySession, dayTemplate } from '../../daily/session.svelte';
@@ -267,7 +268,7 @@
 {/snippet}
 
 <div class="daily" data-screen>
-	{#if !phone || listed}
+	{#if (!phone || listed) && !noteByItself()}
 		<PlaceHead
 			{title}
 			{phone}
@@ -293,7 +294,7 @@
 			subnotebookId={home && !home.deletedAt ? home.id : null}
 			noteId={isOther ? noteId : null}
 			{template}
-			heading={phone && !listed ? 'h1' : 'h2'}
+			heading={(phone && !listed) || noteByItself() ? 'h1' : 'h2'}
 			{days}
 			go={(to, replace) => go({ ...to }, replace)}
 		/>

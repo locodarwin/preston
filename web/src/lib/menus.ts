@@ -7,7 +7,7 @@ import { resolve } from '$app/paths';
 import { copyText } from './clipboard';
 import { freshNote } from './components/notes/fresh.svelte';
 import type { MenuItem, MenuSpec } from './contextMenu.svelte';
-import { isDesktop } from './desktop';
+import { isDesktop, openNoteWindow } from './desktop';
 import { noteTitle, placeHref, searchHref } from './notes';
 import { mayEdit, mayRun } from './subnotebookRole';
 import { canOrganize, canShare } from './roles';
@@ -43,6 +43,10 @@ const newTab = (href: string): MenuItem[] =>
 	isDesktop()
 		? []
 		: [{ id: 'tab', label: 'Open in a new tab', run: () => void window.open(href, '_blank') }];
+
+/** Opens a note in a window of its own, in the desktop app. */
+export const openInWindow = (id: string) =>
+	openNoteWindow(id).catch((e) => toasts.error(`Couldn't open a window for it. ${String(e)}`));
 
 const subnotebookHref = (id: string) => resolve('/(app)/subnotebooks/[id]', { id });
 /** Sends a subnotebook to the trash, with a way back. */
@@ -240,7 +244,9 @@ export function noteMenu(p: {
 }): MenuSpec {
 	const read: MenuItem[] = [
 		{ id: 'open', label: 'Open', command: 'note.open', run: p.open },
-		...newTab(p.href)
+		...(isDesktop()
+			? [{ id: 'window', label: 'Open in its own window', run: () => openInWindow(p.id) }]
+			: newTab(p.href))
 	];
 	const link: MenuItem = { id: 'link', label: 'Copy link', run: () => copyLink(p.href) };
 	if (!p.may) return { name: p.title, kind: 'note actions', items: [...read, link] };

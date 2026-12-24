@@ -87,6 +87,22 @@
 	Whether the window comes to the front is up to your system.
 </p>
 
+<h2 id="note-window" tabindex="-1">A note in its own window</h2>
+<p>
+	Right-click a note in a list, or open the note's own menu, and choose Open in its own window. The
+	window has just the note, and you can write in it as anywhere. You can have 12 of them open, and
+	each remembers its size and place.
+</p>
+<p>
+	The pin at the top of such a window keeps it on top of your other windows. Press it again to stop.
+	Under Wayland on Linux a program may not be able to do that. If so, Preston says so, and the
+	window's own menu may have Always on Top.
+</p>
+<p>
+	With a note open in its own window, closing the main window doesn't quit Preston. It quits when
+	you close the last window, unless it is set to keep running.
+</p>
+
 <h2 id="closing" tabindex="-1">Closing the window</h2>
 <p>
 	Closing the window quits Preston, once it has saved. To keep it running instead, tick Keep Preston

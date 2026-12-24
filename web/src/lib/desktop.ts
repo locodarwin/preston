@@ -8,6 +8,7 @@ interface Internals {
 		args?: Record<string, unknown>,
 		options?: { headers: Record<string, string> }
 	): Promise<unknown>;
+	metadata?: { currentWindow?: { label?: string } };
 }
 
 const internals = (): Internals | undefined =>
@@ -70,6 +71,20 @@ export async function appSettings(): Promise<AppSettings | null> {
 export const setQuickKeys = (keys: string) => call('desktop_set_quick_keys', { keys });
 
 export const setKeepRunning = (on: boolean) => call('desktop_set_keep_running', { on });
+
+/** Whether this window is the app's for one note (desktop/src-tauri/src/note_windows.rs). */
+export const isNoteWindow = () =>
+	!!internals()?.metadata?.currentWindow?.label?.startsWith('note-');
+
+/** Opens a note in a window of its own, in the app. Fails with why it can't. */
+export const openNoteWindow = (id: string) => call('desktop_open_note', { id });
+
+/**
+ * Keeps this note's window on top of others, or no longer, and says whether it is; without
+ * `on` it only says. Fails with why it can't.
+ */
+export const stayOnTop = async (on?: boolean) =>
+	(await call('desktop_on_top', { on: on ?? null })) === true;
 
 const QUICK = 'preston-quick-note';
 const CLOSED = 'preston-window-closed';

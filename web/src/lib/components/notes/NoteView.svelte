@@ -13,6 +13,7 @@
 	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import PanelRight from '@lucide/svelte/icons/panel-right';
+	import Pin from '@lucide/svelte/icons/pin';
 	import X from '@lucide/svelte/icons/x';
 	import type { Editor } from '@tiptap/core';
 	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
@@ -53,6 +54,8 @@
 	import { isUnmade } from '../../sync/unmade';
 	import { toasts } from '../../toasts.svelte';
 	import { immersive } from '../../ui.svelte';
+	import { noteByItself } from '../../noteWindow';
+	import { isDesktop, isNoteWindow, stayOnTop } from '../../desktop';
 	import { uuid } from '../../uuid';
 	import Avatar from '../Avatar.svelte';
 	import Checkbox from '../Checkbox.svelte';
@@ -285,8 +288,24 @@
 		if (on) commentsOver = false;
 		announce(on ? 'Focus mode. Escape leaves it.' : 'Left focus mode');
 	}
+	// In a window of its own, in the desktop app, which may stay on top of others.
+	const byItself = $derived(noteByItself());
+	let onTop = $state(false);
+	if (isNoteWindow())
+		void stayOnTop().then(
+			(on) => (onTop = on),
+			() => {}
+		);
+	async function toggleOnTop() {
+		try {
+			onTop = await stayOnTop(!onTop);
+			announce(onTop ? 'This window stays on top' : 'This window no longer stays on top');
+		} catch (e) {
+			toasts.error(String(e));
+		}
+	}
 	// The notes that are open, as tabs, for who has turned that on. A phone has no room for them.
-	const tabbed = $derived(noteDevice.inTabs && !phone && !unmade);
+	const tabbed = $derived(noteDevice.inTabs && !phone && !unmade && !byItself);
 	let noteTabs = $state<{ step(way: 1 | -1): void; closeCurrent(): void }>();
 	let tabBefore: string | undefined;
 	$effect(() => {
@@ -735,6 +754,16 @@
 				: []),
 			...remark,
 			...change,
+			...(isDesktop() && !byItself
+				? [
+						{
+							id: 'window',
+							label: 'Open in its own window',
+							run: () => import('../../menus').then((m) => m.openInWindow(note.id)),
+							unavailable: unmade?.why
+						}
+					]
+				: []),
 			{ id: 'link', label: 'Copy link', run: () => copyLink(), unavailable: unmade?.why },
 			...(source
 				? []
@@ -869,6 +898,9 @@
 </script>
 
 <svelte:window onkeydown={keys} />
+<svelte:head
+	>{#if byItself}<title>{title}</title>{/if}</svelte:head
+>
 
 <section
 	class="leaf"
@@ -890,7 +922,7 @@
 				<NoteTabs {ws} current={currentId} bind:this={noteTabs} />
 			{/await}
 		{/if}
-		{#if !treeOpen || phone}
+		{#if (!treeOpen || phone) && !byItself}
 			<button
 				class="icon"
 				type="button"
@@ -971,6 +1003,16 @@
 					{people.length === 1 ? 'is' : 'are'} here
 				</span>
 			</span>
+		{/if}
+		{#if isNoteWindow()}
+			<button
+				class="icon"
+				type="button"
+				aria-pressed={onTop}
+				aria-label="Keep this window on top"
+				title={onTop ? 'No longer keep this window on top' : 'Keep this window on top'}
+				onclick={toggleOnTop}><Pin size={16} fill={onTop ? 'currentColor' : 'none'} /></button
+			>
 		{/if}
 		{#if phone && editing}
 			<!-- Kept from taking focus, so the note's own blur ends the editing. -->

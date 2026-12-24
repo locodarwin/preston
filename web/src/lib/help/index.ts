@@ -809,6 +809,11 @@ export const HELP: Topic[] = [
 				keywords: ['shortcut', 'global', 'system', 'wayland', 'x11', 'keys', 'command']
 			},
 			{
+				id: 'note-window',
+				title: 'A note in its own window',
+				keywords: ['window', 'on top', 'pin', 'sticky', 'float', 'always on top', 'pop out']
+			},
+			{
 				id: 'closing',
 				title: 'Closing the window',
 				keywords: ['tray', 'icon', 'background', 'quit', 'close', 'running']

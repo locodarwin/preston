@@ -5,6 +5,7 @@
 
 mod confirm;
 mod local;
+mod note_windows;
 mod places;
 mod quick;
 mod signin;
@@ -278,13 +279,15 @@ fn allow_place(app: &AppHandle, origin: &str) {
         "allow-desktop-settings",
         "allow-desktop-set-quick-keys",
         "allow-desktop-set-keep-running",
+        "allow-desktop-open-note",
+        "allow-desktop-on-top",
     ];
     if app.state::<App>().smoke.is_some() {
         permissions.push("allow-smoke-report");
     }
     let capability = serde_json::json!({
         "identifier": format!("place-{}", origin.replace(|c: char| !c.is_ascii_alphanumeric(), "-")),
-        "windows": ["main"],
+        "windows": ["main", format!("{}*", note_windows::PREFIX)],
         "remote": { "urls": [format!("{origin}/*")] },
         "permissions": permissions,
     });
@@ -336,8 +339,9 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 }
 
 fn refresh_menu(app: &AppHandle) {
-    if let Ok(menu) = build_menu(app) {
-        let _ = app.set_menu(menu);
+    // The main window's own: a note in a window of its own has none.
+    if let (Ok(menu), Some(w)) = (build_menu(app), window(app)) {
+        let _ = w.set_menu(menu);
     }
 }
 
@@ -405,28 +409,41 @@ const WRITE_WAIT: Duration = Duration::from_millis(400);
 /// say so. Preston's pages save on it, those of older servers too.
 const GOING_AWAY: &str = "window.dispatchEvent(new PageTransitionEvent('pagehide')); true";
 
-/// Has the page save what it has not yet, and waits until that is done, though never for
-/// long: a page that hangs doesn't keep the app open. Not for the window's own thread,
-/// which the page needs meanwhile.
+/// Has every window's page save what it has not yet.
 fn let_page_save(app: &AppHandle) {
-    if app.state::<App>().current.lock().unwrap().is_none() {
-        return;
+    let mut windows = note_windows::all(app);
+    if app.state::<App>().current.lock().unwrap().is_some() {
+        windows.extend(window(app));
     }
-    let Some(w) = window(app) else { return };
+    let_pages_save(&windows);
+}
+
+/// Has these windows' pages save what they have not yet, and waits until that is done,
+/// though never for long: a page that hangs doesn't keep the app open. Not for the window's
+/// own thread, which the pages need meanwhile.
+fn let_pages_save(windows: &[tauri::WebviewWindow]) {
     let (told, saved) = std::sync::mpsc::channel();
-    let asked = w.eval_with_callback(GOING_AWAY, move |_| {
-        let _ = told.send(());
+    let asked = windows.iter().filter(|w| {
+        let told = told.clone();
+        w.eval_with_callback(GOING_AWAY, move |_| {
+            let _ = told.send(());
+        })
+        .is_ok()
     });
-    if asked.is_ok() && saved.recv_timeout(SAVE_WAIT).is_ok() {
+    let asked = asked.count();
+    let end = Instant::now() + SAVE_WAIT;
+    let said = (0..asked).take_while(|_| saved.recv_timeout(end.saturating_duration_since(Instant::now())).is_ok()).count();
+    if said > 0 {
         std::thread::sleep(WRITE_WAIT);
     }
 }
 
-/// The window's close button: it hides the window if Preston is to keep running, and else
-/// quits. The page goes on behind it, saving and sending, and saves at once what was typed
+/// The main window's close button: it hides the window if Preston is to keep running, or
+/// while a note is open in a window of its own, and else quits. The page goes on behind it, saving and sending, and saves at once what was typed
 /// a moment ago, as it does whenever it is out of sight.
 fn window_closed(app: &AppHandle) {
-    if !app.state::<App>().places.lock().unwrap().keep_running {
+    let keeps = app.state::<App>().places.lock().unwrap().keep_running;
+    if !keeps && note_windows::all(app).is_empty() {
         return close(app);
     }
     if let Some(w) = window(app) {
@@ -827,6 +844,10 @@ async fn forget_place(handle: AppHandle, id: String, delete: bool, typed: Option
     if state.current_place.lock().unwrap().as_deref() == Some(id.as_str()) {
         show_start(&handle, None);
     }
+    let running = state.local.lock().unwrap().get(&id).map(|s| s.origin.clone());
+    if let Some(origin) = running {
+        note_windows::close_those_of(&handle, &origin);
+    }
     drop(state.local.lock().unwrap().remove(&id));
     unlist(&handle, &id);
     Ok(())
@@ -881,6 +902,7 @@ fn begin_forget(app: &AppHandle, id: &str, remove: bool, delete: bool) -> Result
         });
         return Ok(());
     }
+    note_windows::close_those_of(app, &origin);
     allow_place(app, &origin);
     *state.current.lock().unwrap() = Some(origin.clone());
     *state.current_place.lock().unwrap() = Some(id.to_string());
@@ -1328,6 +1350,8 @@ fn main() {
             quick::desktop_settings,
             quick::desktop_set_quick_keys,
             tray::desktop_set_keep_running,
+            note_windows::desktop_open_note,
+            note_windows::desktop_on_top,
             smoke_report
         ])
         .setup(move |tauri_app| {
@@ -1463,9 +1487,13 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("starting the app");
     built.run(|handle, event| match event {
-        RunEvent::WindowEvent { event: WindowEvent::CloseRequested { api, .. }, .. } => {
+        RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { api, .. }, .. } => {
             api.prevent_close();
-            window_closed(handle);
+            if label.starts_with(note_windows::PREFIX) {
+                note_windows::closed(handle, &label);
+            } else {
+                window_closed(handle);
+            }
         }
         RunEvent::Exit => {
             // Stops the places on this computer, and only then replaces their program.

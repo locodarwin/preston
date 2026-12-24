@@ -26,6 +26,12 @@ pub fn may_take_keys() -> bool {
     !is_wayland(std::env::var("XDG_SESSION_TYPE").ok().as_deref(), std::env::var_os("WAYLAND_DISPLAY").is_some())
 }
 
+/// Whether a window can ask to stay on top. Wayland has no such thing, though the app's
+/// window may run in its X11 part, as the AppImage's does, which has.
+pub fn may_stay_on_top() -> bool {
+    may_take_keys() || std::env::var("GDK_BACKEND").is_ok_and(|b| b.starts_with("x11"))
+}
+
 fn is_wayland(session: Option<&str>, display: bool) -> bool {
     cfg!(target_os = "linux") && (session == Some("wayland") || (display && session != Some("x11")))
 }
@@ -138,7 +144,7 @@ pub fn open(app: &AppHandle) {
 pub fn desktop_take_quick(webview: Webview, app: State<App>) -> bool {
     let current = app.current.lock().unwrap().clone();
     let is_place = webview.url().is_ok_and(|page| current.is_some_and(|o| places::same_origin(&page, &o)));
-    is_place && app.quick.lock().unwrap().take().is_some_and(|t| t.elapsed() < WAITS)
+    webview.label() == "main" && is_place && app.quick.lock().unwrap().take().is_some_and(|t| t.elapsed() < WAITS)
 }
 
 /// The app's own settings on this computer, for Settings in the place on show.
