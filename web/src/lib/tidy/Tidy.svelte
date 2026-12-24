@@ -11,11 +11,12 @@
 	import { toasts } from '../toasts.svelte';
 	import { askServer } from './asking.svelte';
 	import { dropEmpty, emptyNotes, lostIn, type Lost } from './tidy';
+	import { untidy } from './untidy';
 
 	let { ws }: { ws: string } = $props();
 
 	const replica = $derived(engine.replica(ws));
-	const server = askServer(() => ws);
+	const server = askServer(() => ws, untidy);
 	const said = $derived(server.said);
 	const away = $derived(server.away);
 	let dropping = $state(false);

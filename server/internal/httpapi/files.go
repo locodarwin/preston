@@ -467,7 +467,7 @@ func (h *handlers) GetUntidy(w http.ResponseWriter, r *http.Request, notebookID 
 		h.fail(w, r, err)
 		return
 	}
-	out := api.Untidy{EmptyNotes: u.EmptyNotes, UnusedFiles: u.UnusedFiles}
+	out := api.Untidy{EmptyNotes: u.EmptyNotes}
 	out.Links = make([]api.LostLink, len(u.Links))
 	for i, l := range u.Links {
 		out.Links[i] = api.LostLink{NoteId: l.Note, TargetId: l.Target, InTrash: l.InTrash}
@@ -477,6 +477,19 @@ func (h *handlers) GetUntidy(w http.ResponseWriter, r *http.Request, notebookID 
 		out.Files[i] = api.LostFile{NoteId: f.Note, Kind: api.LostFileKind(f.Kind), Id: f.ID, InTrash: f.InTrash}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *handlers) GetFileUses(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	u, err := h.sync.FileUses(r.Context(), a.User.ID, notebookID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, api.FileUses{Files: u.Files, Versions: u.Versions})
 }
 
 func (h *handlers) GetFileLimits(w http.ResponseWriter, r *http.Request) {

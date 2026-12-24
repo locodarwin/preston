@@ -180,3 +180,8 @@
 	brings them back. You see only files that you may delete, and finding the ones no note uses needs
 	a connection: a file used in a note that you can't see isn't among them.
 </p>
+<p>
+	Before a file goes that something uses, Preston asks. That can be a note that shows it or links to
+	it, a template, or what a note said before. Without a connection it can't look everywhere, and
+	says so.
+</p>

@@ -1,12 +1,11 @@
-// Asks the server what there is to tidy while a page is open: at once, and again each
+// Asks the server something of a notebook while a page is open: at once, and again each
 // time the server is reached after it was not.
 import { untrack } from 'svelte';
 import { engine } from '../sync/engine.svelte';
-import { untidy, type Untidy } from './untidy';
 
 /** For a component's script. `away` is that it didn't answer, and nothing it said is there. */
-export function askServer(ws: () => string) {
-	let said = $state.raw<Untidy | null>(null);
+export function askServer<T>(ws: () => string, ask: (ws: string) => Promise<T | null>) {
+	let said = $state.raw<T | null>(null);
 	let away = $state(false);
 	let of = '';
 	$effect(() => {
@@ -20,16 +19,13 @@ export function askServer(ws: () => string) {
 				away = false;
 				of = at;
 			}
-			untidy(at).then(
-				(answer) => {
+			void ask(at)
+				.catch(() => null)
+				.then((answer) => {
 					if (over) return;
-					said = answer;
-					away = false;
-				},
-				() => {
-					if (!over && !said) away = true;
-				}
-			);
+					if (answer) said = answer;
+					away = !said;
+				});
 		});
 		return () => (over = true);
 	});
@@ -37,6 +33,7 @@ export function askServer(ws: () => string) {
 		get said() {
 			return said;
 		},
+
 		get away() {
 			return away;
 		}

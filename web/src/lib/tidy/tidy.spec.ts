@@ -58,7 +58,6 @@ const says = (more: Partial<Untidy>): Untidy => ({
 	links: [],
 	files: [],
 	empty_notes: [],
-	unused_files: [],
 	...more
 });
 const typed = (n: number, noteId: string, text: string) => {
@@ -194,6 +193,9 @@ describe('what takes up room', () => {
 		]);
 		expect(sizeOf(old)).toBe(30);
 		// A note here has come to use the second since the server was asked.
-		expect(unusedFiles(ws, all, [id(1), id(2)]).map((t) => t.file.name)).toEqual(['f1.txt']);
+		const unused = (files: string[]) =>
+			unusedFiles(ws, all, { files, versions: [] }).map((t) => t.file.name);
+		expect(unused([])).toEqual(['f1.txt']);
+		expect(unused([id(1)])).toEqual([]);
 	});
 });

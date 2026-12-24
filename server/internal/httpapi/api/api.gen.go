@@ -2948,6 +2948,15 @@ type FileUpload struct {
 	Version SyncRow `json:"version"`
 }
 
+// FileUses defines model for FileUses.
+type FileUses struct {
+	// Files The files that are used, by themselves or by the address of one of their versions.
+	Files []string `json:"files"`
+
+	// Versions The versions of files whose own address is used.
+	Versions []string `json:"versions"`
+}
+
 // FileVersion One upload of a file's bytes. Fetch them from /notebooks/{notebookId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.
 type FileVersion struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
@@ -4842,9 +4851,6 @@ type Untidy struct {
 
 	// Links Links in notes to a note that is gone for good, or in the trash.
 	Links []LostLink `json:"links"`
-
-	// UnusedFiles Files in Files that no note uses, not even one the caller can't see or one in the trash. No comment or template names them either.
-	UnusedFiles []string `json:"unused_files"`
 }
 
 // UpdateNotice A newer release of Preston than the one running, from GitHub, which the server asks once a day when PRESTON_UPDATE_CHECK is on (it is off unless set). Absent when none is known.
@@ -6854,6 +6860,9 @@ type ServerInterface interface {
 
 	// (POST /notebooks/{notebookId}/file-uploads)
 	UploadFile(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (GET /notebooks/{notebookId}/file-uses)
+	GetFileUses(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
 	// ListFileVersions List file versions
 	// (GET /notebooks/{notebookId}/file-versions)
 	ListFileVersions(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListFileVersionsParams)
@@ -9614,6 +9623,32 @@ func (siw *ServerInterfaceWrapper) UploadFile(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UploadFile(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFileUses operation middleware
+func (siw *ServerInterfaceWrapper) GetFileUses(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFileUses(w, r, notebookId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15744,6 +15779,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/file-saves", wrapper.SaveToFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/files-usage", wrapper.GetFilesUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/untidy", wrapper.GetUntidy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/file-uses", wrapper.GetFileUses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/tokens", wrapper.ListApiTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/tokens", wrapper.CreateApiToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/tokens/{tokenId}", wrapper.RevokeApiToken)

@@ -6,9 +6,17 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import Button from '../components/Button.svelte';
 	import EmptyState from '../components/EmptyState.svelte';
-	import ConfirmDialog from '../components/files/ConfirmDialog.svelte';
 	import FileBadge from '../components/files/FileBadge.svelte';
+	import InUseDialog from '../components/files/InUse.svelte';
 	import { pathTo } from '../files';
+	import {
+		askUses,
+		filesInUse,
+		isUsedHere,
+		notesUsing,
+		versionsInUse,
+		type InUse
+	} from '../files/uses';
 	import { Growing } from '../growing.svelte';
 	import { sizeWords } from '../sizes';
 	import { engine } from '../sync/engine.svelte';
@@ -29,9 +37,12 @@
 	const replica = $derived(engine.replica(ws));
 	const all = $derived(largestFiles(ws));
 
-	const server = askServer(() => ws);
-	const unusedIds = $derived(server.said?.unused_files ?? null);
-	const unused = $derived(unusedIds ? unusedFiles(ws, all, unusedIds) : []);
+	const server = askServer(
+		() => ws,
+		(at) => askUses(at, 60_000)
+	);
+	const unused = $derived(server.said ? unusedFiles(ws, all, server.said) : []);
+	const usedIds = $derived(new Set(server.said?.files));
 	const old = $derived(oldVersions(all));
 
 	type Kind = 'largest' | 'unused' | 'old';
@@ -54,14 +65,11 @@
 	const plural = (n: number, one: string) =>
 		`${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`;
 	const versionsIn = (list: Taking[]) => list.reduce((n, t) => n + t.versions.length, 0);
-	const linkedBy = (t: Taking) => replica?.fileLinks(t.file.id).length ?? 0;
-	/** Whether a note uses it: one links to it here, or the server says that one does, in its text say. */
-	const isUsed = (t: Taking) =>
-		linkedBy(t) > 0 || (unusedIds !== null && !unusedIds.includes(t.file.id));
-	const usedWords = (t: Taking) => {
-		const n = linkedBy(t);
-		return n ? `used in ${plural(n, 'note')}` : 'used in a note';
-	};
+	function usedWords(t: Taking): string {
+		const n = notesUsing(ws, t.file.id).length;
+		if (n) return `used in ${plural(n, 'note')}`;
+		return usedIds.has(t.file.id) || isUsedHere(ws, t.file.id) ? 'in use' : '';
+	}
 
 	function whereIs(t: Taking): string {
 		const { subnotebookId, folderId } = t.file;
@@ -73,14 +81,28 @@
 	}
 	function about(kind: Kind, t: Taking): string {
 		if (kind === 'old') return `${whereIs(t)}, ${plural(t.versions.length, 'old version')}`;
-		return isUsed(t) ? `${whereIs(t)}, ${usedWords(t)}` : whereIs(t);
+		return [whereIs(t), usedWords(t)].filter(Boolean).join(', ');
 	}
 
-	/** Files that notes use, asked about before they go. */
-	let asking = $state.raw<{ kind: Kind; list: Taking[] } | null>(null);
-	function drop(kind: Kind, list: Taking[]) {
-		if (kind !== 'old' && list.some(isUsed)) asking = { kind, list };
-		else void reallyDrop(kind, list);
+	/** What is used, asked about before it goes: as of the press, not of when the page opened. */
+	let asking = $state.raw<{ kind: Kind; list: Taking[]; found: InUse } | null>(null);
+	let isLooking = false;
+	async function drop(kind: Kind, list: Taking[]) {
+		if (isLooking) return;
+		isLooking = true;
+		const look =
+			kind === 'old'
+				? versionsInUse(
+						ws,
+						list.flatMap((t) => t.versions)
+					)
+				: filesInUse(
+						ws,
+						list.map((t) => t.file)
+					);
+		const found = await look.finally(() => (isLooking = false));
+		if (found) asking = { kind, list, found };
+		else await reallyDrop(kind, list);
 	}
 	async function reallyDrop(kind: Kind, list: Taking[]) {
 		asking = null;
@@ -125,7 +147,7 @@
 					size="sm"
 					variant="danger"
 					disabled={!chosen.length}
-					onclick={() => drop(kind, chosen)}
+					onclick={() => void drop(kind, chosen)}
 					>{chosen.length
 						? kind === 'old'
 							? `Delete ${plural(versionsIn(chosen), 'old version')}, ${sizeWords(sizeOf(chosen))}`
@@ -177,8 +199,8 @@
 			unused,
 			server.away
 				? 'Finding these needs a connection.'
-				: unusedIds
-					? 'Every file is used in a note.'
+				: server.said
+					? 'Every file is in use.'
 					: 'Looking…'
 		)}
 		{@render section(
@@ -192,22 +214,11 @@
 {/if}
 
 {#if asking}
-	{@const used = asking.list.filter(isUsed)}
-	<ConfirmDialog
-		title="Delete what's in use?"
-		action="Delete"
+	<InUseDialog
+		found={asking.found}
 		onclose={() => (asking = null)}
 		onconfirm={() => asking && void reallyDrop(asking.kind, asking.list)}
-	>
-		<p>
-			{used.length === 1
-				? `${used[0]!.file.name} is ${usedWords(used[0]!)}.`
-				: `${used.length} of these files are used in notes.`}
-		</p>
-		<p>
-			They'll show the file as deleted. The trash keeps it for 30 days, so you can bring it back.
-		</p>
-	</ConfirmDialog>
+	/>
 {/if}
 
 <style>

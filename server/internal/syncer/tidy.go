@@ -3,7 +3,7 @@ package syncer
 // What Tidy and What takes up room can't know from a device's own copy: which notes and
 // files that a text names are gone for good, and not only out of this person's sight; which
 // notes have nothing in them, by the server's own rule and with nothing in their history;
-// and which files no note uses, one that this person can't see included. It only looks.
+// and which files are used, by a note that this person can't see too. It only looks.
 
 import (
 	"context"
@@ -32,10 +32,9 @@ type LostFile struct {
 
 // Untidy is what there is to tidy up in a notebook, as far as the one asking sees it.
 type Untidy struct {
-	Links       []LostLink
-	Files       []LostFile
-	EmptyNotes  []string
-	UnusedFiles []string
+	Links      []LostLink
+	Files      []LostFile
+	EmptyNotes []string
 }
 
 // What a note's text names a file, a picture and a version of a file with.
@@ -52,20 +51,17 @@ var (
 // have made it just now, to write in.
 const restedFor = time.Hour
 
-// Untidy looks through a notebook for what is lost, empty and unused.
+// Untidy looks through a notebook for what is lost and what is empty.
 func (s *Service) Untidy(ctx context.Context, userID, notebookID string) (*Untidy, error) {
 	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
-	out := &Untidy{Links: []LostLink{}, Files: []LostFile{}, EmptyNotes: []string{}, UnusedFiles: []string{}}
+	out := &Untidy{Links: []LostLink{}, Files: []LostFile{}, EmptyNotes: []string{}}
 	if err := s.lost(ctx, v, notebookID, out); err != nil {
 		return nil, err
 	}
 	if out.EmptyNotes, err = s.emptyNotes(ctx, v, notebookID); err != nil {
-		return nil, err
-	}
-	if out.UnusedFiles, err = s.unusedFiles(ctx, v, notebookID); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -220,33 +216,59 @@ func (s *Service) emptyNotes(ctx context.Context, v *viewer, notebookID string) 
 	return out, nil
 }
 
-// unusedFiles are the live files someone may delete that no note uses, wherever it is:
-// none links to one, and nothing written in a note, its fields, a comment or a template
-// names one or a version of one. A note in the trash uses its files still.
-func (s *Service) unusedFiles(ctx context.Context, v *viewer, notebookID string) ([]string, error) {
-	d := s.st.DB()
-	used := map[string]bool{}
-	err := eachPair(ctx, d, `SELECT '', body FROM notes WHERE body LIKE '%file%'
-		UNION ALL SELECT '', value FROM note_fields WHERE deleted_at IS NULL AND value LIKE '%file%'
-		UNION ALL SELECT '', body FROM note_comments WHERE body LIKE '%file%'
-		UNION ALL SELECT '', body FROM note_templates WHERE body LIKE '%file%'`, nil, func(_, text string) {
-		for _, id := range anyID.FindAllString(text, -1) {
-			used[strings.ToLower(id)] = true
-		}
-	})
+// FileUses is which files and versions of files in a notebook something uses.
+type FileUses struct {
+	Files, Versions []string
+}
+
+// textsWithFiles are all the places a person can write an address in: what is there now, what
+// was taken off a note and can be put back, and what a note said before. A note in the
+// trash uses its files still.
+var textsWithFiles = []struct{ table, column string }{
+	{"notes", "body"},
+	{"note_versions", "body"},
+	{"note_fields", "value"},
+	{"note_comments", "body"},
+	{"note_templates", "body"},
+	{"subnotebooks", "description"},
+}
+
+// FileUses gives the live files someone sees that are used, wherever that is: a note links
+// to one, or something written names one or a version of one. It is the one place that
+// knows, for whoever is about to delete a file. That it is used is all they hear, and not
+// where.
+func (s *Service) FileUses(ctx context.Context, userID, notebookID string) (*FileUses, error) {
+	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
 	}
+	d := s.st.DB()
+	named, used := map[string]bool{}, map[string]bool{}
+	for _, in := range textsWithFiles {
+		err := eachPair(ctx, d, "SELECT '', "+in.column+" FROM "+in.table+" WHERE "+in.column+" LIKE '%file%'", nil, func(_, text string) {
+			for _, id := range anyID.FindAllString(text, -1) {
+				named[strings.ToLower(id)] = true
+			}
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	err = eachPair(ctx, d, rebind(d.Dialect, "SELECT file_id, '' FROM note_files WHERE notebook_id = ? AND deleted_at IS NULL"), []any{notebookID}, func(file, _ string) { used[file] = true })
+	if err != nil {
+		return nil, err
+	}
+	versionOf := map[string]string{}
 	err = eachPair(ctx, d, rebind(d.Dialect, "SELECT file_id, id FROM file_versions WHERE notebook_id = ?"), []any{notebookID}, func(file, version string) {
-		if used[version] {
-			used[file] = true
+		if named[version] {
+			used[file], versionOf[version] = true, file
 		}
 	})
 	if err != nil {
 		return nil, err
 	}
 	e := entities["file"]
-	query, args := "SELECT id FROM files WHERE notebook_id = ? AND deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM note_files l WHERE l.file_id = files.id AND l.deleted_at IS NULL)", []any{notebookID}
+	query, args := "SELECT id FROM files WHERE notebook_id = ? AND deleted_at IS NULL", []any{notebookID}
 	if cond, more := seenWhere(e, v, notebookID, "files", false, 0); cond != "" {
 		query, args = query+" AND "+cond, append(args, more...)
 	}
@@ -254,7 +276,19 @@ func (s *Service) unusedFiles(ctx context.Context, v *viewer, notebookID string)
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(append([]string{}, ids...), func(id string) bool { return used[id] }), nil
+	out, seen := &FileUses{Files: []string{}, Versions: []string{}}, map[string]bool{}
+	for _, id := range ids {
+		if seen[id] = true; used[id] || named[id] {
+			out.Files = append(out.Files, id)
+		}
+	}
+	for version, file := range versionOf {
+		if seen[file] {
+			out.Versions = append(out.Versions, version)
+		}
+	}
+	slices.Sort(out.Versions)
+	return out, nil
 }
 
 // eachPair reads the rows of a query of two texts.

@@ -3,6 +3,7 @@
 // to say (untidy.ts), and what it calls empty is looked at once more here.
 import { Doc, applyUpdate } from 'yjs';
 import { attachmentOf } from '../attachmentUrl';
+import { notesUsing } from '../files/uses';
 import { linkTarget } from '../links';
 import { mayEdit } from '../subnotebookRole';
 import { hasOnlyText, parentsIn, saysNothing } from '../sync/blankNotes';
@@ -60,12 +61,9 @@ export function lostIn(ws: string, said: Untidy | null): Lost[] {
 				const to = linkTarget(href!)?.id;
 				if (to && replica.note(to) && !replica.isLive(to)) add(r.id, 'note', to, true);
 			}
-			for (const row of replica.rowsOnNote(r.id)) {
-				if (row.entity !== 'note_file' || row.values.deleted_at != null) continue;
-				const file = String(row.values.file_id);
-				if (replica.file(file)?.deletedAt) add(r.id, 'file', file, true);
-			}
 		}
+		for (const f of replica.trashedFiles())
+			for (const id of notesUsing(ws, f.id)) add(id, 'file', f.id, true);
 	}
 	return [...out.values()];
 }

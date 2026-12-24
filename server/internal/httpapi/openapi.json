@@ -3876,7 +3876,7 @@
           "sync"
         ],
         "operationId": "getUntidy",
-        "description": "What there is to tidy up in the notebook, as far as the caller sees it: links, pictures and files in notes that lead to nothing, notes with nothing in them, and files that no note uses. It changes nothing. Of what is there but out of the caller's sight it says nothing.",
+        "description": "What there is to tidy up in the notebook, as far as the caller sees it: links, pictures and files in notes that lead to nothing, and notes with nothing in them. It changes nothing. Of what is there but out of the caller's sight it says nothing.",
         "parameters": [
           {
             "$ref": "#/components/parameters/NotebookId"
@@ -3889,6 +3889,35 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Untidy"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/file-uses": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "getFileUses",
+        "description": "Which of the files the caller sees are used: linked to a note, or named in the text of a note, one of its older versions, a field, a comment, a template or a subnotebook's description. A note in the trash uses its files too, and so does one the caller can't see, though the answer doesn't say where a file is used. Worth asking before one is deleted.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileUses"
                 }
               }
             }
@@ -10043,8 +10072,7 @@
         "required": [
           "links",
           "files",
-          "empty_notes",
-          "unused_files"
+          "empty_notes"
         ],
         "properties": {
           "links": {
@@ -10067,10 +10095,26 @@
             "items": {
               "type": "string"
             }
-          },
-          "unused_files": {
+          }
+        }
+      },
+      "FileUses": {
+        "type": "object",
+        "required": [
+          "files",
+          "versions"
+        ],
+        "properties": {
+          "files": {
             "type": "array",
-            "description": "Files in Files that no note uses, not even one the caller can't see or one in the trash. No comment or template names them either.",
+            "description": "The files that are used, by themselves or by the address of one of their versions.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "versions": {
+            "type": "array",
+            "description": "The versions of files whose own address is used.",
             "items": {
               "type": "string"
             }

@@ -103,7 +103,7 @@ test('old versions and unused files go, with what that frees, and come back', as
 	await list(page, 'Largest files').getByRole('checkbox', { name: 'used.txt' }).check();
 	await page.getByRole('button', { name: /^Delete 1 file, .+: Largest files$/ }).click();
 	const ask = page.getByRole('dialog', { name: "Delete what's in use?" });
-	await expect(ask).toContainText('used.txt is used in a note.');
+	await expect(ask).toContainText('used.txt is used in 1 note.');
 	await ask.getByRole('button', { name: 'Cancel' }).click();
 	expect(await filesOf(page, ws)).toEqual(['loose.txt', 'used.txt']);
 	await context.close();
@@ -183,6 +183,65 @@ routed(
 	}
 );
 
+test('whether a file is in use is looked at as Delete is pressed, wherever that is', async ({
+	browser,
+	isMobile
+}) => {
+	test.slow();
+	const { page, context, ws } = await someone(browser);
+	const [plan, map] = [
+		await put(page, ws, 'plan.txt', [30, 20]),
+		await put(page, ws, 'map.txt', [40, 10])
+	];
+	const said = await makeNote(page, ws, { title: 'Says it', body: 'Nothing yet.' });
+	const all = await apiCall(page, 'GET', `/notebooks/${ws}/file-versions`);
+	const old = (all.body.items as { id: string; file_id: string; number: number }[]).find(
+		(v) => v.file_id === map && v.number === 1
+	)!;
+	await page.goto(`/files/space?ws=${ws}`);
+	const unused = list(page, 'Files no note uses');
+	await expect(unused.getByRole('listitem')).toHaveCount(2);
+	await unused.getByRole('checkbox', { name: 'plan.txt' }).check();
+	await list(page, 'Old versions').getByRole('checkbox', { name: 'map.txt' }).check();
+	// Another device writes it into a note and takes it out again: only the note's history has it.
+	const says = (body: string) => apiCall(page, 'PATCH', `/notebooks/${ws}/notes/${said}`, { body });
+	expect((await says(`[plan](/files?file=${plan})`)).status).toBe(200);
+	const drop = page.getByRole('button', { name: /^Delete 1 file, .+: Files no note uses$/ });
+	const ask = page.getByRole('dialog', { name: "Delete what's in use?" });
+	await expect(async () => {
+		// Its list has let go of it once the edit has come, and with it the button.
+		if (await drop.isVisible()) await drop.click({ timeout: 1_000 });
+		else await expect(unused.getByText('plan.txt')).toHaveCount(0);
+		if (await ask.isVisible()) await ask.getByRole('button', { name: 'Cancel' }).click();
+	}).toPass();
+	expect(await filesOf(page, ws)).toEqual(['map.txt', 'plan.txt']);
+
+	// An old version that a note shows by its own address.
+	expect((await says(`![map](/api/v1/notebooks/${ws}/file-versions/${old.id}/file)`)).status).toBe(
+		200
+	);
+	await page.getByRole('button', { name: /^Delete 1 old version,/ }).click();
+	await expect(ask).toContainText('Version 1 is used by itself');
+	await ask.getByRole('button', { name: 'Cancel' }).click();
+
+	// In Files: the note is in Used in, and Delete asks, also for a folder around it.
+	await page.goto(`/files?ws=${ws}&file=${map}`);
+	if (isMobile) {
+		await page.getByRole('button', { name: 'More for this file' }).click();
+		await page.getByRole('menuitem', { name: 'Versions and details' }).click();
+	}
+	const about = page.getByRole('complementary', { name: 'About this file' });
+	await expect(about.getByRole('link', { name: 'Says it' })).toBeVisible();
+	await about.getByRole('button', { name: 'Delete version 1' }).click();
+	await expect(ask).toContainText('Version 1 is used by itself');
+	await ask.getByRole('button', { name: 'Cancel' }).click();
+	await about.getByRole('button', { name: 'Delete file' }).click();
+	await expect(ask).toContainText('map.txt is used in 1 note.');
+	await ask.getByRole('button', { name: 'Delete' }).click();
+	await expect.poll(() => filesOf(page, ws)).toEqual(['plan.txt']);
+	await context.close();
+});
+
 test('without a connection both pages say what they know and what they do not', async ({
 	browser
 }) => {
@@ -209,6 +268,10 @@ test('without a connection both pages say what they know and what they do not', 
 	await expect(page.getByText('Finding these needs a connection.')).toBeVisible();
 	await page.getByRole('checkbox', { name: 'big.txt' }).first().check();
 	await page.getByRole('button', { name: /^Delete 1 old version,/ }).click();
+	// Whether something else uses it isn't known here.
+	const ask = page.getByRole('dialog', { name: 'Delete anyway?' });
+	await expect(ask).toContainText("Without a connection, Preston can't tell");
+	await ask.getByRole('button', { name: 'Delete' }).click();
 	await expect(page.getByText('No file has an old version.')).toBeVisible();
 	await offline(context, false);
 	// Asked again once it is there.

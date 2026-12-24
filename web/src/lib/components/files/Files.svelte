@@ -49,6 +49,7 @@
 		splitName,
 		type Picked
 	} from '../../files';
+	import { filesInUse, notesUsing, type InUse } from '../../files/uses';
 	import { sizeWords } from '../../sizes';
 	import { uploads } from '../../fileUploads.svelte';
 	import { Growing } from '../../growing.svelte';
@@ -339,9 +340,8 @@
 
 	// What a row says.
 	function usedIn(f: StoredFile): string {
-		const links = replica?.fileLinks(f.id) ?? [];
-		if (!links.length) return '';
-		return `${links.length} ${links.length === 1 ? 'note' : 'notes'}`;
+		const n = notesUsing(ws, f.id).length;
+		return n ? `${n} ${n === 1 ? 'note' : 'notes'}` : '';
 	}
 	const changed = (f: StoredFile) => (f.current ? formatDate(new Date(f.current.at)) : '');
 	const byWhom = (f: StoredFile) =>
@@ -368,7 +368,8 @@
 	} | null>(null);
 	let moving = $state<Item[] | null>(null);
 	let attaching = $state<StoredFile[] | null>(null);
-	let deleting = $state<{ items: Item[]; used: string } | null>(null);
+	let deleting = $state.raw<{ items: Item[]; found: InUse } | null>(null);
+	let asking = false;
 	let checkingIn = $state<StoredFile | null>(null);
 	let releasing = $state<StoredFile | null>(null);
 
@@ -382,11 +383,13 @@
 		return `${holderOf(f)} has ${f.name} checked out${since ? ` since ${since}` : ''}. ${then}`;
 	}
 	/** A file someone else has checked out among what deleting these would take. */
-	function heldAmong(items: Item[]): StoredFile | undefined {
+	const heldAmong = (items: Item[]): StoredFile | undefined =>
+		filesAmong(items).find((f) => heldBy(f, me) === 'other');
+	/** Files, and those in folders, however deep. */
+	function filesAmong(items: Item[]): StoredFile[] {
 		const folders = new Set(items.filter((i) => i.kind === 'folder').map((i) => i.id));
 		const files = new Set(items.filter((i) => i.kind === 'file').map((i) => i.id));
-		return replica?.allFiles().find((f) => {
-			if (heldBy(f, me) !== 'other') return false;
+		return (replica?.allFiles() ?? []).filter((f) => {
 			if (files.has(f.id)) return true;
 			if (!f.folderId || !folders.size) return false;
 			return pathTo(f.folderId, (id) => replica?.folder(id)).some((up) => folders.has(up.id));
@@ -476,27 +479,18 @@
 	}
 
 	/** Files in use are named before they go: the notes show them as gone. */
-	function askDelete(list: Entry[]) {
+	async function askDelete(list: Entry[]) {
 		const items = itemsOf(list);
-		if (!items.length) return;
+		if (!items.length || asking) return;
 		const held = heldAmong(items);
 		if (held) {
 			toasts.show(heldBack(held, "It can be deleted once it's checked in."));
 			return;
 		}
-		const files = list.flatMap((e) => (e.kind === 'file' ? [e.file] : []));
-		const used = files.filter((f) => (replica?.fileLinks(f.id).length ?? 0) > 0);
-		if (used.length) {
-			deleting = {
-				items,
-				used:
-					used.length === 1
-						? `${used[0].name} is used in ${usedIn(used[0])}.`
-						: `${used.length} of these files are used in notes.`
-			};
-			return;
-		}
-		void reallyDelete(items);
+		asking = true;
+		const found = await filesInUse(ws, filesAmong(items)).finally(() => (asking = false));
+		if (found) deleting = { items, found };
+		else await reallyDelete(items);
 	}
 	async function reallyDelete(items: Item[]) {
 		deleting = null;
@@ -576,7 +570,7 @@
 				{ id: 'rename', label: 'Rename…', run: () => askRename(e) },
 				{ id: 'move', label: 'Move to…', run: () => (moving = itemsOf([e])) },
 				'separator',
-				{ id: 'delete', label: 'Delete', danger: true, run: () => askDelete([e]) }
+				{ id: 'delete', label: 'Delete', danger: true, run: () => void askDelete([e]) }
 			);
 		}
 		return { name, kind: 'folder actions', items };
@@ -596,7 +590,7 @@
 		items.push(
 			{ id: 'move', label: 'Move to…', run: () => (moving = itemsOf(list)) },
 			'separator',
-			{ id: 'delete', label: 'Delete', danger: true, run: () => askDelete(list) }
+			{ id: 'delete', label: 'Delete', danger: true, run: () => void askDelete(list) }
 		);
 		return { name: `${list.length} selected`, kind: 'selection actions', items };
 	}
@@ -638,7 +632,7 @@
 					label: 'Delete',
 					danger: true,
 					unavailable: heldBack(e.file, "It can be deleted once it's checked in.") || undefined,
-					run: () => askDelete([e])
+					run: () => void askDelete([e])
 				}
 			]
 		};
@@ -733,7 +727,7 @@
 				id: 'delete',
 				label: 'Delete this folder',
 				danger: true,
-				run: () => askDelete([here])
+				run: () => void askDelete([here])
 			});
 		return { name: title, kind: 'folder actions', items };
 	}
@@ -990,7 +984,7 @@
 				back={() => go({ file: null })}
 				backLabel={`Back to ${title}`}
 				onattach={(f) => (attaching = [f])}
-				ondelete={(f) => askDelete([{ kind: 'file', id: f.id, name: f.name, file: f }])}
+				ondelete={(f) => void askDelete([{ kind: 'file', id: f.id, name: f.name, file: f }])}
 				oncheckout={(f) => void checkOut(f)}
 				oncheckin={(f) => (checkingIn = f)}
 				onrelease={(f) => (releasing = f)}
@@ -1213,7 +1207,7 @@
 						<Button size="sm" onclick={() => (attaching = chosenFiles)}>Attach to a note…</Button>
 						<Button size="sm" onclick={() => void copyLinks(chosenFiles)}>Copy link</Button>
 					{/if}
-					<Button size="sm" variant="danger" onclick={() => askDelete(chosen)}>Delete</Button>
+					<Button size="sm" variant="danger" onclick={() => void askDelete(chosen)}>Delete</Button>
 					<Button size="sm" variant="ghost" onclick={() => toggleAll(false)}>Clear</Button>
 				</div>
 			{/if}
@@ -1390,7 +1384,8 @@
 						type="button"
 						class="danger"
 						disabled={!chosen.length}
-						onclick={() => askDelete(chosen)}><Trash size={20} aria-hidden="true" />Delete</button
+						onclick={() => void askDelete(chosen)}
+						><Trash size={20} aria-hidden="true" />Delete</button
 					>
 					<button
 						type="button"
@@ -1537,18 +1532,12 @@
 	{/await}
 {/if}
 {#if deleting}
-	{#await part( () => import('./ConfirmDialog.svelte'), () => (deleting = null) ) then { default: ConfirmDialog }}
-		<ConfirmDialog
-			title="Delete what's in use?"
-			action="Delete"
+	{#await part( () => import('./InUse.svelte'), () => (deleting = null) ) then { default: InUse }}
+		<InUse
+			found={deleting.found}
 			onclose={() => (deleting = null)}
 			onconfirm={() => deleting && void reallyDelete(deleting.items)}
-		>
-			<p>{deleting.used}</p>
-			<p>
-				They'll show the file as deleted. The trash keeps it for 30 days, so you can bring it back.
-			</p>
-		</ConfirmDialog>
+		/>
 	{/await}
 {/if}
 

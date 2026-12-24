@@ -7,7 +7,7 @@ import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import type { Clock, Made } from './hlc';
 import type { Filter } from '../find/match';
-import { linksIn } from '../links';
+import { filesIn, linksIn } from '../links';
 import { countTags, type TagCount } from '../tags';
 import { bySortKey } from './sortkey';
 import { startOf } from './hlc';
@@ -254,6 +254,15 @@ export const NOTE_ROWS = (Object.keys(DEFAULTS) as Entity[]).filter(
 	(e) => 'note_id' in DEFAULTS[e]
 );
 
+/** Where the text of each entity is that a person can put a file's address in. */
+const TEXTS: Partial<Record<Entity, string>> = {
+	note: 'body',
+	note_field: 'value',
+	note_comment: 'body',
+	note_template: 'body',
+	subnotebook: 'description'
+};
+
 /** Rows grouped under a key, for the indexes below. */
 type Index = Map<string, Map<string, Row>>;
 
@@ -306,6 +315,8 @@ export class Replica {
 	#byPlace: Index = new Map();
 	// Notes by what their text links to (links.ts).
 	#linksTo: Index = new Map();
+	// What has the address of a file, or of a version of one, in its text (files/uses.ts).
+	#namesFile: Index = new Map();
 	// Files: folders by the folder they are in and files by theirs (the
 	// top of a subnotebook's or the notebook's files is top:<subnotebook or ''>),
 	// and a file's versions and links by the file.
@@ -329,6 +340,9 @@ export class Replica {
 		const body = row.entity === 'note' ? v.body : null;
 		if (typeof body === 'string' && body.includes(']('))
 			for (const target of linksIn(body)) index(this.#linksTo, target, row, add);
+		const text = v[TEXTS[row.entity] ?? ''];
+		if (typeof text === 'string' && text.includes('file'))
+			for (const id of filesIn(text)) index(this.#namesFile, id, row, add);
 	}
 
 	#set(row: Row) {
@@ -498,6 +512,7 @@ export class Replica {
 			this.#byNote,
 			this.#byPlace,
 			this.#linksTo,
+			this.#namesFile,
 			this.#inFolder,
 			this.#byFile
 		])
@@ -789,6 +804,13 @@ export class Replica {
 		return this.#live('file').map((r) => this.#file(r));
 	}
 
+	/** The files in the trash. */
+	trashedFiles(): StoredFile[] {
+		void this.#version;
+		const rows = [...(this.#byEntity.get('file')?.values() ?? [])];
+		return rows.filter((r) => r.values.deleted_at != null).map((r) => this.#file(r));
+	}
+
 	/** A file's live versions, newest first: the first is the one it shows. */
 	fileVersions(fileId: string): FileVersion[] {
 		return this.#liveIn(this.#byFile, `file_version/${fileId}`)
@@ -805,6 +827,23 @@ export class Replica {
 			if (note && !note.deletedAt) out.push({ id, linkId: r.id });
 		}
 		return out;
+	}
+
+	/** Whether a file is attached to any note, one in the trash too. */
+	isAttached(fileId: string): boolean {
+		return this.#liveIn(this.#byFile, `note_file/${fileId}`).length > 0;
+	}
+
+	/** Every version a file ever had here, those deleted too. */
+	fileVersionIds(fileId: string): string[] {
+		void this.#version;
+		return [...(this.#byFile.get(`file_version/${fileId}`)?.keys() ?? [])];
+	}
+
+	/** The rows with the address of a file, or of a version of one, in their text, deleted ones too. */
+	namingFile(id: string): Row[] {
+		void this.#version;
+		return [...(this.#namesFile.get(id)?.values() ?? [])];
 	}
 
 	/** The files a note links to, by name; a file deleted is left out. */

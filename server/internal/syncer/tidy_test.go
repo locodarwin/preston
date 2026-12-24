@@ -153,8 +153,9 @@ func TestTidyingAnEmptyNoteLosesNothing(t *testing.T) {
 	})
 }
 
-// A file counts as used by any note that uses it in any way, seen or not, in the trash or not.
-func TestUntidyUnusedFiles(t *testing.T) {
+// A file is used by any note that uses it in any way, seen or not, in the trash or not, and
+// by what can be put back.
+func TestFileUses(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		w := newWorld(t, d)
@@ -174,6 +175,7 @@ func TestUntidyUnusedFiles(t *testing.T) {
 		uses := func(note, file string) syncer.Op {
 			return op("note_file", pairID(note, file), later(2), map[string]any{"note_id": note, "file_id": file, "added_by": w.users["owner"], "deleted_at": nil})
 		}
+		link := func(file string) string { return "[f](/files?file=" + file + ")" }
 		file(home, "unused in Home")
 		file(yard, "unused in Yard")
 		attached, binned, cut, said, copied := note(yard), note(yard), note(yard), note(home), note(home)
@@ -181,21 +183,48 @@ func TestUntidyUnusedFiles(t *testing.T) {
 		wasOn := file(yard, "taken off a note")
 		w.all("owner", uses(cut, wasOn))
 		w.all("owner", op("note_file", pairID(cut, wasOn), later(3), deletedNow()), op("note", binned, later(3), deletedNow()))
-		w.says(said, "[f](/files?file="+file(yard, "linked in a note out of sight")+")")
-		w.says(copied, "![f](/api/v1/notebooks/"+w.ws+"/file-versions/"+versions[file(yard, "shown by its version")]+"/file)")
+		w.says(said, link(file(yard, "linked in a note out of sight")))
+		shown := file(yard, "shown by its version")
+		w.says(copied, "![f](/api/v1/notebooks/"+w.ws+"/file-versions/"+versions[shown]+"/file)")
 		w.all("owner", threadOn(w.users["owner"], said, uuid.NewString(), uuid.NewString(), "See /files?file="+file(yard, "named in a comment"), later(3))...)
+		field := syncer.NoteFieldID(said, "plan")
+		w.all("owner", op("note_field", field, later(3), fieldOn(said, "plan", "Plan", "long_text", link(file(yard, "in a field taken off")))))
+		w.all("owner", op("note_field", field, later(4), deletedNow()))
+		w.all("owner", op("note_template", uuid.NewString(), later(3), map[string]any{"name": "Day", "color": "blue", "body": link(file(yard, "in a template")), "sort_key": "a0"}))
+		w.all("owner", op("subnotebook", home, later(3), map[string]any{"description": link(file(yard, "in a description"))}))
+		_, err := d.Exec(rebind(d, "INSERT INTO note_versions (id, notebook_id, note_id, actor_id, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"),
+			uuid.NewString(), w.ws, said, w.users["owner"], link(file(yard, "in an older version")), "2026-12-01 10:00:00+00:00", "2026-12-01 10:00:00+00:00")
+		must(t, err)
 		want := func(role string, want ...string) {
 			t.Helper()
+			u, err := w.svc.FileUses(ctx, w.users[role], w.ws)
+			must(t, err)
+			used := map[string]bool{}
+			for _, id := range u.Files {
+				used[id] = true
+			}
 			var got []string
-			for _, id := range w.untidy(role).UnusedFiles {
-				got = append(got, names[id])
+			for id, name := range names {
+				if !used[id] {
+					got = append(got, name)
+				}
 			}
 			slices.Sort(got)
 			if !slices.Equal(got, want) {
 				t.Errorf("%s: unused are %v, want %v", role, got, want)
 			}
+			if !slices.Equal(u.Versions, []string{versions[shown]}) {
+				t.Errorf("%s: the versions used are %v", role, u.Versions)
+			}
 		}
 		want("owner", "taken off a note", "unused in Home", "unused in Yard")
-		want("guest", "taken off a note", "unused in Yard")
+		hidden := file(home, "linked in Home")
+		w.says(attached, link(hidden))
+		// A guest hears of no file that is out of their sight.
+		u, err := w.svc.FileUses(ctx, w.users["guest"], w.ws)
+		must(t, err)
+		if slices.Contains(u.Files, hidden) || !slices.Contains(u.Files, shown) {
+			t.Errorf("a guest hears of %v", u.Files)
+		}
 	})
 }

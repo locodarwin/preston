@@ -1779,8 +1779,25 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description What there is to tidy up in the notebook, as far as the caller sees it: links, pictures and files in notes that lead to nothing, notes with nothing in them, and files that no note uses. It changes nothing. Of what is there but out of the caller's sight it says nothing. */
+		/** @description What there is to tidy up in the notebook, as far as the caller sees it: links, pictures and files in notes that lead to nothing, and notes with nothing in them. It changes nothing. Of what is there but out of the caller's sight it says nothing. */
 		get: operations['getUntidy'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/file-uses': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Which of the files the caller sees are used: linked to a note, or named in the text of a note, one of its older versions, a field, a comment, a template or a subnotebook's description. A note in the trash uses its files too, and so does one the caller can't see, though the answer doesn't say where a file is used. Worth asking before one is deleted. */
+		get: operations['getFileUses'];
 		put?: never;
 		post?: never;
 		delete?: never;
@@ -3406,8 +3423,12 @@ export interface components {
 			files: components['schemas']['LostFile'][];
 			/** @description Notes the caller may delete that have no title, word, tag or anything else in them, now or in their history, and haven't changed for an hour. Daily notes are never among them. */
 			empty_notes: string[];
-			/** @description Files in Files that no note uses, not even one the caller can't see or one in the trash. No comment or template names them either. */
-			unused_files: string[];
+		};
+		FileUses: {
+			/** @description The files that are used, by themselves or by the address of one of their versions. */
+			files: string[];
+			/** @description The versions of files whose own address is used. */
+			versions: string[];
 		};
 		LostLink: {
 			note_id: string;
@@ -8077,6 +8098,29 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['Untidy'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getFileUses: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FileUses'];
 				};
 			};
 			default: components['responses']['Error'];

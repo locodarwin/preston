@@ -4,9 +4,9 @@
 	// stands for the other files whose names are taken.
 	import { formatDate } from '../../dates';
 	import { freeName } from '../../files';
+	import { notesUsing } from '../../files/uses';
 	import { uploads, type Answer, type Question } from '../../fileUploads.svelte';
 	import { session } from '../../session.svelte';
-	import { engine } from '../../sync/engine.svelte';
 	import Button from '../Button.svelte';
 	import Modal from './Modal.svelte';
 
@@ -16,7 +16,7 @@
 	let always = $state(false);
 
 	const existing = $derived(question.existing);
-	const links = $derived(engine.replica(ws)?.fileLinks(existing.id).length ?? 0);
+	const links = $derived(notesUsing(ws, existing.id).length);
 	const when = $derived(existing.current ? formatDate(new Date(existing.current.at)) : '');
 	const who = $derived(
 		existing.current?.uploadedBy ? session.nameOf(ws, existing.current.uploadedBy) : ''

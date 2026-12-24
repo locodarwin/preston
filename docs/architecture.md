@@ -475,7 +475,9 @@ They are anyone's, so nothing in one runs, fetches anything or holds the page up
 
 ### What takes up room, and Tidy
 
-A device knows its own copy and no more, so `GET /notebooks/{notebookId}/untidy` (`server/internal/syncer/tidy.go`) says what is gone for good, what is empty in its history too, and which files no note uses. It says nothing of what is there but out of the person's sight, and only looks. Without a connection, `/tidy` lists what the device has in the trash, and `/files/space` its files and old versions by size.
+A device knows its own copy and no more, so `GET /notebooks/{notebookId}/untidy` (`server/internal/syncer/tidy.go`) says what is gone for good and what is empty in its history too. It says nothing of what is there but out of the person's sight, and only looks. Without a connection, `/tidy` lists what the device has in the trash, and `/files/space` its files and old versions by size.
+
+What uses a file is known in one place, `web/src/lib/files/uses.ts`: Files, its Used in, What takes up room and Tidy all ask it. A file is used when it is attached to a note, or when its address or that of one of its versions is in the text of a note, a field, a comment, a template or a subnotebook's description. Of what a note said before, and of notes out of the person's sight, `GET /notebooks/{notebookId}/file-uses` says that a file is used and not where. It is asked again as Delete is pressed; when it can't be reached, the question says that it isn't known.
 
 A note is called empty only when both agree. The server holds it to the rule for a note it lets go of (`leftNothing`), and it must have rested an hour. The device then looks at its own rows, at text still on its way out or in, and at notes under it (`web/src/lib/tidy/tidy.ts`). Moving them to the trash asks the server again first, and each op says `ifBlank`, so the server looks a last time as it does it, and `keepHistory`, so Undo has everything. Words that another device wrote in one meanwhile bring it back.
 

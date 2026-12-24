@@ -1,4 +1,5 @@
 // What takes up room in a notebook's Files, of what this person may delete.
+import { isUsedHere, type FileUses } from '../files/uses';
 import { session } from '../session.svelte';
 import { mayEdit } from '../subnotebookRole';
 import { engine } from '../sync/engine.svelte';
@@ -39,12 +40,11 @@ export function largestFiles(ws: string): Taking[] {
 	);
 }
 
-/** Those of them the server said no note uses, unless a note here has come to use one since. */
-export function unusedFiles(ws: string, all: Taking[], unused: string[]): Taking[] {
-	const ids = new Set(unused);
-	const replica = engine.replica(ws);
-	return all.filter((t) => ids.has(t.file.id) && !replica?.fileLinks(t.file.id).length);
-}
+/** Those of them that nothing uses, by what the server said is used and by what is here. */
+export const unusedFiles = (ws: string, all: Taking[], uses: FileUses): Taking[] => {
+	const used = new Set(uses.files);
+	return all.filter((t) => !used.has(t.file.id) && !isUsedHere(ws, t.file.id));
+};
 
 /** The files with old versions, with only those. */
 export function oldVersions(all: Taking[]): Taking[] {

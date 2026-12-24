@@ -34,7 +34,7 @@
 	import { sizeWords } from '../../sizes';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
-	import type { StoredFile } from '../../sync/entities';
+	import type { FileVersion, StoredFile } from '../../sync/entities';
 	import { deleteVersion, FilesError, uploadVersion } from '../../sync/files';
 	import { toasts } from '../../toasts.svelte';
 	import { canReleaseCheckouts } from '../../roles';
@@ -42,6 +42,7 @@
 	import Button from '../Button.svelte';
 	import FileBadge from './FileBadge.svelte';
 	import type { OfficeReason } from '../../files/office';
+	import { isUsedHere, notesUsing, versionsInUse, type InUse } from '../../files/uses';
 	import { part } from '../../part';
 
 	interface Props {
@@ -93,7 +94,8 @@
 	const current = $derived(version !== null && version.id === versions[0]?.id);
 	const kind = $derived<FileKind>(kindOf(file.name, version?.mime ?? ''));
 	const src = $derived(version ? versionUrl(ws, version.id) : '');
-	const links = $derived(replica?.fileLinks(file.id) ?? []);
+	const links = $derived(notesUsing(ws, file.id));
+	const attached = $derived(new Set(replica?.fileLinks(file.id).map((l) => l.id)));
 	const first = $derived(versions.at(-1));
 	/** A file saved often has a long list: drawn as it scrolls, ten rows tall. */
 	const growing = new Growing(() => versions.length);
@@ -201,6 +203,17 @@
 		}
 	}
 
+	/** Versions whose own address is used are asked about first. */
+	let dropping = $state.raw<{ found: InUse; go: () => Promise<void> } | null>(null);
+	let asking = false;
+	async function askDrop(list: { id: string; number: number }[], go: () => Promise<void>) {
+		if (asking) return;
+		asking = true;
+		const found = await versionsInUse(ws, list).finally(() => (asking = false));
+		if (found) dropping = { found, go };
+		else await go();
+	}
+
 	async function dropVersion(id: string, n: number) {
 		const { done, undo } = engine.track(() => deleteVersion(ws, id));
 		await done;
@@ -242,9 +255,7 @@
 		untrack(stopChoosing);
 	});
 
-	async function dropChosen() {
-		const gone = chosenOld;
-		if (!gone.length) return;
+	async function dropChosen(gone: FileVersion[]) {
 		const { done, undo } = engine.track(() =>
 			engine.group(async () => {
 				for (const v of gone) await deleteVersion(ws, v.id);
@@ -603,8 +614,8 @@
 			<h2 class="label">Used in</h2>
 			{#if links.length}
 				<ul class="links">
-					{#each links as l (l.linkId)}
-						{@const to = linkOf(l.id)}
+					{#each links as id (id)}
+						{@const to = linkOf(id)}
 						<li>
 							<!-- eslint-disable svelte/no-navigation-without-resolve -- noteHref resolves -->
 							{#if to.href}<a href={to.href}>{to.label}</a>{:else}{to.label}{/if}
@@ -612,9 +623,15 @@
 						</li>
 					{/each}
 				</ul>
-				<p class="muted">Attached by link: they show the newest version.</p>
+				{#if links.some((id) => attached.has(id))}
+					<p class="muted">Attached by link: they show the newest version.</p>
+				{/if}
 			{:else}
-				<p class="muted">No note uses it yet.</p>
+				<p class="muted">
+					{isUsedHere(ws, file.id)
+						? 'No note shows it, but something else here names it: a note in the trash or a template, say.'
+						: 'No note here uses it yet.'}
+				</p>
 			{/if}
 
 			<div class="versions-head">
@@ -674,7 +691,7 @@
 											<button
 												type="button"
 												class="link danger"
-												onclick={() => void dropVersion(v.id, v.number)}
+												onclick={() => void askDrop([v], () => dropVersion(v.id, v.number))}
 												>Delete<span class="visually-hidden"> version {v.number}</span></button
 											>
 										{/if}
@@ -722,7 +739,10 @@
 							variant="danger"
 							size="sm"
 							disabled={!chosenOld.length}
-							onclick={() => void dropChosen()}>{dropWords}</Button
+							onclick={() => {
+								const gone = chosenOld;
+								void askDrop(gone, () => dropChosen(gone));
+							}}>{dropWords}</Button
 						>
 					</div>
 				</div>
@@ -753,6 +773,20 @@
 		</aside>
 	</div>
 </div>
+
+{#if dropping}
+	{#await part( () => import('./InUse.svelte'), () => (dropping = null) ) then { default: InUse }}
+		<InUse
+			found={dropping.found}
+			onclose={() => (dropping = null)}
+			onconfirm={() => {
+				const go = dropping?.go;
+				dropping = null;
+				void go?.();
+			}}
+		/>
+	{/await}
+{/if}
 
 <style>
 	.viewer {
