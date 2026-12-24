@@ -69,16 +69,15 @@ export function watchLeft({ goes, journalOf, take, send }: Engine): () => void {
 			if (!signal.aborted) look();
 		}, LEFT_AFTER);
 	};
-	const look = () => {
-		for (const { by } of journalOf()) {
-			if (by === '') takeSoon();
-			else if (by) ask(by);
-		}
+	const see = ({ by }: journal.Entry) => {
+		if (by === '') takeSoon();
+		else if (by) ask(by);
 	};
+	const look = () => journalOf().forEach(see);
 	const heard = ({ key, newValue }: StorageEvent) => {
 		if (!newValue) return;
 		if (key === journal.LEFT) takeSoon();
-		else if (key === journal.KEY) look();
+		else journal.heard(key, newValue).forEach(see);
 	};
 	window.addEventListener('storage', heard, { signal });
 	look();

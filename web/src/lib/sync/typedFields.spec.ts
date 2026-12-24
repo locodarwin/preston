@@ -3,6 +3,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Op, OpResult } from './replica.svelte';
+import { testStorage } from './testStorage';
 
 let pushes: Op[][] = [];
 let offline = false;
@@ -52,11 +53,7 @@ beforeEach(async () => {
 	vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
 	vi.stubGlobal('location', { protocol: 'http:', host: 'localhost' });
 	const kept = new Map<string, string>();
-	vi.stubGlobal('localStorage', {
-		getItem: (k: string) => kept.get(k) ?? null,
-		setItem: (k: string, v: string) => void kept.set(k, v),
-		removeItem: (k: string) => void kept.delete(k)
-	});
+	vi.stubGlobal('localStorage', testStorage(kept));
 	vi.stubGlobal(
 		'WebSocket',
 		class {

@@ -6,6 +6,8 @@ import * as Y from 'yjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entity, Values } from './entities';
 import type { Op, OpResult } from './replica.svelte';
+import { testStorage } from './testStorage';
+import { unfinished } from './journal';
 
 interface Entry {
 	seq: number;
@@ -747,11 +749,7 @@ describe('a device that could not write for a moment', () => {
 		}
 		beforeEach(() => {
 			const kept = new Map<string, string>();
-			vi.stubGlobal('localStorage', {
-				getItem: (k: string) => kept.get(k) ?? null,
-				setItem: (k: string, v: string) => void kept.set(k, v),
-				removeItem: (k: string) => void kept.delete(k)
-			});
+			vi.stubGlobal('localStorage', testStorage(kept));
 		});
 
 		it('is said to wait while it does, and is written and sent soon, before later ones', async () => {
@@ -770,7 +768,7 @@ describe('a device that could not write for a moment', () => {
 				{ value: 'Twenty feet' }
 			]);
 			await vi.waitFor(async () => expect(await local.outbox.count()).toBe(2), 3000);
-			expect(localStorage.getItem('preston.journal')).toBeNull();
+			expect(unfinished()).toEqual([]);
 			offline = false;
 			await engine.flush();
 			expect(pushed.map((o) => o.fields)).toEqual([
@@ -821,7 +819,7 @@ describe('a device that could not write for a moment', () => {
 			await vi.waitFor(() => expect(pushed).toHaveLength(3), 3000);
 			await engine.flush();
 			expect(await local.outbox.count()).toBe(0);
-			expect(localStorage.getItem('preston.journal')).toBeNull();
+			expect(unfinished()).toEqual([]);
 			const later = await reopened();
 			expect(later.note('hose')?.title).toBe('Blue hose');
 			expect(later.noteFields('hose')[0].value).toBe('Twenty feet');
@@ -839,7 +837,7 @@ describe('a device that could not write for a moment', () => {
 			await vi.waitFor(() => expect(lib().note('hose')?.title).toBe('Hose'), 3000);
 			vi.mocked(local.transaction).mockRestore();
 			await engine.flush();
-			expect(localStorage.getItem('preston.journal')).toBeNull();
+			expect(unfinished()).toEqual([]);
 			expect((await kept()).map(textOf)).toEqual(['Green hose']);
 			expect(await local.outbox.count()).toBe(0);
 			expect((await reopened()).note('hose')?.title).toBe('Hose');
@@ -856,7 +854,7 @@ describe('a device that could not write for a moment', () => {
 			expect((await kept()).map(textOf)).toEqual(['Green hose']);
 			vi.mocked(local.transaction).mockRestore();
 			await vi.waitFor(async () => expect(await heldOf('hose')).toEqual([[], []]), 3000);
-			expect(localStorage.getItem('preston.journal')).toBeNull();
+			expect(unfinished()).toEqual([]);
 			expect(pushed).toEqual([]);
 			expect(await local.outbox.count()).toBe(0);
 		});
@@ -922,7 +920,7 @@ describe('a device that could not write for a moment', () => {
 				await vi.waitFor(() => expect(engine.state).toBe('unsaved'));
 				isFull = false;
 				await vi.waitFor(() => expect(engine.state).toBe('offline'), 3000);
-				expect(localStorage.getItem('preston.journal')).toContain('Green hose');
+				expect(JSON.stringify(unfinished())).toContain('Green hose');
 				expect(said()).toEqual([]);
 				expect(asks).toBeUndefined();
 			});
