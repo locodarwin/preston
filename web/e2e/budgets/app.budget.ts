@@ -11,7 +11,7 @@ import { BUDGET_DATA, BUDGET_SERVER } from '../../playwright.budgets.config';
 //   is ready (the preston:ready mark, see web/src/lib/perf.ts) in < 2 s;
 // - warm start: opening the app again on that device is ready in < 500 ms;
 // - interactions: going between pages, opening a subnotebook, and folding and
-//   choosing notes in its list show their result within 50 ms of the input (the median of five
+//   choosing notes in its list, the tags and one tag's notes, show their result within 50 ms of the input (the median of five
 //   tries is held to the budget; every try is reported);
 // - dragging a note through the list holds 60 fps: the 95th percentile
 //   frame lasts under 20 ms (a frame at 60 fps is 16.7 ms, plus the jitter of
@@ -281,6 +281,52 @@ test.describe('budgets', () => {
 					changed: true
 				})
 			);
+		});
+	});
+
+	test('the tags, one of them, and the box for a tag', async () => {
+		await open('/tags');
+		const tag = page.locator('#main').getByRole('link', { name: 'area-1, 250 notes' });
+		await tag.click();
+		await expect(page.getByRole('heading', { level: 1, name: '#area-1' })).toBeVisible();
+		await page.goBack();
+		await interaction(5, async (record) => {
+			await expect(tag).toBeVisible();
+			record(
+				'a tag of 250 notes',
+				await timeTo(page, () => tag.click(), { selector: 'h1', text: '#area-1' })
+			);
+			record(
+				'back to 500 tags',
+				await timeTo(
+					page,
+					() =>
+						page
+							.getByRole('navigation', { name: 'Where this tag is' })
+							.getByRole('link', { name: 'Tags' })
+							.click(),
+					{ selector: 'h1', text: 'Tags' }
+				)
+			);
+		});
+		await openSubnotebook(5);
+		await interaction(5, async (record) => {
+			await page.locator('[data-note-row]').first().focus();
+			record(
+				'asking for a tag',
+				await timeTo(page, () => page.keyboard.press('t'), {
+					selector: 'dialog[open] [role="option"]',
+					min: 50
+				})
+			);
+			record(
+				'finding a tag',
+				await timeTo(page, () => page.keyboard.press('9'), {
+					selector: 'dialog[open] [role="option"][aria-selected="true"]'
+				})
+			);
+			await page.keyboard.press('Escape');
+			await expect(page.locator('dialog[open]')).toHaveCount(0);
 		});
 	});
 
