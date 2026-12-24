@@ -3380,6 +3380,17 @@
           },
           {
             "$ref": "#/components/parameters/NoteId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "description": "Only the newest so many, and fewer where their texts come to more than 1 MB together, though always one. The last of them then has more, if there are older ones."
           }
         ],
         "responses": {
@@ -10905,6 +10916,10 @@
               "type": "string"
             },
             "description": "For tagged, the tags that were taken off."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "With limit, true on the last one when there are older ones that were left out."
           },
           "at": {
             "type": "string",

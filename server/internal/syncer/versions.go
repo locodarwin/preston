@@ -296,9 +296,11 @@ type NoteVersion struct {
 	// a change of its tags, whose Body is empty; empty for a version of the text.
 	Event string `json:"event,omitempty"`
 	// Added and Removed are the tags that a change of them put on and took off.
-	Added   []string  `json:"added,omitempty"`
-	Removed []string  `json:"removed,omitempty"`
-	At      time.Time `json:"at"`
+	Added   []string `json:"added,omitempty"`
+	Removed []string `json:"removed,omitempty"`
+	// More is set on the last of the newest ones when there are older ones.
+	More bool      `json:"more,omitempty"`
+	At   time.Time `json:"at"`
 }
 
 // versionColumns are what scanVersion reads, of note_versions v and the users u who made them.
@@ -344,6 +346,16 @@ func (s *Service) noteWithHistory(ctx context.Context, q querier, v *viewer, not
 // NoteVersions is a note's history, newest first, for someone who may read it:
 // all of it, what the note said before they could see it too.
 func (s *Service) NoteVersions(ctx context.Context, userID, notebookID, noteID string) ([]NoteVersion, error) {
+	return s.NewestVersions(ctx, userID, notebookID, noteID, 0)
+}
+
+// maxNewest is how many bytes of text the newest versions come to together, but for one
+// that is longer: a device keeps those of each note it has opened lately.
+const maxNewest = 1_000_000
+
+// NewestVersions is no more than limit versions of a note's history, the newest, and fewer
+// when their texts are long. With a limit of 0 it is all of it.
+func (s *Service) NewestVersions(ctx context.Context, userID, notebookID, noteID string, limit int) ([]NoteVersion, error) {
 	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
@@ -362,10 +374,16 @@ func (s *Service) NoteVersions(ctx context.Context, userID, notebookID, noteID s
 	}
 	defer func() { _ = rows.Close() }()
 	out := []NoteVersion{}
+	size := 0
 	for rows.Next() {
 		one, err := scanVersion(rows, hidden)
 		if err != nil {
 			return nil, err
+		}
+		size += len(one.Body)
+		if n := len(out); limit > 0 && n > 0 && (n == limit || size > maxNewest) {
+			out[n-1].More = true
+			break
 		}
 		out = append(out, one)
 	}

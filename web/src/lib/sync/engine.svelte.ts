@@ -459,8 +459,8 @@ class SyncEngine {
 			await (await import('./pictures')).leaveNotes(ws, 'all', replica);
 		// While the copy can still say what they are on.
 		await this.keepComments();
-		const { meta, rows, outbox, takenBack, written } = local;
-		const tables = [rows, outbox, takenBack, written];
+		const { meta, rows, outbox, takenBack, written, histories } = local;
+		const tables = [rows, outbox, takenBack, written, histories];
 		await local.transaction('rw', [meta, ...tables], async () => {
 			await meta.delete(ws);
 			for (const table of tables) await table.where('ws').equals(ws).delete();
@@ -2171,7 +2171,9 @@ class SyncEngine {
 		const replica = this.replicas.get(ws);
 		const gone = new Map([...notes].filter(([id]) => !replica?.get('note', id)));
 		try {
-			await local.written.bulkDelete([...gone.keys()].map((id) => [ws, id] as [string, string]));
+			const keys = [...gone.keys()].map((id) => [ws, id] as [string, string]);
+			await local.written.bulkDelete(keys);
+			await local.histories.bulkDelete(keys);
 			await forgetNoteFiles(ws, [...gone.values()].flat());
 			// Pictures that waited for them. Cut short, those are found the next time any is sent.
 			const those = new Set(gone.keys());
@@ -2188,6 +2190,11 @@ class SyncEngine {
 			const waiting = new Set((await picturesHere(ws)).map((p) => p.id));
 			const rows = this.replicas.get(ws);
 			if (!rows) return;
+			await local.histories
+				.where('ws')
+				.equals(ws)
+				.filter((h) => !rows.get('note', h.note))
+				.delete();
 			await forgetFilesBut(
 				ws,
 				(id) =>

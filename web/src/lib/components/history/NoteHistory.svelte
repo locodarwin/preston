@@ -2,17 +2,18 @@
 	// A note's history: a version for each editing session, by who and when, with
 	// what it changed, or how it differs from the note now, in the note's own
 	// type; Restore, for all of it or for one paragraph; a name for one that matters; and among
-	// them, who locked and unlocked the note or changed its tags, and when. History lives on the server, so it
-	// needs a connection. Loaded only when opened.
+	// them, who locked and unlocked the note or changed its tags, and when. History lives on the server.
+	// With no connection it shows the newest versions, if this device keeps them. Loaded only when opened.
 	import Lock from '@lucide/svelte/icons/lock';
 	import LockOpen from '@lucide/svelte/icons/lock-open';
 	import Tag from '@lucide/svelte/icons/tag';
 	import type { Node as PNode } from '@tiptap/pm/model';
 	import { untrack } from 'svelte';
-	import { api, call, messageOf, type Schemas } from '../../api/client';
+	import { ApiError, api, call, messageOf, type Schemas } from '../../api/client';
 	import { isLocked } from '../../noteLock';
 	import { mayEdit } from '../../subnotebookRole';
 	import { engine } from '../../sync/engine.svelte';
+	import { keepHistory, keptHistory } from '../../sync/keptHistory';
 	import { HISTORY_WAIT, sendTyping } from '../../sync/sendTyping';
 	import { listTags } from '../../tagWords';
 	import { toasts } from '../../toasts.svelte';
@@ -38,6 +39,14 @@
 	let dialog = $state<HTMLDialogElement>();
 	let versions = $state.raw<Schemas['NoteVersion'][] | null>(null);
 	let error = $state('');
+	/** When the versions shown were kept on this device, where they are not the server's. */
+	let keptAt = $state<number | null>(null);
+	/** Whether that is for want of a connection, and not only of an answer so far. */
+	let away = $state(false);
+	/** How long the server is waited for before those are shown. */
+	const LATE = 2500;
+	/** Reads the note's text as this device has it, once that is loaded. */
+	let textNow = $state.raw<typeof import('./putBack').textNow>();
 	let chosen = $state(0);
 	/** What the version is set beside: the one before it, or the note now. */
 	let against = $state<'before' | 'now'>('before');
@@ -58,9 +67,10 @@
 		);
 	$effect(() => {
 		if (!open) return;
-		void noteId;
+		const of = noteId;
 		versions = null;
 		error = '';
+		[keptAt, away] = [null, false];
 		chosen = 0;
 		against = 'before';
 		naming = null;
@@ -70,12 +80,42 @@
 		}
 		let gone = false;
 		// What was typed a moment ago is part of it.
+		const showKept = async (): Promise<boolean> => {
+			const kept = await keptHistory(ws, of);
+			if (gone || versions || !kept) return false;
+			({ textNow } = await import('./putBack'));
+			if (gone || versions) return false;
+			[versions, keptAt, error] = [kept.versions, kept.at, ''];
+			return true;
+		};
+		// At once where there is known to be no connection.
+		away = untrack(() => engine.state === 'offline') || navigator.onLine === false;
+		const late = setTimeout(() => void showKept(), away ? 0 : LATE);
 		untrack(() => sendTyping(HISTORY_WAIT))
 			.then(fetched)
-			.then((v) => !gone && (versions = v))
-			.catch((err) => !gone && (error = messageOf(err)));
-		return () => (gone = true);
+			.then(
+				(v) => !gone && arrived(v),
+				async (err) => {
+					if (gone) return;
+					away = err instanceof ApiError && err.code === 'network';
+					if (versions) return;
+					if ((away && (await showKept())) || gone) return;
+					error = away ? NOT_HERE : messageOf(err);
+				}
+			);
+		return () => {
+			gone = true;
+			clearTimeout(late);
+		};
 	});
+	const NOT_HERE =
+		'No connection. The history of this note is not on this device, so it can’t be shown now.';
+	/** Shows what the server has, and keeps the newest of it here. */
+	function arrived(v: Schemas['NoteVersion'][]) {
+		take(v, shown?.id);
+		[keptAt, error, away] = [null, '', false];
+		void keepHistory(ws, noteId, v);
+	}
 
 	// A server that was away may have been updated, and have written the versions again as it
 	// writes a text now. One of the older ones put back would change what nobody has.
@@ -87,7 +127,7 @@
 		const of = noteId;
 		void untrack(fetched).then(
 			(v) => {
-				if (open && of === noteId && versions) take(v, shown?.id);
+				if (open && of === noteId && (versions || error)) arrived(v);
 			},
 			() => {} // those it has stay
 		);
@@ -123,16 +163,31 @@
 	const shown = $derived(bodies[chosen]);
 	const note = $derived(engine.replica(ws)?.note(noteId));
 	const current = $derived(note?.body ?? '');
-	const mayName = $derived(!!note && mayEdit(ws, note.subnotebookId));
-	const mayRestore = $derived(mayName && !isLocked(note!));
+	/** The note now. The server writes `body`, so with no connection what is typed here is not in it. */
+	const now = $derived((keptAt && textNow?.(ws, noteId)) || blocksOfText(current));
+	const mayEditIt = $derived(!!note && mayEdit(ws, note.subnotebookId));
+	const mayName = $derived(mayEditIt && !keptAt);
+	const mayRestore = $derived(mayEditIt && !isLocked(note!));
+	/** Older ones than the last of these are only on the server, and with them what it changed. */
+	const isCut = $derived(!!versions?.at(-1)?.more);
 	/** What is on the left of the comparison, and on the right. */
 	const pair = $derived.by(() => {
 		if (!shown) return null;
-		const then = blocksOfText(against === 'now' ? shown.body : (bodies[chosen + 1]?.body ?? ''));
-		const now = blocksOfText(against === 'now' ? current : shown.body);
-		return { then, now, comparison: compare(then, now) };
+		const later = against === 'now' ? now : blocksOfText(shown.body);
+		const then =
+			against === 'now'
+				? blocksOfText(shown.body)
+				: chosen === bodies.length - 1 && isCut
+					? later
+					: blocksOfText(bodies[chosen + 1]?.body ?? '');
+		return { then, now: later, comparison: compare(then, later) };
 	});
-	const isNow = $derived(!!shown && shown.body === current);
+	const isNow = $derived(
+		!!shown &&
+			(keptAt
+				? compare(blocksOfText(shown.body), now).rows.every((r) => r.kind === 'same')
+				: shown.body === current)
+	);
 	const nothing = $derived(!!pair && pair.comparison.rows.every((r) => r.kind === 'same'));
 
 	/** Puts a version's text back, or some of it, with a way to take just that back. */
@@ -166,6 +221,7 @@
 		const all = versions ?? [];
 		const at = all.findIndex((v) => v.id === named.id);
 		take(at < 0 ? await fetched().catch(() => [named, ...all]) : all.with(at, named), named.id);
+		void keepHistory(ws, of, versions ?? []);
 		toasts.show(to ? `Named “${to}”` : 'Removed the name');
 	}
 	async function restore() {
@@ -193,7 +249,15 @@
 			<Button size="sm" onclick={() => (naming = NOW)}>Name it as it is now…</Button>
 		{/if}
 	</div>
-	{#if naming === NOW}
+	{#if keptAt}
+		<p class="hint" role="status">
+			{away ? 'No connection.' : 'The server has not answered yet.'}
+			{isCut ? 'These are the newest versions' : 'This is the history'} as of {moment(
+				new Date(keptAt)
+			)}. {isCut ? 'Older and later ones need' : 'Later versions need'} a connection.
+		</p>
+	{/if}
+	{#if naming === NOW && mayName}
 		<NameForm onname={name} oncancel={() => (naming = null)} />
 	{/if}
 	{#if error}
@@ -253,7 +317,8 @@
 							{#if nothing}This is how the note reads now.{:else}Underlined words were added since.
 								Words struck through are only in this version.
 								{#if mayRestore}The arrow beside a paragraph puts back just that one.{/if}{/if}
-						{:else if chosen === bodies.length - 1}The first version.{:else}Added words are
+						{:else if chosen === bodies.length - 1}{#if isCut}What it changed needs a connection.
+								This is how the note read then.{:else}The first version.{/if}{:else}Added words are
 							underlined, removed ones struck through.{/if}
 					</p>
 					{#if pair}
@@ -266,18 +331,20 @@
 							/>
 						</div>
 					{/if}
-					{#if naming === shown.id}
+					{#if naming === shown.id && mayName}
 						{#key shown.id}
 							<NameForm name={shown.name} onname={name} oncancel={() => (naming = null)} />
 						{/key}
-					{:else if mayName}
+					{:else if mayName || (mayRestore && !isNow)}
 						<div class="do">
 							{#if mayRestore && !isNow}
 								<Button onclick={() => void restore()}>Restore this version</Button>
 							{/if}
-							<Button onclick={() => (naming = shown.id)}
-								>{shown.name ? 'Rename…' : 'Name this version…'}</Button
-							>
+							{#if mayName}
+								<Button onclick={() => (naming = shown.id)}
+									>{shown.name ? 'Rename…' : 'Name this version…'}</Button
+								>
+							{/if}
 						</div>
 					{/if}
 				</section>

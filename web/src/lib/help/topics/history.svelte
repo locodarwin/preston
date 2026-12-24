@@ -12,7 +12,12 @@
 </p>
 <p>
 	Locking and unlocking the note, and tags put on it or taken off, are listed among the versions
-	too, with who did it and when. History needs a connection.
+	too, with who did it and when.
+</p>
+<p>
+	With no connection, History has the newest versions of the notes you opened lately on this device,
+	30 of each at most, as they were when Preston last heard. You can compare them and restore them.
+	Older ones, and names, need a connection.
 </p>
 <p>
 	A note keeps its newest 500 versions. On a very long note it keeps fewer, the oldest going first.

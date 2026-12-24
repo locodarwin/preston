@@ -469,7 +469,9 @@ What is put back is an edit on the device that writes only the paragraphs that d
 - The list of links (`note_links`) is brought up to date, also where the text stays as it is.
 - A text that can't be read, or that the renderer fails on, stays as it was, and the log names the note. When the database fails instead, all of them are looked over again at the next start.
 - The server answers nobody before it is done, or for 20 seconds at most, so that no device keeps something from the middle of it. The rest is done while it answers, and each note is told to the devices as any change is. The jobs wait for all of it, since the purge goes by the texts for the pictures that are still shown. What a stop leaves is done at the next start.
-- A device takes the new text as any change. It keeps no version of the history; a history that is open is fetched again when the server is back.
+- A device takes the new text as any change. The versions it keeps of a history (below) are those the server had then; a history that is open is fetched again when the server is back.
+
+**With no connection** a device has the newest versions of the notes opened lately (`sync/keptHistory.ts`): 30 of each of 40 notes at most, and no more than 1 MB of one. It asks for them a few seconds after a note is opened, every three minutes while the note's text changes, once more after it is left, and whenever its history is looked at. They are a copy only. They go with the note, with the right to read its history, with the notebook and at sign-out. The dialog says that there is no connection and from when they are, and compares with the note as the device has it, since the server alone writes `body`.
 
 A note's locks and unlocks, and tags put on it or taken off, are rows of `note_versions` with an `event` and no text, the newest 100 of each of the two kept.
 

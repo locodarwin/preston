@@ -2073,6 +2073,13 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/NotebookId" }
         - { $ref: "#/components/parameters/NoteId" }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500 }
+          description: >-
+            Only the newest so many, and fewer where their texts come to more than 1 MB together,
+            though always one. The last of them then has more, if there are older ones.
       responses:
         "200":
           description: OK
@@ -5556,6 +5563,7 @@ components:
           description: Set for a lock or unlock of the note, or a change of its tags, by who and when, rather than a version of its body.
         added: { type: array, items: { type: string }, description: "For tagged, the tags that were put on." }
         removed: { type: array, items: { type: string }, description: "For tagged, the tags that were taken off." }
+        more: { type: boolean, description: "With limit, true on the last one when there are older ones that were left out." }
         at: { type: string, format: date-time, description: "When the editing session ended, or the note was locked, unlocked or tagged." }
 
     Tag:

@@ -3657,6 +3657,8 @@ export interface components {
 			added?: string[];
 			/** @description For tagged, the tags that were taken off. */
 			removed?: string[];
+			/** @description With limit, true on the last one when there are older ones that were left out. */
+			more?: boolean;
 			/**
 			 * Format: date-time
 			 * @description When the editing session ended, or the note was locked, unlocked or tagged.
@@ -8077,7 +8079,10 @@ export interface operations {
 	};
 	listNoteVersions: {
 		parameters: {
-			query?: never;
+			query?: {
+				/** @description Only the newest so many, and fewer where their texts come to more than 1 MB together, though always one. The last of them then has more, if there are older ones. */
+				limit?: number;
+			};
 			header?: never;
 			path: {
 				notebookId: components['parameters']['NotebookId'];

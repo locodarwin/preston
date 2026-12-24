@@ -239,12 +239,19 @@ func (h *handlers) DuplicateNote(w http.ResponseWriter, r *http.Request, noteboo
 	writeJSON(w, http.StatusCreated, api.MadeNote{Id: id})
 }
 
-func (h *handlers) ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
+func (h *handlers) ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId, params api.ListNoteVersionsParams) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	versions, err := h.sync.NoteVersions(r.Context(), a.User.ID, notebookID, noteID)
+	limit := 0
+	if params.Limit != nil {
+		if limit = *params.Limit; limit < 1 || limit > 500 {
+			writeFieldError(w, "limit", "limit must be from 1 to 500.")
+			return
+		}
+	}
+	versions, err := h.sync.NewestVersions(r.Context(), a.User.ID, notebookID, noteID, limit)
 	if err != nil {
 		h.fail(w, r, err)
 		return

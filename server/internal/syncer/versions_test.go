@@ -289,3 +289,34 @@ func TestWhoNamesAVersion(t *testing.T) {
 		}
 	})
 }
+
+// A device is given the newest of a history, as many as it asks for and no more text than
+// it has room for, and hears whether there is more.
+func TestTheNewestOfAHistory(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWriting(t, d, time.Now().UTC().Truncate(time.Hour))
+		for i := range 5 {
+			w.restores(time.Second, "owner", fmt.Sprintf("Text %d", i))
+		}
+		newest := func(limit int) (out []string) {
+			t.Helper()
+			all, err := w.svc.NewestVersions(context.Background(), w.users["owner"], w.ws, w.id, limit)
+			must(t, err)
+			for _, v := range all {
+				out = append(out, fmt.Sprintf("%.6s %v", v.Body, v.More))
+			}
+			return out
+		}
+		if got := newest(2); !slices.Equal(got, []string{"Text 4 false", "Text 3 true"}) {
+			t.Errorf("the newest two are %q", got)
+		}
+		if got := newest(5); len(got) != 5 || got[4] != "Text 0 false" {
+			t.Errorf("all five are %q", got)
+		}
+		w.restores(time.Second, "owner", strings.Repeat("long ", 180_000))
+		w.restores(time.Second, "owner", strings.Repeat("more ", 180_000))
+		if got := newest(5); !slices.Equal(got, []string{"more m true"}) {
+			t.Errorf("of the long ones there are %q", got)
+		}
+	})
+}

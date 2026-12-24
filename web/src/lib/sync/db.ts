@@ -4,6 +4,7 @@
 import Dexie, { type Table } from 'dexie';
 import { deviceOwner } from '../owner';
 import * as journal from './journal';
+import type { Schemas } from '../api/client';
 import type { Edit, Op, OpResult, Row } from './replica.svelte';
 import type { SubnotebookRole } from '../roles';
 
@@ -64,6 +65,14 @@ export interface Written {
 	at: number;
 }
 
+/** The newest of a note's history, as the server had it at a time (keptHistory.ts). */
+export interface KeptHistory {
+	ws: string;
+	note: string;
+	at: number;
+	versions: Schemas['NoteVersion'][];
+}
+
 /** A picture put in a note, or a file an import brought, that is not uploaded yet. */
 export interface Picture {
 	id: string;
@@ -107,6 +116,7 @@ class LocalDB extends Dexie {
 	takenBack!: Table<TakenBack, number>;
 	written!: Table<Written, [string, string]>;
 	pictures!: Table<Picture, string>;
+	histories!: Table<KeptHistory, [string, string]>;
 
 	constructor() {
 		super('preston');
@@ -131,6 +141,7 @@ class LocalDB extends Dexie {
 			);
 		this.version(3).stores({ takenBack: '++n, ws, edit.hlc' });
 		this.version(4).stores({ takenBack: '++n, ws, edit.opId' });
+		this.version(5).stores({ histories: '[ws+note], ws, at' });
 	}
 }
 
@@ -167,8 +178,8 @@ export async function wipeLocal(stays: (p: Waits) => boolean = () => false): Pro
 	const kept = journal.edits();
 	journal.clear();
 	try {
-		const { rows, meta, outbox, takenBack, written, pictures } = local;
-		const tables = [rows, meta, outbox, takenBack, written, pictures];
+		const { rows, meta, outbox, takenBack, written, pictures, histories } = local;
+		const tables = [rows, meta, outbox, takenBack, written, pictures, histories];
 		const waiting = await local.transaction('rw', tables, async () => {
 			const all = await outbox.orderBy('n').toArray();
 			const stay = new Set((await picturesHere()).filter(stays).map((p) => p.id));

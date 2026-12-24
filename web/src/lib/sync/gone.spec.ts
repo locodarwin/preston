@@ -199,6 +199,16 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+it('the history kept of a note goes with it, and not that of another', async () => {
+	tell(...whole('rake'));
+	await engine.pull(ws);
+	const all = async () => (await local.histories.toArray()).map((h) => h.note);
+	for (const note of ['hose', 'rake']) await local.histories.put({ ws, note, at: 1, versions: [] });
+	leave('hose');
+	await engine.pull(ws);
+	await vi.waitFor(async () => expect(await all()).toEqual(['rake']));
+});
+
 describe('a day whose ID is used up', () => {
 	/** The day, begun as the page does, with something written in it. */
 	async function writes(day: string, words: string) {

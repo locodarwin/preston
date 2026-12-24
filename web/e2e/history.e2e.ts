@@ -187,27 +187,61 @@ test('a version from elsewhere loads nothing, and has no link to follow', async 
 	expect(asked.filter((u) => !u.startsWith(new URL(page.url()).origin))).toEqual([]);
 });
 
-test('offline it says that the versions can’t be loaded, and loads them after', async ({
+test('with no connection there are the newest versions, to compare and to put back', async ({
 	browser
 }) => {
-	const { page, context } = await aNote(() => browser.newContext(SIGNED_OUT));
+	const { page, context, notebook, id } = await aNote(() => browser.newContext(SIGNED_OUT));
 	await controlled(page);
+	await page.goto(noteAt(notebook.id, id));
+	await reads(page, SECOND);
 	const go = async (off: boolean) => {
 		await context.setOffline(off);
 		await page.evaluate((off) => window.dispatchEvent(new Event(off ? 'offline' : 'online')), off);
 	};
-	// Opened once, so that its code is on the device; the versions are not kept.
-	await openHistory(page);
-	await expect(versions(page)).toHaveCount(2);
-	await page.keyboard.press('Escape');
-	await expect(history(page)).toBeHidden();
+	// It is kept soon after the note is opened, with nobody asking for it.
+	await expect
+		.poll(
+			() =>
+				page.evaluate(
+					() =>
+						new Promise<number>((done) => {
+							const open = indexedDB.open('preston');
+							open.onsuccess = () => {
+								const all = open.result.transaction('histories').objectStore('histories').getAll();
+								all.onsuccess = () => {
+									open.result.close();
+									done(Math.max(0, ...all.result.map((h) => h.versions.length)));
+								};
+							};
+						})
+				),
+			{ timeout: 15_000 }
+		)
+		.toBe(2);
 	await go(true);
+	await noteText(page).locator('p').last().click();
+	await page.keyboard.press('End');
+	await page.keyboard.type(' Typed offline.');
 	await openHistory(page);
-	await expect(history(page).getByText('Preston could not reach the server.')).toBeVisible();
-	await history(page).getByRole('button', { name: 'Close' }).click();
+	await expect(history(page).getByText(/^No connection\. This is the history as of/)).toBeVisible();
+	await expect(versions(page)).toHaveCount(2);
+	await expect(history(page).getByRole('button', { name: /^Name / })).toHaveCount(0);
+	await versions(page).last().click();
+	await withNow(page);
+	// The note now has what was typed here, which the server has not heard of.
+	await expect(history(page).locator('ins').last()).toContainText('Typed offline.');
+	await axe(page);
+	await history(page).getByRole('button', { name: 'Restore this version' }).click();
+	await reads(page, FIRST);
 	await go(false);
+	await synced(page);
+	// What it replaced is in the history once that has heard of it.
 	await openHistory(page);
-	await expect(versions(page)).toHaveCount(2, { timeout: 20_000 });
+	await expect(versions(page)).toHaveCount(3, { timeout: 20_000 });
+	await expect(history(page).getByText(/^No connection/)).toHaveCount(0);
+	await versions(page).nth(1).click();
+	await withNow(page);
+	await expect(history(page).locator('del').last()).toContainText('Typed offline.');
 });
 
 test('a version is given a name, which stays with it, and so is the note as it is now', async ({

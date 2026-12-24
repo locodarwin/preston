@@ -4460,6 +4460,9 @@ type NoteVersion struct {
 	Event *NoteVersionEvent `json:"event,omitempty"`
 	Id    string            `json:"id"`
 
+	// More With limit, true on the last one when there are older ones that were left out.
+	More *bool `json:"more,omitempty"`
+
 	// Name What someone called this version, if anyone did.
 	Name *string `json:"name,omitempty"`
 
@@ -6606,6 +6609,12 @@ type DuplicateNoteJSONBody struct {
 	SortKey *string `json:"sort_key,omitempty"`
 }
 
+// ListNoteVersionsParams defines parameters for ListNoteVersions.
+type ListNoteVersionsParams struct {
+	// Limit Only the newest so many, and fewer where their texts come to more than 1 MB together, though always one. The last of them then has more, if there are older ones.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // NameNoteNowJSONBody defines parameters for NameNoteNow.
 type NameNoteNowJSONBody struct {
 	Name string `json:"name"`
@@ -7873,7 +7882,7 @@ type ServerInterface interface {
 	FetchNoteLinkedImage(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
 
 	// (GET /notebooks/{notebookId}/notes/{noteId}/versions)
-	ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+	ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, params ListNoteVersionsParams)
 
 	// (POST /notebooks/{notebookId}/notes/{noteId}/versions)
 	NameNoteNow(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
@@ -15206,8 +15215,24 @@ func (siw *ServerInterfaceWrapper) ListNoteVersions(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNoteVersionsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListNoteVersions(w, r, notebookId, noteId)
+		siw.Handler.ListNoteVersions(w, r, notebookId, noteId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
