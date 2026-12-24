@@ -83,6 +83,8 @@ class Linking {
 		const began = performance.now();
 		let since = began;
 		for (const [done, one] of all.entries()) {
+			// Also when that was pressed while a note was saved.
+			if (this.runs.get(to)?.stopped) break;
 			const now = performance.now();
 			if (now - since > STRETCH) {
 				this.runs.set(to, { ...run, done, slow: now - began > SLOW });
