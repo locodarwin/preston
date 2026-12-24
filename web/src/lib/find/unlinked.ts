@@ -2,6 +2,7 @@
 // The same is asked of the Markdown that a device keeps of each note, to show where, and
 // of the live document, to put the link there (linkNames.ts).
 import { APART, eachLine, noteName, squeeze } from '../noteName';
+import { aroundPlace } from './excerpt';
 import { fold, foldPlaces } from './fold';
 
 /** A line of a text, and where in it links and code are, which are left alone. */
@@ -47,6 +48,19 @@ export function linesApart(body: string): Line[] {
 	});
 	return out;
 }
+
+/** One of the places of some names, as it is shown: which of them, and what it says around it. */
+export interface ShownPlace {
+	names: string[];
+	nth: number;
+	said: string;
+}
+
+/** What is shown of a place: the words around it. */
+export const saidAt = (lines: Line[], { line, from, to }: Place): string =>
+	aroundPlace(lines[line].text, from, to)
+		.map((p) => p.text)
+		.join('');
 
 /** Whether a word can begin or end between two characters. */
 const isEdge = (before: string | undefined, after: string | undefined) =>

@@ -139,7 +139,10 @@ export function eachLine(
 		if (TABLE_RULE.test(line) && line.includes('|')) continue;
 		const isBroken = endsBroken(line);
 		if (isBroken) line = line.slice(0, -1);
-		const read = plain(line, /^[ \t]*\|/.test(line), apart);
+		// A fold's title holds no links.
+		const inTitle = apart && /^[ \t]*<summary>/i.test(line);
+		const read = plain(line, /^[ \t]*\|/.test(line), apart && !inTitle);
+		read.words = apartIf(inTitle, read.words);
 		inComment = read.open;
 		if (isBroken && whole && !inComment) held += `${read.words} `;
 		else if (tell(read.words)) return;

@@ -41,6 +41,9 @@ const frame = row('note', FRAME, {
 });
 const textOf = (id: string) => textOfRows(engine.replica(ws)!.noteUpdates(id));
 const look = async () => (await unlinkedIn(ws, FRAME, new AbortController().signal))!;
+/** The places shown, but only these of them. */
+const shown = async (...which: number[]) =>
+	(await look()).map((p) => p.place).filter((p) => which.includes(p.nth));
 const said = async () =>
 	(await look()).map((p) => p.parts.map((x) => (x.hit ? `[${x.text}]` : x.text)).join(''));
 
@@ -67,7 +70,8 @@ describe('a name without a link', () => {
 	it('is linked in that one place, the rest letter for letter as it was, and back', async () => {
 		engine.sample(ws, [frame, ...note('a', TEXT)]);
 		const before = textOf('a');
-		const undo = await linkNames(ws, 'a', FRAME, [1], 3);
+		const { linked, undo } = (await linkNames(ws, 'a', FRAME, await shown(1), 3))!;
+		expect(linked).toBe(1);
 		expect(textOf('a')).toBe(
 			before.replace('and a cold frame.', `and a [cold frame](/notes?note=${FRAME}).`)
 		);
@@ -85,14 +89,15 @@ describe('a name without a link', () => {
 			'ContentFormat',
 			'ContentFormat'
 		]);
-		expect(await undo!()).toBe(true);
+		expect(await undo()).toBe(true);
 		expect(textOf('a')).toBe(before);
-		expect(await undo!()).toBe(false);
+		expect(await undo()).toBe(false);
 	});
 
 	it('is linked in all places at once, bold and all', async () => {
 		engine.sample(ws, [frame, ...note('a', TEXT)]);
-		await linkNames(ws, 'a', FRAME, [0, 1, 2], 3);
+		const did = await linkNames(ws, 'a', FRAME, await shown(0, 1, 2), 3);
+		expect(did!.linked).toBe(3);
 		const to = `(/notes?note=${FRAME})`;
 		const now = textOf('a');
 		expect(now).toMatch(/^See the (\*\*\[Cold\]|\[\*\*Cold\*\*)/);
@@ -103,14 +108,33 @@ describe('a name without a link', () => {
 
 	it('is left alone when the text has changed since', async () => {
 		engine.sample(ws, [frame, ...note('a', TEXT)]);
-		await expect(linkNames(ws, 'a', FRAME, [1], 2)).rejects.toThrow(MOVED_ON);
+		await expect(linkNames(ws, 'a', FRAME, await shown(1), 2)).rejects.toThrow(MOVED_ON);
 		expect(engine.replica(ws)!.noteUpdates('a')).toHaveLength(1);
+	});
+
+	it('is never another place than the one that was shown', async () => {
+		engine.sample(ws, [frame, ...note('a', 'Sold the cold frame.\n\nMend the cold frame.')]);
+		const [first] = await shown(0);
+		// As many places as before, but the first is another now.
+		engine.sample(ws, [frame, ...note('a', 'Mend the cold frame.\n\nA new cold frame.')]);
+		await expect(linkNames(ws, 'a', FRAME, [first], 2)).rejects.toThrow(MOVED_ON);
+		expect(engine.replica(ws)!.noteUpdates('a')).toHaveLength(1);
+	});
+
+	it("is not offered where there can be no link: in a fold's title", async () => {
+		const fold =
+			'<details>\n<summary>The cold frame</summary>\n\nA cold frame inside.\n\n</details>';
+		engine.sample(ws, [frame, ...note('a', fold)]);
+		expect(await said()).toEqual(['A [cold frame] inside.']);
+		const did = await linkNames(ws, 'a', FRAME, await shown(0), 1);
+		expect(did!.linked).toBe(1);
+		expect(textOf('a')).toContain(`A [cold frame](/notes?note=${FRAME}) inside.`);
 	});
 
 	it('is shown in a locked note, and never linked there', async () => {
 		engine.sample(ws, [frame, ...note('a', 'A cold frame.', { locked_by: 'ben' })]);
 		expect(await said()).toEqual(['A [cold frame].']);
-		await expect(linkNames(ws, 'a', FRAME, [0], 1)).rejects.toThrow('locked');
+		await expect(linkNames(ws, 'a', FRAME, await shown(0), 1)).rejects.toThrow('locked');
 		expect(engine.replica(ws)!.noteUpdates('a')).toHaveLength(1);
 	});
 

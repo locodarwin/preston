@@ -23,6 +23,7 @@
 	import { CommentPins } from '../../docs/commentPins.svelte';
 	import { revealInFolds } from '../../docs/folds';
 	import { atMatch } from '../../find/atMatch.svelte';
+	import type { ShownPlace } from '../../find/unlinked';
 	import type { ToolbarParts } from '../../docs/toolbar';
 	import { keymap } from '../../keys/keymap.svelte';
 	import { layout, NOTE_WIDTH, NOTE_SIDE_MIN } from '../../layout.svelte';
@@ -325,7 +326,7 @@
 		setNoteStyle(font: string | null, size: string | null): void;
 		toolbar(): ToolbarParts | null;
 		currentMarkdown(): string | null;
-		showWords(words: string[]): Promise<boolean>;
+		showWords(words: string[], place?: ShownPlace): Promise<boolean>;
 		fill(markdown: string): boolean;
 		focusAt(at: number | TextPlace[]): void;
 	}>();
@@ -540,7 +541,7 @@
 		};
 		const look = async () => {
 			const ready = noteEditor?.currentMarkdown() != null;
-			if (ready && (await noteEditor?.showWords(found.words))) left = 0;
+			if (ready && (await noteEditor?.showWords(found.words, found.place))) left = 0;
 			// It is drawn from its rows a moment after it is there.
 			else if (ready) left = Math.min(left - 1, 10);
 			else left--;

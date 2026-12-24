@@ -4,14 +4,13 @@
 	import FileText from '@lucide/svelte/icons/file-text';
 	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { messageOf } from '../../api/client';
 	import { atMatch } from '../../find/atMatch.svelte';
+	import { linking } from '../../find/linking.svelte';
 	import { unlinkedIn, type Unlinked } from '../../find/unlinkedIn';
 	import { isLocked } from '../../noteLock';
 	import { noteHref, noteTitle } from '../../notes';
 	import { mayEdit } from '../../subnotebookRole';
 	import { engine } from '../../sync/engine.svelte';
-	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 
 	let { ws, id }: { ws: string; id: string } = $props();
@@ -22,7 +21,6 @@
 	const replica = $derived(engine.replica(ws));
 	let found = $state.raw<Unlinked[]>([]);
 	let isAll = $state(false);
-	let busy = $state(false);
 	let section = $state<HTMLElement>();
 	// Without what went out of sight since, at once.
 	const places = $derived(
@@ -33,12 +31,18 @@
 	);
 	const shown = $derived(isAll ? places : places.slice(0, FEW));
 	const linkable = $derived(places.filter((p) => p.may));
+	/** Some of them are being linked, or unlinked again. */
+	const run = $derived(linking.runs.get(id));
+	const isLinking = $derived(run?.slow && !run.back);
 
 	let stop: AbortController | undefined;
 	let again: ReturnType<typeof setTimeout> | undefined;
-	async function look() {
+	function clearLook() {
 		clearTimeout(again);
 		again = undefined;
+	}
+	async function look() {
+		clearLook();
 		stop?.abort();
 		const mine = (stop = new AbortController());
 		const all = await unlinkedIn(ws, id, mine.signal);
@@ -48,6 +52,8 @@
 	let isFirst = true;
 	$effect(() => {
 		void replica?.changes;
+		// Not after each of a thousand: once, when all are done.
+		if (run && !isFirst) return clearLook();
 		untrack(() => {
 			if (isFirst) void look();
 			else again ??= setTimeout(look, 800);
@@ -64,41 +70,13 @@
 		if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 		e.preventDefault();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- noteHref resolves it
-		void goto(noteHref(p.note)).then(() => atMatch.set(p.id, [p.words]));
+		void goto(noteHref(p.note)).then(() => atMatch.set(p.id, [p.words], p.place));
 	}
 
-	/** Links these, and says so, with a way back. */
 	async function link(these: typeof places, at: number) {
-		if (busy) return;
-		busy = true;
-		const undos: (() => Promise<boolean>)[] = [];
-		let done = 0;
-		let error: unknown;
-		try {
-			const { linkNames } = await import('../../find/linkNames');
-			for (const p of new Map(these.map((p) => [p.id, p])).values()) {
-				const which = these.filter((q) => q.id === p.id).map((q) => q.nth);
-				try {
-					const undo = await linkNames(ws, p.id, id, which, p.count);
-					if (undo) undos.push(undo);
-					done += which.length;
-				} catch (err) {
-					error = err;
-				}
-			}
-		} catch (err) {
-			error = err;
-		}
-		if (undos.length)
-			toasts.show(
-				these.length === 1
-					? `Linked in "${noteTitle(these[0].note)}"`
-					: `Linked ${done.toLocaleString('en-US')} of ${these.length.toLocaleString('en-US')} places`,
-				{ onundo: () => void Promise.all(undos.map((undo) => undo())) }
-			);
-		if (error) toasts.error(messageOf(error));
+		if (run) return;
+		await linking.link(ws, id, these);
 		await look();
-		busy = false;
 		await tick();
 		// The one that had the focus is gone.
 		if (document.activeElement && document.activeElement !== document.body) return;
@@ -111,9 +89,24 @@
 	<section bind:this={section} tabindex="-1" aria-labelledby="{uid}-title">
 		<div class="head">
 			<h2 id="{uid}-title">Named without a link</h2>
-			{#if linkable.length > 1}
-				<Button size="sm" aria-disabled={busy} onclick={() => link(linkable, 0)}
-					>Link all {linkable.length.toLocaleString('en-US')}</Button
+			{#if run?.slow}
+				<span
+					class="far"
+					role="progressbar"
+					aria-label={run.back ? 'Undoing' : 'Linking'}
+					aria-valuenow={run.done}
+					aria-valuemax={run.all}
+					>{run.back ? 'Undoing' : 'Linking'}: {run.done.toLocaleString('en-US')} of {run.all.toLocaleString(
+						'en-US'
+					)}</span
+				>
+			{/if}
+			{#if linkable.length > 1 || isLinking}
+				<Button
+					size="sm"
+					aria-disabled={!!run && !isLinking}
+					onclick={() => (isLinking ? linking.stop(id) : link(linkable, 0))}
+					>{isLinking ? 'Stop' : `Link all ${linkable.length.toLocaleString('en-US')}`}</Button
 				>
 			{/if}
 		</div>
@@ -132,8 +125,8 @@
 					{#if p.may}
 						<Button
 							size="sm"
-							aria-disabled={busy}
-							aria-label={`Link it in "${noteTitle(p.note)}"${p.count > 1 ? `, ${p.nth + 1} of ${p.count}` : ''}`}
+							aria-disabled={!!run}
+							aria-label={`Link it in "${noteTitle(p.note)}"${p.count > 1 ? `, ${p.place.nth + 1} of ${p.count}` : ''}`}
 							onclick={() => link([p], i)}>Link</Button
 						>
 					{:else if isLocked(p.note)}
@@ -166,6 +159,12 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
+	}
+	.far {
+		margin-left: auto;
+		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
+		color: var(--text-secondary);
 	}
 	h2 {
 		font-size: var(--text-sm);

@@ -1,11 +1,12 @@
 // Goes to where some words are in a note's text, for one opened from search, and
 // marks them until the next key or press. The mark is only drawn over the page: the
 // document never holds it. Loaded only when a note is opened so.
+import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import type { EditorView } from '@tiptap/pm/view';
 import { bestLine } from '../find/excerpt';
 import { foldPlaces } from '../find/fold';
 import { firstIn } from '../find/match';
+import { placesIn, saidAt, type Place, type ShownPlace } from '../find/unlinked';
 import { revealInFolds } from './folds';
 
 interface Line {
@@ -16,10 +17,16 @@ interface Line {
 	apart: [number, number][];
 }
 
+interface Span {
+	from: number;
+	to: number;
+}
+
 /** A document's paragraphs, headings, cells and code, with white space as one space, and so
  * is where a line is broken. */
 export function linesOf(doc: PMNode): Line[] {
 	const out: Line[] = [];
+	const { link } = doc.type.schema.marks;
 	doc.descendants((node, start) => {
 		if (!node.isTextblock) return true;
 		let line: Line = { text: '', at: [], apart: [] };
@@ -41,8 +48,9 @@ export function linesOf(doc: PMNode): Line[] {
 		node.forEach((child, offset) => {
 			const pos = start + 1 + offset;
 			if (child.isText) {
+				// A link cannot be in all of them, such as a fold's title.
 				const isApart =
-					node.type.spec.code ||
+					(link && !node.type.allowsMarkType(link)) ||
 					child.marks.some((m) => m.type.name === 'link' || m.type.name === 'code');
 				let from = line.text.length;
 				const part = () => {
@@ -65,7 +73,7 @@ export function linesOf(doc: PMNode): Line[] {
 }
 
 /** Where the first of the words is, in the line that has the most of them, as search shows it. */
-export function findWords(doc: PMNode, words: string[]): { from: number; to: number } | null {
+export function findWords(doc: PMNode, words: string[]): Span | null {
 	const lines = linesOf(doc);
 	const folded = lines.map((l) => foldPlaces(l.text));
 	const best = bestLine(
@@ -80,20 +88,50 @@ export function findWords(doc: PMNode, words: string[]): { from: number; to: num
 	return { from: at[from[first.at]], to: at[last] + 1 };
 }
 
+/** One of the places where some names are, or null when what was said there is there no more. */
+function findPlace(doc: PMNode, { names, nth, said }: ShownPlace): Span | null {
+	const lines = linesOf(doc);
+	const places = placesIn(lines, names);
+	const isIt = (p: Place | undefined) => !!p && saidAt(lines, p) === said;
+	const place = isIt(places[nth]) ? places[nth] : places.find(isIt);
+	if (!place) return null;
+	const { at } = lines[place.line];
+	return { from: at[place.from], to: at[place.to - 1] + 1 };
+}
+
+/** Where a stretch of a text is after an edit, or null when the edit was in it. */
+export function moved(old: PMNode, now: PMNode, { from, to }: Span): Span | null {
+	const start = old.content.findDiffStart(now.content);
+	const end = start === null ? null : old.content.findDiffEnd(now.content);
+	if (start === null || !end || to <= start) return { from, to };
+	const over = Math.max(0, start - Math.min(end.a, end.b));
+	const by = end.b - end.a;
+	return from >= end.a + over ? { from: from + by, to: to + by } : null;
+}
+
 const NAME = 'found-words';
 
-/** Goes there and marks them; false when they are not in the text, or not yet. */
-export function showWords(view: EditorView, words: string[]): boolean {
-	const found = findWords(view.state.doc, words);
+/**
+ * Goes to the first of the words, or to the one place given of those where they are, and
+ * marks it until a key is pressed or something is clicked. False when they are not in the
+ * text, or not yet.
+ */
+export function showWords(editor: Editor, words: string[], place?: ShownPlace): boolean {
+	const { view } = editor;
+	let doc = view.state.doc;
+	let found = (place && findPlace(doc, place)) || findWords(doc, words);
 	if (!found) return false;
 	const range = document.createRange();
-	const [start, end] = [view.domAtPos(found.from, 1), view.domAtPos(found.to, -1)];
-	range.setStart(start.node, start.offset);
-	range.setEnd(end.node, end.offset);
-	const near = start.node instanceof Element ? start.node : start.node.parentElement;
-	revealInFolds(near);
-	let moved = false;
-	const go = () => !moved && center(range, near);
+	/** Around the words, in what is drawn of them now. */
+	const draw = ({ from, to }: Span) => {
+		const [start, end] = [view.domAtPos(from, 1), view.domAtPos(to, -1)];
+		range.setStart(start.node, start.offset);
+		range.setEnd(end.node, end.offset);
+		return start.node instanceof Element ? start.node : start.node.parentElement;
+	};
+	revealInFolds(draw(found));
+	let isLeft = false;
+	const go = () => !isLeft && center(range);
 	go();
 	// Once a fold that it is in has opened.
 	requestAnimationFrame(() => requestAnimationFrame(go));
@@ -102,26 +140,48 @@ export function showWords(view: EditorView, words: string[]): boolean {
 	marks?.set(NAME, new Highlight(range));
 	const listening = new AbortController();
 	const off = () => {
-		moved = true;
+		isLeft = true;
 		marks?.delete(NAME);
 		listening.abort();
+		editor.off('transaction', follow);
+		editor.off('destroy', off);
 	};
+	// The spell checker, and what someone else writes, draw the words anew.
+	const follow = () => {
+		const now = view.state.doc;
+		if (now !== doc) found = found && moved(doc, now, found);
+		doc = now;
+		if (found) draw(found);
+		else off();
+	};
+	editor.on('transaction', follow);
+	editor.on('destroy', off);
 	// Not the key that opened it.
 	setTimeout(() => {
 		for (const on of ['keydown', 'pointerdown'])
 			addEventListener(on, off, { capture: true, signal: listening.signal });
 	});
-	addEventListener('wheel', () => (moved = true), { passive: true, signal: listening.signal });
+	addEventListener('wheel', () => (isLeft = true), { passive: true, signal: listening.signal });
 	return true;
 }
 
-/** Scrolls what the words are in until they are in the middle of it. */
-function center(range: Range, near: Element | null) {
-	let box = near?.parentElement;
-	while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
-	const scroller = box ?? document.scrollingElement;
+/** Scrolls until some words are in the middle: the page, and what they are in that scrolls itself. */
+function center(range: Range) {
+	const page = document.scrollingElement;
+	const at = range.startContainer;
+	const inside = at instanceof Element ? at : at.parentElement;
+	for (let box = inside; box && box !== document.body; box = box.parentElement) {
+		const { overflowX, overflowY } = getComputedStyle(box);
+		const words = range.getBoundingClientRect();
+		if (!words.height) return;
+		const { top, left } = box.getBoundingClientRect();
+		if (/auto|scroll/.test(overflowY) && box.scrollHeight > box.clientHeight)
+			box.scrollTop += words.top + words.height / 2 - top - box.clientHeight / 2;
+		// A long line of code, or a wide table: only when they are not to be seen.
+		const [from, to] = [words.left - left, words.right - left];
+		if (/auto|scroll/.test(overflowX) && (from < 0 || to > box.clientWidth))
+			box.scrollLeft += (from + to) / 2 - box.clientWidth / 2;
+	}
 	const words = range.getBoundingClientRect();
-	if (!scroller || !words.height) return;
-	const top = box ? box.getBoundingClientRect().top : 0;
-	scroller.scrollTop += words.top + words.height / 2 - top - scroller.clientHeight / 2;
+	if (page && words.height) page.scrollTop += words.top + words.height / 2 - page.clientHeight / 2;
 }

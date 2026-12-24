@@ -269,6 +269,10 @@
 	changes, and Undo in the message takes it back. Locked notes, and notes you can only read, are
 	left as they are. A name of one or two letters is not looked for.
 </p>
+<p>
+	Many links take a moment. It says how far it is and goes on if you leave the note, and Stop leaves
+	the rest as they are. If you close Preston before it is done, the ones linked by then stay linked.
+</p>
 
 <h2 id="markdown" tabindex="-1">Markdown</h2>
 <Tip>Everything is kept as Markdown, which is what the API gets.</Tip>

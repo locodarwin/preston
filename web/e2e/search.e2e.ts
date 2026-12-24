@@ -127,6 +127,10 @@ test('finds notes by what is in them, and shows where', async ({ browser }) => {
 	await expect(titles(page)).toHaveCount(2);
 	await search(page, 'nothing at all like it');
 	await expect(box(page)).toContainText('No notes found.');
+	// Right under the filters, where the first note would be.
+	const filters = (await box(page).getByRole('group', { name: 'Filters' }).boundingBox())!;
+	const none = (await box(page).getByText('No notes found.').boundingBox())!;
+	expect(none.y - filters.y - filters.height).toBeLessThan(40);
 	await axe(page);
 	await page.keyboard.press('Escape');
 	await expect(box(page)).toBeHidden();
@@ -169,6 +173,56 @@ test('opens a note at what was found, in a closed fold too', async ({ browser })
 	await found(page).first().click();
 	await expect(noteText(page).getByText('A hidden pomegranate')).toBeInViewport();
 	expect(await marked()).toEqual(['pomegranate']);
+});
+
+test('goes to what was found in a block of code and in a wide table, and keeps its mark', async ({
+	browser
+}) => {
+	const filler = Array.from({ length: 60 }, (_, i) => `Line ${i} says nothing much.`).join('\n\n');
+	const wide = Array.from({ length: 14 }, (_, i) => `Column number ${i}`);
+	const { page, context, ids, ws } = await shed(browser, [
+		{
+			title: 'Long',
+			body: `${filler}\n\n\`\`\`\nlet zebra = 1;\n${'x = x + 1; '.repeat(40)}okapi();\n\`\`\`\n\n${filler}\n\n| ${wide.join(' | ')} | quagga |\n|${' --- |'.repeat(15)}\n|${' a |'.repeat(15)}\n\n${filler}\n\nThe zzyqx sat there.`
+		},
+		{ title: 'Short', body: 'Only this.' }
+	]);
+	await page.goto(noteAt(ws, ids.Short!));
+	await expect(noteText(page)).toBeVisible();
+	const marked = () =>
+		page.evaluate(() => [...(CSS.highlights.get('found-words') ?? [])].map((r) => String(r)));
+	/** Whether it is on the screen, and in sight in all that it is in. */
+	const isSeen = () =>
+		page.evaluate(() => {
+			const [range] = [...(CSS.highlights.get('found-words') ?? [])] as Range[];
+			const words = range?.getBoundingClientRect();
+			if (!words?.height || words.top < 0 || words.bottom > innerHeight) return false;
+			for (let box = range!.startContainer.parentElement; box; box = box.parentElement) {
+				const { left, right } = box.getBoundingClientRect();
+				if (getComputedStyle(box).overflowX === 'visible') continue;
+				if (words.left < left - 1 || words.right > right + 1) return false;
+			}
+			return words.left >= 0 && words.right <= innerWidth;
+		});
+	for (const word of ['zebra', 'okapi', 'quagga', 'zzyqx']) {
+		await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+		await search(page, word);
+		await expect(titles(page)).toHaveText(['Long']);
+		await page.keyboard.press('Enter');
+		await expect.poll(marked).toEqual([word]);
+		await expect.poll(isSeen, word).toBe(true);
+	}
+	// The spell checker finds fault with the word, and someone writes in another line.
+	await expect(noteText(page).locator('.misspelled', { hasText: 'zzyqx' })).toBeAttached();
+	expect(await marked()).toEqual(['zzyqx']);
+	const other = await context.newPage();
+	await other.goto(noteAt(ws, ids.Long!));
+	await noteText(other).getByText('Line 0 says').first().click();
+	await other.keyboard.press('End');
+	await other.keyboard.type(' But this.');
+	await expect(noteText(page)).toContainText('nothing much. But this.');
+	expect(await marked()).toEqual(['zzyqx']);
+	expect(await isSeen()).toBe(true);
 });
 
 test('narrows down by subnotebook, tag, date and person, picked or written', async ({
