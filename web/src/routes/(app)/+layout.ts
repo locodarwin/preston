@@ -5,6 +5,7 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { redirect } from '@sveltejs/kit';
 import { notifications } from '#lib/notifications.svelte.js';
+import { leftOnPage } from '#lib/recovered/leftOnPage.svelte.js';
 import { preferences } from '#lib/preferences.svelte.js';
 import { isNotebookTheme } from '#lib/theme/follow.svelte.js';
 import { isPreset } from '#lib/theme/presetId.js';
@@ -19,7 +20,8 @@ import {
 	sayLeft,
 	sessionEnded,
 	signingOut,
-	startAgain
+	startAgain,
+	tellWhatWaits
 } from '#lib/signout.js';
 import { engine } from '#lib/sync/engine.svelte.js';
 import { updates } from '#lib/update.svelte.js';
@@ -27,6 +29,7 @@ import type { LayoutLoad } from './$types';
 
 let started = false;
 let ending = false;
+let stopTelling: (() => void) | undefined;
 
 /**
  * What the server says of the session the browser holds now (`sessionSays`):
@@ -67,7 +70,11 @@ async function once(run: () => Promise<boolean>): Promise<boolean> {
 function ownerChanged(e: StorageEvent) {
 	if (e.key !== OWNER_KEY || e.newValue === session.user?.id) return;
 	// Nobody is in here: whoever has signed in is, from now on.
-	if (!engine.running) return e.newValue ? location.reload() : undefined;
+	if (!engine.running) {
+		// What is only on this page is read first.
+		if (e.newValue) void leftOnPage.seen().then(() => location.reload());
+		return;
+	}
 	void once(async () => {
 		if (e.newValue) await startAgain();
 		else await toSignIn(true);
@@ -97,6 +104,8 @@ export const load: LayoutLoad = async ({ url }) => {
 			return new Promise<never>(() => {});
 		}
 		addEventListener('storage', ownerChanged);
+		stopTelling?.();
+		stopTelling = tellWhatWaits();
 		await session.loadNotebooks();
 		engine.onSignedOut = () =>
 			once(async () => {

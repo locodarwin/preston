@@ -43,7 +43,7 @@ const { sendTyping } = await import('./sync/sendTyping');
 const { session } = await import('./session.svelte');
 const { heldFor, hold } = await import('./sync/held');
 const journal = await import('./sync/journal');
-const { draftsOf, keepDraft } = await import('./sync/commentDrafts');
+const { draftsOf, dropDrafts, keepDraft } = await import('./sync/commentDrafts');
 const { deviceOwner, setOwner } = await import('./owner');
 const {
 	claimDevice,
@@ -57,6 +57,7 @@ const {
 } = await import('./signout');
 const { rememberNext } = await import('./next');
 const { recoveredDB, recoveredFor, textOf } = await import('./recovered/store');
+const { leftOnPage } = await import('./recovered/leftOnPage.svelte');
 const { toasts } = await import('./toasts.svelte');
 
 const ws = 'w1';
@@ -167,6 +168,51 @@ describe('the way out', () => {
 	beforeEach(() => {
 		session.user = me;
 		setOwner('ada');
+	});
+
+	it('shows on the page what there is no room for, and holds the page until it is read', async () => {
+		offline = true;
+		const no = () => {
+			throw new DOMException('No room', 'QuotaExceededError');
+		};
+		vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(no);
+		vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(no);
+		const { getItem } = localStorage;
+		vi.stubGlobal('localStorage', { getItem, removeItem: () => {}, setItem: no });
+		void engine.mutate(ws, 'note', 'p1', { title: 'The harbor' });
+		keepDraft(comment, 'Ask about the boat.');
+		await sessionEnded();
+		vi.restoreAllMocks();
+		expect(leftOnPage.items.map(textOf)).toEqual(['The harbor', 'Ask about the boat.']);
+		expect(said().at(-1)).toMatch(/could not be kept\. What you wrote is on this page\./);
+		let gone = false;
+		const seen = leftOnPage.seen().then(() => (gone = true));
+		await new Promise((r) => setTimeout(r, 20));
+		expect(gone).toBe(false);
+		leftOnPage.done();
+		await seen;
+		dropDrafts(() => true);
+	});
+
+	it('warns of what only another window has, and does not show there what was agreed to go', async () => {
+		const other = new BroadcastChannel('preston.windows');
+		const told: string[] = [];
+		other.onmessage = ({ data }) => {
+			if (data.agreed) return told.push(...data.agreed);
+			if (!data.ask || data.user !== 'ada') return;
+			const what = { changes: ['only-there'], comments: [] };
+			other.postMessage({ here: data.ask, from: 'b' });
+			setTimeout(() => other.postMessage({ has: data.ask, from: 'b', what }), 300);
+		};
+		let agreed: ReadonlySet<string> | 'all' = new Set();
+		expect(await warnOfUnsent((ids) => (agreed = ids))).toBe(true);
+		expect(said()).toEqual(['1 change not sent yet. Signing out here deletes it.']);
+		toasts.items[0].action?.run();
+		expect([...agreed]).toEqual(['only-there']);
+		expect(await warnOfUnsent(() => {}, { agreed })).toBe(false);
+		await signOutHere(agreed, async () => {});
+		await vi.waitFor(() => expect(told).toEqual(['only-there']));
+		other.close();
 	});
 
 	it('keeps what is typed while the session ends', async () => {

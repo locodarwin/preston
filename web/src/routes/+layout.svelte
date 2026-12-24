@@ -11,6 +11,8 @@
 	import { onlyPrestonMenus } from '#lib/desktop.js';
 	import { watchHover } from '#lib/hoverText.js';
 	import { leaving } from '#lib/leaving.svelte.js';
+	import LeftOnPage from '#lib/recovered/LeftOnPage.svelte';
+	import { leftOnPage } from '#lib/recovered/leftOnPage.svelte.js';
 	import { markReady } from '#lib/perf.js';
 	import { appearance } from '#lib/theme/appearance.svelte.js';
 	import { watchUpdates } from '#lib/update.svelte.js';
@@ -44,6 +46,9 @@
 	});
 </script>
 
+{#if leftOnPage.items.length}
+	<LeftOnPage />
+{/if}
 {#if leaving.on}
 	<p class="leaving">Signing out</p>
 {:else}

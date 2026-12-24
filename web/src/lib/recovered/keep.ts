@@ -136,6 +136,9 @@ export class Shelf {
 		return shelf;
 	}
 
+	/** One to put writing on that this device has no room for. */
+	static bare = (user: string) => new Shelf(user);
+
 	/** Reads what was added since, by another tab too. */
 	async #more() {
 		await recoveredDB.texts
@@ -202,6 +205,19 @@ export async function keep(
 	shelf?: Shelf
 ): Promise<number> {
 	shelf ??= await Shelf.of(user);
+	const made = await writingIn(shelf, ws, refused, replica);
+	await shelf.add(made);
+	return made.length;
+}
+
+/** The writing in edits, thing by thing, but for what the shelf has already. */
+export async function writingIn(
+	shelf: Shelf,
+	ws: string,
+	refused: Refused[],
+	replica?: Names
+): Promise<Recovered[]> {
+	const { user } = shelf;
 	const known = shelf.ops;
 	const made = new Map<string, Recovered>();
 
@@ -305,8 +321,7 @@ export async function keep(
 			if (file) e.file = file;
 		}
 	}
-	await shelf.add([...made.values()]);
-	return made.size;
+	return [...made.values()];
 }
 
 /** The drawing an edit is to, or empty. */
@@ -380,6 +395,13 @@ function rowsOf(note: string, replica?: Names, refused: Refused[] = []): string[
 		.map((r) => str(r.values.data));
 }
 
+/** Typing that there is no room for yet: it is in this page only. */
+const roomless = new Map<object, { user: string; ws: string; note: string; typing: Typing }>();
+export const roomlessTyping = (user: string): Recovered[] =>
+	[...roomless.values()]
+		.filter((t) => t.user === user)
+		.map(({ ws, note, typing }) => typingOf(Shelf.bare(user), ws, note, typing));
+
 /** Keeps typing not sent yet in a document whose earlier typing was refused. */
 export async function keepTyping(
 	user: string,
@@ -394,10 +416,12 @@ export async function keepTyping(
 		try {
 			const shelf = await Shelf.of(user);
 			await shelf.add([typingOf(shelf, ws, note, typing, replica)]);
+			roomless.delete(typing);
 			return sayNoRoom('typing', null);
 		} catch (err) {
 			// Nothing else has it, so it is tried until there is room.
 			console.warn('Preston: typing not in Recovered text yet:', err);
+			roomless.set(typing, { user, ws, note, typing });
 			sayNoRoom('typing', 'typed');
 			await new Promise((done) => setTimeout(done, wait));
 		}

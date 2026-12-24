@@ -84,6 +84,9 @@ export const draftsOf = (user: string, note?: string): CommentDraft[] =>
 		.filter((d) => d.user === user && (note === undefined || d.note === note))
 		.sort((a, b) => a.at - b.at);
 
+/** Those of a person that there was no room for: they are in this page only. */
+export const roomlessDrafts = (user: string): CommentDraft[] => page.filter((d) => d.user === user);
+
 /** Those of anyone but this person. */
 export const draftsOfOthers = (me: string): CommentDraft[] => all().filter((d) => d.user !== me);
 

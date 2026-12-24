@@ -182,6 +182,8 @@ test('signing out in one window keeps what was just typed in another, for that p
 	await openNote(page, p.at);
 	await synced(page);
 	const window = await context.newPage();
+	// It hears nothing from the other, as when the browser has put that one to sleep.
+	await window.addInitScript(() => Reflect.deleteProperty(globalThis, 'BroadcastChannel'));
 	await window.goto('/settings/security');
 	const out = window.getByRole('button', { name: 'Sign out', exact: true }).first();
 	await expect(out).toBeVisible();
@@ -211,6 +213,25 @@ test('signing out in one window keeps what was just typed in another, for that p
 	// Here, and nowhere else.
 	await back.goto('/recovered');
 	await expect(back.getByRole('article', { name: 'The harbor' })).toContainText('Two windows.');
+});
+
+test('signing out in one window first sends what was just typed in another', async ({
+	browser
+}) => {
+	const p = await person(browser, 'Ada');
+	const { page, context } = p;
+	await openNote(page, p.at);
+	await synced(page);
+	const window = await context.newPage();
+	await window.goto('/settings/security');
+	const out = window.getByRole('button', { name: 'Sign out', exact: true }).first();
+	await expect(out).toBeVisible();
+	await noteText(page).click();
+	await out.click({ trial: true });
+	await page.keyboard.type('Two windows.');
+	await out.click();
+	await expect(window).toHaveURL(/login/);
+	expect(await p.body()).toBe('Two windows.');
 });
 
 test('and if the same person comes back, it is sent', async ({ browser, isMobile }) => {

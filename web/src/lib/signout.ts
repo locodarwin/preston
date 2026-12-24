@@ -5,16 +5,41 @@
 import { tick } from 'svelte';
 import { APP_CACHE } from './appCache';
 import { engine } from './sync/engine.svelte';
-import { draftId, draftsOf, draftsOfOthers, dropDrafts } from './sync/commentDrafts';
-import { leftUnsent, local, once, picturesHere, wipeLocal, type Waits } from './sync/db';
+import {
+	draftId,
+	draftsOf,
+	draftsOfOthers,
+	dropDrafts,
+	roomlessDrafts
+} from './sync/commentDrafts';
+import * as journal from './sync/journal';
+import {
+	leftUnsent,
+	local,
+	once,
+	picturesHere,
+	wipeLocal,
+	type Pending,
+	type Waits
+} from './sync/db';
 import { dropHeld, held, heldFor, hold, namesOf, release } from './sync/held';
 import { saveTyping } from './sync/openTexts';
+import type { Replica } from './sync/replica.svelte';
 import { toasts } from './toasts.svelte';
 import { notifications } from './notifications.svelte';
 import { session, NOTEBOOK_KEY } from './session.svelte';
 import { deviceOwner, outlived, RESTORED_KEY, setOwner } from './owner';
 import { forgetRegistered } from './forgetting';
 import { leaving } from './leaving.svelte';
+import {
+	agreedElsewhere,
+	answerOthers,
+	askOthers,
+	tellAgreed,
+	type OnlyThere
+} from './otherWindows';
+import { leftOnPage } from './recovered/leftOnPage.svelte';
+import { inWords } from './recovered/unkept';
 
 export { OWNER_KEY } from './owner';
 
@@ -24,7 +49,8 @@ export { OWNER_KEY } from './owner';
  */
 export type Agreed = ReadonlySet<string> | 'all';
 const NOTHING: Agreed = new Set();
-const may = (agreed: Agreed, id: string) => agreed === 'all' || agreed.has(id);
+const may = (agreed: Agreed, id: string) =>
+	agreed === 'all' || agreed.has(id) || agreedElsewhere(id);
 
 /**
  * Deletes this device's copy, once the session is over. What was written here since
@@ -60,6 +86,8 @@ async function endCopy(user: string | null, agreed: Agreed) {
 	const staying = (p: Waits) => !!p.user && (p.user !== user || !may(agreed, pictureId(p)));
 	const pictures = (await picturesOf(user)).filter(staying).length;
 	const rows = user && agreed !== 'all' ? await namesOf(await leftUnsent()) : [];
+	// What it knows of the notes that anything was written in, to say so if it can't be kept.
+	const replicas = new Map(engine.replicas);
 	engine.stop();
 	// Another tab hears of this, and saves its own last words after this one is done.
 	setOwner(null);
@@ -79,7 +107,22 @@ async function endCopy(user: string | null, agreed: Agreed) {
 	const edits = once([...heldFor(user), ...mine]).filter((p) => !may(agreed, p.op.opId));
 	const kept = !edits.length || hold(user, edits, [...(held()?.rows ?? []), ...rows]);
 	if (!edits.length && held()?.user === user) dropHeld();
-	saySignedOut(edits.length, kept, pictures, draftsOf(user).length);
+	const shown = await showUnkept(user, kept ? [] : edits, replicas);
+	const comments = draftsOf(user).length - roomlessDrafts(user).length;
+	saySignedOut(edits.length, kept, pictures, comments, shown);
+}
+
+/** Shows what was written that is in this page only. False when there is nothing to read in it. */
+async function showUnkept(user: string, edits: Pending[], replicas: Map<string, Replica>) {
+	try {
+		const comments = roomlessDrafts(user).filter((d) => !agreedElsewhere(draftId(d)));
+		const words = await inWords(user, edits, comments, replicas);
+		leftOnPage.show(words);
+		return words.length > 0;
+	} catch (err) {
+		console.warn('Preston: what could not be kept could not be read either:', err);
+		return false;
+	}
 }
 
 /** What waits for whoever wrote it to sign in again (held.ts, commentDrafts.ts). */
@@ -210,6 +253,8 @@ export async function signOutHere(
 	going = true;
 	try {
 		await end();
+		const user = session.user?.id ?? deviceOwner();
+		if (user && agreed !== 'all') tellAgreed(user, agreed);
 		await forgetDevice(agreed);
 	} finally {
 		going = false;
@@ -234,22 +279,36 @@ export interface Waiting {
 }
 type Counts = Pick<Waiting, 'changes' | 'comments' | 'restored'>;
 
+/** What only this window has, once it has saved and sent what it can in a moment. */
+async function onlyHere(): Promise<OnlyThere> {
+	const user = engine.user ?? '';
+	saveTyping(true);
+	await engine.lastWords();
+	await Promise.race([engine.flush(), new Promise((done) => setTimeout(done, 2000))]);
+	const those = journal.onPage().filter((e) => !e.user || e.user === user);
+	return {
+		changes: those.flatMap((e) => e.ops.map((op) => op.opId)),
+		comments: roomlessDrafts(user).map(draftId)
+	};
+}
+
+/** Has this window tell another that signs out what only it has. */
+export const tellWhatWaits = () =>
+	answerOthers(() => (engine.running ? (engine.user ?? null) : null), onlyHere);
+
 /** What would go with this device's copy, whether or not the app is running. */
 export async function waitingHere(): Promise<Waiting> {
 	const user = session.user?.id ?? deviceOwner();
 	const edits = (await leftUnsent()).filter((p) => !user || !p.user || p.user === user);
 	const pictures = (await picturesOf(user)).map(pictureId);
-	const comments = user ? draftsOf(user) : [];
+	const theirs = user ? await askOthers(user) : { changes: [], comments: [] };
+	const changes = new Set([...edits.map((p) => p.op.opId), ...pictures, ...theirs.changes]);
+	const comments = new Set([...(user ? draftsOf(user).map(draftId) : []), ...theirs.comments]);
 	return {
-		changes: edits.length + pictures.length,
-		comments: comments.length,
+		changes: changes.size,
+		comments: comments.size,
 		restored: engine.notKept,
-		ids: new Set([
-			...edits.map((p) => p.op.opId),
-			...pictures,
-			...comments.map(draftId),
-			...(engine.notKept ? ['restored'] : [])
-		])
+		ids: new Set([...changes, ...comments, ...(engine.notKept ? ['restored'] : [])])
 	};
 }
 
@@ -290,6 +349,9 @@ export async function warnOfUnsent(
 	// What was typed in the last half second is an edit too, and so is what is
 	// typed while the rest goes.
 	saveTyping(true);
+	// The other windows save theirs too, and it goes with this.
+	const user = session.user?.id ?? deviceOwner();
+	if (user) await askOthers(user);
 	await engine.flush();
 	await engine.lastWords();
 	await engine.keepComments();
@@ -397,6 +459,8 @@ export async function sessionEnded(inAnotherTab = false): Promise<boolean> {
 		if (since === 'waits') await waitForThem();
 		else await endedFor(user, since === 'waited');
 	});
+	// The page loads again next, and what is only on it would go.
+	if (!ended) await leftOnPage.seen();
 	return ended;
 }
 
@@ -405,6 +469,10 @@ async function handOver(owner: string | null) {
 	await engine.lastWords();
 	// Until whoever it is has started here, the copy is still this tab's to leave.
 	if (owner && owner !== session.user?.id) await othersFirst(owner);
+	const { user } = engine;
+	const mine = journal.onPage().filter((e) => !e.user || e.user === user);
+	const edits = mine.flatMap(({ ws, ops, schema }) => ops.map((op) => ({ ws, op, schema })));
+	if (user) await showUnkept(user, edits, new Map(engine.replicas));
 	engine.stop();
 }
 
@@ -415,6 +483,7 @@ async function handOver(owner: string | null) {
 export async function startAgain(): Promise<void> {
 	await closePage();
 	await oneTab(() => handOver(deviceOwner()));
+	await leftOnPage.seen();
 	location.reload();
 }
 
@@ -479,13 +548,20 @@ async function endedFor(user: string | null, waited = false) {
 }
 
 /** Says what waits for the person after a copy went, and what could not be kept. */
-function saySignedOut(edits: number, kept: boolean, pictures: number, comments: number) {
-	if (!edits && !pictures && !comments) return;
+function saySignedOut(
+	edits: number,
+	kept: boolean,
+	pictures: number,
+	comments: number,
+	shown: boolean
+) {
+	if (!edits && !pictures && !comments && !shown) return;
 	const said = ['You were signed out.'];
 	const count = pictures === 1 ? '1 picture' : `${pictures} pictures`;
 	const waits = [kept && edits && changes(edits), pictures && count].filter(Boolean);
 	if (waits.length) said.push(`Sign in again to send ${waits.join(' and ')} not sent yet.`);
 	if (edits && !kept) said.push(`${changes(edits)} not sent yet could not be kept.`);
+	if (shown) said.push('What you wrote is on this page. Copy it or save it before you close it.');
 	if (comments)
 		said.push(
 			`${comments === 1 ? 'A comment' : `${comments} comments`} you had not posted will be there when you sign in again.`
