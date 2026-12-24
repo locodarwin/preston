@@ -429,7 +429,7 @@ What is put back is an edit on the device that writes only the paragraphs that d
 - The live document is only read. The note keeps its times and who last changed it. The body's clock goes up by one count, so every edit made after the one it is from still wins.
 - The same text is corrected in place wherever it stands in the note's history. An older wording that is put back would change what nobody has touched.
 - The list of links (`note_links`) is brought up to date, also where the text stays as it is.
-- A text that can't be read, or that the renderer fails on, stays as it was, and the log names the note.
+- A text that can't be read, or that the renderer fails on, stays as it was, and the log names the note. When the database fails instead, all of them are looked over again at the next start.
 - The server answers nobody before it is done, or for 20 seconds at most, so that no device keeps something from the middle of it. The rest is done while it answers, and each note is told to the devices as any change is. The jobs wait for all of it, since the purge goes by the texts for the pictures that are still shown. What a stop leaves is done at the next start.
 - A device takes the new text as any change. It keeps no version of the history; a history that is open is fetched again when the server is back.
 

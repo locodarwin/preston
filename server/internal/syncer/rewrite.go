@@ -9,6 +9,8 @@ package syncer
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -37,8 +39,8 @@ type Rewritten struct {
 }
 
 // RewriteBodies writes the bodies again that the server would write otherwise now, once
-// for each bodyRenderer. Stopped halfway, it begins again the next time, and finds those
-// it did as they should be.
+// for each bodyRenderer. Stopped halfway, or when the database failed it, it begins again
+// the next time, and finds those it did as they should be.
 func (s *Service) RewriteBodies(ctx context.Context) (Rewritten, error) {
 	var n Rewritten
 	if v, _, err := s.st.InstanceSetting(ctx, rendererSetting); err != nil || v == bodyRenderer {
@@ -48,22 +50,32 @@ func (s *Service) RewriteBodies(ctx context.Context) (Rewritten, error) {
 	if err != nil {
 		return n, err
 	}
+	var failed error
 	for _, id := range ids {
 		written, err := s.rewriteBody(ctx, id)
 		switch {
 		case ctx.Err() != nil:
 			return n, ctx.Err()
 		case err != nil:
-			// It will fail the next time too, and must hold up neither the others nor
-			// the server.
+			// It must hold up neither the others nor the server. A document that can't be
+			// read can't be the next time either.
+			var corrupt base64.CorruptInputError
+			if !errors.Is(err, errUnreadable) && !errors.As(err, &corrupt) {
+				failed = err
+			}
 			s.log.Warn("a note's text could not be written again, so it stays as it was", "note", id, "err", err)
 			n.Failed++
 		case written:
 			n.Bodies++
 		}
 	}
+	if failed != nil {
+		return n, failed
+	}
 	return n, s.st.SetInstanceSetting(ctx, rendererSetting, bodyRenderer)
 }
+
+var errUnreadable = errors.New("unreadable document")
 
 // bodyNow is a note's row, its body as the server writes it now, and what is to be done:
 // the body stored is another, or note_links lists other notes than it links to.
@@ -76,7 +88,7 @@ type bodyNow struct {
 func (s *Service) bodyNow(ctx context.Context, q querier, id string) (b *bodyNow, err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			b, err = nil, fmt.Errorf("the renderer failed on it: %v", p)
+			b, err = nil, fmt.Errorf("%w: the renderer failed on it: %v", errUnreadable, p)
 		}
 	}()
 	dialect := s.st.DB().Dialect
@@ -90,11 +102,11 @@ func (s *Service) bodyNow(ctx context.Context, q querier, id string) (b *bodyNow
 	}
 	doc, err := ydoc.Read(updatesOf(rows)...)
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(errUnreadable, err)
 	}
 	b = &bodyNow{row: r, md: writeBody(doc)}
 	if bodyTooLong(b.md) {
-		return nil, fmt.Errorf("it would be longer than a note may be")
+		return nil, fmt.Errorf("%w: it would be longer than a note may be", errUnreadable)
 	}
 	b.differs = b.md != r.values["body"]
 	listed, err := queryIDs(ctx, q, rebind(dialect, "SELECT target_id FROM note_links WHERE note_id = ? ORDER BY target_id"), id)

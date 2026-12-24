@@ -241,3 +241,31 @@ func TestWritingBodiesAgainGoesOn(t *testing.T) {
 		}
 	})
 }
+
+// When it is the database that fails, and not the text, it is done the next time.
+func TestWritingBodiesAgainIsTriedAgain(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		w := newWorld(t, d)
+		now, id := time.Now(), uuid.NewString()
+		back := syncer.SetRenderer(olderRenderer)
+		defer back()
+		w.all("owner", op("note", id, hlcAt(now, "a"), newNote(w.subnotebook("House"), nil, "N")),
+			op("note_update", uuid.NewString(), hlcAt(now, "a"), noteRow(id, edit(t, 30, "Text”"))))
+		back()
+		dd := w.st.DB()
+		_, err := dd.Exec("ALTER TABLE note_links RENAME TO links_away")
+		must(t, err)
+		if n, err := w.svc.RewriteBodies(ctx); err == nil || n.Bodies != 0 || n.Failed == 0 {
+			t.Errorf("without a table it says %+v, %v", n, err)
+		}
+		_, err = dd.Exec("ALTER TABLE links_away RENAME TO note_links")
+		must(t, err)
+		if n, err := w.svc.RewriteBodies(ctx); err != nil || n != (syncer.Rewritten{Bodies: 1}) {
+			t.Errorf("the next time: %+v, %v", n, err)
+		}
+		if got := w.table("SELECT body FROM notes WHERE id = ?", id); !strings.Contains(got, "Text”") {
+			t.Errorf("the note is %s", got)
+		}
+	})
+}
