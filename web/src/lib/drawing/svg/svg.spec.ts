@@ -282,6 +282,14 @@ describe('a file made to be too much', () => {
 		expect(o.shapes).toHaveLength(1);
 		harmless(o.pictures[0].svg!);
 	});
+	it('one picture used a thousand times is kept once, and a thousand pictures as one', () => {
+		const image = (n: number) =>
+			`<image id="i${n}" width="9" height="9" href="data:image/png;base64,${btoa(atob(PNG) + n)}"/>`;
+		const used = open(svg(`${image(1)}${'<use href="#i1" x="9"/>'.repeat(999)}`));
+		expect([used.shapes.length, used.pictures.length]).toEqual([1000, 1]);
+		const many = Array.from({ length: 1000 }, (_, i) => image(i)).join('');
+		expect(open(svg(many))).toMatchObject({ whole: true, pieces: 1 });
+	});
 	it('more effects than there are pictures for are put together', () => {
 		const one = '<g><rect width="5" height="5" fill="url(#g)"/><circle r="4"/></g>';
 		const o = open(svg(`<defs>${gradient}</defs>${one.repeat(200)}`));

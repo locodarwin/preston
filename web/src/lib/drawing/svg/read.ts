@@ -96,7 +96,9 @@ export function openSvg(text: string, host: Host): Opened {
 			)
 		);
 	// One is for the paper under it, and one for a group around it.
-	if (sizeOf(found) > MAX_SHAPES - 2 || piecesIn(found) > MAX_PIECES) {
+	const own = new Set<string>();
+	picturesIn(found, own);
+	if (sizeOf(found) > MAX_SHAPES - 2 || piecesIn(found) + own.size > MAX_PIECES * 2) {
 		found = [reader.wholeOf(file)];
 		whole = true;
 	}
@@ -114,9 +116,13 @@ export function openSvg(text: string, host: Host): Opened {
 		shapes.push(shape);
 		return shape.id;
 	};
+	/** Where each picture is in the list: one that is shown many times is kept once. */
+	const at = new Map<string, number>();
 	const picture = (data: Data, box: Box, style: ShapeStyle, into: string | null) => {
-		pictures.push(data);
-		add({ kind: 'image', box, imageId: `picture:${pictures.length - 1}` }, into, style);
+		const same = data.svg ?? data.base64;
+		const i = at.get(same) ?? pictures.push(data) - 1;
+		at.set(same, i);
+		add({ kind: 'image', box, imageId: `picture:${i}` }, into, style);
 	};
 	const put = (f: Found, into: string | null) => {
 		if (f.is === 'shape') add(f.shape, into);
@@ -141,6 +147,11 @@ export function openSvg(text: string, host: Host): Opened {
 
 const piecesIn = (found: Found[]): number =>
 	found.reduce((n, f) => n + (f.is === 'piece' ? 1 : f.is === 'group' ? piecesIn(f.items) : 0), 0);
+function picturesIn(found: Found[], into: Set<string>) {
+	for (const f of found)
+		if (f.is === 'picture') into.add(f.data.base64);
+		else if (f.is === 'group') picturesIn(f.items, into);
+}
 const sizeOf = (found: Found[]): number =>
 	found.reduce((n, f) => n + 1 + (f.is === 'group' ? sizeOf(f.items) : 0), 0);
 
