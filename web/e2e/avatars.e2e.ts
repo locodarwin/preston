@@ -85,7 +85,7 @@ test('a picture is cropped with the keyboard, and shows to others at once', asyn
 	// Pia chooses a picture and crops it from the keyboard.
 	await pia.goto('/settings/profile');
 	await expect(
-		pia.getByRole('img', { name: 'No picture; your initials show instead' })
+		pia.getByRole('img', { name: 'No picture; initials show instead' })
 	).toBeVisible();
 	const dialog = await choose(pia);
 	const stage = dialog.getByRole('application', { name: 'Picture position' });
@@ -162,7 +162,7 @@ routed(
 		await quin.getByRole('button', { name: 'Remove picture' }).click();
 		await expect(quin.getByText('Picture removed')).toBeVisible();
 		await expect(
-			quin.getByRole('img', { name: 'No picture; your initials show instead' })
+			quin.getByRole('img', { name: 'No picture; initials show instead' })
 		).toHaveText('Q');
 		await expect(quin.getByRole('button', { name: 'Remove picture' })).toHaveCount(0);
 		// Focus does not fall to the page: it is on Upload picture, beside where the button was.

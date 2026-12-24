@@ -255,9 +255,10 @@
 			if (s) out.push({ ...c, s: s + 5 });
 		}
 		// Up to five help topics and sections, after any command that
-		// matches (Trash goes there before it explains it) and, on a tie,
-		// ahead of subnotebooks and notes. Commands are here already.
-		const below = Math.min(100, ...out.map((c) => c.s - 1));
+		// matches (Trash goes there before it explains it), after a note or
+		// subnotebook of just that name and, on a tie, ahead of the others.
+		// Commands are here already.
+		const below = Math.min(99, ...out.map((c) => c.s - 1));
 		for (const h of (help?.searchHelp(q) ?? []).filter((h) => !h.command).slice(0, 5)) {
 			const href = helpHref(h);
 			out.push({

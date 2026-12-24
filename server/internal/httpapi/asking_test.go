@@ -471,7 +471,7 @@ func TestWhatIsSentObeysWhoSeesWhat(t *testing.T) {
 			t.Errorf("a hidden subnotebook: %d %v; one that never was: %d %v", resp.StatusCode, hidden, none.StatusCode, gone)
 		}
 		// A bot's token does none of it.
-		_, made := b.author.do("POST", "/me/tokens", m{"name": "Bot", "canWrite": true})
+		_, made := b.author.do("POST", "/me/tokens", m{"name": "Bot", "canWrite": true, "allNotebooks": true})
 		if code, body := asToken(t, b.s, made["secret"].(string), "POST", "/asking/close", `{"notebookId":"`+b.ws+`","words":"Quillfish"}`); code != 403 {
 			t.Errorf("a token = %d %s", code, body)
 		}
