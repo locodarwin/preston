@@ -2,10 +2,10 @@
 	import HelpLink from '../../components/help/HelpLink.svelte';
 </script>
 
-<h2 id="places" tabindex="-1">Where your work lives</h2>
+<h2 id="places" tabindex="-1">Where your notes are kept</h2>
 <p>
 	The desktop app shows Preston in a window of its own, on Windows and Linux. The first time it
-	opens, it asks where your work should live: on a server, or on this computer.
+	opens, it asks where your notes should be kept: on a server, or on this computer.
 </p>
 <p>
 	You can have both, several servers, and several places on this computer. Each time the app opens
@@ -27,7 +27,7 @@
 	On Windows you can use the installer, or the portable zip if you'd rather not install anything:
 	unzip it anywhere, keep its two programs together, and run <code>preston-desktop.exe</code>. It
 	needs Microsoft Edge WebView2, which Windows 11 includes and the installer sets up for you. Your
-	work is kept in the same folder either way.
+	notes are kept in the same folder either way.
 </p>
 
 <h2 id="signing-in" tabindex="-1">Signing in to a server</h2>
@@ -49,7 +49,7 @@
 </p>
 <p>
 	Links to anywhere else open in your browser, and files you download go in your downloads folder.
-	To stop using a server, choose Remove from this app in its menu on the list. Your work stays on
+	To stop using a server, choose Remove from this app in its menu on the list. Your notes stay on
 	the server.
 </p>
 <p>
@@ -69,6 +69,76 @@
 	starts with http:// is <HelpLink topic="offline-and-sync" section="https">different</HelpLink>.
 </p>
 
+<h2 id="quick-note" tabindex="-1">A quick note from any program</h2>
+<p>
+	Press Ctrl+Alt+N in any program while the app is open: Preston comes forward with a quick note,
+	ready to type in. As everywhere, what you type is kept at once. It goes in the place you have
+	open, or in the last one you had open.
+</p>
+<p>
+	Change the keys, or take them away, in Settings, Desktop app. They need two of Ctrl, Alt and Shift
+	with a letter, a digit or Space, and can't be keys that other programs use a lot, such as a
+	terminal's copy and paste. If another program has them already, that page says so.
+</p>
+<p>
+	On Linux the keys work under X11. Wayland, which many systems use now, lets no program take keys.
+	There, Settings, Desktop app shows a command that opens a quick note. In your system's own
+	settings, add a keyboard shortcut that runs it. The command also starts Preston if it isn't open.
+	Whether the window comes to the front is up to your system.
+</p>
+
+<h2 id="note-window" tabindex="-1">A note in its own window</h2>
+<p>
+	Right-click a note in a list, or open the note's own menu, and choose Open in its own window. The
+	window has just the note, and you can write in it as anywhere. You can have 12 of them open, and
+	each remembers its size and place.
+</p>
+<p>
+	The pin at the top of such a window keeps it on top of your other windows. Press it again to stop.
+	Under Wayland on Linux a program may not be able to do that. If so, Preston says so, and the
+	window's own menu may have Always on Top.
+</p>
+<p>
+	With a note open in its own window, closing the main window doesn't quit Preston. It quits when
+	you close the last window, unless it is set to keep running.
+</p>
+
+<h2 id="closing" tabindex="-1">Closing the window</h2>
+<p>
+	Closing the window quits Preston, once it has saved. To keep it running instead, tick Keep Preston
+	running in Settings, Desktop app. Then the keys for a quick note work with the window closed, and
+	Preston goes on syncing. Its icon in the tray has Open Preston, Quick note and Quit.
+</p>
+<p>
+	Some Linux desktops, such as GNOME, show no tray without an extension. There, start Preston again
+	to bring its window back.
+</p>
+<p>
+	Quit, in the tray or in the Preston menu at the top of the window, really quits. Changes not sent
+	yet to a server stay on this computer, and are sent when Preston next opens.
+</p>
+
+<h2 id="copy" tabindex="-1">A copy to read without Preston</h2>
+<p>
+	Preston can keep your notes as Markdown files too, in <code>Documents/Preston</code> on this computer,
+	with their pictures and files. Turn it on in Settings, Desktop app. Each place has its own copy, and
+	it is off at first.
+</p>
+<p>
+	The copy is brought up to date while the app is open: every five minutes for a place on this
+	computer, every half hour for a server, and less often when there is a lot to copy. Copy now does
+	it at once. It has the notes you can see, without the trash and earlier versions.
+</p>
+<p>
+	Preston writes these files and doesn't read them. If you change one, your version stays beside
+	Preston's with "changed outside Preston" in its name. Other files you put in the folder stay too.
+	A note you delete in Preston goes from the copy, so it is no backup.
+</p>
+<p>
+	The files aren't encrypted: whoever can use your account on this computer can read them. They stay
+	when you turn the copy off, sign out, or remove the place from the app.
+</p>
+
 <h2 id="this-computer" tabindex="-1">Keeping it on this computer</h2>
 <p>
 	With this, there is no server and no account, and nothing leaves your computer. The app runs
@@ -85,15 +155,15 @@
 </p>
 <p>
 	Backups are made while it's running, in its folder: the first place's is <code
-		>%LOCALAPPDATA%\Preston</code
+		>%LOCALAPPDATA%\Preston Data</code
 	>
 	on Windows and
 	<code>~/.local/share/preston</code> on Linux, and each one after it has a folder in
 	<code>places</code> there. Show its folder, in the place's menu, opens it.
 </p>
 <p>
-	Removing a place from the app keeps its work in its folder, unless you tick Also delete its work,
-	type the place's name, and then choose Delete its work again in the box your system shows (OK on
-	Windows). Deleting also clears what the window kept of it, and can't be undone. Removing the app
-	itself keeps every folder.
+	Removing a place from the app keeps its notes in its folder, unless you tick Also delete its
+	notes, type the place's name, and then choose Delete its notes again in the box your system shows
+	(OK on Windows). Deleting also clears what the window kept of it, and can't be undone. Removing
+	the app itself keeps every folder.
 </p>

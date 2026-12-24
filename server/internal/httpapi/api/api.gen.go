@@ -79,6 +79,30 @@ func (e AdminStatusEmailMode) Valid() bool {
 	}
 }
 
+// Defines values for AgentPlacePlace.
+const (
+	AgentPlacePlaceAll         AgentPlacePlace = "all"
+	AgentPlacePlaceShared      AgentPlacePlace = "shared"
+	AgentPlacePlaceSubnotebook AgentPlacePlace = "subnotebook"
+	AgentPlacePlaceUnfiled     AgentPlacePlace = "unfiled"
+)
+
+// Valid indicates whether the value is a known member of the AgentPlacePlace enum.
+func (e AgentPlacePlace) Valid() bool {
+	switch e {
+	case AgentPlacePlaceAll:
+		return true
+	case AgentPlacePlaceShared:
+		return true
+	case AgentPlacePlaceSubnotebook:
+		return true
+	case AgentPlacePlaceUnfiled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupKind.
 const (
 	Manual     BackupKind = "manual"
@@ -1084,6 +1108,69 @@ func (e GivenSubnotebookRole) Valid() bool {
 	}
 }
 
+// Defines values for ImportLookTreeKind.
+const (
+	ImportLookTreeKindNote        ImportLookTreeKind = "note"
+	ImportLookTreeKindSubnotebook ImportLookTreeKind = "subnotebook"
+	ImportLookTreeKindUnfiled     ImportLookTreeKind = "unfiled"
+)
+
+// Valid indicates whether the value is a known member of the ImportLookTreeKind enum.
+func (e ImportLookTreeKind) Valid() bool {
+	switch e {
+	case ImportLookTreeKindNote:
+		return true
+	case ImportLookTreeKindSubnotebook:
+		return true
+	case ImportLookTreeKindUnfiled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportLookTreeState.
+const (
+	ImportLookTreeStateChanged ImportLookTreeState = "changed"
+	ImportLookTreeStateNew     ImportLookTreeState = "new"
+	ImportLookTreeStateSame    ImportLookTreeState = "same"
+)
+
+// Valid indicates whether the value is a known member of the ImportLookTreeState enum.
+func (e ImportLookTreeState) Valid() bool {
+	switch e {
+	case ImportLookTreeStateChanged:
+		return true
+	case ImportLookTreeStateNew:
+		return true
+	case ImportLookTreeStateSame:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportLookWhat.
+const (
+	ImportLookWhatNotebook    ImportLookWhat = "notebook"
+	ImportLookWhatNotes       ImportLookWhat = "notes"
+	ImportLookWhatSubnotebook ImportLookWhat = "subnotebook"
+)
+
+// Valid indicates whether the value is a known member of the ImportLookWhat enum.
+func (e ImportLookWhat) Valid() bool {
+	switch e {
+	case ImportLookWhatNotebook:
+		return true
+	case ImportLookWhatNotes:
+		return true
+	case ImportLookWhatSubnotebook:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LostFileKind.
 const (
 	LostFileKindFile    LostFileKind = "file"
@@ -1867,6 +1954,54 @@ func (e Role) Valid() bool {
 	case RoleMember:
 		return true
 	case RoleOwner:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuleSaidAction.
+const (
+	RuleSaidActionMove   RuleSaidAction = "move"
+	RuleSaidActionPin    RuleSaidAction = "pin"
+	RuleSaidActionTag    RuleSaidAction = "tag"
+	RuleSaidActionUnfile RuleSaidAction = "unfile"
+)
+
+// Valid indicates whether the value is a known member of the RuleSaidAction enum.
+func (e RuleSaidAction) Valid() bool {
+	switch e {
+	case RuleSaidActionMove:
+		return true
+	case RuleSaidActionPin:
+		return true
+	case RuleSaidActionTag:
+		return true
+	case RuleSaidActionUnfile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuleSaidEvent.
+const (
+	RuleSaidEventPlace    RuleSaidEvent = "place"
+	RuleSaidEventTag      RuleSaidEvent = "tag"
+	RuleSaidEventTemplate RuleSaidEvent = "template"
+	RuleSaidEventUnfiled  RuleSaidEvent = "unfiled"
+)
+
+// Valid indicates whether the value is a known member of the RuleSaidEvent enum.
+func (e RuleSaidEvent) Valid() bool {
+	switch e {
+	case RuleSaidEventPlace:
+		return true
+	case RuleSaidEventTag:
+		return true
+	case RuleSaidEventTemplate:
+		return true
+	case RuleSaidEventUnfiled:
 		return true
 	default:
 		return false
@@ -2802,6 +2937,7 @@ type AdminStatus struct {
 
 	// EmailMode smtp (sent), file (written to a folder, for tests) or log (printed in the server's log).
 	EmailMode AdminStatusEmailMode `json:"emailMode"`
+	Export    *ExportStatus        `json:"export,omitempty"`
 
 	// LatestSchema The newest migration this binary carries.
 	LatestSchema int64 `json:"latestSchema"`
@@ -2844,8 +2980,80 @@ type AdminUser struct {
 	Name         string     `json:"name"`
 }
 
+// AgentPlace defines model for AgentPlace.
+type AgentPlace struct {
+	NotebookId string `json:"notebookId"`
+
+	// Place A subnotebook, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later.
+	Place AgentPlacePlace `json:"place"`
+
+	// SubnotebookId Which subnotebook, for one, and left out for the others.
+	SubnotebookId *string `json:"subnotebookId,omitempty"`
+}
+
+// AgentPlacePlace A subnotebook, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later.
+type AgentPlacePlace string
+
+// AgentPlaces Places it reaches in other notebooks, and nothing else there.
+type AgentPlaces = []AgentPlace
+
+// AgentRun defines model for AgentRun.
+type AgentRun struct {
+	// ActorId Who it shows as.
+	ActorId string `json:"actorId"`
+	Id      string `json:"id"`
+
+	// Kept What undoing it left as it was.
+	Kept   []AgentRunKept `json:"kept"`
+	LastAt time.Time      `json:"lastAt"`
+
+	// More How many other notes and things it touched.
+	More int `json:"more"`
+
+	// Name What the token or the rule was called.
+	Name string `json:"name"`
+
+	// Notes The first ten of the notes it made or changed that you still see.
+	Notes []AgentRunNote `json:"notes"`
+
+	// RuleId The rule that did it.
+	RuleId    *string    `json:"ruleId,omitempty"`
+	StartedAt time.Time  `json:"startedAt"`
+	UndoneAt  *time.Time `json:"undoneAt,omitempty"`
+}
+
+// AgentRunKept defines model for AgentRunKept.
+type AgentRunKept struct {
+	Entity string `json:"entity"`
+
+	// Name The note, or empty if you see it no more.
+	Name       string `json:"name"`
+	NoteId     string `json:"noteId"`
+	NotebookId string `json:"notebookId"`
+	Why        string `json:"why"`
+}
+
+// AgentRunNote defines model for AgentRunNote.
+type AgentRunNote struct {
+	Id         string `json:"id"`
+	Made       bool   `json:"made"`
+	Name       string `json:"name"`
+	NotebookId string `json:"notebookId"`
+}
+
+// AgentRunPage defines model for AgentRunPage.
+type AgentRunPage struct {
+	Items []AgentRun `json:"items"`
+
+	// Next What to give as after for more, if there is more.
+	Next *string `json:"next,omitempty"`
+}
+
 // ApiToken defines model for ApiToken.
 type ApiToken struct {
+	// AllNotebooks Whether it reaches all its person's, now and later.
+	AllNotebooks bool `json:"allNotebooks"`
+
 	// CanWrite False for read only.
 	CanWrite  bool      `json:"canWrite"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -2861,8 +3069,129 @@ type ApiToken struct {
 	// NotebookId The notebook it reaches, when it reaches exactly one; see notebookIds.
 	NotebookId *string `json:"notebookId,omitempty"`
 
-	// NotebookIds The notebooks it reaches. Left out, all its person's, now and later.
+	// NotebookIds The notebooks it reaches whole. Left out with allNotebooks.
 	NotebookIds *[]string `json:"notebookIds,omitempty"`
+
+	// Places Places it reaches in other notebooks, and nothing else there.
+	Places *AgentPlaces `json:"places,omitempty"`
+}
+
+// Asking defines model for Asking.
+type Asking struct {
+	// Answers Whether questions are answered and notes summed up.
+	Answers bool `json:"answers"`
+
+	// Meaning Whether notes are found by what they mean.
+	Meaning   bool `json:"meaning"`
+	Notebooks []struct {
+		Id string `json:"id"`
+
+		// Mine Whether the caller may turn it on and off.
+		Mine bool `json:"mine"`
+		On   bool `json:"on"`
+	} `json:"notebooks"`
+
+	// Own Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own.
+	Own bool `json:"own"`
+
+	// To Where what is sent goes: the names of the computers. Empty when there is no language model.
+	To string `json:"to"`
+}
+
+// AskingModel defines model for AskingModel.
+type AskingModel struct {
+	// Address Where its API begins, such as http://192.168.1.20:11434/v1.
+	Address string `json:"address"`
+
+	// Key A key, if it needs one. Kept sealed.
+	Key   *string `json:"key,omitempty"`
+	Model string  `json:"model"`
+}
+
+// AskingModelState defines model for AskingModelState.
+type AskingModelState struct {
+	Address string `json:"address"`
+
+	// Fixed Whether it was set where the server is started, and can't be changed here.
+	Fixed    bool   `json:"fixed"`
+	KeySaved bool   `json:"keySaved"`
+	Model    string `json:"model"`
+
+	// Problem Why the saved key can't be used.
+	Problem *string `json:"problem,omitempty"`
+}
+
+// AskingPiece One of these.
+type AskingPiece struct {
+	// End That was all.
+	End *struct {
+		// Linked Something in it is linked to a note.
+		Linked bool `json:"linked"`
+
+		// Nothing The notes don't say.
+		Nothing bool `json:"nothing"`
+	} `json:"end,omitempty"`
+
+	// Error What went wrong on the way.
+	Error *string `json:"error,omitempty"`
+
+	// Reading Which part of a long note is being read, before there are any words.
+	Reading *struct {
+		Of   int `json:"of"`
+		Part int `json:"part"`
+	} `json:"reading,omitempty"`
+
+	// Source Where the words before it are from.
+	Source *struct {
+		// Name What the note is called.
+		Name       string `json:"name"`
+		NoteId     string `json:"noteId"`
+		NotebookId string `json:"notebookId"`
+
+		// Number The same for the same passage.
+		Number int `json:"number"`
+
+		// Paragraph Names it in a link to the note
+		Paragraph string `json:"paragraph"`
+
+		// Words The paragraph.
+		Words string `json:"words"`
+	} `json:"source,omitempty"`
+
+	// Text More words of the answer. Plain text, with lists as lines that start with "- ".
+	Text *string `json:"text,omitempty"`
+}
+
+// AskingSettings defines model for AskingSettings.
+type AskingSettings struct {
+	Answers AskingModel `json:"answers"`
+	Meaning AskingModel `json:"meaning"`
+}
+
+// AskingState defines model for AskingState.
+type AskingState struct {
+	Answers AskingModelState `json:"answers"`
+	Meaning AskingModelState `json:"meaning"`
+
+	// Read How many notes have been read for what they mean.
+	Read int `json:"read"`
+
+	// Trouble What went wrong when they were last read.
+	Trouble *string `json:"trouble,omitempty"`
+}
+
+// AskingTried defines model for AskingTried.
+type AskingTried struct {
+	Message string `json:"message"`
+	Ok      bool   `json:"ok"`
+}
+
+// AskingTurn defines model for AskingTurn.
+type AskingTurn struct {
+	On bool `json:"on"`
+
+	// To Where the caller was told their notes go (to in GET /asking).
+	To string `json:"to"`
 }
 
 // AuthState defines model for AuthState.
@@ -2929,6 +3258,22 @@ type BackupStatus struct {
 	Recent []Backup `json:"recent"`
 }
 
+// Bot defines model for Bot.
+type Bot struct {
+	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
+	Avatar    *string   `json:"avatar"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+	Name      string    `json:"name"`
+
+	// Off Whether it is switched off.
+	Off bool `json:"off"`
+
+	// Places Places it reaches in other notebooks, and nothing else there.
+	Places AgentPlaces `json:"places"`
+	Tokens []ApiToken  `json:"tokens"`
+}
+
 // Ceremony defines model for Ceremony.
 type Ceremony struct {
 	CeremonyId string `json:"ceremonyId"`
@@ -2943,6 +3288,17 @@ type CeremonyResponse struct {
 
 	// Credential The browser's PublicKeyCredential, as JSON.
 	Credential map[string]interface{} `json:"credential"`
+}
+
+// CloseNote defines model for CloseNote.
+type CloseNote struct {
+	NoteId string `json:"noteId"`
+
+	// Paragraph Names that paragraph in a link to it, after "#p=". Empty when it has no place of its own.
+	Paragraph string `json:"paragraph"`
+
+	// Words Its paragraph that is closest, or empty when only its name is.
+	Words string `json:"words"`
 }
 
 // CodeRequest defines model for CodeRequest.
@@ -3467,6 +3823,27 @@ type Error struct {
 	Message string  `json:"message"`
 }
 
+// ExportStatus defines model for ExportStatus.
+type ExportStatus struct {
+	// Dir The folder on the server that takes the exports (PRESTON_EXPORT_DIR).
+	Dir string `json:"dir"`
+
+	// Hour The hour of the daily export, UTC.
+	Hour int `json:"hour"`
+
+	// Keep How many are kept.
+	Keep int `json:"keep"`
+
+	// Kept The folders of those that are kept, newest first.
+	Kept        []string   `json:"kept"`
+	LastError   *string    `json:"lastError,omitempty"`
+	LastErrorAt *time.Time `json:"lastErrorAt,omitempty"`
+	LastOkAt    *time.Time `json:"lastOkAt,omitempty"`
+
+	// Missing How many files the last one left out, for they are not on the disk.
+	Missing int `json:"missing"`
+}
+
 // Favorite A note or a subnotebook you keep at hand, which the app shows at the top of its left pane. Nobody else sees which. Its ID is made from you and what it is, so adding one again answers with the one there, brought back if it was removed. One whose note or subnotebook is gone, or no longer yours to see, stays and shows nowhere.
 type Favorite struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
@@ -3698,6 +4075,12 @@ type FolderPatch struct {
 
 // FormerMember defines model for FormerMember.
 type FormerMember struct {
+	// Avatar The address of a bot's picture.
+	Avatar *string `json:"avatar"`
+
+	// Bot True for a member's bot.
+	Bot bool `json:"bot"`
+
 	// Deleted True for a deleted account.
 	Deleted bool   `json:"deleted"`
 	Name    string `json:"name"`
@@ -3715,6 +4098,69 @@ type HeldFile struct {
 	// Version One upload of a file's bytes. Fetch them from /notebooks/{notebookId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.
 	Version *FileVersion `json:"version,omitempty"`
 }
+
+// ImportInto defines model for ImportInto.
+type ImportInto struct {
+	// Subnotebook The subnotebook that takes all of it. Without one its subnotebooks come beside those of the notebook, and what is in none comes to your Unfiled.
+	Subnotebook *string `json:"subnotebook,omitempty"`
+
+	// Update Whether to change what an earlier import made, or what the export was made of, rather than to make all of it again. Nothing written here later is overwritten, and a note that says something else altogether stays, with the other beside it.
+	Update *bool `json:"update,omitempty"`
+}
+
+// ImportLook defines model for ImportLook.
+type ImportLook struct {
+	// Beside How many notes would come beside one that says something else.
+	Beside int `json:"beside"`
+
+	// By The name of whoever made it.
+	By string `json:"by"`
+
+	// Bytes How large the files are that it would add.
+	Bytes int64 `json:"bytes"`
+
+	// Changed How many notes that are here would change.
+	Changed int `json:"changed"`
+
+	// Known Whether notes of it are here already.
+	Known bool      `json:"known"`
+	Made  time.Time `json:"made"`
+
+	// More How many more there are than the tree shows.
+	More int    `json:"more"`
+	Name string `json:"name"`
+
+	// New How many it would make of each kind of thing, by the names sync has for them.
+	New map[string]int `json:"new"`
+
+	// Notices What can't come along, in words.
+	Notices []string `json:"notices"`
+
+	// Same How many things are here as they are in the export.
+	Same int `json:"same"`
+
+	// Tree The subnotebooks and notes as they would be, 500 at most.
+	Tree []struct {
+		Color string              `json:"color"`
+		Depth int                 `json:"depth"`
+		Icon  string              `json:"icon"`
+		Kind  ImportLookTreeKind  `json:"kind"`
+		Name  string              `json:"name"`
+		State ImportLookTreeState `json:"state"`
+	} `json:"tree"`
+
+	// What What the export is of.
+	What ImportLookWhat `json:"what"`
+}
+
+// ImportLookTreeKind defines model for ImportLook.Tree.Kind.
+type ImportLookTreeKind string
+
+// ImportLookTreeState defines model for ImportLook.Tree.State.
+type ImportLookTreeState string
+
+// ImportLookWhat What the export is of.
+type ImportLookWhat string
 
 // Instance defines model for Instance.
 type Instance struct {
@@ -3756,6 +4202,17 @@ type InvitePreview struct {
 	SubnotebookRole *SubnotebookRole `json:"subnotebookRole,omitempty"`
 }
 
+// LinkTitle defines model for LinkTitle.
+type LinkTitle struct {
+	Title string `json:"title"`
+}
+
+// LinkToRead defines model for LinkToRead.
+type LinkToRead struct {
+	// Url The page's address, starting with http:// or https://.
+	Url string `json:"url"`
+}
+
 // LinkedImage defines model for LinkedImage.
 type LinkedImage struct {
 	// Url The image's address, starting with http:// or https://.
@@ -3778,6 +4235,15 @@ type LostLink struct {
 	InTrash  bool   `json:"in_trash"`
 	NoteId   string `json:"note_id"`
 	TargetId string `json:"target_id"`
+}
+
+// MadeImport defines model for MadeImport.
+type MadeImport struct {
+	// First The ID of one of them.
+	First *string `json:"first,omitempty"`
+
+	// Notes How many notes it made or changed.
+	Notes int `json:"notes"`
 }
 
 // MadeNote defines model for MadeNote.
@@ -4392,6 +4858,21 @@ type NoteTemplatePatchColor string
 // NoteTemplatePatchFieldsKind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.
 type NoteTemplatePatchFieldsKind string
 
+// NoteTextEdit defines model for NoteTextEdit.
+type NoteTextEdit struct {
+	// All Replace every place that has the words. Without, there must be one.
+	All *bool `json:"all,omitempty"`
+
+	// Append Markdown to add at the end, as a paragraph of its own. By itself, without find.
+	Append *string `json:"append,omitempty"`
+
+	// Find Words of the note's Markdown, exactly as they are there.
+	Find *string `json:"find,omitempty"`
+
+	// Replace What takes their place. Nothing, when left out.
+	Replace *string `json:"replace,omitempty"`
+}
+
 // NoteThread Comments pinned to some words of a note, or to the whole note. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the subnotebook's owner can delete one that holds other people's comments.
 type NoteThread struct {
 	// Anchor Where the thread is pinned: positions in the note's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes.
@@ -4779,6 +5260,9 @@ type Preferences struct {
 	// HideRead Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again.
 	HideRead bool `json:"hideRead"`
 
+	// LinkTitles Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default.
+	LinkTitles bool `json:"linkTitles"`
+
 	// NoteToolbar Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone).
 	NoteToolbar bool              `json:"noteToolbar"`
 	Scheme      PreferencesScheme `json:"scheme"`
@@ -4840,6 +5324,9 @@ type PreferencesPatch struct {
 	// HideRead Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again.
 	HideRead *bool `json:"hideRead,omitempty"`
 
+	// LinkTitles Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default.
+	LinkTitles *bool `json:"linkTitles,omitempty"`
+
 	// NoteToolbar Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone).
 	NoteToolbar *bool                   `json:"noteToolbar,omitempty"`
 	Scheme      *PreferencesPatchScheme `json:"scheme,omitempty"`
@@ -4900,6 +5387,46 @@ type RecoveryCodes struct {
 
 // Role defines model for Role.
 type Role string
+
+// Rule defines model for Rule.
+type Rule struct {
+	Action string `json:"action"`
+
+	// ActionName As eventName. Empty for pin.
+	ActionName  string    `json:"actionName"`
+	ActionValue string    `json:"actionValue"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Enabled     bool      `json:"enabled"`
+	Event       string    `json:"event"`
+
+	// EventName What that is called now, or empty when it is gone; the rule then does nothing.
+	EventName  string `json:"eventName"`
+	EventValue string `json:"eventValue"`
+	Id         string `json:"id"`
+	NotebookId string `json:"notebookId"`
+}
+
+// RuleSaid defines model for RuleSaid.
+type RuleSaid struct {
+	// Action What it then does to the note: moves it to a subnotebook or to your Unfiled, tags it, or pins it.
+	Action RuleSaidAction `json:"action"`
+
+	// ActionValue The subnotebook's ID, or the tag. Left out for unfile and pin.
+	ActionValue *string `json:"actionValue,omitempty"`
+
+	// Event What it waits for: a note gets a tag (or one inside it), comes to a subnotebook, comes to your Unfiled, or is made from a template.
+	Event RuleSaidEvent `json:"event"`
+
+	// EventValue The tag, the subnotebook's ID, or the template's ID. Left out for unfiled.
+	EventValue *string `json:"eventValue,omitempty"`
+	NotebookId string  `json:"notebookId"`
+}
+
+// RuleSaidAction What it then does to the note: moves it to a subnotebook or to your Unfiled, tags it, or pins it.
+type RuleSaidAction string
+
+// RuleSaidEvent What it waits for: a note gets a tag (or one inside it), comes to a subnotebook, comes to your Unfiled, or is made from a template.
+type RuleSaidEvent string
 
 // SavedSearch A search you keep under a name of yours, which the app shows in its left pane. Nobody else sees it. To run it, ask GET .../notes for its query and filters.
 type SavedSearch struct {
@@ -5165,6 +5692,12 @@ type SetupRequest struct {
 	Email string `json:"email"`
 	Name  string `json:"name"`
 	Token string `json:"token"`
+}
+
+// StartedImport defines model for StartedImport.
+type StartedImport struct {
+	Id   string     `json:"id"`
+	Look ImportLook `json:"look"`
 }
 
 // Subnotebook A subnotebook: what notes and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../subnotebooks/{subnotebookId}/owner and .../private. In a subnotebook that is not private the notebook's members are editors, and its owners and admins can do what the subnotebook's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../subnotebooks/{subnotebookId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist.
@@ -5538,15 +6071,33 @@ type ThemeValue9 struct {
 	} `json:"layers"`
 }
 
-// TokenReach defines model for TokenReach.
+// TokenReach Either allNotebooks, or at least one notebook or place.
 type TokenReach struct {
-	// NotebookIds The notebooks it is to reach, each one its person is in. Empty for all of them, now and later.
-	NotebookIds []string `json:"notebookIds"`
+	// AllNotebooks Every notebook its person is in, now and later.
+	AllNotebooks *bool `json:"allNotebooks,omitempty"`
+
+	// NotebookIds The notebooks it is to reach whole, each one its person is in.
+	NotebookIds *[]string `json:"notebookIds,omitempty"`
+
+	// Places Places it reaches in other notebooks, and nothing else there.
+	Places *AgentPlaces `json:"places,omitempty"`
 }
 
 // TokenRequest defines model for TokenRequest.
 type TokenRequest struct {
 	Token string `json:"token"`
+}
+
+// UndoneRuns defines model for UndoneRuns.
+type UndoneRuns struct {
+	// Kept How many things in them it left as they were.
+	Kept int `json:"kept"`
+
+	// More Whether there are more to take back.
+	More bool `json:"more"`
+
+	// Runs How many runs it took back.
+	Runs int `json:"runs"`
 }
 
 // Untidy defines model for Untidy.
@@ -5575,11 +6126,17 @@ type UpdateNotice struct {
 // User defines model for User.
 type User struct {
 	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
-	Avatar          *string `json:"avatar"`
-	Email           string  `json:"email"`
-	Id              string  `json:"id"`
-	IsInstanceAdmin bool    `json:"isInstanceAdmin"`
-	Name            string  `json:"name"`
+	Avatar *string `json:"avatar"`
+
+	// Bot There when a bot's token asks, which goes by the bot's own ID, name and picture. Whose bot it is, and so whose access it has at most.
+	Bot *struct {
+		OwnerId   string `json:"ownerId"`
+		OwnerName string `json:"ownerName"`
+	} `json:"bot,omitempty"`
+	Email           string `json:"email"`
+	Id              string `json:"id"`
+	IsInstanceAdmin bool   `json:"isInstanceAdmin"`
+	Name            string `json:"name"`
 
 	// Preferences How the user likes Preston to look and behave, on every device they use.
 	Preferences Preferences `json:"preferences"`
@@ -5620,6 +6177,9 @@ type IfMatch = string
 
 // IfNoneMatch defines model for IfNoneMatch.
 type IfNoneMatch = string
+
+// ImportId defines model for ImportId.
+type ImportId = string
 
 // IncludeDeleted defines model for IncludeDeleted.
 type IncludeDeleted = bool
@@ -5701,6 +6261,27 @@ type ResetSecondStepJSONBody struct {
 	RemovePasskeys *bool `json:"removePasskeys,omitempty"`
 }
 
+// FindCloseJSONBody defines parameters for FindClose.
+type FindCloseJSONBody struct {
+	NotebookId string `json:"notebookId"`
+
+	// SubnotebookId Only notes in this subnotebook.
+	SubnotebookId *string `json:"subnotebookId,omitempty"`
+	Words         string  `json:"words"`
+}
+
+// AskNotesJSONBody defines parameters for AskNotes.
+type AskNotesJSONBody struct {
+	// NotebookId Without one, all of the caller's notebooks that are turned on.
+	NotebookId *string `json:"notebookId,omitempty"`
+
+	// Question 1000 characters at most.
+	Question string `json:"question"`
+
+	// SubnotebookId Only the notes in this subnotebook of the notebook.
+	SubnotebookId *string `json:"subnotebookId,omitempty"`
+}
+
 // SignInWithAppCodeJSONBody defines parameters for SignInWithAppCode.
 type SignInWithAppCodeJSONBody struct {
 	Code  string `json:"code"`
@@ -5762,9 +6343,53 @@ type AcceptInviteJSONBody struct {
 	Token string  `json:"token"`
 }
 
+// McpJSONBody defines parameters for Mcp.
+type McpJSONBody = map[string]interface{}
+
+// ListAgentRunsParams defines parameters for ListAgentRuns.
+type ListAgentRunsParams struct {
+	// BotId What this bot did.
+	BotId *string `form:"botId,omitempty" json:"botId,omitempty"`
+
+	// Rules What the caller's rules did.
+	Rules *bool `form:"rules,omitempty" json:"rules,omitempty"`
+
+	// After The next of the page before.
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+}
+
 // SetAvatarMultipartBody defines parameters for SetAvatar.
 type SetAvatarMultipartBody struct {
 	File openapi_types.File `json:"file"`
+}
+
+// CreateBotJSONBody defines parameters for CreateBot.
+type CreateBotJSONBody struct {
+	Name string `json:"name"`
+}
+
+// ChangeBotJSONBody defines parameters for ChangeBot.
+type ChangeBotJSONBody struct {
+	Name *string `json:"name,omitempty"`
+	Off  *bool   `json:"off,omitempty"`
+
+	// Places Places it reaches in other notebooks, and nothing else there.
+	Places *AgentPlaces `json:"places,omitempty"`
+}
+
+// SetBotAvatarMultipartBody defines parameters for SetBotAvatar.
+type SetBotAvatarMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
+// CreateBotTokenJSONBody defines parameters for CreateBotToken.
+type CreateBotTokenJSONBody struct {
+	// CanWrite False for read only.
+	CanWrite bool `json:"canWrite"`
+
+	// ExpiresInDays Left out, it never expires.
+	ExpiresInDays *int   `json:"expiresInDays,omitempty"`
+	Name          string `json:"name"`
 }
 
 // DeleteAccountJSONBody defines parameters for DeleteAccount.
@@ -5805,6 +6430,11 @@ type FinishPasskeyRegistrationJSONBody struct {
 	// Credential The browser's PublicKeyCredential, as JSON.
 	Credential map[string]interface{} `json:"credential"`
 	Name       *string                `json:"name,omitempty"`
+}
+
+// TurnRuleJSONBody defines parameters for TurnRule.
+type TurnRuleJSONBody struct {
+	Enabled bool `json:"enabled"`
 }
 
 // FinishAuthenticatorSetupJSONBody defines parameters for FinishAuthenticatorSetup.
@@ -5856,6 +6486,9 @@ type SetTimezoneJSONBodyDateOrder string
 
 // CreateApiTokenJSONBody defines parameters for CreateApiToken.
 type CreateApiTokenJSONBody struct {
+	// AllNotebooks Every notebook the person is in, now and later. Without it, name at least one notebook or place; with it, none.
+	AllNotebooks *bool `json:"allNotebooks,omitempty"`
+
 	// CanWrite False for read only.
 	CanWrite bool `json:"canWrite"`
 
@@ -5866,8 +6499,11 @@ type CreateApiTokenJSONBody struct {
 	// NotebookId One notebook it reaches, as notebookIds with one. Kept for scripts from before notebookIds.
 	NotebookId *string `json:"notebookId,omitempty"`
 
-	// NotebookIds The notebooks it reaches. Left out (with notebookId), every notebook the person is in, now and later. They can be changed later without a new secret.
+	// NotebookIds The notebooks it reaches whole. What it reaches can be changed later without a new secret.
 	NotebookIds *[]string `json:"notebookIds,omitempty"`
+
+	// Places Places it reaches in other notebooks, and nothing else there.
+	Places *AgentPlaces `json:"places,omitempty"`
 }
 
 // ListDictionaryWordsParams defines parameters for ListDictionaryWords.
@@ -5967,6 +6603,18 @@ type GetDrawingShapeParams struct {
 type UpdateDrawingShapeParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ExportNotebookParams defines parameters for ExportNotebook.
+type ExportNotebookParams struct {
+	// Subnotebook Only this subnotebook.
+	Subnotebook *string `form:"subnotebook,omitempty" json:"subnotebook,omitempty"`
+
+	// Note Only these notes, and those under them.
+	Note *[]string `form:"note,omitempty" json:"note,omitempty"`
+
+	// History Whether the earlier versions of the notes and files go along.
+	History *bool `form:"history,omitempty" json:"history,omitempty"`
 }
 
 // ListFavoritesParams defines parameters for ListFavorites.
@@ -6169,6 +6817,14 @@ type GetFolderParams struct {
 type UpdateFolderParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// StartImportMultipartBody defines parameters for StartImport.
+type StartImportMultipartBody struct {
+	File openapi_types.File `json:"file"`
+
+	// Subnotebook The subnotebook it is to go into
+	Subnotebook *string `json:"subnotebook,omitempty"`
 }
 
 // CreateInviteJSONBody defines parameters for CreateInvite.
@@ -6431,6 +7087,12 @@ type UpdateNoteTemplateParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// CreateNoteFromTemplateParams defines parameters for CreateNoteFromTemplate.
+type CreateNoteFromTemplateParams struct {
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListNoteThreadsParams defines parameters for ListNoteThreads.
 type ListNoteThreadsParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
@@ -6620,6 +7282,12 @@ type MergeNotesJSONBody struct {
 	NoteIds []string `json:"note_ids"`
 }
 
+// EditNoteTextParams defines parameters for EditNoteText.
+type EditNoteTextParams struct {
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListNoteVersionsParams defines parameters for ListNoteVersions.
 type ListNoteVersionsParams struct {
 	// Limit Only the newest so many, and fewer where their texts come to more than 1 MB together, though always one. The last of them then has more, if there are older ones.
@@ -6803,6 +7471,12 @@ type SyncPushJSONBody struct {
 	User *string `json:"user,omitempty"`
 }
 
+// SaveAskingSettingsJSONRequestBody defines body for SaveAskingSettings for application/json ContentType.
+type SaveAskingSettingsJSONRequestBody = AskingSettings
+
+// TryAskingSettingsJSONRequestBody defines body for TryAskingSettings for application/json ContentType.
+type TryAskingSettingsJSONRequestBody = AskingSettings
+
 // SetFileLimitsJSONRequestBody defines body for SetFileLimits for application/json ContentType.
 type SetFileLimitsJSONRequestBody = FileLimits
 
@@ -6820,6 +7494,15 @@ type UpdateAdminUserJSONRequestBody UpdateAdminUserJSONBody
 
 // ResetSecondStepJSONRequestBody defines body for ResetSecondStep for application/json ContentType.
 type ResetSecondStepJSONRequestBody ResetSecondStepJSONBody
+
+// FindCloseJSONRequestBody defines body for FindClose for application/json ContentType.
+type FindCloseJSONRequestBody FindCloseJSONBody
+
+// TurnOwnAskingJSONRequestBody defines body for TurnOwnAsking for application/json ContentType.
+type TurnOwnAskingJSONRequestBody = AskingTurn
+
+// AskNotesJSONRequestBody defines body for AskNotes for application/json ContentType.
+type AskNotesJSONRequestBody AskNotesJSONBody
 
 // SignInWithAppCodeJSONRequestBody defines body for SignInWithAppCode for application/json ContentType.
 type SignInWithAppCodeJSONRequestBody SignInWithAppCodeJSONBody
@@ -6872,11 +7555,29 @@ type AcceptInviteJSONRequestBody AcceptInviteJSONBody
 // PreviewInviteJSONRequestBody defines body for PreviewInvite for application/json ContentType.
 type PreviewInviteJSONRequestBody = TokenRequest
 
+// GetLinkTitleJSONRequestBody defines body for GetLinkTitle for application/json ContentType.
+type GetLinkTitleJSONRequestBody = LinkToRead
+
+// McpJSONRequestBody defines body for Mcp for application/json ContentType.
+type McpJSONRequestBody = McpJSONBody
+
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = NameRequest
 
 // SetAvatarMultipartRequestBody defines body for SetAvatar for multipart/form-data ContentType.
 type SetAvatarMultipartRequestBody SetAvatarMultipartBody
+
+// CreateBotJSONRequestBody defines body for CreateBot for application/json ContentType.
+type CreateBotJSONRequestBody CreateBotJSONBody
+
+// ChangeBotJSONRequestBody defines body for ChangeBot for application/json ContentType.
+type ChangeBotJSONRequestBody ChangeBotJSONBody
+
+// SetBotAvatarMultipartRequestBody defines body for SetBotAvatar for multipart/form-data ContentType.
+type SetBotAvatarMultipartRequestBody SetBotAvatarMultipartBody
+
+// CreateBotTokenJSONRequestBody defines body for CreateBotToken for application/json ContentType.
+type CreateBotTokenJSONRequestBody CreateBotTokenJSONBody
 
 // DeleteAccountJSONRequestBody defines body for DeleteAccount for application/json ContentType.
 type DeleteAccountJSONRequestBody DeleteAccountJSONBody
@@ -6895,6 +7596,15 @@ type FinishPasskeyRegistrationJSONRequestBody FinishPasskeyRegistrationJSONBody
 
 // RenamePasskeyJSONRequestBody defines body for RenamePasskey for application/json ContentType.
 type RenamePasskeyJSONRequestBody = NameRequest
+
+// CreateRuleJSONRequestBody defines body for CreateRule for application/json ContentType.
+type CreateRuleJSONRequestBody = RuleSaid
+
+// PreviewRuleJSONRequestBody defines body for PreviewRule for application/json ContentType.
+type PreviewRuleJSONRequestBody = RuleSaid
+
+// TurnRuleJSONRequestBody defines body for TurnRule for application/json ContentType.
+type TurnRuleJSONRequestBody TurnRuleJSONBody
 
 // FinishAuthenticatorSetupJSONRequestBody defines body for FinishAuthenticatorSetup for application/json ContentType.
 type FinishAuthenticatorSetupJSONRequestBody FinishAuthenticatorSetupJSONBody
@@ -6928,6 +7638,9 @@ type CreateNotebookJSONRequestBody = NameRequest
 
 // RenameNotebookJSONRequestBody defines body for RenameNotebook for application/json ContentType.
 type RenameNotebookJSONRequestBody = NameRequest
+
+// TurnNotebookAskingJSONRequestBody defines body for TurnNotebookAsking for application/json ContentType.
+type TurnNotebookAskingJSONRequestBody = AskingTurn
 
 // CreateDictionaryWordJSONRequestBody defines body for CreateDictionaryWord for application/json ContentType.
 type CreateDictionaryWordJSONRequestBody = DictionaryWordCreate
@@ -6971,6 +7684,15 @@ type CreateFolderJSONRequestBody = FolderCreate
 // UpdateFolderJSONRequestBody defines body for UpdateFolder for application/json ContentType.
 type UpdateFolderJSONRequestBody = FolderPatch
 
+// StartImportMultipartRequestBody defines body for StartImport for multipart/form-data ContentType.
+type StartImportMultipartRequestBody StartImportMultipartBody
+
+// MakeImportJSONRequestBody defines body for MakeImport for application/json ContentType.
+type MakeImportJSONRequestBody = ImportInto
+
+// LookAtImportJSONRequestBody defines body for LookAtImport for application/json ContentType.
+type LookAtImportJSONRequestBody = ImportInto
+
 // CreateInviteJSONRequestBody defines body for CreateInvite for application/json ContentType.
 type CreateInviteJSONRequestBody CreateInviteJSONBody
 
@@ -7010,6 +7732,9 @@ type CreateNoteTemplateJSONRequestBody = NoteTemplateCreate
 // UpdateNoteTemplateJSONRequestBody defines body for UpdateNoteTemplate for application/json ContentType.
 type UpdateNoteTemplateJSONRequestBody = NoteTemplatePatch
 
+// CreateNoteFromTemplateJSONRequestBody defines body for CreateNoteFromTemplate for application/json ContentType.
+type CreateNoteFromTemplateJSONRequestBody = NoteCreate
+
 // CreateNoteThreadJSONRequestBody defines body for CreateNoteThread for application/json ContentType.
 type CreateNoteThreadJSONRequestBody = NoteThreadCreate
 
@@ -7039,6 +7764,9 @@ type FetchNoteLinkedImageJSONRequestBody = LinkedImage
 
 // MergeNotesJSONRequestBody defines body for MergeNotes for application/json ContentType.
 type MergeNotesJSONRequestBody MergeNotesJSONBody
+
+// EditNoteTextJSONRequestBody defines body for EditNoteText for application/json ContentType.
+type EditNoteTextJSONRequestBody = NoteTextEdit
 
 // NameNoteNowJSONRequestBody defines body for NameNoteNow for application/json ContentType.
 type NameNoteNowJSONRequestBody NameNoteNowJSONBody
@@ -7355,8 +8083,20 @@ func (t *ThemeValue) UnmarshalJSON(b []byte) error {
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
+	// (GET /admin/asking)
+	GetAskingSettings(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /admin/asking)
+	SaveAskingSettings(w http.ResponseWriter, r *http.Request)
+
+	// (POST /admin/asking/try)
+	TryAskingSettings(w http.ResponseWriter, r *http.Request)
+
 	// (POST /admin/backups)
 	RequestBackup(w http.ResponseWriter, r *http.Request)
+
+	// (POST /admin/exports)
+	RequestExport(w http.ResponseWriter, r *http.Request)
 
 	// (GET /admin/files)
 	GetFileLimits(w http.ResponseWriter, r *http.Request)
@@ -7411,6 +8151,18 @@ type ServerInterface interface {
 
 	// (POST /admin/users/{userId}/sign-out)
 	SignOutUser(w http.ResponseWriter, r *http.Request, userId UserId)
+
+	// (GET /asking)
+	GetAsking(w http.ResponseWriter, r *http.Request)
+
+	// (POST /asking/close)
+	FindClose(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /asking/own)
+	TurnOwnAsking(w http.ResponseWriter, r *http.Request)
+
+	// (POST /asking/questions)
+	AskNotes(w http.ResponseWriter, r *http.Request)
 
 	// (POST /auth/app-code)
 	SignInWithAppCode(w http.ResponseWriter, r *http.Request)
@@ -7487,17 +8239,56 @@ type ServerInterface interface {
 	// (POST /invites/preview)
 	PreviewInvite(w http.ResponseWriter, r *http.Request)
 
+	// (POST /link-titles)
+	GetLinkTitle(w http.ResponseWriter, r *http.Request)
+
+	// (POST /mcp)
+	Mcp(w http.ResponseWriter, r *http.Request)
+
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
 
 	// (PATCH /me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
 
+	// (GET /me/agent-runs)
+	ListAgentRuns(w http.ResponseWriter, r *http.Request, params ListAgentRunsParams)
+
+	// (POST /me/agent-runs/{runId}/undo)
+	UndoAgentRun(w http.ResponseWriter, r *http.Request, runId string)
+
+	// (POST /me/agent-runs/{runId}/undo-since)
+	UndoAgentRunsSince(w http.ResponseWriter, r *http.Request, runId string)
+
 	// (DELETE /me/avatar)
 	RemoveAvatar(w http.ResponseWriter, r *http.Request)
 
 	// (PUT /me/avatar)
 	SetAvatar(w http.ResponseWriter, r *http.Request)
+
+	// (GET /me/bots)
+	ListBots(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/bots)
+	CreateBot(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /me/bots/{botId})
+	DeleteBot(w http.ResponseWriter, r *http.Request, botId string)
+
+	// (PATCH /me/bots/{botId})
+	ChangeBot(w http.ResponseWriter, r *http.Request, botId string)
+
+	// (DELETE /me/bots/{botId}/avatar)
+	RemoveBotAvatar(w http.ResponseWriter, r *http.Request, botId string)
+
+	// (PUT /me/bots/{botId}/avatar)
+	SetBotAvatar(w http.ResponseWriter, r *http.Request, botId string)
+
+	// (POST /me/bots/{botId}/tokens)
+	CreateBotToken(w http.ResponseWriter, r *http.Request, botId string)
+
+	// (DELETE /me/bots/{botId}/tokens/{tokenId})
+	RevokeBotToken(w http.ResponseWriter, r *http.Request, botId string, tokenId string)
 
 	// (POST /me/delete)
 	DeleteAccount(w http.ResponseWriter, r *http.Request)
@@ -7537,6 +8328,21 @@ type ServerInterface interface {
 
 	// (PATCH /me/passkeys/{passkeyId})
 	RenamePasskey(w http.ResponseWriter, r *http.Request, passkeyId PasskeyId)
+
+	// (GET /me/rules)
+	ListRules(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/rules)
+	CreateRule(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/rules/preview)
+	PreviewRule(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /me/rules/{ruleId})
+	DeleteRule(w http.ResponseWriter, r *http.Request, ruleId string)
+
+	// (PATCH /me/rules/{ruleId})
+	TurnRule(w http.ResponseWriter, r *http.Request, ruleId string)
 
 	// (GET /me/second-step)
 	GetSecondStep(w http.ResponseWriter, r *http.Request)
@@ -7622,8 +8428,14 @@ type ServerInterface interface {
 	// (PATCH /notebooks/{notebookId})
 	RenameNotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
 
+	// (PUT /notebooks/{notebookId}/asking)
+	TurnNotebookAsking(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
 	// (GET /notebooks/{notebookId}/attachments/{attachmentId}/file)
 	DownloadAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, attachmentId AttachmentId)
+
+	// (PUT /notebooks/{notebookId}/daily-notes/{day})
+	DailyNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, day string)
 	// ListDictionaryWords List dictionary words
 	// (GET /notebooks/{notebookId}/dictionary-words)
 	ListDictionaryWords(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListDictionaryWordsParams)
@@ -7654,6 +8466,9 @@ type ServerInterface interface {
 	// UpdateDrawingShape Change a drawing shape
 	// (PATCH /notebooks/{notebookId}/drawing-shapes/{drawingShapeId})
 	UpdateDrawingShape(w http.ResponseWriter, r *http.Request, notebookId NotebookId, drawingShapeId DrawingShapeId, params UpdateDrawingShapeParams)
+
+	// (GET /notebooks/{notebookId}/export)
+	ExportNotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ExportNotebookParams)
 	// ListFavorites List favorites
 	// (GET /notebooks/{notebookId}/favorites)
 	ListFavorites(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListFavoritesParams)
@@ -7735,6 +8550,21 @@ type ServerInterface interface {
 
 	// (GET /notebooks/{notebookId}/former-members)
 	ListFormerMembers(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (POST /notebooks/{notebookId}/imports)
+	StartImport(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (DELETE /notebooks/{notebookId}/imports/{importId})
+	DropImport(w http.ResponseWriter, r *http.Request, notebookId NotebookId, importId ImportId)
+
+	// (POST /notebooks/{notebookId}/imports/{importId})
+	MakeImport(w http.ResponseWriter, r *http.Request, notebookId NotebookId, importId ImportId)
+
+	// (POST /notebooks/{notebookId}/imports/{importId}/look)
+	LookAtImport(w http.ResponseWriter, r *http.Request, notebookId NotebookId, importId ImportId)
+
+	// (POST /notebooks/{notebookId}/imports/{importId}/undo)
+	UndoImport(w http.ResponseWriter, r *http.Request, notebookId NotebookId, importId ImportId)
 
 	// (GET /notebooks/{notebookId}/invites)
 	ListInvites(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
@@ -7840,6 +8670,9 @@ type ServerInterface interface {
 	// UpdateNoteTemplate Change a note template
 	// (PATCH /notebooks/{notebookId}/note-templates/{noteTemplateId})
 	UpdateNoteTemplate(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteTemplateId NoteTemplateId, params UpdateNoteTemplateParams)
+
+	// (POST /notebooks/{notebookId}/note-templates/{noteTemplateId}/notes)
+	CreateNoteFromTemplate(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteTemplateId NoteTemplateId, params CreateNoteFromTemplateParams)
 	// ListNoteThreads List note threads
 	// (GET /notebooks/{notebookId}/note-threads)
 	ListNoteThreads(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListNoteThreadsParams)
@@ -7900,6 +8733,12 @@ type ServerInterface interface {
 
 	// (POST /notebooks/{notebookId}/notes/{noteId}/split)
 	SplitNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+
+	// (POST /notebooks/{notebookId}/notes/{noteId}/summary)
+	SummarizeNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+
+	// (POST /notebooks/{notebookId}/notes/{noteId}/text)
+	EditNoteText(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, params EditNoteTextParams)
 
 	// (GET /notebooks/{notebookId}/notes/{noteId}/versions)
 	ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, params ListNoteVersionsParams)
@@ -8025,11 +8864,67 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+// GetAskingSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetAskingSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAskingSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveAskingSettings operation middleware
+func (siw *ServerInterfaceWrapper) SaveAskingSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveAskingSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TryAskingSettings operation middleware
+func (siw *ServerInterfaceWrapper) TryAskingSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TryAskingSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RequestBackup operation middleware
 func (siw *ServerInterfaceWrapper) RequestBackup(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RequestBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestExport operation middleware
+func (siw *ServerInterfaceWrapper) RequestExport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestExport(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8366,6 +9261,62 @@ func (siw *ServerInterfaceWrapper) SignOutUser(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignOutUser(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAsking operation middleware
+func (siw *ServerInterfaceWrapper) GetAsking(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAsking(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindClose operation middleware
+func (siw *ServerInterfaceWrapper) FindClose(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindClose(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TurnOwnAsking operation middleware
+func (siw *ServerInterfaceWrapper) TurnOwnAsking(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TurnOwnAsking(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskNotes operation middleware
+func (siw *ServerInterfaceWrapper) AskNotes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskNotes(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8794,6 +9745,34 @@ func (siw *ServerInterfaceWrapper) PreviewInvite(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetLinkTitle operation middleware
+func (siw *ServerInterfaceWrapper) GetLinkTitle(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLinkTitle(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Mcp operation middleware
+func (siw *ServerInterfaceWrapper) Mcp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Mcp(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMe operation middleware
 func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
 
@@ -8822,6 +9801,117 @@ func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ListAgentRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAgentRunsParams
+
+	// ------------- Optional query parameter "botId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "botId", r.URL.Query(), &params.BotId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "botId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "rules" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "rules", r.URL.Query(), &params.Rules, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "rules"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rules", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentRuns(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoAgentRun operation middleware
+func (siw *ServerInterfaceWrapper) UndoAgentRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoAgentRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoAgentRunsSince operation middleware
+func (siw *ServerInterfaceWrapper) UndoAgentRunsSince(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoAgentRunsSince(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveAvatar operation middleware
 func (siw *ServerInterfaceWrapper) RemoveAvatar(w http.ResponseWriter, r *http.Request) {
 
@@ -8841,6 +9931,199 @@ func (siw *ServerInterfaceWrapper) SetAvatar(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetAvatar(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBots operation middleware
+func (siw *ServerInterfaceWrapper) ListBots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateBot operation middleware
+func (siw *ServerInterfaceWrapper) CreateBot(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateBot(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBot operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBot(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeBot operation middleware
+func (siw *ServerInterfaceWrapper) ChangeBot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeBot(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveBotAvatar operation middleware
+func (siw *ServerInterfaceWrapper) RemoveBotAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveBotAvatar(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetBotAvatar operation middleware
+func (siw *ServerInterfaceWrapper) SetBotAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBotAvatar(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateBotToken operation middleware
+func (siw *ServerInterfaceWrapper) CreateBotToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateBotToken(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeBotToken operation middleware
+func (siw *ServerInterfaceWrapper) RevokeBotToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", r.PathValue("tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeBotToken(w, r, botId, tokenId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9103,6 +10386,100 @@ func (siw *ServerInterfaceWrapper) RenamePasskey(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RenamePasskey(w, r, passkeyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRules operation middleware
+func (siw *ServerInterfaceWrapper) ListRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewRule operation middleware
+func (siw *ServerInterfaceWrapper) PreviewRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", r.PathValue("ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TurnRule operation middleware
+func (siw *ServerInterfaceWrapper) TurnRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", r.PathValue("ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TurnRule(w, r, ruleId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9668,6 +11045,32 @@ func (siw *ServerInterfaceWrapper) RenameNotebook(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// TurnNotebookAsking operation middleware
+func (siw *ServerInterfaceWrapper) TurnNotebookAsking(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TurnNotebookAsking(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DownloadAttachment operation middleware
 func (siw *ServerInterfaceWrapper) DownloadAttachment(w http.ResponseWriter, r *http.Request) {
 
@@ -9694,6 +11097,41 @@ func (siw *ServerInterfaceWrapper) DownloadAttachment(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DownloadAttachment(w, r, notebookId, attachmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DailyNote operation middleware
+func (siw *ServerInterfaceWrapper) DailyNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "day" -------------
+	var day string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "day", r.PathValue("day"), &day, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "day", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DailyNote(w, r, notebookId, day)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10401,6 +11839,74 @@ func (siw *ServerInterfaceWrapper) UpdateDrawingShape(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateDrawingShape(w, r, notebookId, drawingShapeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportNotebook operation middleware
+func (siw *ServerInterfaceWrapper) ExportNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportNotebookParams
+
+	// ------------- Optional query parameter "subnotebook" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "subnotebook", r.URL.Query(), &params.Subnotebook, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subnotebook"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebook", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "note" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "note", r.URL.Query(), &params.Note, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "note"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "note", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "history" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "history", r.URL.Query(), &params.History, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "history"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "history", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportNotebook(w, r, notebookId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11897,6 +13403,172 @@ func (siw *ServerInterfaceWrapper) ListFormerMembers(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListFormerMembers(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartImport operation middleware
+func (siw *ServerInterfaceWrapper) StartImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartImport(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DropImport operation middleware
+func (siw *ServerInterfaceWrapper) DropImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importId ImportId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DropImport(w, r, notebookId, importId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeImport operation middleware
+func (siw *ServerInterfaceWrapper) MakeImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importId ImportId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeImport(w, r, notebookId, importId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LookAtImport operation middleware
+func (siw *ServerInterfaceWrapper) LookAtImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importId ImportId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookAtImport(w, r, notebookId, importId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoImport operation middleware
+func (siw *ServerInterfaceWrapper) UndoImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importId ImportId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoImport(w, r, notebookId, importId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13971,6 +15643,65 @@ func (siw *ServerInterfaceWrapper) UpdateNoteTemplate(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// CreateNoteFromTemplate operation middleware
+func (siw *ServerInterfaceWrapper) CreateNoteFromTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteTemplateId" -------------
+	var noteTemplateId NoteTemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteTemplateId", r.PathValue("noteTemplateId"), &noteTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteTemplateId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateNoteFromTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNoteFromTemplate(w, r, notebookId, noteTemplateId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListNoteThreads operation middleware
 func (siw *ServerInterfaceWrapper) ListNoteThreads(w http.ResponseWriter, r *http.Request) {
 
@@ -15272,6 +17003,100 @@ func (siw *ServerInterfaceWrapper) SplitNote(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SplitNote(w, r, notebookId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SummarizeNote operation middleware
+func (siw *ServerInterfaceWrapper) SummarizeNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SummarizeNote(w, r, notebookId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EditNoteText operation middleware
+func (siw *ServerInterfaceWrapper) EditNoteText(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params EditNoteTextParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EditNoteText(w, r, notebookId, noteId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17023,6 +18848,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instance", wrapper.GetInstance)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/mcp", wrapper.Mcp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/openapi.json", wrapper.GetOpenApi)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/state", wrapper.GetAuthState)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/setup", wrapper.CompleteSetup)
@@ -17122,11 +18948,21 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/versions", wrapper.NameNoteNow)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/versions/{noteVersionId}", wrapper.NameNoteVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/duplicate", wrapper.DuplicateNote)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/text", wrapper.EditNoteText)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/note-templates/{noteTemplateId}/notes", wrapper.CreateNoteFromTemplate)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/daily-notes/{day}", wrapper.DailyNote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/merge", wrapper.MergeNotes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/split", wrapper.SplitNote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/attachments", wrapper.UploadNoteAttachment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/linked-images", wrapper.FetchNoteLinkedImage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/link-titles", wrapper.GetLinkTitle)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/attachments/{attachmentId}/file", wrapper.DownloadAttachment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/export", wrapper.ExportNotebook)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/imports", wrapper.StartImport)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/imports/{importId}", wrapper.DropImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/imports/{importId}", wrapper.MakeImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/imports/{importId}/look", wrapper.LookAtImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/imports/{importId}/undo", wrapper.UndoImport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/file-uploads", wrapper.UploadFile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/files/{fileId}/versions", wrapper.UploadFileVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/files/{fileId}/check-out", wrapper.CheckOutFile)
@@ -17140,8 +18976,33 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/tokens", wrapper.CreateApiToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/tokens/{tokenId}", wrapper.RevokeApiToken)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/tokens/{tokenId}", wrapper.SetApiTokenReach)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/bots", wrapper.ListBots)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/bots", wrapper.CreateBot)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/bots/{botId}", wrapper.DeleteBot)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/bots/{botId}", wrapper.ChangeBot)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/bots/{botId}/avatar", wrapper.RemoveBotAvatar)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/bots/{botId}/avatar", wrapper.SetBotAvatar)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/bots/{botId}/tokens", wrapper.CreateBotToken)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/bots/{botId}/tokens/{tokenId}", wrapper.RevokeBotToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/agent-runs", wrapper.ListAgentRuns)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/agent-runs/{runId}/undo", wrapper.UndoAgentRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/agent-runs/{runId}/undo-since", wrapper.UndoAgentRunsSince)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/rules", wrapper.ListRules)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/rules", wrapper.CreateRule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/rules/preview", wrapper.PreviewRule)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/rules/{ruleId}", wrapper.DeleteRule)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/rules/{ruleId}", wrapper.TurnRule)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/preview", wrapper.PreviewInvite)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/accept", wrapper.AcceptInvite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/asking", wrapper.GetAsking)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/asking/own", wrapper.TurnOwnAsking)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/asking", wrapper.TurnNotebookAsking)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/asking/close", wrapper.FindClose)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/asking/questions", wrapper.AskNotes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/summary", wrapper.SummarizeNote)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/asking", wrapper.GetAskingSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/asking", wrapper.SaveAskingSettings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/asking/try", wrapper.TryAskingSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/status", wrapper.GetAdminStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/files", wrapper.GetFileLimits)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/files", wrapper.SetFileLimits)
@@ -17150,6 +19011,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/sign-in/organization/try", wrapper.TryOrgSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/sign-in/organization/off", wrapper.TurnOffOrgSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/backups", wrapper.RequestBackup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/exports", wrapper.RequestExport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/users", wrapper.ListAdminUsers)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/admin/users/{userId}", wrapper.UpdateAdminUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/sign-out", wrapper.SignOutUser)

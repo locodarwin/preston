@@ -1,6 +1,8 @@
 // What every import shares: its errors, how it reports progress and stops,
 // the notices it leaves for the person, the names its files go by and which
 // addresses it lets a link keep. Everything here runs in a page or a worker.
+import { cleanSvg } from '../drawing/svg/clean';
+import { SvgError } from '../drawing/svg/xml';
 import type { ImportedFile, Notice } from './types';
 
 /** An import that could not be done, with a message for people. */
@@ -99,18 +101,14 @@ export function sniffImage(b: Uint8Array): string {
 	return '';
 }
 
-/** Whether an SVG holds something that runs, loads or expands: it is left out. */
-function unsafeSvg(b: Uint8Array): boolean {
-	const s = new TextDecoder().decode(b);
-	return (
-		/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet|<(?:[\w-]+:)?(?:script|foreignObject|iframe|embed|object)\b/i.test(
-			s
-		) ||
-		/[\s"'/]on[a-z]+\s*=/i.test(s) ||
-		/(?:javascript|vbscript)\s*:/i.test(s) ||
-		/(?:href|src)\s*=\s*["']?\s*(?:https?:|\/\/)/i.test(s) ||
-		/url\(\s*["']?\s*(?:https?:|\/\/)|@import/i.test(s)
-	);
+/** An SVG with only what draws in it, or null for one that can't be read. */
+function cleaned(b: Uint8Array): Uint8Array | null {
+	try {
+		return new TextEncoder().encode(cleanSvg(new TextDecoder().decode(b)));
+	} catch (err) {
+		if (err instanceof SvgError || err instanceof RangeError) return null;
+		throw err;
+	}
 }
 
 const TYPES: Record<string, string> = {
@@ -135,11 +133,17 @@ const TYPES: Record<string, string> = {
 export class Files {
 	readonly list: ImportedFile[] = [];
 	private readonly taken = new Set<string>();
+	/** The last number each name was given, so that many of one name take no longer. */
+	private readonly called = new Map<string, number>();
 	private readonly bySource = new Map<string, ImportedFile>();
 
 	/** The file already brought from this place in the source, if it was. */
 	from(source: string): ImportedFile | undefined {
 		return this.bySource.get(source);
+	}
+
+	has(name: string): boolean {
+		return this.taken.has(name.toLowerCase());
 	}
 
 	/**
@@ -158,7 +162,9 @@ export class Files {
 		const dot = plain.lastIndexOf('.');
 		const [stem, ext] = dot > 0 ? [plain.slice(0, dot), plain.slice(dot)] : [plain, ''];
 		let unique = plain;
-		for (let n = 2; this.taken.has(unique.toLowerCase()); n++) unique = `${stem}-${n}${ext}`;
+		let n = this.called.get(plain.toLowerCase()) ?? 1;
+		while (this.taken.has(unique.toLowerCase())) unique = `${stem}-${++n}${ext}`;
+		this.called.set(plain.toLowerCase(), n);
 		this.taken.add(unique.toLowerCase());
 		const file = { name: unique, mime, bytes };
 		this.list.push(file);
@@ -167,16 +173,22 @@ export class Files {
 	}
 }
 
-/** Why a file cannot come along, or its type when it can. */
-export function judgeFile(
-	bytes: Uint8Array,
-	name: string
-): { mime: string; image: boolean; problem?: undefined } | { problem: string } {
+/** A file as it can come along, or why it cannot. */
+export type Judged =
+	{ bytes: Uint8Array; mime: string; image: boolean; problem?: undefined } | { problem: string };
+
+export function judgeFile(bytes: Uint8Array, name: string): Judged {
 	if (bytes.length > MAX_FILE) return { problem: 'is larger than 25 MB, so it was left out' };
-	const image = sniffImage(bytes);
-	if (image === 'image/svg+xml' && unsafeSvg(bytes))
-		return { problem: 'holds scripts or outside links, so it was left out' };
-	if (image) return { mime: image, image: true };
-	const ext = /\.(\w+)$/.exec(name)?.[1].toLowerCase() ?? '';
-	return { mime: TYPES[ext] ?? 'application/octet-stream', image: false };
+	const mime = sniffImage(bytes);
+	if (mime === 'image/svg+xml') {
+		const svg = cleaned(bytes);
+		return svg
+			? { bytes: svg, mime, image: true }
+			: { problem: 'is an SVG that could not be read, so it was left out' };
+	}
+	return { bytes, mime: mime || typeOf(name), image: !!mime };
 }
+
+/** What a file is by its name. */
+export const typeOf = (name: string) =>
+	TYPES[/\.(\w+)$/.exec(name)?.[1].toLowerCase() ?? ''] ?? 'application/octet-stream';

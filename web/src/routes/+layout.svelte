@@ -5,6 +5,7 @@
 	import '@fontsource-variable/jetbrains-mono';
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
+	import { untrack } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { updated } from '$app/state';
 	import Announcer from '#lib/components/Announcer.svelte';
@@ -39,6 +40,9 @@
 
 	// A new build deployed while the app is open offers a reload.
 	$effect(() => watchUpdates(() => updated.check()));
+	$effect(() => {
+		if (updated.current) untrack(() => updates.offer('deployed'));
+	});
 	beforeNavigate(({ willUnload }) => {
 		if (!willUnload) hurryStyles();
 	});

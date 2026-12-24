@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/avatar"
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
 )
@@ -41,9 +42,7 @@ func (h *handlers) SetAvatar(w http.ResponseWriter, r *http.Request) {
 	if a == nil {
 		return
 	}
-	if !h.avatarLimit.Allow(a.User.ID) {
-		w.Header().Set("Retry-After", "120")
-		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many picture changes. Try again later.")
+	if !h.mayChangePicture(w, a) {
 		return
 	}
 	key, ok := h.uploadAvatar(w, r)
@@ -56,6 +55,17 @@ func (h *handlers) SetAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, userJSON(u))
+}
+
+// mayChangePicture counts a change of someone's picture, or a bot's of theirs, and answers
+// when there have been too many.
+func (h *handlers) mayChangePicture(w http.ResponseWriter, a *accounts.Authenticated) bool {
+	if h.avatarLimit.Allow(a.User.ID) {
+		return true
+	}
+	w.Header().Set("Retry-After", "120")
+	writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many picture changes. Try again later.")
+	return false
 }
 
 // uploadAvatar reads a picture sent as multipart/form-data, makes it a
@@ -112,9 +122,7 @@ func (h *handlers) RemoveAvatar(w http.ResponseWriter, r *http.Request) {
 	if a == nil {
 		return
 	}
-	if !h.avatarLimit.Allow(a.User.ID) {
-		w.Header().Set("Retry-After", "120")
-		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many picture changes. Try again later.")
+	if !h.mayChangePicture(w, a) {
 		return
 	}
 	u, err := h.acc.SetAvatar(r.Context(), a.User.ID, "")

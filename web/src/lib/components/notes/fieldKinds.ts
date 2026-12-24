@@ -5,7 +5,8 @@ export const KIND_LABELS: Record<FieldKind, string> = {
 	short_text: 'Short text',
 	long_text: 'Longer text',
 	number: 'Number',
-	date: 'Date in the story',
+	// Written any way one likes: "early spring" is one too.
+	date: 'Date in words',
 	choice: 'Choice',
 	link: 'Link to a note',
 	picture: 'Picture'

@@ -6,7 +6,7 @@ import { goto } from '$app/navigation';
 import { copyText } from './clipboard';
 import { freshNote } from './components/notes/fresh.svelte';
 import type { MenuAction, MenuItem, MenuSpec } from './contextMenu.svelte';
-import { isDesktop } from './desktop';
+import { isDesktop, openNoteWindow } from './desktop';
 import { noteHref, noteTitle, placeHref, searchHref, subnotebookHref } from './notes';
 import { mayEdit, mayRun } from './subnotebookRole';
 import { canOrganize, canShare } from './roles';
@@ -18,7 +18,7 @@ import type { Note } from './sync/entities';
 import { addFavorite, atHand, isFavorite, moveFavorite, removeFavorite } from './sync/favorites';
 import { deleteSearch, moveSearch } from './sync/searches';
 import { toasts } from './toasts.svelte';
-import { ui } from './ui.svelte';
+import { ui, type Exporting } from './ui.svelte';
 
 const role = () => session.notebook?.role;
 const may = (check: (r: NonNullable<ReturnType<typeof role>>) => boolean) => {
@@ -43,6 +43,10 @@ const newTab = (href: string): MenuItem[] =>
 	isDesktop()
 		? []
 		: [{ id: 'tab', label: 'Open in a new tab', run: () => void window.open(href, '_blank') }];
+
+/** Opens a note in a window of its own, in the desktop app. */
+export const openInWindow = (id: string) =>
+	openNoteWindow(id).catch((e) => toasts.error(`Couldn't open a window for it. ${String(e)}`));
 
 /** Sends a subnotebook to the trash, with a way back. */
 export const trashSubnotebook = (ws: string, p: { id: string; name: string }) =>
@@ -105,6 +109,13 @@ export function favoriteItem(ws: string, kind: 'note' | 'subnotebook', id: strin
 				run: () => tracked('Added to favorites', () => addFavorite(ws, kind, id))
 			};
 }
+
+/** Asks how a subnotebook or some notes are to be exported. */
+export const exportItem = (what: Exporting): MenuAction => ({
+	id: 'export',
+	label: 'Export…',
+	run: () => ui.exportFrom(what)
+});
 
 /** A favorite's menu: in the sidebar, and in the list a phone has. */
 export function favoriteMenu(ws: string, id: string): MenuSpec | null {
@@ -181,6 +192,13 @@ export function subnotebookMenu(ws: string, subnotebookId: string): MenuSpec | n
 		run: () => copyLink(subnotebookHref(subnotebook.id))
 	});
 	items.push(favoriteItem(ws, 'subnotebook', subnotebook.id));
+	items.push(sep, exportItem({ ws, name: subnotebook.name, subnotebookId: subnotebook.id }));
+	if (edits && !subnotebook.archivedAt)
+		items.push({
+			id: 'import',
+			label: 'Import into it…',
+			run: () => ui.importInto({ ws, name: subnotebook.name, subnotebookId: subnotebook.id })
+		});
 	const last: MenuItem[] = [];
 	if (edits)
 		last.push({
@@ -220,6 +238,7 @@ export function pickedMenu(p: {
 		merge: () => unknown;
 		archive: () => unknown;
 	} | null;
+	export: () => unknown;
 	remove: () => unknown;
 	clear: () => unknown;
 }): MenuSpec {
@@ -241,6 +260,7 @@ export function pickedMenu(p: {
 						{ id: 'archive', label: 'Archive', run: p.arrange.archive }
 					]
 				: []),
+			{ id: 'export', label: 'Export…', run: p.export },
 			{ id: 'none', label: 'Select none', command: 'note.pick-none', run: p.clear },
 			sep,
 			{
@@ -283,7 +303,9 @@ export function noteMenu(p: {
 }): MenuSpec {
 	const read: MenuItem[] = [
 		{ id: 'open', label: 'Open', command: 'note.open', run: p.open },
-		...newTab(p.href)
+		...(isDesktop()
+			? [{ id: 'window', label: 'Open in its own window', run: () => openInWindow(p.id) }]
+			: newTab(p.href))
 	];
 	const link: MenuItem = { id: 'link', label: 'Copy link', run: () => copyLink(p.href) };
 	if (!p.may) return { name: p.title, kind: 'note actions', items: [...read, link, ...p.more] };

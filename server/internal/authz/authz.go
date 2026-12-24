@@ -68,6 +68,9 @@ const (
 	// SeePrivateUse is seeing how many private subnotebooks there are and how much
 	// room they take, and nothing more about them.
 	SeePrivateUse Action = "subnotebooks.private.use"
+	// SendToModel is letting what is in the notebook be sent to the language model that
+	// the instance's admin set up.
+	SendToModel Action = "notebook.asking"
 )
 
 // minimum is the lowest role allowed each action.
@@ -82,6 +85,7 @@ var minimum = map[Action]Role{
 	EditContent:     Member,
 	ReleaseCheckout: Admin,
 	SeePrivateUse:   Admin,
+	SendToModel:     Owner,
 }
 
 // Can reports whether a member with role actor may perform action.
@@ -144,11 +148,13 @@ const (
 	// SetUpOrgSignIn is setting up, trying and turning off signing in with
 	// the organization's OpenID Connect provider.
 	SetUpOrgSignIn InstanceAction = "instance.org_sign_in"
+	// SetUpAsking is setting and trying the address of the language model.
+	SetUpAsking InstanceAction = "instance.asking"
 )
 
 var instanceActions = map[InstanceAction]bool{
 	ViewInstance: true, ManageUsers: true, ManageInvites: true, BackUpInstance: true, LimitFiles: true,
-	ManageSecondSteps: true, SetUpOrgSignIn: true,
+	ManageSecondSteps: true, SetUpOrgSignIn: true, SetUpAsking: true,
 }
 
 // CanInstance reports whether someone may perform an instance action:

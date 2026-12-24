@@ -12,7 +12,7 @@ export interface SourceFile {
 }
 
 export const MAX_ARCHIVE = 500 << 20;
-const MAX_ENTRIES = 20_000;
+export const MAX_ENTRIES = 20_000;
 /** All a zip's files may inflate to: sixteen times the zip, within these. */
 const INFLATION = 16;
 const MIN_INFLATED = 128 << 20;

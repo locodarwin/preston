@@ -58,21 +58,26 @@ func (v *viewer) in(subnotebookID string) authz.SubnotebookRole {
 
 // sees reports whether the viewer may read a row in a scope.
 func (v *viewer) sees(s scope) bool {
-	if v.all || s == everyone {
+	if v.all {
 		return true
+	}
+	if s == everyone {
+		return v.only == nil || v.only.shared
 	}
 	if subnotebook, ok := s.subnotebook(); ok {
 		return v.level(subnotebook) >= authz.See
 	}
 	if s != members {
-		return s == unfiledOf(v.userID)
+		return s == unfiledOf(v.userID) && (v.only == nil || v.only.unfiled)
 	}
 	return v.inNotebook()
 }
 
 // inNotebook is whether the viewer sees what belongs to the notebook itself:
 // everyone in it but its guests.
-func (v *viewer) inNotebook() bool { return authz.Can(v.role, authz.EditContent) }
+func (v *viewer) inNotebook() bool {
+	return authz.Can(v.role, authz.EditContent) && (v.only == nil || v.only.shared)
+}
 
 // ownScope is the scope a row says for itself, for an entity whose rows hang
 // off no other.
@@ -219,8 +224,11 @@ func seenWhere(e *entity, v *viewer, notebookID, at string, live bool, depth int
 		}
 		return "EXISTS (" + sub + ")", append([]any{notebookID}, args...)
 	}
-	if v.all || e.notebookWide {
+	if v.all || e.notebookWide && v.sees(everyone) {
 		return "", nil
+	}
+	if e.notebookWide {
+		return "1 = 0", nil
 	}
 	cond, args := "", []any(nil)
 	switch {
@@ -235,6 +243,9 @@ func seenWhere(e *entity, v *viewer, notebookID, at string, live bool, depth int
 	others := at + "." + e.privateTo + " IS NULL"
 	if cond != "" {
 		others += " AND " + cond
+	}
+	if v.only != nil && !v.only.unfiled {
+		return "(" + others + ")", args
 	}
 	return "(" + at + "." + e.privateTo + " = ? OR " + others + ")", append([]any{v.userID}, args...)
 }
@@ -265,7 +276,13 @@ func seenInSubnotebook(v *viewer, subnotebook string) (string, []any) {
 	if authz.InSubnotebook(v.role, false, false, authz.NotInSubnotebook).Level() >= authz.See {
 		conds = append(conds, "EXISTS (SELECT 1 FROM subnotebooks open_ WHERE open_.id = "+subnotebook+" AND open_.private = FALSE)")
 	}
-	return "(" + strings.Join(conds, " OR ") + ")", args
+	cond := "(" + strings.Join(conds, " OR ") + ")"
+	if v.only != nil {
+		// And only where the agent reaches, whatever its person does.
+		in, reached := v.only.where(subnotebook)
+		return "(" + in + " AND " + cond + ")", append(reached, args...)
+	}
+	return cond, args
 }
 
 // everyViewer is every member of a notebook as a viewer of it.
@@ -276,7 +293,7 @@ func everyViewer(ctx context.Context, q store.Queries, notebookID string) ([]*vi
 	}
 	out := make([]*viewer, len(people))
 	for i, p := range people {
-		out[i] = &viewer{userID: p.UserID, role: p.Notebook, subnotebooks: p}
+		out[i] = &viewer{userID: p.UserID, actor: p.UserID, role: p.Notebook, subnotebooks: p}
 	}
 	return out, nil
 }

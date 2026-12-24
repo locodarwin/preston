@@ -24,8 +24,73 @@ export interface NoteDetails {
 	fields: DetailField[];
 }
 
-export interface DetailedNote extends ImportedNote {
+/** What a source says of a note that is not in its text. */
+export interface About {
+	title?: string;
+	tags?: string[];
+	/** When it was made and last changed, as the server writes times. */
+	made?: string;
+	changed?: string;
+	pinned?: boolean;
+	archived?: boolean;
+}
+
+export interface DetailedNote extends ImportedNote, Omit<About, 'title' | 'tags'> {
 	details?: NoteDetails;
+	/** The subnotebook it is in, where the source has more than one. */
+	place?: string;
+	/** Files on it that its text doesn't show, by their names among the import's. */
+	attached?: string[];
+}
+
+/** A file that no note has, for Files. */
+export interface LooseFile {
+	path: string;
+	mime: string;
+	bytes: Uint8Array;
+}
+
+/** A drawing of an app that draws as this one does. */
+export interface ImportedDrawing {
+	/** What the text calls it: import-drawing:<id>. */
+	id: string;
+	fields: Record<string, unknown>;
+	shapes: { id: string; fields: Record<string, unknown> }[];
+	/** The files its pictures show, by the IDs its shapes have for them. */
+	pictures: Map<string, string>;
+}
+
+/** Tags without those that are there already, as Preston has them. */
+export function addTags(to: string[], words: string[]) {
+	for (const word of words) {
+		const tag = cleanTag(word.replace(/^#/, ''));
+		if (tag && !hasTag(to, tag) && to.length < MAX_TAGS) to.push(tag);
+	}
+}
+
+const MADE =
+	/^(?:created?(?:[ _-]?(?:at|time|date|on))?|date(?:[ _-]?created)?|creation[ _-]?date)$/i;
+const CHANGED =
+	/^(?:updated?(?:[ _-]?(?:at|time|date|on))?|modified|last[ _-]?(?:mod|modified|updated|edited)(?:[ _-]?(?:at|time))?|date[ _-]?(?:modified|updated))$/i;
+
+/** A time as the server writes it, or undefined for what is none. */
+export function timeOf(value: string | number): string | undefined {
+	const at = new Date(value);
+	const year = at.getFullYear();
+	return year > 1970 && year < 2100 ? at.toISOString() : undefined;
+}
+
+/** Takes the times a note was made and changed out of its front matter. */
+export function timesOf(front: FrontMatter): Pick<About, 'made' | 'changed'> {
+	const out: Pick<About, 'made' | 'changed'> = {};
+	front.fields = front.fields.filter(([name, value]) => {
+		const key = MADE.test(name) ? 'made' : CHANGED.test(name) ? 'changed' : null;
+		const at = key && /\d{4}/.test(value) ? timeOf(value) : undefined;
+		if (!key || !at || out[key]) return true;
+		out[key] = at;
+		return false;
+	});
+	return out;
 }
 
 /** What new notes of the source start from. */
@@ -37,6 +102,8 @@ export interface ImportedTemplate {
 export interface DetailedNotes extends ImportedNotes {
 	notes: DetailedNote[];
 	templates?: ImportedTemplate[];
+	loose?: LooseFile[];
+	drawings?: ImportedDrawing[];
 }
 
 const ALIASES = ['aliases', 'alias', 'other names'];
@@ -63,10 +130,7 @@ export function detailsOf(
 		else if (TAGS.includes(key)) {
 			// A list, or one line with commas.
 			const tags = (out.tags ??= []);
-			for (const word of value.split(value.includes('\n') ? '\n' : ',')) {
-				const tag = cleanTag(word);
-				if (tag && !hasTag(tags, tag) && tags.length < MAX_TAGS) tags.push(tag);
-			}
+			addTags(tags, value.split(value.includes('\n') ? '\n' : /,|\s+(?=#)/));
 		} else if (
 			TEMPLATE.includes(key) &&
 			!out.template &&

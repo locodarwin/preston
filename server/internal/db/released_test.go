@@ -34,16 +34,18 @@ import (
 // for a database as that build makes it, which TestUpgradeKeepsEveryRow opens
 // from then on.
 var released = map[string]string{
-	"postgres/00001_first.sql":  "d724744c700dc5533bd21a3d9f8e04b643ee940100970209f2489324b62db29f",
-	"postgres/00002_tags.sql":   "0949f56d0066322c8a762a66859843ed9e16c24024cd7f1d5f9d240aeedcf730",
-	"postgres/00003_search.sql": "2f3a69e071767d76c8dbf6f620a6ccd160c72aaec0ca807b531e789b5d6bfa5a",
-	"postgres/00004_daily.sql":  "8e14ee883901b00cb95bbb9f488c946460bb592faaa3bdd8b42f4fff2e627a58",
-	"postgres/00005_order.sql":  "7710a5d2f2e2de09fca0a5d0a77056f650d97c00d087b67cd74a988408d31b0d",
-	"sqlite/00001_first.sql":    "bb455c2d33b17ecb7781a5e987e809aa2d1e0217ae63055e7a386bab9eaf3ad8",
-	"sqlite/00002_tags.sql":     "0949f56d0066322c8a762a66859843ed9e16c24024cd7f1d5f9d240aeedcf730",
-	"sqlite/00003_search.sql":   "82be5c20dd008126702d65318e3349e48f84a992060602add92421e3118e318a",
-	"sqlite/00004_daily.sql":    "489035edc92216b4f95eaca0308c893bd4d3bbc94092a070811b91a197c1a819",
-	"sqlite/00005_order.sql":    "cded60a8328dcb3e74dfc04c5207fff72eaa14a25c5a5b95fd67b91c0b8d1d4f",
+	"postgres/00001_first.sql":   "d724744c700dc5533bd21a3d9f8e04b643ee940100970209f2489324b62db29f",
+	"postgres/00002_tags.sql":    "0949f56d0066322c8a762a66859843ed9e16c24024cd7f1d5f9d240aeedcf730",
+	"postgres/00003_search.sql":  "2f3a69e071767d76c8dbf6f620a6ccd160c72aaec0ca807b531e789b5d6bfa5a",
+	"postgres/00004_daily.sql":   "8e14ee883901b00cb95bbb9f488c946460bb592faaa3bdd8b42f4fff2e627a58",
+	"postgres/00005_order.sql":   "7710a5d2f2e2de09fca0a5d0a77056f650d97c00d087b67cd74a988408d31b0d",
+	"postgres/00006_history.sql": "9b661991088887ff542e5b68bcd79a627d2ef9336c090c8f136f553babf8cb7e",
+	"sqlite/00001_first.sql":     "bb455c2d33b17ecb7781a5e987e809aa2d1e0217ae63055e7a386bab9eaf3ad8",
+	"sqlite/00002_tags.sql":      "0949f56d0066322c8a762a66859843ed9e16c24024cd7f1d5f9d240aeedcf730",
+	"sqlite/00003_search.sql":    "82be5c20dd008126702d65318e3349e48f84a992060602add92421e3118e318a",
+	"sqlite/00004_daily.sql":     "489035edc92216b4f95eaca0308c893bd4d3bbc94092a070811b91a197c1a819",
+	"sqlite/00005_order.sql":     "cded60a8328dcb3e74dfc04c5207fff72eaa14a25c5a5b95fd67b91c0b8d1d4f",
+	"sqlite/00006_history.sql":   "9b661991088887ff542e5b68bcd79a627d2ef9336c090c8f136f553babf8cb7e",
 }
 
 func TestReleasedMigrationsNeverChange(t *testing.T) {

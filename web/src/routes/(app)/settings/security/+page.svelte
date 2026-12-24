@@ -215,6 +215,10 @@
 		</ul>
 	</section>
 
+	{#await pagePart(() => import('#lib/components/security/LockSettings.svelte')) then { default: LockSettings }}
+		<LockSettings />
+	{/await}
+
 	<section>
 		<h2>Recent activity</h2>
 		<p class="hint">

@@ -16,6 +16,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/authz"
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 // SubnotebookGuest is one of a notebook's guests, and whether a subnotebook is
@@ -249,6 +250,26 @@ type Person struct {
 // member and every guest, and of a guest's subnotebooks those they are in
 // themselves. A guest sees the people of their own subnotebooks (SubnotebookPeople).
 func (s *Service) People(ctx context.Context, userID, notebookID string) ([]Person, error) {
+	return s.people(ctx, userID, notebookID, nil)
+}
+
+// PeopleWithin is People for a request: with a token for chosen places, those who are in
+// the subnotebooks among them.
+func (s *Service) PeopleWithin(ctx context.Context, a *Authenticated, notebookID string) ([]Person, error) {
+	given, whole := a.Within(notebookID)
+	if whole {
+		return s.people(ctx, a.User.ID, notebookID, nil)
+	}
+	only := map[string]bool{}
+	for _, p := range given {
+		if p.Kind == places.Subnotebook {
+			only[p.Subnotebook] = true
+		}
+	}
+	return s.people(ctx, a.User.ID, notebookID, only)
+}
+
+func (s *Service) people(ctx context.Context, userID, notebookID string, only map[string]bool) ([]Person, error) {
 	_, actor, err := s.access(ctx, s.st, userID, notebookID, authz.ViewPeople)
 	if err != nil {
 		return nil, err
@@ -260,6 +281,9 @@ func (s *Service) People(ctx context.Context, userID, notebookID string) ([]Pers
 	seen, err := access.Meet(ctx, s.st, notebookID, userID)
 	if err != nil {
 		return nil, err
+	}
+	if only != nil {
+		seen.Subnotebooks = slices.DeleteFunc(seen.Subnotebooks, func(id string) bool { return !only[id] })
 	}
 	out := make([]Person, 0, len(members))
 	for _, m := range members {
@@ -278,7 +302,7 @@ func (s *Service) People(ctx context.Context, userID, notebookID string) ([]Pers
 				p.Subnotebooks = append(p.Subnotebooks, subnotebook)
 			}
 		}
-		if actor != authz.Guest || met {
+		if actor != authz.Guest && only == nil || met {
 			out = append(out, p)
 		}
 	}
@@ -286,14 +310,18 @@ func (s *Service) People(ctx context.Context, userID, notebookID string) ([]Pers
 }
 
 // sharedBy is what a guest's notebook is called: its own name says what else
-// is in it.
-func (s *Service) sharedBy(ctx context.Context, notebookID, userID string) (string, error) {
+// is in it. Only the subnotebooks within reach count.
+func (s *Service) sharedBy(ctx context.Context, notebookID, userID string, within func(notebookID string) ([]places.Place, bool)) (string, error) {
 	seen, err := access.Meet(ctx, s.st, notebookID, userID)
 	if err != nil {
 		return "", err
 	}
+	given, whole := within(notebookID)
 	var names []string
 	for _, subnotebook := range seen.Subnotebooks {
+		if !whole && !slices.Contains(given, places.Place{Kind: places.Subnotebook, Subnotebook: subnotebook}) {
+			continue
+		}
 		owner := seen.Owners[subnotebook]
 		if owner == "" || owner == userID {
 			continue

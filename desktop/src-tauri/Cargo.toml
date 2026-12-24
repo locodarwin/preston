@@ -9,7 +9,8 @@ rust-version = "1.90"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
@@ -23,6 +24,9 @@ base64 = "0.22"
 getrandom = "0.3"
 dirs = "6"
 url = "2"
+# To unpack an export for the readable copy of the notes, and to see what changed in it.
+zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+crc32fast = "1"
 
 # The system's own dialog, which no page can answer (src/confirm.rs); the same GTK the
 # window is drawn with.

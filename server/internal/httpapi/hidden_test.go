@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -48,7 +50,8 @@ type secrets struct {
 
 func newSecrets(t *testing.T, d *db.DB) *secrets {
 	t.Helper()
-	s := newServerOn(t, d)
+	// Every endpoint is asked more often than one person's script may.
+	s := newServerWith(t, d, func(d *Deps) { d.APIReadsPerMinute, d.APIWritesPerMinute = 100_000, 100_000 })
 	owner := s.browser(t)
 	s.setup(t, owner)
 	_, lib := owner.do("POST", "/notebooks", map[string]string{"name": "Harbor Press"})
@@ -179,7 +182,32 @@ func (b *secrets) ask(c *client, method, path string, body any) (int, string) {
 		return resp.StatusCode, string(out)
 	}
 	resp, out := c.request(method, path, body)
-	return resp.StatusCode, string(out)
+	return resp.StatusCode, unzipped(b.t, out)
+}
+
+// unzipped is an answer as text: of a zip, the names of its files and all that is in them.
+func unzipped(t *testing.T, raw []byte) string {
+	t.Helper()
+	if !bytes.HasPrefix(raw, []byte("PK")) {
+		return string(raw)
+	}
+	z, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	for _, f := range z.File {
+		out.WriteString(f.Name + "\n")
+		r, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.Copy(&out, r); err != nil {
+			t.Fatal(err)
+		}
+		_ = r.Close()
+	}
+	return out.String()
 }
 
 const aFile = "--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"n.txt\"\r\nContent-Type: text/plain\r\n\r\nhello\r\n--x--\r\n"
@@ -190,248 +218,272 @@ const aFile = "--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"
 func TestNoEndpointTellsOfWhatIsHidden(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		b := newSecrets(t, d)
-		before := b.secretRows()
-
-		var spec struct {
-			Paths map[string]map[string]json.RawMessage `json:"paths"`
-		}
-		if err := json.Unmarshal(openAPI, &spec); err != nil {
-			t.Fatal(err)
-		}
-		byParam := map[string]string{"attachmentId": "note_attachment"}
-		collections := map[string]syncer.EntityInfo{}
-		for _, e := range syncer.Describe() {
-			byParam[strings.ToLower(e.Type[:1])+e.Type[1:]+"Id"] = e.Name
-			collections[e.Collection] = e
-		}
-		params := regexp.MustCompile(`\{(\w+)\}`)
-		mo := b.people["member"].userID()
-		bodies := map[string]any{
-			"PUT people/{userId}": map[string]string{"role": "reader"}, "PUT owner": map[string]string{"userId": mo}, "PUT private": map[string]any{"private": false},
-			"POST invites": map[string]string{"email": "new@example.com", "role": "reader"}, "POST attachments": aFile, "POST versions": aFile,
-			"POST linked-images": map[string]string{"url": "https://example.com/a.png"}, "POST check-in": map[string]any{},
-			"PUT notebook": map[string]string{"notebookId": b.ws},
-		}
-		asked := 0
-		for path, methods := range spec.Paths {
-			names := params.FindAllStringSubmatch(path, -1)
-			if len(names) < 2 || names[0][1] != "notebookId" {
-				continue
-			}
-			entity := byParam[names[1][1]]
-			if entity == "" || b.subnotebook[entity] == "" {
-				if !slices.Contains([]string{"userId", "inviteId", "noteTemplateId", "notebookThemeId"}, names[1][1]) {
-					t.Errorf("%s is not tried: nothing hidden for {%s}", path, names[1][1])
-				}
-				continue
-			}
-			_, after, _ := strings.Cut(path, "{"+names[1][1]+"}")
-			for method := range methods {
-				method = strings.ToUpper(method)
-				if method == "PARAMETERS" {
-					continue
-				}
-				body := bodies[method+" "+strings.TrimPrefix(after, "/")]
-				if method == "PATCH" {
-					body = map[string]any{"deleted_at": "2026-12-01T10:00:00Z"}
-					if f, ok := patchField(collections[strings.Split(path, "/")[3]]); ok {
-						body = map[string]any{f.Name: changed(t, f)}
-					}
-				}
-				for who, c := range b.people {
-					for _, id := range b.hidden(who, entity) {
-						at := func(id string) string {
-							return strings.NewReplacer("{notebookId}", b.ws, "{"+names[1][1]+"}", id, "{userId}", mo).Replace(path)
-						}
-						random := uuid.NewString()
-						code, got := b.ask(c, method, at(id), body)
-						wantCode, want := b.ask(c, method, at(random), body)
-						asked++
-						if code != wantCode || strings.ReplaceAll(got, id, random) != want {
-							t.Errorf("%s, %s %s: %d %s; for one that never was: %d %s", who, method, path, code, got, wantCode, want)
-						}
-						if code < 400 {
-							t.Errorf("%s, %s %s: %d %s", who, method, path, code, got)
-						}
-						b.clean(who, method+" "+path, got, id)
-					}
-				}
-			}
-		}
-		if asked < 900 {
-			t.Errorf("only %d questions were asked", asked)
-		}
-
-		// Rows that name one: lists filtered by it, new ones and changed ones,
-		// by REST and as a device sends them.
-		for _, e := range syncer.Describe() {
-			coll := "/notebooks/" + b.ws + "/" + e.Collection
-			for _, f := range e.Fields {
-				if f.Kind != "ref" || b.subnotebook[f.Ref] == "" {
-					continue
-				}
-				for who, c := range b.people {
-					for _, id := range b.hidden(who, f.Ref) {
-						random := uuid.NewString()
-						same := func(what string, ask func(id string) (int, string)) {
-							t.Helper()
-							code, got := ask(id)
-							wantCode, want := ask(random)
-							if code != wantCode || strings.ReplaceAll(got, id, random) != want {
-								t.Errorf("%s, %s %s.%s: %d %s; for one that never was: %d %s", who, what, e.Name, f.Name, code, got, wantCode, want)
-							}
-							b.clean(who, what+" "+e.Name+"."+f.Name, got, id)
-						}
-						if slices.Contains(e.Filters, f.Name) {
-							same("list by", func(id string) (int, string) { return b.ask(c, "GET", coll+"?"+f.Name+"="+id, nil) })
-						}
-						if e.ServerCreated || f.ServerSet {
-							continue
-						}
-						fields := map[string]any{}
-						for _, g := range e.Fields {
-							if v, ok := sample(t, e, g, b.open, ""); ok {
-								fields[g.Name] = v
-							}
-						}
-						if e.Name == "note" || e.Name == "folder" {
-							// Which of the two says where is what is asked.
-							delete(fields, "subnotebook_id")
-						}
-						same("make with", func(id string) (int, string) {
-							with := maps.Clone(fields)
-							with[f.Name] = id
-							code, got := b.ask(c, "POST", coll, with)
-							return code, volatile.ReplaceAllString(got, "~")
-						})
-						push := func(id string, fields map[string]any) (int, string) {
-							o := op("probe", e.Name, id, fields)
-							code, got := b.ask(c, "POST", "/notebooks/"+b.ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{o}})
-							return code, volatile.ReplaceAllString(got, "~")
-						}
-						same("push one with", func(id string) (int, string) {
-							with := maps.Clone(fields)
-							with[f.Name] = id
-							made := uuid.NewString()
-							code, got := push(made, with)
-							return code, strings.ReplaceAll(got, made, "made")
-						})
-						if !f.Immutable {
-							same("point at", func(id string) (int, string) { return push(b.open[e.Name], map[string]any{f.Name: id}) })
-						}
-					}
-				}
-			}
-			// The row itself, changed by a device that once knew it.
-			f, ok := patchField(e)
-			if !ok {
-				continue
-			}
-			for who, c := range b.people {
-				for _, id := range b.hidden(who, e.Name) {
-					for what, fields := range map[string]map[string]any{"change": {f.Name: changed(t, f)}, "delete": {"deleted_at": "2026-12-01T10:00:00Z"}} {
-						answer := func(id string) string {
-							_, got := b.ask(c, "POST", "/notebooks/"+b.ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{op("probe", e.Name, id, fields)}})
-							return volatile.ReplaceAllString(got, "~")
-						}
-						random := uuid.NewString()
-						if got, want := strings.ReplaceAll(answer(id), id, random), answer(random); got != want {
-							t.Errorf("%s, %s %s by a device: %s; for one that never was: %s", who, what, e.Name, got, want)
-						}
-					}
-				}
-			}
-		}
-
-		// Notes moved together, among them one they may not know of, to one, and
-		// under one.
-		for who, c := range b.people {
-			moves := func(what string, body func(id string) map[string]any, ids []string) {
-				t.Helper()
-				for _, id := range ids {
-					random := uuid.NewString()
-					code, got := b.ask(c, "POST", "/notebooks/"+b.ws+"/note-moves", body(id))
-					wantCode, want := b.ask(c, "POST", "/notebooks/"+b.ws+"/note-moves", body(random))
-					if code != wantCode || strings.ReplaceAll(got, id, random) != want || code < 400 {
-						t.Errorf("%s moves %s: %d %s; for one that never was: %d %s", who, what, code, got, wantCode, want)
-					}
-					b.clean(who, "moves "+what, got, id)
-				}
-			}
-			open := b.open["note"]
-			moves("it", func(id string) map[string]any { return map[string]any{"note_ids": []string{id}} }, b.hidden(who, "note"))
-			moves("it with another", func(id string) map[string]any {
-				return map[string]any{"note_ids": []string{open, id}, "subnotebook_id": b.open["subnotebook"]}
-			}, b.hidden(who, "note"))
-			moves("another under it", func(id string) map[string]any { return map[string]any{"note_ids": []string{open}, "parent_id": id} }, b.hidden(who, "note"))
-			moves("another into it", func(id string) map[string]any {
-				return map[string]any{"note_ids": []string{open}, "subnotebook_id": id}
-			}, b.hidden(who, "subnotebook"))
-		}
-
-		// A tag that is only on what they may not know of, changed: as one that never was.
-		for who, c := range b.people {
-			for _, x := range b.list {
-				if slices.Contains(x.seen, who) {
-					continue
-				}
-				for _, to := range []any{"other", nil} {
-					ask := func(tag string) (int, string) {
-						return b.ask(c, "POST", "/notebooks/"+b.ws+"/tag-changes", map[string]any{"tag": tag, "to": to})
-					}
-					code, got := ask(x.word)
-					wantCode, want := ask("neverwas")
-					if code != wantCode || got != want {
-						t.Errorf("%s changes a tag of %s: %d %s; one that never was: %d %s", who, x.name, code, got, wantCode, want)
-					}
-				}
-			}
-		}
-
-		// The text itself, which only a device sends, as updates to a live
-		// document (AAA= is one with nothing in it).
-		types := func(c *client, id string) string {
-			o := op("probe", "note_update", uuid.NewString(), map[string]any{"note_id": id, "data": "AAA="})
-			_, got := b.ask(c, "POST", "/notebooks/"+b.ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{o}})
-			return volatile.ReplaceAllString(got, "~")
-		}
-		for _, x := range b.list {
-			if got := types(b.author, x.rows["note"]); !strings.Contains(got, `"applied"`) {
-				t.Errorf("the author types in %s: %s", x.name, got)
-			}
-		}
-		for who, c := range b.people {
-			for _, id := range b.hidden(who, "note") {
-				random := uuid.NewString()
-				got, want := strings.ReplaceAll(types(c, id), id, random), types(c, random)
-				if got != want || strings.Contains(got, `"applied"`) {
-					t.Errorf("%s types in a hidden note: %s; in one that never was: %s", who, got, want)
-				}
-			}
-		}
-
-		// What is not asked about a row says nothing of it: every list, the
-		// snapshot, the trash, what a person is told about themselves, and
-		// what an instance's admin sees.
-		for path, methods := range spec.Paths {
-			if _, reads := methods["get"]; !reads || strings.Contains(strings.ReplaceAll(path, "{notebookId}", ""), "{") || strings.HasPrefix(path, "/auth") {
-				continue
-			}
-			for who, c := range b.people {
-				at := strings.ReplaceAll(path, "{notebookId}", b.ws)
-				if strings.Contains(path, "/sync/") {
-					at += "?after=0&schema=" + fmt.Sprint(syncer.Schema)
-				}
-				_, got := b.ask(c, "GET", at, nil)
-				b.clean(who, "GET "+path, got, "")
-			}
-		}
-
-		// And none of it was changed by the asking.
-		if after := b.secretRows(); after != before {
-			t.Errorf("what was hidden changed:\n%s\n%s", before, after)
-		}
+		b.askEverything(t, b.people["member"].userID(), 900)
 	})
+}
+
+// askEverything asks every endpoint about each row that each of the people may not know of.
+// mo is someone a role can be given.
+func (b *secrets) askEverything(t *testing.T, mo string, least int) {
+	before := b.secretRows()
+
+	var spec struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	if err := json.Unmarshal(openAPI, &spec); err != nil {
+		t.Fatal(err)
+	}
+	byParam := map[string]string{"attachmentId": "note_attachment"}
+	collections := map[string]syncer.EntityInfo{}
+	for _, e := range syncer.Describe() {
+		byParam[strings.ToLower(e.Type[:1])+e.Type[1:]+"Id"] = e.Name
+		collections[e.Collection] = e
+	}
+	params := regexp.MustCompile(`\{(\w+)\}`)
+	bodies := map[string]any{
+		"PUT people/{userId}": map[string]string{"role": "reader"}, "PUT owner": map[string]string{"userId": mo}, "PUT private": map[string]any{"private": false},
+		"POST invites": map[string]string{"email": "new@example.com", "role": "reader"}, "POST attachments": aFile, "POST versions": aFile,
+		"POST linked-images": map[string]string{"url": "https://example.com/a.png"}, "POST check-in": map[string]any{}, "POST text": map[string]string{"append": "Hi"},
+		"PUT notebook": map[string]string{"notebookId": b.ws},
+	}
+	asked := 0
+	for path, methods := range spec.Paths {
+		names := params.FindAllStringSubmatch(path, -1)
+		if len(names) < 2 || names[0][1] != "notebookId" {
+			continue
+		}
+		entity := byParam[names[1][1]]
+		if entity == "" || b.subnotebook[entity] == "" {
+			if !slices.Contains([]string{"userId", "inviteId", "noteTemplateId", "notebookThemeId", "day", "importId"}, names[1][1]) {
+				t.Errorf("%s is not tried: nothing hidden for {%s}", path, names[1][1])
+			}
+			continue
+		}
+		_, after, _ := strings.Cut(path, "{"+names[1][1]+"}")
+		for method := range methods {
+			method = strings.ToUpper(method)
+			if method == "PARAMETERS" {
+				continue
+			}
+			body := bodies[method+" "+strings.TrimPrefix(after, "/")]
+			if method == "PATCH" {
+				body = map[string]any{"deleted_at": "2026-12-01T10:00:00Z"}
+				if f, ok := patchField(collections[strings.Split(path, "/")[3]]); ok {
+					body = map[string]any{f.Name: changed(t, f)}
+				}
+			}
+			for who, c := range b.people {
+				for _, id := range b.hidden(who, entity) {
+					at := func(id string) string {
+						return strings.NewReplacer("{notebookId}", b.ws, "{"+names[1][1]+"}", id, "{userId}", mo).Replace(path)
+					}
+					random := uuid.NewString()
+					code, got := b.ask(c, method, at(id), body)
+					wantCode, want := b.ask(c, method, at(random), body)
+					asked++
+					if code != wantCode || strings.ReplaceAll(got, id, random) != want {
+						t.Errorf("%s, %s %s: %d %s; for one that never was: %d %s", who, method, path, code, got, wantCode, want)
+					}
+					if code < 400 {
+						t.Errorf("%s, %s %s: %d %s", who, method, path, code, got)
+					}
+					b.clean(who, method+" "+path, got, id)
+				}
+			}
+		}
+	}
+	if asked < least {
+		t.Errorf("only %d questions were asked", asked)
+	}
+
+	// Rows that name one: lists filtered by it, new ones and changed ones,
+	// by REST and as a device sends them.
+	for _, e := range syncer.Describe() {
+		coll := "/notebooks/" + b.ws + "/" + e.Collection
+		for _, f := range e.Fields {
+			if f.Kind != "ref" || b.subnotebook[f.Ref] == "" {
+				continue
+			}
+			for who, c := range b.people {
+				for _, id := range b.hidden(who, f.Ref) {
+					random := uuid.NewString()
+					same := func(what string, ask func(id string) (int, string)) {
+						t.Helper()
+						code, got := ask(id)
+						wantCode, want := ask(random)
+						if code != wantCode || strings.ReplaceAll(got, id, random) != want {
+							t.Errorf("%s, %s %s.%s: %d %s; for one that never was: %d %s", who, what, e.Name, f.Name, code, got, wantCode, want)
+						}
+						b.clean(who, what+" "+e.Name+"."+f.Name, got, id)
+					}
+					if slices.Contains(e.Filters, f.Name) {
+						same("list by", func(id string) (int, string) { return b.ask(c, "GET", coll+"?"+f.Name+"="+id, nil) })
+					}
+					if e.ServerCreated || f.ServerSet {
+						continue
+					}
+					fields := map[string]any{}
+					for _, g := range e.Fields {
+						if v, ok := sample(t, e, g, b.open, ""); ok {
+							fields[g.Name] = v
+						}
+					}
+					if e.Name == "note" || e.Name == "folder" {
+						// Which of the two says where is what is asked.
+						delete(fields, "subnotebook_id")
+					}
+					same("make with", func(id string) (int, string) {
+						with := maps.Clone(fields)
+						with[f.Name] = id
+						code, got := b.ask(c, "POST", coll, with)
+						return code, volatile.ReplaceAllString(got, "~")
+					})
+					push := func(id string, fields map[string]any) (int, string) {
+						o := op("probe", e.Name, id, fields)
+						code, got := b.ask(c, "POST", "/notebooks/"+b.ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{o}})
+						return code, volatile.ReplaceAllString(got, "~")
+					}
+					same("push one with", func(id string) (int, string) {
+						with := maps.Clone(fields)
+						with[f.Name] = id
+						made := uuid.NewString()
+						code, got := push(made, with)
+						return code, strings.ReplaceAll(got, made, "made")
+					})
+					if !f.Immutable {
+						same("point at", func(id string) (int, string) { return push(b.open[e.Name], map[string]any{f.Name: id}) })
+					}
+				}
+			}
+		}
+		// The row itself, changed by a device that once knew it.
+		f, ok := patchField(e)
+		if !ok {
+			continue
+		}
+		for who, c := range b.people {
+			for _, id := range b.hidden(who, e.Name) {
+				for what, fields := range map[string]map[string]any{"change": {f.Name: changed(t, f)}, "delete": {"deleted_at": "2026-12-01T10:00:00Z"}} {
+					answer := func(id string) string {
+						_, got := b.ask(c, "POST", "/notebooks/"+b.ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{op("probe", e.Name, id, fields)}})
+						return volatile.ReplaceAllString(got, "~")
+					}
+					random := uuid.NewString()
+					if got, want := strings.ReplaceAll(answer(id), id, random), answer(random); got != want {
+						t.Errorf("%s, %s %s by a device: %s; for one that never was: %s", who, what, e.Name, got, want)
+					}
+				}
+			}
+		}
+	}
+
+	// Notes moved together, among them one they may not know of, to one, and
+	// under one.
+	for who, c := range b.people {
+		moves := func(what string, body func(id string) map[string]any, ids []string) {
+			t.Helper()
+			for _, id := range ids {
+				random := uuid.NewString()
+				code, got := b.ask(c, "POST", "/notebooks/"+b.ws+"/note-moves", body(id))
+				wantCode, want := b.ask(c, "POST", "/notebooks/"+b.ws+"/note-moves", body(random))
+				if code != wantCode || strings.ReplaceAll(got, id, random) != want || code < 400 {
+					t.Errorf("%s moves %s: %d %s; for one that never was: %d %s", who, what, code, got, wantCode, want)
+				}
+				b.clean(who, "moves "+what, got, id)
+			}
+		}
+		open := b.open["note"]
+		moves("it", func(id string) map[string]any { return map[string]any{"note_ids": []string{id}} }, b.hidden(who, "note"))
+		moves("it with another", func(id string) map[string]any {
+			return map[string]any{"note_ids": []string{open, id}, "subnotebook_id": b.open["subnotebook"]}
+		}, b.hidden(who, "note"))
+		moves("another under it", func(id string) map[string]any { return map[string]any{"note_ids": []string{open}, "parent_id": id} }, b.hidden(who, "note"))
+		moves("another into it", func(id string) map[string]any {
+			return map[string]any{"note_ids": []string{open}, "subnotebook_id": id}
+		}, b.hidden(who, "subnotebook"))
+	}
+
+	// A tag that is only on what they may not know of, changed: as one that never was.
+	for who, c := range b.people {
+		for _, x := range b.list {
+			if slices.Contains(x.seen, who) {
+				continue
+			}
+			for _, to := range []any{"other", nil} {
+				ask := func(tag string) (int, string) {
+					return b.ask(c, "POST", "/notebooks/"+b.ws+"/tag-changes", map[string]any{"tag": tag, "to": to})
+				}
+				code, got := ask(x.word)
+				wantCode, want := ask("neverwas")
+				if code != wantCode || got != want {
+					t.Errorf("%s changes a tag of %s: %d %s; one that never was: %d %s", who, x.name, code, got, wantCode, want)
+				}
+			}
+		}
+	}
+
+	// The text itself, which only a device sends, as updates to a live
+	// document (AAA= is one with nothing in it).
+	types := func(c *client, id string) string {
+		o := op("probe", "note_update", uuid.NewString(), map[string]any{"note_id": id, "data": "AAA="})
+		_, got := b.ask(c, "POST", "/notebooks/"+b.ws+"/sync/push", map[string]any{"schema": syncer.Schema, "ops": []any{o}})
+		return volatile.ReplaceAllString(got, "~")
+	}
+	for _, x := range b.list {
+		if x.rows["note"] == "" {
+			continue
+		}
+		if got := types(b.author, x.rows["note"]); !strings.Contains(got, `"applied"`) {
+			t.Errorf("the author types in %s: %s", x.name, got)
+		}
+	}
+	for who, c := range b.people {
+		for _, id := range b.hidden(who, "note") {
+			random := uuid.NewString()
+			got, want := strings.ReplaceAll(types(c, id), id, random), types(c, random)
+			if got != want || strings.Contains(got, `"applied"`) {
+				t.Errorf("%s types in a hidden note: %s; in one that never was: %s", who, got, want)
+			}
+		}
+	}
+
+	// What is not asked about a row says nothing of it: every list, the
+	// snapshot, the trash, what a person is told about themselves, and
+	// what an instance's admin sees.
+	for path, methods := range spec.Paths {
+		if _, reads := methods["get"]; !reads || strings.Contains(strings.ReplaceAll(path, "{notebookId}", ""), "{") || strings.HasPrefix(path, "/auth") {
+			continue
+		}
+		for who, c := range b.people {
+			at := strings.ReplaceAll(path, "{notebookId}", b.ws)
+			if strings.Contains(path, "/sync/") {
+				at += "?after=0&schema=" + fmt.Sprint(syncer.Schema)
+			}
+			if strings.HasSuffix(path, "/export") {
+				at += "?history=true"
+			}
+			_, got := b.ask(c, "GET", at, nil)
+			b.clean(who, "GET "+path, got, "")
+		}
+	}
+
+	// Nor does an export of one they may not know of.
+	for who, c := range b.people {
+		for param, entity := range map[string]string{"note": "note", "subnotebook": "subnotebook"} {
+			for _, id := range b.hidden(who, entity) {
+				export := "/notebooks/" + b.ws + "/export?history=true&" + param + "="
+				code, got := b.ask(c, "GET", export+id, nil)
+				if wantCode, want := b.ask(c, "GET", export+uuid.NewString(), nil); code != wantCode || got != want || code < 400 {
+					t.Errorf("%s exports a hidden %s: %d %.200s; one that never was: %d %.200s", who, param, code, got, wantCode, want)
+				}
+			}
+		}
+	}
+
+	// And none of it was changed by the asking.
+	if after := b.secretRows(); after != before {
+		t.Errorf("what was hidden changed:\n%s\n%s", before, after)
+	}
 }
 
 // volatile is what two answers to the same push differ in.

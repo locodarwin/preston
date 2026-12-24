@@ -27,10 +27,10 @@ func (h *handlers) CheckOutFile(w http.ResponseWriter, r *http.Request, notebook
 		h.fail(w, r, err)
 		return
 	}
-	if holder, _ := rec.Fields["checked_out_by"].(string); holder != a.User.ID {
+	if holder, _ := rec.Fields["checked_out_by"].(string); holder != a.ActorID() {
 		// The server sets checked_out_at, and refuses a check-out someone
 		// else holds, naming them.
-		if rec, err = h.setHolder(r.Context(), a.User.ID, notebookID, fileID, &a.User.ID); err != nil {
+		if rec, err = h.setHolder(r.Context(), a.User.ID, notebookID, fileID, new(a.ActorID())); err != nil {
 			h.fail(w, r, err)
 			return
 		}
@@ -58,11 +58,11 @@ func (h *handlers) CheckInFile(w http.ResponseWriter, r *http.Request, notebookI
 		return
 	}
 	holder, _ := rec.Fields["checked_out_by"].(string)
-	if holder != "" && holder != a.User.ID && (body.Release == nil || !*body.Release) {
+	if holder != "" && holder != a.ActorID() && (body.Release == nil || !*body.Release) {
 		// An owner or admin could end it with the same write, so they say
 		// they mean to.
 		who := "Someone else"
-		if people, err := h.acc.People(r.Context(), a.User.ID, notebookID); err == nil {
+		if people, err := h.acc.PeopleWithin(r.Context(), a, notebookID); err == nil {
 			for _, p := range people {
 				if p.ID == holder {
 					who = p.Name

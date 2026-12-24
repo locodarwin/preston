@@ -20,6 +20,28 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/mcp': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Preston's tools for an agent, over the Model Context Protocol (streamable
+		 *     HTTP, with no session). It takes an API token, and no tool does or shows
+		 *     what the token could not over the rest of this API. The guide is
+		 *     docs/agents.md.
+		 */
+		post: operations['mcp'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/openapi.json': {
 		parameters: {
 			query?: never;
@@ -1637,6 +1659,57 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/notes/{noteId}/text': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Changes part of a note's text: adds to its end, or finds words and replaces them. It starts from the text as it is at that moment, and touches only what differs in the live document, so nothing someone writes at the same time is lost. Words that are not there, or are in more than one place without all, answer 409 with the code text_not_found or text_not_unique, and a locked note 409 with note_locked. To write the whole text, PATCH the note's body with If-Match. */
+		post: operations['editNoteText'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/note-templates/{noteTemplateId}/notes': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Makes a note from a template, as the app does: with its text, its tags and its fields, still empty. The body has the note's own fields, such as title, subnotebook_id and parent_id; a body or tags given there take the place of the template's. */
+		post: operations['createNoteFromTemplate'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/daily-notes/{day}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Your daily note for a day, such as 2026-12-22, made if there is none: in your daily notes, from the template you chose for them. One that is there comes back as it is. */
+		put: operations['dailyNote'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/notebooks/{notebookId}/notes/{noteId}/merge': {
 		parameters: {
 			query?: never;
@@ -1705,6 +1778,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/link-titles': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Reads the title of the web page at an address, for a link pasted on its own (the linkTitles preference). The page is asked for with its address and nothing else. Only web servers on the public internet are reached, as for linked-images, and no address inside the server's network, whatever its settings allow for images. At most a megabyte is read, within 8 seconds. Refused with 422 (no_title) when there is no title to give, whatever the reason. Limited per person. */
+		post: operations['getLinkTitle'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/notebooks/{notebookId}/attachments/{attachmentId}/file': {
 		parameters: {
 			query?: never;
@@ -1716,6 +1806,92 @@ export interface paths {
 		get: operations['downloadAttachment'];
 		put?: never;
 		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description All of a notebook that you see, or a subnotebook, or some notes with those under them, as one .zip: every note as a Markdown file, in folders as the notes are, with its pictures and files beside it, and preston.json with all that Markdown can't hold. POST .../imports takes it, here or in another Preston. Of what is one person's alone (their Unfiled, their saved searches) only yours is in it. What is in the trash is not. */
+		get: operations['exportNotebook'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/imports': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Takes an export from Preston (GET .../export) and says what an import of it into the notebook would make. Nothing is made yet: POST .../imports/{importId} makes it. The file is kept for a day. */
+		post: operations['startImport'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/imports/{importId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Makes an import, all of it or nothing. Everything in it gets a new ID, and what in it leads to something else in it leads to the new one. The rows arrive by sync. */
+		post: operations['makeImport'];
+		/** @description Lets go of a file that is not to be imported after all. */
+		delete: operations['dropImport'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/imports/{importId}/look': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Says what an import would make in another place or in another way, and makes nothing. */
+		post: operations['lookAtImport'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/imports/{importId}/undo': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Takes an import back: what it made goes to the trash, and what it changed is as it was, but for what has been changed again since. For whoever imported it, for 30 days. */
+		post: operations['undoImport'];
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -1911,6 +2087,198 @@ export interface paths {
 		patch: operations['setApiTokenReach'];
 		trace?: never;
 	};
+	'/me/bots': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The caller's bots by name, with what each reaches and its tokens. Not open to a token. */
+		get: operations['listBots'];
+		put?: never;
+		/** @description Makes a bot: an agent with a name, a picture and tokens of its own, whose changes show as its own. It reaches nothing until it is given places. 25 at most. Not open to a token. */
+		post: operations['createBot'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/bots/{botId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Ends a bot and its tokens. What it did stays, under its name. Not open to a token. */
+		delete: operations['deleteBot'];
+		options?: never;
+		head?: never;
+		/** @description Changes a bot's name or places, or switches it off or on. Off, its tokens do nothing from that moment. Places it did not reach before need a sign-in from the last ten minutes (403 sign_in_again). Not open to a token. */
+		patch: operations['changeBot'];
+		trace?: never;
+	};
+	'/me/bots/{botId}/avatar': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Sets a bot's picture, as PUT /me/avatar sets yours, and counts as that does. */
+		put: operations['setBotAvatar'];
+		post?: never;
+		/** @description Removes a bot's picture. */
+		delete: operations['removeBotAvatar'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/bots/{botId}/tokens': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Makes an API token of a bot's, which reaches what the bot does. As POST /me/tokens, it needs a recent sign-in, goes in the security log and emails you, and the answer holds the token, shown only this once. */
+		post: operations['createBotToken'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/bots/{botId}/tokens/{tokenId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Stops one of a bot's tokens working, at once. */
+		delete: operations['revokeBotToken'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/agent-runs': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description What was done lately with the caller's own tokens, by one of their bots or by their rules, a run at a time, the newest first. What one token does with less than ten minutes between is one run, and so is what it sends with one Preston-Run header, a name of the agent's choosing. A token begins 20 runs an hour at most: what it does past that belongs to its latest. Runs are kept for 30 days. Not open to a token. */
+		get: operations['listAgentRuns'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/agent-runs/{runId}/undo': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Takes back all that a run did, as the caller. What someone has changed since stays, and so does what the caller may no longer change; kept names it. Not open to a token. */
+		post: operations['undoAgentRun'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/agent-runs/{runId}/undo-since': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Takes back a run and every later one in the same list (the caller's tokens, one bot, or their rules), the last first, as undo does for one. It takes a few at a time: ask again while more is true. Not open to a token. */
+		post: operations['undoAgentRunsSince'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/rules': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The caller's rules, the oldest first, in the notebooks they are in. Not open to a token. */
+		get: operations['listRules'];
+		put?: never;
+		/** @description Makes a rule. It acts on what the caller, or a bot or token of theirs, does from now on, and never on what others do. 50 at most. Not open to a token. */
+		post: operations['createRule'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/rules/preview': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Which of the notes there are now a rule would change, had what it waits for just happened. Changes nothing. Not open to a token. */
+		post: operations['previewRule'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/rules/{ruleId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Deletes a rule. What it did stays. Not open to a token. */
+		delete: operations['deleteRule'];
+		options?: never;
+		head?: never;
+		/** @description Switches a rule on or off. Not open to a token. */
+		patch: operations['turnRule'];
+		trace?: never;
+	};
 	'/invites/preview': {
 		parameters: {
 			query?: never;
@@ -1946,6 +2314,148 @@ export interface paths {
 		 *     sign in as usual.
 		 */
 		post: operations['acceptInvite'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/asking': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description What the language model that this Preston's admin set up does for the caller, where what is sent to it goes, and which of their notebooks it may read. */
+		get: operations['getAsking'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/asking/own': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Lets the language model read what only the caller sees, or no longer: their Unfiled, and the private subnotebooks they own, in notebooks where it is on too. */
+		put: operations['turnOwnAsking'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/asking': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Lets the language model read a notebook, or no longer. Owners only. It is for the place in to alone: when the admin sets another, it is off until it is turned on again. */
+		put: operations['turnNotebookAsking'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/asking/close': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description The notes of a notebook that are close in meaning to some words, the closest first, among those the caller sees. The words go to the language model. A POST, so that they are in no address. 403 where the notebook is not turned on, 503 when the language model does not answer. */
+		post: operations['findClose'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/asking/questions': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Answers a question from the notes the caller sees, with links to where it is from. The question and the passages that fit it best go to the language model. The answer comes as it is written: a line of JSON for each AskingPiece, the last one with end or error. Empty lines only say that it is still at work. Nothing is kept. Ending the request stops it. */
+		post: operations['askNotes'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/notes/{noteId}/summary': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+			};
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Sums up a note that the caller sees. The note goes to the language model, a long one in parts. The summary comes as it is written, in lines as an answer does (askNotes). It is kept nowhere and the note is not changed. Ending the request stops it. */
+		post: operations['summarizeNote'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/asking': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The language models' addresses and names. A key is never given back. */
+		get: operations['getAskingSettings'];
+		/** @description Sets where the language models are, each by the address of a chat completions and embeddings API. An empty address turns that one off. An empty key keeps the saved one for the server it was saved with. With a model on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		put: operations['saveAskingSettings'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/asking/try': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Asks the models for a little, without saving, and with nothing of anyone's notes. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		post: operations['tryAskingSettings'];
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -2050,6 +2560,23 @@ export interface paths {
 		put?: never;
 		/** @description Queues a backup now, beside the nightly ones. It is made in the background; the status shows it once it is done. */
 		post: operations['requestBackup'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/exports': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Queues an export of the notes to the folder on the server now, beside the daily ones (PRESTON_EXPORT_DIR). The status shows it once it is done. */
+		post: operations['requestExport'];
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -3131,6 +3658,98 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
 	schemas: {
+		Asking: {
+			/** @description Whether questions are answered and notes summed up. */
+			answers: boolean;
+			/** @description Whether notes are found by what they mean. */
+			meaning: boolean;
+			/** @description Where what is sent goes: the names of the computers. Empty when there is no language model. */
+			to: string;
+			/** @description Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own. */
+			own: boolean;
+			notebooks: {
+				id: string;
+				on: boolean;
+				/** @description Whether the caller may turn it on and off. */
+				mine: boolean;
+			}[];
+		};
+		/** @description One of these. */
+		AskingPiece: {
+			/** @description More words of the answer. Plain text, with lists as lines that start with "- ". */
+			text?: string;
+			/** @description Where the words before it are from. */
+			source?: {
+				/** @description The same for the same passage. */
+				number: number;
+				notebookId: string;
+				noteId: string;
+				/** @description What the note is called. */
+				name: string;
+				/** @description The paragraph. */
+				words: string;
+				/** @description Names it in a link to the note */
+				paragraph: string;
+			};
+			/** @description Which part of a long note is being read, before there are any words. */
+			reading?: {
+				part: number;
+				of: number;
+			};
+			/** @description That was all. */
+			end?: {
+				/** @description The notes don't say. */
+				nothing: boolean;
+				/** @description Something in it is linked to a note. */
+				linked: boolean;
+			};
+			/** @description What went wrong on the way. */
+			error?: string;
+		};
+		CloseNote: {
+			noteId: string;
+			/** @description Its paragraph that is closest, or empty when only its name is. */
+			words: string;
+			/** @description Names that paragraph in a link to it, after "#p=". Empty when it has no place of its own. */
+			paragraph: string;
+		};
+		AskingTurn: {
+			on: boolean;
+			/** @description Where the caller was told their notes go (to in GET /asking). */
+			to: string;
+		};
+		AskingModel: {
+			/** @description Where its API begins, such as http://192.168.1.20:11434/v1. */
+			address: string;
+			model: string;
+			/** @description A key, if it needs one. Kept sealed. */
+			key?: string;
+		};
+		AskingSettings: {
+			answers: components['schemas']['AskingModel'];
+			meaning: components['schemas']['AskingModel'];
+		};
+		AskingModelState: {
+			address: string;
+			model: string;
+			keySaved: boolean;
+			/** @description Why the saved key can't be used. */
+			problem?: string;
+			/** @description Whether it was set where the server is started, and can't be changed here. */
+			fixed: boolean;
+		};
+		AskingState: {
+			answers: components['schemas']['AskingModelState'];
+			meaning: components['schemas']['AskingModelState'];
+			/** @description How many notes have been read for what they mean. */
+			read: number;
+			/** @description What went wrong when they were last read. */
+			trouble?: string;
+		};
+		AskingTried: {
+			ok: boolean;
+			message: string;
+		};
 		Error: {
 			/** @description A stable code, such as not_found or forbidden. */
 			error: string;
@@ -3164,6 +3783,11 @@ export interface components {
 			/** @description The IANA time zone the user's device last reported, or UTC. */
 			timezone: string;
 			preferences: components['schemas']['Preferences'];
+			/** @description There when a bot's token asks, which goes by the bot's own ID, name and picture. Whose bot it is, and so whose access it has at most. */
+			bot?: {
+				ownerId: string;
+				ownerName: string;
+			};
 		};
 		NotebookPerson: {
 			userId: string;
@@ -3205,6 +3829,8 @@ export interface components {
 			noteToolbar: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead: boolean;
+			/** @description Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default. */
+			linkTitles: boolean;
 			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
 			dailyTemplates: {
 				[key: string]: string;
@@ -3260,6 +3886,8 @@ export interface components {
 			noteToolbar?: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead?: boolean;
+			/** @description Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default. */
+			linkTitles?: boolean;
 			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
 			dailyTemplates?: {
 				[key: string]: string;
@@ -3619,11 +4247,78 @@ export interface components {
 				mustUse: boolean;
 			};
 		};
+		ImportInto: {
+			/** @description The subnotebook that takes all of it. Without one its subnotebooks come beside those of the notebook, and what is in none comes to your Unfiled. */
+			subnotebook?: string;
+			/** @description Whether to change what an earlier import made, or what the export was made of, rather than to make all of it again. Nothing written here later is overwritten, and a note that says something else altogether stays, with the other beside it. */
+			update?: boolean;
+		};
+		StartedImport: {
+			id: string;
+			look: components['schemas']['ImportLook'];
+		};
+		MadeImport: {
+			/** @description How many notes it made or changed. */
+			notes: number;
+			/** @description The ID of one of them. */
+			first?: string;
+		};
+		ImportLook: {
+			/**
+			 * @description What the export is of.
+			 * @enum {string}
+			 */
+			what: 'notebook' | 'subnotebook' | 'notes';
+			name: string;
+			/** @description The name of whoever made it. */
+			by: string;
+			/** Format: date-time */
+			made: string;
+			/** @description How many it would make of each kind of thing, by the names sync has for them. */
+			new: {
+				[key: string]: number;
+			};
+			/** @description How many notes that are here would change. */
+			changed: number;
+			/** @description How many things are here as they are in the export. */
+			same: number;
+			/** @description How many notes would come beside one that says something else. */
+			beside: number;
+			/** @description Whether notes of it are here already. */
+			known: boolean;
+			/** @description The subnotebooks and notes as they would be, 500 at most. */
+			tree: {
+				/** @enum {string} */
+				kind: 'subnotebook' | 'unfiled' | 'note';
+				name: string;
+				icon: string;
+				color: string;
+				depth: number;
+				/** @enum {string} */
+				state: 'new' | 'changed' | 'same';
+			}[];
+			/** @description How many more there are than the tree shows. */
+			more: number;
+			/** @description What can't come along, in words. */
+			notices: string[];
+			/**
+			 * Format: int64
+			 * @description How large the files are that it would add.
+			 */
+			bytes: number;
+		};
 		MadeNote: {
 			id: string;
 		};
 		MadeNotes: {
 			ids: string[];
+		};
+		LinkToRead: {
+			/** @description The page's address, starting with http:// or https://. */
+			url: string;
+		};
+		LinkTitle: {
+			title: string;
 		};
 		LinkedImage: {
 			/** @description The image's address, starting with http:// or https://. */
@@ -3725,6 +4420,16 @@ export interface components {
 			left: number;
 			/** @description How many templates were changed, which changed does not count. */
 			templates: number;
+		};
+		NoteTextEdit: {
+			/** @description Markdown to add at the end, as a paragraph of its own. By itself, without find. */
+			append?: string;
+			/** @description Words of the note's Markdown, exactly as they are there. */
+			find?: string;
+			/** @description What takes their place. Nothing, when left out. */
+			replace?: string;
+			/** @description Replace every place that has the words. Without, there must be one. */
+			all?: boolean;
 		};
 		NoteMove: {
 			/** @description The notes to move, in the order they are to have there. They go after what is there already. */
@@ -3923,8 +4628,11 @@ export interface components {
 			canWrite: boolean;
 			/** @description The notebook it reaches, when it reaches exactly one; see notebookIds. */
 			notebookId?: string;
-			/** @description The notebooks it reaches. Left out, all its person's, now and later. */
+			/** @description The notebooks it reaches whole. Left out with allNotebooks. */
 			notebookIds?: string[];
+			places?: components['schemas']['AgentPlaces'];
+			/** @description Whether it reaches all its person's, now and later. */
+			allNotebooks: boolean;
 			/** Format: date-time */
 			createdAt: string;
 			/**
@@ -3938,9 +4646,117 @@ export interface components {
 			 */
 			lastUsedAt?: string;
 		};
+		Bot: {
+			id: string;
+			name: string;
+			/** @description The picture's path, /api/v1/avatars/<key>, or null to show initials. */
+			avatar: string | null;
+			/** @description Whether it is switched off. */
+			off: boolean;
+			/** Format: date-time */
+			createdAt: string;
+			places: components['schemas']['AgentPlaces'];
+			tokens: components['schemas']['ApiToken'][];
+		};
+		AgentRun: {
+			id: string;
+			/** @description Who it shows as. */
+			actorId: string;
+			/** @description What the token or the rule was called. */
+			name: string;
+			/** @description The rule that did it. */
+			ruleId?: string;
+			/** Format: date-time */
+			startedAt: string;
+			/** Format: date-time */
+			lastAt: string;
+			/** Format: date-time */
+			undoneAt?: string;
+			/** @description The first ten of the notes it made or changed that you still see. */
+			notes: components['schemas']['AgentRunNote'][];
+			/** @description How many other notes and things it touched. */
+			more: number;
+			/** @description What undoing it left as it was. */
+			kept: components['schemas']['AgentRunKept'][];
+		};
+		AgentRunPage: {
+			items: components['schemas']['AgentRun'][];
+			/** @description What to give as after for more, if there is more. */
+			next?: string;
+		};
+		UndoneRuns: {
+			/** @description How many runs it took back. */
+			runs: number;
+			/** @description How many things in them it left as they were. */
+			kept: number;
+			/** @description Whether there are more to take back. */
+			more: boolean;
+		};
+		AgentRunNote: {
+			notebookId: string;
+			id: string;
+			name: string;
+			made: boolean;
+		};
+		AgentRunKept: {
+			notebookId: string;
+			noteId: string;
+			/** @description The note, or empty if you see it no more. */
+			name: string;
+			entity: string;
+			why: string;
+		};
+		RuleSaid: {
+			notebookId: string;
+			/**
+			 * @description What it waits for: a note gets a tag (or one inside it), comes to a subnotebook, comes to your Unfiled, or is made from a template.
+			 * @enum {string}
+			 */
+			event: 'tag' | 'place' | 'unfiled' | 'template';
+			/** @description The tag, the subnotebook's ID, or the template's ID. Left out for unfiled. */
+			eventValue?: string;
+			/**
+			 * @description What it then does to the note: moves it to a subnotebook or to your Unfiled, tags it, or pins it.
+			 * @enum {string}
+			 */
+			action: 'move' | 'unfile' | 'tag' | 'pin';
+			/** @description The subnotebook's ID, or the tag. Left out for unfile and pin. */
+			actionValue?: string;
+		};
+		Rule: {
+			id: string;
+			notebookId: string;
+			event: string;
+			eventValue: string;
+			/** @description What that is called now, or empty when it is gone; the rule then does nothing. */
+			eventName: string;
+			action: string;
+			actionValue: string;
+			/** @description As eventName. Empty for pin. */
+			actionName: string;
+			enabled: boolean;
+			/** Format: date-time */
+			createdAt: string;
+		};
+		/** @description Either allNotebooks, or at least one notebook or place. */
 		TokenReach: {
-			/** @description The notebooks it is to reach, each one its person is in. Empty for all of them, now and later. */
-			notebookIds: string[];
+			/** @description Every notebook its person is in, now and later. */
+			allNotebooks?: boolean;
+			/** @description The notebooks it is to reach whole, each one its person is in. */
+			notebookIds?: string[];
+			places?: components['schemas']['AgentPlaces'];
+		};
+		/** @description Places it reaches in other notebooks, and nothing else there. */
+		AgentPlaces: components['schemas']['AgentPlace'][];
+		AgentPlace: {
+			notebookId: string;
+			/**
+			 * @description A subnotebook, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later.
+			 * @enum {string}
+			 */
+			place: 'subnotebook' | 'unfiled' | 'shared' | 'all';
+			/** @description Which subnotebook, for one, and left out for the others. */
+			subnotebookId?: string;
 		};
 		NewApiToken: {
 			token: components['schemas']['ApiToken'];
@@ -3999,6 +4815,10 @@ export interface components {
 		FormerMember: {
 			userId: string;
 			name: string;
+			/** @description True for a member's bot. */
+			bot: boolean;
+			/** @description The address of a bot's picture. */
+			avatar: string | null;
 			/** @description True for a deleted account. */
 			deleted: boolean;
 		};
@@ -4095,6 +4915,23 @@ export interface components {
 			/** @description Every backup kept, newest first. */
 			recent: components['schemas']['Backup'][];
 		};
+		ExportStatus: {
+			/** @description The folder on the server that takes the exports (PRESTON_EXPORT_DIR). */
+			dir: string;
+			/** @description The hour of the daily export, UTC. */
+			hour: number;
+			/** @description How many are kept. */
+			keep: number;
+			/** Format: date-time */
+			lastOkAt?: string;
+			lastError?: string;
+			/** Format: date-time */
+			lastErrorAt?: string;
+			/** @description How many files the last one left out, for they are not on the disk. */
+			missing: number;
+			/** @description The folders of those that are kept, newest first. */
+			kept: string[];
+		};
 		DesktopCode: {
 			code: string;
 		};
@@ -4128,6 +4965,7 @@ export interface components {
 			/** @description Accounts on the instance, deleted ones left out. */
 			users: number;
 			backup?: components['schemas']['BackupStatus'];
+			export?: components['schemas']['ExportStatus'];
 			update?: components['schemas']['UpdateNotice'];
 		};
 		/** @description A newer release of Preston than the one running, from GitHub, which the server asks once a day when PRESTON_UPDATE_CHECK is on (it is off unless set). Absent when none is known. */
@@ -5767,6 +6605,7 @@ export interface components {
 		InviteId: string;
 		SessionId: string;
 		PasskeyId: string;
+		ImportId: string;
 		AttachmentId: string;
 		NotificationId: string;
 		SubnotebookId: string;
@@ -5825,6 +6664,31 @@ export interface operations {
 					'application/json': components['schemas']['Instance'];
 				};
 			};
+		};
+	};
+	mcp: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': Record<string, never>;
+			};
+		};
+		responses: {
+			/** @description The protocol's answer. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': Record<string, never>;
+				};
+			};
+			default: components['responses']['Error'];
 		};
 	};
 	getOpenApi: {
@@ -8234,6 +9098,110 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	editNoteText: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
+				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['NoteTextEdit'];
+			};
+		};
+		responses: {
+			/** @description The note as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Note'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createNoteFromTemplate: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
+				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteTemplateId: components['parameters']['NoteTemplateId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['NoteCreate'];
+			};
+		};
+		responses: {
+			/** @description The note was there already (a retry, or a day that has its note). */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Note'];
+				};
+			};
+			/** @description Made. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Note'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	dailyNote: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				day: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description It was there. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Note'];
+				};
+			};
+			/** @description Made. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Note'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	mergeNotes: {
 		parameters: {
 			query?: never;
@@ -8354,6 +9322,31 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	getLinkTitle: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['LinkToRead'];
+			};
+		};
+		responses: {
+			/** @description The title, as one line of plain text of 200 letters at most. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['LinkTitle'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	downloadAttachment: {
 		parameters: {
 			query?: never;
@@ -8377,6 +9370,168 @@ export interface operations {
 			};
 			/** @description Unchanged since the ETag sent in If-None-Match. */
 			304: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	exportNotebook: {
+		parameters: {
+			query?: {
+				/** @description Only this subnotebook. */
+				subnotebook?: string;
+				/** @description Only these notes, and those under them. */
+				note?: string[];
+				/** @description Whether the earlier versions of the notes and files go along. */
+				history?: boolean;
+			};
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The .zip. If it can't be finished the connection breaks off. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/zip': string;
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	startImport: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'multipart/form-data': {
+					/** @description The subnotebook it is to go into */
+					subnotebook?: string;
+					/** Format: binary */
+					file: string;
+				};
+			};
+		};
+		responses: {
+			/** @description Taken, and not imported yet. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['StartedImport'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	makeImport: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				importId: components['parameters']['ImportId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['ImportInto'];
+			};
+		};
+		responses: {
+			/** @description Made. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['MadeImport'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	dropImport: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				importId: components['parameters']['ImportId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Gone. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	lookAtImport: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				importId: components['parameters']['ImportId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['ImportInto'];
+			};
+		};
+		responses: {
+			/** @description What it would make. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ImportLook'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	undoImport: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				importId: components['parameters']['ImportId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Taken back. */
+			204: {
 				headers: {
 					[name: string]: unknown;
 				};
@@ -8685,8 +9840,11 @@ export interface operations {
 					canWrite: boolean;
 					/** @description One notebook it reaches, as notebookIds with one. Kept for scripts from before notebookIds. */
 					notebookId?: string;
-					/** @description The notebooks it reaches. Left out (with notebookId), every notebook the person is in, now and later. They can be changed later without a new secret. */
+					/** @description The notebooks it reaches whole. What it reaches can be changed later without a new secret. */
 					notebookIds?: string[];
+					/** @description Every notebook the person is in, now and later. Without it, name at least one notebook or place; with it, none. */
+					allNotebooks?: boolean;
+					places?: components['schemas']['AgentPlaces'];
 					/** @description Left out, it never expires. */
 					expiresInDays?: number;
 				};
@@ -8753,6 +9911,412 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	listBots: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'][];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					name: string;
+				};
+			};
+		};
+		responses: {
+			/** @description Made. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	changeBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					name?: string;
+					off?: boolean;
+					places?: components['schemas']['AgentPlaces'];
+				};
+			};
+		};
+		responses: {
+			/** @description The bot as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	setBotAvatar: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'multipart/form-data': {
+					/** Format: binary */
+					file: string;
+				};
+			};
+		};
+		responses: {
+			/** @description The bot, with the new picture. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	removeBotAvatar: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The bot, without a picture. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createBotToken: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					name: string;
+					/** @description False for read only. */
+					canWrite: boolean;
+					/** @description Left out, it never expires. */
+					expiresInDays?: number;
+				};
+			};
+		};
+		responses: {
+			/** @description Made. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['NewApiToken'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	revokeBotToken: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+				tokenId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Revoked. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listAgentRuns: {
+		parameters: {
+			query?: {
+				/** @description What this bot did. */
+				botId?: string;
+				/** @description What the caller's rules did. */
+				rules?: boolean;
+				/** @description The next of the page before. */
+				after?: string;
+			};
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Fifty at a time. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AgentRunPage'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	undoAgentRun: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				runId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The run, undone. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AgentRun'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	undoAgentRunsSince: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				runId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description How many it took back this time. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['UndoneRuns'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listRules: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Rule'][];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createRule: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['RuleSaid'];
+			};
+		};
+		responses: {
+			/** @description Made, and on. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Rule'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	previewRule: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['RuleSaid'];
+			};
+		};
+		responses: {
+			/** @description The first ten, and how many more. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						notes: components['schemas']['AgentRunNote'][];
+						more: number;
+					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteRule: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				ruleId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	turnRule: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				ruleId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					enabled: boolean;
+				};
+			};
+		};
+		responses: {
+			/** @description The rule as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Rule'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	previewInvite: {
 		parameters: {
 			query?: never;
@@ -8813,6 +10377,237 @@ export interface operations {
 						 *     button's words.
 						 */
 						organizationButton?: string;
+					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getAsking: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Asking'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	turnOwnAsking: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AskingTurn'];
+			};
+		};
+		responses: {
+			/** @description Done. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	turnNotebookAsking: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AskingTurn'];
+			};
+		};
+		responses: {
+			/** @description Done. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	findClose: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					words: string;
+					notebookId: string;
+					/** @description Only notes in this subnotebook. */
+					subnotebookId?: string;
+				};
+			};
+		};
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						items: components['schemas']['CloseNote'][];
+					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	askNotes: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					/** @description 1000 characters at most. */
+					question: string;
+					/** @description Without one, all of the caller's notebooks that are turned on. */
+					notebookId?: string;
+					/** @description Only the notes in this subnotebook of the notebook. */
+					subnotebookId?: string;
+				};
+			};
+		};
+		responses: {
+			/** @description The answer. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/x-ndjson': components['schemas']['AskingPiece'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	summarizeNote: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The summary. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/x-ndjson': components['schemas']['AskingPiece'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getAskingSettings: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AskingState'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	saveAskingSettings: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AskingSettings'];
+			};
+		};
+		responses: {
+			/** @description As they are now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AskingState'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	tryAskingSettings: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AskingSettings'];
+			};
+		};
+		responses: {
+			/** @description How each went. One that is not set is left out. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						answers?: components['schemas']['AskingTried'];
+						meaning?: components['schemas']['AskingTried'];
 					};
 				};
 			};
@@ -8977,6 +10772,25 @@ export interface operations {
 		};
 	};
 	requestBackup: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Queued. */
+			202: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	requestExport: {
 		parameters: {
 			query?: never;
 			header?: never;

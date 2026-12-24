@@ -35,7 +35,7 @@
 			<span>{tab.label}</span>
 		</a>
 	{/each}
-	<button type="button" onclick={quickNote}>
+	<button type="button" onclick={() => quickNote()}>
 		<SquarePen size={20} />
 		<span>Quick note</span>
 	</button>

@@ -17,6 +17,8 @@ type Person struct {
 	// subnotebooks are those where their role is not simply what the notebook makes
 	// them: private ones, their own, and those they were given.
 	subnotebooks map[string]subnotebook
+	// only are the subnotebooks that are spoken of, or nil for all (Only).
+	only map[string]bool
 }
 
 type subnotebook struct {
@@ -79,11 +81,17 @@ func (p *Person) add(subnotebookID string, owns, private bool, given authz.Subno
 // In is their role in a subnotebook of the notebook. One it was not told of is a
 // subnotebook like any other, or none at all.
 func (p *Person) In(subnotebookID string) authz.SubnotebookRole {
+	if p.only != nil && !p.only[subnotebookID] {
+		return authz.NotInSubnotebook
+	}
 	if b, ok := p.subnotebooks[subnotebookID]; ok {
 		return b.role
 	}
 	return authz.InSubnotebook(p.Notebook, false, false, authz.NotInSubnotebook)
 }
+
+// Only narrows them to some subnotebooks: they are in no other from here on.
+func (p *Person) Only(subnotebookIDs map[string]bool) { p.only = subnotebookIDs }
 
 // Level is what they may do with what is in a subnotebook.
 func (p *Person) Level(subnotebookID string) authz.Level { return p.In(subnotebookID).Level() }
@@ -95,7 +103,7 @@ func (p *Person) Own(subnotebookID string) { p.add(subnotebookID, true, false, a
 func (p *Person) Given() map[string]authz.SubnotebookRole {
 	out := map[string]authz.SubnotebookRole{}
 	for id, b := range p.subnotebooks {
-		if b.given.Valid() {
+		if b.given.Valid() && p.In(id).Valid() {
 			out[id] = b.given
 		}
 	}
@@ -104,15 +112,22 @@ func (p *Person) Given() map[string]authz.SubnotebookRole {
 
 // Belongs is whether they are in a subnotebook themselves, by owning it or by a
 // role they were given, rather than through the notebook.
-func (p *Person) Belongs(subnotebookID string) bool { return p.subnotebooks[subnotebookID].theirs }
+func (p *Person) Belongs(subnotebookID string) bool {
+	return p.subnotebooks[subnotebookID].theirs && p.In(subnotebookID).Valid()
+}
 
 // Knows is whether a private subnotebook was there when their subnotebooks were read.
-func (p *Person) Knows(subnotebookID string) bool { _, ok := p.subnotebooks[subnotebookID]; return ok }
+func (p *Person) Knows(subnotebookID string) bool {
+	_, ok := p.subnotebooks[subnotebookID]
+	return ok && (p.only == nil || p.only[subnotebookID])
+}
 
 // Listed calls fn with each subnotebook whose role for them is not simply what
 // the notebook makes them.
 func (p *Person) Listed(fn func(subnotebookID string, role authz.SubnotebookRole)) {
 	for id, b := range p.subnotebooks {
-		fn(id, b.role)
+		if p.only == nil || p.only[id] {
+			fn(id, b.role)
+		}
 	}
 }

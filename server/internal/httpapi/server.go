@@ -17,7 +17,9 @@ import (
 	"time"
 
 	"github.com/locodarwin/preston/server/internal/accounts"
+	"github.com/locodarwin/preston/server/internal/asking"
 	"github.com/locodarwin/preston/server/internal/backup"
+	"github.com/locodarwin/preston/server/internal/exchange"
 	"github.com/locodarwin/preston/server/internal/files"
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
 	"github.com/locodarwin/preston/server/internal/linkimage"
@@ -58,6 +60,13 @@ type Deps struct {
 	Hub      *syncer.Hub
 	Files    *files.Store
 	Notify   *notify.Service
+	// Asking has a language model find notes and answer from them; nil when there is none
+	// (tests).
+	Asking *asking.Service
+	// Imports are the files people sent to be imported (exchange.go).
+	Imports *exchange.Imports
+	// Exports is the export made every day, or nil without a folder for it.
+	Exports *exchange.Schedule
 	// Backup makes and lists backups for the admin page; nil when there
 	// is none (tests).
 	Backup *backup.Service
@@ -121,6 +130,8 @@ func New(d Deps) (http.Handler, error) {
 	if writes == 0 {
 		writes = 300
 	}
+	titles := linkimage.New(nil)
+	titles.Timeout = 8 * time.Second
 	h := &handlers{
 		acc:         d.Accounts,
 		sync:        d.Sync,
@@ -130,6 +141,7 @@ func New(d Deps) (http.Handler, error) {
 		https:       d.HTTPS,
 		signInLimit: ratelimit.New(rate, 2*rate),
 		notify:      d.Notify,
+		asking:      d.Asking,
 		// Three at once, then three an hour.
 		testMailLimit: ratelimit.NewPerHour(3, 3),
 		apiReads:      ratelimit.New(reads, 2*reads),
@@ -151,12 +163,18 @@ func New(d Deps) (http.Handler, error) {
 		// Images fetched by their link: ten at once, then sixty an hour.
 		linkImages:     linkimage.New(d.ImageLinkAllow),
 		linkImageLimit: ratelimit.NewPerHour(60, 10),
+		// Titles of links pasted: twenty at once, then two hundred an hour.
+		linkTitles:     titles,
+		linkTitleLimit: ratelimit.NewPerHour(200, 20),
 		// Eight under way at once for each person, attachments and Files
 		// together. The app sends Files two at a time and an attachment
 		// one at a time from each tab, so a few tabs or devices, or a
 		// script with a handful of workers, never meet it; many sent
 		// slowly to hold the disk's room do.
 		uploading:  newUploading(8),
+		imports:    d.Imports,
+		scheduled:  d.Exports,
+		exports:    make(chan struct{}, maxExports),
 		writeBytes: ratelimit.NewPerHour(writeBudget, writeBudget),
 		backup:     d.Backup,
 		schema:     d.Schema,
@@ -198,6 +216,8 @@ func New(d Deps) (http.Handler, error) {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	mux.HandleFunc("GET /api/v1/sync/ws", h.syncSocket)
+	mux.HandleFunc("GET "+mcpPath, noStream)
+	mux.HandleFunc("DELETE "+mcpPath, noStream)
 	api.HandlerWithOptions(h, api.StdHTTPServerOptions{
 		BaseURL:    "/api/v1",
 		BaseRouter: mux,
@@ -215,6 +235,7 @@ func New(d Deps) (http.Handler, error) {
 	var root http.Handler = mux
 	root = h.authenticate(root)
 	root = refuseNULs(root)
+	h.inside = root
 	if h.local {
 		root = localOnly(root, d.Origin, d.LocalKey)
 	}

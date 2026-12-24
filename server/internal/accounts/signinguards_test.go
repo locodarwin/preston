@@ -232,7 +232,7 @@ func TestOrgDomainHoldsEverywhere(t *testing.T) {
 			t.Fatalf("Dana = %+v, %v", dana, err)
 		}
 		eli := f.member(t, owner.User, "eli@elsewhere.test", "Eli")
-		_, secret, err := f.svc.CreateToken(ctx, dana.User.ID, accounts.TokenInput{Name: "Agent", CanWrite: true}, accounts.Client{})
+		_, secret, err := f.svc.CreateToken(ctx, dana.User.ID, accounts.TokenInput{Name: "Agent", CanWrite: true, Reach: accounts.Reach{Everything: true}}, accounts.Client{})
 		if err != nil {
 			t.Fatal(err)
 		}

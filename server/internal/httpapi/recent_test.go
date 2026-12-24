@@ -194,7 +194,7 @@ func TestAResetLetsAnEmailLinkSetUp(t *testing.T) {
 			body any
 		}{
 			{"/me/email", map[string]string{"email": "new@example.com"}},
-			{"/me/tokens", map[string]any{"name": "Agent", "canWrite": true}},
+			{"/me/tokens", map[string]any{"name": "Agent", "canWrite": true, "allNotebooks": true}},
 		} {
 			if resp, body := owner.do("POST", c.path, c.body); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
 				t.Errorf("after a reset, %s = %d %v", c.path, resp.StatusCode, body)

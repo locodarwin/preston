@@ -150,6 +150,40 @@ export const HELP: Topic[] = [
 		related: ['tags', 'notes', 'unfiled']
 	},
 	{
+		slug: 'ask-your-notes',
+		title: 'Ask your notes',
+		summary: 'Let a language model find notes by what they mean, and answer from them.',
+		keywords: ['ask', 'question', 'answer', 'language model', 'meaning'],
+		sections: [
+			{
+				id: 'on',
+				title: 'Turning it on',
+				keywords: ['off', 'turn on', 'allow', 'notebook', 'unfiled', 'private subnotebook']
+			},
+			{
+				id: 'asking',
+				title: 'Asking a question',
+				keywords: ['answer', 'source', 'link', 'keep', 'stop', 'all notebooks']
+			},
+			{
+				id: 'summary',
+				title: 'Summing up a note',
+				keywords: ['summary', 'summarize', 'long note', 'short', 'put in']
+			},
+			{
+				id: 'close',
+				title: 'Close in meaning',
+				keywords: ['similar', 'like', 'find', 'search', 'other words']
+			},
+			{
+				id: 'sent',
+				title: 'What leaves Preston',
+				keywords: ['privacy', 'sent', 'address', 'service', 'secret']
+			}
+		],
+		related: ['search', 'unfiled']
+	},
+	{
 		slug: 'tags',
 		title: 'Tags',
 		summary: 'Gather notes on one thing from all over the notebook, and rename or merge tags.',
@@ -217,6 +251,11 @@ export const HELP: Topic[] = [
 				id: 'quick',
 				title: 'Writing something down',
 				keywords: ['quick note', 'new note', 'fast', 'title', 'window', 'open in full', 'save']
+			},
+			{
+				id: 'share',
+				title: 'Sharing to Preston from a phone',
+				keywords: ['share', 'android', 'iphone', 'phone', 'install', 'link', 'capture', 'https']
 			},
 			{ id: 'what', title: 'What Unfiled is', keywords: ['inbox', 'count', 'newest'] },
 			{ id: 'filing', title: 'Filing a note', keywords: ['file', 'move to', 'sort'] },
@@ -318,6 +357,62 @@ export const HELP: Topic[] = [
 			}
 		],
 		related: ['writing', 'subnotebooks']
+	},
+	{
+		slug: 'import-and-export',
+		title: 'Import and export',
+		summary:
+			'Take notes out as Markdown, web pages, PDF or Word, and bring them into any notebook.',
+		keywords: [
+			'import',
+			'export',
+			'zip',
+			'markdown',
+			'pdf',
+			'print',
+			'word',
+			'docx',
+			'html',
+			'obsidian',
+			'evernote',
+			'google keep',
+			'notion',
+			'joplin',
+			'dokuwiki',
+			'mila',
+			'daphne',
+			'html',
+			'download'
+		],
+		sections: [
+			{
+				id: 'exporting',
+				title: 'Exporting',
+				keywords: ['save', 'take out', 'download', 'versions']
+			},
+			{
+				id: 'kinds',
+				title: 'Web pages, PDF and Word',
+				keywords: ['html', 'pdf', 'print', 'docx', 'word']
+			},
+			{
+				id: 'inside',
+				title: 'What is in the Markdown export',
+				keywords: ['folders', 'preston.json', 'read']
+			},
+			{ id: 'importing', title: 'Importing', keywords: ['bring in', 'another notebook', 'undo'] },
+			{
+				id: 'from',
+				title: 'From other apps',
+				keywords: ['obsidian', 'evernote', 'keep', 'notion', 'joplin', 'dokuwiki', 'mila', 'daphne']
+			},
+			{
+				id: 'updating',
+				title: 'Updating notes that are there',
+				keywords: ['again', 'twice', 'newer', 'merge', 'both']
+			}
+		],
+		related: ['subnotebooks', 'files', 'trash']
 	},
 	{
 		slug: 'trash',
@@ -518,6 +613,11 @@ export const HELP: Topic[] = [
 					'as it is',
 					'comment'
 				]
+			},
+			{
+				id: 'web-links',
+				title: 'Links to web pages',
+				keywords: ['link', 'address', 'url', 'website', 'page title', 'paste']
 			},
 			{
 				id: 'type',
@@ -806,7 +906,7 @@ export const HELP: Topic[] = [
 		sections: [
 			{
 				id: 'places',
-				title: 'Where your work lives',
+				title: 'Where your notes are kept',
 				keywords: [
 					'server',
 					'computer',
@@ -824,6 +924,26 @@ export const HELP: Topic[] = [
 				keywords: ['browser', 'passkey', 'sign in']
 			},
 			{
+				id: 'quick-note',
+				title: 'A quick note from any program',
+				keywords: ['shortcut', 'global', 'system', 'wayland', 'x11', 'keys', 'command']
+			},
+			{
+				id: 'note-window',
+				title: 'A note in its own window',
+				keywords: ['window', 'on top', 'pin', 'sticky', 'float', 'always on top', 'pop out']
+			},
+			{
+				id: 'closing',
+				title: 'Closing the window',
+				keywords: ['tray', 'icon', 'background', 'quit', 'close', 'running']
+			},
+			{
+				id: 'copy',
+				title: 'A copy to read without Preston',
+				keywords: ['markdown', 'folder', 'files', 'documents', 'copy', 'export']
+			},
+			{
 				id: 'this-computer',
 				title: 'Keeping it on this computer',
 				keywords: ['local', 'backup', 'folder', 'delete', 'remove']
@@ -833,9 +953,20 @@ export const HELP: Topic[] = [
 	},
 	{
 		slug: 'api',
-		title: 'API tokens',
-		summary: 'Let a script or another app use Preston as you.',
-		keywords: ['api', 'token', 'tokens', 'integration', 'script', 'bearer'],
+		title: 'API tokens and bots',
+		summary: 'Let a script or an agent work in Preston, and undo what it did.',
+		keywords: [
+			'api',
+			'token',
+			'tokens',
+			'integration',
+			'script',
+			'bearer',
+			'agent',
+			'mcp',
+			'bot',
+			'bots'
+		],
 		sections: [
 			{
 				id: 'tokens',
@@ -852,12 +983,39 @@ export const HELP: Topic[] = [
 				]
 			},
 			{
+				id: 'agents',
+				title: 'An agent',
+				keywords: ['mcp', 'assistant', 'tools', 'server', 'connect']
+			},
+			{
+				id: 'bots',
+				title: 'A bot',
+				keywords: ['bots', 'picture', 'name', 'switch off', 'places']
+			},
+			{
+				id: 'undo',
+				title: 'Undoing what an agent did',
+				keywords: ['undo', 'back', 'revert', 'run', 'bot']
+			},
+			{
 				id: 'this-computer',
 				title: 'Programs on this computer',
 				keywords: ['desktop', 'local', 'address', 'port', 'script', '127.0.0.1']
 			}
 		],
 		related: ['desktop-app', 'signing-in']
+	},
+	{
+		slug: 'rules',
+		title: 'Rules',
+		summary: 'Have notes moved, tagged or pinned by themselves.',
+		keywords: ['rule', 'automatic', 'automation', 'by itself'],
+		sections: [
+			{ id: 'make', title: 'Making a rule', keywords: ['tag', 'template', 'move', 'pin'] },
+			{ id: 'works', title: 'How rules work', keywords: ['offline', 'loop', 'others', 'bots'] },
+			{ id: 'undo', title: 'Undoing what a rule did', keywords: ['undo', 'back', 'switch off'] }
+		],
+		related: ['tags', 'api']
 	},
 	{
 		slug: 'signing-in',
@@ -931,6 +1089,31 @@ export const HELP: Topic[] = [
 		related: ['organization-sign-in', 'desktop-app', 'api']
 	},
 	{
+		slug: 'locking',
+		title: 'Locking Preston on a device',
+		summary: 'A PIN that covers Preston on a phone or a shared computer after a while unused.',
+		keywords: ['lock', 'pin', 'privacy', 'shared computer', 'phone', 'timeout', 'hide'],
+		sections: [
+			{
+				id: 'pin',
+				title: 'Locking Preston with a PIN',
+				keywords: ['set', 'minutes', 'never', 'lock now', 'unused', 'idle']
+			},
+			{ id: 'hides', title: 'What it does not do', keywords: ['encrypt', 'encryption', 'safe'] },
+			{
+				id: 'fingerprint',
+				title: 'Fingerprint or face',
+				keywords: ['touch id', 'face id', 'windows hello', 'https', 'biometric']
+			},
+			{
+				id: 'forgotten',
+				title: 'If you forget the PIN',
+				keywords: ['forgot', 'reset', 'locked out', 'sign in again']
+			}
+		],
+		related: ['signing-in', 'offline-and-sync']
+	},
+	{
 		slug: 'organization-sign-in',
 		title: 'Signing in with your organization',
 		summary: 'Okta, Microsoft Entra ID, Google Workspace or Authentik: one button to sign in.',
@@ -989,7 +1172,17 @@ export const HELP_GROUPS: HelpGroup[] = [
 	{
 		id: 'notes',
 		title: 'Your notes',
-		topics: ['notes', 'unfiled', 'daily-notes', 'tags', 'search', 'subnotebooks', 'files']
+		topics: [
+			'notes',
+			'unfiled',
+			'daily-notes',
+			'tags',
+			'rules',
+			'search',
+			'ask-your-notes',
+			'subnotebooks',
+			'files'
+		]
 	},
 	{
 		id: 'writing',
@@ -1002,8 +1195,16 @@ export const HELP_GROUPS: HelpGroup[] = [
 		title: 'Making it yours',
 		topics: ['themes', 'touch-gestures', 'right-click-menus']
 	},
-	{ id: 'beyond', title: 'Beyond the browser', topics: ['desktop-app', 'api'] },
-	{ id: 'account', title: 'Your account', topics: ['signing-in', 'organization-sign-in'] }
+	{
+		id: 'beyond',
+		title: 'Beyond the browser',
+		topics: ['import-and-export', 'desktop-app', 'api']
+	},
+	{
+		id: 'account',
+		title: 'Your account',
+		topics: ['signing-in', 'locking', 'organization-sign-in']
+	}
 ];
 
 const bySlug = new Map(HELP.map((t) => [t.slug, t]));

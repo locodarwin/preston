@@ -27,6 +27,7 @@ const LEFTOVER = new RegExp(
 		'novels?',
 		'novelists?',
 		'writers?',
+		'in the story',
 		'co ?authors?',
 		'writing (?:sub ?)?notebooks?',
 		'sub ?pages?',
@@ -55,6 +56,12 @@ const ALLOWED: { why: string; in?: RegExp; words: RegExp }[] = [
 		words: /wikis?/gi
 	},
 	{
+		why: 'the apps that notes are imported from, and what those call things',
+		in: /^web\/src\/lib\/import\/(?:daphne|mila|kinds|index|sources\.spec)\.ts$|^web\/src\/lib\/components\/exchange\/ImportDialog\.svelte$|^web\/src\/lib\/help\/(?:topics\/import-and-export\.svelte|index\.ts)$/,
+		words:
+			/daphne|\bwikis?\b|\bproject_id\b|\bprojects?\b|\blibrary\b|\bbooks?\b|\bcompendium\b|\bmanuscript\b|kind: "scene"|\bpage[_-](?:attachments?|drawings?|comments?|id)\b/gi
+	},
+	{
 		why: "Playwright's projects",
 		in: /^(?:web\/.+\.config\.ts|web\/e2e\/.+|Makefile|\.github\/workflows\/.+)$/,
 		words: /\bprojects: \[|--project\b|\.project\.(?:use|name)\b|\bThe last project\b/g
@@ -79,6 +86,11 @@ const ALLOWED: { why: string; in?: RegExp; words: RegExp }[] = [
 		why: 'what bytes are written to, in Go: an io.Writer, an http.ResponseWriter',
 		in: /\.go$/,
 		words: /Writers?(?=Level|\b)|\btabwriter\b|\b(?:real|pipe's|socket's|backup's|A) writer\b/g
+	},
+	{
+		why: 'what makes a zip, in Rust',
+		in: /^desktop\/src-tauri\/src\/folder_copy\.rs$/,
+		words: /\bZipWriter\b/g
 	},
 	{
 		why: "SQLite's one writer at a time",
@@ -124,7 +136,8 @@ it('finds a word in every way a name is written', () => {
 		'/projects/x',
 		'ProjectRole',
 		'page_id',
-		'My Writing Notebook'
+		'My Writing Notebook',
+		'Date in the story'
 	])
 		expect(leftover('a.ts', text), text).toBeTruthy();
 	for (const text of ['notebook_id', 'projected', 'the page', 'bookmark', 'rewrite', 'miniseries'])

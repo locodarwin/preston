@@ -91,6 +91,8 @@ func TestValidate(t *testing.T) {
 		"zero sign-in rate":  func(c *Config) { c.SignInRate = "0" },
 		"backup maybe":       func(c *Config) { c.Backup = "maybe" },
 		"backup hour 24":     func(c *Config) { c.BackupHour = "24" },
+		"export hour 24":     func(c *Config) { c.ExportHour = "24" },
+		"no exports kept":    func(c *Config) { c.ExportKeep = "0" },
 		"backup at noonish":  func(c *Config) { c.BackupHour = "noon" },
 	}
 	for name, mutate := range cases {
@@ -142,7 +144,11 @@ func TestRedacted(t *testing.T) {
 	cfg.DatabaseURL = "postgres://preston:secret@db/preston"
 	// Postmark's token is the user name and the password both.
 	cfg.SMTPURL = "smtp://tok3n:tok3n@mail.example.com:587"
+	cfg.AskKey, cfg.MeaningKey = "sk-ask", "sk-meaning"
 	r := cfg.Redacted()
+	if r.AskKey != "redacted" || r.MeaningKey != "redacted" {
+		t.Errorf("a language model's key is shown: %q %q", r.AskKey, r.MeaningKey)
+	}
 	if strings.Contains(r.DatabaseURL, "secret") || strings.Contains(r.SMTPURL, "tok3n") {
 		t.Errorf("secret not redacted: %s %s", r.DatabaseURL, r.SMTPURL)
 	}
@@ -259,5 +265,24 @@ func TestUpdateCheck(t *testing.T) {
 	}
 	if _, err := Load("serve", nil, env(map[string]string{"PRESTON_UPDATE_CHECK": "maybe"})); err == nil {
 		t.Error("maybe: no error")
+	}
+}
+
+func TestLanguageModels(t *testing.T) {
+	cfg, err := Load("serve", nil, env(map[string]string{"PRESTON_ASK_URL": "nas:11434", "PRESTON_ASK_MODEL": "small"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answers, meaning := cfg.Models(); answers.Address != "http://nas:11434/v1" || meaning.Set() {
+		t.Errorf("models %+v and %+v", answers, meaning)
+	}
+	for _, bad := range []map[string]string{
+		{"PRESTON_ASK_URL": "http://nas/v1"},
+		{"PRESTON_MEANING_MODEL": "small"},
+		{"PRESTON_MEANING_URL": "ftp://nas", "PRESTON_MEANING_MODEL": "small"},
+	} {
+		if _, err := Load("serve", nil, env(bad)); err == nil {
+			t.Errorf("%v was taken", bad)
+		}
 	}
 }

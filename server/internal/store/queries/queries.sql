@@ -31,10 +31,11 @@ VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.arg(name), sqlc.arg(is_instance_admi
 SELECT * FROM users WHERE id = sqlc.arg(id);
 
 -- name: GetUserByEmail :one
-SELECT * FROM users WHERE email = sqlc.arg(email);
+-- A bot's address is nobody's, so it finds none.
+SELECT * FROM users WHERE email = sqlc.arg(email) AND bot_of IS NULL;
 
 -- name: CountUsers :one
-SELECT COUNT(*) FROM users;
+SELECT COUNT(*) FROM users WHERE bot_of IS NULL;
 
 -- name: UpdateUserName :exec
 UPDATE users SET name = sqlc.arg(name), updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
@@ -59,8 +60,8 @@ UPDATE users SET settings = sqlc.arg(settings), updated_at = sqlc.arg(now) WHERE
 SELECT * FROM users ORDER BY id;
 
 -- name: ListLiveUsers :many
--- Everyone with an account, deleted accounts left out, by name.
-SELECT * FROM users WHERE deleted_at IS NULL ORDER BY name, id;
+-- Everyone with an account, deleted accounts and bots left out, by name.
+SELECT * FROM users WHERE deleted_at IS NULL AND bot_of IS NULL ORDER BY name, id;
 
 -- name: LockInstanceAdmins :exec
 -- Holds every admin's row until the transaction ends, so two admins
@@ -1008,6 +1009,13 @@ DELETE FROM notes WHERE unfiled_by = sqlc.arg(user_id);
 -- name: DeleteUserWords :exec
 DELETE FROM dictionary_words WHERE user_id = sqlc.arg(user_id);
 
+-- name: DeleteUserRuns :exec
+-- What their agents and rules did, which holds words of theirs.
+DELETE FROM agent_runs WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteUserRules :exec
+DELETE FROM rules WHERE user_id = sqlc.arg(user_id);
+
 -- name: DeleteUserSearches :exec
 DELETE FROM saved_searches WHERE user_id = sqlc.arg(user_id);
 
@@ -1060,7 +1068,7 @@ DELETE FROM user_themes WHERE user_id = sqlc.arg(user_id);
 -- People whose work is in a notebook (notes, comments and files) but who are no
 -- longer members: those who left, and deleted accounts. What is in someone
 -- else's Unfiled says nothing here.
-SELECT u.id, u.name, u.deleted_at FROM users u
+SELECT u.id, u.name, u.deleted_at, u.bot_of, u.avatar FROM users u
 WHERE u.id IN (
     SELECT g.created_by FROM notes g WHERE g.notebook_id = sqlc.arg(notebook_id) AND (g.unfiled_by IS NULL OR g.unfiled_by = sqlc.arg(viewer_id))
     UNION SELECT g.changed_by FROM notes g WHERE g.notebook_id = sqlc.arg(notebook_id) AND (g.unfiled_by IS NULL OR g.unfiled_by = sqlc.arg(viewer_id))
@@ -1176,7 +1184,15 @@ RETURNING name;
 -- name: RevokeUserApiTokens :exec
 -- Ends every token someone made when an admin signs them out everywhere: a
 -- token outlives sessions, so a stolen one would.
-UPDATE api_tokens SET revoked_at = sqlc.arg(now) WHERE user_id = sqlc.arg(user_id) AND revoked_at IS NULL;
+-- Their bots' go too.
+UPDATE api_tokens SET revoked_at = sqlc.arg(now) WHERE revoked_at IS NULL
+    AND (user_id = sqlc.arg(user_id) OR user_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(sqlc.arg(user_id) AS TEXT)));
+
+-- name: ListBotTokens :many
+-- The tokens of someone's bots that are not revoked, newest first.
+SELECT * FROM api_tokens WHERE revoked_at IS NULL
+    AND user_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(sqlc.arg(owner_id) AS TEXT))
+ORDER BY created_at DESC, id DESC;
 
 -- name: DeleteMemberApiTokenNotebooks :exec
 -- Takes a notebook someone leaves out of what their tokens reach, so a
@@ -1185,11 +1201,39 @@ DELETE FROM api_token_notebooks
 WHERE notebook_id = sqlc.arg(notebook_id)
     AND token_id IN (SELECT id FROM api_tokens WHERE user_id = sqlc.arg(user_id));
 
+-- name: InsertAgentPlace :exec
+INSERT INTO agent_places (token_id, bot_id, notebook_id, kind, subnotebook_id)
+VALUES (sqlc.narg(token_id), sqlc.narg(bot_id), sqlc.arg(notebook_id), sqlc.arg(kind), sqlc.arg(subnotebook_id));
+
+-- name: DeleteAgentPlaces :exec
+-- Those of one token or one bot.
+DELETE FROM agent_places WHERE token_id = sqlc.narg(token_id) OR bot_id = sqlc.narg(bot_id);
+
+-- name: ListAgentPlaces :many
+-- What one token or one bot reaches in places.
+SELECT notebook_id, kind, subnotebook_id FROM agent_places WHERE token_id = sqlc.narg(token_id) OR bot_id = sqlc.narg(bot_id)
+ORDER BY notebook_id, kind, subnotebook_id;
+
+-- name: ListUserAgentPlaces :many
+-- What each of someone's tokens and bots reaches in places.
+SELECT token_id, bot_id, notebook_id, kind, subnotebook_id FROM agent_places
+WHERE token_id IN (SELECT t.id FROM api_tokens t WHERE t.user_id = sqlc.arg(user_id) AND t.revoked_at IS NULL)
+    OR bot_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(sqlc.arg(user_id) AS TEXT))
+ORDER BY notebook_id, kind, subnotebook_id;
+
+-- name: DeleteMemberAgentPlaces :exec
+-- As DeleteMemberApiTokenNotebooks, for the places in it that their tokens and bots reach.
+DELETE FROM agent_places
+WHERE notebook_id = sqlc.arg(notebook_id)
+    AND (token_id IN (SELECT t.id FROM api_tokens t WHERE t.user_id = sqlc.arg(user_id))
+        OR bot_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(sqlc.arg(user_id) AS TEXT)));
+
 -- name: RevokeEmptyApiTokens :exec
 -- Ends someone's tokens that reach chosen notebooks and now none of them.
 UPDATE api_tokens SET revoked_at = sqlc.arg(now)
 WHERE user_id = sqlc.arg(user_id) AND NOT all_notebooks AND revoked_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM api_token_notebooks w WHERE w.token_id = api_tokens.id);
+    AND NOT EXISTS (SELECT 1 FROM api_token_notebooks w WHERE w.token_id = api_tokens.id)
+    AND NOT EXISTS (SELECT 1 FROM agent_places p WHERE p.token_id = api_tokens.id);
 
 -- name: TouchApiToken :exec
 -- Records a use, at most once per interval, so a busy script does not write
@@ -1198,7 +1242,32 @@ UPDATE api_tokens SET last_used_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND (last_used_at IS NULL OR last_used_at < sqlc.arg(before));
 
 -- name: DeleteUserApiTokens :exec
-DELETE FROM api_tokens WHERE user_id = sqlc.arg(user_id);
+DELETE FROM api_tokens WHERE user_id = sqlc.arg(user_id)
+    OR user_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(sqlc.arg(user_id) AS TEXT));
+
+-- Bots
+
+-- name: CreateBot :exec
+INSERT INTO users (id, email, name, is_instance_admin, settings, created_at, updated_at, bot_of)
+VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.arg(name), FALSE, '{}', sqlc.arg(now), sqlc.arg(now), sqlc.narg(owner_id));
+
+-- name: ListBots :many
+SELECT * FROM users WHERE bot_of = sqlc.narg(owner_id) AND deleted_at IS NULL ORDER BY name, id;
+
+-- name: GetBot :one
+SELECT * FROM users WHERE id = sqlc.arg(id) AND bot_of = sqlc.narg(owner_id) AND deleted_at IS NULL;
+
+-- name: SetBotOff :exec
+UPDATE users SET bot_off_at = sqlc.narg(off_at), updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
+
+-- name: DeleteBot :exec
+-- Its name stays, on what it did.
+UPDATE users SET deleted_at = sqlc.arg(now), avatar = NULL, updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
+
+-- name: AnonymizeBots :exec
+-- With the account of the person whose they are.
+UPDATE users SET name = 'Deleted user', avatar = NULL, deleted_at = sqlc.arg(now), updated_at = sqlc.arg(now)
+WHERE bot_of = sqlc.narg(owner_id);
 
 -- Signing in to the desktop app
 
@@ -1267,3 +1336,17 @@ SELECT user_id FROM oidc_links WHERE issuer = sqlc.arg(issuer) AND client_id = s
 
 -- name: DeleteUserOIDCLinks :execrows
 DELETE FROM oidc_links WHERE user_id = sqlc.arg(user_id);
+
+-- name: ListAskingConsents :many
+-- What someone has turned on for themselves, and what is on for the notebooks they are in.
+SELECT c.id, c.address FROM asking_consents c
+WHERE c.user_id = sqlc.arg(user_id)
+   OR c.notebook_id IN (SELECT m.notebook_id FROM memberships m WHERE m.user_id = sqlc.arg(user_id));
+
+-- name: GiveAskingConsent :exec
+INSERT INTO asking_consents (id, notebook_id, user_id, address, given_by, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(notebook_id), sqlc.arg(user_id), sqlc.arg(address), sqlc.arg(given_by), sqlc.arg(now))
+ON CONFLICT (id) DO UPDATE SET address = excluded.address, given_by = excluded.given_by, created_at = excluded.created_at;
+
+-- name: TakeAskingConsent :exec
+DELETE FROM asking_consents WHERE id = sqlc.arg(id);

@@ -19,7 +19,15 @@ rustup toolchain install >/dev/null
 rustup target add "$target"
 npm ci --no-audit --no-fund
 rm -rf "$built/bundle"
-XWIN_ACCEPT_LICENSE=1 npx tauri build --runner cargo-xwin --target "$target" --bundles nsis --config "{\"version\":\"$version\"}"
+# The app has a tray icon, and on Linux Tauri's bundler stops without the system file that draws
+# one there, whatever it builds for. The installer takes nothing from it, so a stand-in for
+# pkg-config names a folder.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/tools"
+printf '#!/bin/sh\necho -L/usr/lib\n' > "$work/tools/pkg-config"
+chmod +x "$work/tools/pkg-config"
+PATH="$work/tools:$PATH" XWIN_ACCEPT_LICENSE=1 npx tauri build --runner cargo-xwin --target "$target" --bundles nsis --config "{\"version\":\"$version\"}"
 
 # Both programs are for Windows on 64-bit PCs, and the app opens as a window, not a console.
 kind() { case $(file -b "$1") in "PE32+ executable"*"($2)"*x86-64*) ;; *) echo "build-windows: $1 is not a 64-bit Windows program ($2)" >&2; exit 1 ;; esac; }
@@ -29,8 +37,6 @@ mv "$built/bundle/nsis/Preston_${version}_x64-setup.exe" "$out/"
 
 # The same two programs the installer puts on disk, for running without installing. Its
 # installer can't update this copy, so the app leaves it alone when portable.txt is here.
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
 mkdir "$work/Preston"
 cp "$built/preston-desktop.exe" "$built/preston.exe" "$work/Preston/"
 printf 'This copy of Preston does not update itself. Download a newer zip to update it.\r\n' > "$work/Preston/portable.txt"

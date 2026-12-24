@@ -85,12 +85,12 @@ func (s *Service) takeAlong(ctx context.Context, q store.Queries, tx *sql.Tx, v 
 	var out []movedNote
 	for _, id := range ids {
 		if from := were[id].in; from != to {
-			if err := logMove(ctx, q, v.userID, notebookID, id, from, to, now); err != nil {
+			if err := logMove(ctx, q, v.actor, notebookID, id, from, to, now); err != nil {
 				return nil, err
 			}
 			out = append(out, movedNote{id, to})
 		}
-		if err := s.followKeepingTime(ctx, q, tx, v.userID, notebookID, e, id, hlc,
+		if err := s.followKeepingTime(ctx, q, tx, v.actor, notebookID, e, id, hlc,
 			map[string]any{"subnotebook_id": nilIfEmpty(subnotebook), "unfiled_by": nilIfEmpty(unfiled)}, to, now); err != nil {
 			return nil, err
 		}

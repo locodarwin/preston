@@ -35,22 +35,8 @@ func NewPerHour(perHour, burst int) *Limiter {
 
 // Allow spends one token for key and reports whether one was available.
 func (l *Limiter) Allow(key string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := l.now()
-	l.sweep(now)
-	b, ok := l.buckets[key]
-	if !ok {
-		b = &bucket{tokens: l.Burst, last: now}
-		l.buckets[key] = b
-	}
-	b.tokens = min(l.Burst, b.tokens+now.Sub(b.last).Seconds()*l.Rate)
-	b.last = now
-	if b.tokens < 1 {
-		return false
-	}
-	b.tokens--
-	return true
+	ok, _ := l.Take(key, 1)
+	return ok
 }
 
 // Take spends n tokens for key if it has them, and otherwise says how long
@@ -59,6 +45,27 @@ func (l *Limiter) Allow(key string) bool {
 func (l *Limiter) Take(key string, n float64) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	b := l.bucket(key)
+	if b.tokens < n {
+		return false, time.Duration((n - b.tokens) / l.Rate * float64(time.Second))
+	}
+	b.tokens -= n
+	return true, 0
+}
+
+// Owe spends n tokens for key whether or not it has them, for what is only known when it
+// is done: what comes next waits until they are made up.
+func (l *Limiter) Owe(key string, n float64) {
+	if n <= 0 {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.bucket(key).tokens -= n
+}
+
+// bucket is key's, as full as it is by now.
+func (l *Limiter) bucket(key string) *bucket {
 	now := l.now()
 	l.sweep(now)
 	b, ok := l.buckets[key]
@@ -68,11 +75,7 @@ func (l *Limiter) Take(key string, n float64) (bool, time.Duration) {
 	}
 	b.tokens = min(l.Burst, b.tokens+now.Sub(b.last).Seconds()*l.Rate)
 	b.last = now
-	if b.tokens < n {
-		return false, time.Duration((n - b.tokens) / l.Rate * float64(time.Second))
-	}
-	b.tokens -= n
-	return true, 0
+	return b
 }
 
 // sweep drops full buckets now and then so the map cannot grow forever.

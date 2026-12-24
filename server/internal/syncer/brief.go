@@ -39,18 +39,6 @@ type Applied struct {
 	Fields func() map[string]any
 }
 
-type viaKey struct{}
-
-// WithVia marks what is done under this context as coming through an API token.
-func WithVia(ctx context.Context, tokenName string) context.Context {
-	return context.WithValue(ctx, viaKey{}, tokenName)
-}
-
-func viaOf(ctx context.Context) string {
-	name, _ := ctx.Value(viaKey{}).(string)
-	return name
-}
-
 // Watchers is several Watchers as one.
 type Watchers []Watcher
 

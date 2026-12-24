@@ -180,16 +180,34 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_BACKUP` | `on` | The nightly backup. |
 | `PRESTON_BACKUP_DIR` | `backups` in the data folder | Where backups go. |
 | `PRESTON_BACKUP_HOUR` | `3` | The hour of the nightly backup, UTC. |
+| `PRESTON_EXPORT_DIR` | none | A folder for a readable [export](#exports-to-a-folder) of the notes every day. |
+| `PRESTON_EXPORT_HOUR` | `4` | The hour of that export, UTC. |
+| `PRESTON_EXPORT_KEEP` | `3` | How many of those exports are kept. |
 | `PRESTON_SIGN_IN_RATE` | `10` | Sign-in attempts a minute from one address, after a burst of twice as many. |
 | `PRESTON_INVITE_RATE` | `2` | Invitations a person may send an hour, after a burst of ten times as many. |
 | `PRESTON_OIDC_ALLOW_PRIVATE` | `off` | `on` lets signing in with your organization reach a provider inside your own network. |
 | `PRESTON_IMAGE_LINK_ALLOW` | none | Addresses inside your network, as `IP:port`, that an image put in by its link may be fetched from. Everyone with an account can then have Preston fetch from them, so name only what holds nothing private. |
 | `PRESTON_UPDATE_CHECK` | `off` | `on` asks GitHub once a day whether a newer Preston is out, sending nothing else. There is no release for it to find yet. |
+| `PRESTON_ASK_URL`, `PRESTON_ASK_MODEL`, `PRESTON_ASK_KEY` | none | A language model that answers questions about notes. See [Language model](#language-model). |
+| `PRESTON_MEANING_URL`, `PRESTON_MEANING_MODEL`, `PRESTON_MEANING_KEY` | none | One that finds notes by what they mean. |
 | `PRESTON_FORGET_SEALED` | `off` | `on`, for one start, gives up secrets that a lost `secret.key` can't open. See [Backups](#backups). |
 | `PRESTON_LOG_FORMAT` | `json` | `json` or `text`. |
 | `PRESTON_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 
 SQLite suits one person or a small group. For Postgres, set `POSTGRES_PASSWORD` and `PRESTON_DATABASE_URL` in `.env` as the comments in `compose.yaml` say, and start with `docker compose --profile postgres up -d`. To move from one to the other, stop Preston and run `preston migrate-db --to <url>`.
+
+## Language model
+
+Preston has none of its own, and sends nobody's notes anywhere until you give it one. It takes any that speaks the common chat completions and embeddings API: a program on your own computer or network, or a service. Set it in Settings, Admin, Language model, where Try it says whether it answers, or with the variables above, which win over what is set there.
+
+There are two, and either works without the other. One writes: it answers questions and sums up notes. The other, for embeddings, says what a text means, which finds notes by it. They may be at one address or at two. An address is where the API begins, such as `http://192.168.1.20:11434/v1`. From a container, `localhost` is the container itself, so use the computer's own address.
+
+- **Preston reaches only the addresses you set,** and follows them nowhere else.
+- **Each person turns it on** for the notebooks they own, in Settings, Ask your notes, and is told the name of the computer their notes go to. If you set a model on another computer, it is off for everyone until they turn it on again.
+- **What is sent** is the pieces of notes that a question is answered from, a note that is summed up, and, to find by meaning, each note once and again after it changes. The model gets it in plain text over `http://`, so for one outside your network use an `https://` address.
+- **What notes mean is kept** in the database, about a kilobyte for each half page. It is made again from the notes if it is lost.
+
+Nothing in Preston waits for the model. When it doesn't answer, asking says so, and the rest goes on.
 
 ## Backups
 
@@ -199,7 +217,7 @@ They do not cover:
 
 - **Another machine.** The backups sit beside the database, so a failed disk takes both.
 - **Files and pictures**, which are in `attachments` in the data folder. A file someone deletes stays there for as long as a kept backup names it, so that restoring that backup brings it back whole. That can take about six months.
-- **`secret.key`** in the data folder, which opens what Preston keeps sealed in its database, such as authenticator keys and email passwords. Without it, a restored database starts only with `PRESTON_FORGET_SEALED=on`, and those have to be set up again.
+- **`secret.key`** in the data folder, which opens what Preston keeps sealed in its database, such as authenticator keys and the language model's key. Without it, a restored database starts only with `PRESTON_FORGET_SEALED=on`, and those have to be set up again.
 
 So copy the whole data folder somewhere else as well:
 
@@ -232,6 +250,16 @@ What was written since the backup is not in the restored database, but it may st
 Use `preston restore` rather than copying a database file into place. If you do copy one, stop Preston first, and delete `preston.db-wal` and `preston.db-shm` along with the old `preston.db`. Leave `database-count.json` where it is: Preston sees by it that the database is an older one. It can't see that if the whole data folder or disk is put back as it was, or if Preston has not been stopped or started, or made a backup, since the copy was made. Devices then notice only while less has been written on the server than they had, and newer writing on them can be lost. To be sure in that case, put back the data folder and then run `preston restore` with the newest file in its `backups`.
 
 A restore brings back who may see what as well. A subnotebook made private since the backup was made is open to its notebook again, someone taken out of a subnotebook since is back in it, and a note is where it was then.
+
+## Exports to a folder
+
+Backups are for Preston. For a copy of the notes that you can read without it, set `PRESTON_EXPORT_DIR` to a folder on the server. Preston then writes all the notes there every day as Markdown files, with their pictures and files beside them, in a new folder named by the date. It keeps the newest three, or as many as `PRESTON_EXPORT_KEEP` says, and removes nothing else.
+
+- The folder has to be there, and Preston has to be allowed to write to it. Preston never makes it. If it is on another disk or a share, use a folder inside that rather than the mount point itself: then an export fails while the disk is not mounted, instead of filling the disk below it. In a container, mount the folder and give its path inside.
+- An export has what the admins of this Preston see. With more than one admin, each has a folder. Notes that other people keep to themselves, in their Unfiled or in private subnotebooks, are not in it, and neither are earlier versions and the trash.
+- Whoever can read the folder can read the notes. Nothing in it is encrypted.
+- One that fails leaves the earlier ones as they are. Settings, Admin shows when an export last worked and what went wrong, and the admins get an email about the first failure.
+- Each notebook's folder can go back into any Preston: pack it as a .zip and import it.
 
 ## Upgrading
 

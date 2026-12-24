@@ -299,6 +299,8 @@ The Quick note's window writes in the note's own live document (`components/note
 
 One that is emptied again is deleted with an op that says `ifBlank`. The server may have had words, a picture or a note under it from elsewhere, so it looks again (`syncer/blank.go`): a note with anything in it is kept and the device is told, and a blank one goes with its history. The trash leaves out notes with nothing in them, now or in their history. If something is written in one after it went, on a device that had not heard, it comes back.
 
+What a phone shares arrives at `/share?title=&text=&url=` and opens as a quick note (`lib/shared.ts`). The service worker answers that address with the page it holds, so the words don't go to the server in a URL.
+
 ## Daily notes
 
 A daily note is a note with a `day`, such as 2026-12-22, set as it is made and never changed. Each person has one for a day in a notebook, and two devices that are both offline make the same one.
@@ -365,6 +367,26 @@ Under what links to a note are the places where others name it without a link (`
 
 A saved search (`saved_search`) is a row of one person's, like their own dictionary words: only they are sent it, and to anyone else the API says there is none. `query` is what was typed, as it was typed, so a parser that learns more reads it anew. `filters` is what was picked, by ID. A kind of filter that an app doesn't know finds nothing rather than too much. Its page and the search box share one way of asking (`find/following.svelte.ts`): the answer is worked out again after the notes change, at most each 0.4 seconds, and what went out of sight is gone at once.
 
+## Asking a language model
+
+Preston has no language model. The instance's admin sets the address of one (`internal/asking/settings.go`), or of two: one that writes, one that says what a text means. `internal/llm` speaks to them, reaches only those addresses and follows no redirect. Their keys are sealed, and one is only ever sent to the server it was saved for. An API token can do none of what is here.
+
+Each time, three things decide what is sent, and `sendable` and `asked` in `syncer/asking.go` ask the database for all of them:
+
+1. The notebook is on (`asking_consents`): one of its owners turned it on. A note in someone's Unfiled needs that person's own word too, and one in a private subnotebook its owner's, since the notebook's owner doesn't see those.
+2. It was turned on for where the model is now. The row holds the names of the computers that the person was told of, and with a model on another one it counts for nothing.
+3. Whoever asks sees the note, as for any list.
+
+`httpapi/asking_test.go` has a table of who may have what sent.
+
+**Meaning.** `asking/reading.go` reads notes two minutes after they last changed, on its own and not as a job, so that a slow model holds up nothing. `passages.go` cuts a note into passages of about 900 characters, at its headings and between paragraphs, each with the note's name. A passage is kept as a hash of its words and a vector, one byte a number (`note_passages`), and one whose hash is there already is not sent again. `note_readings` says what each note was read as. Both tables hold only what is made again from the notes, and what may no longer be sent is deleted from them, at once when a notebook is turned off and otherwise within the hour. Looking for what is close compares all the vectors of the notes one sees, read a few hundred notes at a time, with plain cosine.
+
+**Summing up.** `summary.go` sends one note, a long one in parts of about 8,000 characters whose summaries are summed up again. The app shows it above the note and changes nothing by itself.
+
+**Asking.** `ask.go` ranks passages by words (BM25) and by meaning, and takes up to 12 of the best of both. Their texts are read last, as whoever asks sees the notes at that moment. `POST /asking/questions` answers in lines of JSON as the model writes. What it writes passes `clean.go`: words get through, and `[n]` as a link to passage n where that was sent. Pictures, links, other numbers and addresses that no passage has are left out. The model has no tools, so a note that tells it to do something can at most make the answer worse. Neither questions, notes nor what the model's server answers are logged.
+
+**Export and import.** An export has the rows that sync knows, and nothing of asking is one: not the passages and vectors, not who turned what on, not the model's address or key. A note that is imported is read for its meaning like one that was written, where that is on.
+
 ## Saving what is typed
 
 Everything typed is saved on the device half a second after the first key that is not saved yet, and again each half second for as long as someone types (`Steady` in `sync/openTexts.ts`). A clock that starts anew at each key would save nothing until they paused, and a tab that dies takes all of that along. A comment being written is kept the same way. Leaving a field, a note or the page saves at once.
@@ -390,6 +412,10 @@ A session ends when someone signs out here, in another tab or from another devic
 **Someone else signs in** before the first person is back. What waited, and what is left in a copy nobody signed out of, goes to the first person's Recovered text. Each edit and each picture on the device says whose it is, and nobody else's is ever sent or shown.
 
 **A comment being written** is in no note until it is posted. The device keeps it as it is typed (`preston.drafts/`, a key for each), and the box shows it again after a reload, a closed tab or signing in again. When its note goes out of sight or in the trash, or the thread or the comment it is on is deleted, it goes to Recovered text right then and the person is told (`keepComments` in the engine). If it can't be written there, it stays where it is and is tried again.
+
+### The PIN lock
+
+`lib/lock.svelte.ts` keeps the PIN's hash, the minutes and when Preston was last used in this device's localStorage. The lock covers the page and encrypts nothing. Signing out removes it, which is also the way past a forgotten PIN: what could not be sent waits for the same person, as at any sign-out. A place kept on this computer has no sign-in to fall back on, so it has no lock.
 
 ## After a restore
 
@@ -454,6 +480,10 @@ Math, a link to one paragraph and a note shown inside another add no kinds of no
 
 When nobody else has taken away, moved or written in what a step changed, the step goes back exactly. Otherwise it is looked at first (`docs/undoLook.ts`). What it brings back goes beside the words it stood by, wherever those are now. A step that would put words there twice, take away what somebody else wrote, or leave a list or table the editor would clear away is passed over, and undo goes on to the one before.
 
+### The title of a pasted link
+
+The address goes in as any link. With `linkTitles` on, the page then asks `POST /link-titles` with the address alone, and puts the title in as a step of its own to undo, if the address is still as it was pasted (`docs/linkTitle.ts`). The server reads the page through `linkimage`, which reaches only public addresses. Here it has no exceptions: `PRESTON_IMAGE_LINK_ALLOW` counts for images alone.
+
 ### Pictures on their way
 
 A picture in a note's text works with no connection. There is one way for it, with a connection or without (`sync/pictures.ts`), so it shows at once either way:
@@ -478,6 +508,28 @@ An SVG can carry scripts, and ask for other files. The app only ever shows one a
 **What needs the server first.** A note's own picture, a picture field and a picture in a drawing name a file by its row, and the server refuses one that is not there. Those say that they need a connection. So does an image from a link, which the server fetches.
 
 **Its place in the text.** A picture goes in once it is read and kept, where it was asked for: where the caret was at the paste or when Insert an image opened, or where it was dropped. `docs/place.ts` keeps that place while everybody writes on. It goes by the letter before it in the Yjs document, since the editor is handed whole lines anew when somebody else writes in them. Several asked for at one place go in in that order, whichever is here first. The text is saved as it goes in. A picture that comes when the note is closed stays among the note's images, and the person is told. Closing the dialog doesn't stop one on its way: each opening keeps its own place until nothing more can come.
+
+## Agents, bots and rules
+
+An API token is its person's, and reaches what they do at that moment, narrowed to the places it was given (`agent_places`, `api_token_notebooks`). A bot is a row in `users` with `bot_of` set to its person, so that its name stays with what it did; it has no memberships, and its places are its own rows in `agent_places`. What kind a place is (the package `places`) stands in a column of its own, apart from the subnotebook's ID, and no row may have one of those words as its ID (`checkNewID`), so an ID that somebody chose can never be read as "all" or "unfiled". A token that reaches everything says so (`all_notebooks`); one with no places left reaches nothing. `accounts.tokenReach` puts the two in an `Agent`, which goes with the request's context, and `viewer.narrow` holds the viewer to it. As everything reads and writes through a viewer, there is no second place that has to know. A request with a token reaches only the endpoints that `tokenRefuses` lets through, and `tokenRoutes` in the tests has a line for every endpoint: a new one without a line fails.
+
+**A run** is what an agent did in one go: what one token does with less than ten minutes between, or under one `Preston-Run` header. `applyIn` ends in `remember`, which keeps, for each row, the fields as they were and as the run left them (`agent_changes`). If someone else writes in a text in the middle of a run, what it was before is worked out as it would be without the run.
+
+**Undoing one** goes through the same merge as every other write, as the person, from the last change to the first:
+
+- A field that is as the run left it gets what it was before.
+- A list (tags, other names) and words (a text, a title) lose what the run put in and get back what it took out, and keep what others did.
+- What the run made goes to the trash, unless someone has changed it or put something in it.
+- The place of a note is one thing: all of it goes back, or none.
+- What can't go back is listed with the run as kept, and why. So is what the person may no longer change.
+
+Of a row that the person doesn't see, whatever became of it, an undo says one and the same thing, and it is asked before anything else is looked at. `UndoSince` undoes one run and the later ones of the same list, the newest first, some at a time.
+
+Runs are kept as long as the trash, 30 days, and hold the words of notes for that time. An agent chooses its run names, so a token begins at most 20 an hour (`maxNewRuns`), the list is paged, and the bytes kept are taken from the person's write budget once they are known (`Agent.Kept`, `Limiter.Owe`).
+
+**Links and an agent's rename.** `renameLinks` follows a rename into every note that links to the one renamed. When an agent with chosen places renames, it stops at the notes outside them. The names from before are still in `agent_changes`, so the next rename by a person finds the links that show them (`namesBeforeAgents`). What an agent reads is not masked the other way around: the words of a link are part of the text, and an agent that wrote back a text with other words in it would overwrite them.
+
+**A rule** waits for an event that `eventOf` reads from a saved op on a note: a tag it didn't have, a place it wasn't in, a template it wasn't of. After the transaction, `runRules` does what the person's rules say, each in a write of its own as the person, with a run of its own to undo. What an agent sets off goes in the agent's run instead, so that undoing it takes back both. Each rule acts once on a note in a chain, so no two go round. Undoing sets off no rule.
 
 ## History
 
@@ -527,11 +579,28 @@ What uses a file is known in one place, `web/src/lib/files/uses.ts`: Files, its 
 
 A note is called empty only when both agree. The server holds it to the rule for a note it lets go of (`leftNothing`), and it must have rested an hour. The device then looks at its own rows, at text still on its way out or in, and at notes under it (`web/src/lib/tidy/tidy.ts`). Moving them to the trash asks the server again first, and each op says `ifBlank`, so the server looks a last time as it does it, and `keepHistory`, so Undo has everything. Words that another device wrote in one meanwhile bring it back.
 
+## Export and import
+
+An export (`server/internal/syncer/exchange*.go`) is a folder, sent as a .zip: a Markdown file for each note, in folders as the notes nest, its pictures and files beside it, and `preston.json`. That one file holds what Markdown can't: every row of the export with its fields and the clocks they were written at, a row to a line. `preston/text` has the live document of each note, so that marks that Markdown has no sign for come back too, and `preston/history` the earlier versions, if they were asked for.
+
+- Web pages, print and Word are made in the browser from that same zip (`web/src/lib/export/`), so exports are written in one place. `source.ts` reads it, `html.ts` and `word.ts` write from the editor's JSON and never copy HTML, and a worker does it. The page draws diagrams and turns pictures into ones Word can show. PDF is the browser's own print of the page with all notes on it, in a frame that runs no scripts.
+- Files and exports of other apps are made into that same zip in the browser (`web/src/lib/import/`), so there is one look, one import and one undo for all of them. `index.ts` tells what was picked by what is in it. A reader for each app makes a folder of texts of it, with what the app says of each note beside its text (`folder.ts`); `markdown.ts` makes notes of any such folder, from Markdown, text, HTML and Word; `pack.ts` writes the zip. It all happens in a worker without a DOM. HTML is read by its tags and never copied, SVGs are cleaned, and nothing is fetched.
+- `exchanged` in `exchange.go` says for every field of every entity what becomes of it. A new field that is not in it fails `TestAnExportKnowsEveryField`, and `TestAnExportComesBackWhole` compares three rounds of export and import of a notebook with something in every field.
+- An export has what the person sees. Rows that are one person's alone (Unfiled, favorites, saved searches) are only in that person's. Nothing from the trash is in it. A token or a bot exports what it reaches, by the same viewer as everything it reads, and a bot or a token for chosen places gets no words, favorites, saved searches or themes (`personalRows`). Tokens, bots' settings, runs and rules are in nobody's export; the name of a bot is, as the author of what it wrote.
+- On the way in every row gets a new ID, worked out from the import's own, and every ID inside texts, links and shapes is replaced by the new one. IDs that are worked out from others (see "IDs worked out") are worked out again.
+- Clocks come along, so dates and "last changed" stay what they were. People don't: the one who imports is the author of all of it, and a comment by someone else says whose it was.
+- A Markdown file that was changed after the export (its hash is in `preston.json`) counts over the live document. That is how notes edited in another program come back.
+- "Update what is there" finds a row by the ID it had, or by the one that an earlier import gave it. Field by field the newest clock wins. Texts that share a history are merged as two devices' are; of two that don't, the other is put beside, as "(imported)". An update moves nothing.
+- The file is hostile until read: limits on size, on growth, on the number of entries, rows and notes; no path that climbs; every field held to what sync would take; links that would run something are dropped.
+- An import is one transaction. What it did is kept in `imports/` in the data directory for 30 days (`server/internal/exchange`), which is what Undo goes by. It is for a person alone, not for tokens or bots, and sets off no rules.
+
 ## Starting
 
 The build gathers what the app starts with into a few files (`web/scripts/startup-chunks.mjs`) and has `index.html` ask for them at once (`web/scripts/first-paint.mjs`). What only some people open loads when it is asked for. `web/scripts/size-budget.mjs` holds each note to 200 KB in 30 files.
 
 A server that is updated no longer has the files of the build before. An app left open says that a new version is ready. Going to another page, or to a tab of a subnotebook (`web/src/lib/pagePart.ts`), starts it again there in the new build.
+
+A new service worker never pushes out the last one (`web/src/service-worker/index.ts`). In the second that would take, Chromium may hand a page that is just opening to the old worker, and then stop that with the page unanswered: it would load forever. The new one waits until every page of Preston is closed. Nobody waits for the new build meanwhile. With a connection, pages come from the server. Without one, the old worker looks in all of the app's caches, and the new one has put its own page into the older ones as it was installed. The parts of the oldest build still open and of the one before the newest stay until then. The app asks the server for its version now and then, and offers a reload when there is another. `web/e2e/newBuild.e2e.ts` opens pages while one build follows another.
 
 What loads later is on the device before it is needed. The service worker keeps all of it but what `web/scripts/later-chunks.mjs` leaves out: Mermaid's large parts, the PDF viewer and the like. At a plain HTTP address there is no service worker. There the page loads the same parts by itself, three seconds after it opens, two at a time and after whatever else loads (`web/src/lib/ahead.ts`): modules into the page, styles and workers into the browser's cache. The build lists them in `_app/parts.json`, with its version. If the list is of another build, none are asked for. Nor are they on a connection that costs money or is slow; there a part loads when it is used.
 

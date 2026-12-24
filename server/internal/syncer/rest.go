@@ -362,7 +362,7 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 		fields = map[string]json.RawMessage{}
 	}
 	creating := w.Mode == Create || w.Mode == Upsert
-	me, _ := json.Marshal(userID)
+	me, _ := json.Marshal(v.actor)
 	// Fields that name their maker can only name the caller. Checked
 	// before an ID is worked out from one, so naming someone else learns
 	// nothing about their rows.
@@ -372,7 +372,7 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 			continue
 		}
 		var who *string
-		if json.Unmarshal(raw, &who) != nil || who != nil && *who != userID {
+		if json.Unmarshal(raw, &who) != nil || who != nil && *who != v.self(e, &f) {
 			return nil, false, &apperr.Error{Kind: apperr.Forbidden, Message: f.name + " must be you.", Field: f.name}
 		}
 	}
@@ -419,7 +419,7 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 	case w.Key != "":
 		// A retry of the same create names the same row, so it finds its
 		// op already applied rather than making a second row.
-		id = ids.HashID("rest\n" + userID + "\n" + notebookID + "\n" + e.name + "\n" + w.Key)
+		id = ids.HashID("rest\n" + v.actor + "\n" + notebookID + "\n" + e.name + "\n" + w.Key)
 		serverID = true
 	default:
 		id = uuid.NewString()
@@ -429,7 +429,7 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 	if w.Key != "" {
 		// Scoped to its user and target: applied_ops is shared by every
 		// notebook.
-		sum := sha256.Sum256([]byte(strings.Join([]string{userID, notebookID, w.Mode.String(), e.name, id, w.Key}, "\n")))
+		sum := sha256.Sum256([]byte(strings.Join([]string{v.actor, notebookID, w.Mode.String(), e.name, id, w.Key}, "\n")))
 		opID = "rest-" + hex.EncodeToString(sum[:])[:40]
 	}
 	if w.Mode == Delete {
@@ -438,6 +438,8 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 	}
 
 	op := Op{OpID: opID, Entity: e.name, ID: id, Fields: fields, rest: &restCond{mode: w.Mode, ifMatch: w.IfMatch}, serverID: serverID}
+	ctx, rules := s.thenRules(ctx, userID)
+	defer rules()
 	since, err := s.st.GetChangeSeq(ctx, notebookID)
 	if err != nil {
 		return nil, false, err
@@ -464,7 +466,19 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 		return nil, false, &apperr.Error{Kind: res.reason.kind, Message: res.reason.msg, Field: res.reason.field, Code: res.reason.code}
 	}
 	rec, err := s.recordOf(ctx, v, e, notebookID, id)
+	if err == nil && rules() {
+		rec = s.afterRules(ctx, v, notebookID, rec)
+	}
 	return rec, err == nil && res.created, err
+}
+
+// afterRules is a note as someone's rules left it, or as it was for an agent out of whose
+// places they moved it.
+func (s *Service) afterRules(ctx context.Context, v *viewer, notebookID string, rec *Record) *Record {
+	if now, err := s.recordOf(ctx, v, entities["note"], notebookID, rec.ID); err == nil {
+		return now
+	}
+	return rec
 }
 
 // recordOf is a row as it is now, if the viewer sees it. A retry answered from the
@@ -654,7 +668,7 @@ func nextSortKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer,
 
 // lastKey is the largest key the server can follow among an entity's rows in a
 // notebook that the viewer sees and that the condition holds for, or "" for none.
-func lastKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer, e *entity, notebookID, where string, args ...any) (string, error) {
+func lastKey(ctx context.Context, tx querier, dialect db.Dialect, v *viewer, e *entity, notebookID, where string, args ...any) (string, error) {
 	// Keys compare byte by byte, as in the app; Postgres would otherwise
 	// order them by the database's locale.
 	col := "sort_key"

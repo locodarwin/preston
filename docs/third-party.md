@@ -45,6 +45,10 @@ The licenses below are those named by the packages of [wooorm/dictionaries](http
 | Russian                          | BSD-3-Clause                   | Allowed. Not included yet                                                                 |
 | Turkish                          | MIT                            | Allowed. Not included yet: its word list is 9 MB                                          |
 
+## The desktop app
+
+The Rust packages it is made from are in `desktop/src-tauri/Cargo.toml`, and are not in this repository. Tauri and its plugins are under the MIT and Apache-2.0 licenses. So is `global-hotkey`, which takes the keys for a quick note from the system, and comes with the plugin of that name. `zip` (MIT) and `crc32fast` (MIT or Apache-2.0) make the readable copy of the notes from an export.
+
 ## Math
 
 [KaTeX](https://github.com/KaTeX/KaTeX) by Khan Academy and others, under the MIT license, draws math. It is a package in `web/package.json`, which diagrams need as well. Its fonts ship with it, under the SIL Open Font License.
@@ -60,3 +64,7 @@ The licenses below are those named by the packages of [wooorm/dictionaries](http
 > The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 >
 > THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## MCP for the server
+
+The server speaks MCP through the protocol's own [Go SDK](https://github.com/modelcontextprotocol/go-sdk) 1.8.0, under Apache-2.0, with its older parts under the MIT license. It brings [jsonschema-go](https://github.com/google/jsonschema-go) (MIT), [encoding](https://github.com/segmentio/encoding) (MIT), [asm](https://github.com/segmentio/asm) (MIT-0) and [uritemplate](https://github.com/yosida95/uritemplate) (BSD-3-Clause). All are in `server/go.mod`.
