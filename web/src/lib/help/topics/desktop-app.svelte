@@ -2,10 +2,10 @@
 	import HelpLink from '../../components/help/HelpLink.svelte';
 </script>
 
-<h2 id="places" tabindex="-1">Where your work lives</h2>
+<h2 id="places" tabindex="-1">Where your notes are kept</h2>
 <p>
 	The desktop app shows Preston in a window of its own, on Windows and Linux. The first time it
-	opens, it asks where your work should live: on a server, or on this computer.
+	opens, it asks where your notes should be kept: on a server, or on this computer.
 </p>
 <p>
 	You can have both, several servers, and several places on this computer. Each time the app opens
@@ -27,7 +27,7 @@
 	On Windows you can use the installer, or the portable zip if you'd rather not install anything:
 	unzip it anywhere, keep its two programs together, and run <code>preston-desktop.exe</code>. It
 	needs Microsoft Edge WebView2, which Windows 11 includes and the installer sets up for you. Your
-	work is kept in the same folder either way.
+	notes are kept in the same folder either way.
 </p>
 
 <h2 id="signing-in" tabindex="-1">Signing in to a server</h2>
@@ -49,7 +49,7 @@
 </p>
 <p>
 	Links to anywhere else open in your browser, and files you download go in your downloads folder.
-	To stop using a server, choose Remove from this app in its menu on the list. Your work stays on
+	To stop using a server, choose Remove from this app in its menu on the list. Your notes stay on
 	the server.
 </p>
 <p>
@@ -85,15 +85,15 @@
 </p>
 <p>
 	Backups are made while it's running, in its folder: the first place's is <code
-		>%LOCALAPPDATA%\Preston</code
+		>%LOCALAPPDATA%\Preston Data</code
 	>
 	on Windows and
 	<code>~/.local/share/preston</code> on Linux, and each one after it has a folder in
 	<code>places</code> there. Show its folder, in the place's menu, opens it.
 </p>
 <p>
-	Removing a place from the app keeps its work in its folder, unless you tick Also delete its work,
-	type the place's name, and then choose Delete its work again in the box your system shows (OK on
-	Windows). Deleting also clears what the window kept of it, and can't be undone. Removing the app
-	itself keeps every folder.
+	Removing a place from the app keeps its notes in its folder, unless you tick Also delete its
+	notes, type the place's name, and then choose Delete its notes again in the box your system shows
+	(OK on Windows). Deleting also clears what the window kept of it, and can't be undone. Removing
+	the app itself keeps every folder.
 </p>

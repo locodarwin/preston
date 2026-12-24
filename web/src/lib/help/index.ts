@@ -786,7 +786,7 @@ export const HELP: Topic[] = [
 		sections: [
 			{
 				id: 'places',
-				title: 'Where your work lives',
+				title: 'Where your notes are kept',
 				keywords: [
 					'server',
 					'computer',

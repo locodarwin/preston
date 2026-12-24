@@ -326,9 +326,14 @@
 		/* The editor's menus may reach past its edge. */
 		overflow: visible;
 	}
+	/* Not a grid: WebKit, which the desktop app has on Linux, stretches that to the height of the window. */
 	dialog[open] {
-		display: grid;
+		display: flex;
+		flex-direction: column;
 		gap: var(--space-3);
+	}
+	dialog > :global(*) {
+		flex-shrink: 0;
 	}
 	dialog::backdrop {
 		/* With the value as written, for browsers whose ::backdrop does not inherit custom properties. */
