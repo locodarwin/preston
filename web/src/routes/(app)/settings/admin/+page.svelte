@@ -8,10 +8,17 @@
 	import { showFailure } from '#lib/signInAgain.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 
+	interface Job {
+		lastOkAt?: string;
+		lastError?: string;
+		lastErrorAt?: string;
+		newest?: string;
+	}
 	let status = $state<Schemas['AdminStatus'] | null>(null);
 	let users = $state<Schemas['AdminUser'][]>([]);
 	let invites = $state<Schemas['AdminInvite'][]>([]);
 	let backingUp = $state(false);
+	let exporting = $state(false);
 	const admin = $derived(!!session.user?.isInstanceAdmin);
 
 	async function load() {
@@ -26,31 +33,51 @@
 		if (admin) load().catch((err) => toasts.error(messageOf(err)));
 	});
 
-	// A backup is made in the background; the status is read again until
-	// its outcome changes.
-	async function backUp() {
-		backingUp = true;
-		const outcome = (b?: Schemas['BackupStatus']) =>
-			`${b?.lastOkAt}|${b?.lastErrorAt}|${b?.recent[0]?.name}`;
-		const before = outcome(status?.backup);
+	/** Asks for a job that is done in the background, and reads the status until its outcome changes. */
+	async function ask(
+		request: () => Promise<unknown>,
+		job: (s: Schemas['AdminStatus'] | null) => Job | undefined,
+		[began, done, failed]: [string, string, string]
+	) {
+		const outcome = () => {
+			const j = job(status);
+			return `${j?.lastOkAt}|${j?.lastErrorAt}|${j?.newest}`;
+		};
+		const before = outcome();
 		try {
-			await call(api.POST('/admin/backups'));
-			toasts.show('Backing up the database');
+			await request();
+			toasts.show(began);
 			for (let i = 0; i < 120; i++) {
 				await new Promise((r) => setTimeout(r, 1000));
 				status = await call(api.GET('/admin/status'));
-				const b = status.backup;
-				if (outcome(b) === before) continue;
-				if (b?.lastErrorAt && (!b.lastOkAt || b.lastOkAt < b.lastErrorAt))
-					toasts.error(`The backup failed: ${b.lastError}`);
-				else toasts.show('Backed up');
+				if (outcome() === before) continue;
+				const j = job(status);
+				if (j?.lastErrorAt && (!j.lastOkAt || j.lastOkAt < j.lastErrorAt))
+					toasts.error(`${failed}: ${j.lastError}`);
+				else toasts.show(done);
 				return;
 			}
 		} catch (err) {
 			toasts.error(messageOf(err));
-		} finally {
-			backingUp = false;
 		}
+	}
+	async function backUp() {
+		backingUp = true;
+		await ask(
+			() => call(api.POST('/admin/backups')),
+			(s) => s?.backup && { ...s.backup, newest: s.backup.recent[0]?.name },
+			['Backing up the database', 'Backed up', 'The backup failed']
+		);
+		backingUp = false;
+	}
+	async function exportNow() {
+		exporting = true;
+		await ask(
+			() => call(api.POST('/admin/exports')),
+			(s) => s?.export && { ...s.export, newest: s.export.kept[0] },
+			['Exporting the notes', 'Exported', 'The export failed']
+		);
+		exporting = false;
 	}
 
 	async function setAdmin(u: Schemas['AdminUser'], on: boolean) {
@@ -129,7 +156,7 @@
 	<section>
 		<h2>This Preston</h2>
 		{#if status}
-			<AdminStatus {status} busy={backingUp} onbackup={backUp} />
+			<AdminStatus {status} busy={backingUp} onbackup={backUp} {exporting} onexport={exportNow} />
 		{:else}
 			<p class="hint">Loading…</p>
 		{/if}

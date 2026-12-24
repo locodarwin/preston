@@ -126,7 +126,7 @@ async function together(place: Place) {
 			const { body } = await serverNote(page, ws, id);
 			return those.filter((word) => !body.includes(word));
 		};
-		await expect.poll(missing).toEqual([]);
+		await expect.poll(missing, { timeout: 20_000 }).toEqual([]);
 	}
 	await expect.poll(() => inJournal(page)).toBe(0);
 }

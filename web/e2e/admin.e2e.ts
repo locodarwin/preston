@@ -37,6 +37,9 @@ test('the admin page shows the instance and backs it up', async ({ page }) => {
 		page.getByRole('list', { name: 'Backups kept' }).getByRole('listitem').first()
 	).toBeVisible();
 	await expect(page.getByText(/^Last backed up/)).toBeVisible();
+	await page.getByRole('button', { name: 'Export now' }).click();
+	await expect(page.getByText('Exported', { exact: true })).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByText(/^Last exported/)).toBeVisible();
 	await page.waitForLoadState('networkidle');
 	await axe(page);
 });

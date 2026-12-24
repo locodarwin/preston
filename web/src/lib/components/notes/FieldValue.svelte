@@ -1,6 +1,6 @@
 <script lang="ts">
 	// What one field of a note holds, to read and to change in place, by its
-	// kind: a line, some text, a number, a date in the story, one of its
+	// kind: a line, some text, a number, a date in words, one of its
 	// choices, another note, or a picture.
 	import { untrack } from 'svelte';
 	import { attachmentOf, fileUrl } from '../../attachmentUrl';

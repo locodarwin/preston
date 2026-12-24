@@ -383,6 +383,8 @@ Each time, three things decide what is sent, and `sendable` and `asked` in `sync
 
 **Asking.** `ask.go` ranks passages by words (BM25) and by meaning, and takes up to 12 of the best of both. Their texts are read last, as whoever asks sees the notes at that moment. `POST /asking/questions` answers in lines of JSON as the model writes. What it writes passes `clean.go`: words get through, and `[n]` as a link to passage n where that was sent. Pictures, links, other numbers and addresses that no passage has are left out. The model has no tools, so a note that tells it to do something can at most make the answer worse. Neither questions, notes nor what the model's server answers are logged.
 
+**Export and import.** An export has the rows that sync knows, and nothing of asking is one: not the passages and vectors, not who turned what on, not the model's address or key. A note that is imported is read for its meaning like one that was written, where that is on.
+
 ## Saving what is typed
 
 Everything typed is saved on the device half a second after the first key that is not saved yet, and again each half second for as long as someone types (`Steady` in `sync/openTexts.ts`). A clock that starts anew at each key would save nothing until they paused, and a tab that dies takes all of that along. A comment being written is kept the same way. Leaving a field, a note or the page saves at once.
@@ -544,6 +546,21 @@ A device knows its own copy and no more, so `GET /notebooks/{notebookId}/untidy`
 What uses a file is known in one place, `web/src/lib/files/uses.ts`: Files, its Used in, What takes up room and Tidy all ask it. A file is used when it is attached to a note, or when its address or that of one of its versions is in the text of a note, a field, a comment, a template or a subnotebook's description. Of what a note said before, and of notes out of the person's sight, `GET /notebooks/{notebookId}/file-uses` says that a file is used and not where. It is asked again as Delete is pressed; when it can't be reached, the question says that it isn't known.
 
 A note is called empty only when both agree. The server holds it to the rule for a note it lets go of (`leftNothing`), and it must have rested an hour. The device then looks at its own rows, at text still on its way out or in, and at notes under it (`web/src/lib/tidy/tidy.ts`). Moving them to the trash asks the server again first, and each op says `ifBlank`, so the server looks a last time as it does it, and `keepHistory`, so Undo has everything. Words that another device wrote in one meanwhile bring it back.
+
+## Export and import
+
+An export (`server/internal/syncer/exchange*.go`) is a folder, sent as a .zip: a Markdown file for each note, in folders as the notes nest, its pictures and files beside it, and `preston.json`. That one file holds what Markdown can't: every row of the export with its fields and the clocks they were written at, a row to a line. `preston/text` has the live document of each note, so that marks that Markdown has no sign for come back too, and `preston/history` the earlier versions, if they were asked for.
+
+- Web pages, print and Word are made in the browser from that same zip (`web/src/lib/export/`), so exports are written in one place. `source.ts` reads it, `html.ts` and `word.ts` write from the editor's JSON and never copy HTML, and a worker does it. The page draws diagrams and turns pictures into ones Word can show. PDF is the browser's own print of the page with all notes on it, in a frame that runs no scripts.
+- Files and exports of other apps are made into that same zip in the browser (`web/src/lib/import/`), so there is one look, one import and one undo for all of them. `index.ts` tells what was picked by what is in it. A reader for each app makes a folder of texts of it, with what the app says of each note beside its text (`folder.ts`); `markdown.ts` makes notes of any such folder, from Markdown, text, HTML and Word; `pack.ts` writes the zip. It all happens in a worker without a DOM. HTML is read by its tags and never copied, SVGs are cleaned, and nothing is fetched.
+- `exchanged` in `exchange.go` says for every field of every entity what becomes of it. A new field that is not in it fails `TestAnExportKnowsEveryField`, and `TestAnExportComesBackWhole` compares three rounds of export and import of a notebook with something in every field.
+- An export has what the person sees. Rows that are one person's alone (Unfiled, favorites, saved searches) are only in that person's. Nothing from the trash is in it.
+- On the way in every row gets a new ID, worked out from the import's own, and every ID inside texts, links and shapes is replaced by the new one. IDs that are worked out from others (see "IDs worked out") are worked out again.
+- Clocks come along, so dates and "last changed" stay what they were. People don't: the one who imports is the author of all of it, and a comment by someone else says whose it was.
+- A Markdown file that was changed after the export (its hash is in `preston.json`) counts over the live document. That is how notes edited in another program come back.
+- "Update what is there" finds a row by the ID it had, or by the one that an earlier import gave it. Field by field the newest clock wins. Texts that share a history are merged as two devices' are; of two that don't, the other is put beside, as "(imported)". An update moves nothing.
+- The file is hostile until read: limits on size, on growth, on the number of entries, rows and notes; no path that climbs; every field held to what sync would take; links that would run something are dropped.
+- An import is one transaction. What it did is kept in `imports/` in the data directory for 30 days (`server/internal/exchange`), which is what Undo goes by.
 
 ## Starting
 

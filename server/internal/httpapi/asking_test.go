@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"archive/zip"
 	"bufio"
 	"bytes"
 	"context"
@@ -614,4 +615,86 @@ func TestStoppingEndsTheAnswer(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Error("the model was not told to stop")
 	}
+}
+
+// An export has nothing of asking in it, and what an import brings is read like anything
+// written, only where that is on.
+func TestAskingIsInNoExportAndImportsAreRead(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := newServerOn(t, d)
+		ann := s.browser(t)
+		s.setup(t, ann)
+		from, off := ann.notebook(t, "House"), ann.notebook(t, "Copies")
+		in := ann.subnotebook(from, "Garage")
+		ann.make(from, "notes", m{"subnotebook_id": in, "title": "Tuesday", "body": "New brakes and tires."})
+		model := llmtest.New(t)
+		ann.do("PUT", "/admin/asking", models(model.Address(), "sesame"))
+		ann.turnOn(from, true)
+		ann.turnOn("", true)
+		read := func() string {
+			t.Helper()
+			model.Sent()
+			if err := s.asking.ReadNow(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			return strings.Join(model.Sent(), "\n")
+		}
+		read()
+		var hash string
+		var vector []byte
+		if err := d.QueryRow("SELECT hash, vector FROM note_passages").Scan(&hash, &vector); err != nil {
+			t.Fatal(err)
+		}
+
+		code, packed, _ := ann.download("/notebooks/" + from + "/export?history=true")
+		if code != 200 {
+			t.Fatalf("export = %d", code)
+		}
+		z, err := zip.NewReader(strings.NewReader(packed), int64(len(packed)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		all := ""
+		for _, f := range z.File {
+			r, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := io.ReadAll(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			all += f.Name + "\n" + string(raw) + "\n"
+		}
+		if !strings.Contains(all, "New brakes") {
+			t.Error("the note is not in the export")
+		}
+		for _, never := range []string{hash, string(vector), "sesame", "sealed:", strings.TrimPrefix(model.URL, "http://"), "note_passages", "note_readings", "asking"} {
+			if strings.Contains(all, never) {
+				t.Errorf("the export has %q in it", never)
+			}
+		}
+
+		imports := func(ws string) {
+			t.Helper()
+			code, out := s.uploadFile(t, ann, "/notebooks/"+ws+"/imports", nil, "House.zip", packed)
+			if code != 201 {
+				t.Fatalf("import = %d %v", code, out)
+			}
+			if resp, made := ann.do("POST", "/notebooks/"+ws+"/imports/"+out["id"].(string), m{}); resp.StatusCode != 200 || made["notes"] != 1.0 {
+				t.Fatalf("make = %d %v", resp.StatusCode, made)
+			}
+		}
+		imports(off)
+		if sent := read(); sent != "" {
+			t.Errorf("imported where it is off, and sent: %q", sent)
+		}
+		imports(from)
+		if sent := read(); !strings.Contains(sent, "New brakes") {
+			t.Errorf("imported where it is on, and sent: %q", sent)
+		}
+		if code, got := ann.close(from, "car"); code != 200 || len(got) != 2 {
+			t.Errorf("close to car = %d %v", code, got)
+		}
+	})
 }

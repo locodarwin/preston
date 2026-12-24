@@ -180,6 +180,9 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_BACKUP` | `on` | The nightly backup. |
 | `PRESTON_BACKUP_DIR` | `backups` in the data folder | Where backups go. |
 | `PRESTON_BACKUP_HOUR` | `3` | The hour of the nightly backup, UTC. |
+| `PRESTON_EXPORT_DIR` | none | A folder for a readable [export](#exports-to-a-folder) of the notes every day. |
+| `PRESTON_EXPORT_HOUR` | `4` | The hour of that export, UTC. |
+| `PRESTON_EXPORT_KEEP` | `3` | How many of those exports are kept. |
 | `PRESTON_SIGN_IN_RATE` | `10` | Sign-in attempts a minute from one address, after a burst of twice as many. |
 | `PRESTON_INVITE_RATE` | `2` | Invitations a person may send an hour, after a burst of ten times as many. |
 | `PRESTON_OIDC_ALLOW_PRIVATE` | `off` | `on` lets signing in with your organization reach a provider inside your own network. |
@@ -247,6 +250,16 @@ What was written since the backup is not in the restored database, but it may st
 Use `preston restore` rather than copying a database file into place. If you do copy one, stop Preston first, and delete `preston.db-wal` and `preston.db-shm` along with the old `preston.db`. Leave `database-count.json` where it is: Preston sees by it that the database is an older one. It can't see that if the whole data folder or disk is put back as it was, or if Preston has not been stopped or started, or made a backup, since the copy was made. Devices then notice only while less has been written on the server than they had, and newer writing on them can be lost. To be sure in that case, put back the data folder and then run `preston restore` with the newest file in its `backups`.
 
 A restore brings back who may see what as well. A subnotebook made private since the backup was made is open to its notebook again, someone taken out of a subnotebook since is back in it, and a note is where it was then.
+
+## Exports to a folder
+
+Backups are for Preston. For a copy of the notes that you can read without it, set `PRESTON_EXPORT_DIR` to a folder on the server. Preston then writes all the notes there every day as Markdown files, with their pictures and files beside them, in a new folder named by the date. It keeps the newest three, or as many as `PRESTON_EXPORT_KEEP` says, and removes nothing else.
+
+- The folder has to be there, and Preston has to be allowed to write to it. Preston never makes it. If it is on another disk or a share, use a folder inside that rather than the mount point itself: then an export fails while the disk is not mounted, instead of filling the disk below it. In a container, mount the folder and give its path inside.
+- An export has what the admins of this Preston see. With more than one admin, each has a folder. Notes that other people keep to themselves, in their Unfiled or in private subnotebooks, are not in it, and neither are earlier versions and the trash.
+- Whoever can read the folder can read the notes. Nothing in it is encrypted.
+- One that fails leaves the earlier ones as they are. Settings, Admin shows when an export last worked and what went wrong, and the admins get an email about the first failure.
+- Each notebook's folder can go back into any Preston: pack it as a .zip and import it.
 
 ## Upgrading
 

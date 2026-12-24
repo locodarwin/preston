@@ -65,6 +65,12 @@ type Config struct {
 	BackupDir string `toml:"backup_dir"`
 	// BackupHour is the hour, UTC, from which the nightly backup is due.
 	BackupHour string `toml:"backup_hour"`
+	// ExportDir is a folder on the server that takes a readable export of the notes every
+	// day; empty is none. It has to be there already.
+	ExportDir string `toml:"export_dir"`
+	// ExportHour is the hour, UTC, from which it is due, and ExportKeep how many are kept.
+	ExportHour string `toml:"export_hour"`
+	ExportKeep string `toml:"export_keep"`
 	// TLSDomain is the domain Preston gets its own HTTPS certificate for, from
 	// Let's Encrypt; empty leaves HTTPS to a proxy in front of it.
 	TLSDomain string `toml:"tls_domain"`
@@ -114,6 +120,9 @@ var settings = []setting{
 	{"backup", "PRESTON_BACKUP", "nightly backup of the database: on or off", func(c *Config) *string { return &c.Backup }},
 	{"backup-dir", "PRESTON_BACKUP_DIR", "directory for backups; defaults to backups in the data directory", func(c *Config) *string { return &c.BackupDir }},
 	{"backup-hour", "PRESTON_BACKUP_HOUR", "hour of the day, UTC, from 0 to 23, at which the nightly backup is made", func(c *Config) *string { return &c.BackupHour }},
+	{"export-dir", "PRESTON_EXPORT_DIR", "a folder that is there already, for an export of the notes as Markdown every day; empty makes none", func(c *Config) *string { return &c.ExportDir }},
+	{"export-hour", "PRESTON_EXPORT_HOUR", "hour of the day, UTC, from 0 to 23, at which that export is made", func(c *Config) *string { return &c.ExportHour }},
+	{"export-keep", "PRESTON_EXPORT_KEEP", "how many of those exports are kept, from 1 to 100", func(c *Config) *string { return &c.ExportKeep }},
 	{"oidc-allow-private", "PRESTON_OIDC_ALLOW_PRIVATE", "let the organization sign-in reach a provider inside this server's network, such as a self-hosted Keycloak or Authentik: on or off", func(c *Config) *string { return &c.OIDCAllowPrivate }},
 	{"forget-sealed", "PRESTON_FORGET_SEALED", "start even though secret.key doesn't open what Preston sealed in the database, giving those secrets up; for one start, after losing the key: on or off", func(c *Config) *string { return &c.ForgetSealed }},
 	{"image-link-allow", "PRESTON_IMAGE_LINK_ALLOW", "addresses inside this server's network, as IP:port separated by commas, that images put in by their link may still be fetched from", func(c *Config) *string { return &c.ImageLinkAllow }},
@@ -148,6 +157,8 @@ func Defaults() Config {
 		ExitWithStdin:    "off",
 		Backup:           "on",
 		BackupHour:       "3",
+		ExportHour:       "4",
+		ExportKeep:       "3",
 		TLSListen:        ":443",
 		TLSHTTPListen:    ":80",
 		UpdateCheck:      "off",
@@ -379,6 +390,12 @@ func (c Config) Validate() error {
 	if n, err := strconv.Atoi(c.BackupHour); err != nil || n < 0 || n > 23 {
 		return fmt.Errorf("backup_hour: %q is not an hour from 0 to 23", c.BackupHour)
 	}
+	if n, err := strconv.Atoi(c.ExportHour); err != nil || n < 0 || n > 23 {
+		return fmt.Errorf("export_hour: %q is not an hour from 0 to 23", c.ExportHour)
+	}
+	if n, err := strconv.Atoi(c.ExportKeep); err != nil || n < 1 || n > 100 {
+		return fmt.Errorf("export_keep: %q is not a number from 1 to 100", c.ExportKeep)
+	}
 	if _, err := c.ProxyNets(); err != nil {
 		return err
 	}
@@ -418,6 +435,13 @@ func (c Config) ProxyNets() ([]*net.IPNet, error) {
 		nets = append(nets, n)
 	}
 	return nets, nil
+}
+
+// Exports are ExportHour and ExportKeep as numbers.
+func (c Config) Exports() (hour, keep int) {
+	hour, _ = strconv.Atoi(c.ExportHour)
+	keep, _ = strconv.Atoi(c.ExportKeep)
+	return hour, keep
 }
 
 // SignInPerMinute is SignInRate as a number.

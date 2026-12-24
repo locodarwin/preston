@@ -295,13 +295,6 @@ func (p *pieces) end(h *handlers, r *http.Request, end asking.End, err error) {
 	}
 }
 
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
 func (h *handlers) AskNotes(w http.ResponseWriter, r *http.Request) {
 	who := h.asks(w, r)
 	var body api.AskNotesJSONRequestBody
