@@ -19,7 +19,15 @@
 	subnotebooks you can't see. Earlier versions of notes and files are in it if you ask for them.
 </p>
 
-<h2 id="inside" tabindex="-1">What is in the file</h2>
+<h2 id="kinds" tabindex="-1">Web pages, PDF and Word</h2>
+<p>
+	Besides Markdown, an export can be web pages, a PDF or a Word document. For a PDF your browser's
+	print window opens: choose Save as PDF there. These are for reading and sharing. They have the
+	text, pictures, tags, fields and links, and leave out comments and earlier versions. Only the
+	Markdown export can come back into Preston whole.
+</p>
+
+<h2 id="inside" tabindex="-1">What is in the Markdown export</h2>
 <p>
 	It is a .zip that opens without Preston. Each note is a Markdown file, the notes under it are in a
 	folder of the same name, and its pictures, drawings and files are beside it. Tags, other names,

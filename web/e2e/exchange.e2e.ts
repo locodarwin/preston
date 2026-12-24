@@ -1,5 +1,6 @@
 // A subnotebook goes out as a file and comes back in: from the menus, with a look at what will
 // be made, and one undo for all of it.
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, hold, makeSubnotebook, OWNER } from './helpers';
@@ -66,4 +67,43 @@ test('a subnotebook is exported and imported again, and the import is undone', a
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect(page.getByText('The import is undone').first()).toBeVisible();
 	expect(await names(page, ws)).toEqual(['Garden']);
+});
+
+test('a note is exported as a page, as a Word file and to print', async ({ page }) => {
+	await page.goto('/');
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `Files ${Date.now()}` }))
+		.body.id;
+	const { id: sub } = await makeSubnotebook(page, ws, { name: 'Garden' }, [
+		{ title: 'Beds', body: 'Beans and **peas**.\n\n```mermaid\ngraph TD; A-->B\n```' }
+	]);
+	await page.goto(`/?ws=${ws}`);
+	const made = async (kind: string) => {
+		const link = page.locator('#main').getByRole('link', { name: /Garden/ });
+		await link.focus();
+		await page.keyboard.press('Shift+F10');
+		await page.getByRole('menuitem', { name: 'Export…' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Export Garden' });
+		await dialog.getByRole('radio', { name: kind }).check();
+		if (kind === 'Web pages') await axe(page);
+		await dialog.getByRole('button', { name: 'Export' }).click();
+	};
+	expect(sub).toBeTruthy();
+	let saving = page.waitForEvent('download');
+	await made('Web pages');
+	expect((await saving).suggestedFilename()).toBe('Beds.html');
+	const path = test.info().outputPath('beds.html');
+	await (await saving).saveAs(path);
+	const text = await readFile(path, 'utf8');
+	expect(text).toContain('<strong>peas</strong>');
+	expect(text).toContain('data:image/svg+xml');
+
+	saving = page.waitForEvent('download');
+	await made('Word document');
+	expect((await saving).suggestedFilename()).toBe('Beds.docx');
+	await (await saving).saveAs(test.info().outputPath('beds.docx'));
+
+	await made('PDF or print');
+	const printed = page.frameLocator('iframe[title="What is printed"]').locator('body');
+	await expect(printed).toContainText('Beans and peas');
+	await expect(printed.getByRole('heading', { name: 'Beds' })).toBeAttached();
 });

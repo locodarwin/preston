@@ -26,6 +26,43 @@ export async function saveExport(what: Exporting, history: boolean) {
 	a.click();
 }
 
+/** More than this is not held in a page. */
+const MOST_HELD = 500 << 20;
+
+/** An export's bytes, for the kinds of file that are made of it here (export/run.ts). */
+export async function fetchExport(
+	what: Exporting,
+	{ signal, onProgress }: { signal: AbortSignal; onProgress: (bytes: number) => void }
+): Promise<Uint8Array> {
+	await onServer(what.ws, async () => {});
+	const res = await fetch(exportHref(what, false), { signal }).catch((err) => {
+		throw signal.aborted ? err : new Error(NEEDS_CONNECTION);
+	});
+	if (!res.ok) {
+		const body = await res.json().catch(() => ({}));
+		throw new ApiError(
+			body.error ?? 'failed',
+			body.message ?? 'The export could not be made.',
+			res.status
+		);
+	}
+	const chunks: BlobPart[] = [];
+	let size = 0;
+	const reader = res.body!.getReader();
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		chunks.push(value);
+		size += value.length;
+		if (size > MOST_HELD) {
+			await reader.cancel();
+			throw new Error('This is too much for one file of this kind. Export it as Markdown.');
+		}
+		onProgress(size);
+	}
+	return new Uint8Array(await new Blob(chunks).arrayBuffer());
+}
+
 /** Sends a file to be imported, telling how far it is, and hears what an import would make. */
 export function sendImport(
 	ws: string,

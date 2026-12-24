@@ -317,15 +317,36 @@ export const HELP: Topic[] = [
 	{
 		slug: 'import-and-export',
 		title: 'Import and export',
-		summary: 'Take notes out as Markdown files, and bring them into any notebook.',
-		keywords: ['import', 'export', 'zip', 'markdown', 'backup', 'copy', 'move', 'download'],
+		summary:
+			'Take notes out as Markdown, web pages, PDF or Word, and bring them into any notebook.',
+		keywords: [
+			'import',
+			'export',
+			'zip',
+			'markdown',
+			'pdf',
+			'print',
+			'word',
+			'docx',
+			'html',
+			'download'
+		],
 		sections: [
 			{
 				id: 'exporting',
 				title: 'Exporting',
 				keywords: ['save', 'take out', 'download', 'versions']
 			},
-			{ id: 'inside', title: 'What is in the file', keywords: ['folders', 'preston.json', 'read'] },
+			{
+				id: 'kinds',
+				title: 'Web pages, PDF and Word',
+				keywords: ['html', 'pdf', 'print', 'docx', 'word']
+			},
+			{
+				id: 'inside',
+				title: 'What is in the Markdown export',
+				keywords: ['folders', 'preston.json', 'read']
+			},
 			{ id: 'importing', title: 'Importing', keywords: ['bring in', 'another notebook', 'undo'] },
 			{
 				id: 'updating',
