@@ -79,5 +79,11 @@
 		button {
 			font-size: var(--text-sm);
 		}
+		/* A tag that takes several lines stays clear of the round ends. */
+		a,
+		span {
+			padding: var(--space-1) var(--space-3);
+			border-radius: calc(max(var(--tap-min), 24px) / 2);
+		}
 	}
 </style>

@@ -607,6 +607,84 @@ test('a template gives its tags to the notes made from it, and to one that comes
 	await expect(chips(page)).toHaveText(['#mine', '#Plan']);
 });
 
+test('a template chosen offline brings the tags that fit, whatever the note got meanwhile', async ({
+	browser,
+	isMobile
+}) => {
+	const { page, context, ws, ids } = await house(browser, { Gutter: ['mine'], Fence: [] });
+	const many = Array.from({ length: 48 }, (_, i) => `t${i}`);
+	const template = await make(page, ws, 'note-templates', {
+		...{ name: 'Repair', sort_key: 'Zz', tags: many },
+		fields: [{ id: 'where', name: 'Where', kind: 'short_text' }]
+	});
+	const choose = async () => {
+		await page.getByRole('button', { name: 'More for this note' }).click();
+		if (isMobile) await page.getByRole('menuitem', { name: 'Template', exact: true }).click();
+		else
+			await page
+				.locator('.menu:popover-open')
+				.getByRole('button', { name: /^Template/ })
+				.click();
+		await page.getByRole('menuitemcheckbox', { name: 'Repair', exact: true }).click();
+	};
+	const { page: phone } = await anotherDevice(context);
+	await phone.goto('/');
+	await page.goto(noteAt(ws, ids.Gutter!));
+	await synced(page);
+	await controlled(page);
+	await page.reload();
+	await expect(chips(page)).toHaveCount(1);
+	await context.setOffline(true);
+	await choose();
+	await expect(chips(page)).toHaveCount(49);
+	await expect(toast(page, 'This note uses the Repair template')).toBeVisible();
+	await apiCall(phone, 'PATCH', `/notebooks/${ws}/notes/${ids.Gutter}`, {
+		tags: ['mine', 'a', 'b', 'c']
+	});
+	await context.setOffline(false);
+	await expect(
+		toast(page, "A note has 50 tags at most, so 2 of the template's tags were left out.")
+	).toBeVisible();
+	await expect(chips(page)).toHaveCount(50);
+	await expect(page.locator('.leaf')).toContainText('Where');
+	const { tags } = await serverNote(phone, ws, ids.Gutter!);
+	expect(tags).toHaveLength(50);
+	expect(tags).toEqual(expect.arrayContaining(['mine', 'a', 'b', 'c', 't0']));
+	const now = await apiCall(phone, 'GET', `/notebooks/${ws}/notes/${ids.Gutter}`);
+	expect(now.body.template_id).toBe(template);
+	await page.goto('/recovered');
+	await expect(main(page).getByRole('heading', { level: 1 })).toBeVisible();
+	await expect(main(page)).not.toContainText('Gutter');
+});
+
+test('the words of a long tag stay clear of the ends of its chip', async ({ browser }) => {
+	const long = `${'verylongtagwithoutanybreakinit'.repeat(3)}/abcdefg`;
+	const { page, ws, ids } = await house(browser, { Paint: ['house', long] });
+	await page.goto(noteAt(ws, ids.Paint!));
+	await expect(chips(page)).toHaveCount(2);
+	/** How far the nearest corner of a line of the words is inside the round ends, in pixels. */
+	const clear = await chips(page).evaluateAll((all) =>
+		all.map((chip) => {
+			const box = chip.getBoundingClientRect();
+			const radius = Math.min(parseFloat(getComputedStyle(chip).borderRadius), box.height / 2);
+			const range = document.createRange();
+			range.selectNodeContents(chip);
+			const corners = [...range.getClientRects()].flatMap((r) => [
+				[r.left - box.left, r.top - box.top],
+				[box.right - r.right, r.top - box.top],
+				[r.left - box.left, box.bottom - r.bottom],
+				[box.right - r.right, box.bottom - r.bottom]
+			]);
+			return Math.min(
+				...corners.map(([x, y]) =>
+					x! >= radius || y! >= radius ? 99 : radius - Math.hypot(radius - x!, radius - y!)
+				)
+			);
+		})
+	);
+	for (const by of clear) expect(by).toBeGreaterThan(1);
+});
+
 test('a tag changed everywhere changes on the templates too, in one Undo', async ({ browser }) => {
 	const { page, ws, ids } = await house(browser, { Gutter: ['house'] });
 	const template = await make(page, ws, 'note-templates', {
@@ -855,6 +933,9 @@ test('a tag renamed on a note locked elsewhere meanwhile leaves nothing in Recov
 	await expect.poll(() => tagsOf(phone, ws, ids.Gutter!)).toEqual(['home']);
 	// It says so, and the note has the name it had.
 	await expect(toast(page, /locked/)).toBeVisible();
+	await expect(
+		toast(page, 'Renamed #house to #home on 1 note. 1 note was left as before')
+	).toBeVisible();
 	expect(await tagsOf(phone, ws, ids.Fence!)).toEqual(['house']);
 	await page.goto(noteAt(ws, ids.Fence!));
 	await expect(chips(page)).toHaveText(['#house']);
