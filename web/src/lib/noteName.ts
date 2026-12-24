@@ -24,6 +24,26 @@ export const dayName = (day: string, always = false): string =>
 export const titled = (note: Named, always = false): string =>
 	note.day && !squeeze(note.title) ? dayName(note.day, always) : note.title;
 
+/** The ways of writing a day that the server knows (notename.OfDay). */
+const KNOWN = (['month-day', 'day-month', 'iso'] as const).map((dateFormat) => ({
+	...{ dateFormat, weekStart: 'auto', clock: 'auto' }
+})) as Parameters<typeof formatDate>[2][];
+
+/**
+ * What a new link to a note says: its full name, which the server changes as the note gets
+ * another. It knows a day in English only: shown any other way, the day is written as
+ * 2026-12-22, which reads the same everywhere.
+ */
+export function linkWords(note: Named): string {
+	const name = fullName(note);
+	if (!note.day || squeeze(note.title)) return name;
+	const day = note.day;
+	const isKnown = KNOWN.some(
+		(style) => formatDate(day, { weekday: 'long', month: 'long', year: true }, style) === name
+	);
+	return isKnown ? name : day;
+}
+
 /** The longest name made from text, in characters. */
 const MAX_NAME = 80;
 /** The shortest a name is cut to for the sake of ending at a word. */

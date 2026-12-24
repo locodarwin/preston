@@ -73,13 +73,14 @@ func Titled(title, day string) string {
 }
 
 // OfDay is a day such as 2026-12-22 as the app writes it with its year, with the month
-// first, with the day first and as it is.
+// first, with the day first and as it is, and last the date alone, which a link to it says
+// where the app is read in another language.
 func OfDay(day string) []string {
 	t, err := time.Parse(time.DateOnly, day)
 	if err != nil {
 		return nil
 	}
-	return []string{t.Format("Monday, January 2, 2006"), t.Format("Monday 2 January 2006"), t.Format("Monday, 2 January 2006"), t.Format("Monday, 2006-01-02")}
+	return []string{t.Format("Monday, January 2, 2006"), t.Format("Monday 2 January 2006"), t.Format("Monday, 2 January 2006"), t.Format("Monday, 2006-01-02"), day}
 }
 
 // Lines hands over the lines of a Markdown text one by one as they read

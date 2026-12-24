@@ -2,7 +2,7 @@
 // notes to link to, or a new one under this, and
 // narrows them as more is typed.
 import type { Editor } from '@tiptap/core';
-import { fullName } from '../noteName';
+import { fullName, linkWords } from '../noteName';
 import { noteHref, whereIs } from '../notes';
 import type { Replica } from '../sync/replica.svelte';
 
@@ -10,6 +10,8 @@ import type { Replica } from '../sync/replica.svelte';
 export interface LinkChoice {
 	id: string;
 	title: string;
+	/** What the link will say. */
+	words: string;
 	href: string;
 	/** Where it is: a subnotebook's name, or Unfiled. */
 	where: string;
@@ -54,7 +56,6 @@ export function linkChoices(
 		.allNotes()
 		.filter((note) => note.id !== except)
 		.map((note) => {
-			// It is what a link will say, whatever year it is read in.
 			const title = fullName(note);
 			const ranks = [title, ...note.aliases].map((n) => rank(n, q)).filter((r) => r !== null);
 			return { note, title, r: ranks.length ? Math.min(...ranks) : null };
@@ -65,6 +66,7 @@ export function linkChoices(
 		.map(({ note, title }) => ({
 			id: note.id,
 			title,
+			words: linkWords(note),
 			href: noteHref(note),
 			where: whereIs(replica, note)
 		}));

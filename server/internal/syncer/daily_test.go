@@ -505,9 +505,9 @@ func TestADayNamesItsNote(t *testing.T) {
 		}
 		from := w.note(day.sub, "Plans")
 		href := "/notes?note=" + day.note
-		w.says(from.ID, "["+"Tuesday 22 December 2026]("+href+") and [then]("+href+")")
+		w.says(from.ID, "["+"Tuesday 22 December 2026]("+href+"), [2026-12-22]("+href+") and [then]("+href+")")
 		w.all("owner", op("note", day.note, at(20), map[string]any{"title": "First snow"}))
-		if body, _ := w.rowFields("note", from.ID)["body"].(string); !strings.Contains(body, "[First snow]("+href+") and [then]("+href+")") {
+		if body, _ := w.rowFields("note", from.ID)["body"].(string); !strings.Contains(body, "[First snow]("+href+"), [First snow]("+href+") and [then]("+href+")") {
 			t.Errorf("a link to it says %q", body)
 		}
 		w.all("owner", op("note", day.note, at(21), map[string]any{"title": ""}))

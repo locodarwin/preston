@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { readFileSync } from 'node:fs';
 import { preferences } from '../preferences.svelte';
-import { fullName, shownName } from '../noteName';
+import { fullName, linkWords, shownName } from '../noteName';
 import { saysNothing } from '../sync/blankNotes';
 import { setSubnotebookDeleted } from '../sync/data';
 import { fromBase64 } from '../sync/docRows';
@@ -588,5 +588,23 @@ describe("a day's name", () => {
 		preferences.current.dateFormat = 'iso';
 		expect(fullName(note)).toBe('Tuesday, 2026-12-22');
 		preferences.current.dateFormat = 'auto';
+	});
+
+	it('is in a link as the server knows it, also where dates are in another language', () => {
+		const note = { title: '', body: 'Snow.', day: DAY };
+		expect(linkWords(note)).toBe('Tuesday, December 22, 2026');
+		expect(linkWords({ ...note, title: 'First snow' })).toBe('First snow');
+		expect(linkWords({ title: '', body: 'Snow.' })).toBe('Snow.');
+		const write = Date.prototype.toLocaleDateString;
+		const german = vi.spyOn(Date.prototype, 'toLocaleDateString').mockImplementation(function (
+			this: Date,
+			locale,
+			options
+		) {
+			return write.call(this, locale ?? 'de-DE', options);
+		});
+		expect(fullName(note)).toBe('Dienstag, 22. Dezember 2026');
+		expect(linkWords(note)).toBe(DAY);
+		german.mockRestore();
 	});
 });

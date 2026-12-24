@@ -194,7 +194,7 @@
 			id: `note-${c.id}`,
 			label: c.title,
 			detail: `In ${c.where}`,
-			choose: () => insertLink(c.title, c.href)
+			choose: () => insertLink(c.words, c.href)
 		}));
 		const title = mention.query.trim();
 		if (title && !comment && replica.note(noteId))
