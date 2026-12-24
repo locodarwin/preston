@@ -62,8 +62,9 @@ export function lostIn(ws: string, said: Untidy | null): Lost[] {
 				if (to && replica.note(to) && !replica.isLive(to)) add(r.id, 'note', to, true);
 			}
 		}
-		for (const f of replica.trashedFiles())
-			for (const id of notesUsing(ws, f.id)) add(id, 'file', f.id, true);
+		for (const f of replica.rows.values())
+			if (f.entity === 'file' && f.values.deleted_at != null)
+				for (const id of notesUsing(ws, f.id)) add(id, 'file', f.id, true);
 	}
 	return [...out.values()];
 }

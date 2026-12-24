@@ -43,9 +43,8 @@ import { resetDoc } from './docResets.svelte';
 import { docKey } from './liveBody';
 import { keep, NO_REASON, noteOf, type Refused } from '../recovered/keep';
 import type { Restored } from '../recovered/restored';
-import { again, goesAlong, nextId } from '../daily/again';
 import { setUsedUp, USED_UP } from '../daily/usedUp.svelte';
-import { dayName, shownName } from '../noteName';
+import { shownName } from '../noteName';
 import { makeFirst } from './unmade';
 import type { SubnotebookRole } from '../roles';
 import { insist } from '../part';
@@ -1731,16 +1730,19 @@ class SyncEngine {
 		const lacking = new Set<Op>();
 		const isUsedUp = (i: number) =>
 			results[i]?.status === 'rejected' && results[i].code === USED_UP;
-		for (const [i, op] of sent.entries()) if (isUsedUp(i)) setUsedUp(op.id);
 		// Days that can't be made under their ID: what was written there goes on under the next.
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
-		const ids = new Map<string, string>();
-		for (const [i, op] of sent.entries()) {
-			const next = isUsedUp(i) && replica && nextId(ws, this.user ?? '', op, replica);
-			if (next) ids.set(op.id, next);
-		}
-		const isAlong = (op: Op) =>
-			op.entity === 'subnotebook' ? ids.has(op.id) : goesAlong(op, noteOf(op, replica), ids);
+		const usedUp = sent.filter((_, i) => isUsedUp(i));
+		const days =
+			usedUp.length && replica
+				? (await insist(() => import('../daily/again'))).goingOn(
+						ws,
+						this.user ?? '',
+						usedUp,
+						replica
+					)
+				: undefined;
+		for (const op of usedUp) setUsedUp(op.id);
+		const isAlong = (op: Op) => !!days?.isAlong(op);
 		for (const [i, op] of sent.entries()) {
 			const result = results[i] as OpResult;
 			const isTaken = result.status !== 'rejected';
@@ -1776,7 +1778,7 @@ class SyncEngine {
 			? await this.#keepFrom(ws, new Set(away), replica, isAlong)
 			: { edits: [], back: [], words: 0, along: [] };
 		// All of this in one turn: nothing is typed between what was kept and what goes.
-		if (replica && ids.size) this.#goOn(ws, [...sent.filter(isAlong), ...rest.along], ids, replica);
+		days?.goOn([...sent.filter(isAlong), ...rest.along]);
 		const left = replica ? away.flatMap((id) => this.#letGo(ws, id, replica)) : [];
 		const owed = this.#owedOf(ws);
 		// Another window may have written on them what this one never had.
@@ -1792,15 +1794,11 @@ class SyncEngine {
 		);
 		this.#putAway(ws, this.#seq.get(ws) ?? 0, rest);
 		this.#daysGone(left);
-		const isDay = (id: unknown) => typeof id === 'string' && ids.has(id);
-		const day = left.find((r) => r.entity === 'note' && isDay(r.id))?.values.day;
-		if (typeof day === 'string') {
-			const said = `The note there was for ${dayName(day, true)} was moved or deleted for good, so what you wrote is in a new one.`;
-			if (rest.words) this.#say(said, rest.words);
-			else toasts.show(said);
-		}
-		const others = left.filter((r) => !isDay(r.id) && !isDay(r.values.note_id));
-		this.#closed(ws, others, day ? 0 : rest.words, kept > 0);
+		const said = days?.says(left);
+		if (said && rest.words) this.#say(said, rest.words);
+		else if (said) toasts.show(said);
+		const others = left.filter((r) => !days?.isOf(r));
+		this.#closed(ws, others, said ? 0 : rest.words, kept > 0);
 		// The edit showed at once and has just been taken back: say so.
 		// Of a note that has gone meanwhile it has been said, and its words are kept.
 		const isSaid =
@@ -1812,27 +1810,6 @@ class SyncEngine {
 		await this.#storeOrLater(ws, again);
 		// Those are undone here already.
 		if (back.length) await this.#undoRefused(ws);
-	}
-
-	/**
-	 * Makes days whose ID is used up again under their next one, with what was written in them,
-	 * and puts the notes made in a subnotebook that is gone in the one that takes its place.
-	 */
-	#goOn(ws: string, edits: Op[], ids: ReadonlyMap<string, string>, replica: Replica) {
-		const those = once(edits.map((op) => ({ ws, op, schema: SYNC_SCHEMA }))).map((p) => p.op);
-		void this.together(
-			ws,
-			() => {
-				for (const { entity, id, fields, starts } of again(those, ids, replica))
-					void this.mutate(ws, entity, id, fields, { starts });
-				for (const r of [...replica.rows.values()]) {
-					const to = r.entity === 'note' && ids.get(String(r.values.subnotebook_id));
-					if (to && !ids.has(r.id))
-						void this.mutate(ws, 'note', r.id, { subnotebook_id: to, unfiled_by: null });
-				}
-			},
-			{ undoable: false }
-		);
 	}
 
 	/** This person's days that went for good, or where they can't see them, are not made again under their ID. */

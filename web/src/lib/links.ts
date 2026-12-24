@@ -42,9 +42,3 @@ export function linksIn(markdown: string): string[] {
 	}
 	return [...out];
 }
-
-/** The IDs of the files, and of the versions of files, that a text has the address of. */
-export function filesIn(text: string): Set<string> {
-	const found = text.matchAll(/(?:[?&](?:amp;)?file=|\/file-versions\/)([0-9a-f-]{36})/gi);
-	return new Set(Array.from(found, (m) => m[1]!.toLowerCase()));
-}

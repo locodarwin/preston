@@ -1,7 +1,13 @@
 // What was written in a day whose ID turns out to be used up (usedUp.svelte.ts). It was
 // never sent, so all of it is in the edits, and it goes into the day under its next ID.
+// The engine loads this when that happens, which is seldom.
 import type { Entity, Values } from '../sync/entities';
-import type { Op, Replica } from '../sync/replica.svelte';
+import { dayName } from '../noteName';
+import { noteOf } from '../recovered/keep';
+import { once } from '../sync/db';
+import { SYNC_SCHEMA } from '../sync/entities';
+import { engine } from '../sync/engine.svelte';
+import type { Op, Replica, Row } from '../sync/replica.svelte';
 import { noteFieldId } from '../sync/workedids';
 import { uuid } from '../uuid';
 import { dailySubnotebookId, dayNoteId, TRIES } from './ids';
@@ -63,4 +69,48 @@ export function again(edits: Op[], ids: ReadonlyMap<string, string>, rows: Rows)
 		out.push({ entity, id, fields, starts });
 	}
 	return out;
+}
+
+/** How the days, and the subnotebook, that some refused edits would have made go on. */
+export function goingOn(ws: string, user: string, usedUp: Op[], replica: Replica) {
+	const ids = new Map<string, string>();
+	for (const op of usedUp) {
+		const next = nextId(ws, user, op, replica);
+		if (next) ids.set(op.id, next);
+	}
+	const has = (id: unknown) => typeof id === 'string' && ids.has(id);
+	return {
+		isAlong: (op: Op) =>
+			op.entity === 'subnotebook' ? has(op.id) : goesAlong(op, noteOf(op, replica), ids),
+		/** Whether a row is of a day that goes on. */
+		isOf: (r: Row) => has(r.id) || has(r.values.note_id),
+		/** What to say of it, if a day that goes on is among the rows that were let go. */
+		says(left: Row[]): string | null {
+			const day = left.find((r) => r.entity === 'note' && has(r.id))?.values.day;
+			return typeof day === 'string'
+				? `The note there was for ${dayName(day, true)} was moved or deleted for good, so what you wrote is in a new one.`
+				: null;
+		},
+		/**
+		 * Makes them again under their next ID, with what was written in them, and puts the
+		 * notes made in a subnotebook that is gone in the one that takes its place.
+		 */
+		goOn(edits: Op[]) {
+			if (!ids.size) return;
+			const those = once(edits.map((op) => ({ ws, op, schema: SYNC_SCHEMA }))).map((p) => p.op);
+			void engine.together(
+				ws,
+				() => {
+					for (const { entity, id, fields, starts } of again(those, ids, replica))
+						void engine.mutate(ws, entity, id, fields, { starts });
+					for (const r of [...replica.rows.values()]) {
+						const to = r.entity === 'note' && ids.get(String(r.values.subnotebook_id));
+						if (to && !ids.has(r.id))
+							void engine.mutate(ws, 'note', r.id, { subnotebook_id: to, unfiled_by: null });
+					}
+				},
+				{ undoable: false }
+			);
+		}
+	};
 }
