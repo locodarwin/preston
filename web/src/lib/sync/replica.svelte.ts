@@ -185,6 +185,8 @@ export interface OpResult {
 	 */
 	code?: string;
 	row?: { entity: string; id: string; fields: Values; clocks: Record<string, string> };
+	/** The clock the server gave the fields, where not the one that was sent. */
+	hlc?: string;
 }
 
 /** What of an op says which fields it set: the values don't matter. */

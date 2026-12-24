@@ -4224,12 +4224,18 @@ type SyncOp struct {
 
 	// Restore True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written.
 	Restore *bool `json:"restore,omitempty"`
+
+	// Was For the fields that hold a list, aliases of a note and fields of a template: what the list was where it was changed. What the operation took out, put in or changed is then done to the list as it is, so that two people who each add a name both keep theirs. Left out, the list is replaced.
+	Was *map[string]interface{} `json:"was,omitempty"`
 }
 
 // SyncResult defines model for SyncResult.
 type SyncResult struct {
 	// Code Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; note_locked is a change to a locked note; doc_full is a row of a document (a note) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows.
-	Code    *string          `json:"code,omitempty"`
+	Code *string `json:"code,omitempty"`
+
+	// Hlc The clock an applied op's fields were given, where that is not the op's own. It replaced something dated in the future, written while the server's own clock was ahead.
+	Hlc     *string          `json:"hlc,omitempty"`
 	Message *string          `json:"message,omitempty"`
 	OpId    string           `json:"opId"`
 	Row     *SyncRow         `json:"row,omitempty"`

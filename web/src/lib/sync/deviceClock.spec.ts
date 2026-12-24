@@ -52,6 +52,7 @@ describe('a clock that is wrong', () => {
 	beforeEach(() => {
 		[off, passed] = [0, 0];
 		vi.spyOn(Date, 'now').mockImplementation(() => real + passed + off);
+		vi.spyOn(performance, 'now').mockImplementation(() => passed);
 	});
 	afterEach(() => void vi.restoreAllMocks());
 	const ms = (hlc: string) => Number(hlc.slice(0, 13)) - real;
@@ -112,7 +113,7 @@ describe('a clock that is wrong', () => {
 		const sent = [...before, ...later].map((op) => clock.asSent(op).hlc);
 		expect([...sent].sort()).toEqual(sent);
 		expect(new Set(sent).size).toBe(sent.length);
-		expect(Math.max(...sent.map(ms))).toBeLessThanOrEqual(passed + 31_000);
+		expect(Math.max(...sent.map(ms))).toBeLessThanOrEqual(passed + 56_000);
 	});
 
 	it('leaves alone what is a little off, and an answer that was slow', () => {
@@ -145,5 +146,111 @@ describe('a clock that is wrong', () => {
 			archived_at: old,
 			deleted_at: new Date(real + 1000).toISOString()
 		});
+	});
+
+	it('is known in a window that can write nothing down', () => {
+		const clock = new DeviceClock();
+		write(clock);
+		const { setItem } = localStorage;
+		localStorage.setItem = () => {
+			throw new DOMException('No room.', 'QuotaExceededError');
+		};
+		off = 10 * MINUTE;
+		hears(clock);
+		const [one, two] = [write(clock), write(clock)];
+		expect([ms(one.hlc), ms(two.hlc)]).toEqual([passed - 1000, passed]);
+		localStorage.setItem = setItem;
+		write(clock);
+		expect(ms(write(new DeviceClock()).hlc)).toBe(passed);
+	});
+
+	it('gives clocks the server can read, whatever it says the time is', () => {
+		const clock = new DeviceClock();
+		for (const said of [5, -9e9, 0, 9_999_999_999_999, 8e15]) {
+			clock.learn(said, Date.now());
+			const op = write(clock);
+			expect(op.hlc).toMatch(HLC_PATTERN);
+			expect(clock.asSent(op).hlc).toMatch(HLC_PATTERN);
+			hears(clock);
+			expect(clock.asSent(op).hlc).toMatch(HLC_PATTERN);
+		}
+	});
+
+	it('gives all that was deleted together the same time still', () => {
+		off = -600 * MINUTE;
+		const clock = new DeviceClock();
+		const at = new Date(clock.now()).toISOString();
+		const ops = Array.from({ length: 40 }, () => write(clock, '', { deleted_at: at }));
+		hears(clock);
+		const sent = ops.map((op) => clock.asSent(op).fields.deleted_at);
+		expect(new Set(sent)).toEqual(new Set([new Date(real).toISOString()]));
+	});
+
+	it('goes by the time now after what is dated further ahead than the server takes', () => {
+		const clock = new DeviceClock();
+		hears(clock);
+		const theirs = `${real + 90 * MINUTE}-0000-elsewhere`;
+		const [one, two] = [write(clock, theirs), write(clock, theirs)];
+		expect(one.hlc > theirs).toBe(true);
+		const sent = [one, two].map((op) => clock.asSent(op).hlc);
+		expect([...sent].sort()).toEqual(sent);
+		for (const hlc of sent) expect(Math.abs(ms(hlc) - passed)).toBeLessThan(5000);
+	});
+
+	describe('that was right when the server was last heard', () => {
+		const HOUR = 60 * MINUTE;
+		const DAY = 24 * HOUR;
+		/** Writes with a right clock, has it go wrong, writes again, and hears the server. */
+		function goesWrong(how: (clock: DeviceClock) => DeviceClock) {
+			let clock = new DeviceClock();
+			hears(clock);
+			const before = write(clock);
+			passed += 20 * MINUTE;
+			clock = how(clock);
+			const later = write(clock);
+			hears(clock);
+			return [before, later].map((op) => ms(clock.asSent(op).hlc));
+		}
+
+		it.each<[string, (clock: DeviceClock) => DeviceClock]>([
+			['is set ahead', (c) => ((off = 8 * HOUR), c)],
+			['is set ahead, and back', (c) => ((off = 8 * HOUR), write(c), (off = 0), c)],
+			['is set back', (c) => ((off = -8 * HOUR), c)],
+			['stood still while the device was off', () => ((off = -8 * HOUR), new DeviceClock())],
+			['began in 2020 when it was started', () => ((off = -2500 * DAY), new DeviceClock())]
+		])('leaves what was written until then where it was: it %s', (_, how) => {
+			const [before, later] = goesWrong(how);
+			expect(before).toBe(1000);
+			expect(later).toBeLessThanOrEqual(passed);
+			expect(later).toBeGreaterThan(passed - 5000);
+		});
+
+		it('is as right as ever after the device slept', () => {
+			vi.mocked(performance.now).mockImplementation(() => 0);
+			expect(goesWrong((c) => c)).toEqual([1000, passed]);
+		});
+	});
+
+	it('moves all that was written since it was opened, when the server was not heard yet', () => {
+		off = -45 * MINUTE;
+		let clock = new DeviceClock();
+		const ops = [write(clock)];
+		clock = new DeviceClock();
+		ops.push(write(clock));
+		hears(clock);
+		// A clock that goes wrong later moves none of it once more.
+		off += 90 * MINUTE;
+		ops.push(write(clock));
+		hears(clock);
+		expect(ops.map((op) => ms(clock.asSent(op).hlc))).toEqual([1000, 2000, 3000]);
+	});
+
+	it('sends what follows someone 50 seconds ahead as it is', () => {
+		const clock = new DeviceClock();
+		hears(clock);
+		clock.observe(`${real + 50_000}-0000-elsewhere`);
+		const op = write(clock);
+		expect(clock.asSent(op).hlc).toBe(op.hlc);
+		expect(ms(op.hlc)).toBe(50_000);
 	});
 });

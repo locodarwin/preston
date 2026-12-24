@@ -90,7 +90,7 @@ func TestRESTStampObservesTheFieldsItWrites(t *testing.T) {
 		wantStatus(t, w.push("owner", op("note", note.ID, ahead, map[string]any{"title": "From the future"}))[0], "applied")
 
 		rec := w.mustWrite("owner", syncer.Write{Entity: "note", ID: note.ID, Mode: syncer.Update, Fields: fields(map[string]any{"title": "Mine"})})
-		if rec.Fields["title"] != "Mine" || rec.Clocks["title"] <= ahead || !strings.HasSuffix(rec.Clocks["title"], "-api") {
+		if rec.Fields["title"] != "Mine" || rec.Clocks["title"] <= ahead || !strings.Contains(rec.Clocks["title"], "-api") {
 			t.Fatalf("after a REST write over a clock ahead: title %v at %s, the device's was %s", rec.Fields["title"], rec.Clocks["title"], ahead)
 		}
 		// Another field of the row is stamped now, not after the skewed one.

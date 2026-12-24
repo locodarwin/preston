@@ -237,7 +237,7 @@ class SyncEngine {
 	/** Loads and syncs the given notebooks, and stays connected. */
 	async start(notebookIds: string[]) {
 		this.#running = true;
-		this.#isAsked = false;
+		this.#asked = '';
 		window.addEventListener('online', this.#onlineListener);
 		globalThis.document?.addEventListener('visibilitychange', this.#asideListener);
 		await this.#recover();
@@ -1364,8 +1364,8 @@ class SyncEngine {
 	/** Whether an edit is this person's to send, and not one left by whoever was here before. */
 	#mine = (p: Pending) => !p.user || !this.user || p.user === this.user;
 
-	/** Whether the server was asked for the time since the start. */
-	#isAsked = false;
+	/** For which time without a sure clock the server was asked what time it is, and answered. */
+	#asked = '';
 
 	/** Sends unsent edits, oldest first. One tab at a time does this. */
 	async flush() {
@@ -1398,9 +1398,10 @@ class SyncEngine {
 				if (batch.length === 0) break;
 				const ws = batch[0].ws;
 				// A wrong clock is set right before anything goes out with it.
-				if (!this.#clock.isSet && !this.#isAsked) {
-					this.#isAsked = true;
-					await this.epochNow();
+				const { unsure } = this.#clock;
+				if (unsure && unsure !== this.#asked) {
+					// With no connection it is asked again, before the first that goes.
+					if ((await this.epochNow()) !== null) this.#asked = unsure;
 				}
 				try {
 					await this.#push(ws, batch);
@@ -1494,13 +1495,20 @@ class SyncEngine {
 		const { results } = await this.#send(ws, sent);
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
 		const redated = new Map<string, string>();
-		for (const [i, op] of sent.entries()) if (op.hlc !== made[i].hlc) redated.set(op.opId, op.hlc);
+		// Whether one was sent with another clock, and may have been too late for that.
+		let isBehind = false;
+		for (const [i, op] of sent.entries()) {
+			// Where the server says the clock, it took all of it.
+			const { hlc } = results[i] as OpResult;
+			if ((hlc ?? op.hlc) === made[i].hlc) continue;
+			redated.set(op.opId, hlc ?? op.hlc);
+			if (!hlc) isBehind = true;
+		}
 		await this.#alone(() => {
-			if (!redated.size) return this.#answered(ws, batch, made, results);
-			const again = this.#afresh(ws);
+			const again = isBehind ? this.#afresh(ws) : undefined;
 			return this.#answered(ws, batch, made, results, again, redated);
 		});
-		if (redated.size) await this.pull(ws);
+		if (isBehind) await this.pull(ws);
 	}
 
 	/** Has the copy made again, with the next pull or at the next start: what to put down of it. */

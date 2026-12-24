@@ -8,8 +8,8 @@ export const HLC_PATTERN = /^(\d{13})-([0-9a-f]{4})-([A-Za-z0-9_-]{1,32})$/;
 
 /** What is kept with an edit until it is sent, to set its clock right if the device's was wrong. */
 export interface Made {
-	/** How far the clock had been corrected by then, in milliseconds. */
-	corrected: number;
+	/** The name of the time in which the clock was not sure, if it was not. */
+	unsure?: string;
 	/** The clock of what it replaced. */
 	after?: string;
 }

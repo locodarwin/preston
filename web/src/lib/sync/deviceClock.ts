@@ -5,11 +5,13 @@
 // the same moment.
 //
 // The device's own clock may be wrong. Every answer of the server says what time it is
-// there (learn), and edits are dated by that from then on. What was written before that
-// was known is set right as it is sent (asSent): moved by as much as the clock turned out
-// to be wrong. That keeps the order it was written in.
+// there (learn), and edits are dated by that from then on. An answer also makes the clock
+// sure, until the page is opened again or the clock jumps. What is written while it is not
+// says so, and is set right as it is sent (asSent): moved by as much as the clock turned
+// out to be wrong. That keeps the order it was written in. What was written while it was
+// sure is not moved.
 import { uuid } from '../uuid';
-import { Clock, HLC_PATTERN } from './hlc';
+import { Clock, HLC_PATTERN, type Made } from './hlc';
 import type { Op } from './replica.svelte';
 
 const DEVICE_KEY = 'preston.device';
@@ -19,14 +21,25 @@ const CLOCK_KEY = 'preston.clock';
 const SLACK = 2000;
 /** An answer that took longer than this says too little of what time it is. */
 const SLOW = 10_000;
-/** How far ahead an edit may be as it is sent. The server takes a minute. */
-const AHEAD = 30_000;
+/**
+ * How far ahead an edit may be as it is sent. The server takes a minute, and one that
+ * replaces something further ahead than 45 seconds it dates itself (hlc.go).
+ */
+const AHEAD = 55_000;
 /** How far ahead of now a clock seen from elsewhere can be, on a device that is right. */
 const SEEN_AHEAD = 70_000;
+/** How soon before or after an edit's clock a time in it was taken as it was made. */
+const AS_MADE = 10_000;
+/** The same for when things were deleted, one time for all that went together. */
+const DELETED = 600_000;
+/** How many corrections are known, for edits that wait: it takes a wrong clock to make one. */
+const KNOWN = 50;
+/** The last time a clock has room for. */
+const LATEST = 9_999_999_999_999;
 
 const random = (length: number) => uuid().replaceAll('-', '').slice(0, length);
 const timeOf = (hlc: string) => Number(hlc.slice(0, 13));
-const dated = (ms: number, rest: string) => `${String(ms).padStart(13, '0')}-${rest}`;
+const dated = (ms: number, rest: string) => `${String(Math.max(1, ms)).padStart(13, '0')}-${rest}`;
 
 function deviceId(): string {
 	try {
@@ -49,16 +62,25 @@ interface Shared {
 	at: number;
 	/** What to add to it. */
 	offset: number;
-	/** All that the server's time has changed `offset` by so far. */
-	corrected: number;
+	/** The name of the time since the clock was last sure, or empty while it is. */
+	unsure: string;
+	/** How wrong it turned out to have been in each such time, for those it was wrong in. */
+	wrong: [unsure: string, by: number][];
 }
 
 export class DeviceClock extends Clock {
 	/** Whether the server has said what time it is since the page opened. */
-	isSet = false;
-	#shared: Shared = { last: '', at: 0, offset: 0, corrected: 0 };
-	#sent = new Map<string, { corrected: number; hlc: string }>();
+	#isSet = false;
+	#shared: Shared = { last: '', at: 0, offset: 0, unsure: '', wrong: [] };
+	/** Whether the other windows could be told of it. */
+	#isTold = true;
+	/** What edits were sent as, by ID, so that one sent again is the same. */
+	#sent = new Map<string, { wrong: number; hlc: string }>();
+	/** And by the clock they were made with. */
+	#sentAs = new Map<string, string>();
 	#lastCut = 0;
+	/** The device's time, less how long this page has been open by a clock nobody can set. */
+	#opened = NaN;
 
 	constructor(readonly device = deviceId()) {
 		super(`${device}_${random(6)}`);
@@ -67,9 +89,12 @@ export class DeviceClock extends Clock {
 	#read() {
 		try {
 			const v = JSON.parse(localStorage.getItem(CLOCK_KEY) ?? 'null') as Partial<Shared> | null;
-			const { last, at, offset, corrected } = v ?? {};
-			if (typeof last === 'string' && [at, offset, corrected].every(Number.isFinite))
-				this.#shared = v as Shared;
+			const { last, at, offset, unsure, wrong } = v ?? {};
+			if (typeof last !== 'string' || ![at, offset].every(Number.isFinite)) return;
+			if (typeof unsure !== 'string' || !Array.isArray(wrong)) return;
+			// With no room to write in, what is there is older than what this window knows.
+			if (this.#isTold) this.#shared = v as Shared;
+			else if (last > this.#shared.last) this.#shared.last = last;
 		} catch {
 			// Storage blocked: the windows know nothing of each other's edits.
 		}
@@ -77,8 +102,9 @@ export class DeviceClock extends Clock {
 	#write() {
 		try {
 			localStorage.setItem(CLOCK_KEY, JSON.stringify(this.#shared));
+			this.#isTold = true;
 		} catch {
-			// As above, or no room.
+			this.#isTold = false;
 		}
 	}
 
@@ -90,22 +116,44 @@ export class DeviceClock extends Clock {
 		// Someone set the clock back. Time goes on from where it was until the server says
 		// better: what is written next comes after what was written before. A clock that has
 		// gone forward can't be told from a device that was asleep, and is believed.
-		if (at < s.at - SLACK) s.offset += s.at - at;
+		const isBack = at < s.at - SLACK;
+		if (isBack) s.offset += s.at - at;
 		s.at = at;
-		return at + s.offset;
+		// After any jump it is not sure, nor is it when the page has just been opened.
+		const opened = at - performance.now();
+		const isSteady = Math.abs(opened - this.#opened) <= SLACK;
+		this.#opened = opened;
+		const isNews = !isSteady && !s.unsure;
+		if (isNews) s.unsure = random(6);
+		if (isBack || isNews) this.#write();
+		return Math.max(1, at + s.offset);
+	}
+
+	/** The name of the time since the clock was last sure, or empty while it is. */
+	get unsure(): string {
+		this.now();
+		return this.#shared.unsure || (this.#isSet ? '' : 'new');
 	}
 
 	/** Takes in the server's time, from an answer to what was asked at `began`. */
 	learn(server: number, began: number, ended = Date.now()) {
 		const took = ended - began;
-		if (!Number.isFinite(server) || took < 0 || took > SLOW) return;
-		this.isSet = true;
+		if (!(server > 0 && server < LATEST) || !(took >= 0 && took <= SLOW)) return;
 		// Whole milliseconds: the server takes no other clocks.
 		const wrong = Math.round(server - (this.now() - took / 2));
-		if (Math.abs(wrong) <= Math.max(SLACK, took)) return;
-		this.#shared.offset += wrong;
-		this.#shared.corrected += wrong;
+		this.#isSet = true;
+		const s = this.#shared;
+		const isWrong = Math.abs(wrong) > Math.max(SLACK, took);
+		if (!isWrong && !s.unsure) return;
+		if (isWrong) s.offset += wrong;
+		if (isWrong && s.unsure)
+			s.wrong = [...s.wrong, [s.unsure, wrong] as [string, number]].slice(-KNOWN);
+		s.unsure = '';
 		this.#write();
+	}
+	/** How wrong the clock was when something was made here, as far as is known by now. */
+	#wrongIn(made: Made | undefined): number {
+		return this.#shared.wrong.find(([unsure]) => unsure === made?.unsure)?.[1] ?? 0;
 	}
 
 	override tick(now = this.now(), after = ''): string {
@@ -122,8 +170,9 @@ export class DeviceClock extends Clock {
 		return hlc;
 	}
 
-	override mark(after: string) {
-		return { corrected: this.#shared.corrected, ...(after ? { after } : {}) };
+	override mark(after = ''): Made {
+		const { unsure } = this.#shared;
+		return { ...(unsure ? { unsure } : {}), ...(after ? { after } : {}) };
 	}
 
 	/**
@@ -132,34 +181,40 @@ export class DeviceClock extends Clock {
 	 */
 	asSent({ made, ...op }: Op): Op {
 		const now = this.now();
-		const { corrected } = this.#shared;
-		const wrong = corrected - (made?.corrected ?? corrected);
+		const wrong = this.#wrongIn(made);
 		const was = timeOf(op.hlc);
 		if (!wrong && was <= now + AHEAD) return op;
 		const before = this.#sent.get(op.opId);
-		if (before?.corrected === corrected) return redated(op, before.hlc);
+		if (before?.wrong === wrong) return redated(op, before.hlc, wrong);
 		let ms = was + wrong;
 		if (ms > now + AHEAD) ms = this.#lastCut = Math.max(now, this.#lastCut + 1);
 		let hlc = dated(ms, op.hlc.slice(14));
 		const after = (made?.after && this.#sentAs.get(made.after)) || made?.after || '';
-		if (HLC_PATTERN.test(after) && hlc <= after && timeOf(after) <= now + SEEN_AHEAD)
+		// What is further ahead than that was written while the server's clock was wrong. The
+		// server knows, and puts this after it.
+		if (HLC_PATTERN.test(after) && hlc <= after && timeOf(after) < now + AHEAD)
 			hlc = dated(timeOf(after) + 1, op.hlc.slice(14));
-		this.#sent.set(op.opId, { corrected, hlc });
+		this.#sent.set(op.opId, { wrong, hlc });
 		this.#sentAs.set(op.hlc, hlc);
-		return redated(op, hlc);
+		return redated(op, hlc, wrong);
 	}
-	/** What the clocks of edits were sent as. */
-	#sentAs = new Map<string, string>();
 }
 
-/** An edit with another clock, and with the times in it that were taken as it was made. */
-function redated(op: Op, hlc: string): Op {
+/**
+ * An edit with another clock, and with the times in it that were taken as it was made.
+ * What was deleted together has the very same time and comes back together, so that moves
+ * by as much for all of it.
+ */
+function redated(op: Op, hlc: string, wrong: number): Op {
 	if (hlc === op.hlc) return op;
 	const fields = { ...op.fields };
 	for (const [name, value] of Object.entries(fields)) {
 		const at = name.endsWith('_at') && typeof value === 'string' ? Date.parse(value) : NaN;
-		if (Math.abs(at - timeOf(op.hlc)) < SLACK * 5)
-			fields[name] = new Date(at + timeOf(hlc) - timeOf(op.hlc)).toISOString();
+		const off = Math.abs(at - timeOf(op.hlc));
+		if (name === 'deleted_at' ? off < DELETED : off < AS_MADE) {
+			const by = name === 'deleted_at' ? wrong : timeOf(hlc) - timeOf(op.hlc);
+			fields[name] = new Date(at + by).toISOString();
+		}
 	}
 	return { ...op, hlc, fields };
 }
