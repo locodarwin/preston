@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { linkChoices } from '../docs/mentions';
 import { noteHref, noteTitle, UNFILED, whereIs } from '../notes';
 import { createSubnotebook, setSubnotebookDeleted } from './data';
 import { engine } from './engine.svelte';
+import type { Values } from './entities';
+import { startOf } from './hlc';
 import {
 	addFieldToNotes,
 	addNoteField,
@@ -263,6 +265,72 @@ describe('templates', () => {
 		expect(fields(note)).toEqual(['Born=May 4', 'Home=', 'Car=']);
 		await moveField(ws, note, noteFieldId(note, 'home'), -1);
 		expect(fields(note)).toEqual(['Home=', 'Born=May 4', 'Car=']);
+	});
+
+	it('taken off again by undo go only while they are empty, on whichever device', async () => {
+		const note = await createNote(ws, { subnotebookId: house, title: 'Sam' });
+		await setNoteTemplate(ws, note, await person());
+		const id = noteFieldId(note, 'born');
+		const filled = 'filled';
+		await engine.mutate(ws, 'note_field', filled, {
+			...{ note_id: note, field_id: null, name: 'Car', kind: 'short_text' },
+			...{ value: 'Red', sort_key: 'z', deleted_at: null }
+		});
+		const edits = vi.spyOn(engine, 'mutate');
+		const deletes = (of: string) =>
+			edits.mock.calls
+				.filter(([, , which, values]) => which === of && (values as Values).deleted_at)
+				.map(([, , , , opts]) => !!opts?.ifBlank);
+		await engine.undo();
+		await engine.undo();
+		expect(fields(note)).toEqual([]);
+		expect(deletes(id)).toEqual([true]);
+		expect(deletes(filled)).toEqual([false]);
+		edits.mockRestore();
+	});
+
+	describe('given to one note on two devices while apart', () => {
+		const at = (seconds: number) =>
+			`${String(Date.now() + seconds * 1000).padStart(13, '0')}-0000-other`;
+		const says = (id: string, fields: Values, clock: string) =>
+			lib().remote(
+				'note_field',
+				id,
+				fields,
+				Object.fromEntries(Object.keys(fields).map((k) => [k, clock]))
+			);
+
+		it('show what the other one wrote in them, though it was written first', async () => {
+			const note = await createNote(ws, { subnotebookId: house, title: 'Sam' });
+			await setNoteTemplate(ws, note, await person());
+			const id = noteFieldId(note, 'born');
+			// The other device made it at another time, and filled it in, and gave it another name.
+			says(
+				id,
+				{ note_id: note, field_id: 'born', kind: 'date', value: '', name: 'Born' },
+				startOf(at(-90))
+			);
+			says(id, { value: 'May 4' }, at(-60));
+			says(id, { name: 'Birthday' }, at(-50));
+			expect(fields(note)).toEqual(['Birthday=May 4', 'Home=']);
+			// One taken off there before it was made here is here.
+			says(id, { deleted_at: new Date().toISOString() }, at(-40));
+			expect(fields(note)).toEqual(['Birthday=May 4', 'Home=']);
+			// Emptied here by hand it is empty, whatever was written before.
+			await setFieldValue(ws, id, '');
+			says(id, { value: 'May 5' }, at(-30));
+			expect(fields(note)).toEqual(['Birthday=', 'Home=']);
+		});
+
+		it('do not take what this one wrote in them', async () => {
+			const note = await createNote(ws, { subnotebookId: house, title: 'Sam' });
+			await setNoteTemplate(ws, note, await person());
+			const id = noteFieldId(note, 'born');
+			await setFieldValue(ws, id, 'May 4');
+			const start = { note_id: note, field_id: 'born', kind: 'date', value: '', name: 'Born' };
+			says(id, start, startOf(at(30)));
+			expect(fields(note)).toEqual(['Born=May 4', 'Home=']);
+		});
 	});
 });
 

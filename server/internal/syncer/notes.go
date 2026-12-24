@@ -11,6 +11,7 @@ package syncer
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"regexp"
 	"slices"
@@ -304,6 +305,32 @@ func (s *Service) checkNoteField(ctx context.Context, tx *sql.Tx, v *viewer, r *
 		}
 	}
 	return nil
+}
+
+// startsField is whether an op makes a template's field on a note, with nothing in it
+// yet. Two devices that gave the note the template while apart both make it, and all
+// that such an op says is how the field starts: what was typed in it, or a name it was
+// given, stands, whichever comes first and whichever was made last. The app sends these
+// under a clock older than any other (startClock). An app from before it did so says
+// all of it with one clock, which counts for no more than that here.
+func startsField(e *entity, op Op) bool {
+	if e.name != "note_field" || !op.synced() || op.Fields["note_id"] == nil {
+		return false
+	}
+	var field, value *string
+	_ = json.Unmarshal(op.Fields["field_id"], &field)
+	_ = json.Unmarshal(op.Fields["value"], &value)
+	return field != nil && (value == nil || *value == "")
+}
+
+// wakeField brings back a field that was taken off the note while it was empty, once
+// there are words for it: they were typed on a device that had not heard.
+func wakeField(e *entity, r *row, previous map[string]any, op Op, accepted, news *[]string) {
+	if e.name != "note_field" || !op.synced() || !r.exists || op.Fields["deleted_at"] != nil || r.values["deleted_at"] == nil ||
+		previous["value"] != "" || r.values["value"] == "" {
+		return
+	}
+	correct(r, previous, op, "deleted_at", nil, accepted, news)
 }
 
 // fieldNames is whether what a link or picture field holds is there: a note

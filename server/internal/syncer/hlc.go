@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -70,10 +71,19 @@ func madeAt(clock string) (time.Time, bool) {
 	return time.UnixMilli(ms), err == nil
 }
 
+// startClock is the clock of how a row starts that two devices may both make: older than
+// any edit's, so that what anyone wrote in it stands. The app has the same (hlc.ts).
+func startClock(hlc string) string { return neverClock + hlc[len(neverClock):] }
+
+const neverClock = "0000000000000-0000"
+
 // isNewer says whether an op of hlc is newer than what a field holds.
 func isNewer(hlc, clock string, now time.Time) bool {
 	if hlc > clock {
 		return true
+	}
+	if strings.HasPrefix(hlc, neverClock) {
+		return false
 	}
 	// When it was made may be from the future too: the server's clock was wrong twice.
 	if made, ok := madeAt(clock); ok && !made.After(now.Add(heldAhead)) {

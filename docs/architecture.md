@@ -96,6 +96,8 @@ Each person has an Unfiled in each notebook they are in, guests too, whatever th
 
 Two devices that are offline may make the same row: a word, a template's field on a note, a link to a file. The ID of such a row is a hash of what it stands for (`syncer/workedids.go`), so they make one. The server refuses any other ID for it, and refuses an ID of that shape (a version 8 UUID) for anything else. `shared/id-vectors.json` holds the cases both sides are tested against.
 
+What each of the two says of the new row is only how it starts: an empty field, with the name the template gives it. The app sends that under a clock older than any edit's (`startOf` in `sync/hlc.ts`), and an ordinary edit beside it that says the row is there. So whatever a person wrote in the row, on either device, stays, whichever of the two is heard of first. The server treats the making of a template's field by an older app the same way (`startsField` in `syncer/notes.go`). When a note goes by another template, the empty fields of the last one are taken off with `ifBlank`: one that someone filled in elsewhere stays, and comes back when its words arrive later.
+
 ## Moving notes
 
 Moving a note is setting `subnotebook_id`, `unfiled_by` and `parent_id`. A move takes every note under it along, at any depth and those in the trash too, and everything on each. A move within what a person sees is an ordinary change. One between a subnotebook and an Unfiled, or between two subnotebooks, can also change who sees the note, and that is the part of Preston most able to lose words or show them to the wrong person. Four rules keep it safe:

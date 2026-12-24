@@ -9,6 +9,7 @@ import type { Clock, Made } from './hlc';
 import { linksIn } from '../links';
 import { countTags, type TagCount } from '../tags';
 import { bySortKey } from './sortkey';
+import { startOf } from './hlc';
 import {
 	DEFAULTS,
 	FIELD_KINDS,
@@ -361,9 +362,15 @@ export class Replica {
 
 	/**
 	 * Works out a local edit without applying it: the op that records it and
-	 * the row as it will be. The engine saves both, then calls apply.
+	 * the row as it will be. The engine saves both, then calls apply. `starts` says that it
+	 * is only how a row starts that another device may have made too (hlc.ts).
 	 */
-	prepare(entity: Entity, id: string, given: Values): { op: Op; row: Row; part: Part } {
+	prepare(
+		entity: Entity,
+		id: string,
+		given: Values,
+		starts = false
+	): { op: Op; row: Row; part: Part } {
 		// A NUL, pasted or imported, is taken out: the server refuses text
 		// holding one (Postgres can't store it), and nothing shows it.
 		const fields: Values = Object.fromEntries(
@@ -372,8 +379,9 @@ export class Replica {
 		const old = this.get(entity, id);
 		const before = Object.keys(fields).map((name) => old?.clocks[name] ?? '');
 		const after = before.sort().at(-1) ?? '';
-		const hlc = this.clock.tick(undefined, after);
-		const made = this.clock.mark(after);
+		const now = this.clock.tick(undefined, after);
+		const hlc = starts ? startOf(now) : now;
+		const made = starts ? undefined : this.clock.mark(after);
 		const values = { ...(old?.values ?? DEFAULTS[entity]) };
 		const clocks = { ...(old?.clocks ?? {}) };
 		const lists = old ? (LISTS[entity] ?? []).filter((name) => name in fields) : [];
