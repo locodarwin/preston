@@ -54,10 +54,13 @@ export function keysBeside(
 	onto: Note,
 	where: 'before' | 'after'
 ): { before: string | null; after: string | null } {
-	const own = siblings
-		.filter((n) => n.id !== note.id && !n.pinnedAt === !note.pinnedAt)
-		.sort(bySortKey);
-	const at = own.findIndex((n) => n.id === onto.id);
-	const to = at >= 0 ? at + (where === 'after' ? 1 : 0) : note.pinnedAt ? own.length : 0;
-	return { before: own[to - 1]?.sortKey ?? null, after: own[to]?.sortKey ?? null };
+	const all = siblings.filter((n) => n.id !== note.id).sort(bySortKey);
+	const own = all.filter((n) => !n.pinnedAt === !note.pinnedAt);
+	let by = onto;
+	if (!own.includes(onto) && own.length) {
+		by = note.pinnedAt ? own.at(-1)! : own[0];
+		where = note.pinnedAt ? 'after' : 'before';
+	}
+	const at = all.findIndex((n) => n.id === by.id) + (where === 'after' ? 1 : 0);
+	return { before: all[at - 1]?.sortKey ?? null, after: all[at]?.sortKey ?? null };
 }

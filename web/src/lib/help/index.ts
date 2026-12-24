@@ -39,6 +39,11 @@ export const HELP: Topic[] = [
 				keywords: ['sort', 'order', 'by name', 'by date', 'newest', 'pin', 'unpin', 'top', 'first']
 			},
 			{
+				id: 'duplicating',
+				title: 'Duplicating a note',
+				keywords: ['duplicate', 'copy', 'copy a note', 'clone', 'again']
+			},
+			{
 				id: 'several',
 				title: 'Several notes at once',
 				keywords: [

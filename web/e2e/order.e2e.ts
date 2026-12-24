@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './test';
-import { make, makeSubnotebook, newOwner, sortKey } from './helpers';
+import { apiCall, make, makeSubnotebook, newOwner, noteText, noteTitle, sortKey } from './helpers';
 
 // How notes are kept in order: sorted, pinned, copied, put away, marked and found again.
 
@@ -30,7 +30,7 @@ async function fromRow(page: Page, name: string, choice: string) {
 		await row(page, name).focus();
 		await page.keyboard.press('Shift+F10');
 	}
-	await page.getByRole('menuitem', { name: choice, exact: true }).click();
+	await page.getByRole('menuitem', { name: new RegExp(`^${choice}`) }).click();
 }
 
 test('notes are sorted by name and back by hand, with a pinned one first', async ({ browser }) => {
@@ -64,4 +64,25 @@ test('notes are sorted by name and back by hand, with a pinned one first', async
 	await expect(rows(page)).toHaveText(
 		onPhone(page) ? ['Tools', 'Beds', 'Seeds'] : ['Beds', 'Tools', 'Seeds']
 	);
+});
+
+test('a note is duplicated with what is under it', async ({ browser }) => {
+	const { page, notebook } = await newOwner(browser);
+	const { id, ids } = await withNotes(page, notebook.id, ['Trip', 'Trip/Packing', 'Later']);
+	await apiCall(page, 'PATCH', `/notebooks/${notebook.id}/notes/${ids.Trip}`, {
+		body: `Take the [list](/notes?note=${ids.Packing}).`,
+		tags: ['travel']
+	});
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	await fromRow(page, 'Trip', 'Duplicate');
+	await expect(noteTitle(page)).toHaveValue('Trip copy');
+	await expect(noteText(page)).toContainText('Take the list.');
+	const { body } = await apiCall(page, 'GET', `/notebooks/${notebook.id}/notes`);
+	const notes = body.items as { id: string; title: string; parent_id: string; body: string }[];
+	const copy = notes.find((n) => n.title === 'Trip copy')!;
+	const under = notes.find((n) => n.parent_id === copy.id)!;
+	expect(under.title).toBe('Packing');
+	expect(copy.body).toContain(under.id);
+	if (onPhone(page)) await page.getByRole('button', { name: 'Show the list of notes' }).click();
+	await expect(rows(page)).toHaveText([/Trip/, /Trip copy/, 'Later']);
 });

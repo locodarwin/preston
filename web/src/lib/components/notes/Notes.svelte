@@ -12,6 +12,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { announce } from '../../announce.svelte';
+	import { messageOf } from '../../api/client';
 	import type { MenuItem, MenuSource } from '../../contextMenu.svelte';
 	import type { CommandId } from '../../keys/commands';
 	import { here } from '../../keys/here.svelte';
@@ -540,6 +541,20 @@
 		const said = what.length === 1 ? noteTitle(what[0]) : plural(what.length);
 		announce(on ? `Pinned ${said} to the top` : `Unpinned ${said}`);
 	}
+	/** Makes a copy of a note, with what is under it, and opens that. */
+	async function duplicate(p: Note) {
+		try {
+			if (p.id === note?.id) await view?.flush();
+			const { duplicateNote } = await import('../../sync/onServer');
+			const id = await duplicateNote(ws, p);
+			await open(id);
+			toasts.show(`Made a copy of "${noteTitle(p)}"`, {
+				onundo: () => void remove([replica!.note(id)!])
+			});
+		} catch (err) {
+			toasts.error(messageOf(err));
+		}
+	}
 	/** What else is done to a note, the same in its row's menu and in its own. */
 	function more(p: Note): MenuItem[] {
 		if (days || !mayEdit(ws, p.subnotebookId)) return [];
@@ -549,7 +564,8 @@
 				label: p.pinnedAt ? 'Unpin' : 'Pin to the top',
 				command: 'note.pin',
 				run: () => pin([p])
-			}
+			},
+			...(p.day ? [] : [{ id: 'duplicate', label: 'Duplicate', run: () => duplicate(p) }])
 		];
 	}
 	/** What a key pressed on a row does (keys/commands.ts, "note"). */

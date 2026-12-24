@@ -3270,6 +3270,11 @@ type LostLink struct {
 	TargetId string `json:"target_id"`
 }
 
+// MadeNote defines model for MadeNote.
+type MadeNote struct {
+	Id string `json:"id"`
+}
+
 // Member defines model for Member.
 type Member struct {
 	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
@@ -6082,6 +6087,12 @@ type UploadNoteAttachmentParams struct {
 	User *string `form:"user,omitempty" json:"user,omitempty"`
 }
 
+// DuplicateNoteJSONBody defines parameters for DuplicateNote.
+type DuplicateNoteJSONBody struct {
+	// SortKey Where it goes among the notes beside it. Last, when left out.
+	SortKey *string `json:"sort_key,omitempty"`
+}
+
 // ListSavedSearchesParams defines parameters for ListSavedSearches.
 type ListSavedSearchesParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
@@ -6475,6 +6486,9 @@ type UpdateNoteJSONRequestBody = NotePatch
 
 // UploadNoteAttachmentMultipartRequestBody defines body for UploadNoteAttachment for multipart/form-data ContentType.
 type UploadNoteAttachmentMultipartRequestBody UploadNoteAttachmentMultipartBody
+
+// DuplicateNoteJSONRequestBody defines body for DuplicateNote for application/json ContentType.
+type DuplicateNoteJSONRequestBody DuplicateNoteJSONBody
 
 // FetchNoteLinkedImageJSONRequestBody defines body for FetchNoteLinkedImage for application/json ContentType.
 type FetchNoteLinkedImageJSONRequestBody = LinkedImage
@@ -7321,6 +7335,9 @@ type ServerInterface interface {
 
 	// (POST /notebooks/{notebookId}/notes/{noteId}/attachments)
 	UploadNoteAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, params UploadNoteAttachmentParams)
+
+	// (POST /notebooks/{notebookId}/notes/{noteId}/duplicate)
+	DuplicateNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
 
 	// (POST /notebooks/{notebookId}/notes/{noteId}/linked-images)
 	FetchNoteLinkedImage(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
@@ -14559,6 +14576,41 @@ func (siw *ServerInterfaceWrapper) UploadNoteAttachment(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// DuplicateNote operation middleware
+func (siw *ServerInterfaceWrapper) DuplicateNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DuplicateNote(w, r, notebookId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // FetchNoteLinkedImage operation middleware
 func (siw *ServerInterfaceWrapper) FetchNoteLinkedImage(w http.ResponseWriter, r *http.Request) {
 
@@ -16337,6 +16389,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/tag-changes", wrapper.ChangeTag)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/trash", wrapper.ListTrash)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/versions", wrapper.ListNoteVersions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/duplicate", wrapper.DuplicateNote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/attachments", wrapper.UploadNoteAttachment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/linked-images", wrapper.FetchNoteLinkedImage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/attachments/{attachmentId}/file", wrapper.DownloadAttachment)

@@ -40,14 +40,14 @@ describe('a note put beside another', () => {
 	];
 	const [p, a, q, b] = list;
 
-	it('goes between the notes of its own kind', () => {
-		expect(keysBeside(list, b, a, 'before')).toEqual({ before: null, after: 'a1' });
+	it('goes right beside the one it is put by', () => {
+		expect(keysBeside(list, b, a, 'before')).toEqual({ before: 'a0', after: 'a1' });
 		expect(keysBeside(list, a, b, 'after')).toEqual({ before: 'a3', after: null });
-		expect(keysBeside(list, p, q, 'after')).toEqual({ before: 'a2', after: null });
+		expect(keysBeside(list, p, q, 'after')).toEqual({ before: 'a2', after: 'a3' });
 	});
 
 	it('stays with its own kind when dropped among the other', () => {
-		expect(keysBeside(list, b, p, 'before')).toEqual({ before: null, after: 'a1' });
-		expect(keysBeside(list, p, b, 'after')).toEqual({ before: 'a2', after: null });
+		expect(keysBeside(list, b, p, 'before')).toEqual({ before: 'a0', after: 'a1' });
+		expect(keysBeside(list, p, b, 'after')).toEqual({ before: 'a2', after: 'a3' });
 	});
 });

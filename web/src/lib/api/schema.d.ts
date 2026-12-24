@@ -1602,6 +1602,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/notes/{noteId}/duplicate': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Makes a copy of a note beside it, with the notes under it: their text, tags, fields, icons, drawings and files. Links among them lead to the copies. The history, comments, locks and pins stay with the note, and archived notes under it are left out. The rows arrive by sync. For whoever can edit the note. */
+		post: operations['duplicateNote'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/notebooks/{notebookId}/notes/{noteId}/attachments': {
 		parameters: {
 			query?: never;
@@ -3549,6 +3566,9 @@ export interface components {
 				/** @description The address is at one of the domains tried. */
 				mustUse: boolean;
 			};
+		};
+		MadeNote: {
+			id: string;
 		};
 		LinkedImage: {
 			/** @description The image's address, starting with http:// or https://. */
@@ -7930,6 +7950,37 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['NoteVersion'][];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	duplicateNote: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: {
+			content: {
+				'application/json': {
+					/** @description Where it goes among the notes beside it. Last, when left out. */
+					sort_key?: string;
+				};
+			};
+		};
+		responses: {
+			/** @description The copy's ID. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['MadeNote'];
 				};
 			};
 			default: components['responses']['Error'];

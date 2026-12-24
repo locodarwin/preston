@@ -69,6 +69,13 @@
 	/>. A note under another one goes to the top of those beside it. Unpin lets it go.
 </p>
 
+<h2 id="duplicating" tabindex="-1">Duplicating a note</h2>
+<p>
+	Duplicate, in a note's menu, makes a copy right after it: its text, tags, fields, pictures and
+	drawings, and the notes under it. Links between the notes copied lead to the copies. Comments and
+	history stay with the first one. It needs a connection.
+</p>
+
 <h2 id="several" tabindex="-1">Several notes at once</h2>
 <p>
 	Tick the boxes beside notes in the list to move them, or put them in the trash, together. In a

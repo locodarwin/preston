@@ -3402,6 +3402,53 @@
         }
       }
     },
+    "/notebooks/{notebookId}/notes/{noteId}/duplicate": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "operationId": "duplicateNote",
+        "description": "Makes a copy of a note beside it, with the notes under it: their text, tags, fields, icons, drawings and files. Links among them lead to the copies. The history, comments, locks and pins stay with the note, and archived notes under it are left out. The rows arrive by sync. For whoever can edit the note.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          },
+          {
+            "$ref": "#/components/parameters/NoteId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sort_key": {
+                    "type": "string",
+                    "description": "Where it goes among the notes beside it. Last, when left out."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The copy's ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeNote"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/notebooks/{notebookId}/notes/{noteId}/attachments": {
       "post": {
         "tags": [
@@ -10576,6 +10623,17 @@
                 "description": "The address is at one of the domains tried."
               }
             }
+          }
+        }
+      },
+      "MadeNote": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
           }
         }
       },
