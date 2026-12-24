@@ -76,6 +76,14 @@
 	history stay with the first one. It needs a connection.
 </p>
 
+<h2 id="archiving" tabindex="-1">Archiving a note</h2>
+<p>
+	Archive, in a note's menu, takes a note out of its list, with the notes under it, and deletes
+	nothing. Search and links still find it, and it says at its top that it is archived. Take it out,
+	there or under Archive in the left pane, puts it back where it was. To put a whole subnotebook
+	away, see <HelpLink topic="subnotebooks" section="archiving">Archiving a subnotebook</HelpLink>.
+</p>
+
 <h2 id="several" tabindex="-1">Several notes at once</h2>
 <p>
 	Tick the boxes beside notes in the list to move them, or put them in the trash, together. In a

@@ -66,6 +66,7 @@ export async function createNote(
 				parent_id: parentId,
 				created_by: me(),
 				...(template ? { template_id: template.id } : {}),
+				...(above?.archivedAt ? { archived_at: above.archivedAt } : {}),
 				title: note.title?.trim() ?? '',
 				body: note.body ?? '',
 				...(tags.length ? { tags } : {}),

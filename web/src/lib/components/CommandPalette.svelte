@@ -290,7 +290,7 @@
 				out.push({
 					id: 'g:' + note.id,
 					title: noteTitle(note),
-					hint: whereIs(replica, note),
+					hint: whereIs(replica, note) + (note.archivedAt ? ', archived' : ''),
 					icon: FileText,
 					s,
 					// eslint-disable-next-line svelte/no-navigation-without-resolve -- noteHref resolves it

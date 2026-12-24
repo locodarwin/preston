@@ -28,6 +28,7 @@
 	import { engine } from '../../sync/engine.svelte';
 	import { SORTS, type Note } from '../../sync/entities';
 	import {
+		archiveNotes,
 		createNote,
 		deleteNotes,
 		moveNotes,
@@ -132,7 +133,7 @@
 		const at = untrack(() => shown);
 		const moved = at && (noteId ? noteId === at : !phone) ? replica?.note(at) : undefined;
 		if (moved && !moved.deletedAt && moved.subnotebookId !== subnotebookId) return moved;
-		if (noteId) return notes.find((p) => p.id === noteId);
+		if (noteId) return notes.find((p) => p.id === noteId) ?? putAway(noteId);
 		if (phone) return undefined;
 		const last = untrack(() => lastNote(where));
 		return (
@@ -141,7 +142,13 @@
 			notes[0]
 		);
 	});
+	/** One in the archive is in no list, and opens from there, from search and by a link. */
+	function putAway(id: string): Note | undefined {
+		const p = replica?.note(id);
+		return p?.archivedAt && !p.deletedAt && p.subnotebookId === subnotebookId ? p : undefined;
+	}
 	$effect(() => {
+		if (note?.archivedAt) return;
 		if (note && !days && note.subnotebookId === subnotebookId) rememberNote(where, note.id);
 	});
 	/** The note on the screen, unless it is this person who takes it elsewhere. */
@@ -158,11 +165,13 @@
 	});
 	/** The notes beside one: those here, or those where it was moved to. */
 	const beside = (p: Note): Note[] =>
-		!days && p.subnotebookId === subnotebookId
-			? notes
-			: replica
-				? listedNotes(replica, p.subnotebookId)
-				: [];
+		p.archivedAt
+			? (replica?.withArchived(p.subnotebookId) ?? [])
+			: !days && p.subnotebookId === subnotebookId
+				? notes
+				: replica
+					? listedNotes(replica, p.subnotebookId)
+					: [];
 	// Words of this person's that lose their place on a note are kept, the note open or not.
 	$effect(() => {
 		const notebook = ws;
@@ -541,6 +550,29 @@
 		const said = what.length === 1 ? noteTitle(what[0]) : plural(what.length);
 		announce(on ? `Pinned ${said} to the top` : `Unpinned ${said}`);
 	}
+	/** Puts notes in the archive, with what is under each. */
+	async function archive(what: Note[]) {
+		const ids = new Set(what.flatMap((p) => [p, ...under(beside(p), p.id)]).map((p) => p.id));
+		const were = what.some((p) => picking.has(p.id));
+		const next = rowAfter(ids);
+		const at = note && ids.has(note.id) ? note : undefined;
+		if (at) await view?.flush();
+		const top = what.length === 1 ? what[0] : null;
+		const { done, undo } = engine.track(() =>
+			archiveNotes(
+				ws,
+				what.map((p) => p.id)
+			)
+		);
+		await done;
+		settle(were, []);
+		if (at) await go({ note: top?.parentId ?? null, template: null, thread: null }, true);
+		await refocus(next);
+		toasts.show(`Archived ${top ? `"${noteTitle(top)}"` : plural(what.length)}`, {
+			onundo: () => void undo().then((ok) => (ok && at ? open(at.id) : undefined))
+		});
+	}
+	const takeOut = (p: Note) => void import('../../menus').then((m) => m.takeOutNote(ws, p));
 	/** Makes a copy of a note, with what is under it, and opens that. */
 	async function duplicate(p: Note) {
 		try {
@@ -565,7 +597,10 @@
 				command: 'note.pin',
 				run: () => pin([p])
 			},
-			...(p.day ? [] : [{ id: 'duplicate', label: 'Duplicate', run: () => duplicate(p) }])
+			...(p.day ? [] : [{ id: 'duplicate', label: 'Duplicate', run: () => duplicate(p) }]),
+			p.archivedAt
+				? { id: 'archive', label: 'Take out of the archive', run: () => takeOut(p) }
+				: { id: 'archive', label: 'Archive', run: () => archive([p]) }
 		];
 	}
 	/** What a key pressed on a row does (keys/commands.ts, "note"). */
@@ -606,6 +641,7 @@
 						tag: tagPicked,
 						pinned: picking.picked.every((p) => p.pinnedAt),
 						pin: () => pin(picking.picked),
+						archive: () => archive(picking.picked),
 						remove: () => remove(picking.picked),
 						clear: picking.clear
 					})
@@ -673,6 +709,15 @@
 			byHand={sortBy === 'hand'}
 		/>
 	{/if}
+{/snippet}
+
+{#snippet archivedNotice()}
+	<p class="notice" role="status">
+		This note is archived.
+		{#if note && mayEdit(ws, note.subnotebookId)}
+			<Button size="sm" onclick={() => note && takeOut(note)}>Take it out</Button>
+		{/if}
+	</p>
 {/snippet}
 
 <div
@@ -861,7 +906,7 @@
 			tree={list}
 			{more}
 			unmade={days?.unmade}
-			over={days?.over}
+			over={note.archivedAt ? archivedNotice : days?.over}
 			end={days?.end}
 		/>
 	{:else if !listShown || !phone}
@@ -974,6 +1019,14 @@
 {/if}
 
 <style>
+	.notice {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		margin: 0 0 var(--space-3);
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
+	}
 	.notes {
 		display: grid;
 		grid-template-columns: 240px minmax(0, 1fr);

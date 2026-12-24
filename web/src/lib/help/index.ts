@@ -44,6 +44,11 @@ export const HELP: Topic[] = [
 				keywords: ['duplicate', 'copy', 'copy a note', 'clone', 'again']
 			},
 			{
+				id: 'archiving',
+				title: 'Archiving a note',
+				keywords: ['archive', 'put away', 'hide', 'take out']
+			},
+			{
 				id: 'several',
 				title: 'Several notes at once',
 				keywords: [

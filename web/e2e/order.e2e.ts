@@ -86,3 +86,23 @@ test('a note is duplicated with what is under it', async ({ browser }) => {
 	if (onPhone(page)) await page.getByRole('button', { name: 'Show the list of notes' }).click();
 	await expect(rows(page)).toHaveText([/Trip/, /Trip copy/, 'Later']);
 });
+
+test('a note is archived with what is under it, found, and taken out', async ({ browser }) => {
+	const { page, notebook } = await newOwner(browser);
+	const { id } = await withNotes(page, notebook.id, ['Boiler', 'Boiler/Manual', 'Roof']);
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	await fromRow(page, 'Boiler', 'Archive');
+	await expect(rows(page)).toHaveText(['Roof']);
+	await expect(page.getByText('Archived "Boiler"')).toBeVisible();
+
+	await page.goto(`/archive?ws=${notebook.id}`);
+	const put = page.getByRole('list', { name: 'Archived notes' });
+	await expect(put.getByRole('listitem')).toHaveCount(1);
+	await put.getByRole('link', { name: 'Boiler' }).click();
+	await expect(noteTitle(page)).toHaveValue('Boiler');
+	await expect(page.getByText('This note is archived.')).toBeVisible();
+	await page.getByRole('button', { name: 'Take it out' }).click();
+	await expect(page.getByText('This note is archived.')).toHaveCount(0);
+	if (onPhone(page)) await page.getByRole('button', { name: 'Show the list of notes' }).click();
+	await expect(rows(page)).toHaveText([/Boiler/, 'Roof']);
+});
