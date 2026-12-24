@@ -712,7 +712,7 @@ func TestRowsReachDevices(t *testing.T) {
 		c := got[len(got)-1].(map[string]any)
 		fields, clocks := c["fields"].(map[string]any), c["clocks"].(map[string]any)
 		// Every field, the ones left out as well.
-		if c["id"] != note || len(fields) != 14 {
+		if c["id"] != note || len(fields) != 15 {
 			t.Fatalf("the change = %v", c)
 		}
 		for name, clock := range clocks {

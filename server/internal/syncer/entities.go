@@ -140,6 +140,9 @@ const fieldValueDoc = "What it says, or empty. By kind: short_text, date and cho
 // lockedByDoc says what a note's lock is, for the API reference.
 const lockedByDoc = "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
 
+// changedByDoc says who last changed a note.
+const changedByDoc = "Who last changed it: its title, text, tags, fields or place. Null once their account is gone."
+
 // tagsDoc says what a note's tags are.
 const tagsDoc = "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes."
 
@@ -211,6 +214,7 @@ var entities = map[string]*entity{
 			{name: "unfiled_by", kind: kSelf, nullable: true, doc: unfiledByDoc},
 			{name: "parent_id", kind: kRef, ref: "note", nullable: true, doc: "The note it is under, in the same place, or null at the top. Notes go 64 deep at most."},
 			{name: "created_by", kind: kSelf, required: true, immutable: true},
+			{name: "changed_by", kind: kUser, nullable: true, serverSet: true, doc: changedByDoc},
 			{name: "template_id", kind: kRef, ref: "note_template", nullable: true, doc: "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."},
 			{name: "title", kind: kString, max: 200, def: "", doc: "The title it was given, or empty. name says what it is called without one."},
 			{name: "body", kind: kText, max: 1_000_000, def: "", doc: noteBodyDoc},

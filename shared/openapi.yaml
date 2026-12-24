@@ -6008,7 +6008,7 @@ components:
     Note:
       description: "A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.\n\nbody is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the note's history (GET .../notes/{noteId}/versions). A link whose address in the app has ?note=<id> refers to that note; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the note is ![name](/api/v1/notebooks/<notebookId>/attachments/<attachmentId>/file)."
       type: object
-      required: [id, subnotebook_id, unfiled_by, parent_id, created_by, template_id, title, body, aliases, tags, picture_id, sort_key, deleted_at, locked_by, locked_at, name, created_at, updated_at]
+      required: [id, subnotebook_id, unfiled_by, parent_id, created_by, changed_by, template_id, title, body, aliases, tags, picture_id, sort_key, deleted_at, locked_by, locked_at, name, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         subnotebook_id:
@@ -6026,6 +6026,11 @@ components:
         created_by:
           type: string
           description: "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+        changed_by:
+          type: string
+          nullable: true
+          readOnly: true
+          description: "Who last changed it: its title, text, tags, fields or place. Null once their account is gone."
         template_id:
           type: string
           nullable: true

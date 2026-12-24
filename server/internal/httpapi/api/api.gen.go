@@ -2939,7 +2939,10 @@ type Note struct {
 	Aliases []string `json:"aliases"`
 
 	// Body The note as Markdown. The note itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
-	Body      string     `json:"body"`
+	Body string `json:"body"`
+
+	// ChangedBy Who last changed it: its title, text, tags, fields or place. Null once their account is gone.
+	ChangedBy *string    `json:"changed_by,omitempty"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 
 	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.

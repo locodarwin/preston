@@ -148,8 +148,9 @@ func TestCheckSchema(t *testing.T) {
 //
 // The tags of notes and templates came in 1: an app from before them names none, so its
 // edits leave them alone (TestAnOlderDeviceLeavesTagsAlone, TestTagsOfATemplateMerge).
+// Then who last changed a note, which only the server sets.
 var fingerprints = map[int]string{
-	1: "190e70327df83251",
+	1: "e558ba167ffc1b32",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

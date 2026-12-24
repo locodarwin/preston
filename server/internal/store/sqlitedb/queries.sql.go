@@ -1234,6 +1234,15 @@ func (q *Queries) DeleteUserRecoveryCodes(ctx context.Context, userID string) er
 	return err
 }
 
+const deleteUserSearches = `-- name: DeleteUserSearches :exec
+DELETE FROM saved_searches WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteUserSearches(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserSearches, userID)
+	return err
+}
+
 const deleteUserSecondStepDue = `-- name: DeleteUserSecondStepDue :exec
 DELETE FROM second_step_due WHERE user_id = ?1
 `
@@ -3013,6 +3022,7 @@ const listFormerMembers = `-- name: ListFormerMembers :many
 SELECT u.id, u.name, u.deleted_at FROM users u
 WHERE u.id IN (
     SELECT g.created_by FROM notes g WHERE g.notebook_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
+    UNION SELECT g.changed_by FROM notes g WHERE g.notebook_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
     UNION SELECT pc.author_id FROM note_comments pc JOIN notes g ON g.id = pc.note_id
         WHERE pc.notebook_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
     UNION SELECT pt.created_by FROM note_threads pt JOIN notes g ON g.id = pt.note_id
@@ -4442,6 +4452,7 @@ const listWorkers = `-- name: ListWorkers :many
 SELECT DISTINCT CAST(COALESCE(w.subnotebook_id, '') AS TEXT) AS subnotebook_id, CAST(COALESCE(w.unfiled_by, '') AS TEXT) AS unfiled_by, CAST(w.user_id AS TEXT) AS user_id FROM (
     SELECT g.subnotebook_id, g.unfiled_by, g.created_by AS user_id FROM notes g WHERE g.notebook_id = ?1
     UNION SELECT g.subnotebook_id, g.unfiled_by, g.locked_by FROM notes g WHERE g.notebook_id = ?1
+    UNION SELECT g.subnotebook_id, g.unfiled_by, g.changed_by FROM notes g WHERE g.notebook_id = ?1
     UNION SELECT g.subnotebook_id, g.unfiled_by, v.actor_id FROM note_versions v JOIN notes g ON g.id = v.note_id WHERE v.notebook_id = ?1
     UNION SELECT g.subnotebook_id, g.unfiled_by, c.author_id FROM note_comments c JOIN notes g ON g.id = c.note_id WHERE c.notebook_id = ?1
     UNION SELECT g.subnotebook_id, g.unfiled_by, t.created_by FROM note_threads t JOIN notes g ON g.id = t.note_id WHERE t.notebook_id = ?1

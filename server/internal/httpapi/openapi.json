@@ -11875,6 +11875,7 @@
           "unfiled_by",
           "parent_id",
           "created_by",
+          "changed_by",
           "template_id",
           "title",
           "body",
@@ -11912,6 +11913,12 @@
           "created_by": {
             "type": "string",
             "description": "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+          },
+          "changed_by": {
+            "type": "string",
+            "nullable": true,
+            "readOnly": true,
+            "description": "Who last changed it: its title, text, tags, fields or place. Null once their account is gone."
           },
           "template_id": {
             "type": "string",

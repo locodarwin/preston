@@ -75,6 +75,8 @@ export const DEFAULTS: Record<Entity, Values> = {
 		parent_id: null,
 		// Required: who made it.
 		created_by: '',
+		// Who last changed it, as the server says; null until it has.
+		changed_by: null,
 		template_id: null,
 		title: '',
 		body: '',

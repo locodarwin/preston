@@ -4180,6 +4180,8 @@ export interface components {
 			parent_id: string | null;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by: string;
+			/** @description Who last changed it: its title, text, tags, fields or place. Null once their account is gone. */
+			readonly changed_by: string | null;
 			/** @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note. */
 			template_id: string | null;
 			/** @description The title it was given, or empty. name says what it is called without one. */
