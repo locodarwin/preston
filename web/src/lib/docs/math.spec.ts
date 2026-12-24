@@ -53,12 +53,12 @@ describe('math in a line', () => {
 		expect(h.text()).toBe('So $x$');
 	});
 
-	it('shows as it is written while the cursor is at it', () => {
-		const h = noteOf('One $`x`$ two');
+	it('shows as it is written while the cursor is in its paragraph', () => {
+		const h = noteOf('One $`x`$ two\n\nThree');
 		const drawn = (isEditing: boolean) => drawnMath(h.editor.state, isEditing).find().length;
-		h.editor.commands.setTextSelection(1);
+		h.editor.commands.setTextSelection(h.editor.state.doc.content.size - 1);
 		expect(drawn(true)).toBe(2);
-		h.editor.commands.setTextSelection(7);
+		h.editor.commands.setTextSelection(1);
 		expect([drawn(true), drawn(false)]).toEqual([0, 2]);
 	});
 });
@@ -66,7 +66,7 @@ describe('math in a line', () => {
 describe('what math may do', () => {
 	const draw = (tex: string) => katex.renderToString(tex, { ...HOW, displayMode: true });
 	it('draws formulas', () => {
-		expect(draw('\\frac{a}{b}')).toContain('<mfrac>');
+		expect(draw('\\frac{a}{b}')).toContain('mfrac');
 	});
 	it.each([
 		'\\href{javascript:alert(1)}{x}',

@@ -75,8 +75,9 @@
 <p>
 	Type <code>/</code> at the start of a line for a menu of what can go there: a heading, a bulleted
 	or numbered list, a checklist, a table, two or three columns, a foldable section, a diagram, a
-	drawing, a code block, math, a quote, a note, tip or warning box, an image or a divider. Keep
-	typing to narrow it, choose with the arrow keys and Enter, or press Escape to keep the
+	drawing, a code block, math, another note, a quote, a note, tip or warning box, an image or a
+	divider. Keep typing to narrow it, choose with the arrow keys and Enter, or press Escape to keep
+	the
 	<code>/</code> as it is.
 </p>
 <p>A checklist's boxes tick as you click them.</p>
@@ -181,9 +182,9 @@
 <h2 id="math" tabindex="-1">Math</h2>
 <p>
 	Type a formula in LaTeX between two dollar signs, as in <code>$x^2$</code>, and go on with a space
-	or a period: it is drawn in the line. Undo right after that leaves what you typed. For a formula
-	on a line of its own, choose Math from the <code>/</code> menu. Put the cursor in a formula, or click
-	it, to change it.
+	or a period: it is math, drawn once the cursor leaves the paragraph. Undo right after that leaves
+	what you typed. For a formula on a line of its own, choose Math from the <code>/</code> menu. Put the
+	cursor in a formula, or click it, to change it.
 </p>
 <p>
 	In Markdown a formula in a line is code between dollar signs, <code>$`x^2`$</code>, and one on its

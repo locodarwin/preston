@@ -1364,7 +1364,12 @@
 		outline: var(--focus-ring-width) solid var(--focus-ring-color);
 		border-radius: var(--radius-md);
 	}
-	/* Math in a line (docs/math.ts): drawn, and as it is written while the cursor is at it. */
+	/* The link that a note shown here stands in place of (docs/shownNotes.svelte.ts). */
+	.doc :global(.shown-note-link) {
+		display: none;
+	}
+	/* Math in a line (docs/math.ts): drawn, and as it is written while the cursor is in its
+	   paragraph. */
 	.doc :global(.math) {
 		cursor: default;
 	}
@@ -1373,7 +1378,7 @@
 		font-family: var(--font-mono);
 		font-size: 0.9em;
 	}
-	.doc :global(.math-hidden) {
+	.doc :global(:is(.math-hidden, code:has(> .math-hidden))) {
 		display: none;
 	}
 	/* Boxes: GitHub's note, tip, important, warning and caution. */

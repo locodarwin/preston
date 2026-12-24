@@ -1,6 +1,6 @@
 // Math in a line: LaTeX as code between two dollar signs, $`x^2`$, as GitHub and GitLab write
 // it. The document has only that, so an app that doesn't know it shows the code. It is drawn
-// in its place, and shows as it is written while the cursor is at it. A block of math is a code
+// in its place, and shows as it is written while the cursor is in its paragraph. A block of math is a code
 // block in the language `math` (nodeviews.svelte.ts). KaTeX loads with the first there is.
 import { Extension } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -97,10 +97,12 @@ function typedMath(view: EditorView): boolean {
 const key = new PluginKey<{ focused: boolean }>('inlineMath');
 
 export function drawnMath(state: EditorState, isEditing: boolean): DecorationSet {
-	const { from, to } = state.selection;
+	const { $from, $to } = state.selection;
+	const [first, last] = [$from.start(), $to.end()];
 	const marks: Decoration[] = [];
 	for (const f of formulasIn(state.doc)) {
-		if (isEditing && from <= f.to && to >= f.from) continue;
+		// In the whole paragraph: beside something hidden, browsers put what is typed elsewhere.
+		if (isEditing && f.to >= first && f.from <= last) continue;
 		marks.push(
 			Decoration.widget(f.from, (view, at) => widget(view, f.source, at), {
 				side: -1,
@@ -128,9 +130,10 @@ export const InlineMath = Extension.create({
 					return drawnMath(state, key.getState(state)!.focused);
 				},
 				handleTextInput(view, _from, _to, text) {
-					if (/^[\s.,;:!?)\]}"'”’]$/.test(text)) typedMath(view);
-					// What was typed goes in after it.
-					return false;
+					if (!/^[\s.,;:!?)\]}"'”’]$/.test(text) || !typedMath(view)) return false;
+					// The browser would put it in the line as it was before.
+					view.dispatch(view.state.tr.insertText(text));
+					return true;
 				},
 				handleKeyDown(view, event) {
 					if (event.key === 'Enter') typedMath(view);

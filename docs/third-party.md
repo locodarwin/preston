@@ -47,7 +47,7 @@ The licenses below are those named by the packages of [wooorm/dictionaries](http
 
 ## Math
 
-[KaTeX](https://github.com/KaTeX/KaTeX) by Khan Academy and others, under the MIT license, draws math. It is a package in `web/package.json`, which diagrams need as well. Only its program ships with math: its fonts and styles are not used.
+[KaTeX](https://github.com/KaTeX/KaTeX) by Khan Academy and others, under the MIT license, draws math. It is a package in `web/package.json`, which diagrams need as well. Its fonts ship with it, under the SIL Open Font License.
 
 ## Emoji
 
