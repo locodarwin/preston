@@ -100,6 +100,7 @@
 		$state.raw<typeof import('#lib/components/NotificationPanel.svelte').default>();
 	const loadPanel = () =>
 		import('#lib/components/NotificationPanel.svelte').then((m) => (NotificationPanel = m.default));
+	// Not a part to show, which would wait for styles that are missing. If it can't be had, that is said (part.ts).
 	const loadLeave = () => import('#lib/leave.js');
 	let resizing = $state(false);
 	// A notebook theme in use follows its notebook's copy; the theme
@@ -418,7 +419,7 @@
 						class="footer-link"
 						type="button"
 						title={collapsed ? 'Sign out' : undefined}
-						onclick={() => void part(loadLeave, () => {}).then((m) => m.leave())}
+						onclick={() => void loadLeave().then((m) => m.leave())}
 					>
 						<LogOut size={16} /><span class="name">Sign out</span>
 					</button>
