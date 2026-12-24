@@ -523,7 +523,10 @@ describe('the copy on the device, made again by a window that knew less', () => 
 		log = later;
 	}
 	/** What a window has that opens on it with no word from the server. */
-	const copied = async () => ({ seq: (await a.local.meta.get(ws))?.seq, title: await storedTitle() });
+	const copied = async () => ({
+		seq: (await a.local.meta.get(ws))?.seq,
+		title: await storedTitle()
+	});
 	const clockOf = (w: Window) => w.engine.replica(ws)!.get('note', 's')!.clocks.title;
 
 	it('has an edit of this window again when the server tells of it', async () => {
@@ -552,7 +555,12 @@ describe('the copy on the device, made again by a window that knew less', () => 
 
 describe('the copy on the device, deleted by another window', () => {
 	const at = `${Date.now() + 10_000}-0000-elsewhere`;
-	const theirs = { entity: 'note', id: 'p', fields: { title: 'White paint' }, clocks: { title: at } };
+	const theirs = {
+		entity: 'note',
+		id: 'p',
+		fields: { title: 'White paint' },
+		clocks: { title: at }
+	};
 	/** All the server has, and what has just changed there. */
 	beforeEach(async () => {
 		await a.engine.pull(ws);

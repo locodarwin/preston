@@ -551,7 +551,9 @@ class SyncEngine {
 				await this.#tellRefused(owed);
 				had = await meta.get(ws);
 				const isAhead = !!had?.epoch && !!epoch && (had.epoch !== epoch || had.seq > at);
-				const keys = (replica && had ? owed.rows : []).map(([, [entity, id]]) => [ws, entity, id] as Key);
+				const keys = (replica && had ? owed.rows : []).map(
+					([, [entity, id]]) => [ws, entity, id] as Key
+				);
 				const stored = await rows.bulkGet(keys);
 				const put: StoredRow[] = [];
 				const out: Key[] = [];
