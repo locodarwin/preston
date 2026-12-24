@@ -39,7 +39,17 @@ export const goesOn = (
 	step.id === next.id &&
 	Object.keys(fields).join() === Object.keys(step.before ?? {}).join();
 /** What people write in a row itself. The text of notes is in rows of its own. */
-const WORDS = ['title', 'name', 'description', 'value', 'text', 'aliases', 'fields', 'picture_id'];
+const WORDS = [
+	'title',
+	'name',
+	'description',
+	'value',
+	'text',
+	'aliases',
+	'tags',
+	'fields',
+	'picture_id'
+];
 
 /**
  * Whether reversing these steps would delete something that has been written in

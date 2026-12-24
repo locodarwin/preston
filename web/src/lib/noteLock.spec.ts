@@ -11,6 +11,7 @@ const note = (id: string, parentId: string | null, extra: Partial<Note> = {}): N
 	parentId,
 	templateId: null,
 	aliases: [],
+	tags: [],
 	pictureId: null,
 	title: id,
 	body: '',

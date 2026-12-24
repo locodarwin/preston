@@ -1,8 +1,8 @@
 package syncer
 
 // Locked notes. A note can be locked against accidents: while its
-// locked_by names someone, nobody changes its title, text, font or place,
-// deletes it, adds or takes away its files and drawings, or comments on
+// locked_by names someone, nobody changes its title, text, tags, font or
+// place, deletes it, adds or takes away its files and drawings, or comments on
 // it, until someone unlocks it. It is not a permission: anyone who may
 // edit the note may lock or unlock it. A note under it may still be made under
 // a locked note, since that leaves the note as it is; but a note with a
@@ -35,10 +35,12 @@ const LockedCode = "note_locked"
 // lockFields are a note's lock, written together.
 var lockFields = []string{"locked_by", "locked_at"}
 
-// Note history events for a lock (note_versions.event).
+// Note history events for a lock, and for a change of its tags
+// (note_versions.event).
 const (
 	eventLocked   = "locked"
 	eventUnlocked = "unlocked"
+	eventTagged   = "tagged"
 )
 
 func lockRefusal(field, format string, args ...any) error {

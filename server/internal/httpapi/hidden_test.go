@@ -119,7 +119,7 @@ func (b *secrets) fill(c *client, word, about, subnotebook string) map[string]st
 		r["folder"] = c.make(b.ws, "folders", map[string]any{"subnotebook_id": subnotebook, "name": about})
 		file, label = map[string]string{"subnotebook_id": subnotebook, "folder_id": r["folder"]}, about
 	}
-	r["note"] = c.make(b.ws, "notes", map[string]any{"subnotebook_id": in, "title": word, "body": word, "aliases": []string{word}})
+	r["note"] = c.make(b.ws, "notes", map[string]any{"subnotebook_id": in, "title": word, "body": word, "aliases": []string{word}, "tags": []string{word, "in/" + word}})
 	r["note_field"] = c.make(b.ws, "note-fields", map[string]any{"note_id": r["note"], "name": word, "kind": "short_text", "value": word})
 	r["note_thread"] = c.make(b.ws, "note-threads", map[string]any{"note_id": r["note"], "quote": word})
 	r["note_comment"] = c.make(b.ws, "note-comments", map[string]any{"note_id": r["note"], "thread_id": r["note_thread"], "body": word})
@@ -365,6 +365,25 @@ func TestNoEndpointTellsOfWhatIsHidden(t *testing.T) {
 			moves("another into it", func(id string) map[string]any {
 				return map[string]any{"note_ids": []string{open}, "subnotebook_id": id}
 			}, b.hidden(who, "subnotebook"))
+		}
+
+		// A tag that is only on what they may not know of, changed: as one that never was.
+		for who, c := range b.people {
+			for _, x := range b.list {
+				if slices.Contains(x.seen, who) {
+					continue
+				}
+				for _, to := range []any{"other", nil} {
+					ask := func(tag string) (int, string) {
+						return b.ask(c, "POST", "/notebooks/"+b.ws+"/tag-changes", map[string]any{"tag": tag, "to": to})
+					}
+					code, got := ask(x.word)
+					wantCode, want := ask("neverwas")
+					if code != wantCode || got != want {
+						t.Errorf("%s changes a tag of %s: %d %s; one that never was: %d %s", who, x.name, code, got, wantCode, want)
+					}
+				}
+			}
 		}
 
 		// The text itself, which only a device sends, as updates to a live

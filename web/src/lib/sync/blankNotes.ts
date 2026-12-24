@@ -65,7 +65,7 @@ function holdsNothing(part: XmlFragment): boolean {
 
 /**
  * Whether a note has nothing but its text, as far as this device knows: no title or
- * other name, no picture or lock, nothing on it or on its way, and no note under it.
+ * other name or tag, no picture or lock, nothing on it or on its way, and no note under it.
  */
 export function hasOnlyText(ws: string, noteId: string): boolean {
 	const replica = engine.replica(ws);
@@ -74,6 +74,7 @@ export function hasOnlyText(ws: string, noteId: string): boolean {
 	return (
 		!note.title.trim() &&
 		!note.aliases.length &&
+		!note.tags.length &&
 		!note.pictureId &&
 		!note.lockedBy &&
 		!arriving(noteId) &&

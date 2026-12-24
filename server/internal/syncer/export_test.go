@@ -33,6 +33,13 @@ func Fingerprint() string {
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
+// What tags are held to, for shared/tag-vectors.json.
+var (
+	SameCase      = sameCase
+	CheckTag      = checkTag
+	TagsChangedTo = tagsChangedTo
+)
+
 // The REST internals the external tests check.
 var (
 	StampAfter  = stampAfter

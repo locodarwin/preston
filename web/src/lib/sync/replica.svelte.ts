@@ -7,6 +7,7 @@ import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import type { Clock, Made } from './hlc';
 import { linksIn } from '../links';
+import { countTags, type TagCount } from '../tags';
 import { bySortKey } from './sortkey';
 import {
 	DEFAULTS,
@@ -69,6 +70,7 @@ function toPage(r: Row): Note {
 		title: text(v.title),
 		body: text(v.body),
 		aliases: texts(v.aliases),
+		tags: texts(v.tags),
 		pictureId: textOrNull(v.picture_id),
 		sortKey: text(v.sort_key),
 		deletedAt: textOrNull(v.deleted_at),
@@ -250,6 +252,18 @@ function index(map: Index, key: string, row: Row, add: boolean) {
 	}
 }
 
+/** Whether a change to a row may be one to what tags there are, or how many notes have them. */
+function changesTags(old: Row | undefined, now: Row | undefined): boolean {
+	const row = now ?? old;
+	if (row?.entity === 'subnotebook') return old?.values.deleted_at !== now?.values.deleted_at;
+	if (row?.entity !== 'note') return false;
+	const [was, is] = [old, now].map((r) => (r && r.values.deleted_at == null ? r.values : null));
+	return (
+		was?.tags !== is?.tags ||
+		(was?.subnotebook_id !== is?.subnotebook_id && texts(is?.tags ?? was?.tags).length > 0)
+	);
+}
+
 export class Replica {
 	/** Every row; change it only through #set, #delete and replaceAll. */
 	rows = new SvelteMap<string, Row>();
@@ -280,6 +294,8 @@ export class Replica {
 	// and a file's versions and links by the file.
 	#inFolder: Index = new Map();
 	#byFile: Index = new Map();
+	/** The tags there are, until a change that is about them. */
+	#tags: Map<string, TagCount> | null = null;
 	/* eslint-enable svelte/prefer-svelte-reactivity */
 
 	#index(row: Row, add: boolean) {
@@ -303,6 +319,7 @@ export class Replica {
 		const old = this.rows.get(key);
 		if (old) this.#index(old, false);
 		this.#index(row, true);
+		if (changesTags(old, row)) this.#tags = null;
 		this.rows.set(key, row);
 		this.#bump();
 	}
@@ -311,6 +328,7 @@ export class Replica {
 		const key = rowKey(entity, id);
 		const old = this.rows.get(key);
 		if (old) this.#index(old, false);
+		if (changesTags(old, undefined)) this.#tags = null;
 		this.rows.delete(key);
 		this.#bump();
 	}
@@ -450,6 +468,7 @@ export class Replica {
 	/** Replaces everything, as after a bootstrap. */
 	replaceAll(rows: Row[]) {
 		this.rows.clear();
+		this.#tags = null;
 		for (const map of [
 			this.#byEntity,
 			this.#byNote,
@@ -578,6 +597,28 @@ export class Replica {
 		return this.#liveIn(this.#linksTo, id)
 			.filter((r) => r.id !== id)
 			.map(toPage);
+	}
+
+	/** The live notes that have tags, but for those of a subnotebook in the trash, the oldest first. */
+	taggedNotes(): Note[] {
+		const made = (r: Row) => r.clocks.created_by ?? '';
+		return this.#live('note')
+			.filter((r) => texts(r.values.tags).length > 0 && !this.#inTrash(r.values.subnotebook_id))
+			.sort((a, b) => (made(a) < made(b) ? -1 : made(a) > made(b) ? 1 : byId(a, b)))
+			.map(toPage);
+	}
+
+	#inTrash(subnotebookId: unknown): boolean {
+		return (
+			typeof subnotebookId === 'string' &&
+			this.get('subnotebook', subnotebookId)?.values.deleted_at != null
+		);
+	}
+
+	/** The tags on those notes, by their keys (tags.ts). Worked out again only once one changed. */
+	tags(): ReadonlyMap<string, TagCount> {
+		void this.#version;
+		return (this.#tags ??= countTags(this.taggedNotes()));
 	}
 
 	/** Every live note the device holds, wherever it is: for search. */

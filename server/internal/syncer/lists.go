@@ -11,13 +11,17 @@ import (
 // that changes one says what the list was before (Op.Was), and what the op did to it is
 // done to the list there is, also when that is newer than the op.
 
-// mergeInto does to a list what an op did: takes out what it took out, puts in what it put
+// merger merges lists. With anyCase, words that differ only in capitals are one thing.
+type merger struct{ anyCase bool }
+
+// into does to a list what an op did: takes out what it took out, puts in what it put
 // in, and changes what it changed. What one took out while another changed it stays, as
 // it was changed. Things are known by themselves, or by their id. The list stays
 // in the order it has, or is in the op's if the op put it in another. What is new comes at
 // the end if it was put there, and else after what it was put after and what others have
 // put there since.
-func mergeInto(now, was, mine []any) []any {
+func (m merger) into(now, was, mine []any) []any {
+	keyOf, byKey := m.keyOf, m.byKey
 	before, wanted, there := byKey(was), byKey(mine), byKey(now)
 	kept := func(list []any) []any {
 		out := []any{}
@@ -28,7 +32,10 @@ func mergeInto(now, was, mine []any) []any {
 			theirs, is := there[k]
 			switch {
 			case is && want:
-				out = append(out, mergeItem(theirs, before[k], my))
+				if m.anyCase && !had {
+					my = theirs // both put it in: it stays as the first wrote it
+				}
+				out = append(out, m.item(theirs, before[k], my))
 			case is && (!had || !reflect.DeepEqual(theirs, before[k])): // put in or changed by someone else
 				out = append(out, theirs)
 			case want && (!had || !reflect.DeepEqual(my, before[k])): // put in or changed by this op
@@ -38,7 +45,7 @@ func mergeInto(now, was, mine []any) []any {
 		return out
 	}
 	base, more := kept(now), kept(mine)
-	if !slices.Equal(order(was, wanted), order(mine, before)) {
+	if !slices.Equal(m.order(was, wanted), m.order(mine, before)) {
 		base, more = more, base
 	}
 	in := byKey(base)
@@ -69,8 +76,8 @@ func mergeInto(now, was, mine []any) []any {
 	return base
 }
 
-// mergeItem does to one thing of a list, or a part of it, what an op did to it.
-func mergeItem(now, was, mine any) any {
+// item does to one thing of a list, or a part of it, what an op did to it.
+func (m merger) item(now, was, mine any) any {
 	if reflect.DeepEqual(mine, was) {
 		return now
 	}
@@ -89,7 +96,7 @@ func mergeItem(now, was, mine any) any {
 		}
 		for k, v := range my {
 			if there, ok := theirs[k]; ok {
-				v = mergeItem(there, before[k], v)
+				v = m.item(there, before[k], v)
 			}
 			out[k] = v
 		}
@@ -98,35 +105,38 @@ func mergeItem(now, was, mine any) any {
 		theirs, ok := now.([]any)
 		before, had := was.([]any)
 		if ok && had {
-			return mergeInto(theirs, before, my)
+			return m.into(theirs, before, my)
 		}
 	}
 	return mine
 }
 
 // keyOf is what a thing in a list is known by.
-func keyOf(item any) string {
-	if m, ok := item.(map[string]any); ok {
-		item = m["id"]
+func (m merger) keyOf(item any) string {
+	if thing, ok := item.(map[string]any); ok {
+		item = thing["id"]
 	}
 	s, _ := item.(string)
+	if m.anyCase {
+		return sameCase(s)
+	}
 	return s
 }
 
-func byKey(list []any) map[string]any {
+func (m merger) byKey(list []any) map[string]any {
 	out := make(map[string]any, len(list))
 	for _, item := range list {
-		out[keyOf(item)] = item
+		out[m.keyOf(item)] = item
 	}
 	return out
 }
 
 // order is the keys of a list that another has too, as they come.
-func order(list []any, other map[string]any) []string {
+func (m merger) order(list []any, other map[string]any) []string {
 	var out []string
 	for _, item := range list {
-		if _, ok := other[keyOf(item)]; ok {
-			out = append(out, keyOf(item))
+		if _, ok := other[m.keyOf(item)]; ok {
+			out = append(out, m.keyOf(item))
 		}
 	}
 	return out
@@ -142,7 +152,7 @@ func listIn(text []byte) []any {
 
 // mergedList is what comes of a list there is once an op has changed it.
 func mergedList(f *field, now, mine any, was json.RawMessage) (any, error) {
-	raw, err := json.Marshal(mergeInto(listOf(now), listIn(was), listOf(mine)))
+	raw, err := json.Marshal(merger{f.anyCase}.into(listOf(now), listIn(was), listOf(mine)))
 	if err != nil {
 		return nil, err
 	}

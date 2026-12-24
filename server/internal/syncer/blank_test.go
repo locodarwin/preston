@@ -107,6 +107,7 @@ func TestABlankNoteGoesAndOneWithAnythingStays(t *testing.T) {
 			"words":           note(func(id string) { says(id, "x") }),
 			"an image":        note(func(id string) { says(id, "![boat](https://example.com/a.png)") }),
 			"a line":          note(func(id string) { says(id, "---") }),
+			"a tag":           note(func(id string) { w.all("owner", op("note", id, tick("b"), map[string]any{"tags": []any{"tides"}})) }),
 			"another name":    note(func(id string) { w.all("owner", op("note", id, tick("b"), map[string]any{"aliases": []any{"Ebb"}})) }),
 			"a note under it": note(func(id string) { w.all("owner", op("note", uuid.NewString(), tick("b"), newNote(home, id, "Under"))) }),
 			"a field": note(func(id string) {

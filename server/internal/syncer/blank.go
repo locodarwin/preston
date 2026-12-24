@@ -34,25 +34,25 @@ func saysNothing(n *ydoc.Node) bool {
 // someone made one for the purpose.
 const maxBlankBody = 2000
 
-// isBlank is whether a note has nothing in it at all: no title, other name, picture,
+// isBlank is whether a note has nothing in it at all: no title, other name, tag, picture,
 // words or lock, nothing on it, and no note under it, in the trash or not.
 func isBlank(ctx context.Context, q querier, dialect db.Dialect, r *row) (bool, error) {
 	title, _ := r.values["title"].(string)
 	body, _ := r.values["body"].(string)
-	names, _ := r.values["aliases"].(jsonText)
-	if strings.TrimSpace(title) != "" || (names != "" && names != "[]") || r.values["picture_id"] != nil || r.values["locked_by"] != nil || len(body) > maxBlankBody {
+	some := func(list string) bool { t, _ := r.values[list].(jsonText); return t != "" && t != "[]" }
+	if strings.TrimSpace(title) != "" || some("aliases") || some("tags") || r.values["picture_id"] != nil || r.values["locked_by"] != nil || len(body) > maxBlankBody {
 		return false, nil
 	}
-	some := []string{"SELECT 1 FROM notes WHERE parent_id = ?"}
+	on := []string{"SELECT 1 FROM notes WHERE parent_id = ?"}
 	args := []any{r.id}
 	for _, e := range onNote {
 		if e.name == updateRows {
 			continue
 		}
-		some = append(some, "SELECT 1 FROM "+e.table+" WHERE note_id = ? AND deleted_at IS NULL")
+		on = append(on, "SELECT 1 FROM "+e.table+" WHERE note_id = ? AND deleted_at IS NULL")
 		args = append(args, r.id)
 	}
-	found, err := anyRow(ctx, q, dialect, strings.Join(some, " UNION ALL "), args...)
+	found, err := anyRow(ctx, q, dialect, strings.Join(on, " UNION ALL "), args...)
 	if err != nil || found {
 		return false, err
 	}
@@ -107,9 +107,9 @@ func forgetVersions(ctx context.Context, q querier, dialect db.Dialect, id strin
 }
 
 // leftNothing is whether a deleted note has nothing in it to bring back, now or in
-// its history: the trash leaves it out.
+// its history: the trash leaves it out. That it once had a tag brings nothing back.
 func leftNothing(ctx context.Context, q querier, dialect db.Dialect, r *row) (bool, error) {
-	wrote, err := anyRow(ctx, q, dialect, "SELECT 1 FROM note_versions WHERE note_id = ?", r.id)
+	wrote, err := anyRow(ctx, q, dialect, "SELECT 1 FROM note_versions WHERE note_id = ? AND event <> '"+eventTagged+"'", r.id)
 	if err != nil || wrote {
 		return false, err
 	}

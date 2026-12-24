@@ -145,6 +145,8 @@ func sample(t *testing.T, e syncer.EntityInfo, f syncer.FieldInfo, made map[stri
 			return json.RawMessage(`{"y":20,"x":-10,"w":160,"h":80}`), true
 		case "points":
 			return json.RawMessage(`[[0,0],[40,-12.5]]`), true
+		case "tags":
+			return json.RawMessage(`["harbor/t\u006fwn","2027"]`), true
 		case "aliases":
 			return json.RawMessage(`["Old Tom","the \u0063lerk"]`), true
 		case "fields": // a note template's
@@ -710,7 +712,7 @@ func TestRowsReachDevices(t *testing.T) {
 		c := got[len(got)-1].(map[string]any)
 		fields, clocks := c["fields"].(map[string]any), c["clocks"].(map[string]any)
 		// Every field, the ones left out as well.
-		if c["id"] != note || len(fields) != 13 {
+		if c["id"] != note || len(fields) != 14 {
 			t.Fatalf("the change = %v", c)
 		}
 		for name, clock := range clocks {

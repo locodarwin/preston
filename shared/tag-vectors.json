@@ -1,0 +1,33 @@
+{
+	"about": "What the server (syncer/tags.go) and the app (lib/tags.ts) both hold tags to: which are the same, which are allowed, and what a change of one makes of a note's.",
+	"same": [
+		["House", "house"],
+		["ÉTÉ", "été"],
+		["ΟΔΟΣ", "οδος"],
+		["οδός", "οδόσ"],
+		["Straße", "STRAßE"],
+		["DŽ", "dž"],
+		["Garten/Beet", "garten/BEET"]
+	],
+	"differ": [
+		["house", "houses"],
+		["ete", "été"],
+		["strasse", "straße"],
+		["house/roof", "house-roof"]
+	],
+	"allowed": ["house", "2027", "house/roof", "to-do", "a_b", "東京", "привет", "हिन्दी", "ไทย", "a/b/c/d", "-"],
+	"refused": ["", "two words", "#house", "/house", "house/", "a//b", "a.b", "a,b", "tab\there", "e\u0301", "🏠"],
+	"change": [
+		{ "what": "a rename", "tags": ["plan", "house"], "from": "house", "to": "home", "want": ["plan", "home"] },
+		{ "what": "those inside go along", "tags": ["house/roof", "house", "houses", "house/roof/tiles"], "from": "house", "to": "home", "want": ["home/roof", "home", "houses", "home/roof/tiles"] },
+		{ "what": "whatever the capitals", "tags": ["House/Roof"], "from": "house", "to": "home", "want": ["home/Roof"] },
+		{ "what": "only the capitals", "tags": ["house", "house/roof"], "from": "house", "to": "House", "want": ["House", "House/roof"] },
+		{ "what": "one inside another", "tags": ["house/roof", "house"], "from": "house/roof", "to": "roof", "want": ["roof", "house"] },
+		{ "what": "up into the one it is in", "tags": ["house/roof", "house/roof/tiles"], "from": "house/roof", "to": "house", "want": ["house", "house/tiles"] },
+		{ "what": "deeper into another", "tags": ["roof", "roof/tiles"], "from": "roof", "to": "house/roof", "want": ["house/roof", "house/roof/tiles"] },
+		{ "what": "a merge keeps the one there", "tags": ["home", "plan", "HOUSE"], "from": "house", "to": "Home", "want": ["home", "plan"] },
+		{ "what": "a merge with it inside", "tags": ["house/roof", "home/Roof"], "from": "house", "to": "home", "want": ["home/Roof"] },
+		{ "what": "taken off with those inside", "tags": ["house", "plan", "House/roof"], "from": "house", "to": "", "want": ["plan"] },
+		{ "what": "not there", "tags": ["plan"], "from": "house", "to": "home", "want": ["plan"] }
+	]
+}

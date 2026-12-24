@@ -132,7 +132,7 @@ func (h *house) notes(who, name string) map[string]string {
 				"body": name + " begins.\n\n" + strings.Repeat("The *lamp* went out, and the sea was “loud”.\n\n", 20)})
 		}
 	}
-	r["note"] = h.make(who, "notes", map[string]any{"subnotebook_id": r["subnotebook"], "title": "Korrin of " + name, "aliases": []string{"the keeper"}, "body": "Keeps the lamp of " + name + ".\n\n- tired\n- stubborn"})
+	r["note"] = h.make(who, "notes", map[string]any{"subnotebook_id": r["subnotebook"], "title": "Korrin of " + name, "aliases": []string{"the keeper"}, "tags": []string{"lamp/" + strings.ReplaceAll(name, " ", "-")}, "body": "Keeps the lamp of " + name + ".\n\n- tired\n- stubborn"})
 	under := h.make(who, "notes", map[string]any{"subnotebook_id": r["subnotebook"], "parent_id": r["note"], "title": "Korrin's boat", "body": "Leaks."})
 	r["note_field"] = h.make(who, "note-fields", map[string]any{"note_id": r["note"], "name": "Boat", "kind": "link", "value": under})
 	r["note_thread"] = h.make(who, "note-threads", map[string]any{"note_id": r["note"], "quote": "tired"})

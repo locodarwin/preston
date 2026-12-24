@@ -22,7 +22,10 @@ export const WRITTEN: Partial<
 	Record<Entity, { kind: RecoveredKind; fields: Record<string, string> }>
 > = {
 	subnotebook: { kind: 'subnotebook', fields: { name: 'Name', description: 'Description' } },
-	note: { kind: 'note', fields: { title: 'Title', aliases: 'Other names', body: 'Text' } },
+	note: {
+		kind: 'note',
+		fields: { title: 'Title', aliases: 'Other names', tags: 'Tags', body: 'Text' }
+	},
 	note_template: { kind: 'template', fields: { name: 'Name', fields: 'Fields', body: 'Text' } },
 	dictionary_word: { kind: 'word', fields: { word: 'Word' } },
 	note_comment: { kind: 'comment', fields: { body: 'Comment' } },

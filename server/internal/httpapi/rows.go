@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/locodarwin/preston/server/internal/accounts"
+	"github.com/locodarwin/preston/server/internal/apperr"
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
@@ -326,4 +327,51 @@ func (h *handlers) MoveNotes(w http.ResponseWriter, r *http.Request, notebookID 
 		items[i] = rowJSON(&moved[i])
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h *handlers) ListTags(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
+	a := h.apiUser(w, r, false)
+	if a == nil {
+		return
+	}
+	tags, err := h.sync.Tags(r.Context(), a.User.ID, notebookID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": tags})
+}
+
+func (h *handlers) ChangeTag(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
+	a := h.apiUser(w, r, true)
+	var body struct {
+		Tag string          `json:"tag"`
+		To  json.RawMessage `json:"to"`
+	}
+	if a == nil || !h.decode(w, r, &body) {
+		return
+	}
+	// Left out by mistake is not to take it off every note.
+	var to *string
+	if body.To == nil || json.Unmarshal(body.To, &to) != nil || to != nil && *to == "" {
+		writeFieldError(w, "to", "to must be a tag, or null to take it off.")
+		return
+	}
+	c := syncer.TagChange{Tag: body.Tag}
+	if to != nil {
+		c.To = *to
+	}
+	out, err := h.sync.ChangeTag(r.Context(), a.User.ID, notebookID, c, func(notes int) error {
+		// Each note is a write, the first of them counted already.
+		if ok, _ := h.apiWrites.Take(a.User.ID, float64(max(0, notes-1))); !ok {
+			w.Header().Set("Retry-After", "60")
+			return &apperr.Error{Kind: apperr.TooMany, Message: "Too many requests. Wait a minute and try again."}
+		}
+		return nil
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }

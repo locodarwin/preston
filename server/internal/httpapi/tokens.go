@@ -84,7 +84,12 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 			return readOnly
 		}
 		return ""
-	case collection == "note-moves":
+	case collection == "tags":
+		if !read || len(parts) != 3 {
+			return closed
+		}
+		return ""
+	case collection == "note-moves" || collection == "tag-changes":
 		if read || len(parts) != 3 {
 			return closed
 		}

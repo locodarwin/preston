@@ -3,7 +3,7 @@
   "info": {
     "title": "Preston API",
     "version": "1",
-    "description": "Preston's REST API. The Go server and the TypeScript client are both\ngenerated from this file (make generate), so it is the contract.\n\nSigning in sets an HttpOnly session cookie. Requests that change data\nwith that cookie must come from Preston's own origin.\n\nSync also has a WebSocket at /api/v1/sync/ws, outside this file. It\ncarries only nudges: {\"type\":\"poke\",\"notebook\":id,\"seq\":n} when a\nnotebook has changes to pull, {\"type\":\"notebooks\"} when the user's\nmemberships changed, {\"type\":\"notify\"} when their notifications\nchanged (a new one, or one read on another device), {\"type\":\"settings\"}\nwhen their preferences changed, {\"type\":\"themes\",\"id\":id} when one of\ntheir own themes was saved or deleted (the app loads that one again),\n{\"type\":\"people\"} when someone they\nshare a notebook with changed their name or picture, and\n{\"type\":\"reset\",\"notebook\":id}\nwhen what they may see in a notebook changed (given or denied a\nsubnotebook): the app pulls, the pull answers 410, and the app loads the\nnotebook afresh. A note that moves in or out of what someone sees needs no\nreset: the pull says it (see SyncChange).\n\nA script or another app authenticates with a personal API token, made\nin Settings, API tokens, and sent as Authorization: Bearer <token>. It\nacts as its owner, read only or read and write, in one notebook or\nall of theirs. It reaches the rows below with a note's versions and\nattachments, note-moves, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,\nmembers and trash. Anything else (the rest of /me among it) answers\n403 token_not_allowed, and a token that is not valid answers 401\ninvalid_token.\n\nEvery synced entity (subnotebooks, notes, dictionary words, files and what\nhangs off them) can also be read and written a row at a time under\n/notebooks/{notebookId}/<collection>. These are\ngenerated from the server's entity registry. Rows are flat JSON with\nthe same snake_case fields sync uses, plus read-only id, created_at\nand updated_at. A write is one sync operation through the same merge\nas the app's: the same checks and permissions, the same history and\nnotifications, and every open device sees it at once. Each field is\nlast writer wins, stamped by the server's clock (or just after the\nnewest write it replaces); send If-Match with a row's ETag to change\nit only if it is unchanged since you read it. An Idempotency-Key on a\nPOST or PATCH makes a retry safe: it is kept 90 days, and a retry\nanswers with the row as it stands then rather than a replay; a key\nsent again with another body is not noticed. Lists come a note at a\ntime in ID order. A script that uses the session cookie must send\nOrigin with this server's origin on every request that changes data.\nReads are limited to 1,200 a minute and writes to 300 a minute for\neach person, after a burst of twice as many.\n"
+    "description": "Preston's REST API. The Go server and the TypeScript client are both\ngenerated from this file (make generate), so it is the contract.\n\nSigning in sets an HttpOnly session cookie. Requests that change data\nwith that cookie must come from Preston's own origin.\n\nSync also has a WebSocket at /api/v1/sync/ws, outside this file. It\ncarries only nudges: {\"type\":\"poke\",\"notebook\":id,\"seq\":n} when a\nnotebook has changes to pull, {\"type\":\"notebooks\"} when the user's\nmemberships changed, {\"type\":\"notify\"} when their notifications\nchanged (a new one, or one read on another device), {\"type\":\"settings\"}\nwhen their preferences changed, {\"type\":\"themes\",\"id\":id} when one of\ntheir own themes was saved or deleted (the app loads that one again),\n{\"type\":\"people\"} when someone they\nshare a notebook with changed their name or picture, and\n{\"type\":\"reset\",\"notebook\":id}\nwhen what they may see in a notebook changed (given or denied a\nsubnotebook): the app pulls, the pull answers 410, and the app loads the\nnotebook afresh. A note that moves in or out of what someone sees needs no\nreset: the pull says it (see SyncChange).\n\nA script or another app authenticates with a personal API token, made\nin Settings, API tokens, and sent as Authorization: Bearer <token>. It\nacts as its owner, read only or read and write, in one notebook or\nall of theirs. It reaches the rows below with a note's versions and\nattachments, note-moves, tags, tag-changes, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,\nmembers and trash. Anything else (the rest of /me among it) answers\n403 token_not_allowed, and a token that is not valid answers 401\ninvalid_token.\n\nEvery synced entity (subnotebooks, notes, dictionary words, files and what\nhangs off them) can also be read and written a row at a time under\n/notebooks/{notebookId}/<collection>. These are\ngenerated from the server's entity registry. Rows are flat JSON with\nthe same snake_case fields sync uses, plus read-only id, created_at\nand updated_at. A write is one sync operation through the same merge\nas the app's: the same checks and permissions, the same history and\nnotifications, and every open device sees it at once. Each field is\nlast writer wins, stamped by the server's clock (or just after the\nnewest write it replaces); send If-Match with a row's ETag to change\nit only if it is unchanged since you read it. An Idempotency-Key on a\nPOST or PATCH makes a retry safe: it is kept 90 days, and a retry\nanswers with the row as it stands then rather than a replay; a key\nsent again with another body is not noticed. Lists come a note at a\ntime in ID order. A script that uses the session cookie must send\nOrigin with this server's origin on every request that changes data.\nReads are limited to 1,200 a minute and writes to 300 a minute for\neach person, after a burst of twice as many.\n"
   },
   "servers": [
     {
@@ -3238,6 +3238,85 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/tags": {
+      "get": {
+        "tags": [
+          "sync"
+        ],
+        "operationId": "listTags",
+        "description": "The tags on the notes the caller sees that are not in the trash, in order\nof name, each with how many of those notes have it. A tag is only its name\non the notes that have it, so one that no note has is not here, and one used\nonly where the caller is not is not either. One that other tags are inside\nis listed also when no note has it itself. Where notes write a tag with\ndifferent capitals it is as the oldest of them has it.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tags.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Tag"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/tag-changes": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "operationId": "changeTag",
+        "description": "Gives a tag another name on every note the caller may edit, or takes it off\nthem all. The tags inside it go along: with house called home, house/roof\nis home/roof. Calling it by the name of a tag there is merges the two, and a\nnote that had both has one. A note's title and text are not touched.\n\nNotes that the caller sees but may only read, and locked ones, stay as they\nare and are counted in cannot_change. Notes the caller does not see also stay\nas they are, and nothing says that there are any.\n\nOne request changes 200 notes at most, all of them or none. While left is\nmore than 0, send it again for the next ones. Each note changed counts as a\nwrite.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagChanged"
                 }
               }
             }
@@ -9873,21 +9952,102 @@
           },
           "body": {
             "type": "string",
-            "description": "The body as Markdown; empty for a lock or unlock."
+            "description": "The body as Markdown; empty for a lock or unlock and a change of tags."
           },
           "event": {
             "type": "string",
             "enum": [
               "locked",
-              "unlocked"
+              "unlocked",
+              "tagged"
             ],
-            "description": "Set for a lock or unlock of the note, by who and when, rather than a version of its body."
+            "description": "Set for a lock or unlock of the note, or a change of its tags, by who and when, rather than a version of its body."
+          },
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "For tagged, the tags that were put on."
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "For tagged, the tags that were taken off."
           },
           "at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the editing session ended",
-            "or the note was locked or unlocked.": null
+            "description": "When the editing session ended, or the note was locked, unlocked or tagged."
+          }
+        }
+      },
+      "Tag": {
+        "type": "object",
+        "required": [
+          "tag",
+          "notes",
+          "own"
+        ],
+        "properties": {
+          "tag": {
+            "type": "string",
+            "description": "Its whole name, such as house/roof."
+          },
+          "notes": {
+            "type": "integer",
+            "description": "How many notes have it or a tag inside it."
+          },
+          "own": {
+            "type": "integer",
+            "description": "How many have it itself."
+          }
+        }
+      },
+      "TagChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tag",
+          "to"
+        ],
+        "properties": {
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The tag to change."
+          },
+          "to": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "What to call it, which may be a tag there is but not one inside it. Null to take it off."
+          }
+        }
+      },
+      "TagChanged": {
+        "type": "object",
+        "required": [
+          "changed",
+          "cannot_change",
+          "left"
+        ],
+        "properties": {
+          "changed": {
+            "type": "integer",
+            "description": "How many notes were changed."
+          },
+          "cannot_change": {
+            "type": "integer",
+            "description": "How many more have it that the caller sees but may only read or that are locked."
+          },
+          "left": {
+            "type": "integer",
+            "description": "How many are still to be changed by sending the same again."
           }
         }
       },
@@ -11678,6 +11838,7 @@
           "title",
           "body",
           "aliases",
+          "tags",
           "picture_id",
           "sort_key",
           "deleted_at",
@@ -11736,6 +11897,16 @@
             },
             "description": "Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON."
           },
+          "tags": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON."
+          },
           "picture_id": {
             "type": "string",
             "nullable": true,
@@ -11755,7 +11926,7 @@
           "locked_by": {
             "type": "string",
             "nullable": true,
-            "description": "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
+            "description": "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
           },
           "locked_at": {
             "type": "string",
@@ -11857,6 +12028,17 @@
             "default": [],
             "description": "Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON."
           },
+          "tags": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "default": [],
+            "description": "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON."
+          },
           "picture_id": {
             "type": "string",
             "nullable": true,
@@ -11878,7 +12060,7 @@
           "locked_by": {
             "type": "string",
             "nullable": true,
-            "description": "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
+            "description": "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
           },
           "locked_at": {
             "type": "string",
@@ -11934,6 +12116,16 @@
             },
             "description": "Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON."
           },
+          "tags": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON."
+          },
           "picture_id": {
             "type": "string",
             "nullable": true,
@@ -11953,7 +12145,7 @@
           "locked_by": {
             "type": "string",
             "nullable": true,
-            "description": "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
+            "description": "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
           },
           "locked_at": {
             "type": "string",

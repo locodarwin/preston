@@ -214,6 +214,11 @@ func (s *Service) afterApply(ctx context.Context, q store.Queries, tx *sql.Tx, v
 				return err
 			}
 		}
+		if !created && slices.Contains(news, "tags") {
+			if err := recordTags(ctx, tx, dialect, notebookID, r.id, v.userID, previous["tags"], r.values["tags"], now); err != nil {
+				return err
+			}
+		}
 		if !created && (slices.Contains(news, "title") || slices.Contains(news, "body")) {
 			if err := s.renamed(ctx, q, tx, v, notebookID, r, nameOf(previous), nameOf(r.values), now); err != nil {
 				return err

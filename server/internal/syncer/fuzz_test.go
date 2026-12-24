@@ -572,7 +572,7 @@ func (f *fuzz) act(dev *replica) {
 		f.move(dev, note, subnotebook(), nil)
 	case roll < 58:
 		f.did["rename"]++
-		dev.edit(f.ms, "note", note, map[string]any{"title": pick(rng, []string{"", fmt.Sprintf("Renamed %d", rng.IntN(100))}), "aliases": []any{fmt.Sprintf("Alias %d", rng.IntN(100))}})
+		dev.edit(f.ms, "note", note, map[string]any{"title": pick(rng, []string{"", fmt.Sprintf("Renamed %d", rng.IntN(100))}), "aliases": []any{fmt.Sprintf("Alias %d", rng.IntN(100))}, "tags": []any{fmt.Sprintf("Tag-%d/in", rng.IntN(100))}})
 	case roll < 64:
 		// Often one that is in the trash already, to bring it back.
 		if id := pick(rng, f.notes); dev.rows[key("note", id)] != nil {

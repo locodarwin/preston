@@ -17,7 +17,7 @@ import {
 import * as journal from './journal';
 import { draftsOf, type CommentDraft } from './commentDrafts';
 import { saveTyping } from './openTexts';
-import { SYNC_SCHEMA, type Entity, type Values } from './entities';
+import { DEFAULTS, SYNC_SCHEMA, type Entity, type Values } from './entities';
 import { deviceClock, rightNow } from './deviceClock';
 import { sayNoRoom } from './noRoom';
 import { onePush, PUSH_BATCH, upgrade } from './outbox';
@@ -1086,8 +1086,12 @@ class SyncEngine {
 				if (opts.was?.[k]) staged.op.was![k] = opts.was[k];
 			const together = this.#gathering?.ws === ws ? this.#gathering : null;
 			if (opts.undoable !== false && together?.undoable !== false) {
+				// A field that came after this device's copy was made is as every row has it at
+				// first: a list never set is empty, and no server takes null for it.
 				const before = old
-					? Object.fromEntries(Object.keys(values).map((k) => [k, old.values[k] ?? null]))
+					? Object.fromEntries(
+							Object.keys(values).map((k) => [k, old.values[k] ?? DEFAULTS[entity][k] ?? null])
+						)
 					: null;
 				const { row, op } = staged;
 				const now = Date.now();

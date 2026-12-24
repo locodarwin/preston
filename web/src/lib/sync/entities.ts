@@ -37,7 +37,7 @@ export type Values = Record<string, unknown>;
 
 /** Fields that hold a list of which two people may each change their own part (Op.was). */
 export const LISTS: Partial<Record<Entity, string[]>> = {
-	note: ['aliases'],
+	note: ['aliases', 'tags'],
 	note_template: ['fields']
 };
 
@@ -78,6 +78,8 @@ export const DEFAULTS: Record<Entity, Values> = {
 		title: '',
 		body: '',
 		aliases: [],
+		// A device's copy from before there were tags has notes without them (engine.mutate).
+		tags: [],
 		picture_id: null,
 		sort_key: '',
 		deleted_at: null,
@@ -285,6 +287,8 @@ export interface Note {
 	body: string;
 	/** Other names for what the note is about. */
 	aliases: string[];
+	/** Its tags, each once whatever its capitals (tags.ts). */
+	tags: string[];
 	/** Its picture, one of its own attachments. */
 	pictureId: string | null;
 	sortKey: string;

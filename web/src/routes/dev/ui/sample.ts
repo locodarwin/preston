@@ -118,6 +118,7 @@ export function sampleRows(): Row[] {
 			title: 'Mr. Hale',
 			template_id: PERSON,
 			aliases: ['the gardener'],
+			tags: ['people', 'garden/soil'],
 			body: 'He knows the soil here.',
 			sort_key: 'a1'
 		}),

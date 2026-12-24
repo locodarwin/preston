@@ -28,7 +28,7 @@ info:
     in Settings, API tokens, and sent as Authorization: Bearer <token>. It
     acts as its owner, read only or read and write, in one notebook or
     all of theirs. It reaches the rows below with a note's versions and
-    attachments, note-moves, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,
+    attachments, note-moves, tags, tag-changes, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,
     members and trash. Anything else (the rest of /me among it) answers
     403 token_not_allowed, and a token that is not valid answers 401
     invalid_token.
@@ -1963,6 +1963,65 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/Note" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/tags:
+    get:
+      tags: [sync]
+      operationId: listTags
+      description: |
+        The tags on the notes the caller sees that are not in the trash, in order
+        of name, each with how many of those notes have it. A tag is only its name
+        on the notes that have it, so one that no note has is not here, and one used
+        only where the caller is not is not either. One that other tags are inside
+        is listed also when no note has it itself. Where notes write a tag with
+        different capitals it is as the oldest of them has it.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+      responses:
+        "200":
+          description: The tags.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Tag" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/tag-changes:
+    post:
+      tags: [sync]
+      operationId: changeTag
+      description: |
+        Gives a tag another name on every note the caller may edit, or takes it off
+        them all. The tags inside it go along: with house called home, house/roof
+        is home/roof. Calling it by the name of a tag there is merges the two, and a
+        note that had both has one. A note's title and text are not touched.
+
+        Notes that the caller sees but may only read, and locked ones, stay as they
+        are and are counted in cannot_change. Notes the caller does not see also stay
+        as they are, and nothing says that there are any.
+
+        One request changes 200 notes at most, all of them or none. While left is
+        more than 0, send it again for the next ones. Each note changed counts as a
+        write.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TagChange" }
+      responses:
+        "200":
+          description: Changed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TagChanged" }
         default: { $ref: "#/components/responses/Error" }
 
   /notebooks/{notebookId}/trash:
@@ -5048,12 +5107,38 @@ components:
         id: { type: string }
         actorId: { type: string, description: Who left the text so; empty for the body it had before its history began. }
         actorName: { type: string }
-        body: { type: string, description: The body as Markdown; empty for a lock or unlock. }
+        body: { type: string, description: The body as Markdown; empty for a lock or unlock and a change of tags. }
         event:
           type: string
-          enum: [locked, unlocked]
-          description: Set for a lock or unlock of the note, by who and when, rather than a version of its body.
-        at: { type: string, format: date-time, description: When the editing session ended, or the note was locked or unlocked. }
+          enum: [locked, unlocked, tagged]
+          description: Set for a lock or unlock of the note, or a change of its tags, by who and when, rather than a version of its body.
+        added: { type: array, items: { type: string }, description: "For tagged, the tags that were put on." }
+        removed: { type: array, items: { type: string }, description: "For tagged, the tags that were taken off." }
+        at: { type: string, format: date-time, description: "When the editing session ended, or the note was locked, unlocked or tagged." }
+
+    Tag:
+      type: object
+      required: [tag, notes, own]
+      properties:
+        tag: { type: string, description: "Its whole name, such as house/roof." }
+        notes: { type: integer, description: How many notes have it or a tag inside it. }
+        own: { type: integer, description: How many have it itself. }
+
+    TagChange:
+      type: object
+      additionalProperties: false
+      required: [tag, to]
+      properties:
+        tag: { type: string, minLength: 1, maxLength: 100, description: The tag to change. }
+        to: { type: string, nullable: true, minLength: 1, maxLength: 100, description: "What to call it, which may be a tag there is but not one inside it. Null to take it off." }
+
+    TagChanged:
+      type: object
+      required: [changed, cannot_change, left]
+      properties:
+        changed: { type: integer, description: How many notes were changed. }
+        cannot_change: { type: integer, description: How many more have it that the caller sees but may only read or that are locked. }
+        left: { type: integer, description: How many are still to be changed by sending the same again. }
 
     NoteMove:
       type: object
@@ -5901,7 +5986,7 @@ components:
     Note:
       description: "A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.\n\nbody is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the note's history (GET .../notes/{noteId}/versions). A link whose address in the app has ?note=<id> refers to that note; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the note is ![name](/api/v1/notebooks/<notebookId>/attachments/<attachmentId>/file)."
       type: object
-      required: [id, subnotebook_id, unfiled_by, parent_id, created_by, template_id, title, body, aliases, picture_id, sort_key, deleted_at, locked_by, locked_at, name, created_at, updated_at]
+      required: [id, subnotebook_id, unfiled_by, parent_id, created_by, template_id, title, body, aliases, tags, picture_id, sort_key, deleted_at, locked_by, locked_at, name, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         subnotebook_id:
@@ -5936,6 +6021,11 @@ components:
           maxItems: 50
           items: { type: string, minLength: 1, maxLength: 200 }
           description: "Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON."
+        tags:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 100 }
+          description: "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON."
         picture_id:
           type: string
           nullable: true
@@ -5952,7 +6042,7 @@ components:
         locked_by:
           type: string
           nullable: true
-          description: "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
+          description: "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
         locked_at:
           type: string
           format: date-time
@@ -6020,6 +6110,12 @@ components:
           items: { type: string, minLength: 1, maxLength: 200 }
           default: []
           description: "Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON."
+        tags:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 100 }
+          default: []
+          description: "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON."
         picture_id:
           type: string
           nullable: true
@@ -6038,7 +6134,7 @@ components:
         locked_by:
           type: string
           nullable: true
-          description: "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
+          description: "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
         locked_at:
           type: string
           format: date-time
@@ -6079,6 +6175,11 @@ components:
           maxItems: 50
           items: { type: string, minLength: 1, maxLength: 200 }
           description: "Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON."
+        tags:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 100 }
+          description: "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON."
         picture_id:
           type: string
           nullable: true
@@ -6095,7 +6196,7 @@ components:
         locked_by:
           type: string
           nullable: true
-          description: "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
+          description: "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
         locked_at:
           type: string
           format: date-time
