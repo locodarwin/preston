@@ -2022,6 +2022,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/asking/questions': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Answers a question from the notes the caller sees, with links to where it is from. The question and the passages that fit it best go to the language model. The answer comes as it is written: a line of JSON for each AskingPiece, the last one with end or error. Empty lines only say that it is still at work. Nothing is kept. Ending the request stops it. */
+		post: operations['askNotes'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/admin/asking': {
 		parameters: {
 			query?: never;
@@ -3251,6 +3268,33 @@ export interface components {
 				/** @description Whether the caller may turn it on and off. */
 				mine: boolean;
 			}[];
+		};
+		/** @description One of these. */
+		AskingPiece: {
+			/** @description More words of the answer. Plain text, with lists as lines that start with "- ". */
+			text?: string;
+			/** @description Where the words before it are from. */
+			source?: {
+				/** @description The same for the same passage. */
+				number: number;
+				notebookId: string;
+				noteId: string;
+				/** @description What the note is called. */
+				name: string;
+				/** @description The paragraph. */
+				words: string;
+				/** @description Names it in a link to the note */
+				paragraph: string;
+			};
+			/** @description That was all. */
+			end?: {
+				/** @description The notes don't say. */
+				nothing: boolean;
+				/** @description Something in it is linked to a note. */
+				linked: boolean;
+			};
+			/** @description What went wrong on the way. */
+			error?: string;
 		};
 		CloseNote: {
 			noteId: string;
@@ -9080,6 +9124,38 @@ export interface operations {
 					'application/json': {
 						items: components['schemas']['CloseNote'][];
 					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	askNotes: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					/** @description 1000 characters at most. */
+					question: string;
+					/** @description Without one, all of the caller's notebooks that are turned on. */
+					notebookId?: string;
+					/** @description Only the notes in this subnotebook of the notebook. */
+					subnotebookId?: string;
+				};
+			};
+		};
+		responses: {
+			/** @description The answer. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/x-ndjson': components['schemas']['AskingPiece'];
 				};
 			};
 			default: components['responses']['Error'];

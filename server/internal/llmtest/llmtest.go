@@ -88,8 +88,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	reply, fails := s.reply, s.fails
 	s.mu.Unlock()
 	if fails != 0 {
+		// Some say back what they were sent.
+		said, _ := json.Marshal("out of order: " + raw.String())
 		w.WriteHeader(fails)
-		_, _ = w.Write([]byte(`{"error":{"message":"out of order"}}`))
+		_, _ = w.Write([]byte(`{"error":{"message":` + string(said) + `}}`))
 		return
 	}
 	switch r.URL.Path {

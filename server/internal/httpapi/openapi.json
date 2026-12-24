@@ -4593,6 +4593,57 @@
         }
       }
     },
+    "/asking/questions": {
+      "post": {
+        "tags": [
+          "asking"
+        ],
+        "operationId": "askNotes",
+        "description": "Answers a question from the notes the caller sees, with links to where it is from. The question and the passages that fit it best go to the language model. The answer comes as it is written: a line of JSON for each AskingPiece, the last one with end or error. Empty lines only say that it is still at work. Nothing is kept. Ending the request stops it.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "question"
+                ],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "1000 characters at most."
+                  },
+                  "notebookId": {
+                    "type": "string",
+                    "description": "Without one, all of the caller's notebooks that are turned on."
+                  },
+                  "subnotebookId": {
+                    "type": "string",
+                    "description": "Only the notes in this subnotebook of the notebook."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer.",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskingPiece"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/admin/asking": {
       "get": {
         "tags": [
@@ -9736,6 +9787,75 @@
                 }
               }
             }
+          }
+        }
+      },
+      "AskingPiece": {
+        "type": "object",
+        "description": "One of these.",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "More words of the answer. Plain text, with lists as lines that start with \"- \"."
+          },
+          "source": {
+            "type": "object",
+            "description": "Where the words before it are from.",
+            "required": [
+              "number",
+              "notebookId",
+              "noteId",
+              "name",
+              "words",
+              "paragraph"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer",
+                "description": "The same for the same passage."
+              },
+              "notebookId": {
+                "type": "string"
+              },
+              "noteId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "description": "What the note is called."
+              },
+              "words": {
+                "type": "string",
+                "description": "The paragraph."
+              },
+              "paragraph": {
+                "type": "string",
+                "description": "Names it in a link to the note",
+                "after \"#p=\".": null
+              }
+            }
+          },
+          "end": {
+            "type": "object",
+            "description": "That was all.",
+            "required": [
+              "nothing",
+              "linked"
+            ],
+            "properties": {
+              "nothing": {
+                "type": "boolean",
+                "description": "The notes don't say."
+              },
+              "linked": {
+                "type": "boolean",
+                "description": "Something in it is linked to a note."
+              }
+            }
+          },
+          "error": {
+            "type": "string",
+            "description": "What went wrong on the way."
           }
         }
       },

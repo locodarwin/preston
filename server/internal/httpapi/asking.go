@@ -1,7 +1,11 @@
 package httpapi
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/locodarwin/preston/server/internal/apperr"
 	"github.com/locodarwin/preston/server/internal/asking"
@@ -162,15 +166,11 @@ func (h *handlers) FindClose(w http.ResponseWriter, r *http.Request) {
 	if who == "" || !h.decode(w, r, &body) {
 		return
 	}
-	in := ""
-	if body.SubnotebookId != nil {
-		in = *body.SubnotebookId
-	}
 	if body.NotebookId == "" {
 		h.fail(w, r, apperr.New(apperr.Invalid, "Say which notebook."))
 		return
 	}
-	found, err := h.asking.Close(r.Context(), who, body.NotebookId, in, body.Words)
+	found, err := h.asking.Close(r.Context(), who, body.NotebookId, deref(body.SubnotebookId), body.Words)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -183,4 +183,137 @@ func (h *handlers) FindClose(w http.ResponseWriter, r *http.Request) {
 		out.Items[i] = api.CloseNote{NoteId: f.NoteID, Words: f.Words, Paragraph: f.Link}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// pieces writes an answer line by line as it comes. Until the first line an error can still
+// be answered as one.
+type pieces struct {
+	mu    sync.Mutex
+	w     http.ResponseWriter
+	began bool
+	done  chan struct{}
+}
+
+// stillAtWork is how often an empty line goes out while the model is quiet, so that no proxy
+// on the way takes it for gone.
+const stillAtWork = 20 * time.Second
+
+func answerInPieces(w http.ResponseWriter) *pieces {
+	p := &pieces{w: w, done: make(chan struct{})}
+	go func() {
+		tick := time.NewTicker(stillAtWork)
+		defer tick.Stop()
+		for {
+			select {
+			case <-p.done:
+				return
+			case <-tick.C:
+				_ = p.write([]byte("\n"))
+			}
+		}
+	}()
+	return p
+}
+
+func (p *pieces) write(line []byte) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	select {
+	case <-p.done:
+		return nil
+	default:
+	}
+	if !p.began {
+		h := p.w.Header()
+		h.Set("Content-Type", "application/x-ndjson; charset=utf-8")
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Accel-Buffering", "no")
+		p.w.WriteHeader(http.StatusOK)
+		p.began = true
+	}
+	if _, err := p.w.Write(line); err != nil {
+		return err
+	}
+	if err := http.NewResponseController(p.w).Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	return nil
+}
+
+func (p *pieces) say(x asking.Piece) error {
+	out := api.AskingPiece{}
+	if s := x.Source; s == nil {
+		out.Text = &x.Text
+	} else {
+		out.Source = &struct {
+			Name       string `json:"name"`
+			NoteId     string `json:"noteId"`
+			NotebookId string `json:"notebookId"`
+			Number     int    `json:"number"`
+			Paragraph  string `json:"paragraph"`
+			Words      string `json:"words"`
+		}{Name: s.Name, NoteId: s.NoteID, NotebookId: s.NotebookID, Number: s.Number, Paragraph: s.Link, Words: s.Words}
+	}
+	return p.line(out)
+}
+
+func (p *pieces) line(x api.AskingPiece) error {
+	raw, err := json.Marshal(x)
+	if err != nil {
+		return err
+	}
+	return p.write(append(raw, '\n'))
+}
+
+// end is the last line, or the error itself where nothing was written yet.
+func (p *pieces) end(h *handlers, r *http.Request, end asking.End, err error) {
+	if err == nil {
+		out := api.AskingPiece{End: &struct {
+			Linked  bool `json:"linked"`
+			Nothing bool `json:"nothing"`
+		}{Linked: end.Linked, Nothing: end.Nothing}}
+		_ = p.line(out)
+	}
+	p.mu.Lock()
+	began := p.began
+	p.mu.Unlock()
+	if err != nil && began {
+		message := "Something went wrong on the way. Try again."
+		if e := (*apperr.Error)(nil); errors.As(err, &e) {
+			message = e.Message
+		} else if r.Context().Err() == nil {
+			h.log.Error("answering", "err", err)
+		}
+		_ = p.line(api.AskingPiece{Error: &message})
+	}
+	p.mu.Lock()
+	close(p.done)
+	began = p.began
+	p.mu.Unlock()
+	if err != nil && !began {
+		h.fail(p.w, r, err)
+	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func (h *handlers) AskNotes(w http.ResponseWriter, r *http.Request) {
+	who := h.asks(w, r)
+	var body api.AskNotesJSONRequestBody
+	if who == "" || !h.decode(w, r, &body) {
+		return
+	}
+	in, place := deref(body.NotebookId), deref(body.SubnotebookId)
+	if in == "" && place != "" {
+		h.fail(w, r, apperr.New(apperr.Invalid, "Say which notebook the subnotebook is in."))
+		return
+	}
+	p := answerInPieces(w)
+	end, err := h.asking.Ask(r.Context(), who, in, place, body.Question, p.say)
+	p.end(h, r, end, err)
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/locodarwin/preston/server/internal/llm"
+	"github.com/locodarwin/preston/server/internal/ratelimit"
 	"github.com/locodarwin/preston/server/internal/syncer"
 )
 
@@ -189,4 +190,9 @@ func (s *Service) ReadNow(ctx context.Context) error {
 		return fmt.Errorf("reading: %w", err)
 	}
 	return nil
+}
+
+// AsOftenAsTheyLike takes away how often people may ask, for tests.
+func (s *Service) AsOftenAsTheyLike() {
+	s.often, s.looks = ratelimit.New(1e6, 1e6), ratelimit.New(1e6, 1e6)
 }
