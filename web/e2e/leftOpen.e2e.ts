@@ -6,6 +6,7 @@ import { overPlainHttp } from './ownServer';
 import {
 	apiCall,
 	held,
+	inJournal,
 	makeSubnotebook,
 	newPerson,
 	noteAt,
@@ -56,8 +57,6 @@ async function type(page: Page, words: string) {
 	await page.keyboard.press('Control+End');
 	await page.keyboard.type(words);
 }
-const inJournal = (page: Page) =>
-	page.evaluate(() => (JSON.parse(localStorage['preston.journal'] ?? '[]') as unknown[]).length);
 
 /** The words are on the server, once, and in the window that is left. */
 async function arrived({ page, ws, id }: Place, words: string, timeout: number) {
@@ -105,6 +104,41 @@ routed('the same at an address on plain HTTP, with two windows left', () =>
 		await third.goto(noteAt(place.ws, place.id));
 		await closes(place);
 		await expect(noteText(third)).toHaveText('Glass. And putty. And nails.!');
+	})
+);
+
+// Windows are processes of their own, and hear of what another one keeps a moment late.
+async function together(place: Place) {
+	const { page, ws, id } = place;
+	const words = ['putty', 'nails', 'glue', 'felt', 'tacks', 'wire'];
+	for (let round = 0; round < words.length; round += 3) {
+		const those = words.slice(round, round + 3);
+		const all: Page[] = [];
+		while (all.length < those.length) all.push(await another(place, true));
+		for (const one of all) {
+			await noteText(one).click();
+			await one.keyboard.press('Control+End');
+		}
+		const type = (one: Page, i: number) => one.keyboard.type(` ${those[i]}`, { delay: 20 });
+		await Promise.all(all.map(type));
+		await Promise.all(all.map((one) => one.close()));
+		const missing = async () => {
+			const { body } = await serverNote(page, ws, id);
+			return those.filter((word) => !body.includes(word));
+		};
+		await expect.poll(missing).toEqual([]);
+	}
+	await expect.poll(() => inJournal(page)).toBe(0);
+}
+
+routed('windows that type and close at the same time lose none of it', async ({ browser }) => {
+	await together(await onHttps(browser));
+});
+
+routed('nor at an address on plain HTTP', () =>
+	overPlainHttp(async ({ page, context }) => {
+		const made = await apiCall(page, 'POST', '/notebooks', { name: 'Yard' });
+		await together(await openNote(page, context, made.body.id as string));
 	})
 );
 

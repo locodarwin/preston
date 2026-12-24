@@ -3,6 +3,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Op } from './replica.svelte';
+import { journalIn, testStorage } from './testStorage';
 
 let offline = false;
 let pushed: Op[] = [];
@@ -56,14 +57,10 @@ beforeEach(async () => {
 		}
 	);
 	kept = new Map();
-	vi.stubGlobal('localStorage', {
-		getItem: (k: string) => kept.get(k) ?? null,
-		setItem: (k: string, v: string) => {
-			if (v.length > room.journal) throw full();
-			kept.set(k, v);
-		},
-		removeItem: (k: string) => void kept.delete(k)
-	});
+	vi.stubGlobal(
+		'localStorage',
+		testStorage(kept, () => room.journal)
+	);
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
 	const put = local.rows.bulkPut.bind(local.rows);
 	vi.spyOn(local.rows, 'bulkPut').mockImplementation(((rows: unknown[]) =>
@@ -89,10 +86,7 @@ const note = (id: string, title: string, more = {}) =>
 	void engine.mutate(ws, 'note', id, { title, sort_key: 'a1', ...more });
 const stored = async (id: string) => (await local.rows.get([ws, 'note', id]))?.values.title;
 const waiting = async () => (await local.outbox.orderBy('n').toArray()).map((p) => p.op.id);
-const journaled = () =>
-	(JSON.parse(kept.get('preston.journal') ?? '[]') as { ops: Op[] }[]).flatMap((e) =>
-		e.ops.map((op) => op.id)
-	);
+const journaled = () => journalIn(kept).flatMap((e) => e.ops.map((op) => op.id));
 
 it('keeps the small edits after a large one that has no room', async () => {
 	offline = true;

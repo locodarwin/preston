@@ -7,9 +7,16 @@
 // starts if it never got there. An edit kept twice is harmless: the
 // server takes an op once by its opId, and a row keeps each field's
 // newest write (merge).
+//
+// Each has a key of its own. Windows are processes of their own, and each
+// sees what another wrote a moment later: of a list they all read, add to
+// and write back, one would undo what another just did.
 import type { Op, Part, Row } from './replica.svelte';
 
-export const KEY = 'preston.journal';
+/** What each entry's key begins with. */
+const EACH = 'preston.journal/';
+/** Where versions before kept them all, in one list. One may be open still, beside this one. */
+export const LIST = 'preston.journal';
 
 export interface Entry {
 	/** This entry, so the edit that wrote it can clear it. */
@@ -28,30 +35,78 @@ export interface Entry {
 	by?: string;
 	/** An edit it takes the place of (engine.svelte.ts). */
 	over?: string;
+	/** Puts them in the order made (next). */
+	at?: number;
 }
 
-function read(): Entry[] {
+function parsed(text: string | null): unknown {
 	try {
-		const v = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-		return Array.isArray(v)
-			? v.filter(
-					(e): e is Entry =>
-						!!e &&
-						typeof e.key === 'string' &&
-						typeof e.ws === 'string' &&
-						Array.isArray(e.ops) &&
-						Array.isArray(e.rows)
-				)
-			: [];
+		return JSON.parse(text ?? 'null');
+	} catch {
+		return null;
+	}
+}
+const isEntry = (v: unknown): v is Entry => {
+	const e = v as Entry | null;
+	return (
+		typeof e?.key === 'string' &&
+		typeof e.ws === 'string' &&
+		Array.isArray(e.ops) &&
+		Array.isArray(e.rows)
+	);
+};
+
+/** The last `at` made here, or seen. */
+let latest = 0;
+/**
+ * The time, in millionths of a second, but always after every one before it here, and
+ * after all this window has seen: a clock set back turns none around.
+ */
+const next = () => (latest = Math.max(Date.now() * 1000, latest + 1));
+const seen = (e: Entry) => {
+	if (typeof e.at === 'number' && Number.isSafeInteger(e.at)) latest = Math.max(latest, e.at);
+	return e;
+};
+
+/** Those with a key of their own, oldest first. */
+function own(): Entry[] {
+	const all: Entry[] = [];
+	try {
+		for (let i = 0; i < localStorage.length; i++) {
+			const name = localStorage.key(i);
+			const v = name?.startsWith(EACH) ? parsed(localStorage.getItem(name)) : null;
+			if (isEntry(v) && name === EACH + v.key) all.push(seen(v));
+		}
+	} catch {
+		// storage blocked
+	}
+	return all.sort((a, b) => (a.at ?? 0) - (b.at ?? 0) || (a.key < b.key ? -1 : 1));
+}
+const write = (e: Entry) => localStorage.setItem(EACH + e.key, JSON.stringify(e));
+
+/** Those in the list of a version before. */
+function listed(): Entry[] {
+	try {
+		const v = parsed(localStorage.getItem(LIST));
+		return Array.isArray(v) ? v.filter(isEntry) : [];
 	} catch {
 		return [];
 	}
 }
-
-function write(list: Entry[]) {
-	if (list.length) localStorage.setItem(KEY, JSON.stringify(list));
-	else localStorage.removeItem(KEY);
+/** Writes that list again, if that is not as it was. */
+function relist(change: (list: Entry[]) => Entry[] | undefined) {
+	if (localStorage.getItem(LIST) === null) return;
+	const list = change(listed());
+	if (list?.length) localStorage.setItem(LIST, JSON.stringify(list));
+	else if (list) localStorage.removeItem(LIST);
 }
+const without = (stays: (e: Entry) => boolean) =>
+	relist((list) => {
+		const rest = list.filter(stays);
+		return rest.length === list.length && list.length ? undefined : rest;
+	});
+
+const read = () => [...listed(), ...own()];
 
 /** Those there was no room for: they are in this page, and nowhere else. */
 let page: Entry[] = [];
@@ -61,6 +116,7 @@ let page: Entry[] = [];
  * (storage full or blocked): it is then only in this page, until there is room (again).
  */
 export function keep(entry: Entry): boolean {
+	entry.at = next();
 	page.push(entry);
 	return again();
 }
@@ -121,7 +177,7 @@ export function again(): boolean {
 	for (const e of page) {
 		if (left.takes(e)) continue;
 		try {
-			write([...read(), e]);
+			write(e);
 		} catch {
 			left.failed(e);
 		}
@@ -137,9 +193,8 @@ export const onPage = (): readonly Entry[] => page;
 export function done(key: string) {
 	page = page.filter((e) => e.key !== key);
 	try {
-		const list = read();
-		const rest = list.filter((e) => e.key !== key);
-		if (rest.length !== list.length) write(rest);
+		localStorage.removeItem(EACH + key);
+		without((e) => e.key !== key);
 	} catch {
 		// storage blocked: nothing was kept
 	}
@@ -152,14 +207,28 @@ export function unfinished(): Entry[] {
 
 /** Puts entries in another window's hands: all that `from` had, or those with these keys. */
 export function hand(from: string, to: string, keys?: ReadonlySet<string>) {
-	try {
-		const list = read();
-		const those = list.filter((e) => (keys ? keys.has(e.key) : e.by === from) && e.by !== to);
-		for (const e of those) e.by = to;
-		if (those.length) write(list);
-	} catch {
-		// No room for the name of the window. They are taken over once more, at worst.
-	}
+	const isOne = (e: Entry) => (keys ? keys.has(e.key) : e.by === from) && e.by !== to;
+	// No room for the name of the window: they are taken over once more, at worst.
+	const orNot = (change: () => void) => {
+		try {
+			change();
+		} catch {
+			// as it was
+		}
+	};
+	for (const e of own()) if (isOne(e)) orNot(() => write({ ...e, by: to }));
+	orNot(() =>
+		relist((list) =>
+			list.some(isOne) ? list.map((e) => (isOne(e) ? { ...e, by: to } : e)) : undefined
+		)
+	);
+}
+
+/** What another window just put in the journal, from the `storage` event that tells of it. */
+export function heard(name: string | null, value: string): Entry[] {
+	if (name === LIST) return listed();
+	const e = name?.startsWith(EACH) ? parsed(value) : null;
+	return isEntry(e) ? [seen(e)] : [];
 }
 
 /** The lock a window holds while it has edits in its hands. */
@@ -187,19 +256,19 @@ export function edits(): { ws: string; op: Op; schema: number; user?: string }[]
 export function dropEdits(ids: ReadonlySet<string>) {
 	const stays = (e: Entry) => !e.ops.every((op) => ids.has(op.opId));
 	page = page.filter(stays);
-	try {
-		write(read().filter(stays));
-	} catch {
-		// storage blocked
-	}
+	forget(stays);
 }
 
-/** Forgets every edit kept: signing out, or once they are in IndexedDB. */
-export function clear(keys?: string[]) {
-	page = keys ? page.filter((e) => !keys.includes(e.key)) : [];
+/** Forgets every edit kept: signing out. */
+export function clear() {
+	page = [];
+	forget(() => false);
+}
+
+function forget(stays: (e: Entry) => boolean) {
 	try {
-		if (!keys) localStorage.removeItem(KEY);
-		else write(read().filter((e) => !keys.includes(e.key)));
+		for (const e of own()) if (!stays(e)) localStorage.removeItem(EACH + e.key);
+		without(stays);
 	} catch {
 		// storage blocked
 	}

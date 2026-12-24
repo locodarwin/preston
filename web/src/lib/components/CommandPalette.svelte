@@ -45,7 +45,7 @@
 	import { noteHref, noteTitle, searchHref, tagHref, whereIs } from '../notes';
 	import { score } from '../search';
 	import { findNotes } from './notes/noteList';
-	import { insist } from '../part';
+	import { asker, insist } from '../part';
 
 	interface Item {
 		id: string;
@@ -209,13 +209,14 @@
 	let help = $state<typeof import('../help/search')>();
 	let tags = $state<typeof import('../tagSearch')>();
 	let isAsked = false;
+	const gone = asker();
 	$effect(() => {
 		if (!query.trim()) return;
 		if (isAsked) return;
 		isAsked = true;
 		// Notes are found without them, so nothing is said where they can't be had yet.
-		void insist(() => import('../help/search')).then((m) => (help = m));
-		void insist(() => import('../tagSearch')).then((m) => (tags = m));
+		void insist(() => import('../help/search'), undefined, gone).then((m) => (help = m));
+		void insist(() => import('../tagSearch'), undefined, gone).then((m) => (tags = m));
 	});
 
 	const SEARCH = 'search-notes';

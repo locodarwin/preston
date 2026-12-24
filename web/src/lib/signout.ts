@@ -27,6 +27,7 @@ import { saveTyping } from './sync/openTexts';
 import type { Replica } from './sync/replica.svelte';
 import { toasts } from './toasts.svelte';
 import { notifications } from './notifications.svelte';
+import { letGoOfStyles } from './part';
 import { session, NOTEBOOK_KEY } from './session.svelte';
 import { deviceOwner, outlived, RESTORED_KEY, setOwner } from './owner';
 import { forgetRegistered } from './forgetting';
@@ -93,6 +94,7 @@ async function endCopy(user: string | null, agreed: Agreed) {
 	setOwner(null);
 	const left = await wipeLocal(staying);
 	await clearCaches();
+	letGoOfStyles();
 	session.forget();
 	notifications.forget();
 	forgetRegistered();
@@ -425,6 +427,7 @@ function forgetWaiting() {
 async function waitForThem() {
 	await engine.lastWords();
 	engine.stop();
+	letGoOfStyles();
 	session.forget();
 	notifications.forget();
 	forgetRegistered();

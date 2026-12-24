@@ -1453,11 +1453,11 @@ class SyncEngine {
 		this.#leftElsewhere?.();
 		window.addEventListener('pagehide', this.#pageLeft);
 		window.addEventListener('pageshow', this.#back);
-		let isOver = false;
+		const over = new AbortController();
 		let stop = () => {};
-		insist(() => import('./left'))
+		insist(() => import('./left'), undefined, over.signal)
 			.then(({ watchLeft }) => {
-				if (isOver) return;
+				if (over.signal.aborted) return;
 				stop = watchLeft({
 					goes: this.#goes,
 					journalOf: (by) => this.#journalOf(by),
@@ -1467,7 +1467,7 @@ class SyncEngine {
 			})
 			.catch((err) => console.warn('Preston: other windows are not followed:', err));
 		this.#leftElsewhere = () => {
-			isOver = true;
+			over.abort();
 			stop();
 			window.removeEventListener('pagehide', this.#pageLeft);
 			window.removeEventListener('pageshow', this.#back);
