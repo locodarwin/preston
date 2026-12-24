@@ -1616,11 +1616,17 @@ func readInlineIn(n ast.Node, src []byte, cell bool) []*Node {
 }
 
 // decode undoes Markdown's escapes and the entities the editor reads: the
-// few HTML needs, numeric references, and the no-break space.
+// few HTML needs, numeric references, and the no-break space. What is escaped begins no
+// entity: \&nbsp; is those six characters.
 func decode(b []byte) string {
-	b = util.UnescapePunctuations(b)
-	b = util.ResolveNumericReferences(b)
-	return entities.Replace(string(b))
+	return escapeOrEntity.ReplaceAllStringFunc(string(b), func(at string) string {
+		if at[0] == '\\' {
+			return at[1:]
+		}
+		return entities.Replace(string(util.ResolveNumericReferences([]byte(at))))
+	})
 }
+
+var escapeOrEntity = regexp.MustCompile("\\\\[!-/:-@\\[-`{-~]|&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|amp|lt|gt|quot|apos|nbsp);")
 
 var entities = strings.NewReplacer("&amp;", "&", "&lt;", "<", "&gt;", ">", "&quot;", `"`, "&apos;", "'", "&nbsp;", " ")

@@ -2161,6 +2161,33 @@
 			}
 		},
 		{
+			"name": "entities escaped by hand",
+			"md": "One \\&nbsp; two \\&lt;b> \\&amp; \\&#35; and &lt; &amp;lt; \\\\&lt; **\\&lt;**",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "One &nbsp; two &lt;b> &amp; &#35; and < &lt; \\< "
+							},
+							{
+								"type": "text",
+								"text": "&lt;",
+								"marks": [
+									{
+										"type": "bold"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
 			"name": "marks in a numbered item",
 			"md": "1. a **bold** word and `code`\n2. [x] done",
 			"json": {
@@ -22787,6 +22814,33 @@
 				]
 			},
 			"md": "- > [!NOTE]\n  > inner\n- after"
+		},
+		{
+			"name": "read from entities escaped by hand",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "One &nbsp; two &lt;b> &amp; &#35; and < &lt; \\< "
+							},
+							{
+								"type": "text",
+								"text": "&lt;",
+								"marks": [
+									{
+										"type": "bold"
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "One &amp;nbsp; two &amp;lt;b> &amp;amp; &amp;#35; and &lt; &amp;lt; \\\\&lt; **&amp;lt;**"
 		},
 		{
 			"name": "read from marks in a numbered item",
