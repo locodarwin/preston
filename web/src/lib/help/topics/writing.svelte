@@ -111,6 +111,66 @@
 	/>. A link to a heading inside one, or a comment in it, opens it.
 </p>
 
+<h2 id="folding" tabindex="-1">Folding under a heading</h2>
+<p>
+	Point at a heading and an arrow shows beside it. It folds away everything under that heading, down
+	to the next one of its size or larger, and shows it again. On a phone the arrow is always there,
+	at the end of the line<Keys
+		id="doc.fold"
+		lead=". From the keyboard, "
+		trail=" folds what the cursor is in"
+		otherwise=""
+	/>.
+</p>
+<p>
+	What you fold is folded for you alone, on this device, and is still folded when you come back. The
+	note itself doesn't change. A match you find, a comment you open or a link you follow shows what
+	it is in again. Headings in columns, boxes and foldable sections don't fold.
+</p>
+
+<h2 id="find" tabindex="-1">Find and replace</h2>
+<p>
+	Choose Find and replace in the note's More menu<Keys
+		id="doc.find"
+		lead=", or press "
+		otherwise=""
+	/>. Every match is marked in the text. Enter goes to the next one and Shift+Enter to the one
+	before. Aa finds only the same capitals, and <u>ab</u> only whole words. Straight quotes find curly
+	ones too.
+</p>
+<p>
+	Replace changes the match you are at and goes to the next. Replace all changes all of them, and
+	one Undo brings them all back. Words keep their bold, links and other formatting. In a note you
+	can't change, it only finds. While a note shows as Markdown, your browser's own find looks in it.
+</p>
+
+<h2 id="views" tabindex="-1">Reading view, focus mode and word count</h2>
+<p>
+	The note's More menu has three ways to look at a note. They are for you alone, on this device.
+</p>
+<p>
+	Reading view shows a note with nothing to change by accident: no typing, no boxes to tick. Edit,
+	under the title, leaves it<Keys
+		id="doc.read"
+		lead=", and "
+		trail=" goes in and out"
+		otherwise=""
+	/>. Each note remembers whether you left it so. To keep a note from being changed by anyone, lock
+	it instead: see <HelpLink topic="notes" section="locking">Locking a note</HelpLink>.
+</p>
+<p>
+	Focus mode fills the window with the note and nothing else<Keys
+		id="doc.focus"
+		lead=". "
+		trail=" goes in and out"
+		otherwise=""
+	/>. Escape leaves it, and so does the button in the corner.
+</p>
+<p>
+	Show the word count puts a line under the note with its words and its letters, and those you have
+	selected. Letters are counted without spaces.
+</p>
+
 <h2 id="diagrams" tabindex="-1">Diagrams</h2>
 <p>
 	Choose Diagram from the <code>/</code> menu, then a kind: a flowchart, sequence diagram, state
@@ -260,6 +320,10 @@
 	Type <code>[[</code> anywhere in the text for a menu of notes to link to, narrowed as you type their
 	name. Its last choice makes a new note with the name typed, under the note you are in, and links to
 	it.
+</p>
+<p>
+	Rest the pointer on a link to a note to see how that note starts. Click the link to open it. On a
+	phone a tap opens it at once.
 </p>
 <p>
 	A link to something in the trash says so. When a note is renamed, links that showed its old name

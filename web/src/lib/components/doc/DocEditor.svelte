@@ -58,6 +58,8 @@
 		commentable?: boolean;
 		/** What a day not written in yet starts with, as a Yjs update (daily/start.ts). */
 		begin?: string | null;
+		/** Only shown inside something else: with nothing that a note open by itself has around it. */
+		framed?: boolean;
 		/** Hears that the document has drawn and takes what is typed. */
 		onready?: () => void;
 		/** Hears Escape in the text, once no menu, list or bar there is open to take it. */
@@ -80,6 +82,7 @@
 		locked = false,
 		commentable = !locked,
 		begin = null,
+		framed = false,
 		onready,
 		onescape
 	}: Props = $props();
@@ -154,6 +157,11 @@
 		if (!editor || source) return false;
 		const { showWords } = await import('../../docs/wordsAt');
 		return !!editor && !editor.isDestroyed && showWords(editor, words, place);
+	}
+
+	/** The open editor, for what works on its text from outside; none while it shows as Markdown. */
+	export function open(): Editor | undefined {
+		return source ? undefined : shownEditor;
 	}
 
 	/** The document as it stands, as Markdown; null until it has drawn. */
@@ -272,6 +280,24 @@
 		return null;
 	}
 
+	// The start of the note that the pointer rests on a link to.
+	let peek = $state.raw<{ by: HTMLElement; id: string } | null>(null);
+	let peekGoes: ReturnType<typeof setTimeout> | undefined;
+	function rest(link: HTMLElement | null) {
+		clearTimeout(peekGoes);
+		// Long enough to get from the link to the card.
+		if (!link) return void (peekGoes = setTimeout(() => (peek = null), 200));
+		const href = link.getAttribute('href') ?? '';
+		const t = linkTarget(href);
+		peek = t && t.id !== noteId && !noteFor(href) ? { by: link, id: t.id } : null;
+	}
+
+	/** Folds the text under the heading the cursor is at, or shows it. */
+	export async function fold(): Promise<boolean> {
+		const { foldHere } = await import('../../docs/headingFolds');
+		return !!shownEditor && !source && foldHere(shownEditor);
+	}
+
 	/** Follows a link: a note in place, anything else in a new tab. */
 	function follow(href: string, text: string) {
 		const t = linkTarget(href);
@@ -363,6 +389,9 @@
 				import('../../docs/undo'),
 				import('../../docs/markdownCopy'),
 				import('../../docs/readCursor'),
+				import('../../docs/found'),
+				import('../../docs/headingFolds'),
+				import('../../noteDevice.svelte'),
 				import('../../sync/lostInNotes.svelte'),
 				import('@tiptap/pm/state'),
 				note && !readOnly ? import('./DocToolbar.svelte') : null,
@@ -387,6 +416,9 @@
 				{ noteUndo },
 				{ MarkdownCopy, placeIn, takeIn },
 				{ FreshCursor },
+				{ FoundMarks },
+				{ HeadingFolds },
+				{ foldsOf, keepFolds },
 				{ watchNote },
 				{ TextSelection },
 				toolbarModule,
@@ -427,6 +459,15 @@
 							}
 						}),
 						FoldReveal,
+						FoundMarks,
+						...(note && !framed
+							? [
+									HeadingFolds.configure({
+										remembered: foldsOf(id),
+										keep: (folded) => keepFolds(id, folded)
+									})
+								]
+							: []),
 						// A locked note takes none of these: nothing is typed, dropped or pasted.
 						...(p
 							? [
@@ -435,7 +476,7 @@
 									ImageInput.configure({ ws, noteId: id })
 								]
 							: []),
-						LinkView.configure({ noteFor, follow }),
+						LinkView.configure({ noteFor, follow, rest: framed ? null : rest }),
 						CommentMarks.configure({ pins: untrack(() => pins) ?? null }),
 						editorMarkdown(),
 						...(p ? [Placeholder.configure({ placeholder })] : []),
@@ -497,6 +538,7 @@
 					},
 					onTransaction: ({ editor: ed, transaction }) => {
 						version++;
+						if (transaction.docChanged && peek) peek = null;
 						// Not from the Markdown view: its text is older than the note now.
 						if (transaction.docChanged && !takingMarkdown.has(ed)) {
 							stale = true;
@@ -555,6 +597,7 @@
 		);
 		return () => {
 			destroyed = true;
+			peek = null;
 			empty = false;
 			const held = untrack(() => pins);
 			if (held) {
@@ -833,6 +876,19 @@
 		/>
 	{/if}
 </div>
+{#if peek}
+	{#await part( () => import('./NotePeek.svelte'), () => (peek = null) ) then { default: NotePeek }}
+		{#key peek}
+			<NotePeek
+				{ws}
+				noteId={peek.id}
+				by={peek.by}
+				onstay={() => clearTimeout(peekGoes)}
+				onclose={() => (peek = null)}
+			/>
+		{/key}
+	{/await}
+{/if}
 {#if source}
 	<textarea
 		class="source"
@@ -985,6 +1041,62 @@
 	}
 	.doc :global(.doc-body > * + *) {
 		margin-top: 0.6em;
+	}
+	/* Folding the text under a heading: a button beside it, there while the pointer is on
+	   the heading, where there is one, and always once it is folded. */
+	.doc :global(.can-fold) {
+		position: relative;
+	}
+	.doc :global(.heading-toggle) {
+		position: absolute;
+		top: 0;
+		left: -30px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 1.3em;
+		min-height: 24px;
+		padding: 0;
+		border: none;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--text-secondary);
+		opacity: 0;
+		cursor: pointer;
+		user-select: none;
+	}
+	.doc :global(:is(.can-fold:hover, .is-folded) > .heading-toggle),
+	.doc :global(.heading-toggle:focus-visible) {
+		opacity: 1;
+	}
+	.doc :global(.heading-toggle:hover) {
+		background: var(--surface-2);
+		color: var(--text-primary);
+	}
+	.doc :global(.is-folded > .heading-toggle svg) {
+		transform: rotate(-90deg);
+	}
+	.doc :global(.is-folded::after) {
+		content: ' …';
+		color: var(--text-secondary);
+	}
+	.doc :global(.folded-away) {
+		display: none !important;
+	}
+	/* Where nothing hovers it is always there, at the end of the line. */
+	@media (max-width: 720px), (hover: none) {
+		.doc :global(.can-fold) {
+			padding-right: var(--touch-target);
+		}
+		.doc :global(.heading-toggle) {
+			top: calc((1.3em - var(--touch-target)) / 2);
+			right: 0;
+			left: auto;
+			width: var(--touch-target);
+			height: var(--touch-target);
+			opacity: 1;
+		}
 	}
 	/* A heading starts a new part, so it has more room above it than a paragraph. */
 	.doc :global(.doc-body > :is(h1, h2, h3, h4, h5, h6):not(:first-child)) {

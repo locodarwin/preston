@@ -6,12 +6,15 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import ListTree from '@lucide/svelte/icons/list-tree';
 	import FileCode from '@lucide/svelte/icons/file-code';
+	import Eye from '@lucide/svelte/icons/eye';
 	import Lock from '@lucide/svelte/icons/lock';
 	import LockOpen from '@lucide/svelte/icons/lock-open';
+	import Minimize from '@lucide/svelte/icons/minimize';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import PanelRight from '@lucide/svelte/icons/panel-right';
 	import X from '@lucide/svelte/icons/x';
+	import type { Editor } from '@tiptap/core';
 	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
 	import { page as route } from '$app/state';
 	import { aboveKeyboard } from '../../aboveKeyboard';
@@ -25,11 +28,13 @@
 	import { atMatch } from '../../find/atMatch.svelte';
 	import type { ShownPlace } from '../../find/unlinked';
 	import type { ToolbarParts } from '../../docs/toolbar';
+	import type { CommandId } from '../../keys/commands';
 	import { keymap } from '../../keys/keymap.svelte';
 	import { layout, NOTE_WIDTH, NOTE_SIDE_MIN } from '../../layout.svelte';
 	import { slugOf } from '../../mentions';
 	import { mergeWords, showIn } from '../../mergeWords';
 	import { dayName, UNTITLED } from '../../noteName';
+	import { noteDevice } from '../../noteDevice.svelte';
 	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../noteLock';
 	import { noteHref, noteTitle, placeName } from '../../notes';
 	import { anchored } from '../../popover';
@@ -160,8 +165,17 @@
 	const templates = $derived(replica?.templates() ?? []);
 	// Locked against changes (noteLock.ts): shown as it is, with who locked it.
 	const locked = $derived(isLocked(note));
+	/** Open only to read, for this person on this device. */
+	const reading = $derived(!locked && editable && noteDevice.reads(currentId));
 	/** Shown to read and not to write: locked, or by somebody who only reads here. */
-	const fixed = $derived(locked || !editable);
+	const fixed = $derived(locked || reading || !editable);
+	async function toggleReading() {
+		if (locked || !editable) return;
+		const on = !reading;
+		if (on) await flush();
+		noteDevice.setReads(currentId, on);
+		announce(on ? 'Reading view' : 'The note can be written in again');
+	}
 	const lockedLine = $derived.by(() => {
 		if (!note.lockedBy) return '';
 		const who = session.personOf(ws, note.lockedBy).name;
@@ -237,14 +251,51 @@
 		void currentId;
 		editing = false;
 	});
+	// Focus mode: the note alone fills the window, and what is around it is out of reach.
+	let alone = $state(false);
+	$effect(() => {
+		if (!alone || !leaf) return;
+		const around = [
+			document.getElementById('sidebar'),
+			...[...(leaf.parentElement?.children ?? [])].filter((el) => el !== leaf)
+		].filter((el) => el instanceof HTMLElement && !el.inert && !el.matches('dialog, [popover]'));
+		for (const el of around) (el as HTMLElement).inert = true;
+		const back = untrack(immersive);
+		return () => {
+			for (const el of around) (el as HTMLElement).inert = false;
+			back();
+		};
+	});
+	function setAlone(on: boolean) {
+		alone = on;
+		if (on) commentsOver = false;
+		announce(on ? 'Focus mode. Escape leaves it.' : 'Left focus mode');
+	}
+	// Find, in a row under the bar.
+	let finding = $state(false);
+	let findAsked = $state(0);
+	let findHeight = $state(0);
+	function find() {
+		source = false;
+		finding = true;
+		findAsked++;
+	}
+	function endFind() {
+		finding = false;
+		// The cursor is at what was found. On a phone that would bring the keyboard.
+		if (!phone) doc?.querySelector<HTMLElement>('.doc-body')?.focus();
+	}
 	// The panel on the note's right takes what is left over, if that is enough.
 	const sideShown = $derived(
-		!phone && layout.noteSideOpen && leafWidth - Math.min(layout.noteWidth, widest) >= NOTE_SIDE_MIN
+		!phone &&
+			!alone &&
+			layout.noteSideOpen &&
+			leafWidth - Math.min(layout.noteWidth, widest) >= NOTE_SIDE_MIN
 	);
 	// Beside the panel, as dragged, up to what leaves the panel its room; with
 	// the panel hidden, all the room there is, and no edge to drag.
 	const besideWidest = $derived(Math.max(NOTE_WIDTH.min, widest - NOTE_SIDE_MIN));
-	const noteWidth = $derived(sideShown ? Math.min(layout.noteWidth, widest) : widest);
+	const noteWidth = $derived(sideShown || alone ? Math.min(layout.noteWidth, widest) : widest);
 	function resizeNote(px: number) {
 		layout.setNoteWidth(Math.min(px, besideWidest));
 	}
@@ -340,6 +391,8 @@
 		toolbar(): ToolbarParts | null;
 		currentMarkdown(): string | null;
 		showWords(words: string[], place?: ShownPlace): Promise<boolean>;
+		open(): Editor | undefined;
+		fold(): Promise<boolean>;
 		fill(markdown: string): boolean;
 		focusAt(at: number | TextPlace[]): void;
 	}>();
@@ -376,16 +429,29 @@
 		// hears it first (DocTools).
 		const at = e.target instanceof Element ? e.target : null;
 		if (
-			!e.defaultPrevented &&
-			(!at ||
-				at === document.body ||
-				(leaf?.contains(at) && !at.closest('.comments, .pane, dialog'))) &&
-			keymap.match('elsewhere', e, { field: true }) === 'doc.comment'
-		) {
+			e.defaultPrevented ||
+			(at && at !== document.body && !leaf?.contains(at)) ||
+			at?.closest('.comments, .pane, dialog')
+		)
+			return;
+		if (e.key === 'Escape' && alone && !document.querySelector('dialog[open], :popover-open')) {
 			e.preventDefault();
-			comment();
+			return setAlone(false);
 		}
+		const id = keymap.match('elsewhere', e, { field: true });
+		const run = id && HERE[id];
+		// The Markdown is one field, which the browser's own Find looks in.
+		if (!run || (source && id === 'doc.find')) return;
+		e.preventDefault();
+		run();
 	}
+	const HERE: Partial<Record<CommandId, () => unknown>> = {
+		'doc.comment': () => comment(),
+		'doc.find': find,
+		'doc.focus': () => setAlone(!alone),
+		'doc.read': toggleReading,
+		'doc.fold': () => noteEditor?.fold()
+	};
 
 	const open = (id: string) => onopen(id);
 
@@ -479,6 +545,8 @@
 	}
 
 	let source = $state(false);
+	/** How far down what is under the bar begins. */
+	const topHeight = $derived(barHeight + (finding && !source ? findHeight : 0));
 	// The note's history, in a dialog loaded when it opens.
 	let historyOpen = $state(false);
 	// Files from Files this note links to, and choosing more.
@@ -654,6 +722,29 @@
 			...remark,
 			...change,
 			{ id: 'link', label: 'Copy link', run: copyLink, unavailable: unmade?.why },
+			'separator',
+			{ id: 'find', label: fixed ? 'Find in the note' : 'Find and replace', run: find },
+			...(editable && !locked
+				? [
+						{
+							id: 'read',
+							label: reading ? 'Leave the reading view' : 'Reading view',
+							run: toggleReading
+						}
+					]
+				: []),
+			{
+				id: 'focus',
+				label: alone ? 'Leave focus mode' : 'Focus mode',
+				run: () => setAlone(!alone)
+			},
+			{
+				id: 'count',
+				label: 'Show the word count',
+				checked: noteDevice.counts,
+				keep: true,
+				run: () => noteDevice.setCounts(!noteDevice.counts)
+			},
 			{
 				id: 'toolbar',
 				label: 'Show the formatting toolbar',
@@ -747,6 +838,7 @@
 	aria-label={title}
 	class:folded={!treeOpen || phone}
 	class:editing={phone && editing}
+	class:alone
 	style:top={phone && editing && seen ? `${seen.top}px` : null}
 	style:height={phone && editing && seen
 		? `${seen.height - (toolbarParts ? toolsHeight : 0)}px`
@@ -903,6 +995,23 @@
 			>
 		{/if}
 	</div>
+	{#if finding && !source}
+		<div class="finding" style:top={`${barHeight}px`} bind:offsetHeight={findHeight}>
+			{#await part( () => import('../doc/FindBar.svelte'), () => (finding = false) ) then { default: FindBar }}
+				<FindBar editor={noteEditor?.open()} readOnly={fixed} asked={findAsked} onclose={endFind} />
+			{/await}
+		</div>
+	{/if}
+	{#if alone}
+		<button
+			class="icon leave"
+			type="button"
+			aria-label="Leave focus mode"
+			title="Leave focus mode"
+			style:top={`calc(${finding && !source ? findHeight : 0}px + var(--space-2))`}
+			onclick={() => setAlone(false)}><Minimize size={16} /></button
+		>
+	{/if}
 	<div class="beside">
 		<div
 			class="doc"
@@ -976,6 +1085,12 @@
 					return () => seen.disconnect();
 				}}></textarea>
 			{#if locked}<p class="locked-by"><Lock size={13} />{lockedLine}</p>{/if}
+			{#if reading}
+				<p class="locked-by">
+					<Eye size={13} />Reading view
+					<button type="button" onclick={() => void toggleReading()}>Edit</button>
+				</p>
+			{/if}
 			<div class="kind">
 				{#if template}
 					{#if fixed}
@@ -1042,8 +1157,8 @@
 				class="side"
 				role="group"
 				aria-label="Beside the note"
-				style:top={`${barHeight}px`}
-				style:height={`${leafHeight - barHeight}px`}
+				style:top={`${topHeight}px`}
+				style:height={`${leafHeight - topHeight}px`}
 			>
 				<div class="sidehead">
 					<button
@@ -1078,7 +1193,7 @@
 				</div>
 				<div class="sidebody">
 					{#if layout.noteSide === 'contents'}
-						<NoteContents root={doc} scroller={leaf} {barHeight} {source} />
+						<NoteContents root={doc} scroller={leaf} barHeight={topHeight} {source} />
 					{:else if layout.noteSide === 'comments'}
 						{#await part(() => import('./NoteComments.svelte')) then { default: NoteComments }}
 							<NoteComments {ws} noteId={currentId} {subnotebookId} {pins} {locked} {commentable} />
@@ -1094,8 +1209,8 @@
 				class="side over"
 				role="group"
 				aria-label="Comments"
-				style:top={`${barHeight}px`}
-				style:height={`${leafHeight - barHeight}px`}
+				style:top={`${topHeight}px`}
+				style:height={`${leafHeight - topHeight}px`}
 			>
 				<div class="sidehead">
 					<span class="overname">Comments</span>
@@ -1115,6 +1230,11 @@
 			</div>
 		{/if}
 	</div>
+	{#if noteDevice.counts}
+		{#await part(() => import('../doc/WordCount.svelte')) then { default: WordCount }}
+			<WordCount editor={noteEditor?.open()} />
+		{/await}
+	{/if}
 </section>
 
 <div class="menu" popover id={menuId} bind:this={menu} use:anchored>
@@ -1551,6 +1671,47 @@
 		margin: calc(-1 * var(--space-2)) 0 var(--space-3);
 		color: var(--text-secondary);
 		font-size: var(--text-xs);
+	}
+	.locked-by button {
+		min-height: max(var(--tap-min), 24px);
+		padding: 0 var(--space-1);
+		border: none;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--accent-text);
+		font: inherit;
+		cursor: pointer;
+	}
+	.locked-by button:hover {
+		text-decoration: underline;
+	}
+	.finding {
+		position: sticky;
+		z-index: 6;
+		flex: none;
+	}
+	/* The note alone, over everything but the menus and messages. */
+	.leaf.alone {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		background: var(--surface-0);
+	}
+	.alone .bar {
+		display: none;
+	}
+	.alone .beside {
+		justify-content: center;
+		background: none;
+	}
+	.alone .doc {
+		border: none;
+	}
+	.alone .leave {
+		position: fixed;
+		right: var(--space-4);
+		z-index: 7;
+		background: var(--surface-0);
 	}
 	/* Long enough for all of it on a laptop's screen. */
 	.menu {

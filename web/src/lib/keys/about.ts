@@ -11,6 +11,11 @@ export const ABOUT: Partial<Record<CommandId, string>> = {
 		'To the note that is open, the one the keyboard is on in the list, or all those selected.',
 	'note.tree': 'In a subnotebook and in Unfiled.',
 	'write.misspelling-next': 'While writing: goes to it and selects it.',
+	'doc.find':
+		'In a note that is open. Enter goes to the next match, Shift+Enter to the one before.',
+	'doc.focus': 'In a note that is open: the note alone fills the window. Escape leaves it too.',
+	'doc.read': 'In a note that is open: nothing in it can be changed until you leave it.',
+	'doc.fold': 'In a note: the heading the cursor is at, or the one it is under.',
 	'note.fold':
 		'Left folds a note with others under it, or goes to the one it is under. Right unfolds it, or goes into it.',
 	'note.pick':
