@@ -359,6 +359,11 @@ export const HELP: Topic[] = [
 				keywords: ['find', 'replace', 'search in a note', 'change every', 'whole words']
 			},
 			{
+				id: 'replace',
+				title: 'Find and replace in many notes',
+				keywords: ['replace', 'change every', 'all notes', 'bulk', 'rename']
+			},
+			{
 				id: 'views',
 				title: 'Reading view, focus mode and word count',
 				keywords: [

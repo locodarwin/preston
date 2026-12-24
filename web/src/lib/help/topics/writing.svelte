@@ -152,6 +152,18 @@
 	can't change, it only finds. While a note shows as Markdown, your browser's own find looks in it.
 </p>
 
+<h2 id="replace" tabindex="-1">Find and replace in many notes</h2>
+<p>
+	Choose Many notes in the find bar, or Find and replace in many notes from the command palette.
+	Every place shows as it is and as it would be. Clear the box of a place, or of a whole note, to
+	leave it as it is, then press Replace.
+</p>
+<p>
+	It changes the notes' text, and not their titles or fields. Undo in the message brings all of it
+	back, and each note's history keeps the text it had before. Locked notes, and notes you can only
+	read, stay as they are, and so does a note that somebody changed while you were looking.
+</p>
+
 <h2 id="views" tabindex="-1">Reading view, focus mode and word count</h2>
 <p>
 	The note's More menu has three ways to look at a note. They are for you alone, on this device.

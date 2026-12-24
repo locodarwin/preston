@@ -68,6 +68,7 @@ export const COMMANDS = [
 	{ id: 'go.unfiled', name: 'Go to Unfiled', scope: 'anywhere', keys: ['g u'] },
 	{ id: 'go.files', name: 'Go to files', scope: 'anywhere', keys: ['g f'] },
 	{ id: 'go.space', name: 'See what takes up room in files', scope: 'anywhere', keys: [] },
+	{ id: 'go.replace', name: 'Find and replace in many notes', scope: 'anywhere', keys: [] },
 	{ id: 'go.tidy', name: 'Tidy: lost links and empty notes', scope: 'anywhere', keys: [] },
 	{ id: 'go.tags', name: 'Go to tags', scope: 'anywhere', keys: [] },
 	{ id: 'go.archive', name: 'Go to the archive', scope: 'anywhere', keys: ['g a'] },
@@ -124,7 +125,6 @@ export const COMMANDS = [
 		keys: ['Mod+Alt+f'],
 		inFields: true
 	},
-	{ id: 'go.settings', name: 'Open settings', scope: 'anywhere', keys: [] },
 	{
 		id: 'tab.next',
 		name: 'Go to the next note tab',
@@ -140,6 +140,7 @@ export const COMMANDS = [
 		inFields: true
 	},
 	{ id: 'tab.close', name: 'Close the note tab', scope: 'elsewhere', keys: [], inFields: true },
+	{ id: 'go.settings', name: 'Open settings', scope: 'anywhere', keys: [] },
 	{ id: 'go.preferences', name: 'Open preferences', scope: 'anywhere', keys: [] },
 	{ id: 'go.keyboard', name: 'Open keyboard settings', scope: 'anywhere', keys: [] },
 	{ id: 'scheme.light', name: 'Switch to light', scope: 'anywhere', keys: [] },
