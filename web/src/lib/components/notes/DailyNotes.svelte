@@ -11,16 +11,19 @@
 	import { addDays, isDay } from '../../daily/days';
 	import { today } from '../../daily/today.svelte';
 	import { dailyHome, hasHome, keptDaily, noteOfDay } from '../../daily/where';
+	import { goesOnIn } from '../../docs/heldCursor';
 	import { dayName } from '../../noteName';
 	import { noteHref } from '../../notes';
 	import { goto } from '$app/navigation';
 	import { preferences } from '../../preferences.svelte';
 	import { session as account } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
+	import { docKey } from '../../sync/liveBody';
 	import type { Note } from '../../sync/entities';
 	import { restoreNote } from '../../sync/notes';
 	import { saveTyping } from '../../sync/openTexts';
 	import { restoreSubnotebook } from '../../sync/restoreSubnotebook';
+	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 	import EmptyState from '../EmptyState.svelte';
 	import MoreButton from '../MoreButton.svelte';
@@ -69,8 +72,17 @@
 		});
 	});
 
-	/** Another one once a row that has it can't be written in any more (daily/usedUp.ts). */
+	/** Another one once a row that has it can't be written in any more (daily/usedUp.svelte.ts). */
 	const id = $derived(noteOfDay(ws, day).id);
+	// It goes on in another note while it is written in: so do the cursor and what is typed.
+	let last: { ws: string; day: string; id: string } | undefined;
+	$effect.pre(() => {
+		const now = { ws, day, id };
+		const isWriting = !!document.activeElement?.closest('.daily .doc-body');
+		if (isWriting && last?.ws === ws && last.day === day && last.id !== id)
+			goesOnIn(docKey(last.id), docKey(id));
+		last = now;
+	});
 	let shown = $state.raw<DaySession>();
 	$effect(() => {
 		if (isOther || listed) return;
@@ -126,6 +138,33 @@
 		if (id) dailyTemplates[ws] = id;
 		else delete dailyTemplates[ws];
 		preferences.set({ dailyTemplates });
+	}
+	/**
+	 * How long what is in the trash can surely be restored (syncer.TrashDays). After that the
+	 * server may have it no more, and only it knows.
+	 */
+	const SURE = 30 * 24 * 3600_000;
+	const trashed = $derived(
+		how === 'trash'
+			? shown?.trashed
+			: how === 'home in trash'
+				? replica?.anySubnotebook(shown!.trashedHome!)?.deletedAt
+				: undefined
+	);
+	const isUnsure = $derived(
+		engine.state === 'offline' && !!trashed && Date.now() - Date.parse(trashed) > SURE
+	);
+	/** Restores it once the server has said that it is there still. */
+	async function restore() {
+		const [one, was] = [shown, how];
+		if (!one) return;
+		const home = one.trashedHome;
+		await engine.pull(ws);
+		if (isUnsure) return;
+		const isThere = was === 'trash' ? replica?.note(one.id) : replica?.anySubnotebook(home ?? '');
+		if (!isThere) toasts.show("It was deleted for good, so it can't be restored.");
+		else if (was === 'trash') await restoreNote(ws, one.id);
+		else await restoreSubnotebook(ws, home!);
 	}
 	const templates = $derived(replica?.templates() ?? []);
 	const menu = () => ({
@@ -204,23 +243,26 @@
 {#snippet end()}
 	<OnThisDay {ws} {day} except={shown?.id ?? ''} />
 {/snippet}
+{#snippet back(title: string, hint: string)}
+	<EmptyState
+		page={phone}
+		{title}
+		hint={isUnsure
+			? 'It was deleted more than 30 days ago, so it may be gone for good. Connect to find out.'
+			: hint}
+	/>
+	{#if !isUnsure}
+		<p class="restore"><Button onclick={() => void restore()}>Restore</Button></p>
+	{/if}
+{/snippet}
 {#snippet gone()}
 	{#if shown && how === 'trash'}
-		<EmptyState
-			page={phone}
-			title={`The note for ${dayName(day)} is in the trash`}
-			hint="Restore it to open it again."
-		/>
-		<p class="restore"><Button onclick={() => void restoreNote(ws, shown!.id)}>Restore</Button></p>
+		{@render back(`The note for ${dayName(day)} is in the trash`, 'Restore it to open it again.')}
 	{:else if shown && how === 'home in trash'}
-		<EmptyState
-			page={phone}
-			title={`${replica?.anySubnotebook(shown.trashedHome!)?.name || DAILY_NAME} is in the trash`}
-			hint="Your daily notes are kept in it. Restore it to write in them again."
-		/>
-		<p class="restore">
-			<Button onclick={() => void restoreSubnotebook(ws, shown!.trashedHome!)}>Restore</Button>
-		</p>
+		{@render back(
+			`${replica?.anySubnotebook(shown.trashedHome!)?.name || DAILY_NAME} is in the trash`,
+			'Your daily notes are kept in it. Restore it to write in them again.'
+		)}
 	{/if}
 {/snippet}
 

@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -20,6 +21,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/authz"
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/ids"
+	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/ydoc"
 )
 
@@ -28,7 +30,7 @@ const DailyName = "Daily notes"
 
 // dailyTries is how many IDs there are for one day, or for the subnotebook. The first is
 // taken unless a row that has it can't be written in any more: one that went to another
-// notebook, or that was deleted for good and stays only for a picture on it.
+// notebook or out of the person's sight, or that was deleted for good.
 const dailyTries = 9
 
 // UsedUpCode tells apart, in a push's results, a daily note, or the subnotebook of them,
@@ -219,10 +221,100 @@ func (s *Service) freeDaily(ctx context.Context, name, notebookID string, id fun
 			return "", nil, err
 		}
 		if !r.exists {
+			gone, err := isGoneDay(ctx, d, d.Dialect, r.id)
+			if err != nil {
+				return "", nil, err
+			}
+			if gone && try < dailyTries {
+				continue
+			}
 			return r.id, nil, nil
 		}
 		if r.notebookID == notebookID && !isEmptied(e, r) || try == dailyTries {
 			return r.id, r, nil
 		}
 	}
+}
+
+// isGoneDay is whether an ID is that of a daily note, or of a subnotebook of them, that was
+// deleted for good.
+func isGoneDay(ctx context.Context, q querier, dialect db.Dialect, id string) (bool, error) {
+	var n int
+	err := q.QueryRowContext(ctx, rebind(dialect, "SELECT COUNT(*) FROM gone_days WHERE id = ?"), id).Scan(&n)
+	return n > 0, err
+}
+
+func (s *Service) rememberDay(ctx context.Context, tx *sql.Tx, notebookID, id string, now time.Time) error {
+	_, err := tx.ExecContext(ctx, rebind(s.st.DB().Dialect, "INSERT INTO gone_days (id, notebook_id, gone_at) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING"), id, notebookID, now)
+	return err
+}
+
+// goingDays are the daily notes and the subnotebooks of them that a purge may take: where
+// each of the notes is, and whose each subnotebook is.
+type goingDays struct {
+	notes map[string]notePlace
+	homes map[string]string
+}
+
+func (s *Service) goingDays(ctx context.Context, tx *sql.Tx, notebookID string, people []*viewer) (goingDays, error) {
+	d := s.st.DB()
+	out := goingDays{homes: map[string]string{}}
+	trashed, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM subnotebooks WHERE notebook_id = ? AND deleted_at IS NOT NULL"), notebookID)
+	if err != nil {
+		return out, err
+	}
+	for _, v := range people {
+		for try := 1; try <= dailyTries && len(trashed) > 0; try++ {
+			if id := DailySubnotebookID(notebookID, v.userID, try); slices.Contains(trashed, id) {
+				out.homes[id] = v.userID
+			}
+		}
+	}
+	ids, err := queryIDs(ctx, tx, rebind(d.Dialect, `SELECT id FROM notes WHERE notebook_id = ? AND day IS NOT NULL AND (deleted_at IS NOT NULL
+		OR subnotebook_id IN (SELECT id FROM subnotebooks WHERE notebook_id = ? AND deleted_at IS NOT NULL))`), notebookID, notebookID)
+	if err != nil {
+		return out, err
+	}
+	out.notes, err = s.places(ctx, tx, ids)
+	return out, err
+}
+
+// rememberGone keeps the IDs of those that did go, and has every device let go of what it
+// still has of them, so that nobody writes in a day, or restores one, that is no more. It
+// returns whose devices load the notebook afresh for that: the log tells of notes alone.
+func (s *Service) rememberGone(ctx context.Context, q store.Queries, tx *sql.Tx, notebookID string, were goingDays, now time.Time) (told bool, reset []string, err error) {
+	d := s.st.DB()
+	left, err := s.places(ctx, tx, slices.Collect(maps.Keys(were.notes)))
+	if err != nil {
+		return false, nil, err
+	}
+	for _, id := range slices.Sorted(maps.Keys(were.notes)) {
+		if _, there := left[id]; there {
+			continue
+		}
+		if err := s.rememberDay(ctx, tx, notebookID, id, now); err != nil {
+			return false, nil, err
+		}
+		if err := logMarker(ctx, q, "", notebookID, id, were.notes[id].in, "", now); err != nil {
+			return false, nil, err
+		}
+		told = true
+	}
+	for _, id := range slices.Sorted(maps.Keys(were.homes)) {
+		r, err := loadRow(ctx, tx, d.Dialect, entities["subnotebook"], id)
+		if err != nil {
+			return false, nil, err
+		}
+		if r.exists {
+			continue
+		}
+		if err := s.rememberDay(ctx, tx, notebookID, id, now); err != nil {
+			return false, nil, err
+		}
+		if err := store.ResetMember(ctx, q, notebookID, were.homes[id]); err != nil {
+			return false, nil, err
+		}
+		reset = append(reset, were.homes[id])
+	}
+	return told, reset, nil
 }

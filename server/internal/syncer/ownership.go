@@ -587,6 +587,16 @@ func (s *Service) dropSubnotebook(ctx context.Context, q store.Queries, tx *sql.
 	if err != nil {
 		return nil, err
 	}
+	// Other people's daily notes that were moved into it.
+	days, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM notes WHERE subnotebook_id = ? AND day IS NOT NULL"), subnotebookID)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range days {
+		if err := s.rememberDay(ctx, tx, notebookID, id, s.now()); err != nil {
+			return nil, err
+		}
+	}
 	_, err = tx.ExecContext(ctx, rebind(d.Dialect, "DELETE FROM subnotebooks WHERE id = ?"), subnotebookID)
 	return reset, err
 }

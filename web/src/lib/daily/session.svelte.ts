@@ -58,6 +58,11 @@ export class DaySession {
 		return this.trashedHome ? 'home in trash' : 'unmade';
 	}
 
+	/** Since when its note is in the trash. */
+	get trashed(): string | null {
+		return this.#row?.deletedAt ?? null;
+	}
+
 	/** The subnotebook in the trash that has to come back first: the one its note is in, or is to be in. */
 	get trashedHome(): string | null {
 		const replica = engine.replica(this.ws);

@@ -7,7 +7,7 @@ import type { Row } from '../sync/replica.svelte';
 import { canOrganize } from '../roles';
 import { under } from '../tree';
 import { dailySubnotebookId, dayNoteId, TRIES } from './ids';
-import { isUsedUp } from './usedUp';
+import { isUsedUp } from './usedUp.svelte';
 
 const me = () => engine.user ?? session.user?.id ?? '';
 

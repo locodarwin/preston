@@ -14,7 +14,7 @@
 	import { linksIn, linkTarget } from '../../links';
 	import { session } from '../../session.svelte';
 	import type { CommentPins } from '../../docs/commentPins.svelte';
-	import { HeldCursor } from '../../docs/heldCursor';
+	import { handedTo, handOn, HeldCursor } from '../../docs/heldCursor';
 	import type { DocPresence, LiveDoc } from '../../sync/docs';
 	import { saysNothing } from '../../sync/blankNotes';
 	import { docKey, editable, FRAGMENT } from '../../sync/liveBody';
@@ -511,7 +511,7 @@
 				});
 				if (readOnly) cursor?.lock();
 				else {
-					const was = cursor;
+					const was = cursor ?? handedTo(resetKey);
 					cursor = undefined;
 					if (was?.key === resetKey && document.activeElement === document.body) was.putIn(made);
 					else was?.done();
@@ -569,7 +569,9 @@
 			}
 			if (shownEditor === made) shownEditor = undefined;
 			const refused = resetsNow(resetKey) !== startedAt;
-			if (!readOnly && (refused || !leaving) && made?.isFocused) holdCursor(resetKey, made);
+			const goesOn = !readOnly && !!made && handOn(resetKey, made);
+			if (!readOnly && !goesOn && (refused || !leaving) && made?.isFocused)
+				holdCursor(resetKey, made);
 			focused = false;
 			made?.destroy();
 			checker?.close();

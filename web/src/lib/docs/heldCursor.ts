@@ -96,6 +96,37 @@ export class HeldCursor {
 	};
 }
 
+// A note that goes on in another as it is written in: a day whose ID can't be used any more
+// (DailyNotes.svelte). That has an editor of its own, which the cursor is handed to.
+/** The documents that go on, by key, each with the one it goes on in. */
+const onward = new Map<string, string>();
+let handed: HeldCursor | undefined;
+
+/** Says that a document someone is writing in goes on in another, before its editor goes. */
+export const goesOnIn = (from: string, to: string) => onward.set(from, to);
+
+/** Hands the cursor of an editor that is going to the one its document goes on in. False if it goes on in none. */
+export function handOn(key: string, editor: Editor): boolean {
+	const to = onward.get(key);
+	onward.delete(key);
+	if (!to) return false;
+	const { selection, doc } = editor.state;
+	const held = new HeldCursor(to, selection.head, doc, () => {
+		if (handed === held) handed = undefined;
+	});
+	handed?.done();
+	handed = held;
+	return true;
+}
+
+/** The cursor that was handed to a document's editor. */
+export function handedTo(key: string): HeldCursor | undefined {
+	if (handed?.key !== key) return undefined;
+	const held = handed;
+	handed = undefined;
+	return held;
+}
+
 /** Where a place in one text is in another that differs from it in one stretch. */
 export function placeNow(was: PMNode, now: PMNode, at: number): number {
 	const start = was.content.findDiffStart(now.content);

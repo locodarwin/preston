@@ -866,8 +866,16 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		taken, before = true, members
 		r = &row{id: op.ID, values: map[string]any{}, clocks: map[string]string{}}
 	}
-	if r.exists && r.notebookID != notebookID && op.synced() && makesDaily(e, op, notebookID, v.userID) {
-		return usedUp()
+	if op.synced() && makesDaily(e, op, notebookID, v.userID) {
+		gone := r.exists && r.notebookID != notebookID
+		if !r.exists {
+			if gone, err = isGoneDay(ctx, tx, d.Dialect, r.id); err != nil {
+				return err
+			}
+		}
+		if gone {
+			return usedUp()
+		}
 	}
 	if r.exists && (e.privateTo != "" || r.notebookID == notebookID) && !v.sees(before) {
 		// Nobody is to learn what is in a list of someone else's, or a

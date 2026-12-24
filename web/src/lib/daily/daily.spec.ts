@@ -30,7 +30,7 @@ import { DAILY_NAME, dailySubnotebookId, dayNoteId } from './ids';
 import { DaySession } from './session.svelte';
 import { isUntouched, seedOf, SEED_CLIENTS } from './start';
 import { today } from './today.svelte';
-import { setUsedUp } from './usedUp';
+import { setUsedUp } from './usedUp.svelte';
 import { dailyHome, isDailyHome, keptDaily, noteOfDay } from './where';
 
 const DAY = '2026-12-22';

@@ -200,6 +200,70 @@ func TestADaysNextID(t *testing.T) {
 	})
 }
 
+// A day that was deleted for good is never made again under its ID, which devices may have
+// the old rows of still. They let go of those, and the next ID is taken.
+func TestADayDeletedForGood(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		ctx := context.Background()
+		at := func(s int) string { return hlcAt(time.Now().Add(time.Duration(s-30)*time.Second), "a") }
+		day, other := w.daily("owner", aDay), w.daily("owner", "2026-12-23")
+		w.all("owner", day.makes(at(1), aDay, true, nil)...)
+		w.all("owner", other.makes(at(1), "2026-12-23", false, nil)...)
+		w.all("owner", op("note", day.note, at(28), deletedNow()))
+		w.after(40)
+		heard, err := w.svc.Bootstrap(ctx, w.users["owner"], w.ws)
+		must(t, err)
+		w.purge()
+		if n := w.count("notes", "id = ?", day.note); n != 0 {
+			t.Fatal("the day is still there")
+		}
+		// A device that heard of the deletion long ago lets go of it.
+		if told := w.pulled("owner", heard.Seq); !strings.Contains(told, `"id":"`+day.note+`","fields":{},"clocks":{},"gone":true`) {
+			t.Errorf("a device is told %s", told)
+		}
+		if told := w.pulled("member", heard.Seq); strings.Contains(told, day.note) {
+			t.Errorf("someone else is told %s", told)
+		}
+		late := func(s int) string { return hlcAt(time.Now().Add(40*24*time.Hour+time.Duration(s)*time.Second), "a") }
+		making := day.makes(late(0), aDay, false, nil)
+		if res := w.push("owner", making[0])[0]; res.Status != "rejected" || res.Code != syncer.UsedUpCode {
+			t.Errorf("made again: %s %q", res.Status, res.Code)
+		}
+		if res := w.push("owner", op("note", day.note, late(1), map[string]any{"deleted_at": nil}))[0]; res.Status != "rejected" || res.Code != syncer.NotAllowedCode || res.Row != nil {
+			t.Errorf("restored: %s %q", res.Status, res.Code)
+		}
+		got := w.mustWrite("owner", syncer.Write{Entity: "note", Mode: syncer.Create, Fields: fields(map[string]any{"day": aDay})})
+		if want := syncer.DayNoteID(w.ws, w.users["owner"], aDay, 2); got.ID != want || got.Fields["subnotebook_id"] != day.sub {
+			t.Errorf("the API made %s in %v, want %s", got.ID, got.Fields["subnotebook_id"], want)
+		}
+
+		// The subnotebook, with the days that are in it. Its person's devices load the notebook
+		// afresh, for nothing else tells them.
+		w.all("owner", op("subnotebook", day.sub, late(2), deletedNow()))
+		w.after(80)
+		heard, err = w.svc.Bootstrap(ctx, w.users["owner"], w.ws)
+		must(t, err)
+		w.purge()
+		if told := w.pulled("owner", heard.Seq); told != "reset" {
+			t.Errorf("a device is told %s", told)
+		}
+		w.after(0)
+		for _, o := range other.makes(at(29), "2026-12-23", true, nil) {
+			if starts := o.Fields["name"] != nil || o.Fields["day"] != nil; !starts {
+				continue
+			}
+			if res := w.push("owner", o)[0]; res.Status != "rejected" || res.Code != syncer.UsedUpCode {
+				t.Errorf("a %s made again: %s %q", o.Entity, res.Status, res.Code)
+			}
+		}
+		got = w.mustWrite("owner", syncer.Write{Entity: "note", Mode: syncer.Create, Fields: fields(map[string]any{"day": aDay})})
+		if want := syncer.DayNoteID(w.ws, w.users["owner"], aDay, 3); got.ID != want || got.Fields["subnotebook_id"] != syncer.DailySubnotebookID(w.ws, w.users["owner"], 2) {
+			t.Errorf("the API made %s in %v, want %s", got.ID, got.Fields["subnotebook_id"], want)
+		}
+	})
+}
+
 // "Daily notes" deleted for good while a picture of a day in it is shown elsewhere: both
 // rows stay, emptied, and neither is ever brought back. The next IDs are taken.
 func TestDaysEmptiedForGood(t *testing.T) {
