@@ -172,3 +172,9 @@
 	they are deleted, and deleted files until the trash lets them go. Where there is a limit, the room
 	used shows under the folders.
 </p>
+<p>
+	What takes up room, under the folders or in More on a phone, lists old versions, files that no
+	note uses and the largest files, with how much each holds. Pick some and choose Delete. Undo
+	brings them back. You see only files that you may delete, and finding the ones no note uses needs
+	a connection: a file used in a note that you can't see isn't among them.
+</p>

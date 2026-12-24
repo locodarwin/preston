@@ -464,6 +464,12 @@ They are anyone's, so nothing in one runs, fetches anything or holds the page up
 
 `e2e/office.e2e.ts` opens a file that points at another server in every way we know and expects no request, and files made to be slow, which must not hold the page up for 2 seconds.
 
+### What takes up room, and Tidy
+
+A device knows its own copy and no more, so `GET /notebooks/{notebookId}/untidy` (`server/internal/syncer/tidy.go`) says what is gone for good, what is empty in its history too, and which files no note uses. It says nothing of what is there but out of the person's sight, and only looks. Without a connection, `/tidy` lists what the device has in the trash, and `/files/space` its files and old versions by size.
+
+A note is called empty only when both agree. The server holds it to the rule for a note it lets go of (`leftNothing`), and it must have rested an hour. The device then looks at its own rows, at text still on its way out or in, and at notes under it (`web/src/lib/tidy/tidy.ts`). Moving them to the trash asks the server again first, and each op says `ifBlank`, so the server looks a last time as it does it, and `keepHistory`, so Undo has everything. Words that another device wrote in one meanwhile bring it back.
+
 ## Starting
 
 The build gathers what the app starts with into a few files (`web/scripts/startup-chunks.mjs`) and has `index.html` ask for them at once (`web/scripts/first-paint.mjs`). What only some people open loads when it is asked for. `web/scripts/size-budget.mjs` holds each note to 200 KB in 30 files.

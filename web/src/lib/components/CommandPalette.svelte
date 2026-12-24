@@ -17,6 +17,8 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import Tag from '@lucide/svelte/icons/tag';
 	import Sun from '@lucide/svelte/icons/sun';
+	import HardDrive from '@lucide/svelte/icons/hard-drive';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import SunMoon from '@lucide/svelte/icons/sun-moon';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Type from '@lucide/svelte/icons/type';
@@ -79,6 +81,8 @@
 		registry('go.notebook', Notebook),
 		registry('go.unfiled', Inbox),
 		registry('go.files', Folder),
+		registry('go.space', HardDrive),
+		registry('go.tidy', Sparkles),
 		registry('go.tags', Tag),
 		registry('go.archive', Archive),
 		registry('go.trash', Trash2),

@@ -57,9 +57,10 @@ export function saidIn(text: XmlFragment): string {
 /**
  * Whether a note has nothing but its text, as far as this device knows: no title or
  * other name, no picture or lock, nothing on it or on its way, and no note under it. Its
- * tags are not looked at: they are about what is in it.
+ * tags are not looked at: they are about what is in it. For many notes at once, give what
+ * parentsIn found.
  */
-export function hasOnlyText(ws: string, noteId: string): boolean {
+export function hasOnlyText(ws: string, noteId: string, parents?: Set<string>): boolean {
 	const replica = engine.replica(ws);
 	const note = replica?.note(noteId);
 	if (!replica || !note) return true;
@@ -73,8 +74,16 @@ export function hasOnlyText(ws: string, noteId: string): boolean {
 		!replica
 			.rowsOnNote(noteId)
 			.some((r) => r.entity !== 'note_update' && r.values.deleted_at == null) &&
-		!replica.everyNote(note.subnotebookId).some((p) => p.parentId === noteId)
+		!(parents ?? parentsIn(ws, note.subnotebookId)).has(noteId)
 	);
+}
+
+/** The notes of a subnotebook, or of Unfiled, that have another under them, one in the trash too. */
+export function parentsIn(ws: string, subnotebookId: string | null): Set<string> {
+	const parents = new Set<string>();
+	for (const n of engine.replica(ws)?.everyNote(subnotebookId) ?? [])
+		if (n.parentId) parents.add(n.parentId);
+	return parents;
 }
 
 /**

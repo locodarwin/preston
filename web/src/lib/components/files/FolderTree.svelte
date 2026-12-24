@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	// Notebook Files' folders: the notebook's own, then Subnotebooks with a
 	// folder per subnotebook and theirs. A folder opens its list; its arrow shows
 	// or hides the folders inside. Under it, the room used, where a limit is
@@ -193,6 +194,7 @@
 			{/if}
 		</div>
 	{/if}
+	<a class="space" href={resolve('/(app)/files/space')}>What takes up room</a>
 </nav>
 
 <style>
@@ -286,6 +288,12 @@
 		color: var(--text-secondary);
 		font-size: var(--text-xs);
 		line-height: 1.5;
+	}
+	.space {
+		display: inline-block;
+		margin: var(--space-2) var(--space-2) 0;
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
 	}
 	.meter {
 		height: 6px;

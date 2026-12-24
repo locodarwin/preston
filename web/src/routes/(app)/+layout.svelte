@@ -348,7 +348,8 @@
 							label={item.label}
 							icon={item.icon}
 							count={item.count}
-							current={page.url.pathname === item.href}
+							current={page.url.pathname === item.href ||
+								page.url.pathname.startsWith(`${item.href}/`)}
 							{collapsed}
 							{...item.href === resolve('/(app)/unfiled') ? carrying.place(null) : {}}
 						/>

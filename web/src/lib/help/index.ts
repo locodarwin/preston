@@ -276,6 +276,17 @@ export const HELP: Topic[] = [
 		related: ['notes', 'subnotebooks', 'offline-and-sync']
 	},
 	{
+		slug: 'tidy',
+		title: 'Tidy',
+		summary: 'Finding links that lead nowhere, missing files and empty notes.',
+		keywords: ['tidy', 'clean', 'broken', 'lost', 'dead links', 'missing', 'empty'],
+		sections: [
+			{ id: 'lost', title: 'Lost links and files', keywords: ['broken link', 'missing picture'] },
+			{ id: 'empty', title: 'Empty notes', keywords: ['blank', 'untitled', 'trash', 'undo'] }
+		],
+		related: ['trash', 'files', 'notes']
+	},
+	{
 		slug: 'writing',
 		title: 'Writing in notes',
 		summary: 'Formatting, checklists, tables, images, diagrams, drawings, boxes and Markdown.',
@@ -484,7 +495,7 @@ export const HELP: Topic[] = [
 			{
 				id: 'room',
 				title: 'Room for files',
-				keywords: ['limit', 'storage', 'quota', 'admin']
+				keywords: ['limit', 'storage', 'quota', 'admin', 'largest', 'unused', 'old versions']
 			}
 		],
 		related: ['notes', 'offline-and-sync']
@@ -838,7 +849,7 @@ export const HELP_GROUPS: HelpGroup[] = [
 		title: 'Your notes',
 		topics: ['notes', 'unfiled', 'daily-notes', 'tags', 'search', 'subnotebooks', 'files']
 	},
-	{ id: 'writing', title: 'Writing', topics: ['writing', 'spelling', 'history', 'trash'] },
+	{ id: 'writing', title: 'Writing', topics: ['writing', 'spelling', 'history', 'trash', 'tidy'] },
 	{ id: 'step', title: 'Staying in step', topics: ['offline-and-sync', 'notifications'] },
 	{
 		id: 'yours',

@@ -84,6 +84,8 @@ export interface EditOptions {
 	undoable?: boolean;
 	restore?: boolean;
 	ifBlank?: boolean;
+	/** With ifBlank: its history stays, as any other deleted note's does. */
+	keepHistory?: boolean;
 	typing?: boolean;
 	/** Only how a new row starts, whose ID another device works out too: any edit of it wins. */
 	starts?: boolean;
@@ -1126,6 +1128,7 @@ class SyncEngine {
 				return this.#tooLate(ws, staged.op, replica);
 			if (opts.restore) staged.op.restore = true;
 			if (opts.ifBlank) staged.op.ifBlank = true;
+			if (opts.keepHistory) staged.op.keepHistory = true;
 			for (const k of Object.keys(staged.op.was ?? {}))
 				if (opts.was?.[k]) staged.op.was![k] = opts.was[k];
 			const together = this.#gathering?.ws === ws ? this.#gathering : null;

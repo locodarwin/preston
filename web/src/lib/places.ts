@@ -17,7 +17,7 @@ export type Address = Pick<URL, 'pathname' | 'search'>;
 
 /** The notebook's own lists: a place in any notebook, as are each tag's page
  * and each saved search's. */
-const LISTS = ['/', '/unfiled', '/today', '/files', '/archive', '/trash'];
+const LISTS = ['/', '/unfiled', '/today', '/files', '/files/space', '/archive', '/trash', '/tidy'];
 
 /** What an address shows, if it is a place in a notebook: never Settings or Help. */
 export function placeOf(

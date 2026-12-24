@@ -721,6 +721,12 @@
 				run: () => void goto(`${resolve('/(app)/subnotebooks/[id]', { id })}?tab=files`)
 			});
 		}
+		if (!subnotebookId)
+			items.push('separator', {
+				id: 'space',
+				label: 'What takes up room',
+				run: () => void goto(resolve('/(app)/files/space'))
+			});
 		if (here)
 			items.push('separator', {
 				id: 'delete',

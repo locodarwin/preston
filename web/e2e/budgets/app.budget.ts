@@ -290,6 +290,48 @@ test.describe('budgets', () => {
 		});
 	});
 
+	test('Tidy and what takes up room, with something lost in every note', async () => {
+		await open('/');
+		const ids = await page.evaluate(async (ws) => {
+			const res = await fetch(`/api/v1/notebooks/${ws}/notes?limit=500`);
+			return ((await res.json()).items as { id: string }[]).map((n) => n.id);
+		}, notebook);
+		expect(ids.length).toBeGreaterThan(100);
+		// The server's part has its own test; this is the page's.
+		await page.route('**/untidy', (route) =>
+			route.fulfill({
+				json: {
+					links: Array.from({ length: 5000 }, (_, i) => ({
+						note_id: ids[i % ids.length],
+						target_id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+						in_trash: false
+					})),
+					files: [],
+					empty_notes: ids,
+					unused_files: []
+				}
+			})
+		);
+		const go = async (command: string, done: Done) => {
+			await page.keyboard.press('ControlOrMeta+k');
+			await page.getByRole('combobox').fill(command);
+			const option = page.getByRole('option', { name: command }).first();
+			await expect(option).toBeVisible();
+			return timeTo(page, () => option.click(), done);
+		};
+		await interaction(5, async (record) => {
+			record(
+				'to Tidy',
+				await go('Tidy: lost links and empty notes', { selector: '#main section li', min: 60 })
+			);
+			record(
+				'to what takes up room',
+				await go('See what takes up room in files', { selector: 'h1', text: 'What takes up room' })
+			);
+		});
+		await page.unroute('**/untidy');
+	});
+
 	test('dragging a note through the list', async () => {
 		await openSubnotebook(4);
 		const list = page.getByRole('tree', { name: 'Notes' });

@@ -67,6 +67,8 @@ export const COMMANDS = [
 	{ id: 'go.notebook', name: 'Go to the subnotebooks', scope: 'anywhere', keys: ['g s'] },
 	{ id: 'go.unfiled', name: 'Go to Unfiled', scope: 'anywhere', keys: ['g u'] },
 	{ id: 'go.files', name: 'Go to files', scope: 'anywhere', keys: ['g f'] },
+	{ id: 'go.space', name: 'See what takes up room in files', scope: 'anywhere', keys: [] },
+	{ id: 'go.tidy', name: 'Tidy: lost links and empty notes', scope: 'anywhere', keys: [] },
 	{ id: 'go.tags', name: 'Go to tags', scope: 'anywhere', keys: [] },
 	{ id: 'go.archive', name: 'Go to the archive', scope: 'anywhere', keys: ['g a'] },
 	{ id: 'go.trash', name: 'Go to the trash', scope: 'anywhere', keys: ['g t'] },

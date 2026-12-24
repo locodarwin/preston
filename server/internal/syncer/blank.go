@@ -97,8 +97,8 @@ func anyRow(ctx context.Context, q querier, dialect db.Dialect, query string, ar
 // keepUnlessBlank leaves a note out of the trash when an op that says IfBlank would
 // put it there and there is something in it: the server's word is newer than the
 // op's, and the device that sent it is put right. One that is blank goes with its
-// history, so that nothing of it is left to list, unless the op says KeepHistory. A note's field stays too, once it is
-// filled in.
+// history, so that nothing of it is left to list, unless the op says KeepHistory. A
+// note's field stays too, once it is filled in.
 func keepUnlessBlank(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *row, previous map[string]any, op Op, accepted, news *[]string) error {
 	if op.IfBlank && e.name == "note_field" && r.exists && slices.Contains(*accepted, "deleted_at") && r.values["value"] != "" {
 		correct(r, previous, op, "deleted_at", previous["deleted_at"], accepted, news)

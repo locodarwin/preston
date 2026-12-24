@@ -185,6 +185,8 @@ export interface Op {
 	restore?: true;
 	/** Puts a note in the trash only if the server finds nothing in it. */
 	ifBlank?: true;
+	/** With ifBlank: the note's history stays. */
+	keepHistory?: true;
 }
 
 export interface OpResult {
