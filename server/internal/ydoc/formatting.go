@@ -320,7 +320,7 @@ func readFormatted(kids []ast.Node, i int, src []byte, read func([]ast.Node) []*
 				if content := readInline(p, src); len(content) == 1 && content[0].Type == "image" {
 					drawing.Attrs["src"], _ = content[0].Attr("src").(string)
 					alt, _ := content[0].Attr("alt").(string)
-					drawing.Attrs["name"] = decode([]byte(alt))
+					drawing.Attrs["name"] = alt
 					return drawing, 2
 				}
 			}
@@ -411,7 +411,8 @@ func imageMarkers(content []*Node) []*Node {
 		}
 		img.Attrs = withAttrs(img.Attrs, map[string]any{"size": size, "side": side})
 		if m[3] != "" {
-			img.Attrs["caption"] = decode([]byte(m[3]))
+			// It is written as HTML is, where a backslash is one.
+			img.Attrs["caption"] = entities.Replace(string(util.ResolveNumericReferences([]byte(m[3]))))
 		}
 		marked[img] = true
 		next.Text = next.Text[len(m[0]):]
@@ -488,8 +489,7 @@ func formatted(n *Node) (string, bool) {
 			return marker, true
 		}
 		name, _ := n.Attr("name").(string)
-		// Read back with its escapes undone, which another picture's words are not.
-		name = strings.NewReplacer("&", "&amp;", `\`, `\\`).Replace(strings.TrimSpace(strings.ReplaceAll(name, "\n", " ")))
+		name = strings.TrimSpace(name)
 		return marker + "\n" + inline([]*Node{{Type: "image", Attrs: map[string]any{"src": src, "alt": name, "title": nil}}}, inParagraph), true
 	case "noteStyle":
 		font, _ := n.Attr("font").(string)
@@ -598,7 +598,7 @@ func imageExtras(n *Node, alone bool) string {
 
 // captionText writes a caption where neither its quotes nor its dashes can end
 // the marker it is in.
-var captionText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "-", "&#45;")
+var captionText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "-", "&#45;", "|", "&#124;")
 
 func captionOf(img *Node) string {
 	c, _ := img.Attr("caption").(string)

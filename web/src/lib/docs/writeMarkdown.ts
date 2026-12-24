@@ -133,10 +133,7 @@ function block(n: JSONContent): string {
 			const marker = `<!-- preston:drawing ${id}${share} -->`;
 			const src = text(n.attrs?.src);
 			if (!src) return marker;
-			// Read back with its escapes undone, which another picture's words are not.
-			const name = text(n.attrs?.name).replaceAll('\n', ' ').trim();
-			const alt = name.replaceAll('&', '&amp;').replaceAll('\\', '\\\\');
-			return `${marker}\n${image({ src, alt })}`;
+			return `${marker}\n${image({ src, alt: text(n.attrs?.name).trim() })}`;
 		}
 		case 'noteStyle': {
 			const font = oneOf(NOTE_FONTS, n.attrs?.font) ? ` font=${n.attrs?.font}` : '';
@@ -333,13 +330,14 @@ const withoutEndBreaks = (content: JSONContent[]) =>
 	content.slice(0, content.findLastIndex((n) => n.type !== 'hardBreak') + 1);
 
 function image(attrs: Record<string, unknown>): string {
-	return `![${text(attrs.alt).replace(/[[\]]/g, '\\$&')}${linkEnd(attrs.src, attrs.title)}`;
+	return `![${escape(text(attrs.alt).replaceAll('\n', ' '), 'mid')}${linkEnd(attrs.src, attrs.title)}`;
 }
 
 function linkEnd(href: unknown, title: unknown): string {
-	let to = text(href);
+	// A backslash is one only before a letter.
+	let to = text(href).replace(/\\(?=[!-/:-@[-`{-~]|$)/g, '\\\\');
 	if (!to || /[ ()<>]/.test(to)) to = `<${to.replaceAll('<', '%3C').replaceAll('>', '%3E')}>`;
-	return `](${to}${text(title) ? ` "${text(title).replaceAll('"', '\\"')}"` : ''})`;
+	return `](${to}${text(title) ? ` "${text(title).replace(/["\\]/g, '\\$&').replaceAll('&', '&amp;').replaceAll('\n', ' ')}"` : ''})`;
 }
 
 /** The line under an image alone in its paragraph. */
@@ -384,6 +382,12 @@ const sameMark = (a: Mark, b: Mark) =>
 const delimited = (m: Mark) => m.type !== 'highlight' && m.type !== 'textStyle';
 const hasCode = (n: JSONContent) => !!n.marks?.some((m) => m.type === 'code');
 
+/** A text's marks in the order they open. */
+const marksOf = (n: JSONContent) =>
+	(n.marks ?? [])
+		.filter((m) => m.type !== 'code')
+		.sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
+
 type Kind = 'raw' | 'text' | 'open' | 'close';
 interface Span {
 	md: string;
@@ -404,10 +408,6 @@ function inline(given: JSONContent[], line: Line): string {
 			else add('raw', closeMark(mark));
 		}
 	};
-	const marksOf = (n: JSONContent) =>
-		(n.marks ?? [])
-			.filter((m) => m.type !== 'code')
-			.sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type));
 	/** How many of the open marks the marks given go on with. */
 	const prefix = (marks: Mark[]) => {
 		let k = 0;
@@ -485,18 +485,21 @@ function inline(given: JSONContent[], line: Line): string {
 }
 
 /**
- * Bold and the like off text that is only spaces, unless they go on at both sides of it:
- * Markdown has none around nothing.
+ * Bold and the like off text that is only spaces, unless they stay open from before it to after
+ * it: Markdown has none around nothing.
  */
 function marksOffSpaces(given: JSONContent[]): JSONContent[] {
 	const nodes = joined(given);
-	const has = (n: JSONContent | undefined, m: Mark) => !!n?.marks?.some((o) => sameMark(o, m));
 	for (let i = 0; i < nodes.length; i++) {
 		const n = nodes[i];
 		if (n.type !== 'text' || hasCode(n) || /[^ \t]/.test(n.text ?? '')) continue;
-		const marks = (n.marks ?? []).filter(
-			(m) => !delimited(m) || (has(nodes[i - 1], m) && has(nodes[i + 1], m))
-		);
+		const beside = [nodes[i - 1], nodes[i + 1]].map((b) => (b ? marksOf(b) : []));
+		let open = true;
+		const marks = marksOf(n).filter((m, k) => {
+			// One closes with those outside of it.
+			open &&= beside.every((b) => b[k] && sameMark(b[k], m));
+			return open || !delimited(m);
+		});
 		if (marks.length === (n.marks?.length ?? 0)) continue;
 		nodes[i] = { ...n, marks };
 		// The one before may have kept a mark for the sake of this one.
@@ -557,7 +560,12 @@ function joinSpans(spans: Span[]): string {
 		const needs = !isWord(near(i, inside)) || (s.kind === 'close' && s.md[0] === '_');
 		if (needs && !isApart(near(i, outside))) reference(i, outside);
 	});
-	return spans.map((s) => s.md).join('');
+	return spans
+		.map(({ md, kind }, i) =>
+			// Right before a link an exclamation mark would make a picture of it.
+			kind === 'text' && spans[i + 1]?.md === '[' ? md.replace(/!$/, '\\!') : md
+		)
+		.join('');
 }
 
 /** Code between enough backticks that none inside ends it. */

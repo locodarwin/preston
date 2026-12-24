@@ -4670,7 +4670,7 @@
 								"attrs": {
 									"src": "/e.png",
 									"title": null,
-									"alt": "a [b] \\\\ c \\*d"
+									"alt": "a [b] \\ c *d"
 								}
 							}
 						]
@@ -11892,7 +11892,7 @@
 		},
 		{
 			"name": "written by the editor: image with odd alt and src",
-			"md": "![a \\[b\\] \\ c](</a b(1).png>)",
+			"md": "![a \\[b\\] \\\\ c](</a b(1).png>)",
 			"json": {
 				"type": "doc",
 				"content": [
@@ -12521,7 +12521,7 @@
 		},
 		{
 			"name": "written by the editor: drawings",
-			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 75 -->\n![a *star* \\[x\\]](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->",
+			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 75 -->\n![a \\*star\\* \\[x\\]](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->",
 			"json": {
 				"type": "doc",
 				"content": [
@@ -18024,7 +18024,7 @@
 					}
 				]
 			},
-			"md": "![a \\[b\\] \\ c](</a b(1).png>)"
+			"md": "![a \\[b\\] \\\\ c](</a b(1).png>)"
 		},
 		{
 			"name": "image with an empty alt",
@@ -18668,7 +18668,7 @@
 					}
 				]
 			},
-			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 75 -->\n![a *star* \\[x\\]](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->"
+			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![Request flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa 75 -->\n![a \\*star\\* \\[x\\]](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)\n\n<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->"
 		},
 		{
 			"name": "images with a size, side and caption",
@@ -23559,7 +23559,7 @@
 								"attrs": {
 									"src": "/e.png",
 									"title": null,
-									"alt": "a [b] \\\\ c \\*d"
+									"alt": "a [b] \\ c *d"
 								}
 							}
 						]
@@ -25059,7 +25059,7 @@
 					}
 				]
 			},
-			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![A *starred* flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)"
+			"md": "<!-- preston:drawing 7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa -->\n![A \\*starred\\* flow](/api/v1/notebooks/0a1b2c3d-1111-4222-8333-444455556666/attachments/9f8e7d6c-1111-4222-8333-444455556666/file)"
 		},
 		{
 			"name": "read from a drawing of another size stays text",
@@ -29003,7 +29003,7 @@
 					}
 				]
 			},
-			"md": "![a \\[b\\] \\ c](</a b(1).png>)"
+			"md": "![a \\[b\\] \\\\ c](</a b(1).png>)"
 		},
 		{
 			"name": "read from written by the editor: image with an empty alt",

@@ -13,6 +13,7 @@ import {
 	type TokenizerThis,
 	type Tokens
 } from 'marked';
+import { decodeHtml } from './formatting';
 import { writeMarkdown } from './writeMarkdown';
 
 export type { MarkdownManager };
@@ -27,9 +28,29 @@ const MARK = /(?<!\\)(?:[*`[\]]|~~|_(?![\p{L}\p{N}])|\\(?:\n|$)|&#\d)/u;
 const { emStrongLDelim, emStrongRDelimAst, emStrongRDelimUnd } = Lexer.rules.inline.normal;
 
 /**
- * The reader's own, but for two things. Next to strikethrough its rules for bold and italics
- * take the ~ for a letter, which neither Markdown nor the server does. And an address written out
- * among words is a link, without the escapes it has as words.
+ * A link's words or a picture's description, which the reader takes the backslashes of
+ * brackets from before it reads what is in them: "\\[a\\](b)" became a link in the link, and
+ * its words were gone. A description is words as they are, with nothing but escapes in them.
+ */
+function named(tokenizer: Tokenizer, read: () => unknown) {
+	const { rules } = tokenizer;
+	const other = { ...rules.other, outputLinkReplace: /(?!)/g };
+	tokenizer.rules = { ...rules, other };
+	try {
+		const token = read() as Tokens.Link | Tokens.Image | undefined;
+		if (token?.title) token.title = decodeHtml(token.title);
+		if (token?.type === 'image') token.text = decodeHtml(unescaped(token.text));
+		return token;
+	} finally {
+		tokenizer.rules = rules;
+	}
+}
+
+/**
+ * The reader's own, but for three things. Next to strikethrough its rules for bold and italics
+ * take the ~ for a letter, which neither Markdown nor the server does. The name of a link or a
+ * picture keeps its escapes until it is read. And an address written out among words is a link,
+ * without the escapes it has as words.
  */
 function own(): typeof marked {
 	const m = new Marked();
@@ -44,6 +65,12 @@ function own(): typeof marked {
 				} finally {
 					this.rules = rules;
 				}
+			},
+			link(src) {
+				return named(this, () => Tokenizer.prototype.link.call(this, src)) as Tokens.Link;
+			},
+			reflink(src, links) {
+				return named(this, () => Tokenizer.prototype.reflink.call(this, src, links)) as Tokens.Link;
 			},
 			url(src) {
 				const end = MARK.exec(src)?.index ?? src.length;

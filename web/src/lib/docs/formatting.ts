@@ -109,7 +109,7 @@ const blank = (line: string | undefined) => line === undefined || line.trim() ==
 const trimBlankLines = (s: string) => s.replace(/^(?:[ \t]*\n)+/, '').replace(/(?:\n[ \t]*)+$/, '');
 
 /** Text in HTML, as it's written: the few characters HTML needs, and numbers. */
-function decodeHtml(s: string): string {
+export function decodeHtml(s: string): string {
 	return s
 		.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
 		.replace(/&#[xX]([0-9a-fA-F]+);/g, (_, n) => String.fromCodePoint(parseInt(n, 16)))
@@ -672,7 +672,7 @@ export const captionOf = (attrs: Record<string, unknown> | undefined): string =>
  * (`auto` for no size, when it has a side or a caption). Nothing at all for an image with
  * neither and no caption. A size or side an image can't have is written as the whole width
  * or the middle. The caption of one alone in its paragraph is the line under it, and any
- * other's is in the marker, where neither its quotes nor its dashes can end it.
+ * other's is in the marker, where neither its quotes nor its dashes can end it, nor its bars the cell it is in.
  */
 export function imageExtras(attrs: Record<string, unknown> | undefined, alone = true): string {
 	const size = attrs?.size;
@@ -681,7 +681,10 @@ export function imageExtras(attrs: Record<string, unknown> | undefined, alone = 
 	if (size == null && side == null && !caption) return '';
 	const s = size == null ? 'auto' : (imageSize(size) ?? 100);
 	const d = side == null ? '' : ` ${IMAGE_SIDES.includes(side as never) ? side : 'center'}`;
-	const inside = encodeHtml(caption).replace(/"/g, '&quot;').replace(/-/g, '&#45;');
+	const inside = encodeHtml(caption)
+		.replace(/"/g, '&quot;')
+		.replace(/-/g, '&#45;')
+		.replace(/\|/g, '&#124;');
 	return `<!-- preston:image ${s}${d}${caption && !alone ? ` "${inside}"` : ''} -->`;
 }
 
@@ -714,12 +717,23 @@ export function imageMarkers(content: JSONContent[], captions = true): JSONConte
 		br.type === 'text' &&
 		br.text === '\n' &&
 		!br.marks?.length &&
-		cap.every((n) => n.type === 'text' && n.marks?.length === 1 && n.marks[0].type === 'italic')
+		cap.every(isItalic)
 	) {
 		img.attrs = { ...img.attrs, caption: cap.map((n) => n.text).join('') };
 		return [img];
 	}
 	return out;
+}
+
+/** Whether these are words in italics and no more. An address in them has become a link by itself. */
+function isItalic({ type, text = '', marks = [] }: JSONContent): boolean {
+	const ownLink = (m: NonNullable<JSONContent['marks']>[number]) =>
+		m.type === 'link' && [text, `mailto:${text}`, `http://${text}`].includes(m.attrs?.href);
+	return (
+		type === 'text' &&
+		marks.some((m) => m.type === 'italic') &&
+		marks.every((m) => m.type === 'italic' || ownLink(m))
+	);
 }
 
 export const formattingExtensions = [
