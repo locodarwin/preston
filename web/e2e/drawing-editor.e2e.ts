@@ -39,7 +39,12 @@ async function drawing(page: Page) {
 	return { ws, note, editor, stage: editor.getByRole('application') };
 }
 const look = async (page: Page, name: string) => {
-	if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}/${name}.png` });
+	if (!process.env.LOOK) return;
+	for (const colorScheme of ['dark', 'light'] as const) {
+		await page.emulateMedia({ colorScheme });
+		await page.waitForTimeout(300);
+		await page.screenshot({ path: `${process.env.LOOK}/${name}-${colorScheme}.png` });
+	}
 };
 const number = (editor: Locator, label: string) => editor.getByLabel(label, { exact: true });
 
