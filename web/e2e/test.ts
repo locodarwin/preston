@@ -1,11 +1,41 @@
 // What every browser test is made with, in place of Playwright's own `test`. Each window a
 // test opened is closed after it, passed or failed: one left open holds a whole app in
-// memory until its worker ends, and over a run that comes to gigabytes.
-import { test as base } from '@playwright/test';
+// memory until its worker ends, and over a run that comes to gigabytes. And a test fails when
+// a page it opened did: an error nobody caught, which a person would not be told of.
+import { expect, test as base, type BrowserContext } from '@playwright/test';
 
 export * from '@playwright/test';
 
-export const test = base.extend<{ closing: void }>({
+interface Watched {
+	closing: void;
+	/** The errors that a test brings about on purpose: `test.use({ allowed: [/.../] })`. */
+	allowed: RegExp[];
+	noPageErrors: void;
+}
+
+export const test = base.extend<Watched>({
+	allowed: [[], { option: true }],
+	noPageErrors: [
+		async ({ browser, allowed }, use) => {
+			const errors: string[] = [];
+			const watch = (c: BrowserContext) =>
+				c.on('weberror', (e) => {
+					const err = e.error();
+					if (!allowed.some((a) => a.test(String(err)))) errors.push(err.stack || String(err));
+				});
+			for (const c of browser.contexts()) watch(c);
+			const { newContext } = browser;
+			browser.newContext = async (...options) => {
+				const made = await newContext.apply(browser, options);
+				watch(made);
+				return made;
+			};
+			await use();
+			browser.newContext = newContext;
+			expect(errors, 'errors in the page that nobody caught').toEqual([]);
+		},
+		{ auto: true }
+	],
 	closing: [
 		async ({ browser }, use) => {
 			// Those a whole file shares, made before its first test.

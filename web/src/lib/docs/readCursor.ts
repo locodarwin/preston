@@ -7,6 +7,7 @@ import { Extension } from '@tiptap/core';
 import { Plugin, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
+import { untrack } from 'svelte';
 import { UndoManager, type Doc, type Transaction as Change } from 'yjs';
 
 /** What reads the note for ProseMirror (prosemirror-view 1.42), which its types leave out. */
@@ -144,7 +145,9 @@ export const FreshCursor = Extension.create<{ document: Doc | null }, { stop?: (
 	},
 	dispatchTransaction({ transaction, next }) {
 		keepCursor(this.editor.view, transaction);
-		next(transaction);
+		// Text that goes from the screen with the cursor in it loses the focus right as it is
+		// taken out, and what follows from that sets state in the middle of that drawing.
+		untrack(() => next(transaction));
 	},
 	addProseMirrorPlugins: () => [
 		new Plugin({
