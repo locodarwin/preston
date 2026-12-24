@@ -95,3 +95,51 @@ for (const wait of [0, 10])
 			.poll(() => lines(page))
 			.toEqual(['Harb lights', 'Nets!?', 'Shells red and rope', 'End']);
 	});
+
+test('what is typed right after Backspace is all there while someone else writes', async ({
+	browser,
+	viewport,
+	userAgent,
+	isMobile
+}) => {
+	const { page: at, context: hers, notebook } = await newOwner(browser, 'Lena');
+	const body = 'Harbor\n\nEnd';
+	const id = await makeNote(at, notebook.id, { title: 'Tide', body });
+	const storageState = await hers.storageState();
+	const same = { viewport, userAgent, isMobile, hasTouch: isMobile, storageState };
+	const [page, other] = await Promise.all(
+		[0, 1].map(async () => (await browser.newContext(same)).newPage())
+	);
+	for (const p of [page, other]) {
+		await p.goto(noteAt(notebook.id, id));
+		await expect(noteText(p)).toContainText('End');
+	}
+	const keyboard = await page.context().newCDPSession(page);
+	await put(page, 0, 6);
+	await put(other, 1, 3);
+	let over = false;
+	const theirs = (async () => {
+		while (!over) await other.keyboard.type('.', { delay: 15 });
+	})();
+	let want = 'Harbor';
+	for (let i = 0; i < 25; i++) {
+		// A word as a phone's keyboard makes it, begun in the same instant as the space.
+		await page.keyboard.press('Backspace');
+		await page.keyboard.insertText(' ');
+		for (const text of ['r', 're', 'red']) {
+			const at = text.length;
+			await keyboard.send('Input.imeSetComposition', {
+				text,
+				selectionStart: at,
+				selectionEnd: at
+			});
+		}
+		await keyboard.send('Input.insertText', { text: 'red' });
+		want = `${want.slice(0, -1)} red`;
+		await page.waitForTimeout(i * 3);
+	}
+	over = true;
+	await theirs;
+	for (const p of [page, other])
+		await expect.poll(async () => (await lines(p))[0].replaceAll('\u00a0', ' ')).toBe(want);
+});

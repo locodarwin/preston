@@ -4,7 +4,7 @@
 // there: what is typed next lands in the wrong place, or a paragraph is split in
 // the wrong one. So the cursor is read first, by this.
 import { Extension } from '@tiptap/core';
-import { Plugin, TextSelection, type Transaction } from '@tiptap/pm/state';
+import { Plugin, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import { UndoManager, type Doc, type Transaction as Change } from 'yjs';
@@ -12,14 +12,16 @@ import { UndoManager, type Doc, type Transaction as Change } from 'yjs';
 /** What reads the note for ProseMirror (prosemirror-view 1.42), which its types leave out. */
 interface Observer {
 	currentSelection: { eq(sel: unknown): boolean };
-	pendingRecords(): unknown[];
+	pendingRecords(): MutationRecord[];
+	/** A timer, or -1. */
+	flushingSoon: number;
 	forceFlush(): void;
 	flush(): void;
-	handleDOMChange(from: number, to: number, ...change: unknown[]): void;
+	handleDOMChange(...change: unknown[]): void;
 }
 interface Inside {
 	domObserver?: Observer;
-	domSelectionRange(): Pick<Selection, 'anchorNode' | 'anchorOffset' | 'focusNode' | 'focusOffset'>;
+	domSelectionRange(): { focusNode: Node | null };
 	/** Whether it has heard that the focus came. */
 	focused: boolean;
 }
@@ -54,55 +56,43 @@ export function readCursor(view: EditorView): void {
 }
 
 /**
+ * On Android the editor leaves what Backspace did for 20 ms, as a deletion of whole
+ * blocks may come in pieces. Whatever happens before then goes wrong: a cursor that is put
+ * elsewhere is put back, a space typed next is lost, and to draw someone else's cursor fails
+ * and leaves the letter in the note. What went from within one line is all there, and is read now.
+ */
+function readDeleted(view: EditorView): void {
+	const { domObserver: observer } = view as unknown as Inside;
+	if (!observer || observer.flushingSoon < 0 || view.composing) return;
+	const { $from, $to } = view.state.selection;
+	if (!$from.parent.isTextblock || !$from.sameParent($to)) return;
+	const line = view.nodeDOM($from.before());
+	const records = observer.pendingRecords();
+	if (line && records.length && records.every((r) => line.contains(r.target)))
+		observer.forceFlush();
+}
+
+/**
  * While the editor reads what the browser did to the note, the browser's cursor is where
  * that left it, and not to be taken. Chrome on Android divides a line itself, and the editor
  * makes an Enter of that, to be done where the cursor was before.
- *
- * What Chrome on Android deletes is read 20 ms later, and then the editor puts the cursor
- * there. One that was put in another line meanwhile stays where it was put.
  */
 function leaveToEditor(view: EditorView) {
 	const { domObserver: observer } = view as unknown as Inside;
 	if (!observer || left.has(observer)) return;
 	left.add(observer);
 	const read = observer.handleDOMChange;
-	observer.handleDOMChange = (from, to, ...change) => {
+	observer.handleDOMChange = (...change) => {
 		const isOurs = reading.has(view);
 		reading.add(view);
 		try {
-			const put = cursorBeside(view, from, to);
-			read.call(observer, from, to, ...change);
-			put?.();
+			read.apply(observer, change);
 		} finally {
 			if (!isOurs) reading.delete(view);
 		}
 	};
 }
 const left = new WeakSet<Observer>();
-
-/** The browser's cursor when it is in another line than the one that changed: puts it there again. */
-function cursorBeside(view: EditorView, from: number, to: number): (() => void) | null {
-	if (from < 0 || view.composing || !view.hasFocus()) return null;
-	const { doc } = view.state;
-	const [$from, $to] = [doc.resolve(from), doc.resolve(to)];
-	if (!$from.parent.isTextblock || !$from.sameParent($to)) return null;
-	const { anchorNode, anchorOffset, focusNode, focusOffset } = (
-		view as unknown as Inside
-	).domSelectionRange();
-	if (!anchorNode || !focusNode) return null;
-	const line = view.nodeDOM($from.before());
-	if (!line || line.contains(anchorNode) || line.contains(focusNode)) return null;
-	return () => {
-		if (view.isDestroyed || !view.dom.contains(anchorNode) || !view.dom.contains(focusNode)) return;
-		const now = view.state.doc;
-		const [anchor, head] = [
-			now.resolve(view.posAtDOM(anchorNode, anchorOffset)),
-			now.resolve(view.posAtDOM(focusNode, focusOffset))
-		];
-		if (!anchor.parent.isTextblock || !head.parent.isTextblock) return;
-		view.dispatch(view.state.tr.setSelection(TextSelection.between(anchor, head)));
-	};
-}
 
 /**
  * For a transaction made before the cursor was read, and about to be shown:
@@ -167,6 +157,10 @@ export const FreshCursor = Extension.create<{ document: Doc | null }, { stop?: (
 					mousedown(view) {
 						pressed.add(view);
 						setTimeout(() => pressed.delete(view));
+						return false;
+					},
+					input(view) {
+						readDeleted(view);
 						return false;
 					},
 					keydown(view) {
