@@ -181,9 +181,14 @@ export class OwnServer {
 
 	/** Makes the first account and signs it in. */
 	async setUp(browser: Browser): Promise<{ context: BrowserContext; page: Page }> {
-		const log = readFileSync(join(this.dir, 'server.log'), 'utf8');
 		const { context, page } = await this.#browser(browser);
-		await page.goto(log.match(/http:\/\/localhost:\d+\/setup\?token=[\w-]+/)![0]);
+		// It answers before it has written the link.
+		const link = () =>
+			readFileSync(join(this.dir, 'server.log'), 'utf8').match(
+				/http:\/\/localhost:\d+\/setup\?token=[\w-]+/
+			)?.[0];
+		await expect.poll(link).toBeTruthy();
+		await page.goto(link()!);
 		await page.getByLabel('Name').fill('Ada');
 		await page.getByLabel('Email').fill(EMAIL);
 		await page.getByRole('button', { name: 'Create account' }).click();
