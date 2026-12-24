@@ -72,7 +72,7 @@ var collections = map[string]string{
 	"note_thread": "note-threads", "note_comment": "note-comments", "note_attachment": "note-attachments",
 	"note_drawing": "note-drawings", "drawing_shape": "drawing-shapes",
 	"folder": "folders", "file": "files", "file_version": "file-versions", "note_file": "note-files",
-	"dictionary_word": "dictionary-words", "saved_search": "saved-searches", "notebook_theme": "notebook-themes",
+	"dictionary_word": "dictionary-words", "saved_search": "saved-searches", "favorite": "favorites", "notebook_theme": "notebook-themes",
 }
 
 // linksDoc says what a link between notes is, for a body.
@@ -90,6 +90,7 @@ var entityDocs = map[string]string{
 	"note_field":      "A field on a note and what it says, a row each, so that two people filling in different ones both keep their words. One of a template's has its field_id, and an ID made from the note and that; one of the note's own has none, and any ID. It has its own name and kind, and stays as it is when the template changes. A note holds 200 at most.",
 	"dictionary_word": "A word the spell checker accepts: in your own list, which nobody else sees; in a subnotebook's, for whoever is in it; or in the notebook's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted.",
 	"saved_search":    "A search you keep under a name of yours, which the app shows in its left pane. Nobody else sees it. To run it, ask GET .../notes for its query and filters.",
+	"favorite":        "A note or a subnotebook you keep at hand, which the app shows at the top of its left pane. Nobody else sees which. Its ID is made from you and what it is, so adding one again answers with the one there, brought back if it was removed. One whose note or subnotebook is gone, or no longer yours to see, stays and shows nowhere.",
 	"note_drawing":    "A drawing in a note, which the note's body names with <!-- preston:drawing <id> --> and a picture of it. Its shapes are drawing_shape rows. A note holds 50 drawings at most.",
 	"drawing_shape":   "A shape of a drawing: a box, another plain shape, text, sticky note, line, arrow, pen stroke, path or picture, with its place, words and look. A group and a layer are rows too: what is in one names it in its style, as in. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order among those in the same group or layer, and layers in theirs. A drawing holds 2,000 at most, groups and layers among them.",
 	"folder":          "A folder in Files: with subnotebook_id, in that subnotebook's files (its Files tab), for whoever is in the subnotebook; without, in Notebook Files, which guests do not see. A subnotebook's editors change them. Deleting a folder does not delete what it holds: delete that too.",

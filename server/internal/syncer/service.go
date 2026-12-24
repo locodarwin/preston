@@ -61,7 +61,8 @@ type Op struct {
 	ID     string                     `json:"id"`
 	HLC    string                     `json:"hlc"`
 	Fields map[string]json.RawMessage `json:"fields"`
-	// Was is what the lists among Fields held where the op was made (lists.go).
+	// Was is what the lists and the words among Fields were where the op was made (lists.go,
+	// words.go).
 	Was map[string]json.RawMessage `json:"was,omitempty"`
 	// Restore says this row of a document puts back what a text said before,
 	// and is not typing: it does not join the version that someone's typing is
@@ -972,6 +973,18 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 				continue
 			}
 		}
+		if was, given := op.Was[name]; given && r.exists {
+			merged, ok := mergedWords(wordsIn(e, f, r), f, r.values[name], val, was)
+			newer := isNewer(op.HLC, r.clocks[name], now)
+			switch {
+			case ok && merged == r.values[name] && !newer:
+				continue
+			case ok && (merged != val || !newer):
+				r.clocks[name] = max(clock, r.clocks[name])
+				correct(r, previous, op, name, merged, &accepted, &news)
+				continue
+			}
+		}
 		hlc, clock := op.HLC, clock
 		if starts && name != "deleted_at" {
 			hlc = startClock(op.HLC)
@@ -1128,7 +1141,8 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		!slices.ContainsFunc(accepted, func(name string) bool { return !slices.Contains(placeFields, name) }) {
 		touched = time.Time{}
 	}
-	if e.name == "note" && len(news) > 0 && !touched.IsZero() {
+	isSaid := slices.ContainsFunc(news, func(name string) bool { return !slices.Contains(besideFields, name) })
+	if e.name == "note" && isSaid && !touched.IsZero() {
 		nowChangedBy(v.userID, r, clock, op.derived, &accepted)
 	}
 	nothing, err := wereNothing(ctx, tx, d.Dialect, e, r)

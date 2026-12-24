@@ -6,12 +6,15 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import ListTree from '@lucide/svelte/icons/list-tree';
 	import FileCode from '@lucide/svelte/icons/file-code';
+	import Eye from '@lucide/svelte/icons/eye';
 	import Lock from '@lucide/svelte/icons/lock';
 	import LockOpen from '@lucide/svelte/icons/lock-open';
+	import Minimize from '@lucide/svelte/icons/minimize';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import PanelRight from '@lucide/svelte/icons/panel-right';
 	import X from '@lucide/svelte/icons/x';
+	import type { Editor } from '@tiptap/core';
 	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
 	import { page as route } from '$app/state';
 	import { aboveKeyboard } from '../../aboveKeyboard';
@@ -25,11 +28,12 @@
 	import { atMatch } from '../../find/atMatch.svelte';
 	import type { ShownPlace } from '../../find/unlinked';
 	import type { ToolbarParts } from '../../docs/toolbar';
+	import type { CommandId } from '../../keys/commands';
 	import { keymap } from '../../keys/keymap.svelte';
 	import { layout, NOTE_WIDTH, NOTE_SIDE_MIN } from '../../layout.svelte';
 	import { slugOf } from '../../mentions';
-	import { mergeWords, showIn } from '../../mergeWords';
 	import { dayName, UNTITLED } from '../../noteName';
+	import { noteDevice } from '../../noteDevice.svelte';
 	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../noteLock';
 	import { noteHref, noteTitle, placeName } from '../../notes';
 	import { anchored } from '../../popover';
@@ -38,7 +42,6 @@
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { FieldKind, Note, NoteTemplate } from '../../sync/entities';
-	import { openText, Steady } from '../../sync/openTexts';
 	import {
 		addNoteField,
 		setNoteLock,
@@ -58,6 +61,7 @@
 	import Splitter from '../Splitter.svelte';
 	import NoteContents from './NoteContents.svelte';
 	import type { Unmade } from './days';
+	import { Draft } from './draft.svelte';
 	import { freshNote, type TextPlace } from './fresh.svelte';
 	import NoteAbout from './NoteAbout.svelte';
 	import { above } from './noteList';
@@ -88,6 +92,8 @@
 		ontemplate?: (id: string) => void;
 		/** The list of notes, for the panel beside the note. */
 		tree: Snippet;
+		/** What else its menu has, as its row's has (Notes.svelte). */
+		more?: (note: Note) => MenuItem[];
 		/** For a day that is not written in yet: what it starts with, and why some things can't be done. */
 		unmade?: Unmade;
 		/** Shown over the title, and at the end of the note. */
@@ -110,6 +116,7 @@
 		ontag,
 		ontemplate,
 		tree,
+		more,
 		unmade,
 		over,
 		end
@@ -133,7 +140,19 @@
 		void currentId;
 		if (!wanted) return;
 		let left = 40;
-		const look = setInterval(() => {
+		// One paragraph of it (docs/paragraphLink.ts).
+		const isOne = /^p=[\w.]+$/.test(wanted);
+		const look = setInterval(async () => {
+			if (isOne) {
+				// Not while the text is not there yet, nor as Markdown.
+				if (!noteEditor?.open()) return;
+				if (await noteEditor?.showParagraph(wanted)) clearInterval(look);
+				else if (--left === 0) {
+					clearInterval(look);
+					toasts.show('The paragraph this link leads to is no longer in the note.');
+				}
+				return;
+			}
 			const found = [
 				...document.querySelectorAll<HTMLElement>('.notes .doc-body :is(h1, h2, h3, h4, h5, h6)')
 			].find((h) => slugOf(h.textContent ?? '') === decodeURIComponent(wanted));
@@ -160,8 +179,17 @@
 	const templates = $derived(replica?.templates() ?? []);
 	// Locked against changes (noteLock.ts): shown as it is, with who locked it.
 	const locked = $derived(isLocked(note));
+	/** Open only to read, for this person on this device. */
+	const reading = $derived(!locked && editable && noteDevice.reads(currentId));
 	/** Shown to read and not to write: locked, or by somebody who only reads here. */
-	const fixed = $derived(locked || !editable);
+	const fixed = $derived(locked || reading || !editable);
+	async function toggleReading() {
+		if (locked || !editable) return;
+		const on = !reading;
+		if (on) await flush();
+		noteDevice.setReads(currentId, on);
+		announce(on ? 'Reading view' : 'The note can be written in again');
+	}
 	const lockedLine = $derived.by(() => {
 		if (!note.lockedBy) return '';
 		const who = session.personOf(ws, note.lockedBy).name;
@@ -237,14 +265,61 @@
 		void currentId;
 		editing = false;
 	});
+	// Focus mode: the note alone fills the window, and what is around it is out of reach.
+	let alone = $state(false);
+	$effect(() => {
+		if (!alone || !leaf) return;
+		const around = [
+			document.getElementById('sidebar'),
+			...[...(leaf.parentElement?.children ?? [])].filter((el) => el !== leaf)
+		].filter((el) => el instanceof HTMLElement && !el.inert && !el.matches('dialog, [popover]'));
+		for (const el of around) (el as HTMLElement).inert = true;
+		const back = untrack(immersive);
+		return () => {
+			for (const el of around) (el as HTMLElement).inert = false;
+			back();
+		};
+	});
+	function setAlone(on: boolean) {
+		alone = on;
+		if (on) commentsOver = false;
+		announce(on ? 'Focus mode. Escape leaves it.' : 'Left focus mode');
+	}
+	// The notes that are open, as tabs, for who has turned that on. A phone has no room for them.
+	const tabbed = $derived(noteDevice.inTabs && !phone && !unmade);
+	let noteTabs = $state<{ step(way: 1 | -1): void; closeCurrent(): void }>();
+	let tabBefore: string | undefined;
+	$effect(() => {
+		if (!tabbed) return;
+		const [place, id] = [ws, currentId];
+		untrack(() => noteDevice.openTab(place, id, tabBefore));
+		tabBefore = id;
+	});
+	// Find, in a row under the bar.
+	let finding = $state(false);
+	let findAsked = $state(0);
+	let findHeight = $state(0);
+	function find() {
+		source = false;
+		finding = true;
+		findAsked++;
+	}
+	function endFind() {
+		finding = false;
+		// The cursor is at what was found. On a phone that would bring the keyboard.
+		if (!phone) doc?.querySelector<HTMLElement>('.doc-body')?.focus();
+	}
 	// The panel on the note's right takes what is left over, if that is enough.
 	const sideShown = $derived(
-		!phone && layout.noteSideOpen && leafWidth - Math.min(layout.noteWidth, widest) >= NOTE_SIDE_MIN
+		!phone &&
+			!alone &&
+			layout.noteSideOpen &&
+			leafWidth - Math.min(layout.noteWidth, widest) >= NOTE_SIDE_MIN
 	);
 	// Beside the panel, as dragged, up to what leaves the panel its room; with
 	// the panel hidden, all the room there is, and no edge to drag.
 	const besideWidest = $derived(Math.max(NOTE_WIDTH.min, widest - NOTE_SIDE_MIN));
-	const noteWidth = $derived(sideShown ? Math.min(layout.noteWidth, widest) : widest);
+	const noteWidth = $derived(sideShown || alone ? Math.min(layout.noteWidth, widest) : widest);
 	function resizeNote(px: number) {
 		layout.setNoteWidth(Math.min(px, besideWidest));
 	}
@@ -340,6 +415,10 @@
 		toolbar(): ToolbarParts | null;
 		currentMarkdown(): string | null;
 		showWords(words: string[], place?: ShownPlace): Promise<boolean>;
+		open(): Editor | undefined;
+		paragraph(): Promise<string | null>;
+		showParagraph(hash: string): Promise<boolean>;
+		fold(): Promise<boolean>;
 		fill(markdown: string): boolean;
 		focusAt(at: number | TextPlace[]): void;
 	}>();
@@ -376,92 +455,74 @@
 		// hears it first (DocTools).
 		const at = e.target instanceof Element ? e.target : null;
 		if (
-			!e.defaultPrevented &&
-			(!at ||
-				at === document.body ||
-				(leaf?.contains(at) && !at.closest('.comments, .pane, dialog'))) &&
-			keymap.match('elsewhere', e, { field: true }) === 'doc.comment'
-		) {
+			e.defaultPrevented ||
+			(at && at !== document.body && !leaf?.contains(at)) ||
+			at?.closest('.comments, .pane, dialog')
+		)
+			return;
+		if (e.key === 'Escape' && alone && !document.querySelector('dialog[open], :popover-open')) {
 			e.preventDefault();
-			comment();
+			return setAlone(false);
 		}
+		const id = keymap.match('elsewhere', e, { field: true });
+		const run = id && HERE[id];
+		// The Markdown is one field, which the browser's own Find looks in.
+		if (!run || (source && id === 'doc.find')) return;
+		e.preventDefault();
+		run();
 	}
+	const HERE: Partial<Record<CommandId, () => unknown>> = {
+		'doc.comment': () => comment(),
+		'doc.find': find,
+		'doc.focus': () => setAlone(!alone),
+		'doc.read': toggleReading,
+		'doc.fold': () => noteEditor?.fold(),
+		'tab.next': () => noteTabs?.step(1),
+		'tab.before': () => noteTabs?.step(-1),
+		'tab.close': () => noteTabs?.closeCurrent()
+	};
 
 	const open = (id: string) => onopen(id);
 
 	// The title, saved as it is typed.
-	let draft = $state('');
 	let titleInput = $state<HTMLTextAreaElement>();
-	const saving = new Steady(() => saveTitle());
-	// It follows the note shown, and a rename from another device at once, with the cursor
-	// where it was. What is being typed stays, with what is new in the other name.
-	let titleOfShown = '';
-	/** What was stored when the title typed on was last that. */
-	let titleWas = '';
-	/** Whether a phone's keyboard is at a word in it: it is not to be changed under that. */
-	let composing = $state(false);
-	function followTitle(title: string) {
-		const isNews = title !== titleWas.trim();
-		let next = draft;
-		if (retitled) next = isNews ? mergeWords(titleWas, draft, title) : draft;
-		else if (title !== draft.trim()) next = title;
-		titleWas = title;
-		if (next === draft) return;
-		showIn(titleInput, next);
-		draft = next;
-	}
-	$effect(() => {
-		const id = note.id;
-		const title = note.title;
-		const isBusy = composing;
-		untrack(() => {
-			if (id !== titleOfShown) {
-				// Another note: what was typed for the last one is saved first.
-				if (retitled) saveTitle(true);
-				draft = titleWas = title;
-			} else if (!isBusy) followTitle(title);
-			titleOfShown = id;
-			typedFor = id;
-		});
-	});
 	// The note the title being typed belongs to, whatever is shown by the
 	// time it is saved.
 	let typedFor = '';
-	/** Whether something typed in it is not saved yet. */
-	let retitled = false;
 	/**
-	 * One that is empty is saved only once the field is left. It is being typed anew: with
-	 * none the note goes by its first line for a moment, and links to it with it.
-	 *
 	 * It reads the note's row and not `note`, which is no more once the note has gone to the
 	 * trash elsewhere: what was typed until then goes along with it, as its text does.
 	 */
-	function saveTitle(left = false) {
-		saving.stop();
-		const p = replica?.note(typedFor);
-		if (typedFor === titleOfShown && p && p.title !== titleWas.trim()) {
-			// Once the word is done.
-			if (composing && !left) return saving.typed();
-			followTitle(p.title);
-		}
-		if (!left && !draft.trim()) return;
-		retitled = false;
-		titleWas = draft;
-		// A day not written in yet is made by its title too, also by one typed as it was left.
-		const isNew = isUnmade(typedFor) && !!draft.trim();
-		if (isNew || (p && !isLocked(p) && mayEdit(ws, p.subnotebookId) && draft.trim() !== p.title))
-			void setNoteTitle(ws, typedFor, draft, { typing: true });
-	}
-
-	$effect(() => openText({ save: () => saving.save() }));
-	$effect(() => openText({ save: () => retitled && saveTitle(true), leaving: true }));
-	onDestroy(() => {
-		if (retitled) saveTitle(true);
+	const draft = new Draft(
+		(typed, from) => {
+			const p = replica?.note(typedFor);
+			const title = typed.trim();
+			// A day not written in yet is made by its title too, also by one typed as it was left.
+			const isNew = isUnmade(typedFor) && !!title;
+			// What it is a change to may be on its way still, though the note is called this here.
+			const isNews = !!p && (title !== p.title || from.trim() !== title);
+			if (isNew || (p && isNews && !isLocked(p) && mayEdit(ws, p.subnotebookId)))
+				void setNoteTitle(ws, typedFor, typed, { typing: true, from: { title: from } });
+		},
+		{ title: true }
+	);
+	// It follows the note shown, and a rename from another device.
+	$effect(() => {
+		const id = note.id;
+		const title = note.title;
+		untrack(() => {
+			if (id === typedFor) return draft.follow(title);
+			// Another note: what was typed for the last one is saved first.
+			draft.left();
+			typedFor = id;
+			draft.begin(title);
+		});
 	});
+	onDestroy(() => draft.left());
 
 	/** Saves what was typed here, before a lock that would refuse its last words. */
 	export async function flush() {
-		if (retitled) saveTitle(true);
+		draft.left();
 		await noteEditor?.flush();
 	}
 	async function toggleLock() {
@@ -479,6 +540,8 @@
 	}
 
 	let source = $state(false);
+	/** How far down what is under the bar begins. */
+	const topHeight = $derived(barHeight + (finding && !source ? findHeight : 0));
 	// The note's history, in a dialog loaded when it opens.
 	let historyOpen = $state(false);
 	// Files from Files this note links to, and choosing more.
@@ -653,7 +716,40 @@
 				: []),
 			...remark,
 			...change,
-			{ id: 'link', label: 'Copy link', run: copyLink, unavailable: unmade?.why },
+			{ id: 'link', label: 'Copy link', run: () => copyLink(), unavailable: unmade?.why },
+			...(source
+				? []
+				: [
+						{
+							id: 'link-paragraph',
+							label: 'Copy link to this paragraph',
+							run: () => copyLink(true),
+							unavailable: unmade?.why
+						}
+					]),
+			'separator',
+			{ id: 'find', label: fixed ? 'Find in the note' : 'Find and replace', run: find },
+			...(editable && !locked
+				? [
+						{
+							id: 'read',
+							label: reading ? 'Leave the reading view' : 'Reading view',
+							run: toggleReading
+						}
+					]
+				: []),
+			{
+				id: 'focus',
+				label: alone ? 'Leave focus mode' : 'Focus mode',
+				run: () => setAlone(!alone)
+			},
+			{
+				id: 'count',
+				label: 'Show the word count',
+				checked: noteDevice.counts,
+				keep: true,
+				run: () => noteDevice.setCounts(!noteDevice.counts)
+			},
 			{
 				id: 'toolbar',
 				label: 'Show the formatting toolbar',
@@ -704,6 +800,7 @@
 							unavailable: moreWhy(moveReason)
 						},
 						{ id: 'lock', label: locked ? 'Unlock note' : 'Lock note', run: toggleLock },
+						...(more?.(note) ?? []),
 						'separator' as const,
 						{
 							id: 'delete',
@@ -734,9 +831,12 @@
 		void path;
 		if (phone && crumbsEl) crumbsEl.scrollLeft = crumbsEl.scrollWidth;
 	});
-	async function copyLink() {
-		await copyText(location.origin + noteHref(note));
-		toasts.show('Link copied');
+	/** The note's address, or that of the paragraph the cursor is in. */
+	async function copyLink(isParagraph = false) {
+		const hash = isParagraph ? await noteEditor?.paragraph() : null;
+		if (isParagraph && !hash) return toasts.show('Put the cursor in a paragraph first.');
+		await copyText(location.origin + noteHref(note) + (hash ? `#${hash}` : ''));
+		toasts.show(hash ? 'Link to the paragraph copied' : 'Link copied');
 	}
 </script>
 
@@ -747,6 +847,7 @@
 	aria-label={title}
 	class:folded={!treeOpen || phone}
 	class:editing={phone && editing}
+	class:alone
 	style:top={phone && editing && seen ? `${seen.top}px` : null}
 	style:height={phone && editing && seen
 		? `${seen.height - (toolbarParts ? toolsHeight : 0)}px`
@@ -756,6 +857,11 @@
 	bind:clientHeight={leafHeight}
 >
 	<div class="bar" bind:offsetHeight={barHeight}>
+		{#if tabbed}
+			{#await part(() => import('./NoteTabs.svelte')) then { default: NoteTabs }}
+				<NoteTabs {ws} current={currentId} bind:this={noteTabs} />
+			{/await}
+		{/if}
 		{#if !treeOpen || phone}
 			<button
 				class="icon"
@@ -903,6 +1009,23 @@
 			>
 		{/if}
 	</div>
+	{#if finding && !source}
+		<div class="finding" style:top={`${barHeight}px`} bind:offsetHeight={findHeight}>
+			{#await part( () => import('../doc/FindBar.svelte'), () => (finding = false) ) then { default: FindBar }}
+				<FindBar editor={noteEditor?.open()} readOnly={fixed} asked={findAsked} onclose={endFind} />
+			{/await}
+		</div>
+	{/if}
+	{#if alone}
+		<button
+			class="icon leave"
+			type="button"
+			aria-label="Leave focus mode"
+			title="Leave focus mode"
+			style:top={`calc(${finding && !source ? findHeight : 0}px + var(--space-2))`}
+			onclick={() => setAlone(false)}><Minimize size={16} /></button
+		>
+	{/if}
 	<div class="beside">
 		<div
 			class="doc"
@@ -939,24 +1062,18 @@
 				readonly={fixed}
 				title={locked ? 'This note is locked. Unlock it to rename it.' : undefined}
 				bind:this={titleInput}
-				bind:value={draft}
-				oninput={() => {
+				value={draft.text}
+				oninput={({ currentTarget: el }) => {
 					// Pasted with a line break, say.
-					if (draft.includes('\n')) draft = draft.replace(/\s*\n\s*/g, ' ');
-					retitled = true;
-					saving.typed();
+					if (el.value.includes('\n')) el.value = el.value.replace(/\s*\n\s*/g, ' ');
+					draft.typed(el.value);
 				}}
-				oncompositionstart={() => (composing = true)}
-				oncompositionend={() => (composing = false)}
-				onblur={() => {
-					if (retitled) saveTitle(true);
-					else draft = replica?.note(typedFor)?.title ?? draft;
-					engine.typed();
-				}}
+				onblur={() => draft.left()}
+				{@attach draft.field}
 				onkeydown={(e) => {
 					if (e.key === 'Enter') {
 						e.preventDefault();
-						if (retitled) saveTitle(true);
+						draft.left();
 						writeOn();
 					}
 				}}
@@ -968,7 +1085,7 @@
 						el.style.height = `${el.scrollHeight}px`;
 					};
 					$effect(() => {
-						void draft;
+						void draft.text;
 						fit();
 					});
 					const seen = new ResizeObserver(fit);
@@ -976,6 +1093,12 @@
 					return () => seen.disconnect();
 				}}></textarea>
 			{#if locked}<p class="locked-by"><Lock size={13} />{lockedLine}</p>{/if}
+			{#if reading}
+				<p class="locked-by">
+					<Eye size={13} />Reading view
+					<button type="button" onclick={() => void toggleReading()}>Edit</button>
+				</p>
+			{/if}
 			<div class="kind">
 				{#if template}
 					{#if fixed}
@@ -1042,8 +1165,8 @@
 				class="side"
 				role="group"
 				aria-label="Beside the note"
-				style:top={`${barHeight}px`}
-				style:height={`${leafHeight - barHeight}px`}
+				style:top={`${topHeight}px`}
+				style:height={`${leafHeight - topHeight}px`}
 			>
 				<div class="sidehead">
 					<button
@@ -1078,7 +1201,7 @@
 				</div>
 				<div class="sidebody">
 					{#if layout.noteSide === 'contents'}
-						<NoteContents root={doc} scroller={leaf} {barHeight} {source} />
+						<NoteContents root={doc} scroller={leaf} barHeight={topHeight} {source} />
 					{:else if layout.noteSide === 'comments'}
 						{#await part(() => import('./NoteComments.svelte')) then { default: NoteComments }}
 							<NoteComments {ws} noteId={currentId} {subnotebookId} {pins} {locked} {commentable} />
@@ -1094,8 +1217,8 @@
 				class="side over"
 				role="group"
 				aria-label="Comments"
-				style:top={`${barHeight}px`}
-				style:height={`${leafHeight - barHeight}px`}
+				style:top={`${topHeight}px`}
+				style:height={`${leafHeight - topHeight}px`}
 			>
 				<div class="sidehead">
 					<span class="overname">Comments</span>
@@ -1115,6 +1238,11 @@
 			</div>
 		{/if}
 	</div>
+	{#if noteDevice.counts}
+		{#await part(() => import('../doc/WordCount.svelte')) then { default: WordCount }}
+			<WordCount editor={noteEditor?.open()} />
+		{/await}
+	{/if}
 </section>
 
 <div class="menu" popover id={menuId} bind:this={menu} use:anchored>
@@ -1551,6 +1679,47 @@
 		margin: calc(-1 * var(--space-2)) 0 var(--space-3);
 		color: var(--text-secondary);
 		font-size: var(--text-xs);
+	}
+	.locked-by button {
+		min-height: max(var(--tap-min), 24px);
+		padding: 0 var(--space-1);
+		border: none;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--accent-text);
+		font: inherit;
+		cursor: pointer;
+	}
+	.locked-by button:hover {
+		text-decoration: underline;
+	}
+	.finding {
+		position: sticky;
+		z-index: 6;
+		flex: none;
+	}
+	/* The note alone, over everything but the menus and messages. */
+	.leaf.alone {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		background: var(--surface-0);
+	}
+	.alone .bar {
+		display: none;
+	}
+	.alone .beside {
+		justify-content: center;
+		background: none;
+	}
+	.alone .doc {
+		border: none;
+	}
+	.alone .leave {
+		position: fixed;
+		right: var(--space-4);
+		z-index: 7;
+		background: var(--surface-0);
 	}
 	/* Long enough for all of it on a laptop's screen. */
 	.menu {

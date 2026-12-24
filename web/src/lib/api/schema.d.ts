@@ -1602,6 +1602,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/notes/{noteId}/duplicate': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Makes a copy of a note beside it, with the notes under it: their text, tags, fields, icons, drawings and files. Links among them lead to the copies. The history, comments, locks and pins stay with the note, and archived notes under it are left out. The rows arrive by sync. For whoever can edit the note. */
+		post: operations['duplicateNote'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/notebooks/{notebookId}/notes/{noteId}/attachments': {
 		parameters: {
 			query?: never;
@@ -2954,6 +2971,58 @@ export interface paths {
 		patch: operations['updateSavedSearch'];
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/favorites': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List favorites
+		 * @description The favorites you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
+		 */
+		get: operations['listFavorites'];
+		put?: never;
+		/**
+		 * Make a favorite
+		 * @description Adds a favorite. Its ID is made from the notebook, user_id, and note_id or subnotebook_id, so adding the same one again answers 200 with the row it has, brought back if it was deleted.
+		 */
+		post: operations['createFavorite'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/favorites/{favoriteId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Get a favorite
+		 * @description One favorite. A deleted one comes back with deleted_at set until it is purged.
+		 */
+		get: operations['getFavorite'];
+		put?: never;
+		post?: never;
+		/**
+		 * Delete a favorite
+		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
+		 */
+		delete: operations['deleteFavorite'];
+		options?: never;
+		head?: never;
+		/**
+		 * Change a favorite
+		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
+		 */
+		patch: operations['updateFavorite'];
+		trace?: never;
+	};
 	'/notebooks/{notebookId}/notebook-themes': {
 		parameters: {
 			query?: never;
@@ -3498,6 +3567,9 @@ export interface components {
 				mustUse: boolean;
 			};
 		};
+		MadeNote: {
+			id: string;
+		};
 		LinkedImage: {
 			/** @description The image's address, starting with http:// or https://. */
 			url: string;
@@ -3656,7 +3728,7 @@ export interface components {
 			fields: {
 				[key: string]: unknown;
 			};
-			/** @description For the fields that hold a list, aliases of a note and fields of a template: what the list was where it was changed. What the operation took out, put in or changed is then done to the list as it is, so that two people who each add a name both keep theirs. Left out, the list is replaced. */
+			/** @description What a field was where it was changed, for those that two people may each change while apart. The lists are aliases and tags of a note, and fields and tags of a template. The words are title of a note, name and description of a subnotebook, and value of a note_field whose kind is short_text or long_text. What the operation took out, put in or changed is then done to the field as it is, so that two people who each add something both keep theirs. In a title, a name or a short_text, of two that put other words in the place of the same ones the newest stays. Left out, the field is replaced. */
 			was?: {
 				[key: string]: unknown;
 			};
@@ -4056,6 +4128,13 @@ export interface components {
 				| 'indigo'
 				| 'purple'
 				| 'pink';
+			/** @description What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one. */
+			icon: string;
+			/**
+			 * @description How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again.
+			 * @enum {string}
+			 */
+			sort_by: 'hand' | 'name' | 'changed' | 'made';
 			/** @description The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty. */
 			language: string;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
@@ -4102,6 +4181,17 @@ export interface components {
 				| 'purple'
 				| 'pink';
 			/**
+			 * @description What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one.
+			 * @default
+			 */
+			icon: string;
+			/**
+			 * @description How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again.
+			 * @default hand
+			 * @enum {string}
+			 */
+			sort_by: 'hand' | 'name' | 'changed' | 'made';
+			/**
 			 * @description The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
 			 * @default en-US
 			 */
@@ -4136,6 +4226,13 @@ export interface components {
 				| 'indigo'
 				| 'purple'
 				| 'pink';
+			/** @description What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one. */
+			icon?: string;
+			/**
+			 * @description How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again.
+			 * @enum {string}
+			 */
+			sort_by?: 'hand' | 'name' | 'changed' | 'made';
 			/** @description The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty. */
 			language?: string;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
@@ -4316,12 +4413,24 @@ export interface components {
 			aliases: string[];
 			/** @description Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON. */
 			tags: string[];
+			/** @description What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one. */
+			icon: string;
 			/** @description Its picture, one of the note's own files, or null. */
 			picture_id: string | null;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key: string;
 			/** Format: date-time */
 			deleted_at: string | null;
+			/**
+			 * Format: date-time
+			 * @description When it was pinned, or null. Pinned notes come first among those beside them.
+			 */
+			pinned_at: string | null;
+			/**
+			 * Format: date-time
+			 * @description When it was put away, or null. Such a note is in none of the lists; search and links still find it. Archiving a note does not archive the notes under it: archive them too, at the same time, so that they come back with it.
+			 */
+			archived_at: string | null;
 			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
 			locked_by: string | null;
 			/**
@@ -4389,6 +4498,11 @@ export interface components {
 			 */
 			tags: string[];
 			/**
+			 * @description What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one.
+			 * @default
+			 */
+			icon: string;
+			/**
 			 * @description Its picture, one of the note's own files, or null.
 			 * @default null
 			 */
@@ -4400,6 +4514,18 @@ export interface components {
 			 * @default null
 			 */
 			deleted_at: string | null;
+			/**
+			 * Format: date-time
+			 * @description When it was pinned, or null. Pinned notes come first among those beside them.
+			 * @default null
+			 */
+			pinned_at: string | null;
+			/**
+			 * Format: date-time
+			 * @description When it was put away, or null. Such a note is in none of the lists; search and links still find it. Archiving a note does not archive the notes under it: archive them too, at the same time, so that they come back with it.
+			 * @default null
+			 */
+			archived_at: string | null;
 			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
 			locked_by?: string | null;
 			/**
@@ -4426,12 +4552,24 @@ export interface components {
 			aliases?: string[];
 			/** @description Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON. */
 			tags?: string[];
+			/** @description What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one. */
+			icon?: string;
 			/** @description Its picture, one of the note's own files, or null. */
 			picture_id?: string | null;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
 			/** Format: date-time */
 			deleted_at?: string | null;
+			/**
+			 * Format: date-time
+			 * @description When it was pinned, or null. Pinned notes come first among those beside them.
+			 */
+			pinned_at?: string | null;
+			/**
+			 * Format: date-time
+			 * @description When it was put away, or null. Such a note is in none of the lists; search and links still find it. Archiving a note does not archive the notes under it: archive them too, at the same time, so that they come back with it.
+			 */
+			archived_at?: string | null;
 			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
 			locked_by?: string | null;
 			/**
@@ -5383,6 +5521,58 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
+		/** @description A note or a subnotebook you keep at hand, which the app shows at the top of its left pane. Nobody else sees which. Its ID is made from you and what it is, so adding one again answers with the one there, brought back if it was removed. One whose note or subnotebook is gone, or no longer yours to see, stays and shows nowhere. */
+		Favorite: {
+			readonly id: string;
+			/** @description You: nobody else sees it. Set when the row is made; it never changes. */
+			user_id: string;
+			/** @description The note it is, or null. A favorite has this or subnotebook_id. Set when the row is made; it never changes. */
+			note_id: string | null;
+			/** @description The subnotebook it is, or null. Set when the row is made; it never changes. */
+			subnotebook_id: string | null;
+			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
+			sort_key: string;
+			/** Format: date-time */
+			deleted_at: string | null;
+			/** Format: date-time */
+			readonly created_at: string;
+			/** Format: date-time */
+			readonly updated_at: string;
+		};
+		FavoritePage: {
+			items: components['schemas']['Favorite'][];
+			/** @description Pass as after for the next page; absent when this page came back short. */
+			next?: string;
+		};
+		FavoriteCreate: {
+			/** @description Made from the notebook, user_id, and note_id or subnotebook_id; leave it out. */
+			id?: string;
+			/** @description You: nobody else sees it. Set when the row is made; it never changes. */
+			user_id?: string;
+			/**
+			 * @description The note it is, or null. A favorite has this or subnotebook_id. Set when the row is made; it never changes.
+			 * @default null
+			 */
+			note_id: string | null;
+			/**
+			 * @description The subnotebook it is, or null. Set when the row is made; it never changes.
+			 * @default null
+			 */
+			subnotebook_id: string | null;
+			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
+			sort_key?: string;
+			/**
+			 * Format: date-time
+			 * @default null
+			 */
+			deleted_at: string | null;
+		};
+		FavoritePatch: {
+			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
+			sort_key?: string;
+			/** Format: date-time */
+			deleted_at?: string | null;
+		};
 		/** @description A theme the notebook offers everyone in it, guests too, as the app's Settings, Notebook themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a notebook offers 10 at most. */
 		NotebookTheme: {
 			readonly id: string;
@@ -5549,6 +5739,7 @@ export interface components {
 		NoteFileId: string;
 		DictionaryWordId: string;
 		SavedSearchId: string;
+		FavoriteId: string;
 		NotebookThemeId: string;
 	};
 	requestBodies: never;
@@ -7888,6 +8079,37 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	duplicateNote: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: {
+			content: {
+				'application/json': {
+					/** @description Where it goes among the notes beside it. Last, when left out. */
+					sort_key?: string;
+				};
+			};
+		};
+		responses: {
+			/** @description The copy's ID. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['MadeNote'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	uploadNoteAttachment: {
 		parameters: {
 			query?: {
@@ -8864,6 +9086,8 @@ export interface operations {
 				include_deleted?: components['parameters']['IncludeDeleted'];
 				/** @description Only rows whose color is this. */
 				color?: string;
+				/** @description Only rows whose sort_by is this. */
+				sort_by?: string;
 				/** @description Only rows whose private is this. */
 				private?: string;
 			};
@@ -11256,6 +11480,172 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['SavedSearch'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listFavorites: {
+		parameters: {
+			query?: {
+				/** @description The ID of the last row of the page before; the next field of that page. */
+				after?: components['parameters']['ListAfter'];
+				/** @description How many rows, from 1 to 500. */
+				limit?: components['parameters']['ListLimit'];
+				/** @description true to list deleted rows too, which the trash still holds. */
+				include_deleted?: components['parameters']['IncludeDeleted'];
+				/** @description Only rows whose user_id is this. */
+				user_id?: string;
+			};
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description A page of favorites. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FavoritePage'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createFavorite: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
+				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['FavoriteCreate'];
+			};
+		};
+		responses: {
+			/** @description The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key). */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Favorite'];
+				};
+			};
+			/** @description Made. */
+			201: {
+				headers: {
+					Location?: string;
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Favorite'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getFavorite: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag you hold: answers 304 if the row is unchanged. */
+				'If-None-Match'?: components['parameters']['IfNoneMatch'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				favoriteId: components['parameters']['FavoriteId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Favorite'];
+				};
+			};
+			/** @description Not modified since the ETag given in If-None-Match. */
+			304: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteFavorite: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				favoriteId: components['parameters']['FavoriteId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	updateFavorite: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				favoriteId: components['parameters']['FavoriteId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['FavoritePatch'];
+			};
+		};
+		responses: {
+			/** @description The row as it stands now. */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Favorite'];
 				};
 			};
 			default: components['responses']['Error'];

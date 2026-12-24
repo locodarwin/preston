@@ -80,8 +80,10 @@
 <h2 id="conflicts" tabindex="-1">Two devices or two people</h2>
 <p>
 	Changes made in two places are merged. If you rename a note on one device and move it on another,
-	both changes stay. If both devices change the same thing, such as a title, the later change is
-	kept. Tags or other names added to a note, or fields added to a template, on two devices are all
+	both changes stay. If both devices change the same thing, such as a date or a number, the later
+	change is kept. Tags or other names added to a note, or fields added to a template, on two devices
+	are all kept. So are the words written in a title, in a note’s fields, or in a subnotebook’s name
+	and description. If both devices replace the same words of a title with others, the later title is
 	kept.
 </p>
 <p>

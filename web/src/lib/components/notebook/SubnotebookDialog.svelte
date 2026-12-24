@@ -1,6 +1,7 @@
 <script lang="ts">
-	// A new subnotebook: its name and its color. For one there is, the rest of its
+	// A new subnotebook: its name, its color and its icon. For one there is, the rest of its
 	// details too.
+	import Notebook from '@lucide/svelte/icons/notebook';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { mergeWords } from '../../mergeWords';
@@ -13,6 +14,7 @@
 	import { ui } from '../../ui.svelte';
 	import Button from '../Button.svelte';
 	import Modal from '../files/Modal.svelte';
+	import IconChoice from '../IconChoice.svelte';
 	import TextInput from '../TextInput.svelte';
 
 	/** A language tag: "en-US". */
@@ -37,13 +39,14 @@
 					)
 				)
 	);
+	let icon = $state(had?.icon ?? '');
 	let busy = $state(false);
 	const ready = $derived(!!name.trim() && !busy);
 
 	async function save() {
 		if (!ready) return;
 		busy = true;
-		const fields = { name: name.trim(), color };
+		const fields = { name: name.trim(), color, icon };
 		try {
 			if (had) {
 				// Only what changed, so an edit made elsewhere to another field stays.
@@ -109,6 +112,7 @@
 			{/each}
 		</div>
 	</fieldset>
+	<IconChoice bind:value={icon} usual={Notebook} />
 
 	{#snippet foot()}
 		<Button onclick={() => ui.close()}>Cancel</Button>

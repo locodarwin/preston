@@ -94,7 +94,7 @@ function writeBoth(path, text) {
 
 // The rest once more as a list, for a page with no service worker to hold them (src/lib/ahead.ts):
 // first what the notebook and a subnotebook's page lead to. No fonts, which a page loads as it
-// draws, and nothing of the pages under dev/.
+// draws, but for those of math, and nothing of the pages under dev/.
 const dictionary = JSON.parse(
 	readFileSync(join(web, '.svelte-kit/generated/build/client-optimized/app.js'), 'utf8').match(
 		/export const dictionary = (\{[\s\S]*?\});/
@@ -113,7 +113,7 @@ for (const k of queue) {
 	queue.push(...(manifest[k].imports ?? []), ...(manifest[k].dynamicImports ?? []));
 }
 const list = [...new Set([...ahead].flatMap((k) => filesOf(k, true)))].filter(
-	(f) => /\.(js|css)$/.test(f) && !later.includes(f)
+	(f) => (/\.(js|css)$/.test(f) || /\/KaTeX_[^/]+\.woff2$/.test(f)) && !later.includes(f)
 );
 // Diagrams, styles and the workers are not modules of the page, or large ones that it may never
 // draw with: the browser's cache keeps them.

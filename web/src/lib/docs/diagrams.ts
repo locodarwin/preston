@@ -32,6 +32,11 @@ export function isDiagram(language: unknown): boolean {
 	return typeof language === 'string' && language.trim().toLowerCase() === 'mermaid';
 }
 
+/** Whether it is drawn from its source: a diagram, or math (math.ts), as GitHub writes a block of it. */
+export const isMath = (language: unknown): boolean =>
+	typeof language === 'string' && language.trim().toLowerCase() === 'math';
+export const isDrawn = (language: unknown): boolean => isDiagram(language) || isMath(language);
+
 export interface Starter {
 	id: string;
 	label: string;
@@ -294,7 +299,7 @@ function diagramAt(state: EditorState): { pos: number; node: PMNode } | null {
 	if (state.selection instanceof NodeSelection) return null;
 	for (let d = $from.depth; d > 0; d--) {
 		const node = $from.node(d);
-		if (node.type.name === 'codeBlock' && isDiagram(node.attrs.language))
+		if (node.type.name === 'codeBlock' && isDrawn(node.attrs.language))
 			return { pos: $from.before(d), node };
 	}
 	return null;
@@ -307,7 +312,7 @@ function diagramBeside(state: EditorState, dir: 1 | -1): { pos: number; node: PM
 	const edge = dir > 0 ? $from.after() : $from.before();
 	const $edge = state.doc.resolve(edge);
 	const node = dir > 0 ? $edge.nodeAfter : $edge.nodeBefore;
-	if (!node || node.type.name !== 'codeBlock' || !isDiagram(node.attrs.language)) return null;
+	if (!node || node.type.name !== 'codeBlock' || !isDrawn(node.attrs.language)) return null;
 	return { pos: dir > 0 ? edge : edge - node.nodeSize, node };
 }
 
@@ -388,7 +393,7 @@ export const DiagramEditing = Extension.create({
 							e.key === 'Enter' &&
 							sel instanceof NodeSelection &&
 							sel.node.type.name === 'codeBlock' &&
-							isDiagram(sel.node.attrs.language)
+							isDrawn(sel.node.attrs.language)
 						) {
 							e.preventDefault();
 							editDiagram(view, sel.from);

@@ -3,6 +3,8 @@ package syncer
 import (
 	"errors"
 	"regexp"
+	"strings"
+	"unicode"
 
 	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/authz"
@@ -61,6 +63,9 @@ type field struct {
 	// own part while apart (lists.go). In one that is anyCase, words that differ only
 	// in capitals are the same thing.
 	list, anyCase bool
+	// words says that two people may each write their own words in the field while apart
+	// (words.go).
+	words wordy
 	// def is the value a REST create fills in when the field is not given,
 	// the same as the migration's DEFAULT and DEFAULTS in entities.ts. A
 	// nullable field's is null without saying so; required fields have
@@ -166,6 +171,37 @@ const sortKeyDoc = "Orders rows in their list: a fractional key (web/src/lib/syn
 
 var palette = []string{"red", "orange", "amber", "yellow", "lime", "green", "teal", "cyan", "blue", "indigo", "purple", "pink"}
 
+// sortedBy is how a subnotebook's notes can be listed.
+var sortedBy = []string{"hand", "name", "changed", "made"}
+
+const (
+	sortByDoc   = "How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again."
+	iconDoc     = "What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one."
+	pinnedDoc   = "When it was pinned, or null. Pinned notes come first among those beside them."
+	archivedDoc = "When it was put away, or null. Such a note is in none of the lists; search and links still find it. Archiving a note does not archive the notes under it: archive them too, at the same time, so that they come back with it."
+)
+
+// maxIcon bounds an icon: an emoji can be a good many characters.
+const maxIcon = 40
+
+// iconName is the name of one of the app's icons.
+var iconName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// checkIcon holds an icon to a name or an emoji. Which names there are is the app's to know:
+// one it doesn't have shows as the usual icon.
+func checkIcon(s string) error {
+	if s == "" || iconName.MatchString(s) {
+		return nil
+	}
+	for _, r := range s {
+		// A key cap (1 and U+20E3, say) is a digit and what goes on it.
+		if unicode.IsLetter(r) || unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune("<>&\"'`", r) {
+			return errors.New("must be an emoji, or the name of an icon")
+		}
+	}
+	return nil
+}
+
 // languageTag is the shape of a BCP 47 language tag, such as en-US.
 var languageTag = regexp.MustCompile(`^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$`)
 
@@ -181,9 +217,11 @@ var entities = map[string]*entity{
 	"subnotebook": {
 		name: "subnotebook", table: "subnotebooks", subnotebookOf: "id",
 		fields: []field{
-			{name: "name", kind: kString, required: true, min: 1, max: 200},
-			{name: "description", kind: kText, max: 10_000, def: ""},
+			{name: "name", kind: kString, required: true, min: 1, max: 200, words: shortWords},
+			{name: "description", kind: kText, max: 10_000, def: "", words: anyWords},
 			{name: "color", kind: kEnum, enum: palette, def: "blue"},
+			{name: "icon", kind: kString, max: maxIcon, def: "", check: checkIcon, doc: iconDoc},
+			{name: "sort_by", kind: kEnum, enum: sortedBy, def: "hand", doc: sortByDoc},
 			{name: "language", kind: kString, max: 35, def: "en-US", check: checkLanguage, doc: "The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty."},
 			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
 			{name: "archived_at", kind: kTime, nullable: true},
@@ -220,13 +258,16 @@ var entities = map[string]*entity{
 			{name: "changed_by", kind: kUser, nullable: true, serverSet: true, doc: changedByDoc},
 			{name: "day", kind: kString, nullable: true, immutable: true, max: 10, check: validDay, doc: dayDoc},
 			{name: "template_id", kind: kRef, ref: "note_template", nullable: true, doc: "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."},
-			{name: "title", kind: kString, max: 200, def: "", doc: "The title it was given, or empty. name says what it is called without one."},
+			{name: "title", kind: kString, max: 200, def: "", words: shortWords, doc: "The title it was given, or empty. name says what it is called without one."},
 			{name: "body", kind: kText, max: 1_000_000, def: "", doc: noteBodyDoc},
 			{name: "aliases", kind: kJSON, list: true, max: 50_000, def: []any{}, shape: aliasesShape, schema: aliasesSchema, doc: "Other names for what the note is about, found by search and by links as its title is."},
 			{name: "tags", kind: kJSON, list: true, anyCase: true, max: 50_000, def: []any{}, shape: tagsShape, schema: tagsSchema, doc: tagsDoc},
+			{name: "icon", kind: kString, max: maxIcon, def: "", check: checkIcon, doc: iconDoc},
 			{name: "picture_id", kind: kRef, ref: "note_attachment", nullable: true, doc: "Its picture, one of the note's own files, or null."},
 			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
 			{name: "deleted_at", kind: kTime, nullable: true},
+			{name: "pinned_at", kind: kTime, nullable: true, doc: pinnedDoc},
+			{name: "archived_at", kind: kTime, nullable: true, doc: archivedDoc},
 			// A lock against accidents, not a permission (locks.go).
 			{name: "locked_by", kind: kSelf, nullable: true, doc: lockedByDoc},
 			{name: "locked_at", kind: kTime, nullable: true, doc: "When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken."},
@@ -408,6 +449,18 @@ var entities = map[string]*entity{
 			{name: "deleted_at", kind: kTime, nullable: true},
 		},
 	},
+	// A note or a subnotebook that someone keeps at hand. Nobody else sees which.
+	// They are IDs and no references: what one names may go, or leave their sight.
+	"favorite": {
+		name: "favorite", table: "favorites", privateTo: "user_id",
+		fields: []field{
+			{name: "user_id", kind: kSelf, required: true, immutable: true, doc: "You: nobody else sees it."},
+			{name: "note_id", kind: kString, nullable: true, immutable: true, max: 64, check: validID, doc: "The note it is, or null. A favorite has this or subnotebook_id."},
+			{name: "subnotebook_id", kind: kString, nullable: true, immutable: true, max: 64, check: validID, doc: "The subnotebook it is, or null."},
+			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
+			{name: "deleted_at", kind: kTime, nullable: true},
+		},
+	},
 	"notebook_theme": {
 		name: "notebook_theme", table: "notebook_themes", notebookWide: true, adminsOnly: true,
 		fields: []field{
@@ -429,7 +482,7 @@ var entities = map[string]*entity{
 // syncOrder is the order bootstrap reads entities in: parents first.
 var syncOrder = []string{"subnotebook", "note_template", "note", "note_update",
 	"note_thread", "note_comment", "note_attachment", "note_field", "note_drawing", "drawing_shape", "folder", "file", "file_version", "note_file",
-	"dictionary_word", "saved_search", "notebook_theme"}
+	"dictionary_word", "saved_search", "favorite", "notebook_theme"}
 
 func validID(s string) error {
 	if !idPattern.MatchString(s) {

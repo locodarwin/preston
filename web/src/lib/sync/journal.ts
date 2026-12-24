@@ -46,13 +46,15 @@ function parsed(text: string | null): unknown {
 		return null;
 	}
 }
+const areAll = <T>(list: unknown, is: (one: T) => boolean) => Array.isArray(list) && list.every(is);
+/** Whether it can be used. What is damaged would stop the app each time it starts. */
 const isEntry = (v: unknown): v is Entry => {
 	const e = v as Entry | null;
 	return (
 		typeof e?.key === 'string' &&
 		typeof e.ws === 'string' &&
-		Array.isArray(e.ops) &&
-		Array.isArray(e.rows)
+		areAll(e.ops, (op: Op | null) => typeof op?.opId === 'string' && !!op.fields) &&
+		areAll(e.rows, (row: Part | null) => typeof row?.id === 'string' && !!row.clocks)
 	);
 };
 

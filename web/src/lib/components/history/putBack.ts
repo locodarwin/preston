@@ -28,6 +28,18 @@ function takeRows(doc: Y.Doc, ws: string, noteId: string) {
 	putIn(doc, docRows(replicaOf(ws).noteUpdates(noteId)), FROM_ROWS);
 }
 
+/** A note's text as it is now, or null while this device has not all of it. */
+export function textNow(ws: string, noteId: string): PNode[] | null {
+	const replica = replicaOf(ws);
+	const rows = replica.noteUpdates(noteId);
+	if (!editable(replica.note(noteId)?.body ?? '', rows)) return null;
+	const doc = new Y.Doc();
+	takeRows(doc, ws, noteId);
+	const now = readText(doc.getXmlFragment(FRAGMENT), noteSchema());
+	doc.destroy();
+	return now;
+}
+
 /**
  * What a change to a document added to it, saved as a row of the note's. With `restore`
  * the note's history has the text as it was until now.

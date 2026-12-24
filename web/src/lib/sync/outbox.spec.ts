@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Pending } from './db';
 import { SYNC_SCHEMA } from './entities';
-import { FIRST_SCHEMA, onePush, PUSH_BYTES, upgrade, UPGRADES } from './outbox';
+import {
+	FIRST_SCHEMA,
+	goesFor,
+	onePush,
+	PUSH_BYTES,
+	upgrade,
+	UPGRADES,
+	wholeWords
+} from './outbox';
 import type { Op } from './replica.svelte';
 
 const op: Op = {
@@ -75,5 +83,30 @@ describe('one push', () => {
 
 	it('holds one notebook alone', () => {
 		expect(onePush([edit('a', 1), edit('a', 1), edit('b', 1), edit('a', 1)])).toHaveLength(2);
+	});
+});
+
+describe('edits that say what they are a change to', () => {
+	const typed = (title: string, was?: string): Op => ({
+		...op,
+		fields: { title },
+		...(was === undefined ? {} : { was: { title: was } })
+	});
+
+	it('take the place of the one they build on and of no other', () => {
+		expect(goesFor(typed('a b', 'a'), typed('a', ''))).toBe(true);
+		expect(goesFor(typed('a b', 'theirs'), typed('a', ''))).toBe(false);
+		expect(goesFor(typed('a b'), typed('a'))).toBe(true);
+	});
+
+	it('are the whole words for a server from a backup, and lists stay changes', () => {
+		expect(wholeWords(typed('a b', 'a'))).toEqual(typed('a b'));
+		const note: Op = {
+			...op,
+			entity: 'note',
+			fields: { title: 'Rose', aliases: ['A'] },
+			was: { title: 'R', aliases: [] }
+		};
+		expect(wholeWords(note).was).toEqual({ aliases: [] });
 	});
 });

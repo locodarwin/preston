@@ -8,13 +8,14 @@ import { copyText } from './clipboard';
 import { freshNote } from './components/notes/fresh.svelte';
 import type { MenuItem, MenuSpec } from './contextMenu.svelte';
 import { isDesktop } from './desktop';
-import { placeHref, searchHref } from './notes';
+import { noteTitle, placeHref, searchHref } from './notes';
 import { mayEdit, mayRun } from './subnotebookRole';
 import { canOrganize, canShare } from './roles';
 import { session } from './session.svelte';
-import { createNote } from './sync/notes';
+import { createNote, unarchiveNote } from './sync/notes';
 import { moveSubnotebook, setSubnotebookArchived, setSubnotebookDeleted } from './sync/data';
 import { engine } from './sync/engine.svelte';
+import type { Note } from './sync/entities';
 import { deleteSearch, moveSearch } from './sync/searches';
 import { toasts } from './toasts.svelte';
 import { ui } from './ui.svelte';
@@ -57,6 +58,10 @@ export const archiveSubnotebook = (
 	tracked(archived ? `Archived "${p.name}"` : `"${p.name}" is back in the notebook`, () =>
 		setSubnotebookArchived(ws, p.id, archived)
 	);
+
+/** Takes a note out of the archive, with what went there with it. */
+export const takeOutNote = (ws: string, note: Note) =>
+	tracked(`"${noteTitle(note)}" is back in its list`, () => unarchiveNote(ws, note.id));
 
 /** Takes a saved search away, with a way back. */
 export const removeSearch = (ws: string, s: { id: string; name: string }) =>
@@ -173,6 +178,10 @@ export function pickedMenu(p: {
 	count: number;
 	move: () => unknown;
 	tag: () => unknown;
+	/** Whether all of them are pinned, and pinning those that aren't, or unpinning them. */
+	pinned: boolean;
+	pin: () => unknown;
+	archive: () => unknown;
 	remove: () => unknown;
 	clear: () => unknown;
 }): MenuSpec {
@@ -182,6 +191,13 @@ export function pickedMenu(p: {
 		items: [
 			{ id: 'move', label: 'Move to…', command: 'note.move', run: p.move },
 			{ id: 'tags', label: 'Tags…', command: 'note.tag', run: p.tag },
+			{
+				id: 'pin',
+				label: p.pinned ? 'Unpin' : 'Pin to the top',
+				command: 'note.pin',
+				run: p.pin
+			},
+			{ id: 'archive', label: 'Archive', run: p.archive },
 			{ id: 'none', label: 'Select none', command: 'note.pick-none', run: p.clear },
 			sep,
 			{
@@ -217,6 +233,8 @@ export function noteMenu(p: {
 	/** Whether the note is locked (noteLock.ts), and locking or unlocking it. */
 	locked: boolean;
 	lock: () => unknown;
+	/** What else is done to it, the same here and in its own menu (Notes.svelte). */
+	more: MenuItem[];
 	/** Why it can't be renamed, moved or deleted just now, or null. */
 	why: { rename: string | null; move: string | null; delete: string | null };
 }): MenuSpec {
@@ -259,6 +277,7 @@ export function noteMenu(p: {
 			unavailable: p.locked ? 'This note is locked. Unlock it to change its tags.' : undefined
 		},
 		{ id: 'lock', label: p.locked ? 'Unlock' : 'Lock', command: 'note.lock', run: p.lock },
+		...p.more,
 		sep,
 		{
 			id: 'delete',

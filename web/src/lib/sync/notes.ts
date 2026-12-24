@@ -66,10 +66,13 @@ export async function createNote(
 				parent_id: parentId,
 				created_by: me(),
 				...(template ? { template_id: template.id } : {}),
+				...(above?.archivedAt ? { archived_at: above.archivedAt } : {}),
 				title: note.title?.trim() ?? '',
 				body: note.body ?? '',
 				...(tags.length ? { tags } : {}),
-				sort_key: keyAfter(replica.notes(subnotebookId).filter((p) => p.parentId === parentId)),
+				sort_key: keyAfter(
+					replica.withArchived(subnotebookId).filter((p) => p.parentId === parentId)
+				),
 				deleted_at: null
 			}));
 			if (template) addFields(ws, id, template.fields);
@@ -200,7 +203,7 @@ export async function moveNotes(
 		await engine.together(ws, () => {
 			for (const note of out.moved) {
 				const others = replica
-					.notes(subnotebookId)
+					.withArchived(subnotebookId)
 					.filter((p) => p.parentId === parentId && p.id !== note.id);
 				put(ws, note, subnotebookId, { parent_id: parentId, sort_key: keyAfter(others) });
 			}
@@ -216,7 +219,7 @@ export function deleteNote(ws: string, noteId: string) {
 	return setDeleted(
 		ws,
 		'note',
-		[note, ...under(replica.notes(note.subnotebookId), noteId)],
+		[note, ...under(replica.withArchived(note.subnotebookId), noteId)],
 		rightNow()
 	);
 }
@@ -228,7 +231,7 @@ export function deleteNote(ws: string, noteId: string) {
 export async function deleteNotes(ws: string, noteIds: Iterable<string>): Promise<MovedNotes> {
 	const replica = replicaOf(ws);
 	const out = whatGoes(ws, noteIds);
-	const rows = out.moved.flatMap((p) => [p, ...under(replica.notes(p.subnotebookId), p.id)]);
+	const rows = out.moved.flatMap((p) => [p, ...under(replica.withArchived(p.subnotebookId), p.id)]);
 	if (rows.length) await setDeleted(ws, 'note', rows, rightNow());
 	return out;
 }
@@ -242,13 +245,53 @@ export async function restoreNote(ws: string, noteId: string): Promise<void> {
 	const replica = replicaOf(ws);
 	const note = replica.note(noteId);
 	if (!note?.deletedAt) return;
-	const back = comeBack(replica.everyNote(note.subnotebookId), note);
+	const back = comeBack(replica.everyNote(note.subnotebookId), note, (p) => p.deletedAt);
 	await engine.together(ws, () => {
 		if (note.subnotebookId && replica.anySubnotebook(note.subnotebookId)?.deletedAt)
 			void setSubnotebookDeleted(ws, note.subnotebookId, false);
 		void setDeleted(ws, 'note', back, null);
 	});
 }
+
+/** Pins notes to the top of their lists, or lets go of them, as one step to undo. */
+export function pinNotes(ws: string, noteIds: string[], on: boolean): Promise<void> {
+	const pinned_at = on ? rightNow() : null;
+	return engine.together(ws, () => {
+		for (const id of noteIds) void engine.mutate(ws, 'note', id, { pinned_at });
+	});
+}
+
+/**
+ * Puts notes away, with everything under each: out of the lists, and changed in nothing else.
+ * All at one time, so that one brings back those that went with it. Gives the ones that went.
+ */
+export async function archiveNotes(ws: string, noteIds: Iterable<string>): Promise<Note[]> {
+	const replica = replicaOf(ws);
+	const tops = outermost(replica.allNotes(), noteIds).filter((p) => !p.archivedAt);
+	const archived_at = rightNow();
+	await engine.together(ws, () => {
+		for (const top of tops)
+			for (const p of [top, ...under(replica.withArchived(top.subnotebookId), top.id)])
+				if (!p.archivedAt) void engine.mutate(ws, 'note', p.id, { archived_at });
+	});
+	return tops;
+}
+
+/** Takes a note out of the archive: with those that went with it, and those above it. */
+export function unarchiveNote(ws: string, noteId: string): Promise<void> {
+	const replica = replicaOf(ws);
+	const note = replica.note(noteId);
+	if (!note?.archivedAt) return Promise.resolve();
+	const all = replica.withArchived(note.subnotebookId);
+	return engine.together(ws, () => {
+		for (const p of comeBack(all, note, (p) => p.archivedAt))
+			void engine.mutate(ws, 'note', p.id, { archived_at: null });
+	});
+}
+
+/** Gives a note an icon or an emoji, or, empty, the usual icon. */
+export const setNoteIcon = (ws: string, noteId: string, icon: string): Promise<void> =>
+	engine.mutate(ws, 'note', noteId, { icon });
 
 // What a note is about: its other names, its picture and its fields
 

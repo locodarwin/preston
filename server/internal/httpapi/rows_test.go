@@ -105,6 +105,8 @@ func sample(t *testing.T, e syncer.EntityInfo, f syncer.FieldInfo, made map[stri
 	switch e.Name + "." + f.Name {
 	case "note_field.kind":
 		return "long_text", true
+	case "favorite.subnotebook_id":
+		return nil, false // it is of a note
 	}
 	switch f.Kind {
 	case "string":
@@ -113,6 +115,8 @@ func sample(t *testing.T, e syncer.EntityInfo, f syncer.FieldInfo, made map[stri
 			return uuid.NewString(), true
 		case "language":
 			return "fr-CA", true
+		case "icon":
+			return "house", true
 		case "day": // a daily note's
 			return "2026-12-22", true
 		}
@@ -167,6 +171,9 @@ func sample(t *testing.T, e syncer.EntityInfo, f syncer.FieldInfo, made map[stri
 // changed is another value for a field, for a PATCH.
 func changed(t *testing.T, f syncer.FieldInfo) any {
 	t.Helper()
+	if f.Name == "sort_key" {
+		return "a5"
+	}
 	switch f.Kind {
 	case "string", "text":
 		return "Changed"
@@ -716,7 +723,7 @@ func TestRowsReachDevices(t *testing.T) {
 		c := got[len(got)-1].(map[string]any)
 		fields, clocks := c["fields"].(map[string]any), c["clocks"].(map[string]any)
 		// Every field, the ones left out as well.
-		if c["id"] != note || len(fields) != 16 {
+		if c["id"] != note || len(fields) != 19 {
 			t.Fatalf("the change = %v", c)
 		}
 		for name, clock := range clocks {

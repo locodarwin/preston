@@ -12,6 +12,7 @@ import { appearance } from '../theme/appearance.svelte';
 import { toasts } from '../toasts.svelte';
 import { ui } from '../ui.svelte';
 import { dayHref, tagHref } from '../notes';
+import { way } from '../opened.svelte';
 import type { CommandId } from './commands';
 import { here } from './here.svelte';
 
@@ -28,12 +29,15 @@ export const ACTIONS: Partial<Record<CommandId, () => unknown>> = {
 	'subnotebook.new': () =>
 		(!session.notebook || canOrganize(session.notebook.role)) && ui.newSubnotebook(),
 	'note.tag': () => here.tag?.(),
+	'note.back': () => way.go(-1),
+	'note.forward': () => way.go(1),
 	'note.tree': () => here.tree?.(),
 	help: () => ui.open('help'),
 	'go.notebook': () => goto(resolve('/(app)')),
 	'go.unfiled': () => goto(resolve('/(app)/unfiled')),
 	'go.files': () => goto(resolve('/(app)/files')),
 	'go.space': () => goto(resolve('/(app)/files/space')),
+	'go.replace': () => goto(resolve('/(app)/replace')),
 	'go.tidy': () => goto(resolve('/(app)/tidy')),
 	// eslint-disable-next-line svelte/no-navigation-without-resolve -- tagHref resolves it
 	'go.tags': () => goto(tagHref()),

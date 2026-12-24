@@ -124,10 +124,17 @@ const NAME = 'found-words';
  * text, or not yet.
  */
 export function showWords(editor: Editor, words: string[], place?: ShownPlace): boolean {
+	const { doc } = editor.view.state;
+	const found = (place && findPlace(doc, place)) || findWords(doc, words);
+	if (found) showSpan(editor, found);
+	return !!found;
+}
+
+/** Goes to a stretch of the text, and marks it until a key is pressed or something is clicked. */
+export function showSpan(editor: Editor, span: Span) {
 	const { view } = editor;
-	let doc = view.state.doc;
-	let found = (place && findPlace(doc, place)) || findWords(doc, words);
-	if (!found) return false;
+	let { doc } = view.state;
+	let found: Span | null = span;
 	const range = document.createRange();
 	/** Around the words, in what is drawn of them now. */
 	const draw = ({ from, to }: Span) => {
@@ -169,7 +176,20 @@ export function showWords(editor: Editor, words: string[], place?: ShownPlace): 
 			addEventListener(on, off, { capture: true, signal: listening.signal });
 	});
 	addEventListener('wheel', () => (isLeft = true), { passive: true, signal: listening.signal });
-	return true;
+}
+
+/** Scrolls until a stretch of the text is in the middle, in a fold that opens for it. */
+export function goTo(editor: Editor, { from, to }: Span) {
+	const { view } = editor;
+	const range = document.createRange();
+	const draw = () => {
+		const [start, end] = [view.domAtPos(from, 1), view.domAtPos(to, -1)];
+		range.setStart(start.node, start.offset);
+		range.setEnd(end.node, end.offset);
+		return start.node instanceof Element ? start.node : start.node.parentElement;
+	};
+	revealInFolds(draw());
+	center(range);
 }
 
 /** Scrolls until some words are in the middle: the page, and what they are in that scrolls itself. */

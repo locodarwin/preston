@@ -18,6 +18,7 @@
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 	import EmptyState from '../EmptyState.svelte';
+	import NameIcon from '../NameIcon.svelte';
 	import TagChange from './TagChange.svelte';
 
 	interface Props {
@@ -182,7 +183,7 @@
 		{#each notes.slice(0, growing.limit) as n (n.note.id)}
 			<li>
 				<a href={noteHref(n.note)}>
-					<FileText size={16} />
+					<NameIcon icon={n.note.icon} usual={FileText} />
 					<span class="title">{n.title}</span>
 					{#if n.by.length}<span class="by">{n.by.map((t) => `#${t}`).join(' ')}</span>{/if}
 					<span class="where">{whereIs(replica, n.note)}</span>

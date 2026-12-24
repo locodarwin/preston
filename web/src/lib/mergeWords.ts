@@ -1,6 +1,6 @@
 // A field that changed elsewhere while someone has it open here: both changes in one text,
 // and the cursor where it was in it.
-import { wordDiff } from './wordDiff';
+import { tokens, wordDiff } from './wordDiff';
 
 /** A stretch of a text that was replaced: nothing of it, where something was only put in. */
 interface Part {
@@ -77,6 +77,47 @@ export function mergeWords(before: string, mine: string, theirs: string): string
 		if (at < before.length && !isOut(at)) put(before[at]);
 	}
 	return out;
+}
+
+const words = (text: string) => tokens(text).filter((t) => /\S/.test(t));
+
+/**
+ * What a word that was taken out counts for, against one that was put in. Two people who write
+ * at once put in far more than they take out, and a wrong guess the other way loses words.
+ */
+const OUT = 3;
+
+/** How much was changed to make one text of the other. */
+function apart(before: string, after: string): number {
+	let n = 0;
+	for (const { kind, text } of wordDiff(before, after))
+		if (kind !== 'same') n += words(text).length * (kind === 'removed' ? OUT : 1);
+	return n;
+}
+
+/** That much or less, soon known: it goes by which words there are, and not by their order. */
+function apartAtLeast(before: string, after: string): number {
+	const over = new Map<string, number>();
+	for (const w of words(before)) over.set(w, (over.get(w) ?? 0) + 1);
+	for (const w of words(after)) over.set(w, (over.get(w) ?? 0) - 1);
+	return [...over.values()].reduce((sum, n) => sum + (n > 0 ? n * OUT : -n), 0);
+}
+
+/**
+ * Which of these texts another was made from, by its place among them: the one that was
+ * changed least. The order of the words counts, as any two texts have "the" and "and" in
+ * common. Of two that are as near it is the first, as the words that came after it are then
+ * taken for new, and stay.
+ */
+export function madeFrom(texts: readonly string[], text: string): number {
+	let [at, least] = [0, Infinity];
+	const near = texts.map((one, i) => ({ one, i, some: apartAtLeast(one, text) }));
+	for (const { one, i, some } of near.sort((a, b) => a.some - b.some || a.i - b.i)) {
+		if (some > least) break;
+		const n = apart(one, text);
+		if (n < least || (n === least && i < at)) [at, least] = [i, n];
+	}
+	return at;
 }
 
 /** Where a place in a text is once the text is another. */
