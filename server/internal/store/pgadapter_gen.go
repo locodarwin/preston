@@ -66,6 +66,10 @@ func (p pgQueries) CountApiTokens(ctx context.Context, userID string) (int64, er
 	return p.q.CountApiTokens(ctx, userID)
 }
 
+func (p pgQueries) CountInboundMailOfNote(ctx context.Context, arg sqlitedb.CountInboundMailOfNoteParams) (int64, error) {
+	return p.q.CountInboundMailOfNote(ctx, pgdb.CountInboundMailOfNoteParams(arg))
+}
+
 func (p pgQueries) CountInstanceAdmins(ctx context.Context) (int64, error) {
 	return p.q.CountInstanceAdmins(ctx)
 }
@@ -190,6 +194,14 @@ func (p pgQueries) DeleteExpiredChallenges(ctx context.Context, before time.Time
 
 func (p pgQueries) DeleteGuestSubnotebookNotifications(ctx context.Context, arg sqlitedb.DeleteGuestSubnotebookNotificationsParams) error {
 	return p.q.DeleteGuestSubnotebookNotifications(ctx, pgdb.DeleteGuestSubnotebookNotificationsParams(arg))
+}
+
+func (p pgQueries) DeleteInboundAddress(ctx context.Context, userID string) error {
+	return p.q.DeleteInboundAddress(ctx, userID)
+}
+
+func (p pgQueries) DeleteInboundMailOf(ctx context.Context, userID string) error {
+	return p.q.DeleteInboundMailOf(ctx, userID)
 }
 
 func (p pgQueries) DeleteInstanceSetting(ctx context.Context, key string) error {
@@ -433,6 +445,16 @@ func (p pgQueries) GetChangeSeq(ctx context.Context, id string) (int64, error) {
 	return p.q.GetChangeSeq(ctx, id)
 }
 
+func (p pgQueries) GetInboundAddress(ctx context.Context, userID string) (sqlitedb.InboundAddress, error) {
+	v, err := p.q.GetInboundAddress(ctx, userID)
+	return sqlitedb.InboundAddress(v), err
+}
+
+func (p pgQueries) GetInboundAddressByHash(ctx context.Context, tokenHash string) (sqlitedb.InboundAddress, error) {
+	v, err := p.q.GetInboundAddressByHash(ctx, tokenHash)
+	return sqlitedb.InboundAddress(v), err
+}
+
 func (p pgQueries) GetInstanceSetting(ctx context.Context, key string) (string, error) {
 	return p.q.GetInstanceSetting(ctx, key)
 }
@@ -537,6 +559,11 @@ func (p pgQueries) GivenInSubnotebook(ctx context.Context, arg sqlitedb.GivenInS
 	return p.q.GivenInSubnotebook(ctx, pgdb.GivenInSubnotebookParams(arg))
 }
 
+func (p pgQueries) InboundMailSince(ctx context.Context, arg sqlitedb.InboundMailSinceParams) (sqlitedb.InboundMailSinceRow, error) {
+	v, err := p.q.InboundMailSince(ctx, pgdb.InboundMailSinceParams(arg))
+	return sqlitedb.InboundMailSinceRow(v), err
+}
+
 func (p pgQueries) InsertActivity(ctx context.Context, arg sqlitedb.InsertActivityParams) error {
 	return p.q.InsertActivity(ctx, pgdb.InsertActivityParams(arg))
 }
@@ -555,6 +582,10 @@ func (p pgQueries) InsertChange(ctx context.Context, arg sqlitedb.InsertChangePa
 
 func (p pgQueries) InsertDesktopCode(ctx context.Context, arg sqlitedb.InsertDesktopCodeParams) error {
 	return p.q.InsertDesktopCode(ctx, pgdb.InsertDesktopCodeParams(arg))
+}
+
+func (p pgQueries) InsertInboundMail(ctx context.Context, arg sqlitedb.InsertInboundMailParams) error {
+	return p.q.InsertInboundMail(ctx, pgdb.InsertInboundMailParams(arg))
 }
 
 func (p pgQueries) InsertInstanceSettingIfAbsent(ctx context.Context, arg sqlitedb.InsertInstanceSettingIfAbsentParams) error {
@@ -698,6 +729,15 @@ func (p pgQueries) ListFormerMembers(ctx context.Context, arg sqlitedb.ListForme
 	out := make([]sqlitedb.ListFormerMembersRow, len(v))
 	for i := range v {
 		out[i] = sqlitedb.ListFormerMembersRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListInboundMail(ctx context.Context, userID string) ([]sqlitedb.InboundMail, error) {
+	v, err := p.q.ListInboundMail(ctx, userID)
+	out := make([]sqlitedb.InboundMail, len(v))
+	for i := range v {
+		out[i] = sqlitedb.InboundMail(v[i])
 	}
 	return out, err
 }
@@ -1047,12 +1087,20 @@ func (p pgQueries) PurgeDesktopCodes(ctx context.Context, now time.Time) error {
 	return p.q.PurgeDesktopCodes(ctx, now)
 }
 
+func (p pgQueries) PurgeInboundMail(ctx context.Context, before time.Time) error {
+	return p.q.PurgeInboundMail(ctx, before)
+}
+
 func (p pgQueries) PurgeNotebook(ctx context.Context, id string) error {
 	return p.q.PurgeNotebook(ctx, id)
 }
 
 func (p pgQueries) PurgeOIDCSignIns(ctx context.Context, before time.Time) error {
 	return p.q.PurgeOIDCSignIns(ctx, before)
+}
+
+func (p pgQueries) PutInboundAddress(ctx context.Context, arg sqlitedb.PutInboundAddressParams) error {
+	return p.q.PutInboundAddress(ctx, pgdb.PutInboundAddressParams(arg))
 }
 
 func (p pgQueries) PutSubnotebookPerson(ctx context.Context, arg sqlitedb.PutSubnotebookPersonParams) error {
@@ -1137,6 +1185,10 @@ func (p pgQueries) RevokeUserSessionsByOthers(ctx context.Context, arg sqlitedb.
 
 func (p pgQueries) SetApiTokenAllNotebooks(ctx context.Context, arg sqlitedb.SetApiTokenAllNotebooksParams) error {
 	return p.q.SetApiTokenAllNotebooks(ctx, pgdb.SetApiTokenAllNotebooksParams(arg))
+}
+
+func (p pgQueries) SetInboundSenders(ctx context.Context, arg sqlitedb.SetInboundSendersParams) (int64, error) {
+	return p.q.SetInboundSenders(ctx, pgdb.SetInboundSendersParams(arg))
 }
 
 func (p pgQueries) SetInstanceAdmin(ctx context.Context, arg sqlitedb.SetInstanceAdminParams) error {

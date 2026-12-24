@@ -33,6 +33,8 @@ services:
       PRESTON_DATABASE_URL: ${PRESTON_DATABASE_URL:-}
       PRESTON_SMTP_URL: ${PRESTON_SMTP_URL:-}
       PRESTON_MAIL_FROM: ${PRESTON_MAIL_FROM:-}
+      PRESTON_IMAP_URL: ${PRESTON_IMAP_URL:-}
+      PRESTON_INBOUND_ADDRESS: ${PRESTON_INBOUND_ADDRESS:-}
       PRESTON_BACKUP_HOUR: ${PRESTON_BACKUP_HOUR:-3}
       # Requests through the published port come from this network's
       # gateway, which is this machine: so a proxy on this machine is

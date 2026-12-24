@@ -1,14 +1,7 @@
 // Voice notes, with the microphone that the browser makes up: recorded in a note and in
 // Quick note, kept through a closed page with no connection, and played.
 import { expect, test, type Page } from './test';
-import {
-	apiCall,
-	controlled,
-	noteText,
-	serverNote,
-	SIGNED_OUT,
-	synced
-} from './helpers';
+import { apiCall, controlled, noteText, serverNote, SIGNED_OUT, synced } from './helpers';
 import { files, pasteFiles, two } from './pictures';
 
 test.use({

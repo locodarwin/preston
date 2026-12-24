@@ -4426,6 +4426,113 @@
         }
       }
     },
+    "/me/email-in": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "getEmailIn",
+        "description": "The caller's private address for emailing notes in, whom it takes mail from and what became of the mail to it in the last month. Not open to a token.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailIn"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "makeEmailIn",
+        "description": "Gives the caller a private address, in place of the one they had, which ends at once. Goes in the security log and emails the person. Not open to a token.",
+        "responses": {
+          "200": {
+            "description": "The new address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailIn"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "setEmailInSenders",
+        "description": "Changes whom the address takes mail from, besides the caller's own address. Adding one needs a sign-in from the last ten minutes (403 sign_in_again). Not open to a token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "senders"
+                ],
+                "properties": {
+                  "senders": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 320
+                    },
+                    "description": "The other addresses. Ten at most."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "As it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailIn"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "endEmailIn",
+        "description": "Turns the address off, at once and for good. Not open to a token.",
+        "responses": {
+          "204": {
+            "description": "Off."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/me/tokens": {
       "get": {
         "tags": [
@@ -12382,7 +12489,10 @@
           "org_sign_in_refused",
           "org_unlinked",
           "unlinked_org_of",
-          "token_reach_changed"
+          "token_reach_changed",
+          "email_in_made",
+          "email_in_senders",
+          "email_in_ended"
         ]
       },
       "SecurityEvent": {
@@ -12688,8 +12798,130 @@
           "export": {
             "$ref": "#/components/schemas/ExportStatus"
           },
+          "mailbox": {
+            "$ref": "#/components/schemas/MailboxStatus"
+          },
           "update": {
             "$ref": "#/components/schemas/UpdateNotice"
+          }
+        }
+      },
+      "EmailIn": {
+        "type": "object",
+        "description": "Someone's private address for emailing notes in.",
+        "required": [
+          "available",
+          "on",
+          "address",
+          "problem",
+          "ownEmail",
+          "senders",
+          "recent"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False where the server has no mailbox set up."
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where to send. Whoever has it can try, so it is not to be given to anyone."
+          },
+          "problem": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why an address that is on can't be shown."
+          },
+          "ownEmail": {
+            "type": "string",
+            "description": "The person's own address, which it always takes mail from."
+          },
+          "senders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The others it takes mail from."
+          },
+          "recent": {
+            "type": "array",
+            "description": "The mail to it lately, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/EmailedIn"
+            }
+          }
+        }
+      },
+      "EmailedIn": {
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "subject",
+          "outcome",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "made",
+              "sender",
+              "automatic",
+              "spam",
+              "forged",
+              "limit",
+              "too_large",
+              "failed"
+            ],
+            "description": "made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day, too large, or not readable."
+          },
+          "noteId": {
+            "type": "string",
+            "description": "The note it made."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MailboxStatus": {
+        "type": "object",
+        "description": "The mailbox that notes are emailed to. Absent when none is set.",
+        "required": [
+          "address",
+          "host"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "What people's addresses look like, with {token} for the private part."
+          },
+          "host": {
+            "type": "string",
+            "description": "The mail server."
+          },
+          "lastCheckAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": "string",
+            "description": "Why the last look in it failed."
           }
         }
       },

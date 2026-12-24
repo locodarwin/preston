@@ -529,6 +529,16 @@ What uses a file is known in one place, `web/src/lib/files/uses.ts`: Files, its 
 
 A note is called empty only when both agree. The server holds it to the rule for a note it lets go of (`leftNothing`), and it must have rested an hour. The device then looks at its own rows, at text still on its way out or in, and at notes under it (`web/src/lib/tidy/tidy.ts`). Moving them to the trash asks the server again first, and each op says `ifBlank`, so the server looks a last time as it does it, and `keepHistory`, so Undo has everything. Words that another device wrote in one meanwhile bring it back.
 
+## Email made into notes
+
+`server/internal/inbound` reads a mailbox over IMAP (`mailbox.go`) and makes notes of the mail to people's private addresses. Everything in an email is a stranger's:
+
+- The headers are read first (`message.go`). Without the address of someone here in them, and a From that this person allows, the rest is never read. The checks that the receiving server wrote on it (`authresults.go`) can turn a message away, and nothing in one can let it in.
+- A message, its parts, its files and what one address takes in a day are all limited (`deliver.go`). What is turned away is a line in `inbound_mail` for the person, 20 a day at most. No sender is answered.
+- HTML is read into the document's own nodes (`html.go`). Only kinds of node and link that it names come through, so there is nothing to clean out. A picture is one that came along; none is fetched. Pictures other than photos and screenshots, SVG above all, are files to download.
+- The note is written through sync as the person, in the Unfiled of their My Notebook, so every rule of notes holds. Its ID and those of its files are worked out from the person and the Message-ID, so one read twice, or cut short, is one note.
+- The address is sealed in `inbound_addresses` as other secrets are, and found by a fingerprint of it.
+
 ## Export and import
 
 An export (`server/internal/syncer/exchange*.go`) is a folder, sent as a .zip: a Markdown file for each note, in folders as the notes nest, its pictures and files beside it, and `preston.json`. That one file holds what Markdown can't: every row of the export with its fields and the clocks they were written at, a row to a line. `preston/text` has the live document of each note, so that marks that Markdown has no sign for come back too, and `preston/history` the earlier versions, if they were asked for.

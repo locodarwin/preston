@@ -1267,3 +1267,45 @@ SELECT user_id FROM oidc_links WHERE issuer = sqlc.arg(issuer) AND client_id = s
 
 -- name: DeleteUserOIDCLinks :execrows
 DELETE FROM oidc_links WHERE user_id = sqlc.arg(user_id);
+
+-- Email a note in
+
+-- name: GetInboundAddress :one
+SELECT * FROM inbound_addresses WHERE user_id = sqlc.arg(user_id);
+
+-- name: GetInboundAddressByHash :one
+SELECT * FROM inbound_addresses WHERE token_hash = sqlc.arg(token_hash);
+
+-- name: PutInboundAddress :exec
+-- A new address in place of the one before, if there was one. Whom it takes mail from stays.
+INSERT INTO inbound_addresses (user_id, token, token_hash, senders, created_at)
+VALUES (sqlc.arg(user_id), sqlc.arg(token), sqlc.arg(token_hash), '[]', sqlc.arg(now))
+ON CONFLICT (user_id) DO UPDATE SET token = excluded.token, token_hash = excluded.token_hash, created_at = excluded.created_at;
+
+-- name: SetInboundSenders :execrows
+UPDATE inbound_addresses SET senders = sqlc.arg(senders) WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteInboundAddress :exec
+DELETE FROM inbound_addresses WHERE user_id = sqlc.arg(user_id);
+
+-- name: InsertInboundMail :exec
+INSERT INTO inbound_mail (id, user_id, note_id, from_address, subject, outcome, size, received_at)
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.narg(note_id), sqlc.arg(from_address), sqlc.arg(subject), sqlc.arg(outcome), sqlc.arg(size), sqlc.arg(now));
+
+-- name: ListInboundMail :many
+SELECT * FROM inbound_mail WHERE user_id = sqlc.arg(user_id) ORDER BY received_at DESC, id DESC LIMIT 30;
+
+-- name: CountInboundMailOfNote :one
+SELECT COUNT(*) FROM inbound_mail WHERE user_id = sqlc.arg(user_id) AND note_id = sqlc.arg(note_id);
+
+-- name: InboundMailSince :one
+-- What an address took and what it turned away since a time.
+SELECT COUNT(note_id) AS made, CAST(COUNT(*) - COUNT(note_id) AS BIGINT) AS refused,
+	CAST(COALESCE(SUM(CASE WHEN note_id IS NULL THEN 0 ELSE size END), 0) AS BIGINT) AS bytes
+FROM inbound_mail WHERE user_id = sqlc.arg(user_id) AND received_at > sqlc.arg(since);
+
+-- name: PurgeInboundMail :exec
+DELETE FROM inbound_mail WHERE received_at < sqlc.arg(before);
+
+-- name: DeleteInboundMailOf :exec
+DELETE FROM inbound_mail WHERE user_id = sqlc.arg(user_id);

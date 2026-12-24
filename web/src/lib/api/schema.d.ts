@@ -1961,6 +1961,26 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/me/email-in': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The caller's private address for emailing notes in, whom it takes mail from and what became of the mail to it in the last month. Not open to a token. */
+		get: operations['getEmailIn'];
+		/** @description Changes whom the address takes mail from, besides the caller's own address. Adding one needs a sign-in from the last ten minutes (403 sign_in_again). Not open to a token. */
+		put: operations['setEmailInSenders'];
+		/** @description Gives the caller a private address, in place of the one they had, which ends at once. Goes in the security log and emails the person. Not open to a token. */
+		post: operations['makeEmailIn'];
+		/** @description Turns the address off, at once and for good. Not open to a token. */
+		delete: operations['endEmailIn'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/me/tokens': {
 		parameters: {
 			query?: never;
@@ -4193,7 +4213,10 @@ export interface components {
 			| 'org_sign_in_refused'
 			| 'org_unlinked'
 			| 'unlinked_org_of'
-			| 'token_reach_changed';
+			| 'token_reach_changed'
+			| 'email_in_made'
+			| 'email_in_senders'
+			| 'email_in_ended';
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
@@ -4309,7 +4332,50 @@ export interface components {
 			users: number;
 			backup?: components['schemas']['BackupStatus'];
 			export?: components['schemas']['ExportStatus'];
+			mailbox?: components['schemas']['MailboxStatus'];
 			update?: components['schemas']['UpdateNotice'];
+		};
+		/** @description Someone's private address for emailing notes in. */
+		EmailIn: {
+			/** @description False where the server has no mailbox set up. */
+			available: boolean;
+			on: boolean;
+			/** @description Where to send. Whoever has it can try, so it is not to be given to anyone. */
+			address: string | null;
+			/** @description Why an address that is on can't be shown. */
+			problem: string | null;
+			/** @description The person's own address, which it always takes mail from. */
+			ownEmail: string;
+			/** @description The others it takes mail from. */
+			senders: string[];
+			/** @description The mail to it lately, newest first. */
+			recent: components['schemas']['EmailedIn'][];
+		};
+		EmailedIn: {
+			id: string;
+			from: string;
+			subject: string;
+			/**
+			 * @description made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day, too large, or not readable.
+			 * @enum {string}
+			 */
+			outcome:
+				'made' | 'sender' | 'automatic' | 'spam' | 'forged' | 'limit' | 'too_large' | 'failed';
+			/** @description The note it made. */
+			noteId?: string;
+			/** Format: date-time */
+			at: string;
+		};
+		/** @description The mailbox that notes are emailed to. Absent when none is set. */
+		MailboxStatus: {
+			/** @description What people's addresses look like, with {token} for the private part. */
+			address: string;
+			/** @description The mail server. */
+			host: string;
+			/** Format: date-time */
+			lastCheckAt?: string;
+			/** @description Why the last look in it failed. */
+			lastError?: string;
 		};
 		/** @description A newer release of Preston than the one running, from GitHub, which the server asks once a day when PRESTON_UPDATE_CHECK is on (it is off unless set). Absent when none is known. */
 		UpdateNotice: {
@@ -8989,6 +9055,95 @@ export interface operations {
 				content: {
 					'application/json': components['schemas']['FileUses'];
 				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getEmailIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailIn'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	setEmailInSenders: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					/** @description The other addresses. Ten at most. */
+					senders: string[];
+				};
+			};
+		};
+		responses: {
+			/** @description As it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailIn'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	makeEmailIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The new address. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailIn'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	endEmailIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Off. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
 			};
 			default: components['responses']['Error'];
 		};

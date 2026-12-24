@@ -181,6 +181,7 @@ for (const scheme of ['light', 'dark'] as const) {
 				'/settings/notifications',
 				'/settings/security',
 				'/settings/tokens',
+				'/settings/email',
 				'/settings/admin',
 				'/settings/admin/sign-in'
 			]) {

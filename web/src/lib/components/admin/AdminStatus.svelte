@@ -125,6 +125,24 @@
 	</dd>
 	<dt>Email</dt>
 	<dd>{EMAIL[status.emailMode]}</dd>
+	<dt>Email to notes</dt>
+	<dd>
+		{#if !status.mailbox}
+			Off: set PRESTON_IMAP_URL and PRESTON_INBOUND_ADDRESS for people to email notes in
+		{:else}
+			<span class="url">{status.mailbox.address}, read at {status.mailbox.host}</span>
+			{#if status.mailbox.lastError}
+				<span class="sub">
+					The last look in the mailbox failed {relative(status.mailbox.lastCheckAt ?? '')}: {status
+						.mailbox.lastError}
+				</span>
+			{:else if status.mailbox.lastCheckAt}
+				<span class="sub">Looked in {relative(status.mailbox.lastCheckAt)}</span>
+			{:else}
+				<span class="sub">Not looked in yet</span>
+			{/if}
+		{/if}
+	</dd>
 	<dt>Passkeys</dt>
 	<dd>
 		{status.passkeys ? 'On' : 'Off: they need HTTPS and a domain name'}

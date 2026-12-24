@@ -221,6 +221,11 @@ export const HELP: Topic[] = [
 			{ id: 'what', title: 'What Unfiled is', keywords: ['inbox', 'count', 'newest'] },
 			{ id: 'filing', title: 'Filing a note', keywords: ['file', 'move to', 'sort'] },
 			{
+				id: 'email',
+				title: 'Emailing a note in',
+				keywords: ['email', 'mail', 'forward', 'send', 'address', 'attachment', 'sender']
+			},
+			{
 				id: 'private',
 				title: 'Only you see it',
 				keywords: ['private', 'who can see', 'secret', 'share', 'history']

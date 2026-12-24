@@ -203,6 +203,22 @@ func (q *Queries) CountApiTokens(ctx context.Context, userID string) (int64, err
 	return count, err
 }
 
+const countInboundMailOfNote = `-- name: CountInboundMailOfNote :one
+SELECT COUNT(*) FROM inbound_mail WHERE user_id = ?1 AND note_id = ?2
+`
+
+type CountInboundMailOfNoteParams struct {
+	UserID string
+	NoteID sql.NullString
+}
+
+func (q *Queries) CountInboundMailOfNote(ctx context.Context, arg CountInboundMailOfNoteParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countInboundMailOfNote, arg.UserID, arg.NoteID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countInstanceAdmins = `-- name: CountInstanceAdmins :one
 SELECT COUNT(*) FROM users WHERE is_instance_admin AND deleted_at IS NULL
 `
@@ -809,6 +825,24 @@ type DeleteGuestSubnotebookNotificationsParams struct {
 // What a guest was told about a subnotebook no longer shared with them.
 func (q *Queries) DeleteGuestSubnotebookNotifications(ctx context.Context, arg DeleteGuestSubnotebookNotificationsParams) error {
 	_, err := q.db.ExecContext(ctx, deleteGuestSubnotebookNotifications, arg.UserID, arg.SubnotebookID)
+	return err
+}
+
+const deleteInboundAddress = `-- name: DeleteInboundAddress :exec
+DELETE FROM inbound_addresses WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteInboundAddress(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteInboundAddress, userID)
+	return err
+}
+
+const deleteInboundMailOf = `-- name: DeleteInboundMailOf :exec
+DELETE FROM inbound_mail WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteInboundMailOf(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteInboundMailOf, userID)
 	return err
 }
 
@@ -1581,6 +1615,42 @@ func (q *Queries) GetChangeSeq(ctx context.Context, id string) (int64, error) {
 	return change_seq, err
 }
 
+const getInboundAddress = `-- name: GetInboundAddress :one
+
+SELECT user_id, token, token_hash, senders, created_at FROM inbound_addresses WHERE user_id = ?1
+`
+
+// Email a note in
+func (q *Queries) GetInboundAddress(ctx context.Context, userID string) (InboundAddress, error) {
+	row := q.db.QueryRowContext(ctx, getInboundAddress, userID)
+	var i InboundAddress
+	err := row.Scan(
+		&i.UserID,
+		&i.Token,
+		&i.TokenHash,
+		&i.Senders,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getInboundAddressByHash = `-- name: GetInboundAddressByHash :one
+SELECT user_id, token, token_hash, senders, created_at FROM inbound_addresses WHERE token_hash = ?1
+`
+
+func (q *Queries) GetInboundAddressByHash(ctx context.Context, tokenHash string) (InboundAddress, error) {
+	row := q.db.QueryRowContext(ctx, getInboundAddressByHash, tokenHash)
+	var i InboundAddress
+	err := row.Scan(
+		&i.UserID,
+		&i.Token,
+		&i.TokenHash,
+		&i.Senders,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getInstanceSetting = `-- name: GetInstanceSetting :one
 
 SELECT value FROM instance_setting WHERE key = ?1
@@ -2037,6 +2107,31 @@ func (q *Queries) GivenInSubnotebook(ctx context.Context, arg GivenInSubnotebook
 	return role, err
 }
 
+const inboundMailSince = `-- name: InboundMailSince :one
+SELECT COUNT(note_id) AS made, CAST(COUNT(*) - COUNT(note_id) AS BIGINT) AS refused,
+	CAST(COALESCE(SUM(CASE WHEN note_id IS NULL THEN 0 ELSE size END), 0) AS BIGINT) AS bytes
+FROM inbound_mail WHERE user_id = ?1 AND received_at > ?2
+`
+
+type InboundMailSinceParams struct {
+	UserID string
+	Since  time.Time
+}
+
+type InboundMailSinceRow struct {
+	Made    int64
+	Refused int64
+	Bytes   int64
+}
+
+// What an address took and what it turned away since a time.
+func (q *Queries) InboundMailSince(ctx context.Context, arg InboundMailSinceParams) (InboundMailSinceRow, error) {
+	row := q.db.QueryRowContext(ctx, inboundMailSince, arg.UserID, arg.Since)
+	var i InboundMailSinceRow
+	err := row.Scan(&i.Made, &i.Refused, &i.Bytes)
+	return i, err
+}
+
 const insertActivity = `-- name: InsertActivity :exec
 
 INSERT INTO activity (id, notebook_id, subnotebook_id, actor_id, kind, data, created_at)
@@ -2173,6 +2268,36 @@ func (q *Queries) InsertDesktopCode(ctx context.Context, arg InsertDesktopCodePa
 		arg.Now,
 		arg.ExpiresAt,
 		arg.EndsAt,
+	)
+	return err
+}
+
+const insertInboundMail = `-- name: InsertInboundMail :exec
+INSERT INTO inbound_mail (id, user_id, note_id, from_address, subject, outcome, size, received_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+`
+
+type InsertInboundMailParams struct {
+	ID          string
+	UserID      string
+	NoteID      sql.NullString
+	FromAddress string
+	Subject     string
+	Outcome     string
+	Size        int64
+	Now         time.Time
+}
+
+func (q *Queries) InsertInboundMail(ctx context.Context, arg InsertInboundMailParams) error {
+	_, err := q.db.ExecContext(ctx, insertInboundMail,
+		arg.ID,
+		arg.UserID,
+		arg.NoteID,
+		arg.FromAddress,
+		arg.Subject,
+		arg.Outcome,
+		arg.Size,
+		arg.Now,
 	)
 	return err
 }
@@ -3068,6 +3193,42 @@ func (q *Queries) ListFormerMembers(ctx context.Context, arg ListFormerMembersPa
 	for rows.Next() {
 		var i ListFormerMembersRow
 		if err := rows.Scan(&i.ID, &i.Name, &i.DeletedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInboundMail = `-- name: ListInboundMail :many
+SELECT id, user_id, note_id, from_address, subject, outcome, size, received_at FROM inbound_mail WHERE user_id = ?1 ORDER BY received_at DESC, id DESC LIMIT 30
+`
+
+func (q *Queries) ListInboundMail(ctx context.Context, userID string) ([]InboundMail, error) {
+	rows, err := q.db.QueryContext(ctx, listInboundMail, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []InboundMail
+	for rows.Next() {
+		var i InboundMail
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.NoteID,
+			&i.FromAddress,
+			&i.Subject,
+			&i.Outcome,
+			&i.Size,
+			&i.ReceivedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -4787,6 +4948,15 @@ func (q *Queries) PurgeDesktopCodes(ctx context.Context, now time.Time) error {
 	return err
 }
 
+const purgeInboundMail = `-- name: PurgeInboundMail :exec
+DELETE FROM inbound_mail WHERE received_at < ?1
+`
+
+func (q *Queries) PurgeInboundMail(ctx context.Context, before time.Time) error {
+	_, err := q.db.ExecContext(ctx, purgeInboundMail, before)
+	return err
+}
+
 const purgeNotebook = `-- name: PurgeNotebook :exec
 DELETE FROM notebooks WHERE id = ?1
 `
@@ -4803,6 +4973,30 @@ DELETE FROM oidc_signins WHERE created_at < ?1
 
 func (q *Queries) PurgeOIDCSignIns(ctx context.Context, before time.Time) error {
 	_, err := q.db.ExecContext(ctx, purgeOIDCSignIns, before)
+	return err
+}
+
+const putInboundAddress = `-- name: PutInboundAddress :exec
+INSERT INTO inbound_addresses (user_id, token, token_hash, senders, created_at)
+VALUES (?1, ?2, ?3, '[]', ?4)
+ON CONFLICT (user_id) DO UPDATE SET token = excluded.token, token_hash = excluded.token_hash, created_at = excluded.created_at
+`
+
+type PutInboundAddressParams struct {
+	UserID    string
+	Token     string
+	TokenHash string
+	Now       time.Time
+}
+
+// A new address in place of the one before, if there was one. Whom it takes mail from stays.
+func (q *Queries) PutInboundAddress(ctx context.Context, arg PutInboundAddressParams) error {
+	_, err := q.db.ExecContext(ctx, putInboundAddress,
+		arg.UserID,
+		arg.Token,
+		arg.TokenHash,
+		arg.Now,
+	)
 	return err
 }
 
@@ -5205,6 +5399,23 @@ type SetApiTokenAllNotebooksParams struct {
 func (q *Queries) SetApiTokenAllNotebooks(ctx context.Context, arg SetApiTokenAllNotebooksParams) error {
 	_, err := q.db.ExecContext(ctx, setApiTokenAllNotebooks, arg.AllNotebooks, arg.ID)
 	return err
+}
+
+const setInboundSenders = `-- name: SetInboundSenders :execrows
+UPDATE inbound_addresses SET senders = ?1 WHERE user_id = ?2
+`
+
+type SetInboundSendersParams struct {
+	Senders string
+	UserID  string
+}
+
+func (q *Queries) SetInboundSenders(ctx context.Context, arg SetInboundSendersParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setInboundSenders, arg.Senders, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setInstanceAdmin = `-- name: SetInstanceAdmin :exec

@@ -1063,6 +1063,42 @@ func (e DrawingShapePatchStyleToSide) Valid() bool {
 	}
 }
 
+// Defines values for EmailedInOutcome.
+const (
+	EmailedInOutcomeAutomatic EmailedInOutcome = "automatic"
+	EmailedInOutcomeFailed    EmailedInOutcome = "failed"
+	EmailedInOutcomeForged    EmailedInOutcome = "forged"
+	EmailedInOutcomeLimit     EmailedInOutcome = "limit"
+	EmailedInOutcomeMade      EmailedInOutcome = "made"
+	EmailedInOutcomeSender    EmailedInOutcome = "sender"
+	EmailedInOutcomeSpam      EmailedInOutcome = "spam"
+	EmailedInOutcomeTooLarge  EmailedInOutcome = "too_large"
+)
+
+// Valid indicates whether the value is a known member of the EmailedInOutcome enum.
+func (e EmailedInOutcome) Valid() bool {
+	switch e {
+	case EmailedInOutcomeAutomatic:
+		return true
+	case EmailedInOutcomeFailed:
+		return true
+	case EmailedInOutcomeForged:
+		return true
+	case EmailedInOutcomeLimit:
+		return true
+	case EmailedInOutcomeMade:
+		return true
+	case EmailedInOutcomeSender:
+		return true
+	case EmailedInOutcomeSpam:
+		return true
+	case EmailedInOutcomeTooLarge:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GivenSubnotebookRole.
 const (
 	GivenSubnotebookRoleCommenter GivenSubnotebookRole = "commenter"
@@ -2197,6 +2233,9 @@ const (
 	SecurityEventKindAuthenticatorAdded   SecurityEventKind = "authenticator_added"
 	SecurityEventKindAuthenticatorRemoved SecurityEventKind = "authenticator_removed"
 	SecurityEventKindEmailChanged         SecurityEventKind = "email_changed"
+	SecurityEventKindEmailInEnded         SecurityEventKind = "email_in_ended"
+	SecurityEventKindEmailInMade          SecurityEventKind = "email_in_made"
+	SecurityEventKindEmailInSenders       SecurityEventKind = "email_in_senders"
 	SecurityEventKindInviteAccepted       SecurityEventKind = "invite_accepted"
 	SecurityEventKindOrgLinked            SecurityEventKind = "org_linked"
 	SecurityEventKindOrgSignInChanged     SecurityEventKind = "org_sign_in_changed"
@@ -2235,6 +2274,12 @@ func (e SecurityEventKind) Valid() bool {
 	case SecurityEventKindAuthenticatorRemoved:
 		return true
 	case SecurityEventKindEmailChanged:
+		return true
+	case SecurityEventKindEmailInEnded:
+		return true
+	case SecurityEventKindEmailInMade:
+		return true
+	case SecurityEventKindEmailInSenders:
 		return true
 	case SecurityEventKindInviteAccepted:
 		return true
@@ -2869,6 +2914,9 @@ type AdminStatus struct {
 
 	// LatestSchema The newest migration this binary carries.
 	LatestSchema int64 `json:"latestSchema"`
+
+	// Mailbox The mailbox that notes are emailed to. Absent when none is set.
+	Mailbox *MailboxStatus `json:"mailbox,omitempty"`
 
 	// MigratedAt When the last migration ran.
 	MigratedAt *time.Time `json:"migratedAt,omitempty"`
@@ -3521,6 +3569,45 @@ type DrawingShapePatchStyleStart string
 // DrawingShapePatchStyleToSide defines model for DrawingShapePatch.Style.ToSide.
 type DrawingShapePatchStyleToSide string
 
+// EmailIn Someone's private address for emailing notes in.
+type EmailIn struct {
+	// Address Where to send. Whoever has it can try, so it is not to be given to anyone.
+	Address *string `json:"address"`
+
+	// Available False where the server has no mailbox set up.
+	Available bool `json:"available"`
+	On        bool `json:"on"`
+
+	// OwnEmail The person's own address, which it always takes mail from.
+	OwnEmail string `json:"ownEmail"`
+
+	// Problem Why an address that is on can't be shown.
+	Problem *string `json:"problem"`
+
+	// Recent The mail to it lately, newest first.
+	Recent []EmailedIn `json:"recent"`
+
+	// Senders The others it takes mail from.
+	Senders []string `json:"senders"`
+}
+
+// EmailedIn defines model for EmailedIn.
+type EmailedIn struct {
+	At   time.Time `json:"at"`
+	From string    `json:"from"`
+	Id   string    `json:"id"`
+
+	// NoteId The note it made.
+	NoteId *string `json:"noteId,omitempty"`
+
+	// Outcome made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day, too large, or not readable.
+	Outcome EmailedInOutcome `json:"outcome"`
+	Subject string           `json:"subject"`
+}
+
+// EmailedInOutcome made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day, too large, or not readable.
+type EmailedInOutcome string
+
 // Error defines model for Error.
 type Error struct {
 	// Error A stable code, such as not_found or forbidden.
@@ -3945,6 +4032,19 @@ type MadeNote struct {
 // MadeNotes defines model for MadeNotes.
 type MadeNotes struct {
 	Ids []string `json:"ids"`
+}
+
+// MailboxStatus The mailbox that notes are emailed to. Absent when none is set.
+type MailboxStatus struct {
+	// Address What people's addresses look like, with {token} for the private part.
+	Address string `json:"address"`
+
+	// Host The mail server.
+	Host        string     `json:"host"`
+	LastCheckAt *time.Time `json:"lastCheckAt,omitempty"`
+
+	// LastError Why the last look in it failed.
+	LastError *string `json:"lastError,omitempty"`
 }
 
 // Member defines model for Member.
@@ -5945,6 +6045,12 @@ type RequestEmailChangeJSONBody struct {
 	Email string `json:"email"`
 }
 
+// SetEmailInSendersJSONBody defines parameters for SetEmailInSenders.
+type SetEmailInSendersJSONBody struct {
+	// Senders The other addresses. Ten at most.
+	Senders []string `json:"senders"`
+}
+
 // ListNotificationsParams defines parameters for ListNotifications.
 type ListNotificationsParams struct {
 	// Before The next cursor from the previous note.
@@ -7070,6 +7176,9 @@ type DeleteAccountJSONRequestBody DeleteAccountJSONBody
 // RequestEmailChangeJSONRequestBody defines body for RequestEmailChange for application/json ContentType.
 type RequestEmailChangeJSONRequestBody RequestEmailChangeJSONBody
 
+// SetEmailInSendersJSONRequestBody defines body for SetEmailInSenders for application/json ContentType.
+type SetEmailInSendersJSONRequestBody SetEmailInSendersJSONBody
+
 // ClearNotificationsJSONRequestBody defines body for ClearNotifications for application/json ContentType.
 type ClearNotificationsJSONRequestBody ClearNotificationsJSONBody
 
@@ -7705,6 +7814,18 @@ type ServerInterface interface {
 
 	// (POST /me/email)
 	RequestEmailChange(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /me/email-in)
+	EndEmailIn(w http.ResponseWriter, r *http.Request)
+
+	// (GET /me/email-in)
+	GetEmailIn(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/email-in)
+	MakeEmailIn(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /me/email-in)
+	SetEmailInSenders(w http.ResponseWriter, r *http.Request)
 
 	// (GET /me/notifications)
 	ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams)
@@ -9113,6 +9234,62 @@ func (siw *ServerInterfaceWrapper) RequestEmailChange(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RequestEmailChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndEmailIn operation middleware
+func (siw *ServerInterfaceWrapper) EndEmailIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndEmailIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEmailIn operation middleware
+func (siw *ServerInterfaceWrapper) GetEmailIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEmailIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeEmailIn operation middleware
+func (siw *ServerInterfaceWrapper) MakeEmailIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeEmailIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetEmailInSenders operation middleware
+func (siw *ServerInterfaceWrapper) SetEmailInSenders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetEmailInSenders(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17606,6 +17783,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/files-usage", wrapper.GetFilesUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/untidy", wrapper.GetUntidy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/file-uses", wrapper.GetFileUses)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/email-in", wrapper.EndEmailIn)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/email-in", wrapper.GetEmailIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/email-in", wrapper.MakeEmailIn)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/email-in", wrapper.SetEmailInSenders)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/tokens", wrapper.ListApiTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/tokens", wrapper.CreateApiToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/tokens/{tokenId}", wrapper.RevokeApiToken)

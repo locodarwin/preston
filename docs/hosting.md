@@ -171,6 +171,10 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_DATABASE_URL` | SQLite in the data folder | `sqlite:///path/to/preston.db` or `postgres://user:password@host/preston`. |
 | `PRESTON_SMTP_URL` | none: email goes to the log | `smtp://user:password@host:587` or `smtps://user:password@host:465`. |
 | `PRESTON_MAIL_FROM` | `preston@` the address's host | Who Preston's email is from. |
+| `PRESTON_IMAP_URL` | none | The mailbox people [email notes to](#emailing-notes-in), such as `imaps://user:password@host:993/INBOX`. |
+| `PRESTON_INBOUND_ADDRESS` | none | What a person's address there looks like, such as `preston+{token}@example.com`. |
+| `PRESTON_IMAP_POLL` | `60` | How often to look in that mailbox, in seconds. |
+| `PRESTON_IMAP_AFTER` | `keep` | `delete` deletes mail for Preston from it once dealt with. |
 | `PRESTON_TRUSTED_PROXIES` | none | Addresses or networks, separated by commas, whose `X-Forwarded-For` is believed. |
 | `PRESTON_TLS_DOMAIN` | none: HTTPS is a proxy's | The domain Preston gets its own certificate for. |
 | `PRESTON_TLS_EMAIL` | none | An address Let's Encrypt writes to about the certificate. |
@@ -193,6 +197,30 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 
 SQLite suits one person or a small group. For Postgres, set `POSTGRES_PASSWORD` and `PRESTON_DATABASE_URL` in `.env` as the comments in `compose.yaml` say, and start with `docker compose --profile postgres up -d`. To move from one to the other, stop Preston and run `preston migrate-db --to <url>`.
+
+## Emailing notes in
+
+People can send or forward an email to a private address of theirs and find it as a note in their Unfiled. For that, Preston reads a mailbox you give it over IMAP, about once a minute, so nothing new on your server is open to the internet. Set both of these and restart Preston:
+
+```sh
+PRESTON_IMAP_URL=imaps://user:password@imap.example.com:993/INBOX
+PRESTON_INBOUND_ADDRESS=preston+{token}@example.com
+```
+
+Each person then makes their address in Settings, Email to notes. `preston config check` tries the mailbox without reading anything, and Settings, Admin shows how the last look in it went.
+
+**The address.** `{token}` stands for each person's private part. The address has to deliver to the mailbox. Either of these does:
+
+- `preston+{token}@example.com`, for the mailbox `preston@example.com` of a provider that delivers `preston+anything@` to it. Most do. Send yourself a test first.
+- `{token}@in.example.com`, for a domain or subdomain that delivers everything to one mailbox.
+
+**The mailbox.** `imaps://` is encrypted from the start, usually on port 993. `imap://` turns to it with STARTTLS, usually on port 143. Write characters such as `@` in the user name or password as `%40`. The path names the folder. Preston signs in with a password: many providers want an app password for that, made in the account's settings. Outlook.com and Microsoft 365 take no password over IMAP, so they don't work. For a certificate of your own that no authority signed, add `?verify=off`. On the same machine with no encryption, add `?tls=none`.
+
+A mailbox of its own is best. In one with other mail, Preston reads the headers of everything to find its own addresses, and the rest of a message only when someone here takes mail from its sender. It starts from the newest mail, marks nothing as read and leaves everything there, unless `PRESTON_IMAP_AFTER=delete`.
+
+**What keeps strangers out.** The From line of an email can be faked. Preston goes by the checks that the receiving mail server writes on each message (Authentication-Results), and turns away what fails them. A server that writes none leaves only the private address itself to go by, so pick a provider that does. Mail to an address nobody has is dropped, and nobody is ever answered. An address makes at most 50 notes a day, of 200 MB together.
+
+The addresses are sealed in the database with `secret.key`. The mailbox's password is only in Preston's settings.
 
 ## Backups
 
