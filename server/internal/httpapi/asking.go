@@ -1,0 +1,157 @@
+package httpapi
+
+import (
+	"net/http"
+
+	"github.com/locodarwin/preston/server/internal/apperr"
+	"github.com/locodarwin/preston/server/internal/asking"
+	"github.com/locodarwin/preston/server/internal/authz"
+	"github.com/locodarwin/preston/server/internal/httpapi/api"
+)
+
+// Finding notes by meaning, asking them things and summing them up (package asking). None of
+// it is open to an API token (tokenRefuses).
+
+// asks is who asks, where there is anything to ask, or answers and returns "".
+func (h *handlers) asks(w http.ResponseWriter, r *http.Request) string {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return ""
+	}
+	if h.asking == nil {
+		h.fail(w, r, apperr.New(apperr.Unavailable, "This server has no language model."))
+		return ""
+	}
+	return a.User.ID
+}
+
+func (h *handlers) GetAsking(w http.ResponseWriter, r *http.Request) {
+	who := h.asks(w, r)
+	if who == "" {
+		return
+	}
+	st, err := h.asking.State(r.Context(), who)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out := api.Asking{Answers: st.Answers, Meaning: st.Meaning, To: st.To, Own: st.Own}
+	out.Notebooks = make([]struct {
+		Id   string `json:"id"`
+		Mine bool   `json:"mine"`
+		On   bool   `json:"on"`
+	}, len(st.Notebooks))
+	for i, n := range st.Notebooks {
+		out.Notebooks[i].Id, out.Notebooks[i].On, out.Notebooks[i].Mine = n.ID, n.On, n.Mine
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *handlers) TurnOwnAsking(w http.ResponseWriter, r *http.Request) { h.turnAsking(w, r, "") }
+
+func (h *handlers) TurnNotebookAsking(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId) {
+	h.turnAsking(w, r, notebookID)
+}
+
+func (h *handlers) turnAsking(w http.ResponseWriter, r *http.Request, notebookID string) {
+	who := h.asks(w, r)
+	var body api.AskingTurn
+	if who == "" || !h.decode(w, r, &body) {
+		return
+	}
+	if err := h.asking.Turn(r.Context(), who, notebookID, body.On, body.To); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	noContent(w)
+}
+
+// setsAsking lets an admin of this Preston through, or answers.
+func (h *handlers) setsAsking(w http.ResponseWriter, r *http.Request, recent bool) bool {
+	who := h.asks(w, r)
+	if who == "" {
+		return false
+	}
+	if err := h.acc.InstanceAccess(r.Context(), who, authz.SetUpAsking); err != nil {
+		h.fail(w, r, err)
+		return false
+	}
+	return !recent || h.requireRecentSignIn(w, r, authOf(r))
+}
+
+func askingState(s asking.SettingsState) api.AskingState {
+	model := func(m asking.ModelState) api.AskingModelState {
+		return api.AskingModelState{Address: m.Address, Model: m.Model, KeySaved: m.KeySaved, Problem: orNil(m.Problem), Fixed: m.Fixed}
+	}
+	return api.AskingState{Answers: model(s.Answers), Meaning: model(s.Meaning), Read: s.Read, Trouble: orNil(s.Trouble)}
+}
+
+func orNil(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func askingSettings(in api.AskingSettings) asking.Settings {
+	model := func(m api.AskingModel) asking.Model {
+		out := asking.Model{Address: m.Address, Model: m.Model}
+		if m.Key != nil {
+			out.Key = *m.Key
+		}
+		return out
+	}
+	return asking.Settings{Answers: model(in.Answers), Meaning: model(in.Meaning)}
+}
+
+func (h *handlers) GetAskingSettings(w http.ResponseWriter, r *http.Request) {
+	if !h.setsAsking(w, r, false) {
+		return
+	}
+	st, err := h.asking.AdminState(r.Context())
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, askingState(st))
+}
+
+// SaveAskingSettings needs a recent sign-in, as a stolen session could otherwise point it
+// elsewhere.
+func (h *handlers) SaveAskingSettings(w http.ResponseWriter, r *http.Request) {
+	var body api.AskingSettings
+	if !h.setsAsking(w, r, true) || !h.decode(w, r, &body) {
+		return
+	}
+	st, err := h.asking.Save(r.Context(), askingSettings(body))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, askingState(st))
+}
+
+// TryAskingSettings has the server connect to an address someone typed, so it is held to
+// what saving one is.
+func (h *handlers) TryAskingSettings(w http.ResponseWriter, r *http.Request) {
+	var body api.AskingSettings
+	if !h.setsAsking(w, r, true) || !h.decode(w, r, &body) {
+		return
+	}
+	answers, meaning, err := h.asking.Try(r.Context(), askingSettings(body))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	var out struct {
+		Answers *api.AskingTried `json:"answers,omitempty"`
+		Meaning *api.AskingTried `json:"meaning,omitempty"`
+	}
+	if answers.Message != "" {
+		out.Answers = &api.AskingTried{Ok: answers.OK, Message: answers.Message}
+	}
+	if meaning.Message != "" {
+		out.Meaning = &api.AskingTried{Ok: meaning.OK, Message: meaning.Message}
+	}
+	writeJSON(w, http.StatusOK, out)
+}

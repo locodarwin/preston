@@ -1952,6 +1952,94 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/asking': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description What the language model that this Preston's admin set up does for the caller, where what is sent to it goes, and which of their notebooks it may read. */
+		get: operations['getAsking'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/asking/own': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Lets the language model read what only the caller sees, or no longer: their Unfiled, and the private subnotebooks they own, in notebooks where it is on too. */
+		put: operations['turnOwnAsking'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/asking': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Lets the language model read a notebook, or no longer. Owners only. It is for the place in to alone: when the admin sets another, it is off until it is turned on again. */
+		put: operations['turnNotebookAsking'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/asking': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The language models' addresses and names. A key is never given back. */
+		get: operations['getAskingSettings'];
+		/** @description Sets where the language models are, each by the address of a chat completions and embeddings API. An empty address turns that one off. An empty key keeps the saved one for the server it was saved with. With a model on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		put: operations['saveAskingSettings'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/asking/try': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Asks the models for a little, without saving, and with nothing of anyone's notes. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		post: operations['tryAskingSettings'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/admin/status': {
 		parameters: {
 			query?: never;
@@ -3131,6 +3219,59 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
 	schemas: {
+		Asking: {
+			/** @description Whether questions are answered and notes summed up. */
+			answers: boolean;
+			/** @description Whether notes are found by what they mean. */
+			meaning: boolean;
+			/** @description Where what is sent goes: the names of the computers. Empty when there is no language model. */
+			to: string;
+			/** @description Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own. */
+			own: boolean;
+			notebooks: {
+				id: string;
+				on: boolean;
+				/** @description Whether the caller may turn it on and off. */
+				mine: boolean;
+			}[];
+		};
+		AskingTurn: {
+			on: boolean;
+			/** @description Where the caller was told their notes go (to in GET /asking). */
+			to: string;
+		};
+		AskingModel: {
+			/** @description Where its API begins, such as http://192.168.1.20:11434/v1. */
+			address: string;
+			model: string;
+			/** @description A key, if it needs one. Kept sealed. */
+			key?: string;
+		};
+		AskingSettings: {
+			answers: components['schemas']['AskingModel'];
+			meaning: components['schemas']['AskingModel'];
+		};
+		AskingModelState: {
+			address: string;
+			model: string;
+			keySaved: boolean;
+			/** @description Why the saved key can't be used. */
+			problem?: string;
+			/** @description Whether it was set where the server is started, and can't be changed here. */
+			fixed: boolean;
+		};
+		AskingState: {
+			answers: components['schemas']['AskingModelState'];
+			meaning: components['schemas']['AskingModelState'];
+			/** @description How many notes have been read for what they mean. */
+			read: number;
+			/** @description What went wrong when they were last read. */
+			trouble?: string;
+		};
+		AskingTried: {
+			ok: boolean;
+			message: string;
+		};
 		Error: {
 			/** @description A stable code, such as not_found or forbidden. */
 			error: string;
@@ -8813,6 +8954,149 @@ export interface operations {
 						 *     button's words.
 						 */
 						organizationButton?: string;
+					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getAsking: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Asking'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	turnOwnAsking: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AskingTurn'];
+			};
+		};
+		responses: {
+			/** @description Done. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	turnNotebookAsking: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AskingTurn'];
+			};
+		};
+		responses: {
+			/** @description Done. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getAskingSettings: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AskingState'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	saveAskingSettings: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AskingSettings'];
+			};
+		};
+		responses: {
+			/** @description As they are now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AskingState'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	tryAskingSettings: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['AskingSettings'];
+			};
+		};
+		responses: {
+			/** @description How each went. One that is not set is left out. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						answers?: components['schemas']['AskingTried'];
+						meaning?: components['schemas']['AskingTried'];
 					};
 				};
 			};

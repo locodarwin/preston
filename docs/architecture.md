@@ -365,6 +365,18 @@ Under what links to a note are the places where others name it without a link (`
 
 A saved search (`saved_search`) is a row of one person's, like their own dictionary words: only they are sent it, and to anyone else the API says there is none. `query` is what was typed, as it was typed, so a parser that learns more reads it anew. `filters` is what was picked, by ID. A kind of filter that an app doesn't know finds nothing rather than too much. Its page and the search box share one way of asking (`find/following.svelte.ts`): the answer is worked out again after the notes change, at most each 0.4 seconds, and what went out of sight is gone at once.
 
+## Asking a language model
+
+Preston has no language model. The instance's admin sets the address of one (`internal/asking/settings.go`), or of two: one that writes, one that says what a text means. `internal/llm` speaks to them, reaches only those addresses and follows no redirect. Their keys are sealed, and one is only ever sent to the server it was saved for. An API token can do none of what is here.
+
+Each time, three things decide what is sent, and `sendable` and `asked` in `syncer/asking.go` ask the database for all of them:
+
+1. The notebook is on (`asking_consents`): one of its owners turned it on. A note in someone's Unfiled needs that person's own word too, and one in a private subnotebook its owner's, since the notebook's owner doesn't see those.
+2. It was turned on for where the model is now. The row holds the names of the computers that the person was told of, and with a model on another one it counts for nothing.
+3. Whoever asks sees the note, as for any list.
+
+`httpapi/asking_test.go` has a table of who may have what sent.
+
 ## Saving what is typed
 
 Everything typed is saved on the device half a second after the first key that is not saved yet, and again each half second for as long as someone types (`Steady` in `sync/openTexts.ts`). A clock that starts anew at each key would save nothing until they paused, and a tab that dies takes all of that along. A comment being written is kept the same way. Leaving a field, a note or the page saves at once.

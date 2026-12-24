@@ -1,0 +1,32 @@
+<h2 id="on" tabindex="-1">Turning it on</h2>
+<p>
+	Preston has no language model of its own. Whoever runs your Preston can give it the address of
+	one. Then Settings, Ask your notes, says where it is, and you choose which of your notebooks it
+	may read. All of them are off until you do.
+</p>
+<ul>
+	<li>
+		You decide for the notebooks you own. In someone else's notebook its owner does, and everyone in
+		it can then ask, each from the notes they can see.
+	</li>
+	<li>
+		Your Unfiled and your private subnotebooks have a choice of their own, for only you see them.
+		They are read when it is on there, and for the notebook they are in too.
+	</li>
+	<li>
+		If your Preston gets a model on another computer, everything is off again until you have seen
+		where your notes would go and turned it on.
+	</li>
+</ul>
+
+<h2 id="sent" tabindex="-1">What leaves Preston</h2>
+<p>
+	What you ask, and the pieces of your notes that are read for it, go to the language model's
+	address. What happens to them there is up to whoever runs it. A program on your own network keeps
+	them there. A service on the internet gets them as it would anything you type into it.
+</p>
+<p>
+	From a notebook that is not turned on, nothing is sent, whoever asks. Nor is anything of a note in
+	the trash, or of one that the person who asks can't see. When you turn a notebook off, Preston
+	lets go of what it had kept of what its notes mean. What was sent before can't be called back.
+</p>

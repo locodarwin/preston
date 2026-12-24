@@ -62,6 +62,8 @@ tags:
   - name: invites
   - name: sync
   - name: notifications
+  - name: asking
+    description: Notes found by what they mean, questions answered from them, and notes summed up, with a language model that the admin set up.
   - name: admin
   # >>> restgen: tags (generated, do not edit)
   - name: subnotebooks
@@ -2682,6 +2684,113 @@ paths:
                       button's words.
         default: { $ref: "#/components/responses/Error" }
 
+  /asking:
+    get:
+      tags: [asking]
+      operationId: getAsking
+      description: >-
+        What the language model that this Preston's admin set up does for the caller, where
+        what is sent to it goes, and which of their notebooks it may read.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asking" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /asking/own:
+    put:
+      tags: [asking]
+      operationId: turnOwnAsking
+      description: >-
+        Lets the language model read what only the caller sees, or no longer: their Unfiled,
+        and the private subnotebooks they own, in notebooks where it is on too.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AskingTurn" }
+      responses:
+        "204": { description: Done. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/asking:
+    parameters:
+      - $ref: "#/components/parameters/NotebookId"
+    put:
+      tags: [asking]
+      operationId: turnNotebookAsking
+      description: >-
+        Lets the language model read a notebook, or no longer. Owners only. It is for the
+        place in to alone: when the admin sets another, it is off until it is turned on again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AskingTurn" }
+      responses:
+        "204": { description: Done. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/asking:
+    get:
+      tags: [admin]
+      operationId: getAskingSettings
+      description: The language models' addresses and names. A key is never given back.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AskingState" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [admin]
+      operationId: saveAskingSettings
+      description: >-
+        Sets where the language models are, each by the address of a chat completions and
+        embeddings API. An empty address turns that one off. An empty key keeps the saved one
+        for the server it was saved with. With a model on another computer, everyone's
+        notebooks are off until they turn them on again. Needs a sign-in from the last ten
+        minutes (403 sign_in_again).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AskingSettings" }
+      responses:
+        "200":
+          description: As they are now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AskingState" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/asking/try:
+    post:
+      tags: [admin]
+      operationId: tryAskingSettings
+      description: >-
+        Asks the models for a little, without saving, and with nothing of anyone's notes.
+        Needs a sign-in from the last ten minutes (403 sign_in_again).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AskingSettings" }
+      responses:
+        "200":
+          description: How each went. One that is not set is left out.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  answers: { $ref: "#/components/schemas/AskingTried" }
+                  meaning: { $ref: "#/components/schemas/AskingTried" }
+        default: { $ref: "#/components/responses/Error" }
+
   /admin/status:
     get:
       tags: [admin]
@@ -4994,6 +5103,65 @@ components:
           schema: { $ref: "#/components/schemas/Ceremony" }
 
   schemas:
+    Asking:
+      type: object
+      required: [answers, meaning, to, own, notebooks]
+      properties:
+        answers: { type: boolean, description: Whether questions are answered and notes summed up. }
+        meaning: { type: boolean, description: Whether notes are found by what they mean. }
+        to: { type: string, description: "Where what is sent goes: the names of the computers. Empty when there is no language model." }
+        own: { type: boolean, description: "Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own." }
+        notebooks:
+          type: array
+          items:
+            type: object
+            required: [id, on, mine]
+            properties:
+              id: { type: string }
+              on: { type: boolean }
+              mine: { type: boolean, description: Whether the caller may turn it on and off. }
+    AskingTurn:
+      type: object
+      required: [on, to]
+      properties:
+        on: { type: boolean }
+        to: { type: string, description: Where the caller was told their notes go (to in GET /asking). }
+    AskingModel:
+      type: object
+      required: [address, model]
+      properties:
+        address: { type: string, description: "Where its API begins, such as http://192.168.1.20:11434/v1." }
+        model: { type: string }
+        key: { type: string, description: "A key, if it needs one. Kept sealed." }
+    AskingSettings:
+      type: object
+      required: [answers, meaning]
+      properties:
+        answers: { $ref: "#/components/schemas/AskingModel" }
+        meaning: { $ref: "#/components/schemas/AskingModel" }
+    AskingModelState:
+      type: object
+      required: [address, model, keySaved, fixed]
+      properties:
+        address: { type: string }
+        model: { type: string }
+        keySaved: { type: boolean }
+        problem: { type: string, description: Why the saved key can't be used. }
+        fixed: { type: boolean, description: "Whether it was set where the server is started, and can't be changed here." }
+    AskingState:
+      type: object
+      required: [answers, meaning, read]
+      properties:
+        answers: { $ref: "#/components/schemas/AskingModelState" }
+        meaning: { $ref: "#/components/schemas/AskingModelState" }
+        read: { type: integer, description: How many notes have been read for what they mean. }
+        trouble: { type: string, description: What went wrong when they were last read. }
+    AskingTried:
+      type: object
+      required: [ok, message]
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
     Error:
       type: object
       required: [error, message]

@@ -2021,6 +2021,33 @@ func (q *Queries) GetUserTheme(ctx context.Context, arg GetUserThemeParams) (Use
 	return i, err
 }
 
+const giveAskingConsent = `-- name: GiveAskingConsent :exec
+INSERT INTO asking_consents (id, notebook_id, user_id, address, given_by, created_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+ON CONFLICT (id) DO UPDATE SET address = excluded.address, given_by = excluded.given_by, created_at = excluded.created_at
+`
+
+type GiveAskingConsentParams struct {
+	ID         string
+	NotebookID sql.NullString
+	UserID     sql.NullString
+	Address    string
+	GivenBy    string
+	Now        time.Time
+}
+
+func (q *Queries) GiveAskingConsent(ctx context.Context, arg GiveAskingConsentParams) error {
+	_, err := q.db.ExecContext(ctx, giveAskingConsent,
+		arg.ID,
+		arg.NotebookID,
+		arg.UserID,
+		arg.Address,
+		arg.GivenBy,
+		arg.Now,
+	)
+	return err
+}
+
 const givenInSubnotebook = `-- name: GivenInSubnotebook :one
 SELECT role FROM subnotebook_people WHERE subnotebook_id = ?1 AND user_id = ?2
 `
@@ -2761,6 +2788,41 @@ func (q *Queries) ListApiTokens(ctx context.Context, userID string) ([]ApiToken,
 			&i.RevokedAt,
 			&i.AllNotebooks,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAskingConsents = `-- name: ListAskingConsents :many
+SELECT c.id, c.address FROM asking_consents c
+WHERE c.user_id = ?1
+   OR c.notebook_id IN (SELECT m.notebook_id FROM memberships m WHERE m.user_id = ?1)
+`
+
+type ListAskingConsentsRow struct {
+	ID      string
+	Address string
+}
+
+// What someone has turned on for themselves, and what is on for the notebooks they are in.
+func (q *Queries) ListAskingConsents(ctx context.Context, userID sql.NullString) ([]ListAskingConsentsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAskingConsents, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAskingConsentsRow
+	for rows.Next() {
+		var i ListAskingConsentsRow
+		if err := rows.Scan(&i.ID, &i.Address); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -5380,6 +5442,15 @@ func (q *Queries) TakeAppStep(ctx context.Context, arg TakeAppStepParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const takeAskingConsent = `-- name: TakeAskingConsent :exec
+DELETE FROM asking_consents WHERE id = ?1
+`
+
+func (q *Queries) TakeAskingConsent(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, takeAskingConsent, id)
+	return err
 }
 
 const takeChallenge = `-- name: TakeChallenge :one

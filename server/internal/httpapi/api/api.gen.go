@@ -2865,6 +2865,83 @@ type ApiToken struct {
 	NotebookIds *[]string `json:"notebookIds,omitempty"`
 }
 
+// Asking defines model for Asking.
+type Asking struct {
+	// Answers Whether questions are answered and notes summed up.
+	Answers bool `json:"answers"`
+
+	// Meaning Whether notes are found by what they mean.
+	Meaning   bool `json:"meaning"`
+	Notebooks []struct {
+		Id string `json:"id"`
+
+		// Mine Whether the caller may turn it on and off.
+		Mine bool `json:"mine"`
+		On   bool `json:"on"`
+	} `json:"notebooks"`
+
+	// Own Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own.
+	Own bool `json:"own"`
+
+	// To Where what is sent goes: the names of the computers. Empty when there is no language model.
+	To string `json:"to"`
+}
+
+// AskingModel defines model for AskingModel.
+type AskingModel struct {
+	// Address Where its API begins, such as http://192.168.1.20:11434/v1.
+	Address string `json:"address"`
+
+	// Key A key, if it needs one. Kept sealed.
+	Key   *string `json:"key,omitempty"`
+	Model string  `json:"model"`
+}
+
+// AskingModelState defines model for AskingModelState.
+type AskingModelState struct {
+	Address string `json:"address"`
+
+	// Fixed Whether it was set where the server is started, and can't be changed here.
+	Fixed    bool   `json:"fixed"`
+	KeySaved bool   `json:"keySaved"`
+	Model    string `json:"model"`
+
+	// Problem Why the saved key can't be used.
+	Problem *string `json:"problem,omitempty"`
+}
+
+// AskingSettings defines model for AskingSettings.
+type AskingSettings struct {
+	Answers AskingModel `json:"answers"`
+	Meaning AskingModel `json:"meaning"`
+}
+
+// AskingState defines model for AskingState.
+type AskingState struct {
+	Answers AskingModelState `json:"answers"`
+	Meaning AskingModelState `json:"meaning"`
+
+	// Read How many notes have been read for what they mean.
+	Read int `json:"read"`
+
+	// Trouble What went wrong when they were last read.
+	Trouble *string `json:"trouble,omitempty"`
+}
+
+// AskingTried defines model for AskingTried.
+type AskingTried struct {
+	Message string `json:"message"`
+	Ok      bool   `json:"ok"`
+}
+
+// AskingTurn defines model for AskingTurn.
+type AskingTurn struct {
+	On bool `json:"on"`
+
+	// To Where the caller was told their notes go (to in GET /asking).
+	To string `json:"to"`
+}
+
 // AuthState defines model for AuthState.
 type AuthState struct {
 	// Epoch The sync epoch, as a snapshot gives it. Another one means the server was restored from a backup.
@@ -6803,6 +6880,12 @@ type SyncPushJSONBody struct {
 	User *string `json:"user,omitempty"`
 }
 
+// SaveAskingSettingsJSONRequestBody defines body for SaveAskingSettings for application/json ContentType.
+type SaveAskingSettingsJSONRequestBody = AskingSettings
+
+// TryAskingSettingsJSONRequestBody defines body for TryAskingSettings for application/json ContentType.
+type TryAskingSettingsJSONRequestBody = AskingSettings
+
 // SetFileLimitsJSONRequestBody defines body for SetFileLimits for application/json ContentType.
 type SetFileLimitsJSONRequestBody = FileLimits
 
@@ -6820,6 +6903,9 @@ type UpdateAdminUserJSONRequestBody UpdateAdminUserJSONBody
 
 // ResetSecondStepJSONRequestBody defines body for ResetSecondStep for application/json ContentType.
 type ResetSecondStepJSONRequestBody ResetSecondStepJSONBody
+
+// TurnOwnAskingJSONRequestBody defines body for TurnOwnAsking for application/json ContentType.
+type TurnOwnAskingJSONRequestBody = AskingTurn
 
 // SignInWithAppCodeJSONRequestBody defines body for SignInWithAppCode for application/json ContentType.
 type SignInWithAppCodeJSONRequestBody SignInWithAppCodeJSONBody
@@ -6928,6 +7014,9 @@ type CreateNotebookJSONRequestBody = NameRequest
 
 // RenameNotebookJSONRequestBody defines body for RenameNotebook for application/json ContentType.
 type RenameNotebookJSONRequestBody = NameRequest
+
+// TurnNotebookAskingJSONRequestBody defines body for TurnNotebookAsking for application/json ContentType.
+type TurnNotebookAskingJSONRequestBody = AskingTurn
 
 // CreateDictionaryWordJSONRequestBody defines body for CreateDictionaryWord for application/json ContentType.
 type CreateDictionaryWordJSONRequestBody = DictionaryWordCreate
@@ -7355,6 +7444,15 @@ func (t *ThemeValue) UnmarshalJSON(b []byte) error {
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
+	// (GET /admin/asking)
+	GetAskingSettings(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /admin/asking)
+	SaveAskingSettings(w http.ResponseWriter, r *http.Request)
+
+	// (POST /admin/asking/try)
+	TryAskingSettings(w http.ResponseWriter, r *http.Request)
+
 	// (POST /admin/backups)
 	RequestBackup(w http.ResponseWriter, r *http.Request)
 
@@ -7411,6 +7509,12 @@ type ServerInterface interface {
 
 	// (POST /admin/users/{userId}/sign-out)
 	SignOutUser(w http.ResponseWriter, r *http.Request, userId UserId)
+
+	// (GET /asking)
+	GetAsking(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /asking/own)
+	TurnOwnAsking(w http.ResponseWriter, r *http.Request)
 
 	// (POST /auth/app-code)
 	SignInWithAppCode(w http.ResponseWriter, r *http.Request)
@@ -7621,6 +7725,9 @@ type ServerInterface interface {
 
 	// (PATCH /notebooks/{notebookId})
 	RenameNotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (PUT /notebooks/{notebookId}/asking)
+	TurnNotebookAsking(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
 
 	// (GET /notebooks/{notebookId}/attachments/{attachmentId}/file)
 	DownloadAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, attachmentId AttachmentId)
@@ -8025,6 +8132,48 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+// GetAskingSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetAskingSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAskingSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveAskingSettings operation middleware
+func (siw *ServerInterfaceWrapper) SaveAskingSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveAskingSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TryAskingSettings operation middleware
+func (siw *ServerInterfaceWrapper) TryAskingSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TryAskingSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RequestBackup operation middleware
 func (siw *ServerInterfaceWrapper) RequestBackup(w http.ResponseWriter, r *http.Request) {
 
@@ -8366,6 +8515,34 @@ func (siw *ServerInterfaceWrapper) SignOutUser(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignOutUser(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAsking operation middleware
+func (siw *ServerInterfaceWrapper) GetAsking(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAsking(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TurnOwnAsking operation middleware
+func (siw *ServerInterfaceWrapper) TurnOwnAsking(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TurnOwnAsking(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9659,6 +9836,32 @@ func (siw *ServerInterfaceWrapper) RenameNotebook(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RenameNotebook(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TurnNotebookAsking operation middleware
+func (siw *ServerInterfaceWrapper) TurnNotebookAsking(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TurnNotebookAsking(w, r, notebookId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17142,6 +17345,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/tokens/{tokenId}", wrapper.SetApiTokenReach)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/preview", wrapper.PreviewInvite)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/accept", wrapper.AcceptInvite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/asking", wrapper.GetAsking)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/asking/own", wrapper.TurnOwnAsking)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/asking", wrapper.TurnNotebookAsking)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/asking", wrapper.GetAskingSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/asking", wrapper.SaveAskingSettings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/asking/try", wrapper.TryAskingSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/status", wrapper.GetAdminStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/files", wrapper.GetFileLimits)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/files", wrapper.SetFileLimits)

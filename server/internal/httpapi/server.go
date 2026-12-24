@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/locodarwin/preston/server/internal/accounts"
+	"github.com/locodarwin/preston/server/internal/asking"
 	"github.com/locodarwin/preston/server/internal/backup"
 	"github.com/locodarwin/preston/server/internal/files"
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
@@ -58,6 +59,9 @@ type Deps struct {
 	Hub      *syncer.Hub
 	Files    *files.Store
 	Notify   *notify.Service
+	// Asking has a language model find notes and answer from them; nil when there is none
+	// (tests).
+	Asking *asking.Service
 	// Backup makes and lists backups for the admin page; nil when there
 	// is none (tests).
 	Backup *backup.Service
@@ -130,6 +134,7 @@ func New(d Deps) (http.Handler, error) {
 		https:       d.HTTPS,
 		signInLimit: ratelimit.New(rate, 2*rate),
 		notify:      d.Notify,
+		asking:      d.Asking,
 		// Three at once, then three an hour.
 		testMailLimit: ratelimit.NewPerHour(3, 3),
 		apiReads:      ratelimit.New(reads, 2*reads),

@@ -56,6 +56,15 @@ type AppliedOp struct {
 	CreatedAt  time.Time
 }
 
+type AskingConsent struct {
+	ID         string
+	NotebookID sql.NullString
+	UserID     sql.NullString
+	Address    string
+	GivenBy    string
+	CreatedAt  time.Time
+}
+
 type ChangeLog struct {
 	NotebookID string
 	Seq        int64
@@ -346,6 +355,20 @@ type NoteLink struct {
 	NotebookID string
 	NoteID     string
 	TargetID   string
+}
+
+type NotePassage struct {
+	NoteID string
+	Place  int64
+	Hash   string
+	Vector []byte
+}
+
+type NoteReading struct {
+	NoteID      string
+	Model       string
+	NoteChanged time.Time
+	ReadAt      time.Time
 }
 
 type NoteTemplate struct {

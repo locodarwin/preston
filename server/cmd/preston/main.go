@@ -25,6 +25,7 @@ import (
 	"golang.org/x/crypto/acme/autocert"
 
 	"github.com/locodarwin/preston/server/internal/accounts"
+	"github.com/locodarwin/preston/server/internal/asking"
 	"github.com/locodarwin/preston/server/internal/backup"
 	"github.com/locodarwin/preston/server/internal/config"
 	"github.com/locodarwin/preston/server/internal/db"
@@ -246,6 +247,8 @@ func serve(args []string) error {
 	syncSvc.SetHandOverNotice(notify.SubnotebookHandedOver)
 	acc.SetNotices(notifier)
 	acc.SetContent(syncSvc)
+	answers, meaning := cfg.Models()
+	asker := asking.New(st, syncSvc, log, asking.Config{Answers: answers, Meaning: meaning, Local: cfg.Local == "on", Secrets: keyfile.At(cfg.DataDir)})
 	backups := backup.New(st, log, runner, backupConfig(cfg, st, runner))
 	// Whether a newer Preston is out, asked of GitHub once a day: only when
 	// whoever runs this turned the check on.
@@ -292,6 +295,7 @@ func serve(args []string) error {
 		Hub:             hub,
 		Files:           attachments,
 		Notify:          notifier,
+		Asking:          asker,
 		Backup:          backups,
 		Schema:          d,
 		Dialect:         string(d.Dialect),

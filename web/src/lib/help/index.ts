@@ -150,6 +150,25 @@ export const HELP: Topic[] = [
 		related: ['tags', 'notes', 'unfiled']
 	},
 	{
+		slug: 'ask-your-notes',
+		title: 'Ask your notes',
+		summary: 'Let a language model find notes by what they mean, and answer from them.',
+		keywords: ['ask', 'question', 'answer', 'language model', 'meaning'],
+		sections: [
+			{
+				id: 'on',
+				title: 'Turning it on',
+				keywords: ['off', 'turn on', 'allow', 'notebook', 'unfiled', 'private subnotebook']
+			},
+			{
+				id: 'sent',
+				title: 'What leaves Preston',
+				keywords: ['privacy', 'sent', 'address', 'service', 'secret']
+			}
+		],
+		related: ['search', 'unfiled']
+	},
+	{
 		slug: 'tags',
 		title: 'Tags',
 		summary: 'Gather notes on one thing from all over the notebook, and rename or merge tags.',
@@ -989,7 +1008,16 @@ export const HELP_GROUPS: HelpGroup[] = [
 	{
 		id: 'notes',
 		title: 'Your notes',
-		topics: ['notes', 'unfiled', 'daily-notes', 'tags', 'search', 'subnotebooks', 'files']
+		topics: [
+			'notes',
+			'unfiled',
+			'daily-notes',
+			'tags',
+			'search',
+			'ask-your-notes',
+			'subnotebooks',
+			'files'
+		]
 	},
 	{
 		id: 'writing',

@@ -15,6 +15,7 @@ import (
 
 	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/apperr"
+	"github.com/locodarwin/preston/server/internal/asking"
 	"github.com/locodarwin/preston/server/internal/authz"
 	"github.com/locodarwin/preston/server/internal/backup"
 	"github.com/locodarwin/preston/server/internal/db"
@@ -52,6 +53,7 @@ type handlers struct {
 	signInLimit *ratelimit.Limiter
 	originHosts []string
 	notify      *notify.Service
+	asking      *asking.Service
 	// testMailLimit keeps "send a test email" from becoming a spam button.
 	testMailLimit *ratelimit.Limiter
 	// apiReads and apiWrites bound the REST entity endpoints per user; the
