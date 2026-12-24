@@ -11,6 +11,7 @@ import (
 
 type vectors struct {
 	Parse  [][2]json.RawMessage
+	Read   [][2]json.RawMessage
 	Fold   [][2]string
 	Differ [][2]string
 	Search struct {
@@ -50,6 +51,15 @@ func TestSharedVectors(t *testing.T) {
 		typed, want := both[[]Term](t, c)
 		if got := Parse(typed); !slices.Equal(got, want) {
 			t.Errorf("Parse(%q) = %+v, want %+v", typed, got, want)
+		}
+	}
+	if len(v.Read) < 10 {
+		t.Fatalf("only %d texts", len(v.Read))
+	}
+	for _, c := range v.Read {
+		body, want := both[[]string](t, c)
+		if got := textLines(body); !slices.Equal(got, want) {
+			t.Errorf("%q reads %q, want %q", body, got, want)
 		}
 	}
 	for _, c := range v.Fold {

@@ -22,7 +22,10 @@ export interface Folded {
 	text: string;
 }
 
-/** The lines of a text that say something, as they read. */
+/**
+ * The lines of a text that say something, as they read: the letter for a code such
+ * as &#97;, and none of what only the app reads.
+ */
 export function textLines(body: string): string[] {
 	const out: string[] = [];
 	eachLine(body, { code: true }, (words) => {

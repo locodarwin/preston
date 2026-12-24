@@ -1,5 +1,5 @@
 {
-	"about": "What the server (server/internal/find) and the app (web/src/lib/find) both hold search to: how typed words are read, folded and matched, and in which order notes are found.",
+	"about": "What the server (server/internal/find) and the app (web/src/lib/find) both hold search to: how typed words and the Markdown of notes are read, folded and matched, and in which order notes are found.",
 	"parse": [
 		["", []],
 		["   ", []],
@@ -52,6 +52,21 @@
 		["roof leak　lid\nnail\ttar", [{"op": "words", "value": "roof", "not": false}, {"op": "words", "value": "leak", "not": false}, {"op": "words", "value": "lid", "not": false}, {"op": "words", "value": "nail", "not": false}, {"op": "words", "value": "tar", "not": false}]],
 		["in:日本", [{"op": "in", "value": "日本", "not": false}]],
 		["🏠 -🌧", [{"op": "words", "value": "🏠", "not": false}, {"op": "words", "value": "🌧", "not": true}]]
+	],
+	"read": [
+		["Salt *and *&#97;nd pepper", ["Salt and and pepper"]],
+		["**Br**&#101;ad and **b**&#117;tter", ["Bread and butter"]],
+		["*“Late,*&#8221; it said", ["“Late,” it said"]],
+		["It was *not*&#8212;and never", ["It was not—and never"]],
+		["a &lt;b&gt; &amp; c&nbsp;d &quot;e&quot;", ["a <b> & c d \"e\""]],
+		["&#9;tabbed\n\n&nbsp;\n\n1\\. not a list, 2 \\* 3 \\_x\\_ \\[y\\] \\\\ z", ["tabbed", "1. not a list, 2 * 3 _x_ [y] \\ z"]],
+		["<!-- preston:note font=nunito size=large -->\n\nWords", ["Words"]],
+		["<!-- preston:columns 1:1 -->\n\n<!-- preston:column -->\n\nLeft\n\n<!-- preston:column -->\n\nRight\n\n<!-- preston:end -->", ["Left", "Right"]],
+		["<!-- preston:table -->\n<!-- preston:row -->\n<!-- preston:cell header left 120x40 -->\n\nHead\n\n<!-- preston:table-end -->", ["Head"]],
+		["Before <!-- preston:image 50 left \"on the wall\" -->![](/x.png) after", ["Before after"]],
+		["- <details>\n  <summary>More &amp; more</summary>\n\n  Kept *in* here\n\n  </details>", ["More & more", "Kept in here"]],
+		["`&amp;` and &amp;\n\n```\n&#97; \\* <!-- x -->\n```", ["&amp; and &", "&#97; \\* <!-- x -->"]],
+		["[Cold *frame*](/notes?note=1b2c)", ["Cold frame"]]
 	],
 	"fold": [
 		["Roof", "roof"],

@@ -40,7 +40,7 @@ func read(n Note) folded {
 	for _, a := range n.Aliases {
 		names = append(names, notename.Squeeze(a))
 	}
-	var about, text []string
+	var about []string
 	for _, t := range n.Tags {
 		about = append(about, "#"+t)
 	}
@@ -58,17 +58,24 @@ func read(n Note) folded {
 			}
 		}
 	}
-	notename.Lines(n.Body, 0, true, func(words string) bool {
-		if line := notename.Squeeze(words); line != "" {
-			text = append(text, line)
-		}
-		return true
-	})
 	return folded{
 		names: Fold("\n" + strings.Join(names, "\n") + "\n"),
 		about: Fold(strings.Join(about, "\n")),
-		text:  Fold(strings.Join(text, "\n")),
+		text:  Fold(strings.Join(textLines(n.Body), "\n")),
 	}
+}
+
+// textLines are the lines of a text that say something, as they read: the letter
+// for a code such as &#97;, and none of what only the app reads.
+func textLines(body string) []string {
+	var out []string
+	notename.Lines(body, 0, true, func(words string) bool {
+		if line := notename.Squeeze(words); line != "" {
+			out = append(out, line)
+		}
+		return true
+	})
+	return out
 }
 
 // Named is a subnotebook or a person, and what they are called.

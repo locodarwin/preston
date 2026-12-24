@@ -37,6 +37,13 @@ describe('compare', () => {
 		]);
 	});
 
+	it('sees the letter in a code for one, and nothing in how a text is written', () => {
+		expect(
+			show('It is **s**&#97;lt &amp; *“ice,*&#8221; x', 'It is **s**alt & *“ice,*” x')
+		).toEqual(['same']);
+		expect(show('It is **s**&#97;lt', 'It is **s**and')).toEqual(['It is [-salt-]{+sand+}']);
+	});
+
 	it('counts the words that went and came, which come to the difference in length', () => {
 		const now = [PROSE[0].replace('carefully, the way her father had taught her, ', ''), PROSE[3]];
 		const c = compare(blocks(PROSE.join('\n\n')), blocks(now.join('\n\n')));

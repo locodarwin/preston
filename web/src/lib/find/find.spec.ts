@@ -4,7 +4,7 @@ import { dayStart } from './days';
 import { fold, foldPlaces } from './fold';
 import { firstIn, inOrder, plan, rank, type Around, type Found } from './match';
 import { MAX_QUERY, parseQuery, type Term } from './query';
-import { readAbout, readNames, readText, type Readable } from './read';
+import { readAbout, readNames, readText, type Readable, textLines } from './read';
 
 process.env.TZ = 'America/New_York';
 
@@ -18,6 +18,7 @@ type Note = Readable & {
 };
 const vectors: {
 	parse: [string, Term[]][];
+	read: [string, string[]][];
 	fold: [string, string][];
 	differ: [string, string][];
 	search: Pick<Around, 'places' | 'people' | 'me'> & {
@@ -56,6 +57,12 @@ function finding(typed: string, filters: Parameters<typeof plan>[1] = []): strin
 describe('what is typed to search', () => {
 	it.each(vectors.parse)('is read as on the server: %s', (typed, terms) => {
 		expect(parseQuery(typed)).toEqual(terms);
+	});
+});
+
+describe('the words in the Markdown of a note', () => {
+	it.each(vectors.read)('are read as on the server: %s', (body, lines) => {
+		expect(textLines(body)).toEqual(lines);
 	});
 });
 
