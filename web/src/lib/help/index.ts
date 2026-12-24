@@ -99,6 +99,11 @@ export const HELP: Topic[] = [
 				title: 'Typing filters',
 				keywords: ['operators', 'exact words', 'quotes', 'without', 'minus', 'before', 'after']
 			},
+			{
+				id: 'saved',
+				title: 'Saved searches',
+				keywords: ['save', 'keep', 'left pane', 'rename', 'remove', 'reorder']
+			},
 			{ id: 'private', title: 'What search looks in', keywords: ['privacy', 'offline', 'see'] },
 			{ id: 'commands', title: 'Search and commands', keywords: ['palette', 'command'] }
 		],

@@ -39,7 +39,7 @@
 	import { keymap } from '../keys/keymap.svelte';
 	import { helpHref } from '../help/links';
 	import { here } from '../keys/here.svelte';
-	import { noteHref, noteTitle, tagHref, whereIs } from '../notes';
+	import { noteHref, noteTitle, searchHref, tagHref, whereIs } from '../notes';
 	import { score } from '../search';
 	import { findNotes } from './notes/noteList';
 
@@ -249,6 +249,19 @@
 					icon: Notebook,
 					s: s - (p.archivedAt ? 5 : 0),
 					run: () => goto(resolve('/(app)/subnotebooks/[id]', { id: p.id }))
+				});
+		}
+		for (const search of replica?.searches() ?? []) {
+			const s = score(search.name, q);
+			if (s)
+				out.push({
+					id: 's:' + search.id,
+					title: search.name,
+					hint: 'Saved search',
+					icon: SearchIcon,
+					s,
+					// eslint-disable-next-line svelte/no-navigation-without-resolve -- searchHref resolves it
+					run: () => goto(searchHref(search.id))
 				});
 		}
 		if (q && replica && tags)

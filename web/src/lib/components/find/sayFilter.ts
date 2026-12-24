@@ -29,3 +29,8 @@ export function sayFilter(f: Filter, ws: string): string {
 	}
 	return 'Something newer';
 }
+
+/** What a search looks for, in a line: its words as they were typed, and its filters. */
+export const saySearch = (s: { query: string; filters: Filter[] }, ws: string): string =>
+	[s.query.trim(), ...s.filters.map((f) => sayFilter(f, ws))].filter(Boolean).join(' · ') ||
+	'Every note';

@@ -32,6 +32,9 @@ export function noteAddress(replica: Replica, noteId: string): string | null {
 /** The address of a tag's page, or without one of the page for all of them. */
 export const tagHref = (tag = ''): string => resolve('/(app)/tags/[...tag]', { tag });
 
+/** The address of a saved search. */
+export const searchHref = (id: string): string => resolve('/(app)/searches/[id]', { id });
+
 /** What a note is called: its title, or the first line of its text. */
 export const noteTitle = (note: Pick<Note, 'title' | 'body'>): string => shownName(note);
 

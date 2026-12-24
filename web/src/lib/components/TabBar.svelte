@@ -21,7 +21,10 @@
 	// Notebook is current on the pages it leads to as well.
 	const current = (href: string) => {
 		const at = page.url.pathname;
-		return at === href || (href === notebook && /^\/(subnotebooks\/|files|archive|trash)/.test(at));
+		return (
+			at === href ||
+			(href === notebook && /^\/(subnotebooks\/|searches\/|files|archive|trash)/.test(at))
+		);
 	};
 </script>
 

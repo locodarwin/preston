@@ -15,6 +15,7 @@ Preston is one Go program with the web app inside it. The web app keeps a copy o
 | Template (Meeting, Recipe)     | `note_template`: what a new note can start from                                      |
 | Field on a note (Date, Serves) | `note_field`                                                                         |
 | Dictionary                     | `dictionary_word`: a word the spell checker accepts                                  |
+| Saved search                   | `saved_search`: words and filters to search by, under a name                         |
 
 ## Synced rows
 
@@ -37,6 +38,8 @@ A migration that has been in a build never changes: a database that ran it doesn
 `note_template`: `name`, `color`, `fields`, `body`, `tags`, `sort_key`, `deleted_at`. A notebook gets the built-in ones (`server/internal/notetemplates`) in the transaction that makes it, and never again.
 
 `dictionary_word`: `word`, `ignored`, `user_id`, `subnotebook_id`, `deleted_at`. It has one of the two IDs, or neither for a word of the notebook's own list. All but `ignored` and `deleted_at` are fixed.
+
+`saved_search`: `user_id`, `name`, `query`, `filters`, `sort_key`, `deleted_at`.
 
 `note_thread`, `note_comment`, `note_attachment`, `note_drawing`, `drawing_shape` and `note_file` (a file in Files that a note links to) each name their note in `note_id`. `folder`, `file` and `file_version` are Files: a subnotebook's, or the notebook's own with `subnotebook_id` null. `notebook_theme` is a theme the notebook offers.
 
@@ -303,6 +306,8 @@ Who last changed a note is `changed_by`. Only the server sets it, with the chang
 
 A note opened from search goes to the words it was found by (`docs/wordsAt.ts`) and marks them on the page, never in the document. The palette stays for names and commands. Its last line hands what was typed to search.
 
+A saved search (`saved_search`) is a row of one person's, like their own dictionary words: only they are sent it, and to anyone else the API says there is none. `query` is what was typed, as it was typed, so a parser that learns more reads it anew. `filters` is what was picked, by ID. A kind of filter that an app doesn't know finds nothing rather than too much. Its page and the search box share one way of asking (`find/following.svelte.ts`): the answer is worked out again after the notes change, at most each 0.4 seconds, and what went out of sight is gone at once.
+
 ## Saving what is typed
 
 Everything typed is saved on the device half a second after the first key that is not saved yet, and again each half second for as long as someone types (`Steady` in `sync/openTexts.ts`). A clock that starts anew at each key would save nothing until they paused, and a tab that dies takes all of that along. A comment being written is kept the same way. Leaving a field, a note or the page saves at once.
@@ -417,12 +422,12 @@ A note's history has a version for each editing session (one person's edits with
 
 What is put back is an edit on the device that writes only the paragraphs that differ. The others keep their place in the document, so what someone else types in them meanwhile stays, and undo has the restore as one step. It is saved apart from the typing before it, as an edit marked `restore`, and the server ends the typing's version for it: what the restore replaced is in the history, even when it was typed a minute earlier. A text is only put back when all of its words were read from its Markdown (`readsWhole` in `read.ts`). Otherwise nothing is written, and the person is told. A version is drawn by `draw.ts`, which loads no picture from elsewhere and makes no link that can be followed.
 
-**When the writer learns something.** A stored text is written again only when its document changes, so what an older writer left out, or wrote in other words, would stay so in search and in the history until someone types there. `RewriteBodies` (`syncer/rewrite.go`) looks over all notes once as the server starts, and writes those that differ. `bodyWriter` names the writer: whoever changes what `ydoc.Markdown` writes makes it one higher. The instance's settings keep the last one that was done, so a backup from before is looked over again when it is put back.
+**When the renderer learns something.** A stored text is written again only when its document changes, so what an older renderer left out, or wrote in other words, would stay so in search and in the history until someone types there. `RewriteBodies` (`syncer/rewrite.go`) looks over all notes once as the server starts, and writes those that differ. `bodyRenderer` names the renderer: whoever changes what `ydoc.Markdown` writes makes it one higher. The instance's settings keep the last one that was done, so a backup from before is looked over again when it is put back.
 
 - The live document is only read. The note keeps its times and who last changed it. The body's clock goes up by one count, so every edit made after the one it is from still wins.
 - The same text is corrected in place wherever it stands in the note's history. An older wording that is put back would change what nobody has touched.
 - The list of links (`note_links`) is brought up to date, also where the text stays as it is.
-- A text that can't be read, or that the writer fails on, stays as it was, and the log names the note.
+- A text that can't be read, or that the renderer fails on, stays as it was, and the log names the note.
 - The server answers nobody before it is done, or for 20 seconds at most, so that no device keeps something from the middle of it. The rest is done while it answers, and each note is told to the devices as any change is. The jobs wait for all of it, since the purge goes by the texts for the pictures that are still shown. What a stop leaves is done at the next start.
 - A device takes the new text as any change. It keeps no version of the history; a history that is open is fetched again when the server is back.
 

@@ -31,6 +31,7 @@ export const WRITTEN: Partial<
 		fields: { name: 'Name', fields: 'Fields', tags: 'Tags', body: 'Text' }
 	},
 	dictionary_word: { kind: 'word', fields: { word: 'Word' } },
+	saved_search: { kind: 'search', fields: { name: 'Name', query: 'Words' } },
 	note_comment: { kind: 'comment', fields: { body: 'Comment' } },
 	drawing_shape: { kind: 'drawing', fields: { text: 'Text' } },
 	// The text is what its shapes say, when a drawing is kept whole (restored.ts).
@@ -307,7 +308,7 @@ export async function writingIn(
 		const name =
 			kind === 'comment' || kind === 'drawing'
 				? on && nameOf('note', on)
-				: kind === 'word'
+				: kind === 'word' || kind === 'search'
 					? ''
 					: kind === 'file'
 						? str(op.fields.name)

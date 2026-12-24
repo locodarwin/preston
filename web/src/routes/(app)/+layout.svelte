@@ -22,6 +22,7 @@
 	import SyncDot from '#lib/components/SyncDot.svelte';
 	import NotebookSwitcher from '#lib/components/NotebookSwitcher.svelte';
 	import SubnotebookNav from '#lib/components/SubnotebookNav.svelte';
+	import SearchNav from '#lib/components/find/SearchNav.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
 	import { carrying } from '#lib/components/notes/carrying.svelte.js';
 	import QuickNote from '#lib/components/notes/QuickNote.svelte';
@@ -73,6 +74,7 @@
 	let ShortcutHelp = $state.raw<Component | null>(null);
 	let SubnotebookDialog = $state.raw<Component | null>(null);
 	let ShareDialog = $state.raw<Component | null>(null);
+	let SaveSearch = $state.raw<Component | null>(null);
 	const loadHelp = () =>
 		void import('#lib/components/ShortcutHelp.svelte').then((m) => (ShortcutHelp = m.default));
 	const loadDialog = () =>
@@ -83,10 +85,13 @@
 		void import('#lib/components/notebook/ShareDialog.svelte').then(
 			(m) => (ShareDialog = m.default)
 		);
+	const loadSave = () =>
+		void import('#lib/components/find/SaveSearch.svelte').then((m) => (SaveSearch = m.default));
 	$effect(() => {
 		if (ui.overlay === 'help') untrack(loadHelp);
 		else if (ui.overlay === 'subnotebook') untrack(loadDialog);
 		else if (ui.overlay === 'share') untrack(loadShare);
+		else if (ui.overlay === 'save') untrack(loadSave);
 	});
 	// The notification panel the same way: when the browser has a moment, or
 	// at once if a bell is pressed first, which then opens it.
@@ -288,6 +293,7 @@
 {#if ShortcutHelp}<ShortcutHelp />{/if}
 {#if SubnotebookDialog && ui.overlay === 'subnotebook'}<SubnotebookDialog />{/if}
 {#if ShareDialog && ui.overlay === 'share'}<ShareDialog />{/if}
+{#if SaveSearch && ui.overlay === 'save'}<SaveSearch />{/if}
 
 <div
 	class="shell"
@@ -358,6 +364,7 @@
 				{/if}
 			</ul>
 
+			<SearchNav />
 			<SubnotebookNav />
 
 			<footer>

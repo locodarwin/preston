@@ -13,9 +13,10 @@
 	import { announce } from '../../announce.svelte';
 	import { asking } from '../../find/asking.svelte';
 	import { atMatch } from '../../find/atMatch.svelte';
-	import { find, peopleIn, placesIn, readAhead, wordsOf, type Hit } from '../../find/finder';
+	import { peopleIn, placesIn, readAhead, type Hit } from '../../find/finder';
+	import { Following } from '../../find/following.svelte';
 	import type { Filter } from '../../find/match';
-	import { MAX_QUERY, parseQuery } from '../../find/query';
+	import { MAX_QUERY } from '../../find/query';
 	import { Growing } from '../../growing.svelte';
 	import { noteHref, UNFILED } from '../../notes';
 	import { session } from '../../session.svelte';
@@ -39,19 +40,19 @@
 	let dialog = $state<HTMLDialogElement>();
 	let input = $state<HTMLInputElement>();
 
-	let hits = $state.raw<Hit[]>([]);
-	/** The words those were found by, folded. */
-	let foundBy = $state.raw<string[]>([]);
+	const found = new Following(
+		() => (open ? { ws, words: asking.words, filters: asking.filters } : null),
+		() => {
+			if (openFirst) go(shown[0]);
+			openFirst = false;
+		}
+	);
+	const shown = $derived(found.hits);
 	/** Whether they are all there is to what is asked now. */
-	let done = $state(false);
+	const done = $derived(found.done);
 	/** Enter was pressed before they were. */
 	let openFirst = false;
 	let chosen = $state<string | null>(null);
-	/** Without what went out of sight since, at once. */
-	const shown = $derived.by(() => {
-		const r = replica;
-		return r ? hits.filter((h) => r.isLive(h.id)) : [];
-	});
 	const active = $derived(
 		Math.max(
 			0,
@@ -63,38 +64,7 @@
 	const growing = new Growing(() => shown.length);
 	const optionId = (h: Hit) => `${uid}-${h.id}`;
 
-	let stop: AbortController | undefined;
 	let ahead: AbortController | undefined;
-	let again: ReturnType<typeof setTimeout> | undefined;
-	function run() {
-		clearTimeout(again);
-		again = undefined;
-		stop?.abort();
-		const mine = (stop = new AbortController());
-		done = false;
-		const asked = { terms: parseQuery(asking.words), filters: asking.filters };
-		void find(
-			ws,
-			asked,
-			(found, all) => {
-				if (mine.signal.aborted) return;
-				foundBy = wordsOf(asked.terms);
-				hits = found;
-				done = all;
-				if (!all) return;
-				if (openFirst) go(shown[0]);
-				openFirst = false;
-			},
-			mine.signal
-		);
-	}
-	const halt = () => {
-		clearTimeout(again);
-		again = undefined;
-		stop?.abort();
-		ahead?.abort();
-	};
-
 	$effect(() => {
 		if (!open) return;
 		const notebook = ws;
@@ -112,9 +82,7 @@
 			void readAhead(notebook, ahead.signal);
 		});
 		return () => {
-			halt();
-			// Nothing of the notes stays behind a closed box.
-			hits = [];
+			ahead?.abort();
 			openFirst = false;
 			choosing = null;
 			dialog?.close();
@@ -128,16 +96,8 @@
 			chosen = null;
 			openFirst = false;
 			growing.limit = FIRST;
-			run();
 		});
 	});
-	// It follows the notes, but not each letter that someone types in one.
-	$effect(() => {
-		if (!open) return;
-		void replica?.changes;
-		untrack(() => (again ??= setTimeout(run, 400)));
-	});
-
 	// The count is said once what is asked, or the count, is another.
 	let counted = '';
 	const asks = $derived(asking.words.trim() !== '' || asking.filters.length > 0);
@@ -153,7 +113,7 @@
 
 	function go(hit: Hit | undefined) {
 		if (!hit) return;
-		const words = foundBy;
+		const { words } = found;
 		ui.close();
 		// After the page has gone to its top, as it does for any address.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- noteHref resolves it
@@ -303,7 +263,7 @@
 					onpointermove={() => (chosen = hit.id)}
 				>
 					<FileText size={16} />
-					<FoundNote replica={replica!} row={hit.row} words={foundBy} changed={hit.changed} />
+					<FoundNote replica={replica!} row={hit.row} words={found.words} changed={hit.changed} />
 				</li>
 			{/each}
 			<li class="end" role="presentation" use:growing.more></li>
@@ -315,6 +275,14 @@
 			<span class="count"
 				>{done || shown.length ? `${howMany(shown.length)}, from this device` : ''}</span
 			>
+			{#if asks}
+				<button
+					class="save"
+					type="button"
+					onclick={() => ui.saveSearch({ query: asking.words.trim(), filters: asking.filters })}
+					>Save this search</button
+				>
+			{/if}
 			<span class="keys" aria-hidden="true">
 				<Kbd keys={['Enter']} /> open
 				<Kbd command="palette" /> for commands
@@ -386,7 +354,8 @@
 		display: none;
 	}
 	.bar button,
-	.commands {
+	.commands,
+	.save {
 		display: inline-grid;
 		flex: none;
 		place-items: center;
@@ -401,7 +370,8 @@
 		cursor: pointer;
 	}
 	.bar button:hover,
-	.commands:hover {
+	.commands:hover,
+	.save:hover {
 		background: var(--surface-2);
 		color: var(--text-primary);
 	}
@@ -492,6 +462,10 @@
 		border-top: var(--border-width) solid var(--border);
 		color: var(--text-secondary);
 		font-size: var(--text-xs);
+	}
+	.save {
+		margin: 0;
+		color: var(--accent-text);
 	}
 	.keys {
 		display: inline-flex;
@@ -601,6 +575,10 @@
 		}
 		.keys {
 			display: none;
+		}
+		.save {
+			min-height: var(--touch-target);
+			font-size: var(--text-md);
 		}
 		.commands {
 			display: inline-grid;

@@ -56,6 +56,28 @@
 </ul>
 <Tip>Anything else you type is searched for as it is, so you can't get it wrong.</Tip>
 
+<h2 id="saved" tabindex="-1">Saved searches</h2>
+<p>
+	To keep a search, choose Save this search under what it found and give it a name. It then stands
+	in the left pane under Saved searches, or on a phone under Notebook. Open it and you have the
+	notes it finds now. The list keeps itself current while you look at it.
+</p>
+<ul>
+	<li>
+		Change opens it in search. Save it by the same name again, and it looks for what you have there
+		now.
+	</li>
+	<li>Rename and Remove do what they say. Neither changes any note.</li>
+	<li>
+		To move one up or down, use its menu: right-click it, or press and hold on a phone. In the left
+		pane Alt with the up or down arrow key does the same.
+	</li>
+</ul>
+<p>
+	Your saved searches are on all your devices, and only you see them. One that looks in a
+	subnotebook you picked still does when the subnotebook gets another name.
+</p>
+
 <h2 id="private" tabindex="-1">What search looks in</h2>
 <p>
 	Search looks at the title of a note, its other names, its text, its fields and its tags. It does
