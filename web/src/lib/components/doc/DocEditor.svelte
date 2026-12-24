@@ -171,6 +171,11 @@
 		return source ? undefined : shownEditor;
 	}
 
+	/** Begins a voice note where the cursor is. */
+	export function record() {
+		tools?.insert('voice');
+	}
+
 	/** The document as it stands, as Markdown; null until it has drawn. */
 	export function currentMarkdown(): string | null {
 		return editor && !editor.isDestroyed ? editor.getMarkdown() : null;
@@ -424,6 +429,7 @@
 				import('../../docs/headingFolds'),
 				import('../../docs/math'),
 				import('../../docs/shownNotes.svelte'),
+				import('../../docs/audioLines'),
 				import('../../noteDevice.svelte'),
 				import('../../sync/openDoc'),
 				import('@tiptap/pm/state'),
@@ -453,6 +459,7 @@
 				{ HeadingFolds },
 				{ InlineMath },
 				{ ShownNotes },
+				{ AudioLines },
 				{ foldsOf, keepFolds },
 				{ openDoc },
 				{ TextSelection },
@@ -501,6 +508,7 @@
 						FoundMarks,
 						InlineMath,
 						ShownNotes.configure({ ws, inside: [...untrack(() => inside), id] }),
+						AudioLines,
 						...(note && !framed
 							? [
 									HeadingFolds.configure({
@@ -514,7 +522,7 @@
 							? [
 									DiagramEditing,
 									// Pasted and dropped images, and other sites', go to the note's files.
-									ImageInput.configure({ ws, noteId: id })
+									ImageInput.configure({ ws, noteId: id, sounds: true })
 								]
 							: []),
 						LinkView.configure({ noteFor, follow, rest: framed ? null : rest }),

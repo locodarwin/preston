@@ -11,6 +11,8 @@ export interface Block {
 	words: string[];
 	/** Inserts the block where the `/` was, or for an image, asks for one. */
 	insert?: (editor: Editor) => void;
+	/** What more the menu says of it. */
+	detail?: string;
 	/** Offered only once something typed finds it, not in the whole list. */
 	typed?: boolean;
 }
@@ -165,6 +167,13 @@ export const BLOCKS: Block[] = [
 	},
 	// The image asks which one first; the editor's tools do that.
 	{ id: 'image', label: 'Image', words: ['picture', 'photo', 'attachment'] },
+	// The microphone has to be allowed first; the editor's tools do that.
+	{
+		id: 'voice',
+		label: 'Voice note',
+		words: ['record', 'audio', 'sound', 'microphone', 'dictate'],
+		detail: 'Up to 60 minutes'
+	},
 	{
 		id: 'rule',
 		label: 'Divider',

@@ -497,6 +497,21 @@ export const HELP: Topic[] = [
 				]
 			},
 			{
+				id: 'voice',
+				title: 'Voice notes and audio files',
+				keywords: [
+					'record',
+					'voice',
+					'audio',
+					'sound',
+					'microphone',
+					'mp3',
+					'dictate',
+					'play',
+					'speed'
+				]
+			},
+			{
 				id: 'columns',
 				title: 'Columns and foldable sections',
 				keywords: ['columns', 'side by side', 'fold', 'toggle', 'collapse', 'details', 'expand']

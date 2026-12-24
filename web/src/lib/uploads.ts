@@ -3,7 +3,8 @@
 // before it can be used, and does: the new row is pulled at once so it shows.
 import { makeNote } from './sync/blankNotes';
 import { engine } from './sync/engine.svelte';
-import { keepPicture, NoRoom, sendPictures } from './sync/pictures';
+import { altOf, fileUrl } from './attachmentUrl';
+import { keepPicture, keepSound, NoRoom, sendPictures } from './sync/pictures';
 import { toasts } from './toasts.svelte';
 export { altOf, attachmentOf, fileUrl, imageAddress, outsideImage } from './attachmentUrl';
 
@@ -110,6 +111,28 @@ export async function keepImage(ws: string, noteId: string, file: File): Promise
 			throw err;
 		});
 	}
+}
+
+/** Keeps audio files on this device for a note, to go up by themselves, and returns those it took. */
+export async function uploadSounds(
+	ws: string,
+	noteId: string,
+	files: File[]
+): Promise<{ src: string; name: string }[]> {
+	const done: { src: string; name: string }[] = [];
+	for (const file of files)
+		try {
+			if (file.size > MAX_UPLOAD)
+				throw new UploadError(`${file.name} is too large: 25 MB at most.`);
+			makeNote(noteId);
+			const mime = /^audio\//.test(file.type) ? file.type : 'audio/mpeg';
+			const id = await keepSound({ ws, note: noteId, name: file.name, mime }, file);
+			done.push({ src: fileUrl(ws, id), name: altOf(file.name) || file.name });
+		} catch (err) {
+			toasts.error(err instanceof Error ? err.message : 'The file could not be added.');
+		}
+	if (done.length) void sendPictures('new reason');
+	return done;
 }
 
 /**

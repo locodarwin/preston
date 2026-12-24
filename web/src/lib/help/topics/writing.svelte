@@ -102,6 +102,28 @@
 	the numbers by itself: add the column up again after a change. Undo takes back either in one step.
 </p>
 
+<h2 id="voice" tabindex="-1">Voice notes and audio files</h2>
+<p>
+	To record a voice note, choose Voice note in Insert or the <code>/</code> menu, or press the microphone
+	in Quick note. The browser asks once whether Preston may use the microphone. A bar shows how long the
+	recording is: Stop keeps it, Throw away doesn't. It can be 60 minutes long, and ends there by itself.
+</p>
+<p>
+	What you say is kept on this device every two seconds, with no connection too, and goes to the
+	server when it can. If the page closes while you record, what was recorded until then is in the
+	note the next time you open Preston here. Leaving the note, or going to its Markdown, ends the
+	recording and keeps it.
+</p>
+<p>
+	A voice note is one of the note's files, and a player in its text: play it, go to a place in it,
+	or press 1× to hear it faster. Drop an audio file on a note, or paste one, and it gets the same
+	player. The arrow keys go into the link behind a player, where you can change its name.
+</p>
+<p>
+	Browsers let a page record only at an address that starts with https, or on the computer Preston
+	runs on, at localhost. At any other address, Voice note says so and nothing is recorded.
+</p>
+
 <h2 id="columns" tabindex="-1">Columns and foldable sections</h2>
 <p>
 	Columns put text, lists, images, boxes and tables side by side. Where there is no room, as on a

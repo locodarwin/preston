@@ -5,7 +5,7 @@ import { makeFile, type Format } from './files';
 import { Job, type Question } from './job';
 import { readMarkdown } from '../docs/markdownBody';
 
-const [house, roof, tiles, pic, pdf] = [1, 2, 3, 4, 5].map(
+const [house, roof, tiles, pic, pdf, voice] = [1, 2, 3, 4, 5, 6].map(
 	(n) => `00000000-0000-4000-8000-00000000000${n}`
 );
 
@@ -68,15 +68,20 @@ async function exported(more: (z: JSZip) => void = () => {}) {
 				note_field: [row('f', { note_id: roof, name: 'Due', value: 'in spring', sort_key: 'a' })],
 				note_attachment: [
 					row(pic, { note_id: roof, filename: 'tile.png' }, 'House/Roof.files/tile.png'),
+					row(voice, { note_id: tiles, filename: 'said.webm' }, 'House/Roof/Tiles.files/said.webm'),
 					row(pdf, { note_id: tiles, filename: 'Bill.pdf' }, 'House/Roof/Tiles.files/Bill.pdf')
 				]
 			}
 		})
 	);
 	zip.file('House/Roof.md', `---\ntitle: "Roof <1>"\n---\n\n${ROOF}`);
-	zip.file('House/Roof/Tiles.md', 'Red. Back to [the roof](../Roof.md#p=1).');
+	zip.file(
+		'House/Roof/Tiles.md',
+		`Red. Back to [the roof](../Roof.md#p=1).\n\n[Said](/api/v1/notebooks/x/attachments/${voice}/file "Audio")`
+	);
 	zip.file('House/Roof.files/tile.png', pngOf());
 	zip.file('House/Roof/Tiles.files/Bill.pdf', '%PDF');
+	zip.file('House/Roof/Tiles.files/said.webm', 'said');
 	more(zip);
 	return zip.generateAsync({ type: 'uint8array' });
 }
@@ -109,6 +114,7 @@ test('notes become web pages that lead to one another, and nothing in them runs'
 		'House/Roof.files/tile.png',
 		'House/Roof.html',
 		'House/Roof/Tiles.files/Bill.pdf',
+		'House/Roof/Tiles.files/said.webm',
 		'House/Roof/Tiles.html',
 		'index.html'
 	]);
@@ -137,6 +143,7 @@ test('notes become web pages that lead to one another, and nothing in them runs'
 	const under = await zip.file('House/Roof/Tiles.html')!.async('string');
 	expect(under).toContain('href="../Roof.html"');
 	expect(under).toContain('href="Tiles.files/Bill.pdf"');
+	expect(under).toContain('<audio controls preload="none" src="Tiles.files/said.webm">');
 });
 
 test('to be printed they are one page, with the pictures in it', async () => {

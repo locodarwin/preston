@@ -286,6 +286,7 @@ func withEverything(t *testing.T, d *db.DB) *everything {
 	w.all("owner", op("note_update", uuid.NewString(), at(), typed(t, e.tiles, 77, "Second line first\n\nThe red ones.")))
 	body := "Look at the [red ones](/notes?note=" + e.tiles + "#p=25.0.the.red.ones) and [Roof / tiles?](/notes?note=" + e.roof + ").\n\n" +
 		"[Second line first](/notes?note=" + e.tiles + " \"Shown here\")\n\n![A tile](" + picture(e.picture) + ")\n\n" +
+		"[Voice note](" + picture(e.onNote(e.roof, "Voice note.webm", "audio/webm", "said")) + " \"Audio\")\n\n" +
 		"<!-- preston:drawing " + drawing + " 50 -->\n![Plan](" + picture(e.sketch) + ")\n\n" +
 		"The [manual](/api/v1/notebooks/" + w.ws + "/file-versions/" + newer.Version.ID + "/file), [far away](https://example.com/a?b=c#d) and [Loose](/notes?note=" + e.loose + ")."
 	w.all("owner", op("note_update", uuid.NewString(), at(), typed(t, e.roof, 78, "First words.")))
@@ -387,7 +388,7 @@ func TestTheFilesOfAnExportReadWithoutPreston(t *testing.T) {
 			return err
 		}))
 		want := []string{"Daily notes/Sunday, March 1, 2026.md", "Files/Kettle.pdf", "House/Files/Manuals/Old/Boiler.pdf", "House/Roof tiles.files/Tile red.png",
-			"House/Roof tiles.files/drawing.svg", "House/Roof tiles.md", "House/Roof tiles/Second line first.md", "README.txt", "Unfiled/Loose.md", "preston.json"}
+			"House/Roof tiles.files/Voice note.webm", "House/Roof tiles.files/drawing.svg", "House/Roof tiles.md", "House/Roof tiles/Second line first.md", "README.txt", "Unfiled/Loose.md", "preston.json"}
 		slices.Sort(got)
 		slices.Sort(want)
 		if !slices.Equal(got, want) {
@@ -397,7 +398,7 @@ func TestTheFilesOfAnExportReadWithoutPreston(t *testing.T) {
 		must(t, err)
 		for _, want := range []string{"title: \"Roof / tiles?\"", `tags: ["house/roof","repair"]`, `Due: "in spring"`,
 			"[red ones](Roof%20tiles/Second%20line%20first.md#p=25.0.the.red.ones)", "![A tile](Roof%20tiles.files/Tile%20red.png)",
-			"[manual](Files/Manuals/Old/Boiler.pdf)", "[Loose](../Unfiled/Loose.md)", "(https://example.com/a?b=c#d)"} {
+			"[Voice note](Roof%20tiles.files/Voice%20note.webm \"Audio\")", "[manual](Files/Manuals/Old/Boiler.pdf)", "[Loose](../Unfiled/Loose.md)", "(https://example.com/a?b=c#d)"} {
 			if !strings.Contains(string(md), want) {
 				t.Errorf("the note's file lacks %s:\n%s", want, md)
 			}

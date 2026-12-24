@@ -96,6 +96,26 @@ export interface Picture {
 	trash?: string;
 }
 
+/** A voice note as it is recorded, until it is whole and one of the files that wait (recording/store.ts). */
+export interface Recording {
+	id: string;
+	ws: string;
+	/** Whoever records it. */
+	user: string;
+	note: string;
+	name: string;
+	mime: string;
+}
+/** A few seconds of a recording. */
+export interface Piece {
+	of: string;
+	/** Which it is, from 0. */
+	n: number;
+	/** How long the recording is with it, in milliseconds. */
+	ms: number;
+	bytes: ArrayBuffer;
+}
+
 /**
  * How far a notebook's copy has come, the sync epoch it came with, and the
  * roles this person was given in its subnotebooks. One saved without an epoch
@@ -117,6 +137,8 @@ class LocalDB extends Dexie {
 	written!: Table<Written, [string, string]>;
 	pictures!: Table<Picture, string>;
 	histories!: Table<KeptHistory, [string, string]>;
+	recordings!: Table<Recording, string>;
+	pieces!: Table<Piece, [string, number]>;
 
 	constructor() {
 		super('preston');
@@ -142,6 +164,7 @@ class LocalDB extends Dexie {
 		this.version(3).stores({ takenBack: '++n, ws, edit.hlc' });
 		this.version(4).stores({ takenBack: '++n, ws, edit.opId' });
 		this.version(5).stores({ histories: '[ws+note], ws, at' });
+		this.version(6).stores({ recordings: 'id', pieces: '[of+n], of' });
 	}
 }
 
@@ -179,13 +202,20 @@ export async function wipeLocal(stays: (p: Waits) => boolean = () => false): Pro
 	journal.clear();
 	try {
 		const { rows, meta, outbox, takenBack, written, pictures, histories } = local;
-		const tables = [rows, meta, outbox, takenBack, written, pictures, histories];
+		const { recordings, pieces } = local;
+		const emptied = [rows, meta, outbox, takenBack, written, histories];
+		const tables = [...emptied, pictures, recordings, pieces];
 		const waiting = await local.transaction('rw', tables, async () => {
 			const all = await outbox.orderBy('n').toArray();
 			const stay = new Set((await picturesHere()).filter(stays).map((p) => p.id));
 			const going = await pictures.toCollection().primaryKeys();
 			await pictures.bulkDelete(going.filter((id) => !stay.has(id)));
-			for (const table of tables) if (table !== pictures) await table.clear();
+			for (const r of await recordings.toArray()) {
+				if (stays(r)) continue;
+				await recordings.delete(r.id);
+				await pieces.where('of').equals(r.id).delete();
+			}
+			for (const table of emptied) await table.clear();
 			return all;
 		});
 		return once([...waiting, ...kept]);

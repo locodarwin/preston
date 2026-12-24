@@ -4,6 +4,7 @@
 	// field stands in for it, so that the first key counts, and what was typed there is
 	// in the note when the editor takes its place, with the cursor where it was.
 	import Check from '@lucide/svelte/icons/check';
+	import Mic from '@lucide/svelte/icons/mic';
 	import { flushSync, onDestroy, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { announce } from '../../announce.svelte';
@@ -288,6 +289,14 @@
 	</div>
 	<div class="foot">
 		<p class="saved"><Check size={14} />Saved as you type</p>
+		<button
+			type="button"
+			class="record"
+			aria-label="Record a voice note, up to 60 minutes"
+			title="Record a voice note, up to 60 minutes"
+			disabled={fixed || !taken}
+			onclick={() => editor?.record()}><Mic size={16} /></button
+		>
 		<Button onclick={() => void full()}>Open in full</Button>
 		<Button variant="primary" onclick={() => ui.close()}>Done</Button>
 	</div>
@@ -440,6 +449,23 @@
 		color: var(--text-secondary);
 		font-size: var(--text-sm);
 	}
+	.record {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+		width: calc(32px * var(--control-scale));
+		height: calc(32px * var(--control-scale));
+		border: none;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--text-secondary);
+		cursor: pointer;
+	}
+	.record:hover:not(:disabled) {
+		background: var(--surface-2);
+		color: var(--text-primary);
+	}
 	/* Too low for all of it, as a phone on its side is: it scrolls. */
 	@media (max-height: 480px) {
 		dialog {
@@ -466,6 +492,10 @@
 		textarea,
 		.text :global(.doc .doc-body) {
 			font-size: var(--text-md);
+		}
+		.record {
+			width: var(--touch-target);
+			height: var(--touch-target);
 		}
 		.foot > :global(.button) {
 			flex: 1 1 0;
