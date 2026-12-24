@@ -243,9 +243,23 @@ class Reader {
 	/** What an element holds, words and blocks in one run. */
 	flow(e: Element, isTyped = false): JSONContent[] {
 		const out: JSONContent[] = [];
+		// Spaces that stand together are one, and those after a block or a line's end are none, also
+		// where a tag begins between them. One that an element begins with stays: what is before the
+		// element is known only to who holds it, and lines lose the spaces at their ends.
+		const add = (n: JSONContent) => {
+			const last = out.at(-1);
+			const isAfterSpace =
+				last && (!isInline(last) || last.type === 'hardBreak' || / $/.test(last.text ?? ''));
+			const isCode = n.marks?.some((m) => m.type === 'code');
+			if (n.type !== 'text' || isCode || !isAfterSpace) return void out.push(n);
+			const kept = n.text!.replace(/^ /, '');
+			if (kept) out.push({ ...n, text: kept });
+		};
 		for (const c of e.children) {
 			if (typeof c !== 'string') {
-				for (const n of this.element(c, isTyped)) out.push(n);
+				for (const n of this.element(c, isTyped))
+					if (isTyped) out.push(n);
+					else add(n);
 				continue;
 			}
 			const s = cleanText(c);
@@ -254,15 +268,7 @@ class Reader {
 					if (i) out.push(br());
 					if (line) out.push(text(line));
 				});
-			else {
-				// Spaces that stand together are one, and those between blocks are none.
-				const said = s.replace(/[ \t\r\n\f]+/g, ' ');
-				const last = out.at(-1);
-				const isAfterSpace =
-					!last || !isInline(last) || last.type === 'hardBreak' || / $/.test(last.text ?? '');
-				const kept = isAfterSpace ? said.replace(/^ /, '') : said;
-				if (kept) out.push(text(kept.replace(/\u00a0/g, ' ')));
-			}
+			else if (s) add(text(s.replace(/[ \t\r\n\f]+/g, ' ').replace(/\u00a0/g, ' ')));
 		}
 		return out;
 	}
