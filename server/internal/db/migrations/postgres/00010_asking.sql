@@ -36,9 +36,6 @@ CREATE TABLE note_readings (
 	read_at      TIMESTAMPTZ NOT NULL
 );
 
--- Which notes changed since is asked every minute. SQLite has an index for it, so as not to
--- read their texts. Here long texts are kept apart from the rows, and there is no need.
-
 -- +goose Down
 DROP TABLE note_readings;
 DROP TABLE note_passages;

@@ -224,7 +224,7 @@ type Unread struct {
 // they are now by a model, and that nobody has changed since rested.
 func (s *Service) UnreadNotes(ctx context.Context, to, model string, rested time.Time, limit int) ([]Unread, error) {
 	d := s.st.DB()
-	// Only what an index holds is read of the notes that need nothing.
+	// Which are due first, and the texts of those alone.
 	may, args := sendable("notes", to)
 	query := `SELECT notes.id, notes.notebook_id, COALESCE(notes.subnotebook_id, ''), notes.title, COALESCE(notes.day, ''), notes.body, notes.updated_at
 		FROM (SELECT n.id FROM notes n LEFT JOIN note_readings r ON r.note_id = n.id

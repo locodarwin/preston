@@ -36,11 +36,7 @@ CREATE TABLE note_readings (
 	read_at      TIMESTAMP NOT NULL
 );
 
--- Which notes changed since is asked every minute, without reading their texts.
-CREATE INDEX notes_changed ON notes (updated_at, id);
-
 -- +goose Down
-DROP INDEX notes_changed;
 DROP TABLE note_readings;
 DROP TABLE note_passages;
 DROP TABLE asking_consents;
