@@ -200,6 +200,52 @@ func TestADaysNextID(t *testing.T) {
 	})
 }
 
+// "Daily notes" deleted for good while a picture of a day in it is shown elsewhere: both
+// rows stay, emptied, and neither is ever brought back. The next IDs are taken.
+func TestDaysEmptiedForGood(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		at := func(s int) string { return hlcAt(time.Now().Add(time.Duration(s-30)*time.Second), "a") }
+		day := w.daily("owner", aDay)
+		w.all("owner", day.makes(at(1), aDay, true, nil)...)
+		_, shown := w.attach(day.note, "boat.png")
+		w.says(day.note, shown)
+		w.says(w.mainNote(w.subnotebook("House")), shown)
+		w.all("owner", op("subnotebook", day.sub, at(28), deletedNow()))
+		w.after(40)
+		w.purge()
+		emptied := func() bool {
+			return w.count("subnotebooks", "id = ? AND sort_key = '' AND deleted_at IS NOT NULL", day.sub) == 1 &&
+				w.count("notes", "id = ? AND sort_key = '' AND deleted_at IS NOT NULL", day.note) == 1
+		}
+		if !emptied() {
+			t.Fatal("the purge didn't leave the two rows, emptied")
+		}
+		late := hlcAt(time.Now().Add(40*24*time.Hour), "a")
+		for _, o := range day.makes(late, aDay, true, nil) {
+			// What starts a row says that its ID is used up, and the rest is refused with it.
+			res := w.push("owner", o)[0]
+			if starts := o.Fields["name"] != nil || o.Fields["day"] != nil; res.Status != "rejected" || starts && res.Code != syncer.UsedUpCode {
+				t.Errorf("a %s that was emptied: %s %q %s", o.Entity, res.Status, res.Code, res.Message)
+			}
+		}
+		if !emptied() {
+			t.Error("an emptied row was brought back")
+		}
+		// The API takes the next of both, and says nothing of a trash.
+		got := w.mustWrite("owner", syncer.Write{Entity: "note", Mode: syncer.Create, Fields: fields(map[string]any{"day": aDay})})
+		if want := syncer.DayNoteID(w.ws, w.users["owner"], aDay, 2); got.ID != want {
+			t.Errorf("the API made %s, want %s", got.ID, want)
+		}
+		if want := syncer.DailySubnotebookID(w.ws, w.users["owner"], 2); got.Fields["subnotebook_id"] != want {
+			t.Errorf("it is in %v, want %s", got.Fields["subnotebook_id"], want)
+		}
+		if !emptied() {
+			t.Error("an emptied row was brought back by the API")
+		}
+	})
+}
+
 // A day with nothing in it but what its template gave goes without a trace, and one in
 // which anyone made anything stays: tags alone, a field filled in, a letter.
 func TestAnUntouchedDayLeavesNothing(t *testing.T) {

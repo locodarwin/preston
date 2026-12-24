@@ -3,6 +3,7 @@
 import { session } from '../session.svelte';
 import { engine } from '../sync/engine.svelte';
 import type { Note, Subnotebook } from '../sync/entities';
+import type { Row } from '../sync/replica.svelte';
 import { canOrganize } from '../roles';
 import { under } from '../tree';
 import { dailySubnotebookId, dayNoteId, TRIES } from './ids';
@@ -30,6 +31,13 @@ export const isDailyHome = (ws: string, subnotebookId: string | null): boolean =
 const isElsewhere = (ws: string, entity: 'note' | 'subnotebook', id: string): boolean =>
 	session.notebooks.some((n) => n.id !== ws && !!engine.replica(n.id)?.get(entity, id));
 
+/**
+ * Whether the server emptied a row for good and keeps it for a picture that is shown
+ * elsewhere (keptpictures.go). It has no place in any list, and doesn't come back.
+ */
+const isEmptied = (row: Row | undefined): boolean =>
+	!!row && row.values.deleted_at != null && row.values.sort_key === '';
+
 /** The first of some IDs that is there and not in the trash, else the first that can be had. */
 function which(
 	ws: string,
@@ -43,7 +51,8 @@ function which(
 		last = id;
 		const row = replica?.get(entity, id);
 		if (row && row.values.deleted_at == null) return { id, there: true };
-		if (free === undefined && !isUsedUp(id) && !isElsewhere(ws, entity, id)) free = id;
+		if (free !== undefined || isEmptied(row) || isUsedUp(id)) continue;
+		if (!isElsewhere(ws, entity, id)) free = id;
 	}
 	return { id: free ?? last, there: false };
 }

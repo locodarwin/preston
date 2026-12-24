@@ -256,6 +256,33 @@ describe('a day', () => {
 		expect(next.made?.subnotebookId).toBe(dailySubnotebookId(ws, 'ada', 1));
 	});
 
+	it('takes the next ID when its own was emptied for good and kept for a picture, and offers no Restore', async () => {
+		const ws = device();
+		const s = session(ws);
+		s.make();
+		const home = dailyHome(ws).id;
+		await setNoteTitle(ws, s.id, 'First snow');
+		// As the server tells it after a purge: deleted, and with nothing in it.
+		const at = new Date().toISOString();
+		const emptied = { deleted_at: at, sort_key: '' };
+		const clocks = Object.fromEntries(
+			['deleted_at', 'sort_key', 'title', 'name'].map((f) => [f, '9999999999999-0000-server'])
+		);
+		lib(ws).remote('note', s.id, { ...emptied, title: '' }, clocks);
+		lib(ws).remote('subnotebook', home, { ...emptied, name: '' }, clocks);
+		expect(lib(ws).get('note', s.id)?.values).toMatchObject(emptied);
+		const next = session(ws);
+		expect(next).toMatchObject({
+			id: dayNoteId(ws, 'ada', DAY, 2),
+			state: 'unmade',
+			trashedHome: null
+		});
+		await setNoteTitle(ws, next.id, 'Second snow');
+		expect(next.made?.subnotebookId).toBe(dailySubnotebookId(ws, 'ada', 2));
+		expect(lib(ws).get('note', s.id)?.values.deleted_at).toBe(at);
+		expect(lib(ws).get('subnotebook', home)?.values.deleted_at).toBe(at);
+	});
+
 	it('has another template once it is given one, without the empty fields of the first', async () => {
 		const ws = device();
 		await template(ws, TEXT, [['Weather', 'short_text']]);
