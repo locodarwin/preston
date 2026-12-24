@@ -41,6 +41,8 @@
 	import { noteHref, noteTitle } from '../../notes';
 	import Button from '../Button.svelte';
 	import FileBadge from './FileBadge.svelte';
+	import { pagePart } from '../../pagePart';
+	import type { OfficeReason } from '../../files/office';
 
 	interface Props {
 		ws: string;
@@ -118,7 +120,14 @@
 		return { destroy: () => watch.disconnect() };
 	}
 	let about = $state(false);
-	let failed = $state(false);
+	/** Whether its viewer could not show it, and why where that is known. */
+	let failed = $state<boolean | OfficeReason>(false);
+	/** Loads a viewer that is kept on the device only once it was used. Without it the file isn't shown. */
+	const viewer = <T,>(load: () => Promise<T>): Promise<T> =>
+		pagePart(load).catch(() => {
+			failed = true;
+			return new Promise<never>(() => {});
+		});
 	$effect(() => {
 		// Another version, another try.
 		void src;
@@ -457,7 +466,13 @@
 			{:else if failed || kind === 'other'}
 				<div class="none">
 					<FileBadge name={file.name} mime={version.mime} />
-					{#if failed && away}
+					{#if failed === 'large'}
+						<strong>This file is too large to show here</strong>
+						<p>Download it to open it.</p>
+					{:else if failed === 'password'}
+						<strong>This file has a password, or is of an old kind</strong>
+						<p>Preston can't show it. Download it to open it in its app.</p>
+					{:else if failed && away}
 						<strong>This file hasn't been opened on this device</strong>
 						<p>Opening it needs a connection. Once opened, it opens here offline too.</p>
 					{:else if failed}
@@ -470,10 +485,8 @@
 						<strong>Preston can't show this kind of file</strong>
 					{/if}
 					<p class="muted">
-						{KIND_NAMES[kind]}, {sizeWords(version.size)}, added {when(
-							version.at
-						)}{#if who(version.uploadedBy)}
-							by {who(version.uploadedBy)}{/if}
+						{KIND_NAMES[kind]}, {sizeWords(version.size)}, added {when(version.at) +
+							(who(version.uploadedBy) ? ` by ${who(version.uploadedBy)}` : '')}
 					</p>
 					<div class="row">
 						<Button variant="primary" onclick={download}><Download size={16} />Download</Button>
@@ -483,8 +496,16 @@
 			{:else}
 				{#key src}
 					{#if kind === 'pdf'}
-						{#await import('./viewers/PdfView.svelte') then { default: View }}
+						{#await viewer(() => import('./viewers/PdfView.svelte')) then { default: View }}
 							<View {src} name={file.name} onfail={() => (failed = true)} />
+						{/await}
+					{:else if kind === 'word'}
+						{#await viewer(() => import('./viewers/WordView.svelte')) then { default: View }}
+							<View {src} name={file.name} onfail={(why) => (failed = why ?? true)} />
+						{/await}
+					{:else if kind === 'excel'}
+						{#await viewer(() => import('./viewers/SheetView.svelte')) then { default: View }}
+							<View {src} name={file.name} onfail={(why) => (failed = why ?? true)} />
 						{/await}
 					{:else if kind === 'image'}
 						{#await import('./viewers/ImageView.svelte') then { default: View }}

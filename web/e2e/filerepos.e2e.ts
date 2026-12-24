@@ -275,9 +275,7 @@ test('each kind of file opens in its viewer', async ({ browser, isMobile }) => {
 	await axe(page);
 
 	await open('Roadmap.docx');
-	// A Word file is downloaded, not shown.
-	await expect(page.locator('iframe')).toHaveCount(0);
-	await expect(page.getByRole('button', { name: 'Download' }).first()).toBeVisible();
+	await expect(page.frameLocator('iframe').getByText('MS02: File repos.')).toBeVisible();
 
 	await open('logo.png');
 	await expect(page.getByRole('img', { name: 'logo.png' })).toBeVisible();

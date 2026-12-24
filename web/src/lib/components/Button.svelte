@@ -70,6 +70,12 @@
 		background: var(--button-ghost-hover);
 		color: var(--text-primary);
 	}
+	/* One that stays on, such as a viewer's Page view. */
+	.secondary[aria-pressed='true'],
+	.ghost[aria-pressed='true'] {
+		background: var(--accent-soft);
+		color: var(--accent-text);
+	}
 	.danger {
 		background: transparent;
 		border-color: var(--button-danger);

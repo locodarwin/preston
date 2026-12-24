@@ -83,10 +83,18 @@
 <p>
 	A file opens in Preston, with its details, where it is used and its versions beside it. On a phone
 	it fills the screen, and More at the top holds what the buttons do, with Versions and details for
-	the rest. Preston shows PDFs page by page, pictures, Markdown, text and code with line numbers,
-	and audio and video in the browser's own player. Other files, such as Word documents, show their
-	details and Download. A picture has arrows to the previous and next picture in its folder, and two
-	fingers zoom it on a phone.
+	the rest. Preston shows PDFs and Word documents page by page, Excel workbooks sheet by sheet,
+	pictures, Markdown, text and code with line numbers, and audio and video in the browser's own
+	player. Other files show their details and Download. A picture has arrows to the previous and next
+	picture in its folder, and two fingers zoom it on a phone.
+</p>
+<p>
+	Word documents and Excel workbooks are for reading: change them in their own app, then upload a
+	new version. On a phone a Word document starts as text at a size you can read, and Page view shows
+	its pages. A workbook shows what each cell had when it was last saved, up to 2,000 rows and 200
+	columns of a sheet, and says so when there is more. Nothing inside these files runs or loads
+	anything from the internet, so pictures that are only linked to are left out. One that is very
+	large, or has a password, isn't shown, and Download is there for it.
 </p>
 
 <h2 id="editing" tabindex="-1">Editing and versions</h2>

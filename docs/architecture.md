@@ -455,6 +455,15 @@ A subnotebook has a short history of its own: that it was handed over, made priv
 
 Taking a notebook or subnotebook out whole and bringing it into another notebook, in this Preston or another, comes in a later step. The model leaves room for it. Every row names what it belongs to by ID, so a copy is all rows of a subnotebook with new IDs, as is made already for an owner who leaves. The place of a note is two fields, so a bundle can be brought into a notebook, a subnotebook, under a note or into Unfiled by setting those of its top notes. Templates and files are referred to and can be left out or brought along.
 
+### Word and Excel files
+
+They are anyone's, so nothing in one runs, fetches anything or holds the page up. Both are read in a worker (`web/src/lib/files/worker.ts`) that is ended after 10 seconds, with limits on the file (25 MB), on one part of it (50 MB) and on all parts read (100 MB), counted as they unpack, whatever the zip says. XML with a document type is refused.
+
+- Excel (`sheets.ts`): the worker gives back plain data, and the page draws a table of it, some rows at a time: at most 2,000 rows and 200 columns of a sheet, and 100,000 cells of a workbook.
+- Word (`word.ts`, `drawWord.ts`, `WordView.svelte`): docx-preview draws it, in the page, where it can't be interrupted. It never sees the file. The worker writes a new one of only the parts that are drawn, once their elements, letters, depth, styles, lists and pictures are within limits. Every element docx-preview asks for is made by us from a list of allowed ones, and drawing ends past 60,000 of them or 1.5 seconds. Its CSS is read by the browser and only rules for the document's own classes that name no address are kept. The frame it is drawn in runs no scripts, and its own content policy allows only the file's pictures and the app's fonts.
+
+`e2e/office.e2e.ts` opens a file that points at another server in every way we know and expects no request, and files made to be slow, which must not hold the page up for 2 seconds.
+
 ## Starting
 
 The build gathers what the app starts with into a few files (`web/scripts/startup-chunks.mjs`) and has `index.html` ask for them at once (`web/scripts/first-paint.mjs`). What only some people open loads when it is asked for. `web/scripts/size-budget.mjs` holds each note to 200 KB in 30 files.
