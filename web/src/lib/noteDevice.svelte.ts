@@ -1,12 +1,13 @@
 // What this device remembers of how notes are read on it, for this person alone: which
-// headings are folded, which notes are open only to read, whether words are counted, and the
-// notes open in tabs, for who has them.
+// headings are folded, which notes are open only to read, whether words are counted, the
+// notes open in tabs, for who has them, and the note that is beside another.
 // Loaded with a note. Under preston. keys, so signing out forgets it.
 const FOLDS = 'preston.notes.folds';
 const READING = 'preston.notes.reading';
 const COUNT = 'preston.notes.count';
 const IN_TABS = 'preston.notes.inTabs';
 const TABS = 'preston.notes.tabs';
+const BESIDE = 'preston.notes.beside';
 /** How many tabs there are at most. */
 const MOST_TABS = 12;
 /** How many notes are remembered: those changed last. */
@@ -45,6 +46,14 @@ function readTabs(): Record<string, string[]> {
 	const had = read(TABS);
 	if (!had || typeof had !== 'object') return {};
 	return Object.fromEntries(Object.entries(had).map(([ws, ids]) => [ws, strings(ids)]));
+}
+
+function readBeside(): Record<string, string | null | undefined> {
+	const had = read(BESIDE);
+	if (!had || typeof had !== 'object') return {};
+	return Object.fromEntries(
+		Object.entries(had).filter(([, id]) => id === null || typeof id === 'string')
+	);
 }
 
 /** The tabs once a note has one too, or null when it has. The first of too many goes. */
@@ -106,6 +115,16 @@ class NoteDevice {
 			ws,
 			this.tabs(ws).filter((id) => id !== noteId)
 		);
+	}
+
+	#beside = $state.raw(readBeside());
+
+	/** The note beside the one that is open: null before one is chosen, undefined with none. */
+	beside = (ws: string): string | null | undefined => this.#beside[ws];
+
+	setBeside(ws: string, noteId: string | null | undefined) {
+		this.#beside = { ...this.#beside, [ws]: noteId };
+		write(BESIDE, this.#beside);
 	}
 
 	#setTabs(ws: string, ids: string[]) {

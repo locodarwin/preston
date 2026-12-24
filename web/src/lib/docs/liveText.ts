@@ -30,6 +30,7 @@ import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import { Plugin } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { keepFitting } from './fitting';
+import { writingBy } from './undo';
 
 /** Whether a line anywhere holds a text that is not shown as one: a second beside the first, or an empty one. */
 function holdsUnshown(parent: Y.XmlFragment): boolean {
@@ -46,6 +47,8 @@ export const LiveText = Collaboration.extend({
 		const plugins = this.parent?.() ?? [];
 		const sync = plugins.find((p) => p.spec.key === ySyncPluginKey)!;
 		const made = sync.spec.view!;
+		const undo = (this.options.yUndoOptions as { undoManager?: Y.UndoManager } | undefined)
+			?.undoManager;
 		sync.spec.view = (view) => {
 			const frag = ySyncPluginKey.getState(view.state)!.type as Y.XmlFragment;
 			// Before the editor looks, at first and at each change.
@@ -60,7 +63,7 @@ export const LiveText = Collaboration.extend({
 				update: (now, before) => {
 					const { doc } = now.state;
 					if (!frag.length && doc.childCount === 1 && doc.eq(doc.type.createAndFill()!)) return;
-					own.update?.(now, before);
+					writingBy(undo, () => own.update?.(now, before));
 				}
 			};
 		};

@@ -59,6 +59,8 @@ test('a note shows inside another as it is, and never inside itself', async ({ p
 	await page.keyboard.type('After');
 	const box = page.getByRole('region', { name: 'Moon, shown here' });
 	await expect(box).toContainText('It pulls the water.');
+	// As high as its text, and not as a note by itself is.
+	expect((await box.boundingBox())!.height).toBeLessThan(200);
 	const saved = async (of: string) =>
 		(await apiCall(page, 'GET', `/notebooks/${ws}/notes/${of}`)).body.body as string;
 	await expect

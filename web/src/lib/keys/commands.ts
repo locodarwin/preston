@@ -140,6 +140,13 @@ export const COMMANDS = [
 		inFields: true
 	},
 	{
+		id: 'note.beside',
+		name: 'Show or close a note beside this one',
+		scope: 'elsewhere',
+		keys: ['Mod+Alt+s'],
+		inFields: true
+	},
+	{
 		id: 'tab.next',
 		name: 'Go to the next note tab',
 		scope: 'elsewhere',

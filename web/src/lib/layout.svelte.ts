@@ -8,6 +8,8 @@ export const NOTE_TREE = { min: 160, max: 480, initial: 240 };
 export const NOTE_WIDTH = { min: 420, max: 3840, initial: 760 };
 // The panel beside the note shows only when at least this much is left over.
 export const NOTE_SIDE_MIN = 200;
+// Two notes side by side have at least this much each.
+export const BESIDE_MIN = 380;
 
 const KEYS = {
 	collapsed: 'preston.sidebar.collapsed',
