@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { settingsNotebook } from '#lib/settingsNotebook.svelte.js';
+	import { part } from '#lib/part.js';
 	// The notebook's themes load apart, so Settings stays small for everyone else.
 	const ws = $derived(settingsNotebook());
 </script>
@@ -15,7 +16,7 @@
 		</p>
 	</section>
 {:else if ws}
-	{#await import('#lib/components/themes/NotebookThemes.svelte') then { default: NotebookThemes }}
+	{#await part(() => import('#lib/components/themes/NotebookThemes.svelte')) then { default: NotebookThemes }}
 		<NotebookThemes ws={ws.id} />
 	{/await}
 {/if}

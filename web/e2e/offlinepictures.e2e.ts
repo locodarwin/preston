@@ -4,6 +4,7 @@
 import { expect, test, type Page } from './test';
 import {
 	apiCall,
+	controlled,
 	make,
 	makeNote,
 	noteAt,
@@ -137,6 +138,15 @@ test('dropped, chosen and chosen from Files, offline, and in the list of the not
 	await dialog.getByRole('button', { name: 'Files', exact: true }).click();
 	await dialog.getByRole('button', { name: 'Notebook Files' }).click();
 	await dialog.getByRole('button', { name: 'chart.png' }).click();
+	if (!(await ada.evaluate(() => 'caches' in window))) {
+		// Over plain HTTP the browser keeps no files for the app (Cache Storage), and it says so.
+		const why = 'That image is not on this device. Getting it needs a connection.';
+		await expect(dialog.getByText(why)).toBeVisible();
+		await expect(dialog.getByText('Adding an image needs a connection.')).toHaveCount(0);
+		await dialog.getByRole('button', { name: 'This note', exact: true }).click();
+		await expect(dialog.getByText(why)).toHaveCount(0);
+		return;
+	}
 	await expect(dialog).toBeHidden();
 	await shows(ada, 'chart', 50);
 
@@ -409,6 +419,7 @@ test('many large pictures go one at a time, and what the browser lent for them i
 	});
 	await ada.reload();
 	await expect(noteText(ada)).toContainText('Low tide');
+	await controlled(ada);
 	const lent = () => ada.evaluate(() => (window as unknown as { lent: Set<string> }).lent.size);
 	const before = await lent();
 	let [now, most] = [0, 0];

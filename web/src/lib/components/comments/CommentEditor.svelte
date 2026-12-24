@@ -16,6 +16,7 @@
 	import { openText, Steady } from '../../sync/openTexts';
 	import { session } from '../../session.svelte';
 	import { imageShows, type ReferenceSource } from './commentSources';
+	import { part } from '../../part';
 
 	interface Props {
 		ws: string;
@@ -136,16 +137,18 @@
 		const el = element;
 		let made: Editor | undefined;
 		let destroyed = false;
-		void Promise.all([
-			import('@tiptap/core'),
-			import('../../docs/ownMarkdown'),
-			import('@tiptap/extensions'),
-			import('../../docs/comments'),
-			import('../doc/DocTools.svelte'),
-			import('../../docs/imageInput'),
-			import('../../docs/imageView'),
-			import('../../docs/readCursor')
-		]).then(
+		void part(() =>
+			Promise.all([
+				import('@tiptap/core'),
+				import('../../docs/ownMarkdown'),
+				import('@tiptap/extensions'),
+				import('../../docs/comments'),
+				import('../doc/DocTools.svelte'),
+				import('../../docs/imageInput'),
+				import('../../docs/imageView'),
+				import('../../docs/readCursor')
+			])
+		).then(
 			([
 				{ Editor },
 				{ editorMarkdown },

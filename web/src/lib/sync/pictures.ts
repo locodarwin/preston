@@ -415,18 +415,29 @@ async function moveTo(p: Picture, replica: Replica, but: ReadonlySet<string>): P
 const GONE = 'The note it was in was moved to a place you can’t see, or deleted for good.';
 const LEFT = 'You are no longer in the notebook it was in.';
 
+/** The last of the pictures being put aside. */
+let aside: Promise<unknown> = Promise.resolve();
+
 /**
  * Puts pictures that can't be sent in Recovered text, and says so. It rejects if they
- * could not be kept there, and those are here still.
+ * could not be kept there, and those are here still. One after the other: a note that goes
+ * and a try to send its pictures come on them at the same time, and they are said once.
  */
-async function setAside(lost: { p: Picture; why: string }[], replica?: Replica): Promise<void> {
-	if (!lost.length) return;
+function setAside(lost: { p: Picture; why: string }[], replica?: Replica): Promise<void> {
+	if (!lost.length) return Promise.resolve();
+	const done = aside.then(() => putAside(lost, replica));
+	aside = done.catch(() => {});
+	return done;
+}
+
+async function putAside(lost: { p: Picture; why: string }[], replica?: Replica): Promise<void> {
 	const user = engine.user ?? '';
 	const shelf = await Shelf.of(user);
 	const kept: typeof lost = [];
 	try {
 		for (const one of lost) {
 			const { p, why } = one;
+			if (!(await local.pictures.get(p.id))) continue;
 			const from = replica ?? engine.replica(p.ws);
 			if (await keep(user, p.ws, [lostFile(p, why)], from, shelf)) kept.push(one);
 			await take(p.id);

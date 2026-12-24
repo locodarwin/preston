@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
 	import Keys from '../../components/help/Keys.svelte';
 </script>
 
@@ -162,7 +163,8 @@
 <p>
 	The folders and the lists of files are on your device, so they show offline. A file's contents are
 	kept once you have opened it, and open offline after that; one you have never opened needs a
-	connection.
+	connection. That takes an address that
+	<HelpLink topic="offline-and-sync" section="https">starts with https://</HelpLink>.
 </p>
 
 <h2 id="room" tabindex="-1">Room for files</h2>

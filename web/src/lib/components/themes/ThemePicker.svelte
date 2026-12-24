@@ -8,6 +8,7 @@
 	import { uuid } from '../../uuid';
 	import ThemeCard from './ThemeCard.svelte';
 	import { BASE_NAMES } from './names';
+	import { part } from '../../part';
 
 	// The theme: the four built-ins, those made from Omarchy's, the
 	// notebook's, then the person's own, as a group of radio buttons drawn
@@ -152,7 +153,7 @@
 		</div>
 	{/if}
 	{#if offered.length}
-		{#await import('./NotebookPicks.svelte') then { default: NotebookPicks }}
+		{#await part(() => import('./NotebookPicks.svelte')) then { default: NotebookPicks }}
 			{#each offered as g (g.ws)}
 				<NotebookPicks
 					{group}

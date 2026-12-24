@@ -1,10 +1,10 @@
 // Telling the person a new version of Preston is out, and reloading into it.
 //
 // Two things say so. The service worker takes over as soon as a new build
-// is installed (it skips waiting), and the old page may then fail to load
-// a lazily loaded part, so either of those offers a reload. And the server
-// refuses a push from an app that syncs another version of the data
-// (update_required): the sync engine stops sending and keeps every edit,
+// is installed (it skips waiting), and a page of the old one may ask for a part
+// that the server no longer has (part.ts), so either of those offers a reload.
+// And the server refuses a push from an app that syncs another version of the
+// data (update_required): the sync engine stops sending and keeps every edit,
 // and the toast asks for the reload that sends them. Both stay on screen;
 // only the first can be closed, since the second means edits are waiting.
 import { CLAIM } from './appCache';
@@ -29,10 +29,12 @@ export class Updates {
 	/**
 	 * Offers the reload, once: a second offer for the same reason changes
 	 * nothing, and one saying sync has stopped replaces one that only says
-	 * a new version is ready.
+	 * a new version is ready. `again`: also where the person closed it, for one
+	 * who asks for what only the new version has.
 	 */
-	offer(reason: UpdateReason) {
-		if (this.reason === reason || this.reason === 'required') return;
+	offer(reason: UpdateReason, again = false) {
+		const isOpen = toasts.items.some((t) => t.id === this.#toast);
+		if (this.reason === 'required' || (this.reason === reason && (isOpen || !again))) return;
 		if (this.#toast) toasts.dismiss(this.#toast);
 		this.reason = reason;
 		this.#toast = toasts.show(UPDATE_MESSAGES[reason], {
@@ -70,7 +72,7 @@ function browserEnv(): UpdateEnv {
 
 /**
  * Listens for a new build: a new service worker taking over a page it
- * already controlled, or a part of the app that no longer loads. It asks
+ * already controlled. It asks
  * for a new service worker every half hour and when the connection comes
  * back. Returns what stops it.
  */
@@ -82,7 +84,6 @@ export function watchUpdates(env: UpdateEnv = browserEnv(), into: Updates = upda
 		if (controlled) into.offer('deployed');
 		controlled = true;
 	};
-	const onChunk = () => into.offer('deployed');
 	const check = () => {
 		void sw
 			?.getRegistration()
@@ -95,12 +96,10 @@ export function watchUpdates(env: UpdateEnv = browserEnv(), into: Updates = upda
 	void sw?.ready.then((r) => {
 		if (!sw.controller) r.active?.postMessage(CLAIM);
 	});
-	env.window.addEventListener('vite:preloadError', onChunk);
 	env.window.addEventListener('online', check);
 	const stop = env.every(check, CHECK_MS);
 	return () => {
 		sw?.removeEventListener('controllerchange', onController);
-		env.window.removeEventListener('vite:preloadError', onChunk);
 		env.window.removeEventListener('online', check);
 		stop();
 	};

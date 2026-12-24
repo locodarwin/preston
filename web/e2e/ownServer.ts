@@ -1,6 +1,13 @@
 // A server of a test's own, for what no other test may feel: stopping it, and
 // restoring its database from a backup, as its host would.
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import {
+	chromium,
+	expect,
+	test,
+	type Browser,
+	type BrowserContext,
+	type Page
+} from '@playwright/test';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import {
 	closeSync,
@@ -235,5 +242,34 @@ export class OwnServer {
 			storageState: { cookies: [], origins: [] }
 		});
 		return { context, page: await context.newPage() };
+	}
+}
+
+/**
+ * Preston at an address of a home network over plain HTTP, in a browser of its own, which knows
+ * where that is: no service worker, no locks and no passkeys. A test's own errors in the page
+ * nobody caught are looked for there too.
+ */
+export async function overPlainHttp(
+	run: (made: {
+		server: OwnServer;
+		browser: Browser;
+		context: BrowserContext;
+		page: Page;
+	}) => Promise<void>
+) {
+	const info = test.info();
+	const server = await OwnServer.start(`${info.project.name}-${info.testId}`, 'preston.test');
+	const args = ['--host-resolver-rules=MAP preston.test 127.0.0.1'];
+	const browser = await chromium.launch({ args });
+	try {
+		const made = await server.setUp(browser);
+		const errors: unknown[] = [];
+		made.context.on('weberror', (e) => errors.push(e.error()));
+		await run({ server, browser, ...made });
+		expect(errors, 'errors in the page that nobody caught').toEqual([]);
+	} finally {
+		await browser.close();
+		await server.end();
 	}
 }

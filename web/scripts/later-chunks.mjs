@@ -9,10 +9,12 @@
 // - Files' viewers of PDFs, with pdf.js and its worker, and of Word documents,
 //   with docx-preview: neither is kept until one of its files is opened.
 //
+// And writes _app/parts.json, the list of the rest.
+//
 // Run by `npm run build`, after vite build, since only the build's manifest
 // says which hashed file holds what.
 
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
@@ -80,14 +82,49 @@ const marker = 'preston:later';
 const sw = readFileSync(swPath, 'utf8');
 if (sw.split(marker).length !== 2) throw new Error(`service-worker.js has no single ${marker}`);
 const patched = sw.replace(marker, later.join(','));
-writeFileSync(swPath, patched);
-// The precompressed copies are made again from the worker as it now is.
-if (existsSync(swPath + '.br'))
-	writeFileSync(
-		swPath + '.br',
-		brotliCompressSync(patched, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } })
-	);
-if (existsSync(swPath + '.gz')) writeFileSync(swPath + '.gz', gzipSync(patched, { level: 9 }));
+writeBoth(swPath, patched);
+
+/** Writes a file with its compressed copies. */
+function writeBoth(path, text) {
+	writeFileSync(path, text);
+	const params = { [constants.BROTLI_PARAM_QUALITY]: 11 };
+	writeFileSync(path + '.br', brotliCompressSync(text, { params }));
+	writeFileSync(path + '.gz', gzipSync(text, { level: 9 }));
+}
+
+// The rest once more as a list, for a page with no service worker to hold them (src/lib/ahead.ts):
+// first what the notebook and a subnotebook's page lead to. No fonts, which a page loads as it
+// draws, and nothing of the pages under dev/.
+const dictionary = JSON.parse(
+	readFileSync(join(web, '.svelte-kit/generated/build/client-optimized/app.js'), 'utf8').match(
+		/export const dictionary = (\{[\s\S]*?\});/
+	)[1]
+);
+const nodesOf = ([page, layouts = []]) =>
+	[...layouts, page].map((n) => `.svelte-kit/generated/build/client-optimized/nodes/${n}.js`);
+const routes = Object.keys(dictionary).filter((r) => !r.startsWith('/dev'));
+const first = ['/(app)', '/(app)/subnotebooks/[id]'];
+const queue = [...first, ...routes].flatMap((r) => nodesOf(dictionary[r]));
+const ahead = new Set();
+// It grows as it is read: nearest first.
+for (const k of queue) {
+	if (ahead.has(k) || !manifest[k]) continue;
+	ahead.add(k);
+	queue.push(...(manifest[k].imports ?? []), ...(manifest[k].dynamicImports ?? []));
+}
+const list = [...new Set([...ahead].flatMap((k) => filesOf(k, true)))].filter(
+	(f) => /\.(js|css)$/.test(f) && !later.includes(f)
+);
+// Diagrams, styles and the workers are not modules of the page, or large ones that it may never
+// draw with: the browser's cache keeps them.
+const cached = new Set([...kept].filter((k) => !app.has(k)).flatMap((k) => filesOf(k, false)));
+const isModule = (f) => f.endsWith('.js') && !f.includes('/workers/') && !cached.has(f);
+const parts = {
+	modules: list.filter(isModule).map((f) => '/' + f),
+	files: list.filter((f) => !isModule(f)).map((f) => '/' + f)
+};
+const { version } = JSON.parse(readFileSync(join(build, '_app/version.json'), 'utf8'));
+writeBoth(join(build, '_app/parts.json'), JSON.stringify({ version, ...parts }));
 
 const kb = (n) => `${Math.round(n / 1024)} KB`;
 const size = (list) => list.reduce((n, f) => n + statSync(join(build, f)).size, 0);

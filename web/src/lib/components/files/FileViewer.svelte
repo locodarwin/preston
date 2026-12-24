@@ -41,8 +41,8 @@
 	import { noteHref, noteTitle } from '../../notes';
 	import Button from '../Button.svelte';
 	import FileBadge from './FileBadge.svelte';
-	import { pagePart } from '../../pagePart';
 	import type { OfficeReason } from '../../files/office';
+	import { part } from '../../part';
 
 	interface Props {
 		ws: string;
@@ -123,11 +123,7 @@
 	/** Whether its viewer could not show it, and why where that is known. */
 	let failed = $state<boolean | OfficeReason>(false);
 	/** Loads a viewer that is kept on the device only once it was used. Without it the file isn't shown. */
-	const viewer = <T,>(load: () => Promise<T>): Promise<T> =>
-		pagePart(load).catch(() => {
-			failed = true;
-			return new Promise<never>(() => {});
-		});
+	const viewer = <T,>(load: () => Promise<T>): Promise<T> => part(load, () => (failed = true));
 	$effect(() => {
 		// Another version, another try.
 		void src;
@@ -474,7 +470,10 @@
 						<p>Preston can't show it. Download it to open it in its app.</p>
 					{:else if failed && away}
 						<strong>This file hasn't been opened on this device</strong>
-						<p>Opening it needs a connection. Once opened, it opens here offline too.</p>
+						<p>
+							Opening it needs a connection.
+							{#if isSecureContext}Once opened, it opens here offline too.{/if}
+						</p>
 					{:else if failed}
 						<strong>Preston couldn't show this file</strong>
 						<p>
@@ -508,11 +507,11 @@
 							<View {src} name={file.name} onfail={(why) => (failed = why ?? true)} />
 						{/await}
 					{:else if kind === 'image'}
-						{#await import('./viewers/ImageView.svelte') then { default: View }}
+						{#await part(() => import('./viewers/ImageView.svelte')) then { default: View }}
 							<View {ws} {src} {file} mime={version.mime} onfail={() => (failed = true)} />
 						{/await}
 					{:else if kind === 'audio' || kind === 'video'}
-						{#await import('./viewers/MediaView.svelte') then { default: View }}
+						{#await part(() => import('./viewers/MediaView.svelte')) then { default: View }}
 							<View
 								{src}
 								name={file.name}
@@ -521,7 +520,7 @@
 							/>
 						{/await}
 					{:else if kind === 'markdown'}
-						{#await import('./viewers/MarkdownView.svelte') then { default: View }}
+						{#await part(() => import('./viewers/MarkdownView.svelte')) then { default: View }}
 							<View
 								{src}
 								name={file.name}
@@ -532,7 +531,7 @@
 							/>
 						{/await}
 					{:else}
-						{#await import('./viewers/TextView.svelte') then { default: View }}
+						{#await part(() => import('./viewers/TextView.svelte')) then { default: View }}
 							<View
 								{src}
 								name={file.name}

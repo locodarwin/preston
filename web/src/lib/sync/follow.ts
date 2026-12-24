@@ -19,17 +19,31 @@ export function follow<T>(
 	let stopped = false;
 	let wait = AGAIN;
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	/** The readings so far, and the last of them that was cut off. */
+	let begun = 0;
+	let cut = 0;
 	const begin = () => {
-		const reading = () =>
-			read().catch((err) => {
-				const name = (err as Error | null)?.name;
-				if (name === 'DatabaseClosedError' || name === 'AbortError') again();
-				throw err;
-			});
+		const reading = () => {
+			const n = ++begun;
+			return read().then(
+				(value) => ({ n, value }),
+				(err) => {
+					const name = (err as Error | null)?.name;
+					if (name === 'DatabaseClosedError' || name === 'AbortError') {
+						cut = Math.max(cut, n);
+						again();
+					}
+					throw err;
+				}
+			);
+		};
 		return liveQuery(reading).subscribe({
-			next: (value) => {
-				clearTimeout(timer);
-				wait = AGAIN;
+			next: ({ n, value }) => {
+				// What an earlier reading gave can come after a later one was cut off.
+				if (n > cut) {
+					clearTimeout(timer);
+					wait = AGAIN;
+				}
 				next(value);
 			},
 			error

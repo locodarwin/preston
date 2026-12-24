@@ -1,3 +1,7 @@
+<script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
+</script>
+
 <h2 id="second-step" tabindex="-1">A second step after the email link</h2>
 <p>
 	An email link signs you in to Preston by proving you can read your email. A second step asks for
@@ -50,6 +54,11 @@
 	under Passkeys, not Security keys. Then Sign in with a passkey asks you to touch it and type its
 	PIN, with no email link at all. A passkey has to check it's you, so a key with no PIN can't be
 	added or sign in this way: sign in with an email link and set a PIN on the key first.
+</p>
+<p>
+	Security keys and passkeys work only where the address of your Preston
+	<HelpLink topic="offline-and-sync" section="https">starts with https://</HelpLink>. An
+	authenticator app works at any address.
 </p>
 
 <h2 id="using-it" tabindex="-1">Signing in with it</h2>

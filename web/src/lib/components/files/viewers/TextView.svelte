@@ -6,6 +6,7 @@
 	import { copyText } from '../../../clipboard';
 	import { toasts } from '../../../toasts.svelte';
 	import Button from '../../Button.svelte';
+	import { insist } from '../../../part';
 
 	interface Props {
 		src: string;
@@ -69,7 +70,7 @@
 		const lang = languageOf(name);
 		if (!lang || shown.length > 500_000) return;
 		let stale = false;
-		void import('lowlight').then(({ common, createLowlight }) => {
+		void insist(() => import('lowlight')).then(({ common, createLowlight }) => {
 			if (stale) return;
 			const low = createLowlight(common);
 			if (!low.registered(lang)) return;

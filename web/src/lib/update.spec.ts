@@ -76,13 +76,15 @@ describe('watchUpdates', () => {
 		for (const stop of stops) stop();
 	});
 
-	it('offers one when a part of the app no longer loads', () => {
+	it('comes back once closed only for who asks for what the new version has', () => {
 		const u = new Updates();
-		const f = fakeEnv({});
-		const stop = watchUpdates(f.env, u);
-		f.win.dispatchEvent(new Event('vite:preloadError'));
-		expect(u.reason).toBe('deployed');
-		stop();
+		u.offer('deployed');
+		toasts.dismiss(toasts.items[0].id);
+		u.offer('deployed');
+		expect(toasts.items).toHaveLength(0);
+		u.offer('deployed', true);
+		u.offer('deployed', true);
+		expect(toasts.items).toHaveLength(1);
 	});
 
 	it('looks for a new build every half hour and on reconnecting', async () => {

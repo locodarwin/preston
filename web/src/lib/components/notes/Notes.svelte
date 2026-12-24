@@ -58,6 +58,7 @@
 	import PickBar from './PickBar.svelte';
 	import TagBox from './TagBox.svelte';
 	import { Picking, treeOrder } from './picking.svelte';
+	import { insist, part } from '../../part';
 
 	interface Props {
 		ws: string;
@@ -146,7 +147,7 @@
 		const notebook = ws;
 		let stop: (() => void) | undefined;
 		let gone = false;
-		void import('../../sync/lostInNotes.svelte').then(({ followNotes }) => {
+		void insist(() => import('../../sync/lostInNotes.svelte')).then(({ followNotes }) => {
 			if (!gone) stop = followNotes(notebook);
 		});
 		return () => {
@@ -751,7 +752,7 @@
 	{#if template}
 		<div class="screen">
 			{#if template === 'list' || !replica?.template(template)}
-				{#await import('./Templates.svelte') then { default: Templates }}
+				{#await part(() => import('./Templates.svelte')) then { default: Templates }}
 					<Templates
 						{ws}
 						{heading}
@@ -762,7 +763,7 @@
 				{/await}
 			{:else}
 				{@const shown = replica.template(template)!}
-				{#await import('./TemplateEditor.svelte') then { default: TemplateEditor }}
+				{#await part(() => import('./TemplateEditor.svelte')) then { default: TemplateEditor }}
 					{#key shown.id}
 						<TemplateEditor {ws} template={shown} {heading} onclose={() => void openTemplates()} />
 					{/key}
@@ -846,7 +847,7 @@
 
 {#if making && (making.under?.subnotebookId ?? subnotebookId) !== null}
 	{@const m = making}
-	{#await import('./NewNote.svelte') then { default: NewNote }}
+	{#await part( () => import('./NewNote.svelte'), () => (making = null) ) then { default: NewNote }}
 		<NewNote
 			{ws}
 			subnotebookId={(m.under?.subnotebookId ?? subnotebookId)!}
@@ -885,7 +886,7 @@
 {/if}
 {#if asking}
 	{@const { what, moved, to } = asking}
-	{#await import('./ToUnfiled.svelte') then { default: ToUnfiled }}
+	{#await part( () => import('./ToUnfiled.svelte'), () => (asking = null) ) then { default: ToUnfiled }}
 		<ToUnfiled
 			{ws}
 			notes={moved}

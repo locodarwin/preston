@@ -1,7 +1,8 @@
 // A window that is closed, or crashes, before its edits are sent, while another one of
 // Preston stays open: that one sends them within seconds, and shows them. On HTTPS, and at
 // an address on plain HTTP, where the browser has no locks and no service worker.
-import { OwnServer } from './ownServer';
+import { HOST } from '../playwright.config';
+import { overPlainHttp } from './ownServer';
 import {
 	apiCall,
 	held,
@@ -12,15 +13,7 @@ import {
 	serverNote,
 	SIGNED_OUT
 } from './helpers';
-import {
-	chromium,
-	expect,
-	routed,
-	test,
-	type Browser,
-	type BrowserContext,
-	type Page
-} from './test';
+import { expect, routed, test, type Browser, type BrowserContext, type Page } from './test';
 
 interface Place {
 	page: Page;
@@ -100,15 +93,8 @@ routed('what a window had not sent as it closed is sent by the one left', async 
 	await closes(await onHttps(browser));
 });
 
-routed('the same at an address on plain HTTP, with two windows left', async () => {
-	const name = `${test.info().project.name}-${test.info().testId}`;
-	const server = await OwnServer.start(name, 'preston.test');
-	const args = ['--host-resolver-rules=MAP preston.test 127.0.0.1'];
-	const browser = await chromium.launch({ args });
-	try {
-		const { page, context } = await server.setUp(browser);
-		const errors: unknown[] = [];
-		context.on('weberror', (e) => errors.push(e.error()));
+routed('the same at an address on plain HTTP, with two windows left', () =>
+	overPlainHttp(async ({ page, context }) => {
 		expect(await page.evaluate(() => [isSecureContext, 'locks' in navigator])).toEqual([
 			false,
 			false
@@ -119,14 +105,11 @@ routed('the same at an address on plain HTTP, with two windows left', async () =
 		await third.goto(noteAt(place.ws, place.id));
 		await closes(place);
 		await expect(noteText(third)).toHaveText('Glass. And putty. And nails.!');
-		expect(errors).toEqual([]);
-	} finally {
-		await browser.close();
-		await server.end();
-	}
-});
+	})
+);
 
 routed('what a window had not sent as it crashed is sent by the one left', async ({ browser }) => {
+	test.skip(HOST !== 'localhost', 'without locks a crashed window looks like a slow one (left.ts)');
 	const place = await onHttps(browser);
 	const crashing = await another(place, true);
 	await type(crashing, ' And putty.');

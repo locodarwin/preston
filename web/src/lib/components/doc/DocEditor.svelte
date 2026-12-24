@@ -29,6 +29,7 @@
 	import type { MarkdownCopy } from '../../docs/markdownCopy';
 	import type { DocToolsApi, ToolbarParts } from '../../docs/toolbar';
 	import type { NoteSpelling } from './spelling';
+	import { part } from '../../part';
 
 	interface Props {
 		ws: string;
@@ -343,29 +344,31 @@
 		let made: Editor | undefined;
 		let checker: NoteSpelling | undefined;
 		let destroyed = false;
-		Promise.all([
-			import('@tiptap/core'),
-			import('../../docs/extensions'),
-			import('@tiptap/extensions'),
-			import('../../docs/ownMarkdown'),
-			import('../../docs/liveText'),
-			import('@tiptap/extension-collaboration-caret'),
-			import('../../sync/docs'),
-			readOnly ? null : import('./DocTools.svelte'),
-			import('../../docs/linkview'),
-			import('../../docs/commentMarks'),
-			import('../../docs/nodeviews.svelte'),
-			import('../../docs/formatting'),
-			import('../../docs/diagrams'),
-			import('../../docs/imageInput'),
-			import('../../docs/undo'),
-			import('../../docs/markdownCopy'),
-			import('../../docs/readCursor'),
-			import('../../sync/lostInNotes.svelte'),
-			import('@tiptap/pm/state'),
-			note && !readOnly ? import('./DocToolbar.svelte') : null,
-			readOnly ? null : import('./spelling')
-		]).then(
+		part(() =>
+			Promise.all([
+				import('@tiptap/core'),
+				import('../../docs/extensions'),
+				import('@tiptap/extensions'),
+				import('../../docs/ownMarkdown'),
+				import('../../docs/liveText'),
+				import('@tiptap/extension-collaboration-caret'),
+				import('../../sync/docs'),
+				readOnly ? null : import('./DocTools.svelte'),
+				import('../../docs/linkview'),
+				import('../../docs/commentMarks'),
+				import('../../docs/nodeviews.svelte'),
+				import('../../docs/formatting'),
+				import('../../docs/diagrams'),
+				import('../../docs/imageInput'),
+				import('../../docs/undo'),
+				import('../../docs/markdownCopy'),
+				import('../../docs/readCursor'),
+				import('../../sync/lostInNotes.svelte'),
+				import('@tiptap/pm/state'),
+				note && !readOnly ? import('./DocToolbar.svelte') : null,
+				readOnly ? null : import('./spelling')
+			])
+		).then(
 			([
 				{ Editor, Extension },
 				{ docExtensions },
@@ -628,14 +631,16 @@
 		const md = markdown;
 		let made: Editor | undefined;
 		let destroyed = false;
-		Promise.all([
-			import('@tiptap/core'),
-			import('../../docs/extensions'),
-			import('../../docs/ownMarkdown'),
-			import('../../docs/linkview'),
-			import('../../docs/nodeviews.svelte'),
-			import('../../docs/formatting')
-		]).then(
+		part(() =>
+			Promise.all([
+				import('@tiptap/core'),
+				import('../../docs/extensions'),
+				import('../../docs/ownMarkdown'),
+				import('../../docs/linkview'),
+				import('../../docs/nodeviews.svelte'),
+				import('../../docs/formatting')
+			])
+		).then(
 			([{ Editor }, { docExtensions }, { editorMarkdown }, { LinkView }, views, formatting]) => {
 				if (destroyed) return;
 				stacks = formatting.FONT_STACKS;

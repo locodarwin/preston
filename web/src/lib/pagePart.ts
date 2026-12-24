@@ -1,4 +1,5 @@
 import { updated } from '$app/state';
+import { isPartError, part, shown } from './part';
 
 /**
  * Loads the part of a page just gone to: the editor, a tab's pages. Where the
@@ -9,9 +10,10 @@ import { updated } from '$app/state';
  */
 export async function pagePart<T>(load: () => Promise<T>, leaving?: () => void): Promise<T> {
 	try {
-		return await load();
+		return await shown(load);
 	} catch (err) {
-		if (!(await updated.check().catch(() => false))) throw err;
+		if (!isPartError(err)) throw err;
+		if (!(await updated.check().catch(() => false))) return part(load);
 		leaving?.();
 		location.reload();
 		return new Promise<never>(() => {});

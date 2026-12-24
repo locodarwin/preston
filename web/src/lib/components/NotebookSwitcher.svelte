@@ -85,6 +85,8 @@
 							<BellOff size={14} class="muted" role="img" aria-label="Notifications off"
 								><title>Notifications off</title></BellOff
 							>
+						{:catch}
+							<!-- Its settings say it too. -->
 						{/await}
 					{/if}
 					{#if ws.id === session.notebook?.id}<Check size={14} />{/if}

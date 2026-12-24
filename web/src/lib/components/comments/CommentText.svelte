@@ -14,6 +14,7 @@
 	import type { LinkTarget } from '../../links';
 	import { showPicture } from '../../shownPicture.svelte';
 	import { toasts } from '../../toasts.svelte';
+	import { insist } from '../../part';
 
 	interface Props {
 		body: string;
@@ -41,7 +42,7 @@
 	type Module = typeof import('../../docs/comments');
 	let lib = $state.raw<Module>();
 	let element = $state<HTMLDivElement>();
-	void import('../../docs/comments').then((m) => (lib = m));
+	void insist(() => import('../../docs/comments')).then((m) => (lib = m));
 
 	/** An address as the browser would follow it from here, or null for none it can. */
 	function resolved(href: string): URL | null {

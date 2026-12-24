@@ -82,15 +82,19 @@ let loaded: Promise<Mermaid> | null = null;
 let fontFamily = '';
 
 function load(): Promise<Mermaid> {
-	loaded ??= import('mermaid').then((m) => m.default);
+	loaded ??= import('mermaid').then(
+		(m) => m.default,
+		(err) => {
+			loaded = null;
+			throw err;
+		}
+	);
 	return loaded;
 }
 
 /** Starts fetching Mermaid ahead of the first diagram, as one comes into view. */
 export function preload() {
-	void load().catch(() => {
-		loaded = null;
-	});
+	void load().catch(() => {});
 }
 
 function configure(mermaid: Mermaid, font: string) {
