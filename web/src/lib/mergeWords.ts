@@ -93,19 +93,40 @@ export function placeIn(before: string, after: string, at: number): number {
 	return at + by;
 }
 
-/** Shows another text in a field, with the cursor or what is selected where it was. */
+/** A field as whoever writes in it left it, and as it has been shown since. */
+interface Shown {
+	text: string;
+	start: number;
+	end: number;
+	now: string;
+	at: [number, number];
+}
+const shown = new WeakMap<object, Shown>();
+
+/**
+ * Shows another text in a field, with the cursor or what is selected where it was. That goes
+ * by where the person had it: a field may show less for a moment as devices catch up with
+ * each other, and what comes back then would be behind a cursor that was moved with that.
+ */
 export function showIn(field: HTMLInputElement | HTMLTextAreaElement | undefined, text: string) {
 	if (!field || field.value === text) return;
 	if (field.ownerDocument.activeElement !== field) {
 		field.value = text;
 		return;
 	}
-	const { value, selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = field;
+	const { value, selectionDirection, scrollTop, scrollLeft } = field;
+	const start = field.selectionStart ?? value.length;
+	const end = field.selectionEnd ?? value.length;
+	const last = shown.get(field);
+	const isLeft = last?.now === value && last.at[0] === start && last.at[1] === end;
+	const had = isLeft ? last : { text: value, start, end };
+	const place = (at: number) => (text === had.text ? at : placeIn(had.text, text, at));
 	field.value = text;
-	field.setSelectionRange(
-		placeIn(value, text, selectionStart ?? value.length),
-		placeIn(value, text, selectionEnd ?? value.length),
-		selectionDirection ?? undefined
-	);
+	field.setSelectionRange(place(had.start), place(had.end), selectionDirection ?? undefined);
+	const at: [number, number] = [
+		field.selectionStart ?? text.length,
+		field.selectionEnd ?? text.length
+	];
+	shown.set(field, { ...had, now: text, at });
 	[field.scrollTop, field.scrollLeft] = [scrollTop, scrollLeft];
 }

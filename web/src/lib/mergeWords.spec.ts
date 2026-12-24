@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { mergeWords, placeIn } from './mergeWords';
+import { mergeWords, placeIn, showIn } from './mergeWords';
 
 it.each([
 	['Harbor', 'Harbor plans', 'Harbor', 'Harbor plans'],
@@ -51,4 +51,43 @@ it.each([
 	['', 'Barn', 0, 0]
 ])('has the cursor where it was: %j to %j, %i to %i', (before, after, at, then) => {
 	expect(placeIn(before, after, at)).toBe(then);
+});
+
+/** As much of a text field as showIn asks for, with the cursor in it. */
+function fieldWith(value: string, at = value.length) {
+	const field = {
+		value,
+		selectionStart: at,
+		selectionEnd: at,
+		selectionDirection: 'none',
+		scrollTop: 0,
+		scrollLeft: 0,
+		ownerDocument: { activeElement: null as unknown },
+		setSelectionRange(start: number, end: number) {
+			[field.selectionStart, field.selectionEnd] = [start, end];
+		}
+	};
+	field.ownerDocument.activeElement = field;
+	const show = (text: string) => showIn(field as unknown as HTMLInputElement, text);
+	return { field, show };
+}
+
+it('has the cursor where it was once words that went for a moment are back', () => {
+	const { field, show } = fieldWith('Mast of the ship, tall');
+	show('Mast');
+	expect(field.selectionStart).toBe(4);
+	show('Mast of the ship, tall');
+	expect(field.selectionStart).toBe(22);
+	show('Mast');
+	show('Old mast');
+	show('Old Mast of the ship, tall');
+	expect(field.selectionStart).toBe(26);
+});
+
+it('goes by where the cursor was put since', () => {
+	const { field, show } = fieldWith('Mast of the ship, tall');
+	show('Mast');
+	field.setSelectionRange(0, 0);
+	show('Mast of the ship, tall');
+	expect(field.selectionStart).toBe(0);
 });
