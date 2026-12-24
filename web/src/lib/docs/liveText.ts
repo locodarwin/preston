@@ -1,4 +1,4 @@
-// The editor's tie to a note's live document: Tiptap's Collaboration, with three faults
+// The editor's tie to a note's live document: Tiptap's Collaboration, with four faults
 // put right.
 //
 // Undone back to nothing, a note has no paragraph, and the editor shows an empty one for
@@ -23,10 +23,13 @@
 // No line is given a text before there are words for it, though the two would then share
 // it: the editor puts a line break or a picture in the place of an empty text, with what
 // someone else is typing in it.
+//
+// And a block that breaks the editor's rules would be deleted with its words (fitting.ts).
 import Collaboration from '@tiptap/extension-collaboration';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import { Plugin } from '@tiptap/pm/state';
 import * as Y from 'yjs';
+import { keepFitting } from './fitting';
 
 /** Whether a line anywhere holds a text that is not shown as one: a second beside the first, or an empty one. */
 function holdsUnshown(parent: Y.XmlFragment): boolean {
@@ -44,10 +47,16 @@ export const LiveText = Collaboration.extend({
 		const sync = plugins.find((p) => p.spec.key === ySyncPluginKey)!;
 		const made = sync.spec.view!;
 		sync.spec.view = (view) => {
-			const own = made.call(sync, view);
 			const frag = ySyncPluginKey.getState(view.state)!.type as Y.XmlFragment;
+			// Before the editor looks, at first and at each change.
+			const stop = keepFitting(frag, view.state.schema, (origin) => origin === ySyncPluginKey);
+			const own = made.call(sync, view);
 			return {
 				...own,
+				destroy: () => {
+					stop();
+					own.destroy?.();
+				},
 				update: (now, before) => {
 					const { doc } = now.state;
 					if (!frag.length && doc.childCount === 1 && doc.eq(doc.type.createAndFill()!)) return;

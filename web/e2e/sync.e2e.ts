@@ -1,4 +1,7 @@
-import { expect, routed, test, type Page } from './test';
+import * as Y from 'yjs';
+import { expect, routed, test, type Page, type Request } from './test';
+import { toBase64 } from '../src/lib/sync/base64';
+import { FRAGMENT } from '../src/lib/sync/liveBody';
 import { SYNC_SCHEMA } from '../src/lib/sync/entities';
 import { crossedRows, SAYS } from '../src/lib/sync/testRows';
 import { axe } from './axe';
@@ -7,6 +10,7 @@ import {
 	apiCall,
 	controlled,
 	makeSubnotebook,
+	newMember,
 	newPerson,
 	noSubnotebooks,
 	noteAt,
@@ -105,6 +109,70 @@ test('a note shows every word, whatever the order its rows come in', async ({ pa
 	await synced(page);
 	await expect.poll(body).toBe(SAYS);
 	await expect(text).toHaveText(SAYS);
+});
+
+test("a note that breaks the editor's rules shows every word, and only who may write in it mends it", async ({
+	browser
+}) => {
+	const owner = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
+	const guest = await newMember(owner.page, () => browser.newContext(SIGNED_OUT), 'Gwen', 'guest');
+	const ws = guest.notebook.id;
+	const { id: place, notes } = await makeSubnotebook(owner.page, ws, { name: 'Harbor' }, [
+		{ title: 'Boats' }
+	]);
+	const id = notes[0]!;
+	// A list item that begins with a heading, as the server once made of "- # Low tide".
+	const doc = new Y.Doc();
+	const [list, item, line] = ['bulletList', 'listItem', 'heading'].map((n) => new Y.XmlElement(n));
+	doc.getXmlFragment(FRAGMENT).push([list]);
+	list.push([item]);
+	item.push([line]);
+	line.push([new Y.XmlText('Low tide')]);
+	const row = {
+		opId: crypto.randomUUID(),
+		entity: 'note_update',
+		id: crypto.randomUUID(),
+		hlc: `${String(Date.now()).padStart(13, '0')}-0000-test`,
+		fields: { note_id: id, data: toBase64(Y.encodeStateAsUpdate(doc)), deleted_at: null }
+	};
+	const pushed = await apiCall(owner.page, 'POST', `/notebooks/${ws}/sync/push`, {
+		schema: SYNC_SCHEMA,
+		ops: [row]
+	});
+	expect(pushed.body.results?.[0]?.status, JSON.stringify(pushed.body)).toBe('applied');
+
+	/** Opens it, and says how often anything was written into it from there. */
+	const opened = async (page: Page) => {
+		let sent = 0;
+		const count = (r: Request) => {
+			if (r.url().endsWith('/sync/push') && r.postData()?.includes('note_update')) sent++;
+		};
+		page.on('request', count);
+		await page.goto(noteAt(ws, id));
+		await expect(noteText(page).or(page.locator('.doc-body')).first()).toContainText('Low tide');
+		// As long as typing waits to be sent, and some more.
+		await page.waitForTimeout(1500);
+		await synced(page);
+		page.off('request', count);
+		return sent;
+	};
+	const me = (await apiCall(guest.page, 'GET', '/me')).body.id as string;
+	for (const role of ['reader', 'commenter']) {
+		const at = `/notebooks/${ws}/subnotebooks/${place}/people/${me}`;
+		expect((await apiCall(owner.page, 'PUT', at, { role })).status).toBeLessThan(300);
+		expect(await opened(guest.page), role).toBe(0);
+	}
+	const mine = (await apiCall(owner.page, 'GET', '/me')).body.id as string;
+	const lock = async (locked_by: string | null) => {
+		const done = await apiCall(owner.page, 'PATCH', `/notebooks/${ws}/notes/${id}`, { locked_by });
+		expect(done.status, JSON.stringify(done.body)).toBe(200);
+	};
+	await lock(mine);
+	expect(await opened(owner.page), 'locked').toBe(0);
+	await lock(null);
+	expect(await opened(owner.page), 'to write in').toBe(1);
+	expect(await opened(owner.page), 'mended').toBe(0);
+	expect((await serverNote(owner.page, ws, id)).body).toContain('Low tide');
 });
 
 test('two devices stay in step, and edits made offline on both merge', async ({
