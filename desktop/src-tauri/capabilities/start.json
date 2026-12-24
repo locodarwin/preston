@@ -16,6 +16,10 @@
     "allow-forget-place",
     "allow-show-folder",
     "allow-set-open-last",
-    "allow-set-updates"
+    "allow-set-updates",
+    "allow-move-look",
+    "allow-move-start",
+    "allow-move-status",
+    "allow-move-end"
   ]
 }

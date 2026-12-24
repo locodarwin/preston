@@ -947,6 +947,11 @@ export const HELP: Topic[] = [
 				id: 'this-computer',
 				title: 'Keeping it on this computer',
 				keywords: ['local', 'backup', 'folder', 'delete', 'remove']
+			},
+			{
+				id: 'move',
+				title: 'Moving to a server',
+				keywords: ['move', 'server', 'transfer', 'migrate', 'upload', 'set aside']
 			}
 		],
 		related: ['offline-and-sync', 'api']

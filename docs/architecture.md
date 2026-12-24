@@ -592,6 +592,7 @@ An export (`server/internal/syncer/exchange*.go`) is a folder, sent as a .zip: a
 - A Markdown file that was changed after the export (its hash is in `preston.json`) counts over the live document. That is how notes edited in another program come back.
 - "Update what is there" finds a row by the ID it had, or by the one that an earlier import gave it. Field by field the newest clock wins. Texts that share a history are merged as two devices' are; of two that don't, the other is put beside, as "(imported)". An update moves nothing.
 - The file is hostile until read: limits on size, on growth, on the number of entries, rows and notes; no path that climbs; every field held to what sync would take; links that would run something are dropped.
+- Moving from the desktop app to a server (`desktop/src-tauri/src/moving.rs`) is an export with history and an import with `update` and `mine`, for each notebook. A new notebook gets an ID worked out from the one it is of (`movedFrom`), so nothing keeps track of a move: begun again, it finds what arrived. The import counts in the database what is there of the export, and the app compares that with what `preston.json` lists.
 - An import is one transaction. What it did is kept in `imports/` in the data directory for 30 days (`server/internal/exchange`), which is what Undo goes by. It is for a person alone, not for tokens or bots, and sets off no rules.
 
 ## Starting

@@ -162,8 +162,40 @@
 	<code>places</code> there. Show its folder, in the place's menu, opens it.
 </p>
 <p>
+	To have these notes on a server later, see
+	<HelpLink topic="desktop-app" section="move">Moving to a server</HelpLink>.
+</p>
+<p>
 	Removing a place from the app keeps its notes in its folder, unless you tick Also delete its
 	notes, type the place's name, and then choose Delete its notes again in the box your system shows
 	(OK on Windows). Deleting also clears what the window kept of it, and can't be undone. Removing
 	the app itself keeps every folder.
+</p>
+
+<h2 id="move" tabindex="-1">Moving to a server</h2>
+<p>
+	Notes kept on this computer can go to your server whole. Connect the app to the server first. Then
+	come back to the list, open the menu of the place on this computer, and choose Move to a server.
+	Preston shows each notebook with what is in it. Untick what should stay, and choose Move.
+</p>
+<p>
+	My Notebook goes into your own My Notebook there, and Unfiled into your Unfiled. Every other
+	notebook becomes one of yours there. Notes go with their earlier versions, comments, pictures,
+	files and drawings, and keep their dates. If you have a daily note for the same day on both, the
+	two are put together, or the one from here comes beside it.
+</p>
+<p>
+	These don't go along: what is in the trash, your settings and own themes, notifications, and API
+	tokens, agents and rules.
+</p>
+<p>
+	You can stop at any time, and nothing is lost if the connection breaks off or the app quits.
+	Choose Move to a server again to go on. What arrived before isn't there twice, and what you wrote
+	here since goes along.
+</p>
+<p>
+	At the end Preston compares what is on the server with what was here, notebook by notebook, and
+	says if anything is missing. The old notes stay on this computer as they were, and their place is
+	called "On this computer (moved)" in the list. Write in the server's from then on. When you no
+	longer need the old ones, choose Remove from this app in that place's menu.
 </p>
