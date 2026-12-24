@@ -20,6 +20,20 @@ describe('a text to put back', () => {
 		expect(readsWhole(md, [...all].reverse())).toBe(false);
 	});
 
+	it('may begin a list item with a box, whose kind is no word of it', () => {
+		for (const md of [
+			'- > [!NOTE]\n  > Low tide.',
+			'> 1. > [!TIP]\n>    > Low tide.',
+			'- [ ] > [!TIP]\n  > Low tide.'
+		])
+			expect(readsWhole(md, blocksOfText(md)), md).toBe(true);
+		// So are the numbers of a list in a quote in a list.
+		const list = '- > 1986. Low tide.\n  > 1987. High tide.';
+		expect(readsWhole(list, blocksOfText(list))).toBe(true);
+		// The same letters where they are words still count.
+		expect(readsWhole('- [!NOTE] Low tide.', blocksOfText('- Low tide.'))).toBe(false);
+	});
+
 	it('is refused where words would be lost', () => {
 		expect(blocksToPut('No. She would not.')).toHaveLength(1);
 		expect(() => blocksToPut('Here.\n\n[Vale]: /lantern "The keeper"')).toThrow(/would be lost/);
