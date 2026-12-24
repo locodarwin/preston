@@ -18,6 +18,15 @@ const rowsOf = (n: number, columns = 1) =>
 	).join('')}</sheetData>`;
 
 describe('readWorkbook', () => {
+	it("cuts a sheet's name at what Excel lets one have", async () => {
+		const sheets = await readWorkbook(
+			excelFile([
+				{ name: 'n'.repeat(5_000), xml: '<sheetData><row><c><v>7</v></c></row></sheetData>' }
+			])
+		);
+		expect(sheets.map((s) => s.name)).toEqual(['n'.repeat(31)]);
+	});
+
 	it('shows each cell as last saved, with bold, formats, merges and widths', async () => {
 		const xml =
 			'<cols><col min="1" max="1" width="20" customWidth="1"/><col min="3" max="3" hidden="1"/></cols>' +

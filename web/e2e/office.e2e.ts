@@ -344,3 +344,44 @@ for (let at = 0; at < SLOW.length; at += EACH)
 		expect(over(await stops(page, list, Object.keys(files)), 2_000)).toEqual([]);
 		await page.context().close();
 	});
+
+test('Excel files made to be slow never hold the page up for long', async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'the same on a phone');
+	test.slow();
+	const seven = '<sheetData><row><c><v>7</v></c></row></sheetData>';
+	const grid = (rows: number, columns: number, cell: string) =>
+		`<sheetData>${`<row>${cell.repeat(columns)}</row>`.repeat(rows)}</sheetData>`;
+	const files = {
+		'Names.xlsx': excelFile([
+			{ name: 'n'.repeat(20_000_000), xml: seven },
+			{ name: 'm '.repeat(9_000_000), xml: seven }
+		]),
+		'Many names.xlsx': excelFile(
+			Array.from({ length: 100 }, (_, i) => ({ name: i + ' word'.repeat(40_000), xml: seven }))
+		),
+		'Text.xlsx': excelFile(
+			[{ name: 'A', xml: grid(2_000, 50, '<c t="s"><v>0</v></c>') }],
+			['w '.repeat(260)]
+		),
+		'Formats.xlsx': excelFile([{ name: 'A', xml: grid(3_000, 200, '<c s="3"><v>1234.5</v></c>') }]),
+		'Million.xlsx': excelFile([{ name: 'A', xml: grid(10_000, 100, '<c><v>1</v></c>') }])
+	};
+	const { page, list, open } = await withFiles(browser, files);
+	expect(over(await stops(page, list, Object.keys(files)), 200)).toEqual([]);
+
+	// Rows are there once they are scrolled to, to the last of them.
+	await open('Text.xlsx');
+	const rows = page.getByRole('table').getByRole('row');
+	await expect(page.getByRole('cell').first()).toBeVisible();
+	expect(await rows.count()).toBeLessThan(200);
+	await page.getByRole('table').evaluate((t) => {
+		const box = t.parentElement!;
+		box.scrollTop = box.scrollHeight;
+	});
+	await expect(page.getByRole('rowheader', { name: '2000', exact: true })).toBeInViewport();
+	expect(await rows.count()).toBeLessThan(400);
+	await page.context().close();
+});

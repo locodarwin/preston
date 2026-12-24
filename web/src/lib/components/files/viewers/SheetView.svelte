@@ -1,22 +1,30 @@
 <script lang="ts">
 	// An Excel workbook, read only: each sheet a tab, its cells as last saved. A worker reads
 	// it and gives back plain data (files/sheets.ts), and this page builds its own table from
-	// that, some rows at a time, so that a large one never holds it up.
+	// that, of only the rows in view and some at a time, so that a large one never holds it up.
+	import { untrack } from 'svelte';
 	import type { OfficeReason } from '../../../files/office';
 	import { readExcel, reasonOf } from '../../../files/preview';
-	import { columnName, type ViewSheet } from '../../../files/sheets';
+	import { columnName, type ViewCell, type ViewSheet } from '../../../files/sheets';
 	import Button from '../../Button.svelte';
 
 	let { src, name, onfail }: { src: string; name: string; onfail?: (why?: OfficeReason) => void } =
 		$props();
 
-	/** How many cells are put on the page at a time. */
-	const AT_ONCE = 4_000;
+	/** How many cells are put on the page at a time, and how many rows around those in view. */
+	const AT_ONCE = 1_000;
+	const AROUND = 10;
 
 	let sheets = $state.raw<ViewSheet[] | null>(null);
 	let at = $state(0);
 	let frozen = $state(true);
-	let drawn = $state(0);
+	let body = $state<HTMLElement>();
+	/** Every row is as high as this: a cell has one line. */
+	let height = $state(26);
+	/** The rows that are put on the page of a sheet: from this one, and up to but not with that one. */
+	let put = $state.raw<{ of: ViewSheet | null; from: number; to: number }>({
+		...{ of: null, from: 0, to: 0 }
+	});
 	const uid = $props.id();
 
 	$effect(() => {
@@ -33,27 +41,100 @@
 	});
 
 	const sheet = $derived(sheets?.[at] ?? null);
+	/** The same for this sheet: none yet, if it has only now been chosen. The first is always there too. */
+	const drawn = $derived(put.of === sheet ? put : { of: sheet, from: 0, to: 0 });
 	const cut = $derived(
 		sheet !== null &&
 			(sheet.totalRows > sheet.rows.length || sheet.totalColumns > sheet.columns.length)
 	);
 	const count = (n: number) => n.toLocaleString('en-US');
 
-	// The rows go on the page over as many frames as they need.
-	$effect(() => {
-		if (!sheet) return;
+	// The rows in view are put on the page over as many frames as they need.
+	let frame = 0;
+	function draw() {
+		cancelAnimationFrame(frame);
+		if (!sheet || !body) return;
 		const { rows, columns } = sheet;
-		const step = Math.max(1, Math.ceil(AT_ONCE / Math.max(1, columns.length)));
-		let frame = 0;
-		drawn = step;
-		let up = step;
-		const more = () => {
-			drawn = up += step;
-			if (up < rows.length) frame = requestAnimationFrame(more);
+		const top = Math.floor(body.scrollTop / height);
+		const first = Math.max(0, Math.min(rows.length - 1, top) - AROUND);
+		const last = Math.min(rows.length, top + Math.ceil(body.clientHeight / height) + AROUND);
+		const step = Math.max(1, Math.floor(AT_ONCE / Math.max(1, columns.length)));
+		let { from, to } = drawn;
+		// Those that are there already stay; the others go, and new ones come on either side.
+		[from, to] = [Math.max(from, first), Math.min(to, last)];
+		if (from >= to) from = to = Math.min(Math.max(first, top), last);
+		if (to < last) to = Math.min(last, to + step);
+		else from = Math.max(first, from - step);
+		if (from !== drawn.from || to !== drawn.to) put = { of: sheet, from, to };
+		if (from > first || to < last) frame = requestAnimationFrame(draw);
+	}
+	$effect(() => {
+		if (!sheet || !body) return;
+		const at = body;
+		at.scrollTop = 0;
+		untrack(draw);
+		const sizes = new ResizeObserver(draw);
+		sizes.observe(at);
+		return () => {
+			sizes.disconnect();
+			cancelAnimationFrame(frame);
 		};
-		if (up < rows.length) frame = requestAnimationFrame(more);
-		return () => cancelAnimationFrame(frame);
 	});
+	/** How high a row came out: with the browser's own text size, not what it is here. */
+	$effect(() => {
+		if (!drawn.to || !body) return;
+		const is = body.querySelector('tbody th')?.getBoundingClientRect().height;
+		if (!is || Math.abs(is - height) < 0.1) return;
+		height = is;
+		untrack(draw);
+	});
+
+	/** The cells that go down over more than one row. */
+	const tall = $derived(
+		sheet?.rows.flatMap(({ cells }, row) =>
+			cells.flatMap((c, col) => (c && c.rowspan > 1 ? [{ ...c, row, col }] : []))
+		) ?? []
+	);
+	/** The rows on the page: the first, and those in view. What lies between has a row for all of it. */
+	const shown = $derived.by(() => {
+		if (!sheet) return [];
+		const from = Math.max(1, drawn.from);
+		const rows = drawn.to ? [0] : [];
+		for (let i = from; i < drawn.to; i++) rows.push(i);
+		const at = new Map(rows.map((row, i) => [row, i]));
+		/** How many of the page's rows a cell goes over, from the one it begins in there. */
+		const over = (row: number, until: number) => {
+			const inView = Math.max(0, Math.min(until, drawn.to) - Math.max(row, from));
+			return row === 0 ? 1 + inView + (from > 1 && until > 1 ? 1 : 0) : Math.max(1, inView);
+		};
+		return rows.map((row) => {
+			const cells: { col: number; text: string; cell: ViewCell; rowspan: number }[] = [];
+			sheet.rows[row].cells.forEach((cell, col) => {
+				if (cell)
+					cells.push({
+						...{ col, cell, text: fits(cell, col) },
+						rowspan: cell.rowspan > 1 ? over(row, row + cell.rowspan) : 1
+					});
+			});
+			// One that began in a row that is not there goes on here.
+			if (row === from)
+				for (const c of tall)
+					if (!at.has(c.row) && c.row < row && c.row + c.rowspan > row)
+						cells.push({
+							...{ col: c.col, cell: c, text: '' },
+							rowspan: over(row, c.row + c.rowspan)
+						});
+			return { row, cells: cells.sort((a, b) => a.col - b.col) };
+		});
+	});
+	/** What a cell has room for, and a little more: the rest would be laid out and never seen. */
+	function fits({ text, colspan }: ViewCell, col: number): string {
+		let width = 0;
+		for (let i = col; i < col + colspan; i++) width += sheet!.columns[i]?.width ?? 0;
+		const most = Math.ceil(width / 2) + 10;
+		return text.length > most ? `${text.slice(0, most)}…` : text;
+	}
+	const wide = $derived(sheet?.columns.reduce((n, c) => n + c.width, 48) ?? 0);
 
 	// The sheets' tabs: Left and Right move between them, as in any list of tabs.
 	function tabKeys(e: KeyboardEvent) {
@@ -96,8 +177,15 @@
 			role="tabpanel"
 			aria-labelledby={`${uid}-tab-${at}`}
 			tabindex="0"
+			bind:this={body}
+			onscroll={draw}
 		>
-			<table class:frozen aria-label={sheet.name}>
+			<table
+				class:frozen
+				aria-label={sheet.name}
+				aria-rowcount={sheet.rows.length + 1}
+				style:width="{wide}px"
+			>
 				<colgroup>
 					<col class="numbers" />
 					{#each sheet.columns as c (c.index)}
@@ -105,7 +193,7 @@
 					{/each}
 				</colgroup>
 				<thead>
-					<tr>
+					<tr aria-rowindex="1">
 						<td class="corner"></td>
 						{#each sheet.columns as c (c.index)}
 							<th scope="col">{columnName(c.index)}</th>
@@ -113,21 +201,27 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each sheet.rows.slice(0, drawn) as r, i (r.index)}
-						<tr class:first={i === 0}>
-							<th scope="row">{r.index + 1}</th>
-							{#each r.cells as cell, j (j)}
-								{#if cell}
-									<td
-										colspan={cell.colspan > 1 ? cell.colspan : undefined}
-										rowspan={cell.rowspan > 1 ? cell.rowspan : undefined}
-										class:bold={cell.bold}
-										class:number={cell.number}>{cell.text}</td
-									>
-								{/if}
+					{#each shown as { row, cells } (row)}
+						{#if row > 1 && row === drawn.from}
+							<tr class="gap" style:height="{(row - 1) * height}px" aria-hidden="true"></tr>
+						{/if}
+						<tr class:first={row === 0} aria-rowindex={row + 2}>
+							<th scope="row">{sheet.rows[row].index + 1}</th>
+							{#each cells as { col, cell, text, rowspan } (col)}
+								<td
+									colspan={cell.colspan > 1 ? cell.colspan : undefined}
+									rowspan={rowspan > 1 ? rowspan : undefined}
+									class:bold={cell.bold}
+									class:number={cell.number}>{text}</td
+								>
 							{/each}
 						</tr>
 					{/each}
+					<tr
+						class="gap"
+						style:height="{(sheet.rows.length - drawn.to) * height}px"
+						aria-hidden="true"
+					></tr>
 				</tbody>
 			</table>
 		</div>

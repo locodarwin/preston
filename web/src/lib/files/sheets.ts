@@ -11,6 +11,8 @@ export const SHOWN_COLUMNS = 200;
 /** What all of a workbook's sheets draw at most, empty cells too, and how many there are. */
 export const SHOWN_CELLS = 100_000;
 const SHOWN_SHEETS = 100;
+/** The letters that Excel lets a sheet's name have. */
+const NAME_LETTERS = 31;
 /** The cells that are read of one sheet: more than are drawn, as some may be hidden. */
 const READ_CELLS = 4 * SHOWN_CELLS;
 /** The letters that are kept of one cell, whose column shows a few of them, and of all. */
@@ -181,7 +183,8 @@ export async function readWorkbook(bytes: Uint8Array, limits = LIMITS): Promise<
 			if (name !== 'sheet' || a.state === 'hidden' || a.state === 'veryHidden') return;
 			const id = a['r:id'] ?? Object.entries(a).find(([k]) => k.endsWith(':id'))?.[1];
 			const target = id ? rels.get(id)?.target : undefined;
-			if (target) sheets.push({ name: clean(a.name ?? ''), target });
+			if (target)
+				sheets.push({ name: clean((a.name ?? '').slice(0, 500)).slice(0, NAME_LETTERS), target });
 		}
 	});
 	const shared = sharedStrings(
