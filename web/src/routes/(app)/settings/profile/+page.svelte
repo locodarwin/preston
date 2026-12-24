@@ -7,7 +7,8 @@
 	import ProfilePicture from '#lib/components/ProfilePicture.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
 	import { session } from '#lib/session.svelte.js';
-	import { notSentBeforeDeleting, signOutHere, warnOfUnsent, type Agreed } from '#lib/signout.js';
+	import type { Agreed } from '#lib/signout.js';
+	import { loadSignout } from '#lib/arriving.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 	import { showFailure } from '#lib/signInAgain.js';
 
@@ -65,6 +66,7 @@
 		deleting = true;
 		try {
 			// What was written in a shared notebook stays there, once it is there.
+			const { notSentBeforeDeleting, signOutHere, warnOfUnsent } = await loadSignout();
 			const warned = await warnOfUnsent((ids) => void deleteAccount(typed, ids), {
 				say: notSentBeforeDeleting,
 				label: 'Delete anyway',

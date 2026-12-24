@@ -41,7 +41,7 @@
 	import { quickNote, quickNotes } from '#lib/quickNote.svelte.js';
 	import { session } from '#lib/session.svelte.js';
 	import { keepLinksInWindow } from '#lib/desktop.js';
-	import { leave } from '#lib/leave.js';
+	import { loadSignout } from '#lib/arriving.js';
 	import { recovered } from '#lib/recovered/recovered.svelte.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
 	import { waiting } from '#lib/sync/waiting.svelte.js';
@@ -100,6 +100,7 @@
 		$state.raw<typeof import('#lib/components/NotificationPanel.svelte').default>();
 	const loadPanel = () =>
 		import('#lib/components/NotificationPanel.svelte').then((m) => (NotificationPanel = m.default));
+	const loadLeave = () => import('#lib/leave.js');
 	let resizing = $state(false);
 	// A notebook theme in use follows its notebook's copy; the theme
 	// notice is the notebook's suggestion, or that the theme went away.
@@ -115,6 +116,8 @@
 			// One that doesn't come is asked for again when it is opened.
 			for (const load of [loadPalette, loadSearch, loadHelp, loadDialog, loadPanel])
 				load().catch(() => {});
+			// The session may end with the server out of reach.
+			void loadSignout();
 		};
 		if (typeof requestIdleCallback !== 'function') return void setTimeout(all, 1000);
 		const idle = requestIdleCallback(all);
@@ -415,7 +418,7 @@
 						class="footer-link"
 						type="button"
 						title={collapsed ? 'Sign out' : undefined}
-						onclick={() => void leave()}
+						onclick={() => void part(loadLeave, () => {}).then((m) => m.leave())}
 					>
 						<LogOut size={16} /><span class="name">Sign out</span>
 					</button>
