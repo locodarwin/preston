@@ -105,7 +105,13 @@ test('a comment being written', async ({ browser }) => {
 	const other = await dies(page);
 	await other.goto(noteAt(notebook, id));
 	await expect(noteText(other)).toBeVisible();
-	await comes(() => other.evaluate(() => localStorage.getItem('preston.drafts') ?? ''));
+	await comes(() =>
+		other.evaluate(() =>
+			Object.entries(localStorage)
+				.filter(([k]) => k.startsWith('preston.drafts/'))
+				.join()
+		)
+	);
 });
 
 test('the text of a template', async ({ browser }) => {

@@ -397,6 +397,7 @@ type NoteVersion struct {
 	Event      string
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	Name       string
 }
 
 type Notebook struct {

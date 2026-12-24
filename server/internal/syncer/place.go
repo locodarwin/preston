@@ -80,7 +80,7 @@ func (s *Service) roomAbove(ctx context.Context, tx *sql.Tx, v *viewer, e *entit
 func (s *Service) visibleRow(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, id, notebookID string) (*row, error) {
 	d := s.st.DB()
 	r, err := loadRow(ctx, tx, d.Dialect, e, id)
-	if err != nil || !r.exists || r.notebookID != notebookID || isEmptied(e, r) {
+	if err != nil || !r.exists || r.notebookID != notebookID {
 		return nil, err
 	}
 	in, err := scopeOf(ctx, tx, d.Dialect, e, r)

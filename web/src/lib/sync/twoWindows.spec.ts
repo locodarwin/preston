@@ -9,6 +9,11 @@ import type { Op, OpResult } from './replica.svelte';
 import { testStorage } from './testStorage';
 
 let answer: (op: Op) => Partial<OpResult> | null = () => null;
+/** The server works out no ID of these, and refuses one that looks as if it did (ids.IsHashed). */
+const notWorkedOut = ({ entity, id }: Op): Partial<OpResult> | null =>
+	/^(note_update|note_thread|note_comment)$/.test(entity) && /^.{8}-.{4}-8/.test(id)
+		? { message: 'The server could not read it.' }
+		: null;
 /** Refuses a push whole, by throwing. */
 let whole: (ops: Op[]) => void = () => {};
 let pushed: Op[] = [];
@@ -50,7 +55,7 @@ vi.mock('../api/client', async (actual) => {
 				pushed.push(...body.ops);
 				return {
 					results: body.ops.map((op) => {
-						const no = answer(op);
+						const no = answer(op) ?? notWorkedOut(op);
 						return { opId: op.opId, status: no ? 'rejected' : 'applied', ...no };
 					})
 				};
@@ -535,6 +540,23 @@ describe('the copy on the device, made again by a window that knew less', () => 
 		expect(await copied()).toEqual({ seq: 1, title: 'Hose' });
 	});
 
+	it('shows what waits to be sent, though it is not in the rows', async () => {
+		await a.engine.pull(ws);
+		vi.spyOn(a.engine, 'flush').mockResolvedValue();
+		const before = await a.local.rows.toArray();
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		await type(b, 'Ask Sam.');
+		await edit(b, 'note', 'new', { subnotebook_id: 'b', title: 'Rake', sort_key: 'a2' });
+		// The copy was read before these were made, and written after.
+		await a.local.rows.clear();
+		await a.local.rows.bulkPut(before);
+		const c = await quiet();
+		expect(c.title()).toBe('Green hose');
+		expect(c.typed()).toBe(2);
+		expect(c.engine.replica(ws)!.note('new')?.title).toBe('Rake');
+		expect(await a.local.outbox.count()).toBe(3);
+	});
+
 	it('is brought up to date by a window that has heard more, and is not left behind', async () => {
 		const at = `${Date.now() + 10_000}-0000-elsewhere`;
 		const told = (seq: number, id: string, title: string) =>
@@ -612,5 +634,67 @@ describe('edits made in two windows', () => {
 		await edit(b, 'note', 's', { title: 'Second' });
 		now.mockRestore();
 		expect(clockOf(b)).not.toBe(clockOf(a));
+	});
+});
+
+describe('a day whose ID is used up, written in two windows', () => {
+	const day = '2026-11-07';
+	async function ids() {
+		const { dayNoteId } = await import('../daily/ids');
+		return [1, 2].map((n) => dayNoteId(ws, 'ada', day, n));
+	}
+	const refuse = (one: string) => (op: Op) =>
+		op.id === one && 'day' in op.fields
+			? { code: 'id_used_up', message: 'Used up.' }
+			: op.id === one || op.fields.note_id === one
+				? { code: 'not_allowed', message: 'Gone.' }
+				: null;
+	const make = (w: Window, id: string) =>
+		edit(w, 'note', id, { day, created_by: 'ada', title: '', sort_key: 'a5', deleted_at: null });
+	/** What the server was sent for a note, but for what it refused. */
+	const sentTo = (id: string) => {
+		const doc = new Y.Doc();
+		for (const op of pushed)
+			if (op.entity === 'note_update' && op.fields.note_id === id)
+				Y.applyUpdate(
+					doc,
+					Uint8Array.from(atob(String(op.fields.data)), (c) => c.charCodeAt(0))
+				);
+		return doc
+			.getXmlFragment('default')
+			.toArray()
+			.map((p) => (p as Y.XmlElement).toArray().join(''))
+			.sort();
+	};
+
+	it('has the words of both in the next, once', async () => {
+		const [one, two] = await ids();
+		answer = refuse(one);
+		await make(a, one);
+		await type(a, 'From one window.', one);
+		await type(b, 'From the other.', one);
+		await a.engine.flush();
+		await vi.waitFor(() => expect(b.engine.replica(ws)!.get('note', one)).toBeUndefined());
+		await b.engine.unsent();
+		await a.engine.flush();
+		expect(sentTo(two)).toEqual(['From one window.', 'From the other.']);
+		expect(await a.recovered()).toEqual([]);
+		expect(await a.local.outbox.count()).toBe(0);
+	});
+
+	it('has what the other wrote before it heard, sent after the first was refused', async () => {
+		const [one, two] = await ids();
+		answer = refuse(one);
+		await asleep(b);
+		await make(a, one);
+		await make(b, one);
+		await a.engine.flush();
+		await type(b, 'Written late.', one);
+		await a.engine.flush();
+		await a.engine.flush();
+		expect(sentTo(two)).toEqual(['Written late.']);
+		expect(pushed.some((op) => op.id === two && op.fields.day === day)).toBe(true);
+		expect(await a.recovered()).toEqual([]);
+		expect(await a.local.outbox.count()).toBe(0);
 	});
 });

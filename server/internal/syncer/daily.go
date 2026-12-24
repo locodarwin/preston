@@ -251,7 +251,7 @@ func (s *Service) freeDaily(ctx context.Context, v *viewer, name, notebookID str
 			}
 			continue
 		}
-		if r.notebookID == notebookID && !isEmptied(e, r) && v.sees(ownScope(e, r)) {
+		if r.notebookID == notebookID && v.sees(ownScope(e, r)) {
 			return r.id, r, nil
 		}
 	}
@@ -281,7 +281,7 @@ type goingDays struct {
 func (s *Service) goingDays(ctx context.Context, tx *sql.Tx, notebookID string, people []*viewer) (goingDays, error) {
 	d := s.st.DB()
 	out := goingDays{homes: map[string]string{}}
-	trashed, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM subnotebooks WHERE notebook_id = ? AND deleted_at IS NOT NULL"), notebookID)
+	trashed, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM subnotebooks WHERE notebook_id = ? AND deleted_at IS NOT NULL AND NOT ("+emptied+")"), notebookID)
 	if err != nil {
 		return out, err
 	}

@@ -2067,11 +2067,19 @@ paths:
         began. The history thins with age: every version of the last two days is kept, then the last
         and the longest of each hour for thirty days, and then of each day. Past 500 versions or 50 MB
         it thins sooner, but keeps the last version of every day. It holds the note's last 100 locks
-        and unlocks besides. It goes along when the note moves, so it holds what was written before the
+        and unlocks besides. A version with a name is none of those: it stays as it is, for as long
+        as the note does. The history goes along when the note moves, so it holds what was written before the
         note was shared. For editors and owners of its subnotebook, and whoever's Unfiled it is in.
       parameters:
         - { $ref: "#/components/parameters/NotebookId" }
         - { $ref: "#/components/parameters/NoteId" }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500 }
+          description: >-
+            Only the newest so many, and fewer where their texts come to more than 1 MB together,
+            though always one. The last of them then has more, if there are older ones.
       responses:
         "200":
           description: OK
@@ -2080,6 +2088,62 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/NoteVersion" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [sync]
+      operationId: nameNoteNow
+      description: >-
+        Names a note's text as it is now, such as "Before the rewrite": the newest version of its
+        history, or a new one where that has a name already. For whoever may read the history.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/NoteId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "201":
+          description: The version that has the name.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoteVersion" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/notes/{noteId}/versions/{noteVersionId}:
+    patch:
+      tags: [sync]
+      operationId: nameNoteVersion
+      description: >-
+        Names a version of a note's text, or takes its name off. One with a name is never written
+        over or thinned out, for as long as its note lives. A note can have 200 of them. For
+        whoever may read the history.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/NoteId" }
+        - { name: noteVersionId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 100, description: Empty to take the name off. }
+      responses:
+        "200":
+          description: The version as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NoteVersion" }
         default: { $ref: "#/components/responses/Error" }
 
   /notebooks/{notebookId}/notes/{noteId}/duplicate:
@@ -4956,7 +5020,7 @@ components:
         setupRequired: { type: boolean }
         passkeys:
           type: boolean
-          description: False when the instance is served from an IP address, where browsers refuse passkeys.
+          description: False when the instance is served at an address where browsers have no passkeys, which is any but HTTPS at a domain name and localhost.
         user: { $ref: "#/components/schemas/User" }
         organizationButton:
           type: string
@@ -5548,12 +5612,14 @@ components:
         actorId: { type: string, description: Who left the text so; empty for the body it had before its history began. }
         actorName: { type: string }
         body: { type: string, description: The body as Markdown; empty for a lock or unlock and a change of tags. }
+        name: { type: string, description: "What someone called this version, if anyone did." }
         event:
           type: string
           enum: [locked, unlocked, tagged]
           description: Set for a lock or unlock of the note, or a change of its tags, by who and when, rather than a version of its body.
         added: { type: array, items: { type: string }, description: "For tagged, the tags that were put on." }
         removed: { type: array, items: { type: string }, description: "For tagged, the tags that were taken off." }
+        more: { type: boolean, description: "With limit, true on the last one when there are older ones that were left out." }
         at: { type: string, format: date-time, description: "When the editing session ended, or the note was locked, unlocked or tagged." }
 
     Tag:

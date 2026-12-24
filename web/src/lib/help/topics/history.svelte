@@ -12,12 +12,28 @@
 </p>
 <p>
 	Locking and unlocking the note, and tags put on it or taken off, are listed among the versions
-	too, with who did it and when. History needs a connection.
+	too, with who did it and when.
+</p>
+<p>
+	With no connection, History has the newest versions of the notes you opened lately on this device,
+	30 of each at most, as they were when Preston last heard. You can compare them and restore them.
+	Older ones, and names, need a connection.
 </p>
 <p>
 	A note keeps its newest 500 versions. On a very long note it keeps fewer, the oldest going first.
 	Locking and unlocking are kept apart, their newest 100, and so are changes of tags. They never
 	push out a version.
+</p>
+
+<h2 id="naming" tabindex="-1">Naming a version</h2>
+<p>
+	Give a version a name to find it again, such as "Before the rewrite": choose it and press Name
+	this version. Name it as it is now, at the top of the history, names the note as it stands, before
+	you start on something big. A name can be changed, or removed.
+</p>
+<p>
+	A version with a name stays for as long as its note does, whatever else is written, and is not one
+	of the 500. A note can have 200 of them. Everyone who can see the history sees the names.
 </p>
 
 <h2 id="restoring" tabindex="-1">Restoring a version</h2>

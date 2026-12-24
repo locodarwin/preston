@@ -12,13 +12,13 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/mail"
 	"strings"
 	"time"
 	"unicode"
 
+	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 
@@ -180,12 +180,11 @@ func (s *Service) SetEvents(e Events) { s.events = e }
 // SetNotices connects the notifications for account changes.
 func (s *Service) SetNotices(n Notices) { s.notices = n }
 
-// New builds the service. Passkeys need a domain name: served from an IP
-// address, Preston runs with magic links only.
+// New builds the service. Where browsers have no passkeys, Preston runs without them.
 func New(st *store.Store, m mailer.Sender, log *slog.Logger, cfg Config) (*Service, error) {
 	cfg.BaseURL = strings.TrimSuffix(cfg.BaseURL, "/")
-	if net.ParseIP(cfg.RPID) != nil {
-		log.Warn("passkeys are off because Preston is served from an IP address; use a domain name (even localhost) to turn them on", "host", cfg.RPID)
+	if !hasPasskeys(cfg.Origin, cfg.RPID) {
+		log.Warn("passkeys are off, as browsers have them only over HTTPS at a domain name, or on localhost", "address", cfg.Origin)
 		return &Service{st: st, mail: m, log: log, cfg: cfg, org: newOrgProviders(cfg.OIDCClient, cfg.OIDCAllowPrivate), events: noEvents{}, notices: noNotices{}, stepTries: newStepTries()}, nil
 	}
 	wa, err := webauthn.New(&webauthn.Config{
@@ -199,6 +198,15 @@ func New(st *store.Store, m mailer.Sender, log *slog.Logger, cfg Config) (*Servi
 	return &Service{st: st, mail: m, log: log, cfg: cfg, webauthn: wa, org: newOrgProviders(cfg.OIDCClient, cfg.OIDCAllowPrivate), events: noEvents{}, notices: noNotices{}, stepTries: newStepTries()}, nil
 }
 
+// hasPasskeys is whether a browser has passkeys at an address: over HTTPS at a domain name,
+// or on the computer itself. A name with no dot in it, as a home network gives a NAS, is none.
+func hasPasskeys(origin, host string) bool {
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	return strings.HasPrefix(origin, "https://") && protocol.ValidateRPID(host) == nil
+}
+
 // newStepTries allows six codes at once, then one every five minutes, for
 // each person: someone fumbling a code gets there, and guessing one of a
 // million never does.
@@ -209,7 +217,7 @@ func (s *Service) PasskeysAvailable() bool { return s.webauthn != nil }
 
 func (s *Service) requirePasskeys() error {
 	if s.webauthn == nil {
-		return fail(Invalid, "Passkeys need Preston to be served from a domain name, not an IP address. Sign in with an email link instead.")
+		return fail(Invalid, "Passkeys need Preston to be served over HTTPS from a domain name. Sign in with an email link instead.")
 	}
 	return nil
 }
