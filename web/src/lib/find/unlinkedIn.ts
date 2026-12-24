@@ -13,9 +13,8 @@ export interface Unlinked {
 	/** The note it is in. */
 	id: string;
 	row: Row;
-	/** Which it is of all such places in that note, and how many there are. */
+	/** Which it is of all such places in that note. */
 	place: ShownPlace;
-	count: number;
 	/** What it says there, folded, and with what is around it. */
 	words: string;
 	parts: Part[];
@@ -66,8 +65,8 @@ function placesOf(row: Row, body: string, names: string[]): Unlinked[] {
 	return places.map(({ line, from, to }, nth) => {
 		const { text } = lines[line];
 		return {
-			...{ key: `${row.id} ${nth}`, id: row.id, row, count: places.length },
-			place: { names, nth, said: saidAt(lines, places[nth]) },
+			...{ key: `${row.id} ${nth}`, id: row.id, row },
+			place: { names, nth, count: places.length, said: saidAt(lines, places[nth]) },
 			words: fold(text.slice(from, to)),
 			parts: aroundPlace(text, from, to)
 		};

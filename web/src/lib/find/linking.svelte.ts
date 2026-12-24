@@ -7,6 +7,7 @@ import { messageOf } from '../api/client';
 import { noteTitle } from '../notes';
 import { engine } from '../sync/engine.svelte';
 import { toasts } from '../toasts.svelte';
+import { MOVED_ON } from './unlinked';
 import type { Unlinked } from './unlinkedIn';
 
 interface Run {
@@ -33,6 +34,7 @@ class Linking {
 		if (this.runs.has(to)) return;
 		const undos: (() => Promise<boolean>)[] = [];
 		let linked = 0;
+		let left = 0;
 		let error: unknown;
 		const notes = [...new Set(places.map((p) => p.id))];
 		await this.#each(to, false, notes, async (id) => {
@@ -40,11 +42,14 @@ class Linking {
 			try {
 				const { linkNames } = await import('./linkNames');
 				const shown = here.map((p) => p.place);
-				const did = await linkNames(ws, id, to, shown, here[0].count);
+				const did = await linkNames(ws, id, to, shown);
 				if (did) undos.push(did.undo);
 				linked += did?.linked ?? 0;
+				left += did?.left ?? 0;
+				if (did?.left) error ??= new Error(MOVED_ON);
 			} catch (err) {
-				error = err;
+				left += here.length;
+				error ??= err;
 			}
 		});
 		const note = engine.replica(ws)?.note(places[0].id);
@@ -55,7 +60,8 @@ class Linking {
 					: `Linked ${number(linked)} of ${number(places.length)} places`,
 				{ onundo: () => void this.#back(to, undos) }
 			);
-		if (error) toasts.error(messageOf(error));
+		if (error)
+			toasts.error((places.length === 1 ? '' : `${number(left)} not linked. `) + messageOf(error));
 	}
 
 	/** Leaves the rest as it is. What was linked stays, with its way back. */

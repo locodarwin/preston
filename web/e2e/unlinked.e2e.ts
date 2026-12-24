@@ -125,6 +125,22 @@ test('each opens at its own place, and there is none where there can be no link'
 			return range?.startContainer.parentElement?.closest('p')?.textContent;
 		});
 	expect(await marked()).toBe('Second cold frame.');
+
+	// One in a table, in a note that names it before that, and "Link all" with it.
+	const table = '| What | Where |\n| --- | --- |\n| Paint | the cold frame there |';
+	const list = await note('List', `A cold frame first.\n\n${filler}\n\n${table}`);
+	await page.goto(noteAt(ws, frame));
+	await expect(rows(page)).toHaveCount(5);
+	await rows(page).filter({ hasText: 'there' }).getByRole('link', { name: 'List' }).click();
+	await expect(noteText(page).getByText('the cold frame there')).toBeInViewport();
+	expect(await marked()).toBe('the cold frame there');
+	await page.goto(noteAt(ws, frame));
+	await section(page).getByRole('button', { name: 'Link all 5' }).click();
+	await expect(toast(page, /^Linked 5 of 5 places/)).toBeVisible();
+	await expect(section(page)).toHaveCount(0);
+	await expect
+		.poll(async () => (await serverNote(page, ws, list)).body)
+		.toContain(`| Paint | the [cold frame](/notes?note=${frame}) there |`);
 });
 
 test('hundreds are linked while the page goes on: it says how far, and can be left, stopped and undone', async ({

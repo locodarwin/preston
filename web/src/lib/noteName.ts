@@ -41,10 +41,10 @@ const ENTITIES: Record<string, string> = {
 };
 const PUNCTUATION = /[!-/:-@[-`{-~]/;
 /**
- * Around what `apart` asks to be told of in a line: links and code, and the line
- * between two cells. No text has these: they are for private use.
+ * Around what `apart` asks to be told of in a line, links and code, and between two
+ * cells or two paragraphs in one. No text has these: they are for private use.
  */
-export const APART = { from: '\ue0f0', to: '\ue0f1' };
+export const APART = { from: '\ue0f0', to: '\ue0f1', edge: '\ue0f2' };
 const apartIf = (yes: boolean, words: string) => (yes ? APART.from + words + APART.to : words);
 
 /** What a line has to hold to read otherwise than it is written. */
@@ -204,7 +204,7 @@ function plain(line: string, row: boolean, apart = false): { words: string; open
 			else if (!tag) words += '<';
 			// Two are between paragraphs.
 			else if (tag[1].toLowerCase() === 'br')
-				words += apartIf(apart && /^<br><br>/i.test(rest), ' ');
+				words += apart && row && /^<br><br>/i.test(rest) ? APART.edge : ' ';
 			i += (address ?? tag)?.[0].length ?? 1;
 		} else if (c === '&') {
 			const m = ENTITY.exec(line.slice(i, i + 12));
@@ -225,7 +225,7 @@ function plain(line: string, row: boolean, apart = false): { words: string; open
 		} else if (line.startsWith('~~', i)) {
 			i += 2;
 		} else {
-			words += c === '|' && row ? (apart ? APART.from + c + APART.to : ' ') : c;
+			words += c === '|' && row ? (apart ? APART.edge : ' ') : c;
 			i++;
 		}
 	}

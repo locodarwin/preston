@@ -27,8 +27,12 @@ interface Span {
 export function linesOf(doc: PMNode): Line[] {
 	const out: Line[] = [];
 	const { link } = doc.type.schema.marks;
-	doc.descendants((node, start) => {
+	doc.descendants((node, start, parent) => {
 		if (!node.isTextblock) return true;
+		// Where the Markdown has a line break in the text as one line.
+		const isWhole =
+			(node.type.name !== 'paragraph' && !node.type.spec.code) ||
+			/^table/.test(parent?.type.name ?? '');
 		let line: Line = { text: '', at: [], apart: [] };
 		let end = start + 1;
 		const add = (c: string, pos: number) => {
@@ -41,8 +45,10 @@ export function linesOf(doc: PMNode): Line[] {
 			line.at.push(pos);
 		};
 		const close = () => {
+			line.text = line.text.trimEnd();
+			line.at.length = line.text.length;
 			line.at.push(end);
-			if (line.text.trim()) out.push(line);
+			if (line.text) out.push(line);
 			line = { text: '', at: [], apart: [] };
 		};
 		node.forEach((child, offset) => {
@@ -58,7 +64,7 @@ export function linesOf(doc: PMNode): Line[] {
 					from = 0;
 				};
 				for (let i = 0; i < child.text!.length; i++) {
-					if (child.text![i] === '\n') {
+					if (child.text![i] === '\n' && !isWhole) {
 						part();
 						close();
 					} else add(child.text![i], pos + i);
@@ -88,12 +94,13 @@ export function findWords(doc: PMNode, words: string[]): Span | null {
 	return { from: at[from[first.at]], to: at[last] + 1 };
 }
 
-/** One of the places where some names are, or null when what was said there is there no more. */
-function findPlace(doc: PMNode, { names, nth, said }: ShownPlace): Span | null {
+/** One of the places where some names are, as near as can be told when the text has changed. */
+function findPlace(doc: PMNode, { names, nth, count, said }: ShownPlace): Span | null {
 	const lines = linesOf(doc);
 	const places = placesIn(lines, names);
 	const isIt = (p: Place | undefined) => !!p && saidAt(lines, p) === said;
-	const place = isIt(places[nth]) ? places[nth] : places.find(isIt);
+	const same = places.length === count || isIt(places[nth]) ? places[nth] : undefined;
+	const place = same ?? places.find(isIt);
 	if (!place) return null;
 	const { at } = lines[place.line];
 	return { from: at[place.from], to: at[place.to - 1] + 1 };

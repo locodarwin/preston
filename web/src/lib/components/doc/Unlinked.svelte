@@ -126,7 +126,7 @@
 						<Button
 							size="sm"
 							aria-disabled={!!run}
-							aria-label={`Link it in "${noteTitle(p.note)}"${p.count > 1 ? `, ${p.place.nth + 1} of ${p.count}` : ''}`}
+							aria-label={`Link it in "${noteTitle(p.note)}"${p.place.count > 1 ? `, ${p.place.nth + 1} of ${p.place.count}` : ''}`}
 							onclick={() => link([p], i)}>Link</Button
 						>
 					{:else if isLocked(p.note)}

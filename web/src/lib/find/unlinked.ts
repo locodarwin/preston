@@ -31,28 +31,38 @@ export function namesToFind(note: { title: string; body: string; aliases: string
 		.sort((a, b) => b.length - a.length);
 }
 
-/** The lines of a Markdown text but for its blocks of code. */
+/** The lines of a Markdown text but for its blocks of code, and each paragraph of a cell as one. */
 export function linesApart(body: string): Line[] {
 	const out: Line[] = [];
 	eachLine(body, { apart: true, whole: true }, (words) => {
-		const line: Line = { text: '', apart: [] };
+		let line: Line = { text: '', apart: [] };
 		let from = -1;
+		const close = () => {
+			line.text = line.text.trimEnd();
+			if (line.text) out.push(line);
+			line = { text: '', apart: [] };
+		};
 		for (const c of squeeze(words)) {
-			if (c === APART.from) from = line.text.length;
+			if (c === APART.edge) close();
+			else if (c === APART.from) from = line.text.length;
 			else if (c === APART.to) {
 				if (from >= 0 && from < line.text.length) line.apart.push([from, line.text.length]);
 				from = -1;
 			} else if (c !== ' ' || (line.text && !line.text.endsWith(' '))) line.text += c;
 		}
-		if (line.text) out.push(line);
+		close();
 	});
 	return out;
 }
 
-/** One of the places of some names, as it is shown: which of them, and what it says around it. */
+/** Said of a place that is not linked, for its words are not those that were shown. */
+export const MOVED_ON = 'This text has changed since. Try again.';
+
+/** One of the places of some names, as it is shown: which of how many, and what it says around it. */
 export interface ShownPlace {
 	names: string[];
 	nth: number;
+	count: number;
 	said: string;
 }
 
