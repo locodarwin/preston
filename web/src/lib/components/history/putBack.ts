@@ -14,8 +14,8 @@ import { undoOf } from '../../docs/undo';
 import { uuid } from '../../uuid';
 import { compare, restoring, type Row } from './compare';
 import { blocksToPut, noteSchema } from './read';
-import { writeText } from './write';
-import { readText } from './ytext';
+import { writeText } from '../../livetext/write';
+import { readText } from '../../livetext/ytext';
 
 const PUT = Symbol('put back');
 const FROM_ROWS = Symbol('rows');

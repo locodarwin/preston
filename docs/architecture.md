@@ -339,6 +339,8 @@ An empty line has no text in the live document until somebody writes in it, whoe
 
 A line can hold an empty text beside a line break or a picture all the same, when one person takes out its words while another puts that in. The editor keeps note of where letters go with an Enter, and fails when it comes upon such a line, wherever the Enter was, so it is not asked to while there is one (`docs/liveText.ts`).
 
+The Markdown view and a restore from history write a whole text at a time, through `livetext/`. It finds each line of the new text in the old one by its words, and writes only what differs, by whole words, so comments and what other people are typing stay in the lines they are in. Of a long stretch it pairs the lines that are the same first, and then what is between them. `livetext/ytext.ts` reads a live document, `livetext/write.ts` writes one, and neither knows anything of notes.
+
 ### Undo
 
 Undo is each person's own and lives with the open note: it takes back and brings back only what they did there, still works when the note is moved while it is open, and starts anew after a reload. `docs/undo.ts` is Yjs's undo with its faults put right, and every live text uses it.

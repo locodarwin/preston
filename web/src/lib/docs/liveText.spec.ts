@@ -7,7 +7,7 @@
 // be gone, nowhere else in the note may change, and both must see the same.
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { writeText } from '../components/history/write';
+import { writeText } from '../livetext/write';
 import { receive } from '../sync/lost';
 import { headless, type Headless } from './headless';
 import { MarkdownCopy } from './markdownCopy';

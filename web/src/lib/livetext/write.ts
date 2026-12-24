@@ -1,31 +1,45 @@
-// From the editor's nodes to a note's live document: the edits that turn what the
-// document says into what a text put back says.
+// From the editor's nodes to a live document: the edits that turn what the document
+// says into what the editor, or a text put in its place, says.
 //
-// The editor's own binding (y-tiptap) compares the two letter by letter and keeps
+// The usual binding (y-tiptap) compares the two letter by letter and keeps
 // every letter they share, so that "north" written over "south" keeps the end
 // of the old word. The word then belongs to two people's edits: when someone
 // else deletes the old one, half of the new one goes, and what they type in
 // the old one lands in the middle of the new one. Here two versions of a line
-// share whole words or nothing.
+// share whole words or nothing, and typing is written where it was typed.
 import { Mark, type Node as PNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
-import { hunks, marksOf, readBlock, readNodes, type Hunk } from './ytext';
+import { hunks, marksOf, readBlock, readNodes, type Drawn, type Hunk } from './ytext';
+
+/** Where a change put its text, as places in what holds it now. */
+export interface Change {
+	from: number;
+	to: number;
+}
 
 type Box = Y.XmlFragment | Y.XmlElement;
-/** What a node of the note holds: other nodes, and the text between them in runs. */
+/** What a node of the editor holds: other nodes, and the text between them in runs. */
 type Child = PNode | PNode[];
 /** What a node of the document holds, with its place in it. Texts side by side are one line. */
 type Part = { at: number; length: number } & (
 	{ el: Y.XmlElement; line?: undefined } | { line: Y.XmlText[]; el?: undefined }
 );
 
-/** Writes a text, given as a node that holds its blocks. */
-export function writeText(frag: Y.XmlFragment, now: PNode) {
+/**
+ * Writes a text, given as a node that holds its blocks. drawn is what the editor had for each
+ * block that is still as it was then, which saves reading it, and change is where it was typed.
+ */
+export function writeText(
+	frag: Y.XmlFragment,
+	now: PNode,
+	drawn: ReadonlyMap<Y.XmlElement, PNode[]> = new Map(),
+	change: Change | null = null
+) {
 	const parts = partsOf(frag);
 	const { schema } = now.type;
-	// A block the editor cannot hold is more than one on the note, and stays as long as they do.
+	// A block the editor cannot hold is more than one there, and stays as long as they do.
 	const same = (p: Part, at: number, back: boolean) => {
-		const nodes = p.el && readBlock(p.el, schema);
+		const nodes = p.el && (drawn.get(p.el) ?? readBlock(p.el, schema));
 		if (!nodes?.length) return 0;
 		const from = back ? at - nodes.length : at;
 		if (from < 0 || from + nodes.length > now.childCount) return 0;
@@ -42,10 +56,16 @@ export function writeText(frag: Y.XmlFragment, now: PNode) {
 		last -= n;
 	}
 	const children: PNode[] = [];
+	let start = 0;
+	for (let i = 0; i < first; i++) start += now.child(i).nodeSize;
 	for (let i = first; i < last; i++) children.push(now.child(i));
 	const end = parts[tail]?.at ?? frag.length;
-	writeParts(frag, parts.slice(head, tail), end, children);
+	writeParts(frag, parts.slice(head, tail), end, children, start, change);
 }
+
+/** What the editor had for each block that has not changed since. */
+export const knownOf = (drawn: Drawn[], dirty: ReadonlySet<Y.XmlElement>) =>
+	new Map(drawn.filter((d) => !dirty.has(d.el)).map((d) => [d.el, d.nodes]));
 
 function partsOf(box: Box): Part[] {
 	const out: Part[] = [];
@@ -72,15 +92,30 @@ function childrenOf(node: PNode): Child[] {
 	});
 	return out;
 }
+const sizeOf = (c: Child) =>
+	Array.isArray(c) ? c.reduce((n, t) => n + t.nodeSize, 0) : c.nodeSize;
 const textOf = (c: Child) =>
 	Array.isArray(c) ? c.map((t) => t.text).join('') : c.textBetween(0, c.content.size, '\n', '\n');
 
 /**
- * Turns some of what a node of the document holds into what the note has
- * there. end is the place after the last part.
+ * Turns some of what a node of the document holds into what the editor
+ * has there. end is the place after the last part, start where the first child is
+ * in what holds it.
  */
-function writeParts(box: Box, parts: Part[], end: number, children: Child[]) {
+function writeParts(
+	box: Box,
+	parts: Part[],
+	end: number,
+	children: Child[],
+	start: number,
+	change: Change | null
+) {
 	const pairs = align(parts, children);
+	const starts: number[] = [];
+	for (const c of children) {
+		starts.push(start);
+		start += sizeOf(c);
+	}
 	// From the last, so that the places before stay as they are.
 	let i = parts.length - 1;
 	let made: (Y.XmlElement | Y.XmlText)[] = [];
@@ -115,8 +150,8 @@ function writeParts(box: Box, parts: Part[], end: number, children: Child[]) {
 		drop(pair);
 		put();
 		const p = parts[pair];
-		if (p.line) writeLine(p.line, child as PNode[]);
-		else writeNode(p.el, child as PNode);
+		if (p.line) writeLine(p.line, child as PNode[], within(change, starts[j], sizeOf(child)));
+		else writeNode(p.el, child as PNode, within(change, starts[j] + 1, sizeOf(child) - 2));
 		end = p.at;
 		i--;
 	}
@@ -124,7 +159,11 @@ function writeParts(box: Box, parts: Part[], end: number, children: Child[]) {
 	put();
 }
 
-function writeNode(el: Y.XmlElement, now: PNode) {
+/** A change as places in something it is wholly in, or null. */
+const within = (c: Change | null, start: number, size: number): Change | null =>
+	c && c.from >= start && c.to <= start + size ? { from: c.from - start, to: c.to - start } : null;
+
+function writeNode(el: Y.XmlElement, now: PNode, change: Change | null) {
 	const had = el.getAttributes() as Record<string, unknown>;
 	for (const [key, value] of Object.entries(now.attrs)) {
 		if (value === null || value === undefined) {
@@ -142,7 +181,8 @@ function writeNode(el: Y.XmlElement, now: PNode) {
 		return was.length === 1 && was[0].eq(c);
 	};
 	let head = 0;
-	while (same(parts[head], children[head])) head++;
+	let start = 0;
+	while (same(parts[head], children[head])) start += sizeOf(children[head++]);
 	let tail = 0;
 	while (
 		parts.length - tail > head &&
@@ -155,7 +195,9 @@ function writeNode(el: Y.XmlElement, now: PNode) {
 		el,
 		parts.slice(head, parts.length - tail),
 		end,
-		children.slice(head, children.length - tail)
+		children.slice(head, children.length - tail),
+		start,
+		change
 	);
 }
 
@@ -175,7 +217,7 @@ function create(child: Child): Y.XmlElement | Y.XmlText {
 const attributesOf = (marks: readonly Mark[]) =>
 	Object.fromEntries(marks.map((m) => [m.type.name, m.attrs]));
 
-/** Past this many pairs to look at, blocks are paired in the order they come. */
+/** Past this many pairs to look at, the blocks that are there once pair up first, and then those between. */
 const MOST_PAIRS = 40_000;
 
 /** Which part each child is written over, in order, or -1: those with the most text in common. */
@@ -186,6 +228,7 @@ function align(parts: Part[], children: Child[]): number[] {
 	if (!n || !m) return out;
 	const fits = (p: Part, c: Child) =>
 		p.line ? Array.isArray(c) : !Array.isArray(c) && p.el.nodeName === c.type.name;
+	if (n * m > MOST_PAIRS && alignLong(parts, children, fits, out)) return out;
 	if (n * m > MOST_PAIRS || (n === 1 && m === 1)) {
 		for (let i = 0; i < Math.min(n, m); i++) if (fits(parts[i], children[i])) out[i] = i;
 		return out;
@@ -207,6 +250,78 @@ function align(parts: Part[], children: Child[]): number[] {
 		else if (best[i][j] === best[i + 1][j]) i++;
 		else j++;
 	}
+	return out;
+}
+
+/**
+ * Pairs the blocks of a long stretch: first some that say the same, in the same order on both
+ * sides, and then what is between two of them. Those are the ones whose text both sides have
+ * just once, or, where every line is said again elsewhere, as many as can be. False if there
+ * are none: they are then paired in the order they come.
+ */
+function alignLong(
+	parts: Part[],
+	children: Child[],
+	fits: (p: Part, c: Child) => boolean,
+	out: number[]
+): boolean {
+	const had = parts.map((p) => (p.line ? textOfLine(p.line) : textOfEl(p.el)));
+	const has = children.map(textOf);
+	const places = placesOf(had);
+	const once: [i: number, j: number][] = [];
+	for (const [text, j] of placesOf(has)) {
+		const i = places.get(text) ?? -1;
+		if (text && i >= 0 && j >= 0) once.push([i, j]);
+	}
+	let kept = inOrder(once.sort((a, b) => a[1] - b[1]));
+	if (!kept.length) kept = sameLines(had, has);
+	kept = kept.filter(([i, j]) => fits(parts[i], children[j]));
+	if (!kept.length) return false;
+	let [i, j] = [0, 0];
+	for (const [toI, toJ] of [...kept, [parts.length, children.length]]) {
+		const between = align(parts.slice(i, toI), children.slice(j, toJ));
+		between.forEach((pair, at) => (out[j + at] = pair < 0 ? -1 : i + pair));
+		if (toJ < children.length) out[toJ] = toI;
+		[i, j] = [toI + 1, toJ + 1];
+	}
+	return true;
+}
+
+/** The places of the lines that are the same in two texts, by the fewest differences between them. */
+function sameLines(had: string[], has: string[]): [number, number][] {
+	const out: [number, number][] = [];
+	let [i, j] = [0, 0];
+	for (const h of [...hunks(had, has), { fromA: had.length, toA: 0, fromB: has.length, toB: 0 }]) {
+		while (i < h.fromA) out.push([i++, j++]);
+		[i, j] = [h.toA, h.toB];
+	}
+	return out;
+}
+
+/** Where each text is, or -1 for one that is there more than once. */
+function placesOf(texts: string[]): Map<string, number> {
+	const out = new Map<string, number>();
+	texts.forEach((text, at) => out.set(text, out.has(text) ? -1 : at));
+	return out;
+}
+
+/** The most of some pairs, in the order of their second, that have their first in order too. */
+function inOrder(pairs: [number, number][]): [number, number][] {
+	// ends[n]: the pair with the lowest first that n + 1 pairs in order can end with.
+	const ends: number[] = [];
+	const before: number[] = [];
+	pairs.forEach(([i], at) => {
+		let [low, high] = [0, ends.length];
+		while (low < high) {
+			const mid = (low + high) >> 1;
+			if (pairs[ends[mid]][0] < i) low = mid + 1;
+			else high = mid;
+		}
+		before[at] = low ? ends[low - 1] : -1;
+		ends[low] = at;
+	});
+	const out: [number, number][] = [];
+	for (let at = ends.at(-1) ?? -1; at >= 0; at = before[at]) out.unshift(pairs[at]);
 	return out;
 }
 
@@ -280,8 +395,8 @@ function stretch(runs: PNode[], from: number, to: number): PNode[] {
 	return out;
 }
 
-function writeLine(line: Y.XmlText[], now: PNode[]) {
-	const edits = lineEdits(textOfLine(line), textOf(now));
+function writeLine(line: Y.XmlText[], now: PNode[], change: Change | null) {
+	const edits = lineEdits(textOfLine(line), textOf(now), change);
 	for (const h of edits.reverse()) {
 		if (h.toA > h.fromA) cutText(line, h.fromA, h.toA);
 		if (h.toB > h.fromB) putText(line, h.fromA, stretch(now, h.fromB, h.toB));
@@ -321,9 +436,18 @@ function writeMarks(line: Y.XmlText[], now: PNode[]) {
 		over(line, w.from, w.to, (t, from, length) => t.format(from, length, { ...w.attributes }));
 }
 
-/** The edits from one version of a line to the next, by whole words. */
-export function lineEdits(a: string, b: string): Hunk[] {
+/**
+ * The edits from one version of a line to the next: where the change was
+ * made, when that is known, and otherwise by whole words.
+ */
+export function lineEdits(a: string, b: string, change: Change | null): Hunk[] {
 	if (a === b) return [];
+	if (change) {
+		const { from, to } = change;
+		const toA = a.length - (b.length - to);
+		if (toA >= from && a.slice(0, from) === b.slice(0, from) && a.slice(toA) === b.slice(to))
+			return [{ fromA: from, toA, fromB: from, toB: to }];
+	}
 	const shorter = a.length < b.length ? a : b;
 	const most = shorter.length;
 	let head = 0;

@@ -1,14 +1,15 @@
+import { getSchema } from '@tiptap/core';
 import type { Mark, Node as PNode } from '@tiptap/pm/model';
 import { updateYFragment } from '@tiptap/y-tiptap';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { random } from '../../random';
-import { FRAGMENT } from '../../sync/liveBody';
-import { noteSchema } from './read';
+import { docExtensions } from '../docs/extensions';
+import { random } from '../random';
+import { FRAGMENT } from '../sync/liveBody';
 import { lineEdits, writeText } from './write';
 import { readText } from './ytext';
 
-const schema = noteSchema();
+const schema = getSchema(docExtensions());
 const {
 	paragraph,
 	heading,
@@ -17,14 +18,14 @@ const {
 	bulletList,
 	listItem,
 	blockquote,
-	doc: note
+	doc: text
 } = schema.nodes;
 const p = (...inside: (string | PNode)[]) =>
 	paragraph.create(
 		null,
 		inside.filter(Boolean).map((x) => (typeof x === 'string' ? schema.text(x) : x))
 	);
-const of = (...blocks: PNode[]) => note.create(null, blocks);
+const of = (...blocks: PNode[]) => text.create(null, blocks);
 
 const docOf = (now: PNode) => {
 	const doc = new Y.Doc();
@@ -52,7 +53,7 @@ const says = (doc: Y.Doc) => {
 };
 
 describe('writing a text', () => {
-	/** A text of anything a note holds, by chance. */
+	/** A text of anything the editor holds, by chance. */
 	function chance(r: () => number): PNode {
 		const pick = <T>(list: T[]) => list[Math.floor(r() * list.length)];
 		const marks = (): Mark[] => {
@@ -89,7 +90,7 @@ describe('writing a text', () => {
 		return of(...Array.from({ length: 1 + Math.floor(r() * 5) }, () => block()));
 	}
 
-	it('leaves the document saying what the note does: marks, links, pictures, lists and all', () => {
+	it('leaves the document saying what the editor does: marks, links, pictures, lists and all', () => {
 		const r = random(4);
 		for (let i = 0; i < 400; i++) {
 			const doc = docOf(chance(r));
@@ -148,7 +149,7 @@ describe('writing a text', () => {
 		}
 	});
 
-	it('leaves a someone else’s words and caret where they were when a paragraph is split', () => {
+	it('leaves someone else’s words and caret where they were when a paragraph is split', () => {
 		const a = docOf(of(p('The tide was out and the boats lay over.')));
 		const b = copy(a);
 		const text = (fragOf(b).get(0) as Y.XmlElement).get(0) as Y.XmlText;
@@ -205,11 +206,75 @@ describe('writing a text', () => {
 	});
 });
 
-describe('the edits to a line', () => {
-	const done = (a: string, b: string) =>
-		lineEdits(a, b).map((h) => [a.slice(h.fromA, h.toA), b.slice(h.fromB, h.toB), h.fromA]);
+describe('a long text', () => {
+	const line = (i: number) => `Line ${i} of a long text`;
+	const said = (n: number) =>
+		['Yes.', 'No.', 'Yes, yes. 🙂', '', 'The tide'][(n * n + (n >> 3)) % 5];
+	/** Has one write a text while another types at the end of a line of it, and gives what comes of it. */
+	function meanwhile(was: string[], now: string[], at: number) {
+		const a = docOf(of(...was.map((l) => p(l))));
+		const b = copy(a);
+		const el = fragOf(b).get(at) as Y.XmlElement;
+		if (!el.length) el.insert(0, [new Y.XmlText()]);
+		const text = el.get(0) as Y.XmlText;
+		text.insert(text.length, ' BEN');
+		writeText(fragOf(a), of(...now.map((l) => p(l))));
+		meet(a, b);
+		expect(says(a)).toBe(says(b));
+		return says(a).split('|');
+	}
 
-	it('are whole words', () => {
+	it.each([
+		['its own words in each line', line],
+		['the same few words again and again', said]
+	])('keeps what someone types in its line, far from two changes: %s', (_, say) => {
+		for (const [count, at] of [
+			[260, 150],
+			[1000, 501],
+			[1000, 804]
+		]) {
+			const was = Array.from({ length: count }, (_, i) => say(i));
+			const now = [...was];
+			now.splice(count - 9, 1, 'Else');
+			now.splice(5, 0, 'New one', 'New two');
+			const both = [...now];
+			both[at + 2] += ' BEN';
+			expect(meanwhile(was, now, at)).toEqual(both);
+			// And with one taken out before it.
+			now.splice(5, 3);
+			const less = [...now];
+			less[at - 1] += ' BEN';
+			expect(meanwhile(was, now, at)).toEqual(less);
+		}
+	});
+
+	it('is written in a moment, of 5,000 paragraphs', () => {
+		for (const say of [line, said]) {
+			const was = Array.from({ length: 5000 }, (_, i) => say(i));
+			const doc = docOf(of(...was.map((l) => p(l))));
+			const now = [...was];
+			now.splice(4990, 1, 'Else');
+			now.splice(5, 0, 'New one');
+			const start = performance.now();
+			writeText(fragOf(doc), of(...now.map((l) => p(l))));
+			// Far less than this: it is here for what takes a time that grows with the square.
+			expect(performance.now() - start).toBeLessThan(2000);
+			expect(says(doc).split('|')).toEqual(now);
+		}
+	});
+});
+
+describe('the edits to a line', () => {
+	const done = (a: string, b: string, change: { from: number; to: number } | null = null) =>
+		lineEdits(a, b, change).map((h) => [a.slice(h.fromA, h.toA), b.slice(h.fromB, h.toB), h.fromA]);
+
+	it('are where the typing was, when that is known', () => {
+		expect(done('the ', 'the the ', { from: 0, to: 4 })).toEqual([['', 'the ', 0]]);
+		expect(done('the ', 'the the ', { from: 4, to: 8 })).toEqual([['', 'the ', 4]]);
+		expect(done('south', 'sails', { from: 0, to: 5 })).toEqual([['south', 'sails', 0]]);
+	});
+
+	it('are whole words otherwise', () => {
 		expect(done('a north wind', 'a south wind')).toEqual([['north', 'south', 2]]);
 		expect(done('he then left', 'he thinly left')).toEqual([['then', 'thinly', 3]]);
 		expect(done('one two', 'one, two')).toEqual([['', ',', 3]]);

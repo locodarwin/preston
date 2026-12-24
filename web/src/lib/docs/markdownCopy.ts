@@ -5,16 +5,12 @@
 // copy as old as that text, as another device would have it, and only what
 // changed there goes to the note, which puts the two together as it does what
 // any two devices send.
-import {
-	initProseMirrorDoc,
-	updateYFragment,
-	ySyncPluginKey,
-	yXmlFragmentToProsemirrorJSON
-} from '@tiptap/y-tiptap';
+import { ySyncPluginKey, yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap';
 import type { JSONContent } from '@tiptap/core';
-import type { Schema } from '@tiptap/pm/model';
+import type { Node, Schema } from '@tiptap/pm/model';
 import { Transform } from '@tiptap/pm/transform';
 import * as Y from 'yjs';
+import { writeText } from '../livetext/write';
 import { FRAGMENT } from '../sync/liveBody';
 
 export class MarkdownCopy {
@@ -33,19 +29,20 @@ export class MarkdownCopy {
 		Y.applyUpdate(this.#copy, Y.encodeStateAsUpdate(this.note, Y.encodeStateVector(this.#copy)));
 	}
 
-	/** Makes the copy say this, and sends the note what that changed, as an edit of this person's. */
+	/**
+	 * Makes the copy say this, and sends the note what that changed, as an edit of this
+	 * person's. A line is told by its words, wherever it is now (livetext/write.ts). The
+	 * editor's own way goes by the lines' order from the first that is new, and an empty line
+	 * can put it out: what someone else types meanwhile then comes in another line than theirs.
+	 */
 	write(json: JSONContent) {
 		const { schema } = this;
 		const before = Y.encodeStateVector(this.#copy);
-		const fragment = this.#copy.getXmlFragment(FRAGMENT);
-		const { doc: was, meta } = initProseMirrorDoc(fragment, schema);
+		const empty = schema.topNodeType.createAndFill()!;
 		// Put in as the editor puts in a whole text, which fits it to what a note can hold.
-		const note = was.content.size ? was : schema.topNodeType.createAndFill()!;
-		const said = json.content?.length
-			? schema.nodeFromJSON(json)
-			: schema.topNodeType.createAndFill()!;
-		const { doc } = new Transform(note).replaceWith(0, note.content.size, said.content);
-		this.#copy.transact(() => updateYFragment(this.#copy, fragment, doc, meta));
+		const said = json.content?.length ? fit(json, schema) : empty;
+		const { doc } = new Transform(empty).replaceWith(0, empty.content.size, said.content);
+		this.#copy.transact(() => writeText(this.#copy.getXmlFragment(FRAGMENT), doc));
 		// The origin the editor's own typing has, so that Undo takes it back.
 		Y.applyUpdate(this.note, Y.encodeStateAsUpdate(this.#copy, before), ySyncPluginKey);
 	}
@@ -53,6 +50,32 @@ export class MarkdownCopy {
 	destroy() {
 		this.#copy.destroy();
 	}
+}
+
+/**
+ * What was read as Markdown, as nodes the note can hold: loose words between blocks as a
+ * paragraph, and an empty one where a list item begins with something else. The editor would
+ * delete such an item, or the whole list, as something that can't be shown.
+ */
+function fit(json: JSONContent, schema: Schema): Node {
+	const type = schema.nodes[json.type!];
+	if (!json.content || !type) return schema.nodeFromJSON(json);
+	const content: Node[] = [];
+	let words: Node[] = [];
+	const end = () => {
+		if (words.length) content.push(schema.nodes.paragraph.create(null, words));
+		words = [];
+	};
+	for (const child of json.content) {
+		const node = fit(child, schema);
+		if (node.isInline && !type.inlineContent) words.push(node);
+		else {
+			end();
+			content.push(node);
+		}
+	}
+	end();
+	return type.createAndFill(json.attrs, content) ?? type.create(json.attrs, content);
 }
 
 /** A text kept whole, such as a template's, with what two people did to `base` at once put together. */

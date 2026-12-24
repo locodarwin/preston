@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { FRAGMENT } from '../sync/liveBody';
 import { docExtensions } from './extensions';
+import { headless } from './headless';
 import { MarkdownCopy, placeIn, putTogether } from './markdownCopy';
 import { noteUndo } from './undo';
 
@@ -20,6 +21,7 @@ function noteOf(md: string) {
 	new MarkdownCopy(y, schema).write(parse(md));
 	return y;
 }
+const above = (md: string) => md.replace('Bravo', 'NEW\n\nBravo');
 /** Has two devices' notes say the same, as sync does. */
 function sync(a: Y.Doc, b: Y.Doc) {
 	Y.applyUpdate(a, Y.encodeStateAsUpdate(b));
@@ -31,6 +33,53 @@ describe("a note's Markdown view", () => {
 		const md = '# Plan\n\n- one\n- two\n\n**Bold** words';
 		expect(read(noteOf(md))).toBe(md);
 		expect(read(noteOf(''))).toBe('');
+	});
+
+	it('keeps the words around a checklist or a divider in a list, which are not read as lines', () => {
+		const words = (md: string) => {
+			const here = headless(noteOf('Before.'));
+			new MarkdownCopy(here.doc, schema).write(parse(md));
+			const text = here.text();
+			here.close();
+			return text.match(/[A-Z]\w+/g);
+		};
+		expect(words('- Harbor\n  - [ ] Boats\n\n  **Nets** Rope\n- Fish\n\nEnd')).toEqual([
+			'Harbor',
+			'Boats',
+			'Nets',
+			'Rope',
+			'Fish',
+			'End'
+		]);
+		expect(words('- Harbor\n  ---\n\n  Nets\n\nEnd')).toEqual(['Harbor', 'Nets', 'End']);
+		expect(words('1. Harbor\n2. Nets\n   ---\n\nEnd')).toEqual(['Harbor', 'Nets', 'End']);
+	});
+
+	it("leaves everyone's words in their lines on a long note, wherever it is changed", () => {
+		const line = (i: number) => `Line ${i} of the long note`;
+		// The note ends in an empty line, which its Markdown doesn't have.
+		const md = Array.from({ length: 260 }, (_, i) => line(i)).join('\n\n');
+		for (const change of [
+			(s: string) => s.replace(line(5), `NEW one\n\n${line(5)}`),
+			(s: string) => s.replace(`${line(5)}\n\n`, ''),
+			(s: string) => s.replace(line(5), `NEW one\n\n${line(5)}`).replace(line(255), 'Else')
+		]) {
+			const here = noteOf(`${md}\n\n&nbsp;`);
+			const there = new Y.Doc();
+			sync(here, there);
+			const view = new MarkdownCopy(here, schema);
+			const lines = there.getXmlFragment(FRAGMENT).toArray() as Y.XmlElement[];
+			const theirs = lines[150].get(0) as Y.XmlText;
+			theirs.insert(theirs.length, ' BEN');
+			// A comment on a word is a place in the note, as this is.
+			const comment = Y.createRelativePositionFromTypeIndex(theirs, 5);
+			view.write(parse(change(md)));
+			sync(here, there);
+			expect(read(here)).toBe(change(md).replace(line(150), `${line(150)} BEN`));
+			const place = Y.createAbsolutePositionFromRelativePosition(comment, there)!;
+			expect(place.index).toBe(5);
+			expect(String(place.type)).toBe(`${line(150)} BEN`);
+		}
 	});
 
 	it('leaves in what came from elsewhere since its text was read', () => {
@@ -56,6 +105,121 @@ describe("a note's Markdown view", () => {
 		// A paragraph deleted whole goes with what was written in it meanwhile, as in the editor.
 		view.write(parse('One.'));
 		expect(read(here)).toBe('One.');
+	});
+
+	/** One person changes a note in its Markdown view while another types after a word in it. */
+	function meanwhile(
+		blocks: JSONContent[],
+		emptied: boolean,
+		edit: (md: string) => string,
+		word: string,
+		says: string
+	) {
+		const [here, there] = [headless(new Y.Doc()), headless(new Y.Doc())];
+		here.editor.commands.setContent({ type: 'doc', content: blocks });
+		// A line that words were taken out of again is empty in another way.
+		if (emptied) {
+			const empty: number[] = [];
+			here.editor.state.doc.descendants((n, pos) => {
+				if (n.isTextblock && !n.content.size) empty.unshift(pos + 1);
+			});
+			for (const at of empty) {
+				here.editor.view.dispatch(here.editor.state.tr.insertText('x', at));
+				here.editor.view.dispatch(here.editor.state.tr.delete(at, at + 1));
+			}
+		}
+		sync(here.doc, there.doc);
+		const view = new MarkdownCopy(here.doc, schema);
+		const md = here.editor.getMarkdown();
+		there.editor.state.doc.descendants((n, pos) => {
+			if (n.isText && n.text!.endsWith(word))
+				there.editor.commands.setTextSelection(pos + n.nodeSize);
+		});
+		there.type(says);
+		view.write(parse(edit(md)));
+		sync(here.doc, there.doc);
+		expect(there.text()).toBe(here.text());
+		const text = here.text();
+		here.close();
+		there.close();
+		return text.split('\n').filter(Boolean);
+	}
+	const p = (text = ''): JSONContent => ({
+		type: 'paragraph',
+		content: text ? [{ type: 'text', text }] : []
+	});
+	const list = (...lines: string[]): JSONContent => ({
+		type: 'bulletList',
+		content: lines.map((text) => ({ type: 'listItem', content: [p(text)] }))
+	});
+
+	describe.each([
+		['made empty', false],
+		['emptied', true]
+	])('keeps what someone types meanwhile in its own paragraph, with lines %s', (_, emptied) => {
+		it.each([
+			['between the others', [p('Alpha'), p(), p('Bravo'), p(), p('Charlie')]],
+			['at the end', [p('Alpha'), p('Bravo'), p('Charlie'), p()]],
+			['at both ends', [p(), p('Alpha'), p('Bravo'), p('Charlie'), p(), p()]]
+		])('%s', (_, blocks) => {
+			expect(meanwhile(blocks, emptied, above, 'Bravo', ' was late')).toEqual([
+				'Alpha',
+				'NEW',
+				'Bravo was late',
+				'Charlie'
+			]);
+		});
+
+		it('in a list', () => {
+			const blocks = [list('Alpha', '', 'Bravo', '', 'Charlie'), p()];
+			const edit = (md: string) => md.replace('- Bravo', '- NEW\n- Bravo');
+			expect(meanwhile(blocks, emptied, edit, 'Bravo', ' was late')).toEqual([
+				'Alpha',
+				'NEW',
+				'Bravo was late',
+				'Charlie'
+			]);
+		});
+	});
+
+	it.each([
+		['a line break', 'Bravo\\\nCharlie', '\\\nCharlie'],
+		['a picture', 'Bravo![x](/a/b)', '![x](/a/b)']
+	])('keeps what someone types in words taken out beside %s, and Enter works on', (_, was, now) => {
+		for (const typed of ['', 'late ']) {
+			const here = headless(noteOf(`Alpha\n\n${was}\n\nDelta`));
+			const errors: unknown[] = [];
+			const there = headless(new Y.Doc());
+			sync(here.doc, there.doc);
+			const view = new MarkdownCopy(here.doc, schema);
+			there.editor.commands.setTextSelection(there.text().indexOf('Bravo') + 7);
+			there.type(typed);
+			view.write(parse(`Alpha\n\n${now}\n\nDelta`));
+			sync(here.doc, there.doc);
+			for (const [h, word] of [
+				[here, 'Kelp'],
+				[there, 'Sand']
+			] as const) {
+				h.editor.commands.setTextSelection(6);
+				try {
+					h.press('Enter');
+				} catch (err) {
+					errors.push(err);
+				}
+				h.type(word);
+				sync(here.doc, there.doc);
+			}
+			expect(errors).toEqual([]);
+			expect(there.text()).toBe(here.text());
+			expect(
+				here
+					.text()
+					.match(/\w+/g)!
+					.filter((w) => w !== 'Charlie')
+			).toEqual(['Alpha', 'Sand', 'Kelp', typed.trim(), 'Delta'].filter(Boolean));
+			here.close();
+			there.close();
+		}
 	});
 
 	it('is one edit to undo', () => {
@@ -117,6 +281,9 @@ describe('a text kept whole', () => {
 			'## Who\n\nMine.\n\n## Speech'
 		);
 		expect(merged('One', 'One', 'Two')).toBe('Two');
+		const lines = 'Alpha\n\n&nbsp;\n\nBravo\n\n&nbsp;\n\nCharlie\n\n&nbsp;';
+		const both = merged(lines, above(lines), lines.replace('Bravo', 'Bravo was late'));
+		expect(both.match(/\w[\w ]+/g)).toEqual(['Alpha', 'NEW', 'Bravo was late', 'Charlie']);
 		expect(merged('', 'Mine', '')).toBe('Mine');
 	});
 });

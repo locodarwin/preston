@@ -5,7 +5,7 @@
 // restore replaces, so what is shown is what is put back.
 import type { Node as PNode } from '@tiptap/pm/model';
 import { count, countWords } from './words';
-import { hunks } from './ytext';
+import { hunks } from '../../livetext/ytext';
 import { wordDiff, type Change } from '../../wordDiff';
 
 /** Stands for the end of a paragraph inside a text that covers several. */
