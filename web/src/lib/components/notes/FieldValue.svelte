@@ -24,7 +24,7 @@
 	const replica = $derived(engine.replica(ws));
 	const save = (value: string) => void setFieldValue(ws, field.id, value);
 	let wrong = $state('');
-	const draft = new Draft((text) => {
+	const keep = (text: string) => {
 		const value = field.kind === 'long_text' ? text : text.trim();
 		// As the server takes them (checkNoteField).
 		if (field.kind === 'number' && value && !/^-?\d{1,30}(\.\d{1,30})?$/.test(value)) {
@@ -33,7 +33,10 @@
 		}
 		wrong = '';
 		void setFieldValue(ws, field.id, value, { typing: true });
-	});
+	};
+	// Two numbers or dates don't go together as words do: the one being typed stays.
+	const isWords = untrack(() => field.kind === 'short_text' || field.kind === 'long_text');
+	const draft = new Draft(keep, undefined, isWords ? undefined : (_, mine) => mine);
 	$effect(() => {
 		const stored = field.value;
 		untrack(() => {
@@ -61,7 +64,8 @@
 		readonly={locked}
 		value={draft.text}
 		oninput={(e) => draft.typed(e.currentTarget.value)}
-		onblur={() => draft.left()}></textarea>
+		onblur={() => draft.left()}
+		{@attach draft.field}></textarea>
 {:else if field.kind === 'choice' && choices.length}
 	<select
 		aria-label={field.name}
@@ -149,6 +153,7 @@
 		value={draft.text}
 		oninput={(e) => draft.typed(e.currentTarget.value)}
 		onblur={() => draft.left()}
+		{@attach draft.field}
 	/>
 	{#if wrong}<p class="wrong" id="{uid}-wrong" role="alert">{wrong}</p>{/if}
 {/if}

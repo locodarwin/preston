@@ -40,12 +40,33 @@ it('keeps the space at the end of what is saved, for the word that comes next', 
 	expect(draft.text).toBe('low tide');
 });
 
-it('takes what another device wrote once nothing typed waits', async () => {
-	const { draft, type } = field();
-	await type('low');
-	draft.follow('high');
-	expect(draft.text).toBe('low');
-	draft.flush();
+it('takes what another device wrote at once, and keeps what is typed and not saved yet', async () => {
+	const { draft, saved, type } = field();
 	draft.follow('high');
 	expect(draft.text).toBe('high');
+	draft.typed('high tide');
+	draft.follow('so high');
+	expect(draft.text).toBe('so high tide');
+	await vi.advanceTimersByTimeAsync(600);
+	expect(saved).toEqual(['so high tide']);
+	draft.follow('low');
+	expect(draft.text).toBe('low');
+	await type('er');
+	expect(saved.at(-1)).toBe('so high tide');
+	draft.flush();
+	expect(saved.at(-1)).toBe('lower');
+});
+
+it('keeps the number that is typed: two of them make no third', () => {
+	const saved: string[] = [];
+	const draft = new Draft(
+		(text) => saved.push(text),
+		undefined,
+		(_, mine) => mine
+	);
+	draft.follow('12');
+	draft.typed('125');
+	draft.follow('13');
+	draft.flush();
+	expect([draft.text, saved]).toEqual(['125', ['125']]);
 });

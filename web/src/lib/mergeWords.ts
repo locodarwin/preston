@@ -1,0 +1,111 @@
+// A field that changed elsewhere while someone has it open here: both changes in one text,
+// and the cursor where it was in it.
+import { wordDiff } from './wordDiff';
+
+/** A stretch of a text that was replaced: nothing of it, where something was only put in. */
+interface Part {
+	from: number;
+	to: number;
+	put: string;
+	/** Whether it began and ended as a word does: after a space, and before one. */
+	begins: boolean;
+	ends: boolean;
+}
+
+function parts(before: string, after: string): Part[] {
+	const out: Part[] = [];
+	let at = 0;
+	let there = 0;
+	let open: Part | undefined;
+	const isApart = (i: number) => !/\S/.test(after[i] ?? '');
+	const close = () => {
+		if (!open) return;
+		open.ends = isApart(there);
+		if (!open.put) open.begins = open.ends = open.begins || open.ends;
+		open = undefined;
+	};
+	for (const { kind, text } of wordDiff(before, after)) {
+		if (kind === 'same') {
+			close();
+			at += text.length;
+			there += text.length;
+			continue;
+		}
+		if (!open)
+			out.push((open = { from: at, to: at, put: '', begins: isApart(there - 1), ends: true }));
+		if (kind === 'added') {
+			open.put += text;
+			there += text.length;
+		} else open.to = at += text.length;
+	}
+	close();
+	return out;
+}
+
+/**
+ * What two people made of one text, in one. What either took out is out and what either put
+ * in is in, theirs first where both wrote in the same place.
+ */
+export function mergeWords(before: string, mine: string, theirs: string): string {
+	if (mine === before || mine === theirs) return theirs;
+	if (theirs === before) return mine;
+	const all = [...parts(before, theirs), ...parts(before, mine)];
+	const isOut = (at: number) => all.some((p) => p.from <= at && at < p.to);
+	let out = '';
+	/** Whether a word ended here in one of them, so that the next letter begins another. */
+	let isEnd = false;
+	const put = (text: string, begins = false) => {
+		if ((isEnd || begins) && /\S$/.test(out) && /^\S/.test(text)) out += ' ';
+		out += text;
+		isEnd = false;
+	};
+	for (let at = 0; at <= before.length; at++) {
+		// What was only put in goes before what stands for other words there.
+		const here = all
+			.filter((p) => p.from === at)
+			.sort((x, y) => Number(x.to > x.from) - Number(y.to > y.from));
+		const isTwice = (p: Part, i: number) =>
+			here.some(
+				(q, k) => k !== i && q.put.startsWith(p.put) && (q.put.length > p.put.length || k < i)
+			);
+		const puts = here.filter((p, i) => p.put && !isTwice(p, i));
+		for (const [i, p] of puts.entries()) {
+			put(p.put, p.begins || i > 0);
+			isEnd = p.ends;
+		}
+		isEnd ||= here.some((p) => !p.put && p.ends);
+		if (at < before.length && !isOut(at)) put(before[at]);
+	}
+	return out;
+}
+
+/** Where a place in a text is once the text is another. */
+export function placeIn(before: string, after: string, at: number): number {
+	let by = 0;
+	for (const p of parts(before, after)) {
+		if (p.from > at || (p.from === at && p.to === at)) break;
+		if (p.to >= at)
+			return p.to === at
+				? p.from + by + p.put.length
+				: p.from + by + Math.min(at - p.from, p.put.length);
+		by += p.put.length - (p.to - p.from);
+	}
+	return at + by;
+}
+
+/** Shows another text in a field, with the cursor or what is selected where it was. */
+export function showIn(field: HTMLInputElement | HTMLTextAreaElement | undefined, text: string) {
+	if (!field || field.value === text) return;
+	if (field.ownerDocument.activeElement !== field) {
+		field.value = text;
+		return;
+	}
+	const { value, selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = field;
+	field.value = text;
+	field.setSelectionRange(
+		placeIn(value, text, selectionStart ?? value.length),
+		placeIn(value, text, selectionEnd ?? value.length),
+		selectionDirection ?? undefined
+	);
+	[field.scrollTop, field.scrollLeft] = [scrollTop, scrollLeft];
+}

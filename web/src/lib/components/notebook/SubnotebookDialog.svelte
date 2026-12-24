@@ -3,6 +3,7 @@
 	// details too.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { mergeWords } from '../../mergeWords';
 	import { nextColor, subnotebookColor } from '../../subnotebookColor';
 	import { session } from '../../session.svelte';
 	import { createSubnotebook, updateSubnotebook } from '../../sync/data';
@@ -50,6 +51,10 @@
 				const changed = Object.fromEntries(
 					Object.entries(all).filter(([k, v]) => v !== had[k as keyof typeof all])
 				);
+				// And what someone wrote in the same one meanwhile is in it with that.
+				const now = replica?.subnotebook(had.id) ?? had;
+				for (const k of ['name', 'description'] as const)
+					if (k in changed) changed[k] = mergeWords(had[k], all[k], now[k]);
 				if (Object.keys(changed).length) await updateSubnotebook(ws, had.id, changed);
 				ui.close();
 			} else {

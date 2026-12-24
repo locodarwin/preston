@@ -986,6 +986,7 @@
 					placeholder="Untitled drawing"
 					onblur={() => nameDraft.left()}
 					onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+					{@attach nameDraft.field}
 				/>
 			</label>
 			<div class="tools" role="toolbar" aria-label="Tools">
