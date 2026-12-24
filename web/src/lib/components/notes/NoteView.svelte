@@ -370,7 +370,7 @@
 	// The title, saved as it is typed.
 	let draft = $state('');
 	let titleInput = $state<HTMLTextAreaElement>();
-	const saving = new Steady(saveTitle);
+	const saving = new Steady(() => saveTitle());
 	// It follows the note shown, and a rename from another device while
 	// the title is not being edited; never what is being typed.
 	let titleOfShown = '';
@@ -380,7 +380,7 @@
 		untrack(() => {
 			if (id !== titleOfShown) {
 				// Another note: what was typed for the last one is saved first.
-				saving.save();
+				if (retitled) saveTitle(true);
 				draft = title;
 			} else if (document.activeElement !== titleInput) draft = title;
 			titleOfShown = id;
@@ -390,18 +390,27 @@
 	// The note the title being typed belongs to, whatever is shown by the
 	// time it is saved.
 	let typedFor = '';
-	function saveTitle() {
+	/** Whether something typed in it is not saved yet. */
+	let retitled = false;
+	/**
+	 * One that is empty is saved only once the field is left. It is being typed anew: with
+	 * none the note goes by its first line for a moment, and links to it with it.
+	 */
+	function saveTitle(left = false) {
 		saving.stop();
+		if (!left && !draft.trim()) return;
+		retitled = false;
 		const p = replica?.note(typedFor);
 		if (p && !isLocked(p) && editable && draft.trim() !== p.title)
 			void setNoteTitle(ws, p.id, draft, { typing: true });
 	}
 
 	$effect(() => openText({ save: () => saving.save() }));
+	$effect(() => openText({ save: () => retitled && saveTitle(true), leaving: true }));
 
 	/** Saves what was typed here, before a lock that would refuse its last words. */
 	export async function flush() {
-		saving.save();
+		if (retitled) saveTitle(true);
 		await noteEditor?.flush();
 	}
 	async function toggleLock() {
@@ -839,16 +848,19 @@
 				oninput={() => {
 					// Pasted with a line break, say.
 					if (draft.includes('\n')) draft = draft.replace(/\s*\n\s*/g, ' ');
+					retitled = true;
 					saving.typed();
 				}}
 				onblur={() => {
-					saveTitle();
+					if (retitled) saveTitle(true);
+					// A new name from elsewhere waited while the cursor was here.
+					else draft = note.title;
 					engine.typed();
 				}}
 				onkeydown={(e) => {
 					if (e.key === 'Enter') {
 						e.preventDefault();
-						saveTitle();
+						if (retitled) saveTitle(true);
 						writeOn();
 					}
 				}}

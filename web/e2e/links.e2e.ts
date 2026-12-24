@@ -1,6 +1,16 @@
 import { expect, test, type Page } from './test';
 import { axe } from './axe';
-import { noteTitle, apiCall, openNote, OWNER } from './helpers';
+import {
+	apiCall,
+	makeNote,
+	newOwner,
+	noteAt,
+	noteText,
+	noteTitle,
+	openNote,
+	OWNER,
+	serverNote
+} from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -155,4 +165,57 @@ test('on a phone, [[ says which note it offers, and one tap follows a link', asy
 	await expect(noteTitle(page)).toHaveValue('Paint plan');
 	// Following it is not writing in the note.
 	await expect(done).toBeHidden();
+});
+
+test('a title emptied and typed anew takes the links along, and leaves those with words of their own', async ({
+	browser
+}) => {
+	const { page, notebook } = await newOwner(browser, 'Tess');
+	const ws = notebook.id;
+	const id = await makeNote(page, ws, { title: 'Boats', body: 'Low water\n\nAt dawn.' });
+	const at = `/unfiled?note=${id}`;
+	const blank = await makeNote(page, ws, { title: 'Nets', body: '' });
+	const links = await makeNote(page, ws, {
+		title: 'Links',
+		body: `[Boats](${at}) and [Low water](${at}) and [Nets](/unfiled?note=${blank}) and [Untitled](/unfiled?note=${blank})`
+	});
+	const read = async () => (await serverNote(page, ws, links)).body.replace(/\(.*?\)/g, '');
+	const retitle = async (note: string, title: string) => {
+		await page.goto(noteAt(ws, note));
+		await noteTitle(page).click();
+		await page.keyboard.press('End');
+		for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace', { delay: 100 });
+		await expect(noteTitle(page)).toHaveValue('');
+		await page.waitForTimeout(1500);
+		await page.keyboard.type(title, { delay: 300 });
+		await page.keyboard.press('Enter');
+	};
+	await retitle(id, 'Ships');
+	await expect.poll(read).toBe('[Ships] and [Low water] and [Nets] and [Untitled]');
+	await retitle(blank, 'Hooks');
+	await expect.poll(read).toBe('[Ships] and [Low water] and [Hooks] and [Untitled]');
+
+	// Left empty, it goes by its first line, or by nothing.
+	await noteTitle(page).fill('');
+	await noteText(page).click();
+	await expect.poll(async () => (await serverNote(page, ws, blank)).title).toBe('');
+	await expect.poll(read).toBe('[Ships] and [Low water] and [Untitled note] and [Untitled]');
+});
+
+test('a new title from elsewhere stays when the cursor was only in the field', async ({
+	browser,
+	isMobile
+}) => {
+	const { page, notebook } = await newOwner(browser, 'Tess');
+	const id = await makeNote(page, notebook.id, { title: 'Boats', body: 'Low water' });
+	await page.goto(noteAt(notebook.id, id));
+	test.skip(isMobile, 'the list that shows the new title is beside the note only on a wide screen');
+	const shown = page.getByRole('treeitem', { name: 'Ships', exact: true });
+	await noteTitle(page).click();
+	await apiCall(page, 'PATCH', `/notebooks/${notebook.id}/notes/${id}`, { title: 'Ships' });
+	await expect(shown).toBeVisible();
+	await noteText(page).click();
+	await expect(noteTitle(page)).toHaveValue('Ships');
+	await page.waitForTimeout(1500);
+	expect((await serverNote(page, notebook.id, id)).title).toBe('Ships');
 });
