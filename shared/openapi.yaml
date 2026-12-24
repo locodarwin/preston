@@ -119,6 +119,28 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Instance" }
 
+  /mcp:
+    post:
+      tags: [instance]
+      operationId: mcp
+      description: |
+        Preston's tools for an agent, over the Model Context Protocol (streamable
+        HTTP, with no session). It takes an API token, and no tool does or shows
+        what the token could not over the rest of this API. The guide is
+        docs/agents.md.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: The protocol's answer.
+          content:
+            application/json:
+              schema: { type: object }
+        default: { $ref: "#/components/responses/Error" }
+
   /openapi.json:
     get:
       tags: [instance]

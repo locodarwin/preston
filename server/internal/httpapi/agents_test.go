@@ -234,6 +234,7 @@ var tokenRoutes = map[string]string{
 	"GET /notebooks/{notebookId}/theme-use":                                       "none",
 	"GET /notebooks/{notebookId}/trash":                                           "read",
 	"GET /notebooks/{notebookId}/untidy":                                          "none",
+	"POST /mcp":                                                                   "read", // each tool is asked for again, as a request of its own
 	"GET /openapi.json":                                                           "none",
 }
 

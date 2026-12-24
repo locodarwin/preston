@@ -54,6 +54,8 @@ type handlers struct {
 	notify      *notify.Service
 	// testMailLimit keeps "send a test email" from becoming a spam button.
 	testMailLimit *ratelimit.Limiter
+	// inside answers the requests that an agent's tools make (mcp.go).
+	inside http.Handler
 	// apiReads and apiWrites bound the REST entity endpoints per user; the
 	// app itself never calls them.
 	apiReads, apiWrites *ratelimit.Limiter

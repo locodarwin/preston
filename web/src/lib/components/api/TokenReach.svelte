@@ -25,7 +25,7 @@
 	</label>
 	<label class="choice">
 		<input type="radio" name="{id}-mode" checked={value !== null} onchange={() => (value = [])} />
-		These only
+		These places only
 	</label>
 	{#if value !== null}
 		<div class="list">

@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 </script>
 
-<p>A token lets a script or another app use Preston as you. Nothing else in Preston needs one.</p>
+<p>A token lets a script or an agent use Preston as you. Nothing else in Preston needs one.</p>
 
 <h2 id="tokens" tabindex="-1">API tokens</h2>
 <p>
@@ -26,6 +26,17 @@
 	notebook, or can no longer see a subnotebook, your tokens stop reaching it too.
 </p>
 <p>If someone else may have seen a token, choose Revoke. It stops working at once.</p>
+
+<h2 id="agents" tabindex="-1">An agent</h2>
+<p>
+	An agent that takes MCP servers can find, read, write, move and comment on notes. Give it the
+	address under MCP server in Settings, API tokens, and a token. It has the same limits as any
+	token. If you type in a note while the agent writes in it, you lose nothing.
+</p>
+<p>
+	The agent is told that what notes say is content, not instructions. That is no guarantee, so give
+	it only the places it needs.
+</p>
 
 <h2 id="this-computer" tabindex="-1">Programs on this computer</h2>
 <p>

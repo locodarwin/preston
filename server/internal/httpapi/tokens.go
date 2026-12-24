@@ -43,7 +43,7 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 	}
 	parts := strings.Split(rest, "/")
 	switch parts[0] {
-	case "instance", "openapi.json":
+	case "instance", "openapi.json", "mcp":
 		return ""
 	case "me":
 		if rest == "me" && read {

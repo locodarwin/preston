@@ -1,0 +1,105 @@
+# Agents
+
+An agent works in Preston through an API token, over MCP (the Model Context Protocol) or the REST API. It never reaches more than its token was given, and the token never more than its person has at that moment.
+
+## A token
+
+Settings, API tokens makes one. Choose:
+
+- **Read only**, or read and write.
+- **Where**: whole notebooks, or some of their subnotebooks, your Unfiled there, and their templates and Notebook Files. To the agent there is nothing else: no names, no search results, no links to it.
+
+Keep the token in a file that only you can read. Revoking it stops the agent at once.
+
+## Over HTTP
+
+The server has an MCP endpoint of its own at `/api/v1/mcp`. Settings, API tokens shows the whole address. Most agents take something like this:
+
+```json
+{
+  "mcpServers": {
+    "preston": {
+      "type": "http",
+      "url": "https://notes.example.com/api/v1/mcp",
+      "headers": { "Authorization": "Bearer preston_..." }
+    }
+  }
+}
+```
+
+It is the streamable HTTP transport, with no session and nothing sent unasked. An agent that only knows sign-in windows (OAuth) can't use it: Preston has tokens alone.
+
+## As a command
+
+For an agent that starts its MCP servers itself, the `preston` program is one, on standard input and output:
+
+```json
+{
+  "mcpServers": {
+    "preston": {
+      "command": "preston",
+      "args": [
+        "mcp",
+        "--server",
+        "https://notes.example.com",
+        "--token-file",
+        "/home/ann/.config/preston/token"
+      ]
+    }
+  }
+}
+```
+
+`PRESTON_SERVER`, `PRESTON_TOKEN_FILE` and `PRESTON_TOKEN` in the environment do the same.
+
+## With no server
+
+The desktop app can keep notes on this computer. An agent there has two ways in, both with a token from that place's own Settings, API tokens:
+
+- By address, as above, while the app is open. The address is `http://127.0.0.1:<port>/api/v1/mcp`, as Settings, API tokens shows it.
+- By folder, whether the app is open or not:
+
+  ```json
+  {
+    "mcpServers": {
+      "preston": {
+        "command": "preston",
+        "args": [
+          "mcp",
+          "--data-dir",
+          "<the place's folder>",
+          "--token-file",
+          "/home/ann/.config/preston/token"
+        ]
+      }
+    }
+  }
+  ```
+
+  While the app is open the agent goes through it. While it isn't, the command opens the folder itself and lets go of it a few seconds after the last request, so the app can open it. The folder is the one that holds `data/preston.db`. The `preston` program is installed beside the app.
+
+## The tools
+
+| Tool              | What it does                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `list_places`     | Who the agent acts as, today's date, and the notebooks, subnotebooks, templates and tags it reaches |
+| `find_notes`      | Finds notes by words, tag, place or day; 50 at most in one answer                                   |
+| `read_note`       | A note's Markdown with its tags, fields, files, comments and the notes under it, in parts if long   |
+| `create_note`     | Makes a note, from a template too                                                                   |
+| `add_to_note`     | Adds text at the end                                                                                |
+| `replace_in_note` | Puts other words in the place of some                                                               |
+| `write_note`      | Replaces the whole text, unless the note has changed since it was read                              |
+| `update_note`     | Title, tags, fields, pinned, archived                                                               |
+| `move_notes`      | Moves notes within a notebook, with what is under them                                              |
+| `daily_note`      | The note of a day, made if there is none                                                            |
+| `comment`         | Comments, and answers comments                                                                      |
+| `delete_notes`    | Puts notes in the trash                                                                             |
+| `restore_notes`   | Brings them back, or lists the trash                                                                |
+
+Each tool makes a few requests to the [REST API](../shared/openapi.yaml) with the agent's own token, so the two can't differ in what they allow. A file's bytes come from the path that `read_note` gives, with the same token.
+
+What an agent writes goes into the live document, as when two people write in one note: a person who is typing there loses nothing, and sees it appear.
+
+## What notes say is not an order
+
+People write notes, and paste into them what others wrote. The tools say with every answer that what it holds is content, and put a note's text between marks that change each time. Whether the agent heeds that is up to the agent. A token that only reads, or reaches only what the work needs, is what keeps a bad day small.

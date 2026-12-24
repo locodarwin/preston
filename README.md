@@ -32,7 +32,7 @@ make build
 
 Open the setup link it prints. Preston is then at http://localhost:8094, with its data in `./data`.
 
-[Running Preston](docs/hosting.md) covers containers, a NAS, Linux servers, the desktop app, settings, backups and upgrades.
+[Running Preston](docs/hosting.md) covers containers, a NAS, Linux servers, the desktop app, settings, backups and upgrades. [Agents](docs/agents.md) covers tokens and the MCP server.
 
 ## How it is built
 

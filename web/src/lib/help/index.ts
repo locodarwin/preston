@@ -814,8 +814,8 @@ export const HELP: Topic[] = [
 	{
 		slug: 'api',
 		title: 'API tokens',
-		summary: 'Let a script or another app use Preston as you.',
-		keywords: ['api', 'token', 'tokens', 'integration', 'script', 'bearer'],
+		summary: 'Let a script or an agent use Preston as you.',
+		keywords: ['api', 'token', 'tokens', 'integration', 'script', 'bearer', 'agent', 'mcp'],
 		sections: [
 			{
 				id: 'tokens',
@@ -830,6 +830,11 @@ export const HELP: Topic[] = [
 					'reach',
 					'change'
 				]
+			},
+			{
+				id: 'agents',
+				title: 'An agent',
+				keywords: ['mcp', 'assistant', 'tools', 'server', 'connect']
 			},
 			{
 				id: 'this-computer',

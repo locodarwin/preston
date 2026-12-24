@@ -20,6 +20,28 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/mcp': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Preston's tools for an agent, over the Model Context Protocol (streamable
+		 *     HTTP, with no session). It takes an API token, and no tool does or shows
+		 *     what the token could not over the rest of this API. The guide is
+		 *     docs/agents.md.
+		 */
+		post: operations['mcp'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/openapi.json': {
 		parameters: {
 			query?: never;
@@ -5841,6 +5863,31 @@ export interface operations {
 					'application/json': components['schemas']['Instance'];
 				};
 			};
+		};
+	};
+	mcp: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': Record<string, never>;
+			};
+		};
+		responses: {
+			/** @description The protocol's answer. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': Record<string, never>;
+				};
+			};
+			default: components['responses']['Error'];
 		};
 	};
 	getOpenApi: {

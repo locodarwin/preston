@@ -47,6 +47,8 @@ Commands:
   serve                     run the server
   config check              validate the settings, connect to the database, sign in to the
                             email server, and check the address reaches Preston
+  mcp                       give an agent the notes as tools, over MCP on standard input and
+                            output ("preston mcp -h" and docs/agents.md)
   user login-link <email>   print a one-time sign-in link for a user
   user make-admin <email>   make a user an admin of this Preston
   user reset-second-step <email> [--remove-passkeys]
@@ -93,6 +95,8 @@ func run(args []string) error {
 			return errors.New(`unknown config command; try "preston config check"`)
 		}
 		return configCheck(args[2:])
+	case "mcp":
+		return mcpServe(args[1:], os.Stdin, os.Stdout)
 	case "user":
 		if len(args) >= 2 && args[1] == "login-link" {
 			return loginLink(args[2:])
@@ -175,11 +179,15 @@ func serve(args []string) error {
 		}()
 	}
 
-	unlock, err := backup.Lock(cfg.DataDir)
+	unlock, err := waitForFolder(cfg)
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	address := filepath.Join(cfg.DataDir, addressFile)
+	if err := os.Remove(address); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	d, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -361,6 +369,12 @@ func serve(args []string) error {
 			return err
 		}
 		listeners[i] = ln
+	}
+	if cfg.Local == "on" {
+		if err := os.WriteFile(address, []byte(cfg.BaseURL), 0o600); err != nil {
+			log.Warn("write the address for agents on this computer", "err", err)
+		}
+		defer func() { _ = os.Remove(address) }()
 	}
 	errc := make(chan error, len(servers))
 	for i, s := range servers {

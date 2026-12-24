@@ -131,6 +131,40 @@
         }
       }
     },
+    "/mcp": {
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "operationId": "mcp",
+        "description": "Preston's tools for an agent, over the Model Context Protocol (streamable\nHTTP, with no session). It takes an API token, and no tool does or shows\nwhat the token could not over the rest of this API. The guide is\ndocs/agents.md.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The protocol's answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/openapi.json": {
       "get": {
         "tags": [

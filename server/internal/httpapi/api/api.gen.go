@@ -5789,6 +5789,9 @@ type AcceptInviteJSONBody struct {
 	Token string  `json:"token"`
 }
 
+// McpJSONBody defines parameters for Mcp.
+type McpJSONBody = map[string]interface{}
+
 // SetAvatarMultipartBody defines parameters for SetAvatar.
 type SetAvatarMultipartBody struct {
 	File openapi_types.File `json:"file"`
@@ -6891,6 +6894,9 @@ type AcceptInviteJSONRequestBody AcceptInviteJSONBody
 // PreviewInviteJSONRequestBody defines body for PreviewInvite for application/json ContentType.
 type PreviewInviteJSONRequestBody = TokenRequest
 
+// McpJSONRequestBody defines body for Mcp for application/json ContentType.
+type McpJSONRequestBody = McpJSONBody
+
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = NameRequest
 
@@ -7502,6 +7508,9 @@ type ServerInterface interface {
 
 	// (POST /invites/preview)
 	PreviewInvite(w http.ResponseWriter, r *http.Request)
+
+	// (POST /mcp)
+	Mcp(w http.ResponseWriter, r *http.Request)
 
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -8798,6 +8807,20 @@ func (siw *ServerInterfaceWrapper) PreviewInvite(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PreviewInvite(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Mcp operation middleware
+func (siw *ServerInterfaceWrapper) Mcp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Mcp(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17024,6 +17047,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instance", wrapper.GetInstance)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/mcp", wrapper.Mcp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/openapi.json", wrapper.GetOpenApi)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/state", wrapper.GetAuthState)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/setup", wrapper.CompleteSetup)

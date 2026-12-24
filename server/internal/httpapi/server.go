@@ -198,6 +198,8 @@ func New(d Deps) (http.Handler, error) {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	mux.HandleFunc("GET /api/v1/sync/ws", h.syncSocket)
+	mux.HandleFunc("GET "+mcpPath, noStream)
+	mux.HandleFunc("DELETE "+mcpPath, noStream)
 	api.HandlerWithOptions(h, api.StdHTTPServerOptions{
 		BaseURL:    "/api/v1",
 		BaseRouter: mux,
@@ -215,6 +217,7 @@ func New(d Deps) (http.Handler, error) {
 	var root http.Handler = mux
 	root = h.authenticate(root)
 	root = refuseNULs(root)
+	h.inside = root
 	if h.local {
 		root = localOnly(root, d.Origin, d.LocalKey)
 	}
