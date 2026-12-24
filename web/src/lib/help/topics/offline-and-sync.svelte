@@ -1,6 +1,6 @@
 <script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
 	import Keys from '../../components/help/Keys.svelte';
-	import Tip from '../../components/help/Tip.svelte';
 </script>
 
 <h2 id="dot" tabindex="-1">The sync dot</h2>
@@ -15,7 +15,11 @@
 	Your notebooks are kept on each device you use. You can open them, write, and add or move notes
 	and subnotebooks without a connection. Preston sends the changes when you are connected again.
 </p>
-<Tip>Open Preston once on a device while connected, and it starts there offline too.</Tip>
+<p>
+	If the address of your Preston starts with https://, open it once on a device while connected, and
+	it starts there offline too. At one that starts with http://, see
+	<HelpLink topic="offline-and-sync" section="https">What needs HTTPS</HelpLink>.
+</p>
 <p>
 	Pictures you put in a note's text or in a comment show at once, and are sent when you are
 	connected again. If only pictures are left to send, the dot says how many.
@@ -42,6 +46,25 @@
 	If a message says that what you write is not being saved, this device has no room for it and the
 	server can't take it either. Keep the page open and copy your last words to somewhere safe. Then
 	free up some space on the device. Preston saves them as soon as it can.
+</p>
+
+<h2 id="https" tabindex="-1">What needs HTTPS</h2>
+<p>
+	Browsers allow some things only at an address that starts with https://. At one that starts with
+	http://, such as http://192.168.1.20:8094:
+</p>
+<ul>
+	<li>
+		Preston goes on working when the connection goes, for as long as it stays open. Opened or
+		reloaded without a connection, it doesn't start.
+	</li>
+	<li>A file or a picture that is on the server needs a connection each time you open it.</li>
+	<li>You can't add or use passkeys and security keys.</li>
+</ul>
+<p>
+	What you write is kept on the device all the same, and sent when you are connected again. If
+	Preston says something needs a connection, try it again once you have one. Whoever runs your
+	Preston can give it an https:// address.
 </p>
 
 <h2 id="notebooks" tabindex="-1">Switching notebooks</h2>

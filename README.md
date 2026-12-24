@@ -4,7 +4,7 @@
 
 <h1 align="center">Preston</h1>
 
-Preston is an app for taking notes. It runs on your own server or NAS, or as a desktop app for Windows and Linux with no server at all. Everything you write is kept on your device as well, so it works offline and syncs later.
+Preston is an app for taking notes. It runs on your own server or NAS, or as a desktop app for Windows and Linux with no server at all. Everything you write is kept on your device as well, so it works offline and syncs later. Starting it offline, and passkeys, need an HTTPS address.
 
 **Preston is still being built.** There is no release, and it isn't ready for notes you care about.
 
