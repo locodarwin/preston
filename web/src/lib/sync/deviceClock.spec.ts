@@ -270,6 +270,21 @@ describe('a clock that is wrong', () => {
 		}
 	);
 
+	it('that was ahead dates what is written next after all before it, in the same moment too', () => {
+		for (let i = 0; i < 20; i++) {
+			const [clock, other] = [new DeviceClock(), new DeviceClock()];
+			hears(clock);
+			off = 50_000;
+			const before = clock.tick();
+			const made = clock.mark();
+			off = 0;
+			hears(clock);
+			const [one, two] = [clock.tick(), other.tick()];
+			expect(one > clock.meant(before, made)).toBe(true);
+			expect(two > one).toBe(true);
+		}
+	});
+
 	describe('that was ahead, and typing that takes the place of what was typed then', () => {
 		const LATER = `${real + 40_000}-0000-elsewhere`;
 		/** The first save with a clock ahead, and the one that takes its place with a right one. */

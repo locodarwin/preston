@@ -158,7 +158,9 @@ export class DeviceClock extends Clock {
 		const isWrong = Math.abs(wrong) > Math.max(SLACK, took);
 		if (!isWrong && !s.unsure) return;
 		if (isWrong) s.offset += wrong;
-		if (isWrong && wrong < 0) [s.last, s.back] = ['', random(6)];
+		// What is written next comes after all that was written before, in the same moment too.
+		if (isWrong && wrong < 0)
+			[s.last, s.back] = [dated(s.at + s.offset + 1, `0000-${this.device}`), random(6)];
 		if (isWrong && s.unsure)
 			s.wrong = [...s.wrong, [s.unsure, wrong] as [string, number]].slice(-KNOWN);
 		s.unsure = '';
@@ -183,6 +185,7 @@ export class DeviceClock extends Clock {
 			// it gives them another name.
 			this.ms = this.counter = 0;
 			this.node = `${this.device}_${random(6)}`;
+			if (timeOf(last) <= now + SEEN_AHEAD) super.observe(last);
 		}
 		// What it replaces was dated by a clock that was ahead: only this comes after that.
 		if (timeOf(after) > Math.max(now, this.ms) + SLACK) return this.#lifted(now, after);
