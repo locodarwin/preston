@@ -3,7 +3,7 @@
 // Nothing the person wrote and did not agree to lose goes with it. Also run when the server says the session is already
 // gone.
 import { tick } from 'svelte';
-import { APP_CACHE } from './appCache';
+import { isAppCache } from './appCache';
 import { engine } from './sync/engine.svelte';
 import { draftId, draftsOf, dropDrafts, roomlessDrafts } from './sync/commentDrafts';
 import * as journal from './sync/journal';
@@ -508,14 +508,14 @@ function saySignedOut(
 }
 
 /**
- * Empties Cache Storage except for the app itself, which is nobody's data
+ * Empties Cache Storage except for the app itself, of any build, which is nobody's data
  * and keeps the sign-in page opening offline. Deleting it too would leave
  * nothing to open offline until the service worker could fetch it again.
  */
 async function clearCaches() {
 	try {
 		if (typeof caches === 'undefined') return;
-		for (const key of await caches.keys()) if (key !== APP_CACHE) await caches.delete(key);
+		for (const key of await caches.keys()) if (!isAppCache(key)) await caches.delete(key);
 	} catch {
 		// Storage blocked: there is nothing cached to clear.
 	}

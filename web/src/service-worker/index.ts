@@ -5,7 +5,7 @@
 // one fetched is kept, so it opens offline.
 import { assets, immutable } from '$app/manifest';
 import { self } from '$app/service-worker';
-import { APP_CACHE as CACHE, CLAIM } from '#lib/appCache.js';
+import { APP_CACHE as CACHE, CLAIM, isAppCache } from '#lib/appCache.js';
 import { FILES_CACHE, isFilePath, overLimit } from '#lib/fileCache.js';
 
 const SHELL = '/';
@@ -21,12 +21,22 @@ const PRECACHE = [
 	...assets.map((f) => f.path).filter((path) => !path.startsWith('help-images/'))
 ];
 
+// A new worker waits until no page of the last one is open. It never takes over before that: in
+// the second that takes, Chromium may hand a page that opens to the last worker, and stop it with
+// the page unanswered, which then loads forever. Nobody waits for the new build meanwhile. Pages
+// come from the server, and offline the worker in charge looks in every cache of the app: this
+// one, and the shell in the older ones is made the new one's here.
 self.addEventListener('install', (event) => {
 	event.waitUntil(
-		caches
-			.open(CACHE)
-			.then((cache) => cache.addAll(PRECACHE))
-			.then(() => self.skipWaiting())
+		caches.open(CACHE).then(async (cache) => {
+			await cache.addAll(PRECACHE);
+			// Oldest first: that of the worker in charge, for the pages open since then, and the last
+			// one before this, for those opened since. What came between goes.
+			const old = (await caches.keys()).filter((k) => isAppCache(k) && k !== CACHE);
+			const kept = [old[0], old.at(-1)].filter((k) => k !== undefined);
+			await Promise.all(old.filter((k) => !kept.includes(k)).map((k) => caches.delete(k)));
+			for (const k of kept) await (await caches.open(k)).put(SHELL, (await cache.match(SHELL))!);
+		})
 	);
 });
 
@@ -36,9 +46,7 @@ self.addEventListener('activate', (event) => {
 			.keys()
 			// A new version of the app leaves the person's files where they are.
 			.then((keys) =>
-				Promise.all(
-					keys.filter((k) => k !== CACHE && k !== FILES_CACHE).map((k) => caches.delete(k))
-				)
+				Promise.all(keys.filter((k) => isAppCache(k) && k !== CACHE).map((k) => caches.delete(k)))
 			)
 			.then(() => self.clients.claim())
 	);
@@ -76,11 +84,10 @@ self.addEventListener('fetch', (event) => {
 	event.respondWith(caches.match(event.request).then((hit) => hit ?? fetchApp(event, url)));
 });
 
-/** A built file the worker does not hold: from the network, kept if it is one of LATER. */
+/** A built file the worker does not hold: one of LATER, or a newer build's. From the network, and kept. */
 async function fetchApp(event: FetchEvent, url: URL): Promise<Response> {
 	const response = await fetch(event.request);
-	const path = url.pathname.replace(/^\/+/, '');
-	if (response.ok && LATER.has(path)) {
+	if (response.ok && url.pathname.startsWith('/_app/immutable/')) {
 		const copy = response.clone();
 		event.waitUntil(
 			caches
