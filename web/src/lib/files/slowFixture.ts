@@ -29,6 +29,9 @@ const listed = (levels: string, body: string) =>
 
 const table = (deep: number, wide: number): string =>
 	`<w:tbl><w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr>${`<w:tc>${deep ? table(deep - 1, wide) : p('ab cd')}</w:tc>`.repeat(wide)}</w:tr></w:tbl>`;
+/** A table of cells that are as narrow as they can be. */
+const narrow = (wide: number, inner: string) =>
+	`<w:tbl><w:tblPr><w:tblW w:w="1" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${'<w:gridCol w:w="1"/>'.repeat(wide)}</w:tblGrid><w:tr>${`<w:tc><w:tcPr><w:tcW w:w="1" w:type="dxa"/></w:tcPr>${inner}</w:tc>`.repeat(wide)}</w:tr></w:tbl>`;
 const boxed = (inner: string, look = '') =>
 	`<w:r>${look}<w:pict><v:shape style="width:90pt;height:9pt" fillcolor="yellow"><v:textbox><w:txbxContent>${inner}</w:txbxContent></v:textbox></v:shape></w:pict></w:r>`;
 const shape = (n: number) =>
@@ -112,6 +115,47 @@ export const slowWord: Record<string, () => Uint8Array> = {
 	NarrowPage: () => wordFile(p('a'.repeat(99_000)).repeat(10) + page('', 1, 1)),
 	NarrowWords: () =>
 		wordFile(p('ab '.repeat(33_000)).repeat(10) + page('<w:pgMar w:left="6000" w:right="6200"/>')),
+	NarrowAll: () =>
+		wordFile(
+			p('a'.repeat(99_000), '<w:pPr><w:ind w:left="30000" w:right="30000"/></w:pPr>').repeat(10) +
+				page('<w:cols w:num="8" w:space="31680"/><w:pgMar w:left="31680" w:right="31680"/>', 1, 1)
+		),
+	NarrowColumns: () =>
+		wordFile(p('a'.repeat(99_000)).repeat(10) + page('<w:cols w:num="8" w:space="31680"/>')),
+	NarrowCells: () => wordFile(narrow(1, p('a'.repeat(99_000))).repeat(10)),
+	NarrowCellsWords: () => wordFile(narrow(1, p('a b '.repeat(24_000))).repeat(10)),
+	NarrowCellsMany: () => wordFile(narrow(50, p('a'.repeat(1_000))).repeat(19)),
+	NarrowIndents: () =>
+		wordFile(
+			narrow(1, p('a'.repeat(99_000), '<w:pPr><w:ind w:left="900" w:right="900"/></w:pPr>')).repeat(
+				10
+			)
+		),
+	NarrowBoxes: () =>
+		wordFile(
+			`<w:p>${boxed(p('a'.repeat(99_000))).replace('width:90pt', 'width:1pt')}</w:p>`.repeat(10)
+		),
+	NarrowBeside: () =>
+		wordFile(
+			`<w:tbl><w:tblPr><w:tblpPr w:tblpX="1" w:tblpY="1" w:leftFromText="1"/><w:tblW w:w="12220" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="12220"/></w:tblGrid>${`<w:tr><w:trPr><w:trHeight w:val="31680" w:hRule="exact"/></w:trPr><w:tc>${p('b')}</w:tc></w:tr>`.repeat(9_000)}</w:tbl>` +
+				p('a b '.repeat(24_000)).repeat(10) +
+				page()
+		),
+	NarrowCellsShort: () => wordFile(narrow(1, p('a b c d e f g h '.repeat(4)).repeat(15_000))),
+	NarrowHead: () =>
+		wordFile(
+			p('a') + page('<w:headerReference w:type="default" r:id="h"/>', 1, 1),
+			[['h', 'header', 'h.xml']],
+			{ 'word/h.xml': `${HEAD}<w:hdr ${WORD}>${p('a'.repeat(99_000)).repeat(10)}</w:hdr>` }
+		),
+	NarrowNotes: () =>
+		wordFile(
+			`<w:p>${many(10, (i) => `<w:r><w:footnoteReference w:id="${i + 1}"/></w:r>`)}</w:p>${page('', 1, 1)}`,
+			[['f', 'footnotes', 'f.xml']],
+			{
+				'word/f.xml': `${HEAD}<w:footnotes ${WORD}>${many(10, (i) => `<w:footnote w:id="${i + 1}">${p('a'.repeat(99_000))}</w:footnote>`)}</w:footnotes>`
+			}
+		),
 	Indented: () =>
 		wordFile(
 			p('a'.repeat(99_000), '<w:pPr><w:ind w:left="30000" w:right="30000"/></w:pPr>').repeat(10)

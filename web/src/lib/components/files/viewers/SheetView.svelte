@@ -313,6 +313,8 @@
 		z-index: 2;
 		box-sizing: border-box;
 		height: 26px;
+		/* On a dense screen what stays can come out a part of a pixel low: this closes the gap. */
+		box-shadow: 0 -1px var(--surface-2);
 	}
 	tbody th {
 		position: sticky;
@@ -327,7 +329,8 @@
 	.frozen tr.first td,
 	.frozen tr.first th {
 		position: sticky;
-		top: 26px;
+		/* A pixel under the letters, so that no gap can come between. */
+		top: 25px;
 		z-index: 1;
 		background: var(--surface-1);
 	}

@@ -129,6 +129,60 @@ test('a Word file is shown as its pages, or as text across the view', async ({
 	await page.context().close();
 });
 
+test('columns, narrow cells and a large first letter are as the Word file has them', async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'a phone has the text across the view');
+	const size = '<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:left="1440" w:right="1440"/>';
+	const words = p('The harbor was quiet. '.repeat(12)).repeat(12);
+	const cell = (w: number, text: string) =>
+		`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${p(text)}</w:tc>`;
+	const first =
+		'<w:p><w:pPr><w:framePr w:dropCap="drop" w:lines="2"/></w:pPr><w:r><w:t>L</w:t></w:r></w:p>';
+	const { page, open } = await withFiles(browser, {
+		'Plain.docx': wordFile(
+			words +
+				first +
+				`<w:tbl><w:tblPr><w:tblW w:w="4300" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="300"/><w:gridCol w:w="4000"/></w:tblGrid><w:tr>${cell(300, '7')}${cell(4000, 'Boats')}</w:tr></w:tbl><w:sectPr>${size}</w:sectPr>`
+		),
+		'Three.docx': wordFile(`${words}<w:sectPr>${size}<w:cols w:num="3" w:space="720"/></w:sectPr>`)
+	});
+	/** Where the lines of the text begin, and how wide its page is, before it is made to fit the view. */
+	const lines = () =>
+		paper(page)
+			.locator('section.docx')
+			.evaluate((s) => {
+				const long = [...s.querySelectorAll('article > p')].filter(
+					(p) => p.textContent.length > 99
+				);
+				const all = long.flatMap((p) => [...p.getClientRects()]);
+				return {
+					begin: new Set(all.map((r) => Math.round(r.left))).size,
+					share: all[0].width / s.getBoundingClientRect().width
+				};
+			});
+	await open('Plain.docx');
+	await expect(paper(page).getByText('Boats')).toBeVisible();
+	const plain = await lines();
+	expect(plain.begin).toBe(1);
+	// Six and a half inches of eight and a half.
+	expect(plain.share).toBeCloseTo(6.5 / 8.5, 1);
+	const wide = (name: string) =>
+		paper(page)
+			.getByRole('cell', { name, exact: true })
+			.evaluate((el: HTMLElement) => el.offsetWidth);
+	expect(await wide('7')).toBeLessThan(40);
+	expect(await wide('Boats')).toBeGreaterThan(200);
+	const letter = paper(page).getByText('L', { exact: true });
+	expect(await letter.evaluate((el) => el.closest('p')!.offsetWidth)).toBeLessThan(40);
+
+	await open('Three.docx');
+	await expect(paper(page).getByText('The harbor was quiet.').first()).toBeVisible();
+	expect((await lines()).begin).toBe(3);
+	await page.context().close();
+});
+
 test('links in a Word file lead to the web, email or a place in it, and nowhere else', async ({
 	browser
 }) => {
@@ -240,6 +294,41 @@ test('an Excel file shows its sheets, each a tab', async ({ browser }) => {
 	await page.context().close();
 });
 
+test('nothing of the rows that scroll shows over or between those that stay', async ({
+	browser
+}) => {
+	const row = (i: number) => `<row><c t="s"><v>0</v></c><c><v>${i}</v></c></row>`;
+	const xml = `<sheetData>${Array.from({ length: 500 }, (_, i) => row(i)).join('')}</sheetData>`;
+	const { page, open } = await withFiles(browser, {
+		'Rows.xlsx': excelFile([{ name: 'A', xml }], ['Boats'])
+	});
+	await open('Rows.xlsx');
+	const table = page.getByRole('table');
+	await expect(table).toContainText('Boats');
+	const box = (await table.locator('..').boundingBox())!;
+	// The letters and the first row, and not what comes under them.
+	const clip = { x: box.x, y: box.y, width: 170, height: 46 };
+	const through: number[] = [];
+	for (let at = 2_000; at < 2_026; at += 1.5) {
+		// Once as it is, and once with nothing under them: it looks the same.
+		const looks: string[] = [];
+		for (const hidden of [false, true]) {
+			await table.evaluate(
+				(t, { to, hidden }) => {
+					t.parentElement!.scrollTop = to;
+					for (const r of t.querySelectorAll<HTMLElement>('tbody tr:not(.first)'))
+						r.style.visibility = hidden ? 'hidden' : '';
+					return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+				},
+				{ to: at, hidden }
+			);
+			looks.push((await page.screenshot({ clip })).toString('base64'));
+		}
+		if (looks[0] !== looks[1]) through.push(at);
+	}
+	expect(through).toEqual([]);
+});
+
 test('a file that is too large, locked or broken says so', async ({ browser, isMobile }) => {
 	test.skip(isMobile, 'the same on a phone');
 	const bomb = wordFile(p('a'.repeat(60 << 20)));
@@ -315,7 +404,11 @@ async function stops(
 			expect(there, name).toBeGreaterThan(0);
 		}).toPass({ timeout: 20_000 });
 		await page.waitForTimeout(700);
-		out[name] = Math.round(await page.evaluate(() => (window as never as { still: number }).still));
+		// The timer has to have run after the last stop, or that stop would not be seen.
+		out[name] = await page.evaluate(async () => {
+			await new Promise((done) => setTimeout(done, 50));
+			return Math.round((window as never as { still: number }).still);
+		});
 	}
 	return out;
 }

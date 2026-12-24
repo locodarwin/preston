@@ -34,6 +34,27 @@ const TAGS: Record<string, Set<string>> = {
 const PROPS = new Set(['id', 'lang', 'dateTime', 'colSpan']);
 
 /**
+ * Text in no space at all would have a line for each letter, and a browser takes seconds over
+ * a million lines. So long text always has some width, whatever its page, margins, columns,
+ * indents and cells leave it. Short text may well be in a narrow place, such as a large first
+ * letter, a number in a table or a word in a box, and has it as the file says, until there is
+ * a lot of that.
+ */
+const ROOMY = `section.docx > * { min-width: 96px; }
+section.docx > article[style*='column-count'] { column-width: 64px; }
+section.docx p.roomy { min-width: 96px; }
+section.docx :is(td, svg) p.roomy { min-width: 64px; }`;
+/** The letters of a paragraph that is long, and those of all the others before they count as long. */
+const SHORT = { letters: 200, all: 100_000 };
+function giveRoom(made: DocumentFragment) {
+	let all = 0;
+	for (const p of made.querySelectorAll('p')) {
+		const letters = p.textContent.length;
+		if (letters > SHORT.letters || (all += letters) > SHORT.all) p.classList.add('roomy');
+	}
+}
+
+/**
  * What the frame starts as: a place for the document's styles and one for the document. Its
  * policy lets it fetch nothing from anywhere, whatever a style or an element asks for, but
  * the app's own fonts; pictures are those of the file, handed over by this page.
@@ -42,7 +63,7 @@ export const shell = (
 	origin = location.origin
 ) => `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src blob:; font-src ${origin}/_app/; form-action 'none'; base-uri 'none'">
-<meta http-equiv="x-dns-prefetch-control" content="off"><meta name="referrer" content="no-referrer"><title></title></head>
+<meta http-equiv="x-dns-prefetch-control" content="off"><meta name="referrer" content="no-referrer"><title></title><style>${ROOMY}</style></head>
 <body><main></main></body></html>`;
 
 type Asked = string | Node | { [key: string]: unknown };
@@ -147,6 +168,7 @@ export async function drawWord(
 		// docx-preview gives a cell its width across after it has asked for it.
 		for (const td of made.querySelectorAll('td')) if (td.colSpan > COLUMNS) td.colSpan = COLUMNS;
 		for (const el of made.querySelectorAll('svg *')) onlyDrawn(el);
+		giveRoom(made);
 		// Laying it out is as much work again.
 		await turn();
 		if (stopped()) return nothing;
