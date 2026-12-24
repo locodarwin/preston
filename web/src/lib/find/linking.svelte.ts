@@ -34,13 +34,13 @@ class Linking {
 		const undos: (() => Promise<boolean>)[] = [];
 		let linked = 0;
 		let error: unknown;
-		const notes = new Map<string, Unlinked[]>();
-		for (const p of places) notes.set(p.id, [...(notes.get(p.id) ?? []), p]);
-		await this.#each(to, false, [...notes.values()], async (here) => {
+		const notes = [...new Set(places.map((p) => p.id))];
+		await this.#each(to, false, notes, async (id) => {
+			const here = places.filter((p) => p.id === id);
 			try {
 				const { linkNames } = await import('./linkNames');
 				const shown = here.map((p) => p.place);
-				const did = await linkNames(ws, here[0].id, to, shown, here[0].count);
+				const did = await linkNames(ws, id, to, shown, here[0].count);
 				if (did) undos.push(did.undo);
 				linked += did?.linked ?? 0;
 			} catch (err) {
