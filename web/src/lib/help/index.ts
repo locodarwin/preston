@@ -813,9 +813,20 @@ export const HELP: Topic[] = [
 	},
 	{
 		slug: 'api',
-		title: 'API tokens',
-		summary: 'Let a script or an agent use Preston as you.',
-		keywords: ['api', 'token', 'tokens', 'integration', 'script', 'bearer', 'agent', 'mcp'],
+		title: 'API tokens and bots',
+		summary: 'Let a script or an agent work in Preston, and undo what it did.',
+		keywords: [
+			'api',
+			'token',
+			'tokens',
+			'integration',
+			'script',
+			'bearer',
+			'agent',
+			'mcp',
+			'bot',
+			'bots'
+		],
 		sections: [
 			{
 				id: 'tokens',
@@ -835,6 +846,16 @@ export const HELP: Topic[] = [
 				id: 'agents',
 				title: 'An agent',
 				keywords: ['mcp', 'assistant', 'tools', 'server', 'connect']
+			},
+			{
+				id: 'bots',
+				title: 'A bot',
+				keywords: ['bots', 'picture', 'name', 'switch off', 'places']
+			},
+			{
+				id: 'undo',
+				title: 'Undoing what an agent did',
+				keywords: ['undo', 'back', 'revert', 'run', 'bot']
 			},
 			{
 				id: 'this-computer',

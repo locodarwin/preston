@@ -52,7 +52,8 @@ export function settingsNav({ notebook: w, local, instanceAdmin }: NavFor): NavG
 		// On this computer, Security is its Recent activity alone: tokens made
 		// and revoked, for a program working there.
 		{ label: 'Security', icon: 'security', href: resolve('/(app)/settings/security') },
-		{ label: 'API tokens', icon: 'tokens', href: resolve('/(app)/settings/tokens') }
+		{ label: 'API tokens', icon: 'tokens', href: resolve('/(app)/settings/tokens') },
+		{ label: 'Bots', icon: 'bots', href: resolve('/(app)/settings/bots') }
 	];
 	const groups: NavGroup[] = [{ id: 'you', label: 'You', items: you }];
 	if (w) {

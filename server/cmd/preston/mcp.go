@@ -23,7 +23,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/locodarwin/preston/server/internal/backup"
@@ -61,7 +60,7 @@ func mcpServe(args []string, in io.Reader, out io.Writer) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	o := mcptools.Options{Server: strings.TrimRight(*server, "/"), Token: token, Run: uuid.NewString()}
+	o := mcptools.Options{Server: strings.TrimRight(*server, "/"), Token: token}
 	if *dir != "" {
 		f, err := openFolder(*dir)
 		if err != nil {

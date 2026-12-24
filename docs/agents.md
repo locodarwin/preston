@@ -11,9 +11,25 @@ Settings, API tokens makes one. Choose:
 
 Keep the token in a file that only you can read. Revoking it stops the agent at once.
 
+## A bot
+
+An agent with a token of yours works as you: what it changes counts as yours. A bot has a name, a picture and tokens of its own, and its changes, comments and Updates show under its name. Settings, Bots makes one:
+
+1. Give it a name.
+2. Tick where it may work. Nothing is ticked at first, not in My Notebook or in Unfiled either. What it puts in Unfiled goes in yours.
+3. Make a token for it, read only or read and write, and give that to the agent.
+
+A bot reaches what is ticked and what you reach yourself, whichever is less. Switching it off stops its tokens at once. Deleting it leaves what it did, under its name.
+
+## Undoing what an agent did
+
+Settings, Bots lists what each bot did, and Settings, API tokens what was done with your own tokens. What one token changes with less than ten minutes between is one entry (a run), and Undo takes all of it back: fields go back to what they were, words it put in a text go out, and what it made goes to the trash. What someone has changed since stays, and the entry says what that was. Entries are kept for 30 days.
+
+An agent that knows better where one piece of work ends can say so with a header on each request, `Preston-Run`, holding any name up to 100 characters: everything a token sends with the same one is one run. Only a person can undo, in the app.
+
 ## Over HTTP
 
-The server has an MCP endpoint of its own at `/api/v1/mcp`. Settings, API tokens shows the whole address. Most agents take something like this:
+The server has an MCP endpoint of its own at `/api/v1/mcp`. Settings, API tokens and Settings, Bots show the whole address. Most agents take something like this:
 
 ```json
 {

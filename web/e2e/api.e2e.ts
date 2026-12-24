@@ -176,3 +176,67 @@ test('an agent with a token for one place works there with the tools, and nowher
 	await expect(text).toContainText('Leeks and some salt');
 	await context.close();
 });
+
+test('a bot works where it may, under its name, and what it did is undone', async ({
+	browser,
+	request
+}, info) => {
+	const {
+		page: own,
+		context,
+		notebook
+	} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Yara');
+	const at = `/notebooks/${notebook.id}`;
+	const make = async (collection: string, body: object) =>
+		(await apiCall(own, 'POST', `${at}/${collection}`, body)).body as { id: string };
+	const kitchen = await make('subnotebooks', { name: 'Kitchen' });
+	const soup = await make('notes', { title: 'Soup', body: 'Leeks', subnotebook_id: kitchen.id });
+
+	await own.goto('/settings/bots');
+	await own.getByLabel('Name of a new bot').fill('Robin');
+	await own.getByRole('button', { name: 'Make a bot' }).click();
+	const robin = own.getByRole('group', { name: 'Settings of Robin' });
+	for (const box of await robin.getByRole('checkbox').all()) await expect(box).not.toBeChecked();
+	const places = robin.getByRole('group', { name: `Places in ${notebook.name}` });
+	await robin.getByRole('button', { name: `Places in ${notebook.name}` }).click();
+	await places.getByRole('checkbox', { name: 'Kitchen' }).check();
+	await robin.getByRole('button', { name: 'Save places' }).click();
+	const list = own.getByRole('list', { name: 'Bots' });
+	await expect(list).toContainText('1 place in');
+	await robin.getByLabel('Name of the token').fill('Laptop');
+	await robin.getByRole('button', { name: 'Make a token' }).click();
+	const secret = await robin.getByRole('textbox', { name: 'The new token, Laptop' }).inputValue();
+	await axe(own);
+
+	const origin = info.project.use.baseURL!;
+	const headers = { Authorization: `Bearer ${secret}` };
+	const text = `${origin}/api/v1${at}/notes/${soup.id}/text`;
+	expect((await request.post(text, { headers, data: { append: 'Salt' } })).status()).toBe(200);
+	const thread = await make('note-threads', { note_id: soup.id, quote: 'Leeks' });
+	const comment = await request.post(`${origin}/api/v1${at}/note-comments`, {
+		headers,
+		data: { note_id: soup.id, thread_id: thread.id, body: 'More salt?' }
+	});
+	expect(comment.status()).toBe(201);
+
+	// Its name, in a notebook that is only Yara's.
+	await own.goto(noteAt(notebook.id, soup.id));
+	await expect(noteText(own)).toContainText('Salt');
+	await own.getByRole('button', { name: /^Comments on this note/ }).click();
+	await expect(own.getByRole('article', { name: 'Comments on: Leeks' })).toContainText('Robin');
+
+	await own.goto('/settings/bots');
+	await own.getByRole('button', { name: 'Set up Robin' }).click();
+	const done = robin.getByRole('list', { name: 'What was done' });
+	await expect(done.getByRole('link', { name: 'Soup' })).toBeVisible();
+	await done.getByRole('button', { name: /^Undo what/ }).click();
+	await expect(done).toContainText('Undone');
+	expect((await apiCall(own, 'GET', `${at}/notes/${soup.id}`)).body).toMatchObject({
+		body: 'Leeks'
+	});
+
+	await own.getByRole('button', { name: 'Switch off Robin' }).click();
+	await expect(own.getByRole('button', { name: 'Switch on Robin' })).toBeVisible();
+	expect((await request.get(`${origin}/api/v1/me`, { headers })).status()).toBe(401);
+	await context.close();
+});

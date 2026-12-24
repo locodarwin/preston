@@ -4,7 +4,6 @@
 	import { resolve } from '$app/paths';
 	import { api, call, type Schemas } from '#lib/api/client.js';
 	import Button from '#lib/components/Button.svelte';
-	import Addresses from '#lib/components/api/Addresses.svelte';
 	import ShownOnce from '#lib/components/api/ShownOnce.svelte';
 	import TokenList from '#lib/components/api/TokenList.svelte';
 	import TokenReach from '#lib/components/api/TokenReach.svelte';
@@ -35,6 +34,11 @@
 				).then((m) => m.default)
 			: null
 	);
+
+	const addresses = part(() => import('#lib/components/api/Addresses.svelte')).then(
+		(m) => m.default
+	);
+	const runList = part(() => import('#lib/components/api/RunList.svelte')).then((m) => m.default);
 
 	const notebookName = (id: string) =>
 		session.notebooks.find((w) => w.id === id)?.name ?? 'A notebook you left';
@@ -157,7 +161,7 @@
 	{/if}
 </section>
 
-<Addresses />
+{#await addresses then Addresses}<Addresses />{/await}
 
 <section>
 	<h2>Your tokens</h2>
@@ -174,12 +178,20 @@
 		{/await}
 	{/if}
 	<p class="hint">
-		Changes made with a token count as yours. Change picks what a token reaches without a new
-		secret. Making, changing and revoking a token are listed in Recent activity, in Settings,
-		Security.
+		Changes made with a token count as yours. For an agent with a name of its own, make a
+		<a class="link" href={resolve('/(app)/settings/bots')}>bot</a>. Change picks what a token
+		reaches without a new secret. Making, changing and revoking a token are listed in Recent
+		activity, in Settings, Security.
 		{#if !session.local}
 			Making a token asks for a recent sign-in, and Preston emails you about it.{/if}
 	</p>
+</section>
+
+<section>
+	<h2>What was done with them</h2>
+	{#await runList then RunList}
+		<RunList empty="Nothing yet. What a token changes shows here, and can be undone." />
+	{/await}
 </section>
 
 <style>

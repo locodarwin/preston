@@ -69,6 +69,7 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		'/settings/notifications',
 		'/settings/security',
 		'/settings/tokens',
+		'/settings/bots',
 		'/settings/admin',
 		'/settings/admin/sign-in',
 		...NOTEBOOK_SETTINGS.map((p) => `/settings/w/${ws}/${p}`)

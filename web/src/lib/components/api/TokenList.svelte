@@ -17,9 +17,17 @@
 		onrevoke: (token: Token) => void;
 		/** Changes what a token reaches. */
 		onreach?: (token: Token) => void;
+		/** What to say when there are none. */
+		empty?: string;
 	}
 
-	let { tokens, notebookName, onrevoke, onreach }: Props = $props();
+	let {
+		tokens,
+		notebookName,
+		onrevoke,
+		onreach,
+		empty = 'You have no API tokens.'
+	}: Props = $props();
 	let confirming = $state<string | null>(null);
 
 	function revoke(t: Token) {
@@ -76,7 +84,7 @@
 		{/each}
 	</ul>
 {:else}
-	<p class="hint">You have no API tokens.</p>
+	<p class="hint">{empty}</p>
 {/if}
 
 <style>

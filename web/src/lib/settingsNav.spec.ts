@@ -15,7 +15,7 @@ const labels = (local: boolean, instanceAdmin = true) =>
 describe('settingsNav', () => {
 	it('offers tokens on this computer, for a program working there', () => {
 		const here = labels(true);
-		for (const label of ['Security', 'API tokens']) expect(here).toContain(label);
+		for (const label of ['Security', 'API tokens', 'Bots']) expect(here).toContain(label);
 		expect(here).not.toContain('Admin');
 	});
 

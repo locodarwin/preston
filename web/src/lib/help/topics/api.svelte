@@ -38,6 +38,25 @@
 	it only the places it needs.
 </p>
 
+<h2 id="bots" tabindex="-1">A bot</h2>
+<p>
+	A bot is an agent with its own name and picture, so that everyone sees what it did and what you
+	did. In Settings, Bots, make one, tick where it may work, and make a token for it. Nothing is
+	ticked at first, not even in your own notebook. In Unfiled it works in yours.
+</p>
+<p>
+	A bot never reaches more than you do. Switch it off and its tokens stop at once; delete it and
+	what it did stays, under its name.
+</p>
+
+<h2 id="undo" tabindex="-1">Undoing what an agent did</h2>
+<p>
+	What a bot did in one go is listed with it in Settings, Bots, and what was done with your own
+	tokens in Settings, API tokens. Undo puts all of it back in one step: text, titles, tags and
+	places go back to what they were, and what it made goes to the trash. What someone has changed
+	since stays, and the list says so. You can undo it for 30 days.
+</p>
+
 <h2 id="this-computer" tabindex="-1">Programs on this computer</h2>
 <p>
 	In a notebook the desktop app keeps on this computer, Settings, API tokens shows the address a
