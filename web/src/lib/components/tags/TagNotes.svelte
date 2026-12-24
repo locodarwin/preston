@@ -106,13 +106,15 @@
 		// One that was locked on another device meanwhile is refused as it is sent, when this
 		// page may be gone: it is heard for as long as the message is there.
 		void step.done.then(() => {
+			let told = 0;
 			const stop = $effect.root(() => {
 				$effect(() => {
+					if (!toasts.items.some((t) => t.id === id)) return stop();
 					const refused = step.refused();
-					if (!refused && toasts.items.some((t) => t.id === id)) return;
-					stop();
+					if (refused === told) return;
+					told = refused;
 					if (refused === step.changed && !plan.templates.size) toasts.dismiss(id);
-					else if (refused) toasts.change(id, said(refused));
+					else toasts.change(id, said(refused));
 				});
 			});
 		});

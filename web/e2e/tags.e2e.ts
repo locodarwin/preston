@@ -945,6 +945,29 @@ test('a tag renamed on a note locked elsewhere meanwhile leaves nothing in Recov
 	await expect(main(page)).not.toContainText('home');
 });
 
+test('the message after a tag is renamed says no more than was, also when nothing was', async ({
+	browser
+}) => {
+	const { page, context, ws, ids } = await house(browser, { Fence: ['house'] });
+	const { page: phone } = await anotherDevice(context);
+	await phone.goto('/');
+	const me = (await apiCall(phone, 'GET', '/me')).body.id;
+	await page.goto(`/tags/house?ws=${ws}`);
+	await synced(page);
+	await controlled(page);
+	await page.reload();
+	await main(page).getByRole('button', { name: 'Rename…' }).click();
+	await context.setOffline(true);
+	await apiCall(phone, 'PATCH', `/notebooks/${ws}/notes/${ids.Fence}`, { locked_by: me });
+	await page.getByRole('dialog').getByLabel('New name').fill('home');
+	await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click();
+	await expect(toast(page, 'Renamed #house to #home on 1 note')).toBeVisible();
+	await context.setOffline(false);
+	await expect(toast(page, /locked/)).toBeVisible();
+	await expect(toast(page, 'Renamed #house')).toHaveCount(0);
+	expect(await tagsOf(phone, ws, ids.Fence!)).toEqual(['house']);
+});
+
 test('an earlier text put back leaves the tags, and so does undoing that', async ({
 	browser,
 	isMobile
