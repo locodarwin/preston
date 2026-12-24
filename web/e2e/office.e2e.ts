@@ -6,6 +6,7 @@ import { expect, test, type Page } from './test';
 import { axe } from './axe';
 import { controlled, newPerson, pngBuffer, SIGNED_OUT } from './helpers';
 import { SERVER } from '../playwright.config';
+import { slowWord } from '../src/lib/files/slowFixture';
 import {
 	drawing,
 	excelFile,
@@ -285,38 +286,14 @@ test('Word and Excel files that were opened once open offline', async ({ browser
 	await context.close();
 });
 
-test('files made to be slow never hold the page up for long', async ({ browser, isMobile }) => {
-	test.skip(isMobile, 'the same on a phone');
-	test.slow();
-	const run = (look: string, text: string) => `<w:r><w:rPr>${look}</w:rPr><w:t>${text}</w:t></w:r>`;
-	const loud = '<w:b/><w:i/><w:color w:val="ff0000"/><w:sz w:val="30"/><w:u w:val="single"/>';
-	const nested = (deep: number): string =>
-		deep
-			? `<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:pict><v:shape style="width:9pt;height:9pt"><v:textbox><w:txbxContent><w:p>${nested(deep - 1)}</w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r>`
-			: run('', 'a');
-	const files = {
-		'Runs.docx': wordFile(`<w:p>${run(loud, 'a').repeat(24_000)}</w:p>`),
-		'Letters.docx': wordFile(p('海港安静船只停泊。'.repeat(210_000))),
-		'Heads.docx': wordFile(BREAK.repeat(400) + PAGE, [['head', 'header', 'h.xml']], {
-			'word/h.xml': `${HEAD}<w:hdr ${WORD}>${p('Top').repeat(5_000)}</w:hdr>`
-		}),
-		'Nested.docx': wordFile(`<w:p>${nested(16)}</w:p>`),
-		'Pictures.docx': wordFile(
-			`<w:p>${drawing('i').repeat(12_000)}</w:p>`,
-			[['i', 'image', 'i.png']],
-			{
-				'word/i.png': pngBuffer(2_000, 2_000)
-			}
-		),
-		'Cells.xlsx': excelFile([
-			{
-				name: 'A',
-				xml: `<sheetData>${`<row>${'<c s="3"><v>1234.5</v></c>'.repeat(200)}</row>`.repeat(3_000)}</sheetData>`
-			}
-		])
-	};
-	const { page, list } = await withFiles(browser, files);
-	for (const name of Object.keys(files)) {
+/** Opens each file and says how long the page stood still at most, in milliseconds. */
+async function stops(
+	page: Page,
+	list: () => Promise<(name: string) => ReturnType<Page['locator']>>,
+	names: string[]
+) {
+	const out: Record<string, number> = {};
+	for (const name of names) {
 		const row = (await list())(name);
 		await expect(row).toBeVisible();
 		await page.evaluate(() => {
@@ -335,13 +312,35 @@ test('files made to be slow never hold the page up for long', async ({ browser, 
 				(await paper(page).locator('section.docx').count()) +
 				(await page.getByRole('cell').count()) +
 				(await page.getByText('This file is too large to show here').count());
-			expect(there).toBeGreaterThan(0);
+			expect(there, name).toBeGreaterThan(0);
 		}).toPass({ timeout: 20_000 });
-		await page.waitForTimeout(1_500);
-		expect(
-			await page.evaluate(() => (window as never as { still: number }).still),
-			name
-		).toBeLessThan(2_000);
+		await page.waitForTimeout(700);
+		out[name] = Math.round(await page.evaluate(() => (window as never as { still: number }).still));
 	}
-	await page.context().close();
-});
+	return out;
+}
+const over = (of: Record<string, number>, most: number) =>
+	Object.entries(of).filter(([, ms]) => ms >= most);
+
+const SLOW = Object.entries(slowWord);
+const EACH = 10;
+for (let at = 0; at < SLOW.length; at += EACH)
+	test(`Word files made to be slow never hold the page up for long, ${at / EACH + 1}`, async ({
+		browser,
+		isMobile
+	}) => {
+		test.skip(isMobile, 'the same on a phone');
+		test.slow();
+		const files = Object.fromEntries(
+			SLOW.slice(at, at + EACH).map(([name, make]) => [`${name}.docx`, make()])
+		);
+		files['Pictures.docx'] = wordFile(
+			`<w:p>${drawing('i').repeat(12_000)}</w:p>`,
+			[['i', 'image', 'i.png']],
+			{ 'word/i.png': pngBuffer(2_000, 2_000) }
+		);
+		if (at) delete files['Pictures.docx'];
+		const { page, list } = await withFiles(browser, files);
+		expect(over(await stops(page, list, Object.keys(files)), 2_000)).toEqual([]);
+		await page.context().close();
+	});

@@ -1,14 +1,16 @@
 // A Word file made ready for docx-preview, which draws it (viewers/WordView.svelte), which
 // never sees the file itself: this reads it in a worker, counts what is really in
-// it, and writes a new one of only the parts that are drawn, under names of its own. So
-// the two can't disagree about what the file says, and nothing else in it, such as macros,
-// embedded files, fonts, linked templates or other pages, gets any further.
+// it, and writes a new one of only the parts that are drawn, under names of its own and in
+// XML of its own (wordXml.ts). So the two can't disagree about what the file says, and
+// nothing else in it, such as macros, embedded files, fonts, linked templates or other
+// pages, gets any further.
 //
 // docx-preview works in the page and can't be interrupted while it reads, so how much it is
 // given is limited to what it reads in a second or so. What it draws has limits of its own
 // (drawWord.ts).
 import { LIMITS, OfficeError, openParts, type Limits } from './office';
-import { relations, walk, type Relation } from './xml';
+import { escape, safeXml } from './wordXml';
+import { relations, type Relation } from './xml';
 
 /** Measured in e2e/office.e2e.ts, with the worst file that keeps to them. */
 export const WORD_LIMITS = {
@@ -17,8 +19,13 @@ export const WORD_LIMITS = {
 	elements: 200_000,
 	depth: 100,
 	xml: 20 << 20,
-	/** Its letters, between the elements: a thousand pages have about two million. */
-	letters: 2_000_000,
+	/** Its letters, between the elements: five hundred pages of nothing but text. */
+	letters: 1_000_000,
+	/** Those of one paragraph, which is laid out in one go. */
+	paragraph: 100_000,
+	/** How often the direction of the text changes, as from English to Hebrew: in one paragraph, and in all. */
+	turns: 500,
+	allTurns: 50_000,
 	/** The levels of its lists, each counted for every list that uses it. */
 	levels: 5_000,
 	/** The groups of rules that its styles come to. */
@@ -66,6 +73,7 @@ export async function safeWord(
 		elements: limits.elements,
 		xml: limits.xml,
 		letters: limits.letters,
+		turns: limits.allTurns,
 		pixels: limits.pictures
 	};
 	const names = new Map<string, string>();
@@ -85,8 +93,8 @@ export async function safeWord(
 			return;
 		}
 		if ((left.xml -= xml.length) < 0) throw new OfficeError('large');
-		const uses = look(xml, kind, left, limits);
-		write(`word/${name}`, xml);
+		const { xml: made, uses } = safeXml(xml, kind, left, limits);
+		write(`word/${name}`, made);
 		const rels: string[] = [];
 		const refers = relations((await parts.text(relsOf(path))) ?? '', folderOf(path), true);
 		if (uses * refers.size > limits.lookups || (left.elements -= refers.size) < 0)
@@ -143,59 +151,6 @@ export async function safeWord(
 	return stored(out);
 }
 
-/**
- * Counts what a part has, and refuses it where that is more than can be drawn in time.
- * Gives how often it refers to something by an ID.
- */
-function look(
-	xml: string,
-	kind: string,
-	left: { elements: number; letters: number },
-	limits: WordLimits
-): number {
-	let uses = 0;
-	let depth = 0;
-	const seen = {
-		// How many levels each kind of list has, and which of them each list uses.
-		levels: new Map<string, number>(),
-		uses: [] as string[],
-		styles: new Map<string, { own: number; link: string }>(),
-		at: '',
-		style: undefined as { own: number; link: string } | undefined
-	};
-	walk(xml, {
-		open(name, a) {
-			if (--left.elements < 0 || ++depth > limits.depth) throw new OfficeError('large');
-			if (Object.keys(a).some((k) => /:(id|embed|link|pict)$/.test(k))) uses++;
-			const val = a['w:val'] ?? Object.entries(a).find(([k]) => k.endsWith(':val'))?.[1] ?? '';
-			const of = (key: string) =>
-				a[`w:${key}`] ?? Object.entries(a).find(([k]) => k.endsWith(`:${key}`))?.[1] ?? '';
-			if (kind === 'numbering') {
-				if (name === 'abstractNum') seen.at = of('abstractNumId');
-				else if (name === 'lvl') seen.levels.set(seen.at, (seen.levels.get(seen.at) ?? 0) + 1);
-				else if (name === 'abstractNumId') seen.uses.push(val);
-			} else if (kind === 'styles') {
-				if (name === 'style')
-					seen.styles.set(
-						of('styleId') || `${seen.styles.size}`,
-						(seen.style = { own: 0, link: '' })
-					);
-				else if (name === 'link' && seen.style) seen.style.link = val;
-				else if (/^(pPr|rPr|tblPr|tcPr)$/.test(name) && seen.style) seen.style.own++;
-			}
-		},
-		close: () => void depth--,
-		text(s) {
-			if ((left.letters -= s.length) < 0) throw new OfficeError('large');
-		}
-	});
-	const levels = seen.uses.reduce((n, id) => n + (seen.levels.get(id) ?? 0), 0);
-	let rules = 0;
-	for (const s of seen.styles.values()) rules += s.own + (seen.styles.get(s.link)?.own ?? 0);
-	if (levels > limits.levels || rules > limits.rules) throw new OfficeError('large');
-	return uses;
-}
-
 /** A link's address, if it leads to a page on the web or to email. Any other is no link. */
 export function safeAddress(address: string): string | null {
 	try {
@@ -246,9 +201,6 @@ export function pictureOf(b: Uint8Array): { mime: string; width: number; height:
 		return null;
 	}
 }
-
-const escape = (s: string) =>
-	s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** A zip of parts as they are. Their checksums are left out: only docx-preview reads it, and it looks at none. */
 function stored(parts: Map<string, Uint8Array>): Uint8Array {

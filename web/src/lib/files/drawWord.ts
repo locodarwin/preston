@@ -5,6 +5,8 @@
 import { parseAsync, renderDocument, type WordDocument } from 'docx-preview';
 import { OfficeError } from './office';
 import { safeAddress } from './word';
+import { safeRules, safeStyle } from './wordCss';
+import { drawnColor, drawnStyle } from './wordXml';
 
 /** The most elements that are drawn, and how long that may take, in milliseconds. */
 export const DRAW_LIMITS = { nodes: 60_000, time: 1_500 };
@@ -46,31 +48,10 @@ export const shell = (
 type Asked = string | Node | { [key: string]: unknown };
 const isNode = (x: object): x is Node => 'nodeType' in x;
 
-/** Whether a style, as a browser writes it out again, names an address other than one of the file's pictures. */
-const leadsOut = (css: string) => /(url|image-set)\((?!"blob:)/i.test(css);
-
-/**
- * docx-preview's rules, less anything that a file slipped into them: it writes colors, fonts
- * and names into its CSS as they are. Read by the browser and written out again, so that no
- * way of spelling something hides it; only rules for the document's own classes are kept.
- */
-function safeRules(css: string): string {
-	const sheet = new CSSStyleSheet();
-	sheet.replaceSync(css);
-	const out: string[] = [];
-	for (const rule of sheet.cssRules)
-		if (
-			rule instanceof CSSStyleRule &&
-			rule.selectorText.includes('docx') &&
-			!leadsOut(rule.cssText)
-		)
-			out.push(rule.cssText);
-	return out.join('\n');
-}
-
 /** Makes what docx-preview asks for, in the frame's document, for as long as the limits hold. */
 function maker(doc: Document, limits: typeof DRAW_LIMITS, stopped: () => boolean) {
 	let nodes = 0;
+	let sheets = 0;
 	const until = performance.now() + limits.time;
 	const make = (asked: Asked): Node => {
 		if (typeof asked === 'object' && isNode(asked)) return asked;
@@ -87,14 +68,16 @@ function maker(doc: Document, limits: typeof DRAW_LIMITS, stopped: () => boolean
 		if (!TAGS[String(ns)]?.has(String(tagName))) return into(doc.createDocumentFragment());
 		if (tagName === 'style') {
 			const el = doc.createElement('style');
-			el.textContent = safeRules(((children ?? []) as string[]).join(''));
+			const css = ((children ?? []) as string[]).join('');
+			// The first is docx-preview's own, with nothing of the file in it.
+			el.textContent = sheets++ ? safeRules(css) : css;
 			return el;
 		}
 		const el = doc.createElementNS(String(ns), String(tagName)) as HTMLElement;
 		if (className) el.setAttribute('class', String(className));
-		if (typeof style === 'string') el.setAttribute('style', style);
-		else if (style) Object.assign(el.style, style);
-		if (style && leadsOut(el.style.cssText)) el.removeAttribute('style');
+		if (typeof style === 'string') el.setAttribute('style', drawnStyle(style));
+		else if (style)
+			for (const [key, value] of safeStyle(style as object)) el.style.setProperty(key, value);
 		for (const [key, value] of Object.entries(props))
 			if (value !== undefined && PROPS.has(key))
 				(el as never as Record<string, unknown>)[key] = value;
@@ -163,6 +146,7 @@ export async function drawWord(
 		made.append(...drawn);
 		// docx-preview gives a cell its width across after it has asked for it.
 		for (const td of made.querySelectorAll('td')) if (td.colSpan > COLUMNS) td.colSpan = COLUMNS;
+		for (const el of made.querySelectorAll('svg *')) onlyDrawn(el);
 		// Laying it out is as much work again.
 		await turn();
 		if (stopped()) return nothing;
@@ -170,6 +154,17 @@ export async function drawWord(
 		return letGo.later();
 	} finally {
 		letGo.now();
+	}
+}
+
+/** What a shape of an older drawing has: docx-preview sets this itself, some of it as the file has it. */
+const DRAWN = new Set('width height x1 y1 x2 y2 cx cy rx ry class style stroke-width'.split(' '));
+function onlyDrawn(el: Element) {
+	if (el.namespaceURI !== SVG) return;
+	for (const { name, value } of [...el.attributes]) {
+		if (DRAWN.has(name) && !/[(:]/.test(name === 'style' ? '' : value)) continue;
+		if ((name === 'fill' || name === 'stroke') && drawnColor(value) === value) continue;
+		if (name !== 'href' || !value.startsWith('blob:')) el.removeAttribute(name);
 	}
 }
 
@@ -192,7 +187,8 @@ function onePerPicture(read: WordDocument) {
 		read[name] = (id: string, part?: unknown) => {
 			const path: string = read.getPathById(part ?? read[from], id) ?? '';
 			if (!made.has(path)) made.set(path, load(id, part));
-			return made.get(path);
+			// One that was left out has no address: "null" would be asked for as one.
+			return made.get(path)!.then((src) => src ?? Promise.reject(new Error('No picture')));
 		};
 	}
 	const drop = () => {

@@ -4,14 +4,14 @@
 import { OfficeError } from './office';
 
 export interface Visitor {
-	open?(name: string, attrs: Record<string, string>, empty: boolean): void;
+	open?(name: string, attrs: Record<string, string>, empty: boolean, prefix: string): void;
 	close?(name: string): void;
 	text?(s: string): void;
 }
 
 /**
  * Calls the visitor for each element opened and closed, and the text
- * between, in order. Names lose their namespace prefix (x:c is c), and
+ * between, in order. Names lose their namespace prefix (x:c is c), which comes last, and
  * attributes keep theirs (r:id). Comments and the like end just where a browser's reader
  * ends them, so that none can hide elements from what counts them here.
  */
@@ -63,8 +63,9 @@ export function walk(xml: string, v: Visitor) {
 		}
 		const empty = body.endsWith('/');
 		const tag = empty ? body.slice(0, -1) : body;
-		const name = local(tag.match(/^[^\s/>]+/)?.[0] ?? '');
-		v.open?.(name, attributes(tag), empty);
+		const whole = tag.match(/^[^\s/>]+/)?.[0] ?? '';
+		const name = local(whole);
+		v.open?.(name, attributes(tag), empty, whole.slice(0, Math.max(0, whole.indexOf(':'))));
 		if (empty) v.close?.(name);
 	}
 }

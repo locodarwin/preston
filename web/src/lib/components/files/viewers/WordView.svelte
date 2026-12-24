@@ -5,8 +5,8 @@
 	//
 	// It is anyone's file. A worker looks it over first and hands on only what is drawn
 	// (files/word.ts), and it is drawn within limits (files/drawWord.ts), inside a frame that
-	// runs no script and may fetch nothing. docx-preview writes the document's style names and
-	// colors into CSS as they are: in the frame those rules reach only the document.
+	// runs no script and may fetch nothing. Of the CSS that docx-preview makes of it, only what
+	// it writes itself gets there (files/wordCss.ts), and reaches only the document.
 	//
 	// A phone starts with the text across the view, which reads at its width. Pages wider
 	// than the view are scaled down to fit it.
