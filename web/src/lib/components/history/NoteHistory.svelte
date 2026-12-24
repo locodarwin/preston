@@ -1,8 +1,8 @@
 <script lang="ts">
 	// A note's history: a version for each editing session, by who and when, with
 	// what it changed, or how it differs from the note now, in the note's own
-	// type; Restore, for all of it or for one paragraph; and among them, who
-	// locked and unlocked the note or changed its tags, and when. History lives on the server, so it
+	// type; Restore, for all of it or for one paragraph; a name for one that matters; and among
+	// them, who locked and unlocked the note or changed its tags, and when. History lives on the server, so it
 	// needs a connection. Loaded only when opened.
 	import Lock from '@lucide/svelte/icons/lock';
 	import LockOpen from '@lucide/svelte/icons/lock-open';
@@ -17,7 +17,9 @@
 	import { listTags } from '../../tagWords';
 	import { toasts } from '../../toasts.svelte';
 	import Announcer from '../Announcer.svelte';
+	import Button from '../Button.svelte';
 	import { compare, type Row } from './compare';
+	import NameForm from './NameForm.svelte';
 	import { blocksOfText } from './read';
 	import TextCompare from './TextCompare.svelte';
 	import { moment } from './when';
@@ -39,6 +41,9 @@
 	let chosen = $state(0);
 	/** What the version is set beside: the one before it, or the note now. */
 	let against = $state<'before' | 'now'>('before');
+	/** Which version is being named, or the note as it is now. */
+	let naming = $state<string | null>(null);
+	const NOW = 'now';
 
 	$effect(() => {
 		if (open && dialog && !dialog.open) dialog.showModal();
@@ -58,6 +63,7 @@
 		error = '';
 		chosen = 0;
 		against = 'before';
+		naming = null;
 		if (sample) {
 			versions = sample;
 			return;
@@ -81,17 +87,20 @@
 		const of = noteId;
 		void untrack(fetched).then(
 			(v) => {
-				if (!open || of !== noteId || !versions) return;
-				const id = shown?.id;
-				versions = v;
-				chosen = Math.max(
-					0,
-					bodies.findIndex((one) => one.id === id)
-				);
+				if (open && of === noteId && versions) take(v, shown?.id);
 			},
 			() => {} // those it has stay
 		);
 	});
+
+	/** Shows other versions than it did, with one of them chosen. */
+	function take(v: Schemas['NoteVersion'][], id: string | undefined) {
+		versions = v;
+		chosen = Math.max(
+			0,
+			bodies.findIndex((one) => one.id === id)
+		);
+	}
 
 	const who = (v: Schemas['NoteVersion']) =>
 		v.actorId ? v.actorName || 'Someone' : 'Before its history began';
@@ -114,7 +123,8 @@
 	const shown = $derived(bodies[chosen]);
 	const note = $derived(engine.replica(ws)?.note(noteId));
 	const current = $derived(note?.body ?? '');
-	const mayRestore = $derived(!!note && !isLocked(note) && mayEdit(ws, note.subnotebookId));
+	const mayName = $derived(!!note && mayEdit(ws, note.subnotebookId));
+	const mayRestore = $derived(mayName && !isLocked(note!));
 	/** What is on the left of the comparison, and on the right. */
 	const pair = $derived.by(() => {
 		if (!shown) return null;
@@ -133,7 +143,8 @@
 			const { putText } = await import('./putBack');
 			const undo = await putText(ws, noteId, v.body, only);
 			if (!undo) return false;
-			toasts.show(said ?? `Restored the version from ${moment(v.at)}`, {
+			const what = v.name ? `“${v.name}”` : `the version from ${moment(v.at)}`;
+			toasts.show(said ?? `Restored ${what}`, {
 				onundo: () => void undo()
 			});
 			return true;
@@ -141,6 +152,18 @@
 			toasts.error(messageOf(err));
 			return false;
 		}
+	}
+	async function name(to: string) {
+		const of = noteId;
+		const { nameVersion } = await import('./name');
+		const named = await nameVersion(ws, of, naming === NOW ? null : naming, to);
+		if (!open || of !== noteId) return;
+		// Its row in the list is there at once. A note named as it is now may have a new one.
+		naming = null;
+		const all = versions ?? [];
+		const at = all.findIndex((v) => v.id === named.id);
+		take(at < 0 ? await fetched().catch(() => [named, ...all]) : all.with(at, named), named.id);
+		toasts.show(to ? `Named “${to}”` : 'Removed the name');
 	}
 	async function restore() {
 		if (await put()) open = false;
@@ -178,7 +201,15 @@
 	aria-labelledby="note-history-title"
 	onclose={() => (open = false)}
 >
-	<h2 id="note-history-title">History of {title}</h2>
+	<div class="top">
+		<h2 id="note-history-title">History of {title}</h2>
+		{#if mayName && bodies.length && naming !== NOW}
+			<Button size="sm" onclick={() => (naming = NOW)}>Name it as it is now…</Button>
+		{/if}
+	</div>
+	{#if naming === NOW}
+		<NameForm onname={name} oncancel={() => (naming = null)} />
+	{/if}
 	{#if error}
 		<p class="hint" role="alert">{error}</p>
 	{:else if !versions}
@@ -206,8 +237,12 @@
 							<button
 								type="button"
 								aria-current={v === shown ? 'true' : undefined}
-								onclick={() => (chosen = bodies.indexOf(v))}
+								onclick={() => {
+									chosen = bodies.indexOf(v);
+									if (naming !== NOW) naming = null;
+								}}
 							>
+								{#if v.name}<span class="name">{v.name}</span>{/if}
 								<span class="who">{who(v)}</span>
 								<span class="when">{moment(v.at)}</span>
 							</button>
@@ -216,7 +251,7 @@
 				{/each}
 			</ul>
 			{#if shown}
-				<section class="version" aria-label={`The version from ${moment(shown.at)}`}>
+				<section class="version" aria-label={shown.name || `The version from ${moment(shown.at)}`}>
 					<div class="against" role="group" aria-label="What to show">
 						<button
 							type="button"
@@ -244,16 +279,25 @@
 							/>
 						</div>
 					{/if}
-					{#if mayRestore && !isNow}
-						<button type="button" class="restore" onclick={() => void restore()}
-							>Restore this version</button
-						>
+					{#if naming === shown.id}
+						{#key shown.id}
+							<NameForm name={shown.name} onname={name} oncancel={() => (naming = null)} />
+						{/key}
+					{:else if mayName}
+						<div class="do">
+							{#if mayRestore && !isNow}
+								<Button onclick={() => void restore()}>Restore this version</Button>
+							{/if}
+							<Button onclick={() => (naming = shown.id)}
+								>{shown.name ? 'Rename…' : 'Name this version…'}</Button
+							>
+						</div>
 					{/if}
 				</section>
 			{/if}
 		</div>
 	{/if}
-	<form method="dialog"><button>Close</button></form>
+	<form method="dialog" class="close"><Button type="submit">Close</Button></form>
 	{#if open}<Announcer inDialog />{/if}
 </dialog>
 
@@ -276,6 +320,13 @@
 	.history::backdrop {
 		/* With the value as written, for browsers whose ::backdrop does not inherit custom properties. */
 		background: var(--scrim, oklch(0 0 0 / 0.25));
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-3);
 	}
 	h2 {
 		font-size: var(--text-xl);
@@ -322,6 +373,18 @@
 	.who {
 		font-size: var(--text-sm);
 		font-weight: 600;
+	}
+	/* What someone called it comes first, over who wrote it and when. */
+	.name {
+		grid-column: 1 / -1;
+		font-size: var(--text-sm);
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+	.name + .who {
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+		font-weight: 400;
 	}
 	.did {
 		min-width: 0;
@@ -385,8 +448,10 @@
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
 	}
-	.restore {
-		align-self: flex-start;
+	.do {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 	@media (max-width: 640px) {
 		.split {
@@ -427,15 +492,14 @@
 			column-gap: var(--space-2);
 			min-height: var(--touch-target);
 		}
-		.who {
+		.who,
+		.name {
 			font-size: var(--text-md);
 		}
-		.restore,
-		form button {
-			min-height: var(--touch-target);
-		}
-		form button {
+		.close :global(button) {
+			justify-content: center;
 			width: 100%;
+			min-height: var(--touch-target);
 		}
 	}
 </style>

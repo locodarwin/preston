@@ -20,6 +20,17 @@
 	push out a version.
 </p>
 
+<h2 id="naming" tabindex="-1">Naming a version</h2>
+<p>
+	Give a version a name to find it again, such as "Before the rewrite": choose it and press Name
+	this version. Name it as it is now, at the top of the history, names the note as it stands, before
+	you start on something big. A name can be changed, or removed.
+</p>
+<p>
+	A version with a name stays for as long as its note does, whatever else is written, and is not one
+	of the 500. A note can have 200 of them. Everyone who can see the history sees the names.
+</p>
+
 <h2 id="restoring" tabindex="-1">Restoring a version</h2>
 <p>
 	Restore this version puts a note back as it was then. Only the paragraphs that differ are

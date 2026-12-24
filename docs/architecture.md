@@ -458,7 +458,7 @@ An SVG can carry scripts, and ask for other files. The app only ever shows one a
 
 ## History
 
-A note's history has a version for each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most) and one for each body written whole. It thins with age. `web/src/lib/components/history` compares two of them (`compare.ts`): paragraphs first, then words within a pair of paragraphs.
+A note's history has a version for each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most) and one for each body written whole. It thins with age. One that someone named (`note_versions.name`) is never written over nor thinned out: it goes only with its note. Naming one ends the sessions there are, so what is typed next is a version of its own. `web/src/lib/components/history` compares two of them (`compare.ts`): paragraphs first, then words within a pair of paragraphs.
 
 What is put back is an edit on the device that writes only the paragraphs that differ. The others keep their place in the document, so what someone else types in them meanwhile stays, and undo has the restore as one step. It is saved apart from the typing before it, as an edit marked `restore`, and the server ends the typing's version for it: what the restore replaced is in the history, even when it was typed a minute earlier. A text is only put back when all of its words were read from its Markdown (`readsWhole` in `read.ts`). Otherwise nothing is written, and the person is told. A version is drawn by `draw.ts`, which loads no picture from elsewhere and makes no link that can be followed.
 

@@ -8,7 +8,7 @@ import { engine } from './engine.svelte';
 import type { Note } from './entities';
 import { bySortKey, keyBetween } from './sortkey';
 
-async function onServer<T>(ws: string, run: () => Promise<T>): Promise<T> {
+export async function onServer<T>(ws: string, run: () => Promise<T>): Promise<T> {
 	await engine.lastWords();
 	await engine.flush();
 	if ((await engine.unsent()).some((p) => p.ws === ws)) throw new Error(NEEDS_CONNECTION);

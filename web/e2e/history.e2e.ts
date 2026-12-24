@@ -209,3 +209,51 @@ test('offline it says that the versions can’t be loaded, and loads them after'
 	await openHistory(page);
 	await expect(versions(page)).toHaveCount(2, { timeout: 20_000 });
 });
+
+test('a version is given a name, which stays with it, and so is the note as it is now', async ({
+	browser
+}) => {
+	const { page } = await aNote(() => browser.newContext(SIGNED_OUT));
+	const dialog = history(page);
+	const call = async (name: string) => {
+		await dialog.getByLabel('Name', { exact: true }).fill(name);
+		await page.keyboard.press('Enter');
+	};
+	await noteText(page).locator('p').last().click();
+	await page.keyboard.press('End');
+	await page.keyboard.type(' Not yet.');
+	// It joins the version there is, as whoever wrote that goes on.
+	await openHistory(page);
+	await expect(versions(page)).toHaveCount(2);
+	await versions(page).last().click();
+	await dialog.getByRole('button', { name: 'Name this version…' }).click();
+	// Escape is out of the naming, not of the history.
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('button', { name: 'Name this version…' }).click();
+	await call('First try');
+	await expect(versions(page).last()).toContainText('First try');
+	await dialog.getByRole('button', { name: 'Name it as it is now…' }).click();
+	await axe(page);
+	await call('Before the rewrite');
+	await expect(versions(page).first()).toContainText('Before the rewrite');
+	await expect(versions(page)).toHaveCount(2);
+	await dialog.getByRole('button', { name: 'Close' }).click();
+
+	// What is typed next leaves it as it was, however soon.
+	await noteText(page).locator('p').last().click();
+	await page.keyboard.press('End');
+	await page.keyboard.type(' Or was it?');
+	await openHistory(page);
+	await expect(versions(page)).toHaveCount(3);
+	await versions(page).nth(1).click();
+	await withNow(page);
+	await dialog.getByRole('button', { name: 'Restore this version' }).click();
+	await reads(page, [...SECOND.slice(0, 3), `${SECOND[3]} Not yet.`]);
+	await expect(page.getByText('Restored “Before the rewrite”')).toBeVisible();
+	await openHistory(page);
+	await versions(page).last().click();
+	await dialog.getByRole('button', { name: 'Rename…' }).click();
+	await dialog.getByRole('button', { name: 'Remove the name' }).click();
+	await expect(versions(page).last()).not.toContainText('First try');
+});

@@ -262,6 +262,11 @@ export const HELP: Topic[] = [
 				keywords: ['compare', 'changes', 'before', 'old', 'diff', 'who wrote']
 			},
 			{
+				id: 'naming',
+				title: 'Naming a version',
+				keywords: ['name', 'label', 'milestone', 'keep', 'checkpoint', 'snapshot']
+			},
+			{
 				id: 'restoring',
 				title: 'Restoring a version',
 				keywords: ['go back', 'bring back', 'undo', 'paragraph', 'lost words']

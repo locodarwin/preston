@@ -4460,6 +4460,9 @@ type NoteVersion struct {
 	Event *NoteVersionEvent `json:"event,omitempty"`
 	Id    string            `json:"id"`
 
+	// Name What someone called this version, if anyone did.
+	Name *string `json:"name,omitempty"`
+
 	// Removed For tagged, the tags that were taken off.
 	Removed *[]string `json:"removed,omitempty"`
 }
@@ -6603,6 +6606,17 @@ type DuplicateNoteJSONBody struct {
 	SortKey *string `json:"sort_key,omitempty"`
 }
 
+// NameNoteNowJSONBody defines parameters for NameNoteNow.
+type NameNoteNowJSONBody struct {
+	Name string `json:"name"`
+}
+
+// NameNoteVersionJSONBody defines parameters for NameNoteVersion.
+type NameNoteVersionJSONBody struct {
+	// Name Empty to take the name off.
+	Name string `json:"name"`
+}
+
 // ListSavedSearchesParams defines parameters for ListSavedSearches.
 type ListSavedSearchesParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
@@ -7002,6 +7016,12 @@ type DuplicateNoteJSONRequestBody DuplicateNoteJSONBody
 
 // FetchNoteLinkedImageJSONRequestBody defines body for FetchNoteLinkedImage for application/json ContentType.
 type FetchNoteLinkedImageJSONRequestBody = LinkedImage
+
+// NameNoteNowJSONRequestBody defines body for NameNoteNow for application/json ContentType.
+type NameNoteNowJSONRequestBody NameNoteNowJSONBody
+
+// NameNoteVersionJSONRequestBody defines body for NameNoteVersion for application/json ContentType.
+type NameNoteVersionJSONRequestBody NameNoteVersionJSONBody
 
 // CreateSavedSearchJSONRequestBody defines body for CreateSavedSearch for application/json ContentType.
 type CreateSavedSearchJSONRequestBody = SavedSearchCreate
@@ -7854,6 +7874,12 @@ type ServerInterface interface {
 
 	// (GET /notebooks/{notebookId}/notes/{noteId}/versions)
 	ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+
+	// (POST /notebooks/{notebookId}/notes/{noteId}/versions)
+	NameNoteNow(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+
+	// (PATCH /notebooks/{notebookId}/notes/{noteId}/versions/{noteVersionId})
+	NameNoteVersion(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, noteVersionId string)
 
 	// (GET /notebooks/{notebookId}/people)
 	ListNotebookPeople(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
@@ -15191,6 +15217,85 @@ func (siw *ServerInterfaceWrapper) ListNoteVersions(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// NameNoteNow operation middleware
+func (siw *ServerInterfaceWrapper) NameNoteNow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NameNoteNow(w, r, notebookId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// NameNoteVersion operation middleware
+func (siw *ServerInterfaceWrapper) NameNoteVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteVersionId" -------------
+	var noteVersionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteVersionId", r.PathValue("noteVersionId"), &noteVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteVersionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NameNoteVersion(w, r, notebookId, noteId, noteVersionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListNotebookPeople operation middleware
 func (siw *ServerInterfaceWrapper) ListNotebookPeople(w http.ResponseWriter, r *http.Request) {
 
@@ -16899,6 +17004,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/tag-changes", wrapper.ChangeTag)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/trash", wrapper.ListTrash)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/versions", wrapper.ListNoteVersions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/versions", wrapper.NameNoteNow)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/versions/{noteVersionId}", wrapper.NameNoteVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/duplicate", wrapper.DuplicateNote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/attachments", wrapper.UploadNoteAttachment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/linked-images", wrapper.FetchNoteLinkedImage)
