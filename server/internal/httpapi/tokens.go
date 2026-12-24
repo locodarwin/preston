@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 
@@ -68,6 +69,9 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 		}
 		return closed
 	}
+	if _, whole := a.Within(parts[1]); (!whole || a.Bot != nil) && slices.Contains(personal, parts[2]) {
+		return "This API token reaches chosen places, or is a bot's, and neither has these."
+	}
 	switch collection := parts[2]; {
 	case collection == "people" || collection == "members" || collection == "trash":
 		if read && len(parts) == 3 {
@@ -105,6 +109,7 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 			return readOnly
 		}
 		return ""
+	case collection == "attachments": // the bytes, below
 	case !restCollections()[collection]:
 		return closed
 	}
@@ -119,8 +124,12 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 	return ""
 }
 
+// personal are the collections of a person's own, or of the whole notebook, that no bot and
+// no token for chosen places has.
+var personal = []string{"dictionary-words", "saved-searches", "favorites", "notebook-themes", "members", "files-usage"}
+
 var tokenSubpaths = map[string]bool{
-	"notes/versions": true, "notes/attachments": true, "notes/text": true, "note-templates/notes": true,
+	"notes/versions": true, "notes/attachments": true, "notes/text": true, "notes/duplicate": true, "note-templates/notes": true,
 	"attachments/file": true, "files/versions": true, "file-versions/file": true,
 	"files/check-out": true, "files/check-in": true,
 }
@@ -130,6 +139,8 @@ func tokenJSON(t accounts.Token) api.ApiToken {
 	if !t.AllNotebooks {
 		ids := append([]string{}, t.Notebooks...)
 		out.NotebookIds = &ids
+		places := placesJSON(t.Places)
+		out.Places = &places
 		if len(ids) == 1 {
 			out.NotebookId = &ids[0]
 		}
@@ -164,15 +175,19 @@ func (h *handlers) ListApiTokens(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, tokensJSON(list))
 }
 
-// reachOf is the notebooks a new token is to reach, from the old field
-// and the new; nil for all.
-func reachOf(one *string, many *[]string) []string {
-	var out []string
-	if many != nil {
-		out = append(out, *many...)
+// reachOf is what a token is to reach, from the notebooks and the places asked for.
+func reachOf(notebooks []string, in *api.AgentPlaces) accounts.Reach {
+	out := accounts.Reach{Notebooks: notebooks}
+	for _, p := range value(in) {
+		out.Add(p.NotebookId, p.Place)
 	}
-	if one != nil && *one != "" {
-		out = append(out, *one)
+	return out
+}
+
+func placesJSON(list []accounts.Place) api.AgentPlaces {
+	out := make(api.AgentPlaces, len(list))
+	for i, p := range list {
+		out[i] = api.AgentPlace{NotebookId: p.NotebookID, Place: p.Place}
 	}
 	return out
 }
@@ -183,7 +198,11 @@ func (h *handlers) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
-	in := accounts.TokenInput{Name: body.Name, CanWrite: body.CanWrite, Notebooks: reachOf(body.NotebookId, body.NotebookIds)}
+	notebooks := slices.Clone(value(body.NotebookIds))
+	if one := value(body.NotebookId); one != "" {
+		notebooks = append(notebooks, one)
+	}
+	in := accounts.TokenInput{Name: body.Name, CanWrite: body.CanWrite, Reach: reachOf(notebooks, body.Places)}
 	if body.ExpiresInDays != nil {
 		in.ExpiresInDays = *body.ExpiresInDays
 		if in.ExpiresInDays < 1 {
@@ -205,14 +224,15 @@ func (h *handlers) SetApiTokenReach(w http.ResponseWriter, r *http.Request, toke
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
+	reach := reachOf(body.NotebookIds, body.Places)
 	// Reaching more asks for a recent sign-in, as making a token does.
-	if grows, err := h.acc.ReachGrows(r.Context(), a.User.ID, tokenID, body.NotebookIds); err != nil {
+	if grows, err := h.acc.ReachGrows(r.Context(), a.User.ID, tokenID, reach); err != nil {
 		h.fail(w, r, err)
 		return
 	} else if grows && !h.requireRecentSignIn(w, r, a) {
 		return
 	}
-	t, err := h.acc.SetTokenReach(r.Context(), a.User.ID, tokenID, body.NotebookIds, clientOf(r))
+	t, err := h.acc.SetTokenReach(r.Context(), a.User.ID, tokenID, reach, clientOf(r))
 	if err != nil {
 		h.fail(w, r, err)
 		return

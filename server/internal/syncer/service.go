@@ -213,7 +213,11 @@ func New(st *store.Store, log *slog.Logger, notify Notifier) *Service {
 // viewer is one member's view of a notebook.
 type viewer struct {
 	userID string
-	role   authz.Role
+	// actor is who what they do shows as: the person, or a bot of theirs (agent.go).
+	actor string
+	// only is what an agent reaches of the notebook, or nil for all that its person does.
+	only *reach
+	role authz.Role
 	// subnotebooks are what they are in its subnotebooks.
 	subnotebooks *access.Person
 	// resetSeq is the change number at which the member's access last
@@ -230,7 +234,7 @@ type viewer struct {
 
 // serverViewer is the server acting for itself in someone's name.
 func serverViewer(userID string) *viewer {
-	return &viewer{userID: userID, role: authz.Owner, server: true, all: true}
+	return &viewer{userID: userID, actor: userID, role: authz.Owner, server: true, all: true}
 }
 
 func (v *viewer) guest() bool { return v.role == authz.Guest }
@@ -258,9 +262,12 @@ func (s *Service) viewer(ctx context.Context, q store.Queries, userID, notebookI
 	if err != nil {
 		return nil, err
 	}
-	v := &viewer{userID: userID, role: authz.Role(m.Role), resetSeq: m.ResetSeq}
-	v.subnotebooks, err = access.Of(ctx, q, notebookID, userID, v.role)
-	return v, err
+	v := &viewer{userID: userID, actor: userID, role: authz.Role(m.Role), resetSeq: m.ResetSeq}
+	if v.subnotebooks, err = access.Of(ctx, q, notebookID, userID, v.role); err != nil {
+		return nil, err
+	}
+	v.narrow(ctx, notebookID)
+	return v, nil
 }
 
 // Bootstrap returns every row of the notebook the user may see, the trash
@@ -937,7 +944,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		if err := checkRowOfDoc(e, name, val, op); err != nil {
 			return err
 		}
-		if f.kind == kSelf && val != nil && val != v.userID {
+		if f.kind == kSelf && val != nil && val != v.actor {
 			return refuse(apperr.Forbidden, name, "%s must be you.", name)
 		}
 		// A REST write that sets a field to what it holds already is still
@@ -1111,7 +1118,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if err != nil {
 		return err
 	}
-	if e.owner != "" && r.exists && r.values[e.owner] != nil && r.values[e.owner] != v.userID {
+	if e.owner != "" && r.exists && r.values[e.owner] != nil && r.values[e.owner] != v.actor {
 		onlyDeleting := len(accepted) == 1 && accepted[0] == "deleted_at"
 		if !onlyDeleting || !v.mayDeleteOthers(after) {
 			return refuse(apperr.Forbidden, "", "Only its author can change this %s.", e.label())
@@ -1121,7 +1128,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		// Deleting a thread takes its comments out of sight, and comments are
 		// their authors' to delete.
 		var others int
-		if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT COUNT(*) FROM note_comments WHERE thread_id = ? AND author_id <> ? AND deleted_at IS NULL"), r.id, v.userID).Scan(&others); err != nil {
+		if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT COUNT(*) FROM note_comments WHERE thread_id = ? AND author_id <> ? AND deleted_at IS NULL"), r.id, v.actor).Scan(&others); err != nil {
 			return err
 		}
 		if others > 0 {
@@ -1143,7 +1150,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	}
 	isSaid := slices.ContainsFunc(news, func(name string) bool { return !slices.Contains(besideFields, name) })
 	if e.name == "note" && isSaid && !touched.IsZero() {
-		nowChangedBy(v.userID, r, clock, op.derived, &accepted)
+		nowChangedBy(v.actor, r, clock, op.derived, &accepted)
 	}
 	nothing, err := wereNothing(ctx, tx, d.Dialect, e, r)
 	if err != nil {
@@ -1153,14 +1160,14 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		return err
 	}
 	if e.name == "note_field" && len(news) > 0 {
-		if err := s.fieldChangedBy(ctx, q, tx, v.userID, notebookID, r, op.HLC, after, now); err != nil {
+		if err := s.fieldChangedBy(ctx, q, tx, v.actor, notebookID, r, op.HLC, after, now); err != nil {
 			return err
 		}
 	}
 	switch {
 	case !r.exists || before == after:
 	case e.name == "note":
-		if err := logMove(ctx, q, v.userID, notebookID, r.id, before, after, now); err != nil {
+		if err := logMove(ctx, q, v.actor, notebookID, r.id, before, after, now); err != nil {
 			return err
 		}
 		res.moved = append(res.moved, movedNote{r.id, after})
@@ -1178,7 +1185,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			res.HLC = clock
 		}
 	}
-	if err := logChange(ctx, q, v.userID, notebookID, e, r, accepted, after, now); err != nil {
+	if err := logChange(ctx, q, v.actor, notebookID, e, r, accepted, after, now); err != nil {
 		return err
 	}
 	if e.name == "note" && r.exists && (previous["subnotebook_id"] != r.values["subnotebook_id"] || previous["unfiled_by"] != r.values["unfiled_by"]) {
@@ -1197,7 +1204,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if s.watch != nil && len(news) > 0 {
 		_, filed := after.subnotebook()
 		if err := s.watch.Applied(ctx, q, Applied{
-			Entity: e.name, ID: r.id, NotebookID: notebookID, ActorID: v.userID, Created: !r.exists,
+			Entity: e.name, ID: r.id, NotebookID: notebookID, ActorID: v.actor, Created: !r.exists,
 			Accepted: news, Values: maps.Clone(r.values), Before: previous, Unfiled: !filed && after != members && after != everyone, Along: along, At: now, Clock: hlcTime(op.HLC),
 			Via: viaOf(ctx), FromDoc: op.derived,
 			Fields: func() map[string]any { return r.snapshot(e).Fields },
@@ -1209,7 +1216,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		return err
 	}
 	for _, id := range nothing {
-		if err := s.wake(ctx, q, tx, v.userID, notebookID, id, op.HLC, after, now); err != nil {
+		if err := s.wake(ctx, q, tx, v.actor, notebookID, id, op.HLC, after, now); err != nil {
 			return err
 		}
 	}

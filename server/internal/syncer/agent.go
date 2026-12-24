@@ -1,0 +1,105 @@
+package syncer
+
+// Who works with an API token: the person who made it, or a bot of theirs. Either goes
+// with the person's own access as it is at that moment, narrowed to the places it was
+// given, and never with more. A bot's work shows under the bot's name.
+
+import (
+	"context"
+	"slices"
+
+	"github.com/locodarwin/preston/server/internal/authz"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
+)
+
+// Agent is who does what is done under a context, in the name of whom.
+type Agent struct {
+	// Owner is the person whose access it has, and Actor who it shows as: them, or a bot.
+	Owner, Actor string
+	// TokenID and Name are the token's, and Key what the agent calls this run, if anything.
+	TokenID, Name, Key string
+	// Within are the places it reaches of a notebook, or whole for all of it.
+	Within func(notebookID string) (given []string, whole bool)
+}
+
+type agentKey struct{}
+
+// WithAgent marks what is done under this context as an agent's.
+func WithAgent(ctx context.Context, a *Agent) context.Context {
+	return context.WithValue(ctx, agentKey{}, a)
+}
+
+func agentOf(ctx context.Context) *Agent {
+	a, _ := ctx.Value(agentKey{}).(*Agent)
+	return a
+}
+
+// viaOf is the name of the token something is done with, or "".
+func viaOf(ctx context.Context) string {
+	if a := agentOf(ctx); a != nil {
+		return a.Name
+	}
+	return ""
+}
+
+// actorOf is who something someone does shows as.
+func actorOf(ctx context.Context, userID string) string {
+	if a := agentOf(ctx); a != nil && a.Owner == userID {
+		return a.Actor
+	}
+	return userID
+}
+
+// reachRule is what an agent with places may do, for a refusal.
+const reachRule = "This only reaches the places it was given."
+
+// reach is what an agent reaches of a notebook, when that is not all of it.
+type reach struct {
+	subnotebooks    map[string]bool
+	unfiled, shared bool
+}
+
+// narrow holds a viewer to what the agent it is reaches.
+func (v *viewer) narrow(ctx context.Context, notebookID string) {
+	a := agentOf(ctx)
+	if a == nil || a.Owner != v.userID {
+		return
+	}
+	v.actor = a.Actor
+	given, whole := a.Within(notebookID)
+	if whole {
+		return
+	}
+	v.only = &reach{subnotebooks: map[string]bool{}, unfiled: slices.Contains(given, places.Unfiled), shared: slices.Contains(given, places.Shared)}
+	for _, p := range given {
+		if p != places.Unfiled && p != places.Shared {
+			v.only.subnotebooks[p] = true
+		}
+	}
+	v.subnotebooks.Only(v.only.subnotebooks)
+}
+
+// where is the condition for a row in the subnotebook a column names, and its arguments.
+// One in none is the notebook's own.
+func (r *reach) where(subnotebook string) (string, []any) {
+	ids := make([]any, 0, len(r.subnotebooks))
+	for id := range r.subnotebooks {
+		ids = append(ids, id)
+	}
+	cond := "1 = 0"
+	if len(ids) > 0 {
+		cond = subnotebook + " IN (" + marks(len(ids)) + ")"
+	}
+	if r.shared {
+		cond = "(" + cond + " OR " + subnotebook + " IS NULL)"
+	}
+	return cond, ids
+}
+
+// kindRefusal is what someone hears who can't write a kind of row at all.
+func (v *viewer) kindRefusal(e *entity) error {
+	if v.only != nil && authz.Can(v.role, authz.EditContent) {
+		return notAllowed(reachRule)
+	}
+	return guestRefusal(e)
+}

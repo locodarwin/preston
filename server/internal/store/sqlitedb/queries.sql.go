@@ -390,7 +390,7 @@ func (q *Queries) CountUserThemes(ctx context.Context, userID string) (int64, er
 }
 
 const countUsers = `-- name: CountUsers :one
-SELECT COUNT(*) FROM users
+SELECT COUNT(*) FROM users WHERE bot_of IS NULL
 `
 
 func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
@@ -711,6 +711,21 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 	return err
 }
 
+const deleteAgentPlaces = `-- name: DeleteAgentPlaces :exec
+DELETE FROM agent_places WHERE token_id = ?1 OR bot_id = ?2
+`
+
+type DeleteAgentPlacesParams struct {
+	TokenID sql.NullString
+	BotID   sql.NullString
+}
+
+// Those of one token or one bot.
+func (q *Queries) DeleteAgentPlaces(ctx context.Context, arg DeleteAgentPlacesParams) error {
+	_, err := q.db.ExecContext(ctx, deleteAgentPlaces, arg.TokenID, arg.BotID)
+	return err
+}
+
 const deleteAllSecondStepDue = `-- name: DeleteAllSecondStepDue :exec
 DELETE FROM second_step_due
 `
@@ -827,6 +842,24 @@ DELETE FROM magic_links WHERE email = ?1
 
 func (q *Queries) DeleteMagicLinks(ctx context.Context, email string) error {
 	_, err := q.db.ExecContext(ctx, deleteMagicLinks, email)
+	return err
+}
+
+const deleteMemberAgentPlaces = `-- name: DeleteMemberAgentPlaces :exec
+DELETE FROM agent_places
+WHERE notebook_id = ?1
+    AND (token_id IN (SELECT t.id FROM api_tokens t WHERE t.user_id = ?2)
+        OR bot_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(?2 AS TEXT)))
+`
+
+type DeleteMemberAgentPlacesParams struct {
+	NotebookID string
+	UserID     string
+}
+
+// As DeleteMemberApiTokenNotebooks, for the places in it that their tokens and bots reach.
+func (q *Queries) DeleteMemberAgentPlaces(ctx context.Context, arg DeleteMemberAgentPlacesParams) error {
+	_, err := q.db.ExecContext(ctx, deleteMemberAgentPlaces, arg.NotebookID, arg.UserID)
 	return err
 }
 
@@ -1929,7 +1962,7 @@ func (q *Queries) GetSubnotebook(ctx context.Context, id string) (GetSubnotebook
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar FROM users WHERE id = ?1
+SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar, bot_of, bot_off_at FROM users WHERE id = ?1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
@@ -1945,14 +1978,17 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.Avatar,
+		&i.BotOf,
+		&i.BotOffAt,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar FROM users WHERE email = ?1
+SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar, bot_of, bot_off_at FROM users WHERE email = ?1 AND bot_of IS NULL
 `
 
+// A bot's address is nobody's, so it finds none.
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
 	row := q.db.QueryRowContext(ctx, getUserByEmail, email)
 	var i User
@@ -1966,6 +2002,8 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.Avatar,
+		&i.BotOf,
+		&i.BotOffAt,
 	)
 	return i, err
 }
@@ -2063,6 +2101,28 @@ func (q *Queries) InsertActivity(ctx context.Context, arg InsertActivityParams) 
 		arg.Kind,
 		arg.Data,
 		arg.Now,
+	)
+	return err
+}
+
+const insertAgentPlace = `-- name: InsertAgentPlace :exec
+INSERT INTO agent_places (token_id, bot_id, notebook_id, place)
+VALUES (?1, ?2, ?3, ?4)
+`
+
+type InsertAgentPlaceParams struct {
+	TokenID    sql.NullString
+	BotID      sql.NullString
+	NotebookID string
+	Place      string
+}
+
+func (q *Queries) InsertAgentPlace(ctx context.Context, arg InsertAgentPlaceParams) error {
+	_, err := q.db.ExecContext(ctx, insertAgentPlace,
+		arg.TokenID,
+		arg.BotID,
+		arg.NotebookID,
+		arg.Place,
 	)
 	return err
 }
@@ -2592,6 +2652,45 @@ func (q *Queries) ListActorNotifications(ctx context.Context, actorID sql.NullSt
 	return items, nil
 }
 
+const listAgentPlaces = `-- name: ListAgentPlaces :many
+SELECT notebook_id, place FROM agent_places WHERE token_id = ?1 OR bot_id = ?2
+ORDER BY notebook_id, place
+`
+
+type ListAgentPlacesParams struct {
+	TokenID sql.NullString
+	BotID   sql.NullString
+}
+
+type ListAgentPlacesRow struct {
+	NotebookID string
+	Place      string
+}
+
+// What one token or one bot reaches in places.
+func (q *Queries) ListAgentPlaces(ctx context.Context, arg ListAgentPlacesParams) ([]ListAgentPlacesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAgentPlaces, arg.TokenID, arg.BotID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAgentPlacesRow
+	for rows.Next() {
+		var i ListAgentPlacesRow
+		if err := rows.Scan(&i.NotebookID, &i.Place); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAllNotebookIDs = `-- name: ListAllNotebookIDs :many
 SELECT id FROM notebooks ORDER BY id
 `
@@ -3028,7 +3127,7 @@ func (q *Queries) ListDueJobsOfLane(ctx context.Context, arg ListDueJobsOfLanePa
 }
 
 const listFormerMembers = `-- name: ListFormerMembers :many
-SELECT u.id, u.name, u.deleted_at FROM users u
+SELECT u.id, u.name, u.deleted_at, u.bot_of, u.avatar FROM users u
 WHERE u.id IN (
     SELECT g.created_by FROM notes g WHERE g.notebook_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
     UNION SELECT g.changed_by FROM notes g WHERE g.notebook_id = ?1 AND (g.unfiled_by IS NULL OR g.unfiled_by = ?2)
@@ -3053,6 +3152,8 @@ type ListFormerMembersRow struct {
 	ID        string
 	Name      string
 	DeletedAt sql.NullTime
+	BotOf     sql.NullString
+	Avatar    sql.NullString
 }
 
 // People whose work is in a notebook (notes, comments and files) but who are no
@@ -3067,7 +3168,13 @@ func (q *Queries) ListFormerMembers(ctx context.Context, arg ListFormerMembersPa
 	var items []ListFormerMembersRow
 	for rows.Next() {
 		var i ListFormerMembersRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.DeletedAt); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.DeletedAt,
+			&i.BotOf,
+			&i.Avatar,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3082,7 +3189,7 @@ func (q *Queries) ListFormerMembers(ctx context.Context, arg ListFormerMembersPa
 }
 
 const listInstanceAdmins = `-- name: ListInstanceAdmins :many
-SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar FROM users WHERE is_instance_admin AND deleted_at IS NULL ORDER BY id
+SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar, bot_of, bot_off_at FROM users WHERE is_instance_admin AND deleted_at IS NULL ORDER BY id
 `
 
 func (q *Queries) ListInstanceAdmins(ctx context.Context) ([]User, error) {
@@ -3104,6 +3211,8 @@ func (q *Queries) ListInstanceAdmins(ctx context.Context) ([]User, error) {
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.Avatar,
+			&i.BotOf,
+			&i.BotOffAt,
 		); err != nil {
 			return nil, err
 		}
@@ -3119,10 +3228,10 @@ func (q *Queries) ListInstanceAdmins(ctx context.Context) ([]User, error) {
 }
 
 const listLiveUsers = `-- name: ListLiveUsers :many
-SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar FROM users WHERE deleted_at IS NULL ORDER BY name, id
+SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar, bot_of, bot_off_at FROM users WHERE deleted_at IS NULL AND bot_of IS NULL ORDER BY name, id
 `
 
-// Everyone with an account, deleted accounts left out, by name.
+// Everyone with an account, deleted accounts and bots left out, by name.
 func (q *Queries) ListLiveUsers(ctx context.Context) ([]User, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveUsers)
 	if err != nil {
@@ -3142,6 +3251,8 @@ func (q *Queries) ListLiveUsers(ctx context.Context) ([]User, error) {
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.Avatar,
+			&i.BotOf,
+			&i.BotOffAt,
 		); err != nil {
 			return nil, err
 		}
@@ -4271,6 +4382,42 @@ func (q *Queries) ListUnusedRecoveryCodes(ctx context.Context, userID string) ([
 	return items, nil
 }
 
+const listUserAgentPlaces = `-- name: ListUserAgentPlaces :many
+SELECT token_id, bot_id, notebook_id, place FROM agent_places
+WHERE token_id IN (SELECT t.id FROM api_tokens t WHERE t.user_id = ?1 AND t.revoked_at IS NULL)
+    OR bot_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(?1 AS TEXT))
+ORDER BY notebook_id, place
+`
+
+// What each of someone's tokens and bots reaches in places.
+func (q *Queries) ListUserAgentPlaces(ctx context.Context, userID string) ([]AgentPlace, error) {
+	rows, err := q.db.QueryContext(ctx, listUserAgentPlaces, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AgentPlace
+	for rows.Next() {
+		var i AgentPlace
+		if err := rows.Scan(
+			&i.TokenID,
+			&i.BotID,
+			&i.NotebookID,
+			&i.Place,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserApiTokenNotebooks = `-- name: ListUserApiTokenNotebooks :many
 SELECT w.token_id, w.notebook_id FROM api_token_notebooks w
 JOIN api_tokens t ON t.id = w.token_id
@@ -4391,7 +4538,7 @@ func (q *Queries) ListUserThemes(ctx context.Context, userID string) ([]UserThem
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar FROM users ORDER BY id
+SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar, bot_of, bot_off_at FROM users ORDER BY id
 `
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
@@ -4413,6 +4560,8 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.UpdatedAt,
 			&i.DeletedAt,
 			&i.Avatar,
+			&i.BotOf,
+			&i.BotOffAt,
 		); err != nil {
 			return nil, err
 		}
@@ -5006,6 +5155,7 @@ const revokeEmptyApiTokens = `-- name: RevokeEmptyApiTokens :exec
 UPDATE api_tokens SET revoked_at = ?1
 WHERE user_id = ?2 AND NOT all_notebooks AND revoked_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM api_token_notebooks w WHERE w.token_id = api_tokens.id)
+    AND NOT EXISTS (SELECT 1 FROM agent_places p WHERE p.token_id = api_tokens.id)
 `
 
 type RevokeEmptyApiTokensParams struct {

@@ -81,6 +81,9 @@ func (v *viewer) mayWrite(e *entity, r *row, previous map[string]any, before, af
 	if e.adminsOnly && !authz.Can(v.role, authz.ManageMembers) {
 		return notAllowed("Only owners and admins can change the notebook's themes.")
 	}
+	if v.only != nil && e.name == "subnotebook" {
+		return notAllowed(reachRule)
+	}
 	if e.name == "subnotebook" && !r.exists && !v.inNotebook() {
 		return guestRefusal(e)
 	}
@@ -105,16 +108,18 @@ func (v *viewer) mayWriteIn(e *entity, in scope, need authz.Level, hidden *field
 	switch {
 	case in == members, in == everyone:
 		if !v.inNotebook() {
-			return guestRefusal(e)
+			return v.kindRefusal(e)
 		}
 	case !v.sees(in):
 		// Naming a row they are not told of is answered as naming one that
 		// never was is: for a guest here, for a member by checkRefs.
 		switch {
 		case hidden != nil && !v.inNotebook():
-			return guestRefusal(e)
+			return v.kindRefusal(e)
 		case hidden != nil:
 			return missingRef(e, hidden)
+		case v.only != nil:
+			return notAllowed(reachRule)
 		}
 		return goneRefusal()
 	case ok && v.level(subnotebook) < need:
@@ -215,7 +220,7 @@ func (s *Service) knownSubnotebooks(ctx context.Context, v *viewer, notebookID s
 	}
 	known := make(map[string]bool, len(subnotebooks))
 	for _, p := range subnotebooks {
-		if !p.Private || v.all || v.subnotebooks.Knows(p.ID) {
+		if v.all || v.subnotebooks.Knows(p.ID) || !p.Private && v.in(p.ID).Valid() {
 			known[p.ID] = true
 		}
 	}

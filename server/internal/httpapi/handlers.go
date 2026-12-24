@@ -174,7 +174,9 @@ func (h *handlers) authenticate(next http.Handler) http.Handler {
 				return
 			}
 			ctx := context.WithValue(r.Context(), authKey{}, auth)
-			next.ServeHTTP(w, r.WithContext(syncer.WithVia(ctx, auth.Token.Name)))
+			next.ServeHTTP(w, r.WithContext(syncer.WithAgent(ctx, &syncer.Agent{
+				Owner: auth.User.ID, Actor: auth.ActorID(), TokenID: auth.Token.ID, Name: auth.Token.Name, Within: auth.Within,
+			})))
 			return
 		}
 		token, ok := h.sessionCookie(r)
@@ -579,9 +581,23 @@ func (h *handlers) SignOut(w http.ResponseWriter, r *http.Request, params api.Si
 // Me
 
 func (h *handlers) GetMe(w http.ResponseWriter, r *http.Request) {
-	if a := h.requireUser(w, r); a != nil {
-		writeJSON(w, http.StatusOK, userJSON(a.User))
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
 	}
+	out := userJSON(a.User)
+	if a.Token != nil && !a.Token.AllNotebooks {
+		// They name notebooks that the token may not reach.
+		out.Preferences.DailyTemplates = map[string]string{}
+	}
+	if a.Bot != nil {
+		out.Id, out.Name, out.Avatar, out.Email, out.IsInstanceAdmin = a.Bot.ID, a.Bot.Name, avatarPath(a.Bot.Avatar), "", false
+		out.Bot = &struct {
+			OwnerId   string `json:"ownerId"`
+			OwnerName string `json:"ownerName"`
+		}{a.User.ID, a.User.Name}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (h *handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {

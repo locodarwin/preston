@@ -202,7 +202,7 @@ func (s *Service) uploadedAs(ctx context.Context, q querier, userID, notebookID,
 		(SELECT COUNT(*) FROM files WHERE id = ?) + (SELECT COUNT(*) FROM file_versions WHERE id = ?),
 		(SELECT COUNT(*) FROM file_versions v JOIN files f ON f.id = v.file_id
 			WHERE v.id = ? AND f.id = ? AND f.notebook_id = ? AND COALESCE(f.subnotebook_id, '') = ? AND v.uploaded_by = ?)`),
-		fileID, versionID, versionID, fileID, notebookID, subnotebookID, userID).Scan(&taken, &sent)
+		fileID, versionID, versionID, fileID, notebookID, subnotebookID, actorOf(ctx, userID)).Scan(&taken, &sent)
 	return taken > 0, sent > 0, err
 }
 
@@ -296,7 +296,7 @@ func (s *Service) CanAddVersion(ctx context.Context, userID, notebookID, fileID 
 	if err := s.CanAddFile(ctx, userID, notebookID, subnotebook, folder); err != nil {
 		return err
 	}
-	if holder, _ := f.values["checked_out_by"].(string); holder != "" && holder != userID {
+	if holder, _ := f.values["checked_out_by"].(string); holder != "" && holder != actorOf(ctx, userID) {
 		err := checkedOut(ctx, s.st, "", userID, holder, f.values["checked_out_at"], s.now(), "A new version can be added once it's checked in.")
 		return rejectionError(err)
 	}
@@ -370,7 +370,7 @@ func (s *Service) CreateFile(ctx context.Context, userID, notebookID string, f N
 				id = uuid.NewString()
 				if err := add(s.serverOp("folder", id, map[string]any{
 					"subnotebook_id": nilIfEmpty(f.SubnotebookID), "parent_id": nilIfEmpty(folder), "name": name,
-					"made_by": userID, "deleted_at": nil,
+					"made_by": actorOf(ctx, userID), "deleted_at": nil,
 				})); err != nil {
 					return err
 				}
@@ -379,13 +379,13 @@ func (s *Service) CreateFile(ctx context.Context, userID, notebookID string, f N
 		}
 		if err := add(s.serverOp("file", fileID, map[string]any{
 			"subnotebook_id": nilIfEmpty(f.SubnotebookID), "folder_id": nilIfEmpty(folder), "name": f.Name,
-			"uploaded_by": userID, "deleted_at": nil,
+			"uploaded_by": actorOf(ctx, userID), "deleted_at": nil,
 		})); err != nil {
 			return err
 		}
 		return add(s.serverOp("file_version", versionID, map[string]any{
 			"file_id": fileID, "number": 1, "mime": f.Mime, "size": f.Size, "storage_key": f.StorageKey,
-			"uploaded_by": userID, "deleted_at": nil,
+			"uploaded_by": actorOf(ctx, userID), "deleted_at": nil,
 		}))
 	})
 	if err != nil {
@@ -417,14 +417,14 @@ func (s *Service) AddFileVersion(ctx context.Context, userID, notebookID, fileID
 		}
 		if err := add(s.serverOp("file_version", versionID, map[string]any{
 			"file_id": fileID, "number": last.Int64 + 1, "mime": mime, "size": size, "storage_key": storageKey,
-			"uploaded_by": userID, "deleted_at": nil,
+			"uploaded_by": actorOf(ctx, userID), "deleted_at": nil,
 		})); err != nil {
 			return err
 		}
 		if !checkIn {
 			return nil
 		}
-		if _, holder, _, _, err := fileHolder(ctx, tx, d.Dialect, fileID); err != nil || holder != userID {
+		if _, holder, _, _, err := fileHolder(ctx, tx, d.Dialect, fileID); err != nil || holder != actorOf(ctx, userID) {
 			return err
 		}
 		f, err := loadRow(ctx, tx, d.Dialect, entities["file"], fileID)

@@ -9,7 +9,7 @@
 	import ShownOnce from '#lib/components/api/ShownOnce.svelte';
 	import TokenList from '#lib/components/api/TokenList.svelte';
 	import TokenReach from '#lib/components/api/TokenReach.svelte';
-	import { reachBody } from '#lib/tokenReach.js';
+	import { ALL, reachBody, type Place } from '#lib/agentPlaces.js';
 	import { session } from '#lib/session.svelte.js';
 	import { showFailure } from '#lib/signInAgain.js';
 	import { toasts } from '#lib/toasts.svelte.js';
@@ -23,7 +23,9 @@
 	let name = $state('');
 	let access = $state<'read' | 'write'>('read');
 	// The notebook in view, to begin with; null for all of them.
-	let reach = $derived<string[] | null>(session.notebook ? [session.notebook.id] : null);
+	let reach = $derived<Place[] | null>(
+		session.notebook ? [{ notebookId: session.notebook.id, place: ALL }] : null
+	);
 	let days = $state('90');
 	let changing = $state<Schemas['ApiToken'] | null>(null);
 	const ChangeReach = $derived(
@@ -55,7 +57,7 @@
 					body: {
 						name,
 						canWrite: access === 'write',
-						...(reach === null ? {} : { notebookIds: reach }),
+						...(reach === null ? {} : reachBody(reach)),
 						...(days === 'never' ? {} : { expiresInDays: Number(days) })
 					}
 				})
@@ -72,12 +74,12 @@
 		}
 	}
 
-	async function setReach(t: Schemas['ApiToken'], ids: string[] | null) {
+	async function setReach(t: Schemas['ApiToken'], value: Place[] | null) {
 		try {
 			await call(
 				api.PATCH('/me/tokens/{tokenId}', {
 					params: { path: { tokenId: t.id } },
-					body: { notebookIds: reachBody(ids) }
+					body: reachBody(value)
 				})
 			);
 			toasts.show(`Changed what ${t.name} reaches`);
@@ -118,8 +120,8 @@
 	<h2>API tokens</h2>
 	<p class="hint">
 		A token lets a script or another app use Preston as you. It can read and change your work, and
-		can never do more than you can in the notebooks it reaches. It cannot sign in, manage your
-		account or other tokens, or use admin powers. The
+		can never do more than you can in the places it reaches. It cannot sign in, manage your account
+		or other tokens, or use admin powers. The
 		<a class="link" href={resolve('/api/docs')}>API reference</a> lists what it can do.
 	</p>
 	<form class="new" onsubmit={create}>
@@ -217,14 +219,14 @@
 			<Dialog
 				token={t}
 				notebooks={session.notebooks}
-				onsave={(ids) => setReach(t, ids)}
+				onsave={(value) => setReach(t, value)}
 				onclose={() => (changing = null)}
 			/>
 		{/await}
 	{/if}
 	<p class="hint">
-		Changes made with a token count as yours. Change picks the notebooks a token reaches without a
-		new secret. Making, changing and revoking a token are listed in Recent activity, in Settings,
+		Changes made with a token count as yours. Change picks what a token reaches without a new
+		secret. Making, changing and revoking a token are listed in Recent activity, in Settings,
 		Security.
 		{#if !session.local}
 			Making a token asks for a recent sign-in, and Preston emails you about it.{/if}

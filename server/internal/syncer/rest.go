@@ -355,7 +355,7 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 		fields = map[string]json.RawMessage{}
 	}
 	creating := w.Mode == Create || w.Mode == Upsert
-	me, _ := json.Marshal(userID)
+	me, _ := json.Marshal(v.actor)
 	// Fields that name their maker can only name the caller. Checked
 	// before an ID is worked out from one, so naming someone else learns
 	// nothing about their rows.
@@ -365,7 +365,7 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 			continue
 		}
 		var who *string
-		if json.Unmarshal(raw, &who) != nil || who != nil && *who != userID {
+		if json.Unmarshal(raw, &who) != nil || who != nil && *who != v.actor {
 			return nil, false, &apperr.Error{Kind: apperr.Forbidden, Message: f.name + " must be you.", Field: f.name}
 		}
 	}
@@ -412,7 +412,7 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 	case w.Key != "":
 		// A retry of the same create names the same row, so it finds its
 		// op already applied rather than making a second row.
-		id = ids.HashID("rest\n" + userID + "\n" + notebookID + "\n" + e.name + "\n" + w.Key)
+		id = ids.HashID("rest\n" + v.actor + "\n" + notebookID + "\n" + e.name + "\n" + w.Key)
 		serverID = true
 	default:
 		id = uuid.NewString()
@@ -422,7 +422,7 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 	if w.Key != "" {
 		// Scoped to its user and target: applied_ops is shared by every
 		// notebook.
-		sum := sha256.Sum256([]byte(strings.Join([]string{userID, notebookID, w.Mode.String(), e.name, id, w.Key}, "\n")))
+		sum := sha256.Sum256([]byte(strings.Join([]string{v.actor, notebookID, w.Mode.String(), e.name, id, w.Key}, "\n")))
 		opID = "rest-" + hex.EncodeToString(sum[:])[:40]
 	}
 	if w.Mode == Delete {

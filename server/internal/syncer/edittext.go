@@ -69,7 +69,7 @@ func (s *Service) EditText(ctx context.Context, userID, notebookID, noteID strin
 	if err != nil {
 		return nil, err
 	}
-	opID := keyed(t.Key, userID, notebookID, "text", noteID)
+	opID := keyed(t.Key, v.actor, notebookID, "text", noteID)
 	err = s.applyTogether(ctx, v, notebookID, func(_ store.Queries, tx *sql.Tx, add func(Op) error) error {
 		r, err := s.noteToWorkOn(ctx, tx, v, notebookID, noteID)
 		if err != nil {

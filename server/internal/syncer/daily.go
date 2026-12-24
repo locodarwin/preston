@@ -177,6 +177,15 @@ func (s *Service) dayFor(ctx context.Context, v *viewer, notebookID string, fiel
 	if err := validDay(day); err != nil {
 		return "", fieldError("day", "day: %v", err)
 	}
+	// An agent that does not reach where the days are is told so, whether the day has a note
+	// or not. It would else make a second one.
+	home := v.only == nil
+	for try := 1; try <= dailyTries; try++ {
+		home = home || v.sees(scope(DailySubnotebookID(notebookID, v.userID, try)))
+	}
+	if !home {
+		return "", errDaysElsewhere
+	}
 	id, there, err := s.freeDaily(ctx, v, "note", notebookID, func(try int) string { return DayNoteID(notebookID, v.userID, day, try) })
 	if err != nil || there != nil {
 		return id, err
@@ -232,6 +241,8 @@ func isConflict(err error) bool {
 	return errors.As(err, &e) && e.Kind == apperr.Conflict
 }
 
+var errDaysElsewhere = &apperr.Error{Kind: apperr.Forbidden, Message: "The daily notes are not among the places this reaches.", Code: NotAllowedCode}
+
 // freeDaily is the first ID that a daily row of the viewer's can have, and the row that has it already.
 func (s *Service) freeDaily(ctx context.Context, v *viewer, name, notebookID string, id func(try int) string) (string, *row, error) {
 	d := s.st.DB()
@@ -253,6 +264,9 @@ func (s *Service) freeDaily(ctx context.Context, v *viewer, name, notebookID str
 		}
 		if r.notebookID == notebookID && !isEmptied(e, r) && v.sees(ownScope(e, r)) {
 			return r.id, r, nil
+		}
+		if v.only != nil {
+			return "", nil, errDaysElsewhere
 		}
 	}
 	return "", nil, apperr.New(apperr.Conflict, "Your daily notes here were moved away or deleted for good too often to make another.")

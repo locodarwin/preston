@@ -86,7 +86,9 @@ func (s *Service) renamed(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 // subnotebook someone is not in, never shows in a note they read.
 func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, notebookID, target string, in scope, oldName, newName string, now time.Time) error {
 	d := s.st.DB()
+	actor := v.actor
 	v = serverViewer(v.userID)
+	v.actor = actor
 	points := func(href string) bool { return LinkTarget(href) == target }
 	ids, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT note_id FROM note_links WHERE notebook_id = ? AND target_id = ? ORDER BY note_id"), notebookID, target)
 	if err != nil || len(ids) == 0 {

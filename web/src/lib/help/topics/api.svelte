@@ -7,9 +7,9 @@
 
 <h2 id="tokens" tabindex="-1">API tokens</h2>
 <p>
-	In Settings, API tokens, give the token a name, choose what it can do, which notebooks it reaches
-	and when it expires, then choose Make a token. Preston shows it once, so copy it then. Send it
-	with each request in a header: <code>Authorization: Bearer</code>, then the token. The
+	In Settings, API tokens, give the token a name, choose what it can do, what it reaches and when it
+	expires, then choose Make a token. Preston shows it once, so copy it then. Send it with each
+	request in a header: <code>Authorization: Bearer</code>, then the token. The
 	<a href={resolve('/api/docs')}>API reference</a> lists every endpoint.
 </p>
 <p>
@@ -17,8 +17,13 @@
 	change who is in a notebook, or use admin powers. Its changes count as yours.
 </p>
 <p>
-	Change, beside a token, chooses which notebooks it reaches. The token itself stays the same. If
-	you leave a notebook, your tokens stop reaching it.
+	A token reaches all your notebooks, or only what you tick: a whole notebook, or some of its
+	subnotebooks, your Unfiled there, and its templates and Notebook Files. For it, there is nothing
+	else.
+</p>
+<p>
+	Change, beside a token, chooses that anew. The token itself stays the same. If you leave a
+	notebook, or can no longer see a subnotebook, your tokens stop reaching it too.
 </p>
 <p>If someone else may have seen a token, choose Revoke. It stops working at once.</p>
 

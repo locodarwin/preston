@@ -1,21 +1,22 @@
 <script lang="ts">
-	// Changing which notebooks a token reaches. The
+	// Changing what a token reaches. The
 	// secret stays, and so does whether it may write.
 	import type { Schemas } from '../../api/client';
+	import { placesOfToken, type Place } from '../../agentPlaces';
 	import Button from '../Button.svelte';
 	import Modal from '../files/Modal.svelte';
 	import TokenReach from './TokenReach.svelte';
 
 	interface Props {
 		token: Schemas['ApiToken'];
-		notebooks: { id: string; name: string }[];
-		onsave: (notebookIds: string[] | null) => Promise<void>;
+		notebooks: Schemas['Notebook'][];
+		onsave: (value: Place[] | null) => Promise<void>;
 		onclose: () => void;
 	}
 
 	let { token, notebooks, onsave, onclose }: Props = $props();
 	// svelte-ignore state_referenced_locally
-	let value = $state<string[] | null>(token.notebookIds ? [...token.notebookIds] : null);
+	let value = $state<Place[] | null>(placesOfToken(token));
 	let busy = $state(false);
 
 	async function save() {

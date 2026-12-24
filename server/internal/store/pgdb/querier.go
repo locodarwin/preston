@@ -72,6 +72,8 @@ type Querier interface {
 	// read, and says whether it did: a write made from a stale read loses.
 	// Users
 	CreateUser(ctx context.Context, arg CreateUserParams) error
+	// Those of one token or one bot.
+	DeleteAgentPlaces(ctx context.Context, arg DeleteAgentPlacesParams) error
 	DeleteAllSecondStepDue(ctx context.Context) error
 	DeleteApiTokenNotebooks(ctx context.Context, tokenID string) error
 	DeleteAppCodeTries(ctx context.Context, email string) error
@@ -84,6 +86,8 @@ type Querier interface {
 	DeleteGuestSubnotebookNotifications(ctx context.Context, arg DeleteGuestSubnotebookNotificationsParams) error
 	DeleteInstanceSetting(ctx context.Context, key string) error
 	DeleteMagicLinks(ctx context.Context, email string) error
+	// As DeleteMemberApiTokenNotebooks, for the places in it that their tokens and bots reach.
+	DeleteMemberAgentPlaces(ctx context.Context, arg DeleteMemberAgentPlacesParams) error
 	// Takes a notebook someone leaves out of what their tokens reach, so a
 	// token does not come back to life there if they join it again.
 	DeleteMemberApiTokenNotebooks(ctx context.Context, arg DeleteMemberApiTokenNotebooksParams) error
@@ -188,12 +192,14 @@ type Querier interface {
 	GetSignInStep(ctx context.Context, arg GetSignInStepParams) (SignInStep, error)
 	GetSubnotebook(ctx context.Context, id string) (GetSubnotebookRow, error)
 	GetUser(ctx context.Context, id string) (User, error)
+	// A bot's address is nobody's, so it finds none.
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserSession(ctx context.Context, arg GetUserSessionParams) (Session, error)
 	GetUserTheme(ctx context.Context, arg GetUserThemeParams) (UserTheme, error)
 	GivenInSubnotebook(ctx context.Context, arg GivenInSubnotebookParams) (string, error)
 	// Activity: what happened to a subnotebook itself, kept as long as it is.
 	InsertActivity(ctx context.Context, arg InsertActivityParams) error
+	InsertAgentPlace(ctx context.Context, arg InsertAgentPlaceParams) error
 	// API tokens
 	InsertApiToken(ctx context.Context, arg InsertApiTokenParams) error
 	InsertApiTokenNotebook(ctx context.Context, arg InsertApiTokenNotebookParams) error
@@ -231,6 +237,8 @@ type Querier interface {
 	// The notifications someone's actions sent to others, whose text names
 	// them.
 	ListActorNotifications(ctx context.Context, actorID sql.NullString) ([]ListActorNotificationsRow, error)
+	// What one token or one bot reaches in places.
+	ListAgentPlaces(ctx context.Context, arg ListAgentPlacesParams) ([]ListAgentPlacesRow, error)
 	// Every notebook, deleted ones too: compaction covers them all.
 	ListAllNotebookIDs(ctx context.Context) ([]string, error)
 	// Every open invitation on the instance, for its admins.
@@ -256,7 +264,7 @@ type Querier interface {
 	// else's Unfiled says nothing here.
 	ListFormerMembers(ctx context.Context, arg ListFormerMembersParams) ([]ListFormerMembersRow, error)
 	ListInstanceAdmins(ctx context.Context) ([]User, error)
-	// Everyone with an account, deleted accounts left out, by name.
+	// Everyone with an account, deleted accounts and bots left out, by name.
 	ListLiveUsers(ctx context.Context) ([]User, error)
 	ListMemberIDs(ctx context.Context, notebookID string) ([]string, error)
 	ListMemberRoles(ctx context.Context, notebookID string) ([]ListMemberRolesRow, error)
@@ -310,6 +318,8 @@ type Querier interface {
 	// Whoever has something in their Unfiled in a notebook.
 	ListUnfilers(ctx context.Context, notebookID string) ([]string, error)
 	ListUnusedRecoveryCodes(ctx context.Context, userID string) ([]string, error)
+	// What each of someone's tokens and bots reaches in places.
+	ListUserAgentPlaces(ctx context.Context, userID string) ([]AgentPlace, error)
 	// The notebooks each of someone's tokens reaches, for the list of them.
 	ListUserApiTokenNotebooks(ctx context.Context, userID string) ([]ApiTokenNotebook, error)
 	// Account deletion

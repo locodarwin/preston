@@ -3163,6 +3163,11 @@ export interface components {
 			/** @description The IANA time zone the user's device last reported, or UTC. */
 			timezone: string;
 			preferences: components['schemas']['Preferences'];
+			/** @description There when a bot's token asks, which goes by the bot's own ID, name and picture. Whose bot it is, and so whose access it has at most. */
+			bot?: {
+				ownerId: string;
+				ownerName: string;
+			};
 		};
 		NotebookPerson: {
 			userId: string;
@@ -3925,8 +3930,9 @@ export interface components {
 			canWrite: boolean;
 			/** @description The notebook it reaches, when it reaches exactly one; see notebookIds. */
 			notebookId?: string;
-			/** @description The notebooks it reaches. Left out, all its person's, now and later. */
+			/** @description The notebooks it reaches whole. Left out, all its person's, now and later. */
 			notebookIds?: string[];
+			places?: components['schemas']['AgentPlaces'];
 			/** Format: date-time */
 			createdAt: string;
 			/**
@@ -3941,8 +3947,16 @@ export interface components {
 			lastUsedAt?: string;
 		};
 		TokenReach: {
-			/** @description The notebooks it is to reach, each one its person is in. Empty for all of them, now and later. */
+			/** @description The notebooks it is to reach whole, each one its person is in. Empty, and with no places, all of them, now and later. */
 			notebookIds: string[];
+			places?: components['schemas']['AgentPlaces'];
+		};
+		/** @description Places it reaches in other notebooks, and nothing else there. */
+		AgentPlaces: components['schemas']['AgentPlace'][];
+		AgentPlace: {
+			notebookId: string;
+			/** @description A subnotebook's ID, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later. */
+			place: string;
 		};
 		NewApiToken: {
 			token: components['schemas']['ApiToken'];
@@ -8673,8 +8687,9 @@ export interface operations {
 					canWrite: boolean;
 					/** @description One notebook it reaches, as notebookIds with one. Kept for scripts from before notebookIds. */
 					notebookId?: string;
-					/** @description The notebooks it reaches. Left out (with notebookId), every notebook the person is in, now and later. They can be changed later without a new secret. */
+					/** @description The notebooks it reaches whole. Left out (with notebookId and places), every notebook the person is in, now and later. They can be changed later without a new secret. */
 					notebookIds?: string[];
+					places?: components['schemas']['AgentPlaces'];
 					/** @description Left out, it never expires. */
 					expiresInDays?: number;
 				};

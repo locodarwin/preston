@@ -160,6 +160,10 @@ func (p pgQueries) CreateUser(ctx context.Context, arg sqlitedb.CreateUserParams
 	return p.q.CreateUser(ctx, pgdb.CreateUserParams(arg))
 }
 
+func (p pgQueries) DeleteAgentPlaces(ctx context.Context, arg sqlitedb.DeleteAgentPlacesParams) error {
+	return p.q.DeleteAgentPlaces(ctx, pgdb.DeleteAgentPlacesParams(arg))
+}
+
 func (p pgQueries) DeleteAllSecondStepDue(ctx context.Context) error {
 	return p.q.DeleteAllSecondStepDue(ctx)
 }
@@ -198,6 +202,10 @@ func (p pgQueries) DeleteInstanceSetting(ctx context.Context, key string) error 
 
 func (p pgQueries) DeleteMagicLinks(ctx context.Context, email string) error {
 	return p.q.DeleteMagicLinks(ctx, email)
+}
+
+func (p pgQueries) DeleteMemberAgentPlaces(ctx context.Context, arg sqlitedb.DeleteMemberAgentPlacesParams) error {
+	return p.q.DeleteMemberAgentPlaces(ctx, pgdb.DeleteMemberAgentPlacesParams(arg))
 }
 
 func (p pgQueries) DeleteMemberApiTokenNotebooks(ctx context.Context, arg sqlitedb.DeleteMemberApiTokenNotebooksParams) error {
@@ -541,6 +549,10 @@ func (p pgQueries) InsertActivity(ctx context.Context, arg sqlitedb.InsertActivi
 	return p.q.InsertActivity(ctx, pgdb.InsertActivityParams(arg))
 }
 
+func (p pgQueries) InsertAgentPlace(ctx context.Context, arg sqlitedb.InsertAgentPlaceParams) error {
+	return p.q.InsertAgentPlace(ctx, pgdb.InsertAgentPlaceParams(arg))
+}
+
 func (p pgQueries) InsertApiToken(ctx context.Context, arg sqlitedb.InsertApiTokenParams) error {
 	return p.q.InsertApiToken(ctx, pgdb.InsertApiTokenParams(arg))
 }
@@ -620,6 +632,15 @@ func (p pgQueries) ListActorNotifications(ctx context.Context, actorID sql.NullS
 	out := make([]sqlitedb.ListActorNotificationsRow, len(v))
 	for i := range v {
 		out[i] = sqlitedb.ListActorNotificationsRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListAgentPlaces(ctx context.Context, arg sqlitedb.ListAgentPlacesParams) ([]sqlitedb.ListAgentPlacesRow, error) {
+	v, err := p.q.ListAgentPlaces(ctx, pgdb.ListAgentPlacesParams(arg))
+	out := make([]sqlitedb.ListAgentPlacesRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListAgentPlacesRow(v[i])
 	}
 	return out, err
 }
@@ -929,6 +950,15 @@ func (p pgQueries) ListUnfilers(ctx context.Context, notebookID string) ([]strin
 
 func (p pgQueries) ListUnusedRecoveryCodes(ctx context.Context, userID string) ([]string, error) {
 	return p.q.ListUnusedRecoveryCodes(ctx, userID)
+}
+
+func (p pgQueries) ListUserAgentPlaces(ctx context.Context, userID string) ([]sqlitedb.AgentPlace, error) {
+	v, err := p.q.ListUserAgentPlaces(ctx, userID)
+	out := make([]sqlitedb.AgentPlace, len(v))
+	for i := range v {
+		out[i] = sqlitedb.AgentPlace(v[i])
+	}
+	return out, err
 }
 
 func (p pgQueries) ListUserApiTokenNotebooks(ctx context.Context, userID string) ([]sqlitedb.ApiTokenNotebook, error) {

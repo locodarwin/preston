@@ -19,6 +19,39 @@ type Activity struct {
 	CreatedAt     time.Time
 }
 
+type AgentChange struct {
+	RunID      string
+	Seq        int64
+	NotebookID string
+	Entity     string
+	EntityID   string
+	Made       bool
+	Was        string
+	Clocks     string
+	Became     sql.NullString
+}
+
+type AgentPlace struct {
+	TokenID    sql.NullString
+	BotID      sql.NullString
+	NotebookID string
+	Place      string
+}
+
+type AgentRun struct {
+	ID        string
+	UserID    string
+	ActorID   string
+	TokenID   sql.NullString
+	RuleID    sql.NullString
+	Name      string
+	RunKey    string
+	StartedAt time.Time
+	LastAt    time.Time
+	UndoneAt  sql.NullTime
+	Kept      string
+}
+
 type ApiToken struct {
 	ID           string
 	UserID       string
@@ -484,6 +517,19 @@ type RecoveryCode struct {
 	UsedAt    sql.NullTime
 }
 
+type Rule struct {
+	ID          string
+	NotebookID  string
+	UserID      string
+	Event       string
+	EventValue  string
+	Action      string
+	ActionValue string
+	Enabled     bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type SavedSearch struct {
 	ID         string
 	NotebookID string
@@ -601,6 +647,8 @@ type User struct {
 	UpdatedAt       time.Time
 	DeletedAt       sql.NullTime
 	Avatar          sql.NullString
+	BotOf           sql.NullString
+	BotOffAt        sql.NullTime
 }
 
 type UserTheme struct {

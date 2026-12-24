@@ -26,8 +26,11 @@ info:
 
     A script or another app authenticates with a personal API token, made
     in Settings, API tokens, and sent as Authorization: Bearer <token>. It
-    acts as its owner, read only or read and write, in one notebook or
-    all of theirs. It reaches the rows below with a note's versions and
+    acts as its owner, or as a bot of theirs, read only or read and write, in all
+    of their notebooks, in some, or in chosen places (a subnotebook, their Unfiled,
+    what belongs to the notebook itself), and never where its owner can't go at that
+    moment. A token for chosen places finds everything else answered as what does not
+    exist. It reaches the rows below with a note's versions and
     attachments, parts of its text, note-moves, daily-notes, notes from a template, tags, tag-changes, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,
     members and trash. Anything else (the rest of /me among it) answers
     403 token_not_allowed, and a token that is not valid answers 401
@@ -2541,7 +2544,8 @@ paths:
                   type: array
                   items: { type: string }
                   maxItems: 500
-                  description: The notebooks it reaches. Left out (with notebookId), every notebook the person is in, now and later. They can be changed later without a new secret.
+                  description: The notebooks it reaches whole. Left out (with notebookId and places), every notebook the person is in, now and later. They can be changed later without a new secret.
+                places: { $ref: "#/components/schemas/AgentPlaces" }
                 expiresInDays: { type: integer, minimum: 1, maximum: 3650, description: "Left out, it never expires." }
       responses:
         "201":
@@ -5008,6 +5012,13 @@ components:
           type: string
           description: The IANA time zone the user's device last reported, or UTC.
         preferences: { $ref: "#/components/schemas/Preferences" }
+        bot:
+          type: object
+          required: [ownerId, ownerName]
+          description: There when a bot's token asks, which goes by the bot's own ID, name and picture. Whose bot it is, and so whose access it has at most.
+          properties:
+            ownerId: { type: string }
+            ownerName: { type: string }
 
     NotebookPerson:
       type: object
@@ -5927,7 +5938,8 @@ components:
         notebookIds:
           type: array
           items: { type: string }
-          description: "The notebooks it reaches. Left out, all its person's, now and later."
+          description: "The notebooks it reaches whole. Left out, all its person's, now and later."
+        places: { $ref: "#/components/schemas/AgentPlaces" }
         createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time, description: "Left out, it never expires." }
         lastUsedAt: { type: string, format: date-time, description: When it was last used, to the minute or so. }
@@ -5940,7 +5952,23 @@ components:
           type: array
           items: { type: string }
           maxItems: 500
-          description: The notebooks it is to reach, each one its person is in. Empty for all of them, now and later.
+          description: The notebooks it is to reach whole, each one its person is in. Empty, and with no places, all of them, now and later.
+        places: { $ref: "#/components/schemas/AgentPlaces" }
+
+    AgentPlaces:
+      type: array
+      maxItems: 500
+      items: { $ref: "#/components/schemas/AgentPlace" }
+      description: Places it reaches in other notebooks, and nothing else there.
+
+    AgentPlace:
+      type: object
+      required: [notebookId, place]
+      properties:
+        notebookId: { type: string }
+        place:
+          type: string
+          description: "A subnotebook's ID, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later."
 
     NewApiToken:
       type: object

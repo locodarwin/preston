@@ -310,6 +310,9 @@ func (s *Service) removeMembership(ctx context.Context, q store.Queries, noteboo
 	if err := q.DeleteMemberApiTokenNotebooks(ctx, sqlitedb.DeleteMemberApiTokenNotebooksParams{UserID: memberID, NotebookID: notebookID}); err != nil {
 		return err
 	}
+	if err := q.DeleteMemberAgentPlaces(ctx, sqlitedb.DeleteMemberAgentPlacesParams{UserID: memberID, NotebookID: notebookID}); err != nil {
+		return err
+	}
 	return q.RevokeEmptyApiTokens(ctx, sqlitedb.RevokeEmptyApiTokensParams{UserID: memberID, Now: store.NullNow()})
 }
 

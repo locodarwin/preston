@@ -202,7 +202,7 @@ func (s *Service) attachedAs(ctx context.Context, q querier, userID, notebookID,
 	if err != nil || !r.exists {
 		return nil, err
 	}
-	if r.notebookID != notebookID || r.values["note_id"] != noteID || r.values["uploaded_by"] != userID {
+	if r.notebookID != notebookID || r.values["note_id"] != noteID || r.values["uploaded_by"] != actorOf(ctx, userID) {
 		return nil, errAttachmentID
 	}
 	snap := r.snapshot(e)
@@ -234,7 +234,7 @@ func (s *Service) CreateAttachment(ctx context.Context, userID, notebookID strin
 		}
 		err := add(s.serverOp("note_attachment", a.ID, map[string]any{
 			"note_id": a.NoteID, "filename": a.Filename, "mime": a.Mime, "size": a.Size,
-			"storage_key": a.StorageKey, "uploaded_by": userID, "deleted_at": nil,
+			"storage_key": a.StorageKey, "uploaded_by": actorOf(ctx, userID), "deleted_at": nil,
 		}))
 		var rej *rejection
 		switch {
