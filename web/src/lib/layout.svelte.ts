@@ -113,8 +113,13 @@ class Layout {
 
 	setSidebarList(id: string, open: boolean) {
 		if (open !== this.#folded.includes(id)) return;
-		this.#folded = open ? this.#folded.filter((s) => s !== id) : [...this.#folded, id];
-		write(KEYS.folded, JSON.stringify(this.#folded));
+		const change = (all: string[]) => {
+			const rest = all.filter((s) => s !== id);
+			return open ? rest : [...rest, id];
+		};
+		this.#folded = change(this.#folded);
+		// With what other windows folded since this one was opened.
+		write(KEYS.folded, JSON.stringify(change(foldedLists())));
 	}
 }
 

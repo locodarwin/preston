@@ -113,3 +113,17 @@ it('keeps a choice there was no room to write down, and sends that one', async (
 	expect(one.sent[0]).toEqual({ patch: { scheme: 'dark' } });
 	expect(one.sent[1].theme).toMatchObject({ name: 'Midnight' });
 });
+
+it('keeps the lists folded in both', async () => {
+	const layoutOf = async () => {
+		vi.resetModules();
+		return (await import('./layout.svelte')).layout;
+	};
+	const [one, two] = [await layoutOf(), await layoutOf()];
+	one.setSidebarList('a', false);
+	two.setSidebarList('b', false);
+	one.setSidebarList('c', false);
+	two.setSidebarList('b', true);
+	const now = await layoutOf();
+	expect(['a', 'b', 'c'].map((id) => now.sidebarListOpen(id))).toEqual([false, true, false]);
+});

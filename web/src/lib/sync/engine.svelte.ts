@@ -1613,6 +1613,8 @@ class SyncEngine {
 			const result = results[i] as OpResult;
 			const isTaken = result.status !== 'rejected';
 			const as = redated.get(op.opId);
+			// What of it did not fit. The next pull brings the rest as it is.
+			if (isTaken && result.message) toasts.show(result.message);
 			if (isTaken && !as) continue;
 			const isLacking = !isTaken && result.code === 'not_allowed' && !result.row;
 			if (isLacking) lacking.add(op);
@@ -1976,6 +1978,7 @@ class SyncEngine {
 					.map(({ op }) => op.id)
 			);
 			const held = here.filter((id) => !made.has(id));
+			const hadThen = this.#seq.get(ws) ?? 0;
 			const snap = await call(
 				api.GET('/notebooks/{notebookId}/sync/bootstrap', {
 					params: { path: { notebookId: ws }, query: { schema: SYNC_SCHEMA } }
@@ -1992,7 +1995,11 @@ class SyncEngine {
 			const was = replica.epoch;
 			const seq = this.#seq.get(ws) ?? 0;
 			// A lower number, when the database was put back by hand: the epoch is as it was.
-			const restored = !!was && (was !== snap.epoch || snap.seq < seq);
+			// Lower than when it was asked for: signed in again, a newer copy may have come while
+			// this one was on its way. What came with that is asked for once more.
+			const isLower = snap.seq < Math.min(seq, hadThen);
+			const restored = !!was && (was !== snap.epoch || isLower);
+			const isBehind = !restored && snap.seq < seq;
 			const m = restored ? await import('../recovered/restored') : null;
 			if (m) worked = m.sayWorking();
 			await this.#alone(async () => {
@@ -2088,6 +2095,7 @@ class SyncEngine {
 				this.onNotebooksChanged();
 				this.#scheduleFlush();
 			}
+			if (isBehind) void this.pull(ws);
 		} finally {
 			worked();
 			this.#busy--;

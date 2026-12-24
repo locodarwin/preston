@@ -76,6 +76,11 @@ class Toasts {
 		this.show(message, { tone: 'error' });
 	}
 
+	/** Says something else in one that is still there, for as long as it had left. */
+	change(id: number, message: string) {
+		this.items = this.items.map((t) => (t.id === id ? { ...t, message } : t));
+	}
+
 	dismiss(id: number) {
 		clearTimeout(this.#clocks.get(id)?.timer);
 		this.#clocks.delete(id);

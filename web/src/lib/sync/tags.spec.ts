@@ -4,10 +4,11 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Values } from './entities';
-import type { Op, Row } from './replica.svelte';
+import type { Op, OpResult, Row } from './replica.svelte';
 
 let pushes: Op[] = [];
 let offline = false;
+let answer: (op: Op) => Partial<OpResult> = () => ({});
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('../api/client', async (actual) => {
@@ -24,7 +25,9 @@ vi.mock('../api/client', async (actual) => {
 			POST: async (_: string, { body }: { body: { ops: Op[] } }) => {
 				if (offline) throw new real.ApiError('network', 'No network.', 0);
 				pushes.push(...body.ops);
-				return { results: body.ops.map((op) => ({ opId: op.opId, status: 'applied' })) };
+				return {
+					results: body.ops.map((op) => ({ opId: op.opId, status: 'applied', ...answer(op) }))
+				};
 			}
 		}
 	};
@@ -35,7 +38,8 @@ const { local, wipeLocal } = await import('./db');
 const { hasOnlyText } = await import('./blankNotes');
 const { asWritten, doPlan, howMany, planTagChange, setTag, setTemplateTag } =
 	await import('./tags');
-const { createNote, setNoteTemplate } = await import('./notes');
+const { createNote, setNoteTemplate, tagsLeftOut } = await import('./notes');
+const { toasts } = await import('../toasts.svelte');
 
 let made = 0;
 /** A note as this device has stored it, the first given the oldest. */
@@ -84,6 +88,7 @@ beforeEach(() => {
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
 	pushes = [];
 	offline = false;
+	answer = () => ({});
 });
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -363,5 +368,40 @@ it("a device's copy from before there were tags opens with none, and its unsent 
 		[{ tags: [] }, { tags: ['house'] }]
 	]);
 	engine.stop();
+	await wipeLocal();
+});
+
+it('says what of a change the server did not take', async () => {
+	const ws = 'w';
+	const many = [...Array(49)].map((_, i) => `t${i}`);
+	const rows = [note('a', ['house', 'b']), note('b', ['house']), template('repair', many)];
+	await local.rows.bulkPut(rows.map((r) => ({ ...r, ws })));
+	await local.meta.put({ ws, seq: 0, epoch: 'e' });
+	engine.user = 'ada';
+	await engine.start([ws]);
+	const replica = engine.replica(ws)!;
+
+	const message = "A note has 50 tags at most, so 1 of the template's tags was left out.";
+	answer = () => ({ message });
+	expect(tagsLeftOut(ws, 'a', replica.template('repair')!)).toBe(1);
+	expect(tagsLeftOut(ws, 'b', replica.template('repair')!)).toBe(0);
+	await setNoteTemplate(ws, 'b', replica.template('repair')!);
+	await engine.flush();
+	expect(toasts.items.map((t) => t.message)).toEqual([message]);
+	expect(replica.note('b')!.templateId).toBe('repair');
+
+	const locked = note('b', ['house', ...many]);
+	const row = { entity: 'note', id: 'b', seq: 2, fields: locked.values, clocks: locked.clocks };
+	answer = (op) =>
+		op.id === 'b' ? { status: 'rejected', message: 'This note is locked.', row } : {};
+	const step = doPlan(ws, planTagChange(ws, 'house', 'home'));
+	await step.done;
+	expect(replica.note('b')!.tags).toContain('home');
+	expect([step.changed, step.refused()]).toEqual([2, 0]);
+	await engine.flush();
+	expect(replica.note('b')!.tags).toContain('house');
+	expect([step.changed, step.refused()]).toEqual([2, 1]);
+	engine.stop();
+	for (const t of [...toasts.items]) toasts.dismiss(t.id);
 	await wipeLocal();
 });

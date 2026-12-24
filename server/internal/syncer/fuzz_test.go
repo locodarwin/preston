@@ -120,7 +120,9 @@ func (r *replica) push(dup bool) {
 			st.did["lock refused"]++
 		}
 		o := ops[i]
-		if x.Status == "rejected" || i >= len(r.outbox) {
+		// The second of two copies is taken where the first was refused, when what stood in
+		// its way went in between: a note was locked, and an edit after it unlocked it.
+		if x.Status == "rejected" {
 			continue
 		}
 		for name := range o.Fields {
@@ -129,7 +131,7 @@ func (r *replica) push(dup bool) {
 				st.newest[k] = o.HLC
 			}
 		}
-		if x.Row != nil {
+		if x.Row != nil && i < len(r.outbox) {
 			st.did["put elsewhere"]++
 			r.applyRemote(o.Entity, o.ID, x.Row.Fields, x.Row.Clocks)
 		}
@@ -734,7 +736,10 @@ func (f *fuzz) house() {
 		later := time.Now().Add((syncer.TrashDays*24 + 1) * time.Hour).UTC()
 		trash := w.ids("SELECT id FROM notes WHERE notebook_id = ? AND deleted_at IS NOT NULL", w.ws)
 		w.svc.SetNow(func() time.Time { return later })
-		_, err := w.svc.Purge(ctx)
+		// The log is cut first, as the hourly job does it.
+		_, err := w.svc.Compact(ctx, later)
+		must(w.t, err)
+		_, err = w.svc.Purge(ctx)
 		w.svc.SetNow(store.Now)
 		must(w.t, err)
 		is := w.ids("SELECT id FROM notes WHERE notebook_id = ?", w.ws)

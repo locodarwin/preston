@@ -166,9 +166,22 @@ export function howMany(notes: number, templates = 0): string {
 	return [words(notes, 'note'), words(templates, 'template')].filter(Boolean).join(' and ');
 }
 
-/** Does what was planned, as one step. */
-export const doPlan = (ws: string, plan: TagPlan): Retagged => ({
-	...retag(ws, plan.changes, plan.templates),
-	kept: plan.kept,
-	full: 0
-});
+/** Does what was planned, as one step. `refused` says how many notes the server left as they were, once it has. */
+export function doPlan(ws: string, plan: TagPlan): Retagged & { refused: () => number } {
+	const replica = replicaOf(ws);
+	/** The tags each note was to lose. */
+	const lost = new Map(
+		[...plan.changes].map(([id, tags]) => [
+			id,
+			(replica.note(id)?.tags ?? []).filter((t) => !tags.includes(t))
+		])
+	);
+	const isBack = ([id, tags]: [string, string[]]) =>
+		tags.every((t) => replica.note(id)?.tags.includes(t));
+	return {
+		...retag(ws, plan.changes, plan.templates),
+		kept: plan.kept,
+		full: 0,
+		refused: () => [...lost].filter(isBack).length
+	};
+}

@@ -14,6 +14,7 @@ import {
 	type Tokens
 } from 'marked';
 import { decodeHtml } from './formatting';
+import { listWithTabs } from './listTabs';
 import { writeMarkdown } from './writeMarkdown';
 
 export type { MarkdownManager };
@@ -96,7 +97,8 @@ function own(): typeof marked {
  * A parser as the package is to have it, whoever made it. A reader of blocks says where the
  * next one it knows begins, so that a paragraph ends there. It is asked from the paragraph's
  * second character on, and took that for the beginning of a line: words that begin with code
- * naming a block ("`<details>` folds") were torn in two after its first mark.
+ * naming a block ("`<details>` folds") were torn in two after its first mark. And whoever
+ * made it, its lists keep their tabs.
  */
 function fromSecond(parser: typeof marked): typeof marked {
 	const use = parser.use.bind(parser);
@@ -113,7 +115,7 @@ function fromSecond(parser: typeof marked): typeof marked {
 	};
 	parser.use = (...added) =>
 		use(...added.map((a) => ({ ...a, extensions: a.extensions?.map(whole) })));
-	return parser;
+	return use({ tokenizer: { list: listWithTabs } });
 }
 
 type Write = (doc: JSONContent) => string;
