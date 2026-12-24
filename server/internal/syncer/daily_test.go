@@ -130,6 +130,77 @@ func TestADayInTheTrash(t *testing.T) {
 	})
 }
 
+// A script that makes a day's note when there is one changes nothing in it, and brings none
+// back from the trash. An Idempotency-Key works as for any other note.
+func TestAScriptLeavesADayAsItIs(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		post := func(key string, more map[string]any) (*syncer.Record, bool, error) {
+			return w.svc.Write(context.Background(), w.users["owner"], w.ws, syncer.Write{Entity: "note", Mode: syncer.Create, Key: key,
+				Fields: fields(merge(map[string]any{"day": aDay}, more))})
+		}
+		first, created, err := post("seven", map[string]any{"body": "What I wrote.", "title": "Mine"})
+		if err != nil || !created {
+			t.Fatalf("made: %v, %v", created, err)
+		}
+		at := func() int64 {
+			seq, err := w.st.GetChangeSeq(context.Background(), w.ws)
+			must(t, err)
+			return seq
+		}
+		seq := at()
+		for _, key := range []string{"", "seven", "eight"} {
+			got, created, err := post(key, map[string]any{"body": "Weather: rain.", "title": "Weather", "tags": []any{"weather"}, "subnotebook_id": nil, "unfiled_by": w.users["owner"]})
+			if err != nil || created || got.ID != first.ID || got.Fields["title"] != "Mine" || !strings.Contains(got.Fields["body"].(string), "What I wrote.") {
+				t.Errorf("again with the key %q: %v, %v, %v", key, got, created, err)
+			}
+		}
+		if now := at(); now != seq {
+			t.Errorf("%d changes were made", now-seq)
+		}
+		w.all("owner", op("note", first.ID, hlcAt(time.Now().Add(time.Second), "a"), deletedNow()))
+		if _, _, err := post("nine", map[string]any{"body": "Weather: rain."}); apperr.KindOf(err) != apperr.Conflict || !strings.Contains(err.Error(), "trash") {
+			t.Errorf("in the trash: %v", err)
+		}
+		// The script's own retry is told what became of the note, as for any other.
+		if got, created, err := post("seven", nil); err != nil || created || got.ID != first.ID || got.Fields["deleted_at"] == nil {
+			t.Errorf("a retry once it is in the trash: %v, %v, %v", got, created, err)
+		}
+		if got := w.rowFields("note", first.ID); got["deleted_at"] == nil || !strings.Contains(got["body"].(string), "What I wrote.") {
+			t.Errorf("the note is %v", got)
+		}
+	})
+}
+
+// A day that its person put in a shared subnotebook and that someone took out of their
+// sight can't be written in by them: they get the next, and learn nothing more. For anyone
+// else the ID is as any other.
+func TestADayOutOfSight(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		at := func(s int) string { return hlcAt(time.Now().Add(time.Duration(s-30)*time.Second), "a") }
+		day := w.daily("member", aDay)
+		shared := w.subnotebook("House")
+		w.all("member", day.makes(at(1), aDay, true, nil)...)
+		w.all("member", op("note", day.note, at(2), map[string]any{"subnotebook_id": shared, "unfiled_by": nil, "parent_id": nil}))
+		w.all("owner", op("note", day.note, at(3), map[string]any{"subnotebook_id": nil, "unfiled_by": w.users["owner"], "parent_id": nil}))
+		making := day.makes(at(4), aDay, false, nil)
+		if res := w.push("member", making[0])[0]; res.Status != "rejected" || res.Code != syncer.UsedUpCode || res.Row != nil || strings.Contains(res.Message, "sight") {
+			t.Errorf("the day made again: %+v", res)
+		}
+		if res := w.push("guest", syncer.Op{OpID: uuid.NewString(), Entity: "note", ID: day.note, HLC: at(5), Fields: making[0].Fields})[0]; res.Status != "rejected" || res.Code == syncer.UsedUpCode {
+			t.Errorf("made by someone else: %+v", res)
+		}
+		got := w.mustWrite("member", syncer.Write{Entity: "note", Mode: syncer.Create, Fields: fields(map[string]any{"day": aDay, "body": "Again."})})
+		if want := syncer.DayNoteID(w.ws, w.users["member"], aDay, 2); got.ID != want {
+			t.Errorf("the API made %s, want %s", got.ID, want)
+		}
+		if left := w.rowFields("note", day.note); left["unfiled_by"] != w.users["owner"] {
+			t.Errorf("the one out of sight is %v", left)
+		}
+	})
+}
+
 // A day's ID is its maker's alone, and only for that day.
 func TestADayIsNobodyElses(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {

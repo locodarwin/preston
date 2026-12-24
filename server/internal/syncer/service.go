@@ -882,6 +882,11 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		// subnotebook they are not in, where the ID of a word can be worked out to ask
 		// for it: the op goes as it would on a row that is not there, until
 		// it would be saved.
+		if op.synced() && makesDaily(e, op, notebookID, v.userID) {
+			// It is worked out from who they are, and so no news to them: the note of their
+			// day that someone moved out of their sight.
+			return usedUp()
+		}
 		taken, before = true, members
 		r = &row{id: op.ID, values: map[string]any{}, clocks: map[string]string{}}
 	}

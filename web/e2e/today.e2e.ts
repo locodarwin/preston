@@ -8,6 +8,7 @@ import {
 	controlled,
 	held,
 	make,
+	newMember,
 	newPerson,
 	SIGNED_OUT,
 	synced
@@ -308,4 +309,44 @@ test('at midnight an untouched day becomes the new one, and one written in stays
 	await turn(page, 'Today').click();
 	await expect(title(page)).toHaveAttribute('placeholder', after.name);
 	await expect(text(page)).toHaveText('');
+});
+
+test('a day whose note went out of sight is written in again, in a new one', async ({
+	browser
+}) => {
+	const { page: owner } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Owen');
+	const { page, notebook } = await newMember(owner, () => browser.newContext(SIGNED_OUT), 'Ines');
+	const ws = notebook.id;
+	const shared = await make(owner, ws, 'subnotebooks', { name: 'House', sort_key: 'a0' });
+	await page.goto('/today?day=2026-03-02');
+	await text(page).click();
+	await page.keyboard.type('For the house.');
+	await synced(page);
+	await expect.poll(async () => (await kept(page, ws)).length).toBe(1);
+	const [first] = await kept(page, ws);
+	// It is moved to a shared subnotebook, which its owner makes private.
+	const at = `/notebooks/${ws}`;
+	expect(
+		(await apiCall(page, 'PATCH', `${at}/notes/${first.id}`, { subnotebook_id: shared })).status
+	).toBe(200);
+	expect(
+		(await apiCall(owner, 'PUT', `${at}/subnotebooks/${shared}/private`, { private: true })).status
+	).toBe(204);
+	await expect(text(page)).toHaveText('');
+
+	const words = 'This day goes on without a word about the other.';
+	await text(page).click();
+	await page.keyboard.type(words, { delay: 30 });
+	await expect(text(page)).toHaveText(words);
+	await synced(page);
+	await expect.poll(async () => (await kept(page, ws)).map((n) => n.body.trim())).toEqual([words]);
+	const [next] = await kept(page, ws);
+	expect(next).toMatchObject({ day: '2026-03-02' });
+	expect(next.id).not.toBe(first.id);
+	const { body: left } = await apiCall(owner, 'GET', `${at}/notes/${first.id}`);
+	expect(left.body.trim()).toBe('For the house.');
+	await page.reload();
+	await expect(text(page)).toHaveText(words);
+	await page.goto('/recovered');
+	await expect(page.getByText('No recovered text')).toBeVisible();
 });

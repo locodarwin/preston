@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"reflect"
 	"slices"
@@ -74,11 +75,11 @@ func validDay(s string) error {
 	return nil
 }
 
-// makesDaily is whether an op makes a daily note or the subnotebook they are in.
+// makesDaily is whether an op makes someone's own daily note or the subnotebook they are in.
 func makesDaily(e *entity, op Op, notebookID, userID string) bool {
 	switch e.name {
 	case "note":
-		return given(op, "day") != ""
+		return isDayNote(op.ID, notebookID, userID, given(op, "day"))
 	case "subnotebook":
 		return op.Fields["name"] != nil && isDaily(op.ID, notebookID, userID)
 	}
@@ -176,7 +177,7 @@ func (s *Service) dayFor(ctx context.Context, v *viewer, notebookID string, fiel
 	if err := validDay(day); err != nil {
 		return "", fieldError("day", "day: %v", err)
 	}
-	id, there, err := s.freeDaily(ctx, "note", notebookID, func(try int) string { return DayNoteID(notebookID, v.userID, day, try) })
+	id, there, err := s.freeDaily(ctx, v, "note", notebookID, func(try int) string { return DayNoteID(notebookID, v.userID, day, try) })
 	if err != nil || there != nil {
 		return id, err
 	}
@@ -188,7 +189,7 @@ func (s *Service) dayFor(ctx context.Context, v *viewer, notebookID string, fiel
 	if !authz.Can(v.role, authz.EditContent) {
 		return id, nil // a guest's go to their own Unfiled
 	}
-	in, sub, err := s.freeDaily(ctx, "subnotebook", notebookID, func(try int) string { return DailySubnotebookID(notebookID, v.userID, try) })
+	in, sub, err := s.freeDaily(ctx, v, "subnotebook", notebookID, func(try int) string { return DailySubnotebookID(notebookID, v.userID, try) })
 	if err != nil {
 		return "", err
 	}
@@ -205,17 +206,37 @@ func (s *Service) dayFor(ctx context.Context, v *viewer, notebookID string, fiel
 	return id, nil
 }
 
+// dayThere answers a script that makes a day's note when the person has one: with the note
+// as it is, since what they wrote in it is not the script's to replace. One in the trash
+// stays there, and the script is told so, but for a retry of what it did before that.
+func (s *Service) dayThere(ctx context.Context, v *viewer, notebookID, id, opID string) (*Record, bool, error) {
+	d := s.st.DB()
+	rec, err := s.recordOf(ctx, v, entities["note"], notebookID, id)
+	if err != nil || rec.Fields["deleted_at"] == nil {
+		return rec, false, err
+	}
+	var n int
+	if err := d.QueryRowContext(ctx, rebind(d.Dialect, "SELECT COUNT(*) FROM applied_ops WHERE op_id = ?"), opID).Scan(&n); err != nil {
+		return nil, false, err
+	}
+	if n == 0 {
+		return nil, false, &apperr.Error{Kind: apperr.Conflict, Field: "day",
+			Message: fmt.Sprintf("Your note for %v is in the trash, with the ID %s. Restore it first.", rec.Fields["day"], id)}
+	}
+	return rec, false, nil
+}
+
 // isConflict is whether a row was not made because it is there: someone else was first.
 func isConflict(err error) bool {
 	var e *apperr.Error
 	return errors.As(err, &e) && e.Kind == apperr.Conflict
 }
 
-// freeDaily is the first ID that a daily row can have, and the row that has it already.
-func (s *Service) freeDaily(ctx context.Context, name, notebookID string, id func(try int) string) (string, *row, error) {
+// freeDaily is the first ID that a daily row of the viewer's can have, and the row that has it already.
+func (s *Service) freeDaily(ctx context.Context, v *viewer, name, notebookID string, id func(try int) string) (string, *row, error) {
 	d := s.st.DB()
 	e := entities[name]
-	for try := 1; ; try++ {
+	for try := 1; try <= dailyTries; try++ {
 		r, err := loadRow(ctx, d, d.Dialect, e, id(try))
 		if err != nil {
 			return "", nil, err
@@ -225,15 +246,16 @@ func (s *Service) freeDaily(ctx context.Context, name, notebookID string, id fun
 			if err != nil {
 				return "", nil, err
 			}
-			if gone && try < dailyTries {
-				continue
+			if !gone {
+				return r.id, nil, nil
 			}
-			return r.id, nil, nil
+			continue
 		}
-		if r.notebookID == notebookID && !isEmptied(e, r) || try == dailyTries {
+		if r.notebookID == notebookID && !isEmptied(e, r) && v.sees(ownScope(e, r)) {
 			return r.id, r, nil
 		}
 	}
+	return "", nil, apperr.New(apperr.Conflict, "Your daily notes here were moved away or deleted for good too often to make another.")
 }
 
 // isGoneDay is whether an ID is that of a daily note, or of a subnotebook of them, that was

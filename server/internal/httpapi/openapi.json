@@ -5347,7 +5347,7 @@
         ],
         "operationId": "createNote",
         "summary": "Make a note",
-        "description": "Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it. One whose ID is made from the notebook, created_by and day, for a daily note answers 200 with the row it has when it is made again, changed as given and brought back if it was deleted.",
+        "description": "Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it. One with a day is the caller's note for it: if they have one, that is answered with 200 as it is, and nothing in it changes. If it is in the trash, the answer is 409.",
         "parameters": [
           {
             "$ref": "#/components/parameters/NotebookId"
@@ -10723,7 +10723,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; note_locked is a change to a locked note; doc_full is a row of a document (a note) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows."
+            "description": "Tells some rejections apart. not_allowed is a change the caller's role does not allow, or one to a row that does not exist or that they do not see, which are not told apart; placed_elsewhere is a word for a list that is gone, saved in the sender's own list instead; note_locked is a change to a locked note; doc_full is a row of a document (a note) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows; id_used_up is a daily note, or the subnotebook of them, whose ID belongs to one that was moved away or deleted for good, which the app answers by making it under the next ID."
           },
           "row": {
             "$ref": "#/components/schemas/SyncRow"

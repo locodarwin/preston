@@ -388,14 +388,11 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 	if creating {
 		if e.name == "note" {
 			workedOut, err = s.dayFor(ctx, v, notebookID, fields)
-		} else {
-			workedOut, err = workedIDFor(e, notebookID, fields)
+		} else if workedOut, err = workedIDFor(e, notebookID, fields); workedOut != "" {
+			w.Mode = Upsert
 		}
 		if err != nil {
 			return nil, false, err
-		}
-		if workedOut != "" {
-			w.Mode = Upsert
 		}
 	}
 	switch {
@@ -454,27 +451,36 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 		if res.reason == nil {
 			return nil, false, apperr.New(apperr.Invalid, "%s", res.Message)
 		}
+		if e.name == "note" && workedOut != "" && res.reason.kind == apperr.Conflict && res.reason.field == "id" {
+			return s.dayThere(ctx, v, notebookID, id, opID)
+		}
 		return nil, false, &apperr.Error{Kind: res.reason.kind, Message: res.reason.msg, Field: res.reason.field, Code: res.reason.code}
 	}
+	rec, err := s.recordOf(ctx, v, e, notebookID, id)
+	return rec, err == nil && res.created, err
+}
+
+// recordOf is a row as it is now, if the viewer sees it. A retry answered from the
+// applied op never reached the checks: someone who has since lost the subnotebook must
+// not read the row now.
+func (s *Service) recordOf(ctx context.Context, v *viewer, e *entity, notebookID, id string) (*Record, error) {
 	d := s.st.DB()
 	recs, err := queryRecords(ctx, d, d.Dialect, e, " WHERE id = ?", id)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if len(recs) == 0 || recs[0].notebookID != notebookID {
-		return nil, false, noSuch(e)
+		return nil, noSuch(e)
 	}
-	// A retry answered from the applied op never reached the checks:
-	// someone who has since lost the subnotebook must not read the row now.
 	in, err := scopeOf(ctx, d, d.Dialect, e, recs[0].row)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if !v.sees(in) {
-		return nil, false, noSuch(e)
+		return nil, noSuch(e)
 	}
 	out := asRecord(e, recs[0])
-	return &out, res.created, nil
+	return &out, nil
 }
 
 // workedIDFor is the ID a create's fields make, or "" for an entity, or a
