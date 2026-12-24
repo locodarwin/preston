@@ -385,7 +385,7 @@
 				{ DiagramEditing },
 				{ ImageInput, takingMarkdown },
 				{ noteUndo },
-				{ MarkdownCopy, placeIn },
+				{ MarkdownCopy, placeIn, takeIn },
 				{ FreshCursor },
 				{ watchNote },
 				{ TextSelection },
@@ -525,6 +525,7 @@
 				view = {
 					copy: () => new MarkdownCopy(y, ed.schema),
 					placeIn,
+					takeIn,
 					take: (write) => {
 						takingMarkdown.add(ed);
 						try {
@@ -696,12 +697,19 @@
 	let composing = false;
 	let area = $state<HTMLTextAreaElement>();
 	const saving = new Steady(apply);
+	/** How long someone has not typed for before a line of theirs is written as the note writes it. */
+	const DONE = 2000;
+	let typedAt = 0;
+	let later: ReturnType<typeof setTimeout> | undefined;
+	/** From when the text may be read through again. */
+	let readable = 0;
 	let copy: MarkdownCopy | undefined;
 	/** What the view needs of the open editor, loaded with it. */
 	let view:
 		| {
 				copy: () => MarkdownCopy;
 				placeIn: (before: string, after: string, pos: number) => number;
+				takeIn: (typed: string, was: string, now: string, lessOfIt?: boolean) => string;
 				take: (write: () => void) => void;
 		  }
 		| undefined;
@@ -710,6 +718,7 @@
 	const trimmed = (md: string) => md.replace(/\n+$/, '');
 
 	function letGo() {
+		clearTimeout(later);
 		copy?.destroy();
 		copy = undefined;
 	}
@@ -723,7 +732,8 @@
 	}
 	function apply() {
 		saving.stop();
-		if (!copy || !editor?.markdown || text === shown) return;
+		if (!copy || !editor?.markdown) return;
+		if (text === shown) return reread();
 		const json = editor.markdown.parse(text);
 		view?.take(() => copy?.write(json));
 		shown = text;
@@ -731,19 +741,43 @@
 		plain = () => trimmed(asMarkdown.serialize(json));
 		reread();
 	}
+	const lineCount = (md: string) => md.split('\n').length;
+	/** How the note would write a text. */
+	const says = (md: string) =>
+		editor?.markdown ? trimmed(editor.markdown.serialize(editor.markdown.parse(md))) : '';
 	/** Reads the text again after a change from elsewhere, unless that would disturb what is being typed. */
 	function reread() {
-		if (!source || !stale || !copy || !editor || text !== shown || composing) return;
+		if (!source || !stale || !copy || !editor || !view || text !== shown || composing) return;
 		const typing = !!area && document.activeElement === area;
-		// Half of a list or a link is not yet what the note would write: left as it
-		// is typed. Blank lines at the end are kept too.
-		if (typing && trimmed(text) !== plain()) return;
-		stale = false;
-		copy.catchUp();
 		const before = text;
 		const now = trimmed(editor.getMarkdown());
+		let taken = now;
+		// Half of a list or a link is not yet what the note would write, and some things can be
+		// written in two ways: what nobody else changed is left as it was typed.
+		clearTimeout(later);
+		if (typing && trimmed(before) !== plain()) {
+			const begun = performance.now();
+			// Reading a long note through takes a while: not at each key of someone else's. A line
+			// put in or taken out can't wait: what is typed in one that has moved would be lost.
+			if (begun < readable && lineCount(now) === lineCount(plain())) {
+				later = setTimeout(reread, readable - begun);
+				return;
+			}
+			const both = [false, true]
+				.map((less) => view!.takeIn(trimmed(before), plain(), now, less))
+				.find((put) => says(put) === now);
+			readable = performance.now() + 10 * (performance.now() - begun);
+			if (both === undefined && Date.now() - typedAt < DONE) {
+				later = setTimeout(reread, DONE);
+				return;
+			}
+			taken = both ?? now;
+		}
+		stale = false;
+		copy.catchUp();
 		plain = () => now;
-		text = shown = typing ? now + before.slice(trimmed(before).length) : now;
+		// Blank lines at the end are kept too.
+		text = shown = typing ? taken + before.slice(trimmed(before).length) : now;
 		if (!typing || !area || !view) return;
 		// The cursor stays by its words.
 		const { selectionStart, selectionEnd, selectionDirection, scrollTop } = area;
@@ -809,9 +843,15 @@
 		bind:value={text}
 		readonly={locked || waiting || !shownEditor}
 		disabled={!live && !locked}
-		oninput={() => saving.typed()}
+		oninput={() => {
+			typedAt = Date.now();
+			saving.typed();
+		}}
 		oncompositionstart={() => (composing = true)}
-		oncompositionend={() => (composing = false)}
+		oncompositionend={() => {
+			composing = false;
+			saving.typed();
+		}}
 		onblur={() => {
 			apply();
 			reread();

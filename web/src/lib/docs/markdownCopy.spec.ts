@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 import { FRAGMENT } from '../sync/liveBody';
 import { docExtensions } from './extensions';
 import { headless } from './headless';
-import { MarkdownCopy, placeIn, putTogether } from './markdownCopy';
+import { MarkdownCopy, placeIn, putTogether, takeIn } from './markdownCopy';
 import { noteUndo } from './undo';
 
 const extensions = docExtensions();
@@ -33,6 +33,21 @@ describe("a note's Markdown view", () => {
 		const md = '# Plan\n\n- one\n- two\n\n**Bold** words';
 		expect(read(noteOf(md))).toBe(md);
 		expect(read(noteOf(''))).toBe('');
+	});
+
+	it('leaves the empty line at the end of a note for whoever is to write in it', () => {
+		for (const md of ['Harbor\n\nEnd', 'Harbor\n\n- one\n- two', 'Harbor']) {
+			const here = noteOf(`${md}\n\n&nbsp;`);
+			const there = new Y.Doc();
+			sync(here, there);
+			const copy = new MarkdownCopy(here, schema);
+			const line = there.getXmlFragment(FRAGMENT).toArray().at(-1) as Y.XmlElement;
+			line.insert(0, [new Y.XmlText('Theirs')]);
+			copy.write(parse(md.replace('Harbor', 'Harbor, mine')));
+			copy.write(parse(md.replace('Harbor', 'Harbor, mine too')));
+			sync(here, there);
+			expect(read(here)).toBe(`${md.replace('Harbor', 'Harbor, mine too')}\n\nTheirs`);
+		}
 	});
 
 	it('keeps the words around a checklist or a divider in a list, which are not read as lines', () => {
@@ -197,42 +212,45 @@ describe("a note's Markdown view", () => {
 	it.each([
 		['a line break', 'Bravo\\\nCharlie', '\\\nCharlie'],
 		['a picture', 'Bravo![x](/a/b)', '![x](/a/b)']
-	])('keeps what someone types in words taken out beside %s, and Enter works on', (_, was, now) => {
-		for (const typed of ['', 'late ']) {
-			const here = headless(noteOf(`Alpha\n\n${was}\n\nDelta`));
-			const errors: unknown[] = [];
-			const there = headless(new Y.Doc());
-			sync(here.doc, there.doc);
-			const view = new MarkdownCopy(here.doc, schema);
-			there.editor.commands.setTextSelection(there.text().indexOf('Bravo') + 7);
-			there.type(typed);
-			view.write(parse(`Alpha\n\n${now}\n\nDelta`));
-			sync(here.doc, there.doc);
-			for (const [h, word] of [
-				[here, 'Kelp'],
-				[there, 'Sand']
-			] as const) {
-				h.editor.commands.setTextSelection(6);
-				try {
-					h.press('Enter');
-				} catch (err) {
-					errors.push(err);
-				}
-				h.type(word);
+	])(
+		'takes out words beside %s with what someone types in them, and Enter works on',
+		(_, was, now) => {
+			for (const typed of ['', 'late ']) {
+				const here = headless(noteOf(`Alpha\n\n${was}\n\nDelta`));
+				const errors: unknown[] = [];
+				const there = headless(new Y.Doc());
 				sync(here.doc, there.doc);
+				const view = new MarkdownCopy(here.doc, schema);
+				there.editor.commands.setTextSelection(there.text().indexOf('Bravo') + 7);
+				there.type(typed);
+				view.write(parse(`Alpha\n\n${now}\n\nDelta`));
+				sync(here.doc, there.doc);
+				for (const [h, word] of [
+					[here, 'Kelp'],
+					[there, 'Sand']
+				] as const) {
+					h.editor.commands.setTextSelection(6);
+					try {
+						h.press('Enter');
+					} catch (err) {
+						errors.push(err);
+					}
+					h.type(word);
+					sync(here.doc, there.doc);
+				}
+				expect(errors).toEqual([]);
+				expect(there.text()).toBe(here.text());
+				expect(
+					here
+						.text()
+						.match(/\w+/g)!
+						.filter((w) => w !== 'Charlie')
+				).toEqual(['Alpha', 'Sand', 'Kelp', 'Delta']);
+				here.close();
+				there.close();
 			}
-			expect(errors).toEqual([]);
-			expect(there.text()).toBe(here.text());
-			expect(
-				here
-					.text()
-					.match(/\w+/g)!
-					.filter((w) => w !== 'Charlie')
-			).toEqual(['Alpha', 'Sand', 'Kelp', typed.trim(), 'Delta'].filter(Boolean));
-			here.close();
-			there.close();
 		}
-	});
+	);
 
 	it('is one edit to undo', () => {
 		const here = noteOf('Before.');
@@ -307,6 +325,69 @@ describe('the cursor when the text is read again', () => {
 		expect(placeIn('One two', 'One, one and a half, two', 7)).toBe(24);
 		expect(placeIn('One two', 'One two', 5)).toBe(5);
 		// In words that are gone: where they were.
-		expect(placeIn('One two three', 'One three', 6)).toBe(5);
+		expect(placeIn('One two three', 'One three', 6)).toBe(4);
+	});
+
+	it('stays in its line, whatever others do above it and below it', () => {
+		const at = (md: string) => [md.replace('|', ''), md.indexOf('|')] as const;
+		for (const [before, after] of [
+			['Harbor\n\nMiddle|\n\nEnd', 'Harbor up\n\nMiddle|\n\nEnd up'],
+			['- one\n- one|\n- one\n\nEnd', 'New\n\n- one\n- one|\n- one\n\nEnd of it'],
+			['Harbor\n\nMid|dle\n\nEnd', 'New\n\nThe Mid|dle one\n\nEnd up'],
+			['Harbor\n\n|End', 'New\n\n|End'],
+			['Harbor|', 'Harbor|\n\nMore'],
+			// After a space, just typed.
+			['lights go |\n\nEnd', 'lights|\n\nEnd'],
+			['Top\n\nlights |\n\nEnd', 'New\n\nTop\n\nlights |\n\nEnd'],
+			['Top\n\nlights |', 'New\n\nTop\n\nthe lights|'],
+			['one\n\n|two', 'one\n\nnew\n\n|two'],
+			['Top\n\nMiddle|\n\nEnd', 'Top\n\nNew\n\nMiddle| one\n\nEnd up']
+		]) {
+			const [from, pos] = at(before!);
+			const [to, want] = at(after!);
+			expect(placeIn(from, to, pos), after).toBe(want);
+		}
+	});
+});
+
+describe('what comes in while something is typed that the note writes another way', () => {
+	it('is taken in, and the lines typed stay as they were typed', () => {
+		const was = 'Top\n\n- one\n- two\n\nHarbor lights\n\nEnd';
+		const typed = was.replaceAll('- ', '* ');
+		const now = was.replace('Harbor lights', 'Harbor\n\nRed lights').replace('End', 'The end');
+		const both = takeIn(typed, was, now);
+		expect(both).toBe(now.replaceAll('- ', '* '));
+		expect(markdown.serialize(parse(both)).trim()).toBe(now);
+		expect(takeIn(typed, was, was)).toBe(typed);
+		expect(takeIn(was, was, now)).toBe(now);
+		expect(takeIn('Top _so_', 'Top *so*', 'Top *so*\n\nEnd')).toBe('Top _so_\n\nEnd');
+	});
+
+	const says = (md: string) => markdown.serialize(parse(md)).trim();
+	it('is taken in beside what is typed, also right above it, under it and in its line', () => {
+		for (const [typed, theirs, both] of [
+			[
+				'Top\n\nMiddle _x_\n\nEnd',
+				'Top\n\nNew\n\nMiddle *x*\n\nEnd',
+				'Top\n\nNew\n\nMiddle _x_\n\nEnd'
+			],
+			['Notes _x_\n\nEnd', 'The Notes *x*, too\n\nEnd', 'The Notes _x_, too\n\nEnd'],
+			// A new line, begun.
+			['Top\n\nMiddle\n\n\nEnd', 'Top\n\nMiddle\n\nEnd up', 'Top\n\nMiddle\n\n\nEnd up'],
+			// Half of what makes words italic, a link and a list.
+			['Middle *so\n\nEnd', 'New\n\nMiddle \\*so\n\nEnd', 'New\n\nMiddle *so\n\nEnd'],
+			['Middle [the\n\nEnd', 'New\n\nMiddle \\[the\n\nEnd up', 'New\n\nMiddle [the\n\nEnd up'],
+			['Middle\n- \n\nEnd', 'New\n\n## Middle\n\nEnd', 'New\n\nMiddle\n- \n\nEnd']
+		]) {
+			expect(takeIn(typed!, says(typed!), theirs!), theirs).toBe(both);
+			expect(says(both!)).toBe(says(theirs!));
+		}
+	});
+
+	it('stands where both changed the same words', () => {
+		expect(takeIn('* one _so_', '- one *so*', '- one *thus*')).toBe('* one *thus*');
+		expect(takeIn('* one\n\n* two', '- one\n\n- two', '- one more\n\n- two', true)).toBe(
+			'- one more\n\n- two'
+		);
 	});
 });
