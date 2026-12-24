@@ -27,6 +27,7 @@ const LEFTOVER = new RegExp(
 		'novels?',
 		'novelists?',
 		'writers?',
+		'in the story',
 		'co ?authors?',
 		'writing (?:sub ?)?notebooks?',
 		'sub ?pages?',
@@ -124,7 +125,8 @@ it('finds a word in every way a name is written', () => {
 		'/projects/x',
 		'ProjectRole',
 		'page_id',
-		'My Writing Notebook'
+		'My Writing Notebook',
+		'Date in the story'
 	])
 		expect(leftover('a.ts', text), text).toBeTruthy();
 	for (const text of ['notebook_id', 'projected', 'the page', 'bookmark', 'rewrite', 'miniseries'])
