@@ -102,7 +102,7 @@ dev: web/node_modules
 test: test-go test-web test-e2e
 
 test-go:
-	cd server && go test ./...
+	cd server && go test -count=1 ./...
 
 test-local: web/node_modules
 	cd web && npx playwright test -c playwright.local.config.ts

@@ -253,6 +253,15 @@ func list(n *Node, alt bool) string {
 					s = first
 				}
 			}
+			if j > 0 && content[j-1].Type == "paragraph" && beginsEmpty(child) {
+				// Right under words, a marker with nothing after it is one more
+				// word of theirs, or a dash that makes them a heading.
+				mark, rest, _ := strings.Cut(s, "\n")
+				s = mark + " &nbsp;"
+				if rest != "" {
+					s += "\n" + rest
+				}
+			}
 			b.WriteString(s)
 		}
 		lines := strings.Split(b.String(), "\n")
@@ -679,7 +688,7 @@ func escapeStart(l string) string {
 
 var reader = goldmark.New(
 	goldmark.WithParser(parser.NewParser(
-		parser.WithBlockParsers(parser.DefaultBlockParsers()...),
+		parser.WithBlockParsers(blockParsers()...),
 		parser.WithInlineParsers(inlineParsers()...),
 		parser.WithParagraphTransformers(paragraphTransformers()...),
 	)),
@@ -940,6 +949,19 @@ func readList(b *ast.List, src []byte) []*Node {
 		cur.Content = append(cur.Content, it)
 	}
 	return out
+}
+
+// beginsEmpty reports whether a list's first item is written as its marker
+// alone, with what else it holds below.
+func beginsEmpty(n *Node) bool {
+	if n.Type != "bulletList" && n.Type != "orderedList" || len(n.Content) == 0 {
+		return false
+	}
+	item := n.Content[0].Content
+	if len(item) == 0 || item[0].Type != "paragraph" || len(item[0].Content) > 0 {
+		return len(item) == 0
+	}
+	return len(item) == 1 || strings.HasSuffix(item[1].Type, "List")
 }
 
 // readItem reads what a list item holds. The editor's items begin with a

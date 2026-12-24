@@ -1380,6 +1380,787 @@
 			}
 		},
 		{
+			"name": "an empty bullet with a list under it",
+			"md": "-\n  - inner\n- after",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "inner"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an empty number with a list under it",
+			"md": "1.\n   - inner\n2. after",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "inner"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an empty bullet with a numbered list under it",
+			"md": "-\n  1. inner\n- after",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "orderedList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "inner"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an empty bullet with a checklist under it",
+			"md": "-\n  - [x] inner\n- after",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "taskList",
+										"content": [
+											{
+												"type": "taskItem",
+												"attrs": {
+													"checked": true
+												},
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "inner"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "a list in an item that begins with an empty number, with a list under it",
+			"md": "- one\n  1. &nbsp;\n     - inner\n  2. after\n- two",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "one"
+											}
+										]
+									},
+									{
+										"type": "orderedList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": []
+													},
+													{
+														"type": "bulletList",
+														"content": [
+															{
+																"type": "listItem",
+																"content": [
+																	{
+																		"type": "paragraph",
+																		"content": [
+																			{
+																				"type": "text",
+																				"text": "inner"
+																			}
+																		]
+																	}
+																]
+															}
+														]
+													}
+												]
+											},
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "after"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "two"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "a list in an item that begins with an empty bullet",
+			"md": "- one\n  - &nbsp;\n  - after\n- two",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "one"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": []
+													}
+												]
+											},
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "after"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "two"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "a list in an item with one empty bullet",
+			"md": "- one\n  - &nbsp;\n- two",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "one"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": []
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "two"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "a list in an item that begins with an empty number",
+			"md": "- one\n  1. &nbsp;\n  2. after\n- two",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "one"
+											}
+										]
+									},
+									{
+										"type": "orderedList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": []
+													}
+												]
+											},
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "after"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "two"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an empty number with a list below a blank line",
+			"md": "1.\n\n   - inner\n\nafter",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "inner"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "after"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "a bullet that begins with a bullet",
+			"md": "- - inner\n- after",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "inner"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "a bullet that begins with a table",
+			"md": "- | a | b |\n  | --- | --- |\n  | c | d |\n- after",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "table",
+										"content": [
+											{
+												"type": "tableRow",
+												"content": [
+													{
+														"type": "tableHeader",
+														"content": [
+															{
+																"type": "paragraph",
+																"content": [
+																	{
+																		"type": "text",
+																		"text": "a"
+																	}
+																]
+															}
+														]
+													},
+													{
+														"type": "tableHeader",
+														"content": [
+															{
+																"type": "paragraph",
+																"content": [
+																	{
+																		"type": "text",
+																		"text": "b"
+																	}
+																]
+															}
+														]
+													}
+												]
+											},
+											{
+												"type": "tableRow",
+												"content": [
+													{
+														"type": "tableCell",
+														"content": [
+															{
+																"type": "paragraph",
+																"content": [
+																	{
+																		"type": "text",
+																		"text": "c"
+																	}
+																]
+															}
+														]
+													},
+													{
+														"type": "tableCell",
+														"content": [
+															{
+																"type": "paragraph",
+																"content": [
+																	{
+																		"type": "text",
+																		"text": "d"
+																	}
+																]
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "a bullet that begins with a box",
+			"md": "- > [!NOTE]\n  > inner\n- after",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "callout",
+										"attrs": {
+											"kind": "note"
+										},
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "inner"
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
 			"name": "marks in a numbered item",
 			"md": "1. a **bold** word and `code`\n2. [x] done",
 			"json": {
@@ -13780,6 +14561,731 @@
 				]
 			},
 			"md": "1. ```\n   code\n   ```\n2. > quoted"
+		},
+		{
+			"name": "read from an empty bullet with a list under it",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "inner"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "-\n  - inner\n- after"
+		},
+		{
+			"name": "read from an empty number with a list under it",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "inner"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "1.\n   - inner\n2. after"
+		},
+		{
+			"name": "read from an empty bullet with a numbered list under it",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "orderedList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "inner"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "-\n  1. inner\n- after"
+		},
+		{
+			"name": "read from an empty bullet with a checklist under it",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "taskList",
+										"content": [
+											{
+												"type": "taskItem",
+												"attrs": {
+													"checked": true
+												},
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "inner"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "-\n  - [x] inner\n- after"
+		},
+		{
+			"name": "read from a list in an item that begins with an empty number, with a list under it",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "one"
+											}
+										]
+									},
+									{
+										"type": "orderedList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": []
+													},
+													{
+														"type": "bulletList",
+														"content": [
+															{
+																"type": "listItem",
+																"content": [
+																	{
+																		"type": "paragraph",
+																		"content": [
+																			{
+																				"type": "text",
+																				"text": "inner"
+																			}
+																		]
+																	}
+																]
+															}
+														]
+													}
+												]
+											},
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "after"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "two"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- one\n  1. &nbsp;\n     - inner\n  2. after\n- two"
+		},
+		{
+			"name": "read from a list in an item that begins with an empty bullet",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "one"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": []
+													}
+												]
+											},
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "after"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "two"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- one\n  - &nbsp;\n  - after\n- two"
+		},
+		{
+			"name": "read from a list in an item with one empty bullet",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "one"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": []
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "two"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- one\n  - &nbsp;\n- two"
+		},
+		{
+			"name": "read from a list in an item that begins with an empty number",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "one"
+											}
+										]
+									},
+									{
+										"type": "orderedList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": []
+													}
+												]
+											},
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "after"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "two"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- one\n  1. &nbsp;\n  2. after\n- two"
+		},
+		{
+			"name": "read from an empty number with a list below a blank line",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "inner"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "after"
+							}
+						]
+					}
+				]
+			},
+			"md": "1.\n\n- inner\n\nafter"
+		},
+		{
+			"name": "read from a bullet that begins with a table",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "table",
+										"content": [
+											{
+												"type": "tableRow",
+												"content": [
+													{
+														"type": "tableHeader",
+														"content": [
+															{
+																"type": "paragraph",
+																"content": [
+																	{
+																		"type": "text",
+																		"text": "a"
+																	}
+																]
+															}
+														]
+													},
+													{
+														"type": "tableHeader",
+														"content": [
+															{
+																"type": "paragraph",
+																"content": [
+																	{
+																		"type": "text",
+																		"text": "b"
+																	}
+																]
+															}
+														]
+													}
+												]
+											},
+											{
+												"type": "tableRow",
+												"content": [
+													{
+														"type": "tableCell",
+														"content": [
+															{
+																"type": "paragraph",
+																"content": [
+																	{
+																		"type": "text",
+																		"text": "c"
+																	}
+																]
+															}
+														]
+													},
+													{
+														"type": "tableCell",
+														"content": [
+															{
+																"type": "paragraph",
+																"content": [
+																	{
+																		"type": "text",
+																		"text": "d"
+																	}
+																]
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- | a | b |\n  | --- | --- |\n  | c | d |\n- after"
+		},
+		{
+			"name": "read from a bullet that begins with a box",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "callout",
+										"attrs": {
+											"kind": "note"
+										},
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "inner"
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "after"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- > [!NOTE]\n  > inner\n- after"
 		},
 		{
 			"name": "read from marks in a numbered item",
