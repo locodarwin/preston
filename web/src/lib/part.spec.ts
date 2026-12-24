@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageOf } from './api/client';
-import { insist, isPartError, NEEDS_CONNECTION, part, watchParts } from './part';
+import {
+	insist,
+	isPartError,
+	letGoOfStyles,
+	NEEDS_CONNECTION,
+	part,
+	shown,
+	watchParts
+} from './part';
 import { toasts } from './toasts.svelte';
 
 // As each browser says it, and the bundler's loader of styles.
@@ -125,6 +133,20 @@ describe('a part that does not load', () => {
 	});
 });
 
+it('is not asked for any more once what asked is gone', async () => {
+	const load = vi.fn(away);
+	const gone = new AbortController();
+	const got = vi.fn();
+	void insist(load, undefined, gone.signal).then(got, got);
+	await vi.advanceTimersByTimeAsync(5000);
+	const tries = load.mock.calls.length;
+	expect(tries).toBeGreaterThan(1);
+	gone.abort();
+	await vi.advanceTimersByTimeAsync(120_000);
+	expect(load).toHaveBeenCalledTimes(tries);
+	expect(got).not.toHaveBeenCalled();
+});
+
 describe('styles that did not load', () => {
 	// Each test begins with none missing.
 	afterEach(async () => {
@@ -188,6 +210,41 @@ describe('styles that did not load', () => {
 		};
 		expect(goesOn(WORDS[3])).toBe(true);
 		expect(goesOn(WORDS[0])).toBe(false);
+	});
+
+	it('are not asked for once the parts that want them are gone', async () => {
+		const [one, other] = [new AbortController(), new AbortController()];
+		for (const { signal } of [one, other]) {
+			void shown(async () => 'note', signal);
+			fail('/a.css');
+			await vi.advanceTimersByTimeAsync(0);
+			for (const l of links) l.onerror?.();
+			await vi.advanceTimersByTimeAsync(0);
+		}
+		one.abort();
+		let tries = links.length;
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(links.length).toBeGreaterThan(tries);
+		links.at(-1)!.onerror?.();
+		other.abort();
+		tries = links.length;
+		await vi.advanceTimersByTimeAsync(120_000);
+		expect(links).toHaveLength(tries);
+	});
+
+	it('are not asked for after signing out, and are again with the next part', async () => {
+		fail('/a.css');
+		await vi.advanceTimersByTimeAsync(0);
+		links[0].onerror?.();
+		await vi.advanceTimersByTimeAsync(0);
+		letGoOfStyles();
+		await vi.advanceTimersByTimeAsync(120_000);
+		expect(links).toHaveLength(1);
+		void part(async () => 'note');
+		await vi.advanceTimersByTimeAsync(0);
+		links[1].onerror?.();
+		await vi.advanceTimersByTimeAsync(1500);
+		expect(links).toHaveLength(3);
 	});
 
 	it('are asked for until they are there, for a part that shows already', async () => {

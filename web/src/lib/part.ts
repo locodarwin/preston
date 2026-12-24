@@ -1,6 +1,7 @@
 // Parts of the app that load when they are needed. With a service worker they come from this
 // device; without one (plain HTTP), or before it has them, they need the server. This is the
 // one place that says when one can't be had. A part asked for again is tried again.
+import { getAbortSignal, onDestroy } from 'svelte';
 import { toasts } from './toasts.svelte';
 
 export const NEEDS_CONNECTION = 'This needs a connection.';
@@ -64,38 +65,93 @@ export function hurryStyles(then = () => {}): () => void {
 	return () => clearTimeout(timer);
 }
 
+const never = <T>() => new Promise<T>(() => {});
+
+/** Says when what asks for a part is gone: the block or effect this is called in, or the component being made. */
+export function asker(): AbortSignal | undefined {
+	try {
+		return getAbortSignal();
+	} catch {
+		// in none
+	}
+	try {
+		const gone = new AbortController();
+		onDestroy(() => gone.abort());
+		return gone.signal;
+	} catch {
+		return undefined;
+	}
+}
+
 /** Loads a part and tries for its styles, once: what someone wrote never waits for how it looks. */
-export async function shown<T>(load: () => Promise<T>): Promise<T> {
+export async function shown<T>(load: () => Promise<T>, gone = asker()): Promise<T> {
+	loading++;
 	let callOff = () => {};
 	const late = new Promise<void>((ok) => (callOff = hurryStyles(ok)));
 	try {
 		const made = await load();
-		await Promise.race([styles().catch(() => {}), late]);
+		await Promise.race([styles().catch(() => restyle(gone)), late]);
 		return made;
 	} finally {
+		loading--;
 		callOff();
 	}
 }
 
 const AGAIN = 1000;
 const LONGEST = 15_000;
-
-/** Tries until it is there: soon, then ever later. Not once the server has a new build. */
-export async function insist<T>(load: () => Promise<T>, failed: () => void = () => {}): Promise<T> {
+/**
+ * Tries until it is there: soon, then ever later. Not once the server has a new build, nor
+ * once what asked is gone.
+ */
+export async function insist<T>(
+	load: () => Promise<T>,
+	failed: () => void = () => {},
+	gone = asker()
+): Promise<T> {
 	for (let wait = AGAIN; ; wait = Math.min(LONGEST, wait * 2)) {
 		try {
 			return await load();
 		} catch (err) {
 			if (!isPartError(err)) throw err;
+			if (gone?.aborted) return never();
 			// A server with a new build has it no more, however often it is asked.
 			if (await isNewBuild().catch(() => false)) {
 				offerBuild();
-				return new Promise<never>(() => {});
+				return never();
 			}
 			failed();
 		}
 		await new Promise((ok) => setTimeout(ok, wait));
+		if (gone?.aborted) return never();
 	}
+}
+
+/** How many parts are on their way: they see to their styles themselves (shown). */
+let loading = 0;
+/** What wants the styles that are missing: until it is gone, or, for a page, signed out. */
+const wanting = new Set<AbortSignal | undefined>();
+let restyling: AbortController | undefined;
+/** Asks for the styles that are missing until they are there, or nothing wants them any more. */
+function restyle(gone?: AbortSignal) {
+	if (gone?.aborted) return;
+	if (gone && !wanting.has(gone))
+		gone.addEventListener('abort', () => {
+			wanting.delete(gone);
+			if (!wanting.size) letGoOfStyles();
+		});
+	wanting.add(gone);
+	if (restyling) return;
+	const mine = (restyling = new AbortController());
+	void insist(styles, undefined, mine.signal).then(() => {
+		if (restyling === mine) letGoOfStyles();
+	});
+}
+/** Signed out: what the app's pages still wait for is not asked for any more. */
+export function letGoOfStyles() {
+	restyling?.abort();
+	restyling = undefined;
+	wanting.clear();
 }
 
 /**
@@ -107,12 +163,14 @@ export async function insist<T>(load: () => Promise<T>, failed: () => void = () 
 export async function part<T>(load: () => Promise<T>, undo?: () => void): Promise<T> {
 	if (!undo) {
 		let isSaid = false;
+		const gone = asker();
 		return insist(
-			() => shown(load),
+			() => shown(load, gone),
 			() => {
 				if (!isSaid) void sayPart();
 				isSaid = true;
-			}
+			},
+			gone
 		);
 	}
 	try {
@@ -121,7 +179,7 @@ export async function part<T>(load: () => Promise<T>, undo?: () => void): Promis
 		if (!isPartError(err)) throw err;
 		void sayPart();
 		undo();
-		return new Promise<never>(() => {});
+		return never();
 	}
 }
 
@@ -140,9 +198,8 @@ export function watchParts(hasNew: () => Promise<boolean>, offer: () => void): (
 		const link = e.target;
 		if (!(link instanceof HTMLLinkElement) || link.rel !== 'stylesheet') return;
 		link.remove();
-		if (unstyled.size) return void unstyled.add(link.href);
 		unstyled.add(link.href);
-		void insist(styles);
+		if (!loading) restyle();
 	};
 	// The loader's own word for it, before it gives up: let it go on, to the module.
 	const preload = (e: Event) => {

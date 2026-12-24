@@ -462,7 +462,7 @@ A server that is updated no longer has the files of the build before. An app lef
 
 What loads later is on the device before it is needed. The service worker keeps all of it but what `web/scripts/later-chunks.mjs` leaves out: Mermaid's large parts, the PDF viewer and the like. At a plain HTTP address there is no service worker. There the page loads the same parts by itself, three seconds after it opens, two at a time and after whatever else loads (`web/src/lib/ahead.ts`): modules into the page, styles and workers into the browser's cache. The build lists them in `_app/parts.json`, with its version. If the list is of another build, none are asked for. Nor are they on a connection that costs money or is slow; there a part loads when it is used.
 
-A part that can't load says "This needs a connection.", in one place for all of them (`web/src/lib/part.ts`). What asked for it is put back, so pressing again asks again. One that belongs to what is on the page comes by itself once it can. If the server has a new build by then, the person is offered that instead, and the part is not asked for again.
+A part that can't load says "This needs a connection.", in one place for all of them (`web/src/lib/part.ts`). What asked for it is put back, so pressing again asks again. One that belongs to what is on the page comes by itself once it can. It is no longer asked for once what wanted it is gone, or the person has signed out. If not even the first scripts can be had, the frame in `web/src/app.html` says the same, with a button to try again. If the server has a new build by then, the person is offered that instead, and the part is not asked for again.
 
 ## Limits
 
