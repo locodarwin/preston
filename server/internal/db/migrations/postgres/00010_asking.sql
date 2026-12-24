@@ -36,11 +36,10 @@ CREATE TABLE note_readings (
 	read_at      TIMESTAMPTZ NOT NULL
 );
 
--- Which notes changed since is asked every minute, without reading their texts.
-CREATE INDEX notes_changed ON notes (updated_at, id);
+-- Which notes changed since is asked every minute. SQLite has an index for it, so as not to
+-- read their texts. Here long texts are kept apart from the rows, and there is no need.
 
 -- +goose Down
-DROP INDEX notes_changed;
 DROP TABLE note_readings;
 DROP TABLE note_passages;
 DROP TABLE asking_consents;
