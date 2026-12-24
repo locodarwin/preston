@@ -6,6 +6,7 @@ package syncer
 
 import (
 	"context"
+	"sync/atomic"
 
 	"github.com/locodarwin/preston/server/internal/authz"
 	"github.com/locodarwin/preston/server/internal/syncer/places"
@@ -21,6 +22,8 @@ type Agent struct {
 	RuleID string
 	// Within are the places it reaches of a notebook, or whole for all of it.
 	Within func(notebookID string) (given []places.Place, whole bool)
+	// Kept, if set, gathers how many bytes were kept so that what it does can be undone.
+	Kept *atomic.Int64
 }
 
 type agentKey struct{}

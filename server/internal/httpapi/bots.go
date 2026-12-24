@@ -177,16 +177,32 @@ func (h *handlers) ListAgentRuns(w http.ResponseWriter, r *http.Request, params 
 	if params.BotId != nil {
 		actor = *params.BotId
 	}
-	list, err := h.sync.Runs(r.Context(), a.User.ID, actor, value(params.Rules))
+	list, next, err := h.sync.Runs(r.Context(), a.User.ID, actor, value(params.Rules), value(params.After))
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	out := make([]api.AgentRun, len(list))
+	out := api.AgentRunPage{Items: make([]api.AgentRun, len(list))}
 	for i, one := range list {
-		out[i] = runJSON(one)
+		out.Items[i] = runJSON(one)
+	}
+	if next != "" {
+		out.Next = &next
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *handlers) UndoAgentRunsSince(w http.ResponseWriter, r *http.Request, runID string) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	done, err := h.sync.UndoSince(r.Context(), a.User.ID, runID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, api.UndoneRuns{Runs: done.Runs, Kept: done.Kept, More: done.More})
 }
 
 func (h *handlers) UndoAgentRun(w http.ResponseWriter, r *http.Request, runID string) {

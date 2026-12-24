@@ -2079,7 +2079,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description What was done lately with the caller's own tokens, by one of their bots or by their rules, a run at a time, the newest first. What one token does with less than ten minutes between is one run, and so is what it sends with one Preston-Run header, a name of the agent's choosing. Runs are kept for 30 days. Not open to a token. */
+		/** @description What was done lately with the caller's own tokens, by one of their bots or by their rules, a run at a time, the newest first. What one token does with less than ten minutes between is one run, and so is what it sends with one Preston-Run header, a name of the agent's choosing. A token begins 20 runs an hour at most: what it does past that belongs to its latest. Runs are kept for 30 days. Not open to a token. */
 		get: operations['listAgentRuns'];
 		put?: never;
 		post?: never;
@@ -2100,6 +2100,23 @@ export interface paths {
 		put?: never;
 		/** @description Takes back all that a run did, as the caller. What someone has changed since stays, and so does what the caller may no longer change; kept names it. Not open to a token. */
 		post: operations['undoAgentRun'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/agent-runs/{runId}/undo-since': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Takes back a run and every later one in the same list (the caller's tokens, one bot, or their rules), the last first, as undo does for one. It takes a few at a time: ask again while more is true. Not open to a token. */
+		post: operations['undoAgentRunsSince'];
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -4236,6 +4253,19 @@ export interface components {
 			more: number;
 			/** @description What undoing it left as it was. */
 			kept: components['schemas']['AgentRunKept'][];
+		};
+		AgentRunPage: {
+			items: components['schemas']['AgentRun'][];
+			/** @description What to give as after for more, if there is more. */
+			next?: string;
+		};
+		UndoneRuns: {
+			/** @description How many runs it took back. */
+			runs: number;
+			/** @description How many things in them it left as they were. */
+			kept: number;
+			/** @description Whether there are more to take back. */
+			more: boolean;
 		};
 		AgentRunNote: {
 			notebookId: string;
@@ -9465,6 +9495,8 @@ export interface operations {
 				botId?: string;
 				/** @description What the caller's rules did. */
 				rules?: boolean;
+				/** @description The next of the page before. */
+				after?: string;
 			};
 			header?: never;
 			path?: never;
@@ -9472,13 +9504,13 @@ export interface operations {
 		};
 		requestBody?: never;
 		responses: {
-			/** @description OK */
+			/** @description Fifty at a time. */
 			200: {
 				headers: {
 					[name: string]: unknown;
 				};
 				content: {
-					'application/json': components['schemas']['AgentRun'][];
+					'application/json': components['schemas']['AgentRunPage'];
 				};
 			};
 			default: components['responses']['Error'];
@@ -9502,6 +9534,29 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['AgentRun'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	undoAgentRunsSince: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				runId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description How many it took back this time. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['UndoneRuns'];
 				};
 			};
 			default: components['responses']['Error'];

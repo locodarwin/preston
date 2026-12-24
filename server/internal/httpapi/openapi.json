@@ -4870,7 +4870,7 @@
           "me"
         ],
         "operationId": "listAgentRuns",
-        "description": "What was done lately with the caller's own tokens, by one of their bots or by their rules, a run at a time, the newest first. What one token does with less than ten minutes between is one run, and so is what it sends with one Preston-Run header, a name of the agent's choosing. Runs are kept for 30 days. Not open to a token.",
+        "description": "What was done lately with the caller's own tokens, by one of their bots or by their rules, a run at a time, the newest first. What one token does with less than ten minutes between is one run, and so is what it sends with one Preston-Run header, a name of the agent's choosing. A token begins 20 runs an hour at most: what it does past that belongs to its latest. Runs are kept for 30 days. Not open to a token.",
         "parameters": [
           {
             "name": "botId",
@@ -4888,18 +4888,23 @@
               "default": false
             },
             "description": "What the caller's rules did."
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The next of the page before."
           }
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "Fifty at a time.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AgentRun"
-                  }
+                  "$ref": "#/components/schemas/AgentRunPage"
                 }
               }
             }
@@ -4934,6 +4939,40 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AgentRun"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/agent-runs/{runId}/undo-since": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "undoAgentRunsSince",
+        "description": "Takes back a run and every later one in the same list (the caller's tokens, one bot, or their rules), the last first, as undo does for one. It takes a few at a time: ask again while more is true. Not open to a token.",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many it took back this time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoneRuns"
                 }
               }
             }
@@ -12634,6 +12673,46 @@
             "items": {
               "$ref": "#/components/schemas/AgentRunKept"
             }
+          }
+        }
+      },
+      "AgentRunPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentRun"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "What to give as after for more, if there is more."
+          }
+        }
+      },
+      "UndoneRuns": {
+        "type": "object",
+        "required": [
+          "runs",
+          "kept",
+          "more"
+        ],
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "description": "How many runs it took back."
+          },
+          "kept": {
+            "type": "integer",
+            "description": "How many things in them it left as they were."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "Whether there are more to take back."
           }
         }
       },

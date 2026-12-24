@@ -2977,6 +2977,14 @@ type AgentRunNote struct {
 	NotebookId string `json:"notebookId"`
 }
 
+// AgentRunPage defines model for AgentRunPage.
+type AgentRunPage struct {
+	Items []AgentRun `json:"items"`
+
+	// Next What to give as after for more, if there is more.
+	Next *string `json:"next,omitempty"`
+}
+
 // ApiToken defines model for ApiToken.
 type ApiToken struct {
 	// AllNotebooks Whether it reaches all its person's, now and later.
@@ -5771,6 +5779,18 @@ type TokenRequest struct {
 	Token string `json:"token"`
 }
 
+// UndoneRuns defines model for UndoneRuns.
+type UndoneRuns struct {
+	// Kept How many things in them it left as they were.
+	Kept int `json:"kept"`
+
+	// More Whether there are more to take back.
+	More bool `json:"more"`
+
+	// Runs How many runs it took back.
+	Runs int `json:"runs"`
+}
+
 // Untidy defines model for Untidy.
 type Untidy struct {
 	// EmptyNotes Notes the caller may delete that have no title, word, tag or anything else in them, now or in their history, and haven't changed for an hour. Daily notes are never among them.
@@ -6000,6 +6020,9 @@ type ListAgentRunsParams struct {
 
 	// Rules What the caller's rules did.
 	Rules *bool `form:"rules,omitempty" json:"rules,omitempty"`
+
+	// After The next of the page before.
+	After *string `form:"after,omitempty" json:"after,omitempty"`
 }
 
 // SetAvatarMultipartBody defines parameters for SetAvatar.
@@ -7824,6 +7847,9 @@ type ServerInterface interface {
 	// (POST /me/agent-runs/{runId}/undo)
 	UndoAgentRun(w http.ResponseWriter, r *http.Request, runId string)
 
+	// (POST /me/agent-runs/{runId}/undo-since)
+	UndoAgentRunsSince(w http.ResponseWriter, r *http.Request, runId string)
+
 	// (DELETE /me/avatar)
 	RemoveAvatar(w http.ResponseWriter, r *http.Request)
 
@@ -9250,6 +9276,19 @@ func (siw *ServerInterfaceWrapper) ListAgentRuns(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAgentRuns(w, r, params)
 	}))
@@ -9278,6 +9317,32 @@ func (siw *ServerInterfaceWrapper) UndoAgentRun(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UndoAgentRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoAgentRunsSince operation middleware
+func (siw *ServerInterfaceWrapper) UndoAgentRunsSince(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoAgentRunsSince(w, r, runId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18059,6 +18124,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/bots/{botId}/tokens/{tokenId}", wrapper.RevokeBotToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/agent-runs", wrapper.ListAgentRuns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/agent-runs/{runId}/undo", wrapper.UndoAgentRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/agent-runs/{runId}/undo-since", wrapper.UndoAgentRunsSince)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/rules", wrapper.ListRules)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/rules", wrapper.CreateRule)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/rules/preview", wrapper.PreviewRule)

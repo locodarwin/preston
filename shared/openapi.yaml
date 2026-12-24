@@ -2997,7 +2997,9 @@ paths:
         What was done lately with the caller's own tokens, by one of their bots or by
         their rules, a run at a time, the newest first. What one token does with less
         than ten minutes between is one run, and so is what it sends with one
-        Preston-Run header, a name of the agent's choosing. Runs are kept for 30 days.
+        Preston-Run header, a name of the agent's choosing. A token begins 20 runs an
+        hour at most: what it does past that belongs to its latest. Runs are kept for
+        30 days.
         Not open to a token.
       parameters:
         - {
@@ -3012,14 +3014,18 @@ paths:
             schema: { type: boolean, default: false },
             description: "What the caller's rules did.",
           }
+        - {
+            name: after,
+            in: query,
+            schema: { type: string },
+            description: "The next of the page before.",
+          }
       responses:
         "200":
-          description: OK
+          description: Fifty at a time.
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/AgentRun" }
+              schema: { $ref: "#/components/schemas/AgentRunPage" }
         default: { $ref: "#/components/responses/Error" }
 
   /me/agent-runs/{runId}/undo:
@@ -3038,6 +3044,24 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AgentRun" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/agent-runs/{runId}/undo-since:
+    post:
+      tags: [me]
+      operationId: undoAgentRunsSince
+      description: >-
+        Takes back a run and every later one in the same list (the caller's tokens, one
+        bot, or their rules), the last first, as undo does for one. It takes a few at
+        a time: ask again while more is true. Not open to a token.
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: How many it took back this time.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UndoneRuns" }
         default: { $ref: "#/components/responses/Error" }
 
   /me/rules:
@@ -3802,7 +3826,7 @@ paths:
           schema: { type: string }
         - name: q
           in: query
-          description: 'Only notes that have these words in their title, other names, text, fields or tags, as search in the app finds them: every word, wherever it is in the note and inside other words too, whatever its case and accents. "Exact words" go in double quotes. tag:house finds a tag and those inside it; in:garden and by:ann go by the name of a subnotebook or person, or a word it starts with (in:unfiled is your Unfiled, by:me is you); after:2026-03-01 is changed on that day or later and before:2026-03-01 is changed before it, by the days of your own time zone. A - before any of them leaves those notes out. What is none of these is searched for as words. At most 500 characters.'
+          description: "Only notes that have these words in their title, other names, text, fields or tags, as search in the app finds them: every word, wherever it is in the note and inside other words too, whatever its case and accents. \"Exact words\" go in double quotes. tag:house finds a tag and those inside it; in:garden and by:ann go by the name of a subnotebook or person, or a word it starts with (in:unfiled is your Unfiled, by:me is you); after:2026-03-01 is changed on that day or later and before:2026-03-01 is changed before it, by the days of your own time zone. A - before any of them leaves those notes out. What is none of these is searched for as words. At most 500 characters."
           schema: { type: string }
         - name: tag
           in: query
@@ -5499,123 +5523,28 @@ components:
         schema: { type: string, format: uuid },
       }
     # >>> restgen: parameters (generated, do not edit)
-    ListAfter:
-      {
-        name: after,
-        in: query,
-        description: "The ID of the last row of the page before; the next field of that page.",
-        schema: { type: string },
-      }
-    ListLimit:
-      {
-        name: limit,
-        in: query,
-        description: "How many rows, from 1 to 500.",
-        schema: { type: integer, minimum: 1, maximum: 500, default: 100 },
-      }
-    IncludeDeleted:
-      {
-        name: include_deleted,
-        in: query,
-        description: "true to list deleted rows too, which the trash still holds.",
-        schema: { type: boolean, default: false },
-      }
-    IfMatch:
-      {
-        name: If-Match,
-        in: header,
-        description: "An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.",
-        schema: { type: string },
-      }
-    IfNoneMatch:
-      {
-        name: If-None-Match,
-        in: header,
-        description: "An ETag you hold: answers 304 if the row is unchanged.",
-        schema: { type: string },
-      }
-    IdempotencyKey:
-      {
-        name: Idempotency-Key,
-        in: header,
-        description: "Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.",
-        schema: { type: string, maxLength: 200 },
-      }
-    NoteTemplateId:
-      {
-        name: noteTemplateId,
-        in: path,
-        required: true,
-        schema: { type: string },
-      }
+    ListAfter: { name: after, in: query, description: "The ID of the last row of the page before; the next field of that page.", schema: { type: string } }
+    ListLimit: { name: limit, in: query, description: "How many rows, from 1 to 500.", schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+    IncludeDeleted: { name: include_deleted, in: query, description: "true to list deleted rows too, which the trash still holds.", schema: { type: boolean, default: false } }
+    IfMatch: { name: If-Match, in: header, description: "An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.", schema: { type: string } }
+    IfNoneMatch: { name: If-None-Match, in: header, description: "An ETag you hold: answers 304 if the row is unchanged.", schema: { type: string } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, description: "Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.", schema: { type: string, maxLength: 200 } }
+    NoteTemplateId: { name: noteTemplateId, in: path, required: true, schema: { type: string } }
     NoteId: { name: noteId, in: path, required: true, schema: { type: string } }
-    NoteThreadId:
-      { name: noteThreadId, in: path, required: true, schema: { type: string } }
-    NoteCommentId:
-      {
-        name: noteCommentId,
-        in: path,
-        required: true,
-        schema: { type: string },
-      }
-    NoteAttachmentId:
-      {
-        name: noteAttachmentId,
-        in: path,
-        required: true,
-        schema: { type: string },
-      }
-    NoteFieldId:
-      { name: noteFieldId, in: path, required: true, schema: { type: string } }
-    NoteDrawingId:
-      {
-        name: noteDrawingId,
-        in: path,
-        required: true,
-        schema: { type: string },
-      }
-    DrawingShapeId:
-      {
-        name: drawingShapeId,
-        in: path,
-        required: true,
-        schema: { type: string },
-      }
-    FolderId:
-      { name: folderId, in: path, required: true, schema: { type: string } }
+    NoteThreadId: { name: noteThreadId, in: path, required: true, schema: { type: string } }
+    NoteCommentId: { name: noteCommentId, in: path, required: true, schema: { type: string } }
+    NoteAttachmentId: { name: noteAttachmentId, in: path, required: true, schema: { type: string } }
+    NoteFieldId: { name: noteFieldId, in: path, required: true, schema: { type: string } }
+    NoteDrawingId: { name: noteDrawingId, in: path, required: true, schema: { type: string } }
+    DrawingShapeId: { name: drawingShapeId, in: path, required: true, schema: { type: string } }
+    FolderId: { name: folderId, in: path, required: true, schema: { type: string } }
     FileId: { name: fileId, in: path, required: true, schema: { type: string } }
-    FileVersionId:
-      {
-        name: fileVersionId,
-        in: path,
-        required: true,
-        schema: { type: string },
-      }
-    NoteFileId:
-      { name: noteFileId, in: path, required: true, schema: { type: string } }
-    DictionaryWordId:
-      {
-        name: dictionaryWordId,
-        in: path,
-        required: true,
-        schema: { type: string },
-      }
-    SavedSearchId:
-      {
-        name: savedSearchId,
-        in: path,
-        required: true,
-        schema: { type: string },
-      }
-    FavoriteId:
-      { name: favoriteId, in: path, required: true, schema: { type: string } }
-    NotebookThemeId:
-      {
-        name: notebookThemeId,
-        in: path,
-        required: true,
-        schema: { type: string },
-      }
+    FileVersionId: { name: fileVersionId, in: path, required: true, schema: { type: string } }
+    NoteFileId: { name: noteFileId, in: path, required: true, schema: { type: string } }
+    DictionaryWordId: { name: dictionaryWordId, in: path, required: true, schema: { type: string } }
+    SavedSearchId: { name: savedSearchId, in: path, required: true, schema: { type: string } }
+    FavoriteId: { name: favoriteId, in: path, required: true, schema: { type: string } }
+    NotebookThemeId: { name: notebookThemeId, in: path, required: true, schema: { type: string } }
     # <<< restgen
 
   responses:
@@ -7048,6 +6977,23 @@ components:
           description: What undoing it left as it was.
           items: { $ref: "#/components/schemas/AgentRunKept" }
 
+    AgentRunPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AgentRun" }
+        next: { type: string, description: "What to give as after for more, if there is more." }
+
+    UndoneRuns:
+      type: object
+      required: [runs, kept, more]
+      properties:
+        runs: { type: integer, description: How many runs it took back. }
+        kept: { type: integer, description: How many things in them it left as they were. }
+        more: { type: boolean, description: Whether there are more to take back. }
+
     AgentRunNote:
       type: object
       required: [notebookId, id, name, made]
@@ -7556,23 +7502,7 @@ components:
     Subnotebook:
       description: "A subnotebook: what notes and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../subnotebooks/{subnotebookId}/owner and .../private. In a subnotebook that is not private the notebook's members are editors, and its owners and admins can do what the subnotebook's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../subnotebooks/{subnotebookId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist."
       type: object
-      required:
-        [
-          id,
-          name,
-          description,
-          color,
-          icon,
-          sort_by,
-          language,
-          sort_key,
-          archived_at,
-          owner_id,
-          private,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, name, description, color, icon, sort_by, language, sort_key, archived_at, owner_id, private, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         name:
@@ -7584,21 +7514,7 @@ components:
           maxLength: 10000
         color:
           type: string
-          enum:
-            [
-              red,
-              orange,
-              amber,
-              yellow,
-              lime,
-              green,
-              teal,
-              cyan,
-              blue,
-              indigo,
-              purple,
-              pink,
-            ]
+          enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
         icon:
           type: string
           maxLength: 40
@@ -7663,21 +7579,7 @@ components:
           default: ""
         color:
           type: string
-          enum:
-            [
-              red,
-              orange,
-              amber,
-              yellow,
-              lime,
-              green,
-              teal,
-              cyan,
-              blue,
-              indigo,
-              purple,
-              pink,
-            ]
+          enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
           default: "blue"
         icon:
           type: string
@@ -7723,21 +7625,7 @@ components:
           maxLength: 10000
         color:
           type: string
-          enum:
-            [
-              red,
-              orange,
-              amber,
-              yellow,
-              lime,
-              green,
-              teal,
-              cyan,
-              blue,
-              indigo,
-              purple,
-              pink,
-            ]
+          enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
         icon:
           type: string
           maxLength: 40
@@ -7767,19 +7655,7 @@ components:
     NoteTemplate:
       description: "What a new note can start from, such as a meeting or a recipe: fields, text and tags. A note keeps its own copy of them, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them."
       type: object
-      required:
-        [
-          id,
-          name,
-          color,
-          fields,
-          body,
-          tags,
-          sort_key,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, name, color, fields, body, tags, sort_key, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         name:
@@ -7788,21 +7664,7 @@ components:
           maxLength: 200
         color:
           type: string
-          enum:
-            [
-              red,
-              orange,
-              amber,
-              yellow,
-              lime,
-              green,
-              teal,
-              cyan,
-              blue,
-              indigo,
-              purple,
-              pink,
-            ]
+          enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
         fields:
           type: array
           maxItems: 100
@@ -7810,35 +7672,10 @@ components:
             type: object
             required: [id, name, kind]
             properties:
-              id:
-                {
-                  type: string,
-                  maxLength: 64,
-                  description: "The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another.",
-                }
+              id: { type: string, maxLength: 64, description: "The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another." }
               name: { type: string, minLength: 1, maxLength: 200 }
-              kind:
-                {
-                  type: string,
-                  enum:
-                    [
-                      short_text,
-                      long_text,
-                      number,
-                      date,
-                      choice,
-                      link,
-                      picture,
-                    ],
-                  description: "What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.",
-                }
-              choices:
-                {
-                  type: array,
-                  maxItems: 100,
-                  items: { type: string, minLength: 1, maxLength: 200 },
-                  description: "What a choice offers, in order.",
-                }
+              kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: "What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id." }
+              choices: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 200 }, description: "What a choice offers, in order." }
           description: "The fields a note made from it starts with, in order. At most 100,000 bytes as compact JSON."
         body:
           type: string
@@ -7884,21 +7721,7 @@ components:
           maxLength: 200
         color:
           type: string
-          enum:
-            [
-              red,
-              orange,
-              amber,
-              yellow,
-              lime,
-              green,
-              teal,
-              cyan,
-              blue,
-              indigo,
-              purple,
-              pink,
-            ]
+          enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
           default: "blue"
         fields:
           type: array
@@ -7907,35 +7730,10 @@ components:
             type: object
             required: [id, name, kind]
             properties:
-              id:
-                {
-                  type: string,
-                  maxLength: 64,
-                  description: "The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another.",
-                }
+              id: { type: string, maxLength: 64, description: "The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another." }
               name: { type: string, minLength: 1, maxLength: 200 }
-              kind:
-                {
-                  type: string,
-                  enum:
-                    [
-                      short_text,
-                      long_text,
-                      number,
-                      date,
-                      choice,
-                      link,
-                      picture,
-                    ],
-                  description: "What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.",
-                }
-              choices:
-                {
-                  type: array,
-                  maxItems: 100,
-                  items: { type: string, minLength: 1, maxLength: 200 },
-                  description: "What a choice offers, in order.",
-                }
+              kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: "What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id." }
+              choices: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 200 }, description: "What a choice offers, in order." }
           default: []
           description: "The fields a note made from it starts with, in order. At most 100,000 bytes as compact JSON."
         body:
@@ -7970,21 +7768,7 @@ components:
           maxLength: 200
         color:
           type: string
-          enum:
-            [
-              red,
-              orange,
-              amber,
-              yellow,
-              lime,
-              green,
-              teal,
-              cyan,
-              blue,
-              indigo,
-              purple,
-              pink,
-            ]
+          enum: [red, orange, amber, yellow, lime, green, teal, cyan, blue, indigo, purple, pink]
         fields:
           type: array
           maxItems: 100
@@ -7992,35 +7776,10 @@ components:
             type: object
             required: [id, name, kind]
             properties:
-              id:
-                {
-                  type: string,
-                  maxLength: 64,
-                  description: "The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another.",
-                }
+              id: { type: string, maxLength: 64, description: "The field's own ID, which the notes' values name in field_id: drawn when it is added, and never used for another." }
               name: { type: string, minLength: 1, maxLength: 200 }
-              kind:
-                {
-                  type: string,
-                  enum:
-                    [
-                      short_text,
-                      long_text,
-                      number,
-                      date,
-                      choice,
-                      link,
-                      picture,
-                    ],
-                  description: "What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.",
-                }
-              choices:
-                {
-                  type: array,
-                  maxItems: 100,
-                  items: { type: string, minLength: 1, maxLength: 200 },
-                  description: "What a choice offers, in order.",
-                }
+              kind: { type: string, enum: [short_text, long_text, number, date, choice, link, picture], description: "What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id." }
+              choices: { type: array, maxItems: 100, items: { type: string, minLength: 1, maxLength: 200 }, description: "What a choice offers, in order." }
           description: "The fields a note made from it starts with, in order. At most 100,000 bytes as compact JSON."
         body:
           type: string
@@ -8044,32 +7803,7 @@ components:
     Note:
       description: "A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.\n\nbody is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the note's history (GET .../notes/{noteId}/versions). A link whose address in the app has ?note=<id> refers to that note; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the note is ![name](/api/v1/notebooks/<notebookId>/attachments/<attachmentId>/file)."
       type: object
-      required:
-        [
-          id,
-          subnotebook_id,
-          unfiled_by,
-          parent_id,
-          created_by,
-          changed_by,
-          day,
-          template_id,
-          title,
-          body,
-          aliases,
-          tags,
-          icon,
-          picture_id,
-          sort_key,
-          deleted_at,
-          pinned_at,
-          archived_at,
-          locked_by,
-          locked_at,
-          name,
-          created_at,
-          updated_at,
-        ]
+      required: [id, subnotebook_id, unfiled_by, parent_id, created_by, changed_by, day, template_id, title, body, aliases, tags, icon, picture_id, sort_key, deleted_at, pinned_at, archived_at, locked_by, locked_at, name, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         subnotebook_id:
@@ -8350,18 +8084,7 @@ components:
     NoteThread:
       description: "Comments pinned to some words of a note, or to the whole note. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the subnotebook's owner can delete one that holds other people's comments."
       type: object
-      required:
-        [
-          id,
-          note_id,
-          created_by,
-          quote,
-          anchor,
-          resolved_at,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, note_id, created_by, quote, anchor, resolved_at, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         note_id:
@@ -8448,18 +8171,7 @@ components:
     NoteComment:
       description: "A comment in a thread on a note. Only its author changes it; the subnotebook's owner may delete it."
       type: object
-      required:
-        [
-          id,
-          note_id,
-          thread_id,
-          author_id,
-          body,
-          edited_at,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, note_id, thread_id, author_id, body, edited_at, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         note_id:
@@ -8550,19 +8262,7 @@ components:
     NoteAttachment:
       description: "A file on a note. Upload one with POST /notebooks/{notebookId}/notes/{noteId}/attachments, and fetch its bytes from /notebooks/{notebookId}/attachments/{attachmentId}/file."
       type: object
-      required:
-        [
-          id,
-          note_id,
-          filename,
-          mime,
-          size,
-          storage_key,
-          uploaded_by,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, note_id, filename, mime, size, storage_key, uploaded_by, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         note_id:
@@ -8623,19 +8323,7 @@ components:
     NoteField:
       description: "A field on a note and what it says, a row each, so that two people filling in different ones both keep their words. One of a template's has its field_id, and an ID made from the note and that; one of the note's own has none, and any ID. It has its own name and kind, and stays as it is when the template changes. A note holds 200 at most."
       type: object
-      required:
-        [
-          id,
-          note_id,
-          field_id,
-          name,
-          kind,
-          value,
-          sort_key,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, note_id, field_id, name, kind, value, sort_key, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         note_id:
@@ -8748,18 +8436,7 @@ components:
     NoteDrawing:
       description: "A drawing in a note, which the note's body names with <!-- preston:drawing <id> --> and a picture of it. Its shapes are drawing_shape rows. A note holds 50 drawings at most."
       type: object
-      required:
-        [
-          id,
-          note_id,
-          name,
-          grid,
-          snap,
-          made_by,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, note_id, name, grid, snap, made_by, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         note_id:
@@ -8846,24 +8523,7 @@ components:
     DrawingShape:
       description: "A shape of a drawing: a box, another plain shape, text, sticky note, line, arrow, pen stroke, path or picture, with its place, words and look. A group and a layer are rows too: what is in one names it in its style, as in. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order among those in the same group or layer, and layers in theirs. A drawing holds 2,000 at most, groups and layers among them."
       type: object
-      required:
-        [
-          id,
-          note_id,
-          drawing_id,
-          kind,
-          box,
-          points,
-          text,
-          style,
-          from_id,
-          to_id,
-          image_id,
-          sort_key,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, note_id, drawing_id, kind, box, points, text, style, from_id, to_id, image_id, sort_key, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         note_id:
@@ -8874,33 +8534,7 @@ components:
           description: "The ID of a note drawing in this notebook. Set when the row is made; it never changes."
         kind:
           type: string
-          enum:
-            [
-              rect,
-              ellipse,
-              diamond,
-              cylinder,
-              text,
-              sticky,
-              arrow,
-              line,
-              pen,
-              image,
-              triangle,
-              parallelogram,
-              trapezoid,
-              pentagon,
-              hexagon,
-              octagon,
-              star,
-              cross,
-              cloud,
-              bubble,
-              arrow-block,
-              path,
-              group,
-              layer,
-            ]
+          enum: [rect, ellipse, diamond, cylinder, text, sticky, arrow, line, pen, image, triangle, parallelogram, trapezoid, pentagon, hexagon, octagon, star, cross, cloud, bubble, arrow-block, path, group, layer]
           description: "Set when the row is made; it never changes."
         box:
           type: object
@@ -8910,7 +8544,7 @@ components:
             y: { type: number }
             w: { type: number, minimum: 0 }
             h: { type: number, minimum: 0 }
-          description: 'Where the shape is, in the drawing''s own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line''s or arrow''s box holds its points. A group''s and a layer''s mean nothing. At most 200 bytes as compact JSON.'
+          description: "Where the shape is, in the drawing's own pixels: {\"x\", \"y\", \"w\", \"h\"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON."
         points:
           type: array
           maxItems: 5000
@@ -8939,60 +8573,27 @@ components:
             dash: { type: string, enum: [solid, dashed, dotted] }
             fromSide: { type: string, enum: [top, right, bottom, left] }
             toSide: { type: string, enum: [top, right, bottom, left] }
-            in:
-              {
-                type: string,
-                description: "The group or layer it is in. With none, or one that is gone, it is in the first layer.",
-              }
+            in: { type: string, description: "The group or layer it is in. With none, or one that is gone, it is in the first layer." }
             name: { type: string, maxLength: 80 }
             hidden: { type: boolean }
             locked: { type: boolean }
-            base:
-              {
-                type: boolean,
-                description: "On a layer: it is the first, which holds all that names none.",
-              }
-            turn:
-              {
-                type: number,
-                minimum: -360,
-                maximum: 360,
-                description: "Degrees it is turned about its middle, clockwise.",
-              }
+            base: { type: boolean, description: "On a layer: it is the first, which holds all that names none." }
+            turn: { type: number, minimum: -360, maximum: 360, description: "Degrees it is turned about its middle, clockwise." }
             flipX: { type: boolean }
             flipY: { type: boolean }
             opacity: { type: number, minimum: 0, maximum: 1 }
             width: { type: number, minimum: 0, maximum: 1000 }
             radius: { type: number, minimum: 0, maximum: 10000 }
-            dashes:
-              {
-                type: array,
-                maxItems: 16,
-                items: { type: number, minimum: 0 },
-                description: "Dashes and gaps in pixels, in place of dash.",
-              }
+            dashes: { type: array, maxItems: 16, items: { type: number, minimum: 0 }, description: "Dashes and gaps in pixels, in place of dash." }
             cap: { type: string, enum: [round, square] }
             join: { type: string, enum: [round, bevel] }
             rule: { type: string, enum: [evenodd] }
-            frame:
-              {
-                type: array,
-                minItems: 2,
-                maxItems: 2,
-                items: { type: number, minimum: 0 },
-                description: "The width and height that points are written for. They stretch with the box.",
-              }
+            frame: { type: array, minItems: 2, maxItems: 2, items: { type: number, minimum: 0 }, description: "The width and height that points are written for. They stretch with the box." }
             align: { type: string, enum: [left, center, right] }
-            px:
-              {
-                type: number,
-                minimum: 4,
-                maximum: 400,
-                description: "The size of its words in pixels, in place of size.",
-              }
+            px: { type: number, minimum: 4, maximum: 400, description: "The size of its words in pixels, in place of size." }
             font: { type: string, enum: [sans, serif, mono] }
             color: { type: string, description: "The color of its words." }
-          description: 'How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON.'
+          description: "How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size (\"s\", \"m\" or \"l\"), route (\"straight\", \"elbow\" or \"curved\"), start and end (arrowheads: \"none\" or \"arrow\"), dash (\"solid\", \"dashed\" or \"dotted\"), fromSide and toSide (\"top\", \"right\", \"bottom\" or \"left\"). At most 2,000 bytes as compact JSON."
         from_id:
           type: string
           nullable: true
@@ -9042,33 +8643,7 @@ components:
           description: "The ID of a note drawing in this notebook. Set when the row is made; it never changes."
         kind:
           type: string
-          enum:
-            [
-              rect,
-              ellipse,
-              diamond,
-              cylinder,
-              text,
-              sticky,
-              arrow,
-              line,
-              pen,
-              image,
-              triangle,
-              parallelogram,
-              trapezoid,
-              pentagon,
-              hexagon,
-              octagon,
-              star,
-              cross,
-              cloud,
-              bubble,
-              arrow-block,
-              path,
-              group,
-              layer,
-            ]
+          enum: [rect, ellipse, diamond, cylinder, text, sticky, arrow, line, pen, image, triangle, parallelogram, trapezoid, pentagon, hexagon, octagon, star, cross, cloud, bubble, arrow-block, path, group, layer]
           description: "Set when the row is made; it never changes."
         box:
           type: object
@@ -9078,7 +8653,7 @@ components:
             y: { type: number }
             w: { type: number, minimum: 0 }
             h: { type: number, minimum: 0 }
-          description: 'Where the shape is, in the drawing''s own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line''s or arrow''s box holds its points. A group''s and a layer''s mean nothing. At most 200 bytes as compact JSON.'
+          description: "Where the shape is, in the drawing's own pixels: {\"x\", \"y\", \"w\", \"h\"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON."
         points:
           type: array
           maxItems: 5000
@@ -9109,61 +8684,28 @@ components:
             dash: { type: string, enum: [solid, dashed, dotted] }
             fromSide: { type: string, enum: [top, right, bottom, left] }
             toSide: { type: string, enum: [top, right, bottom, left] }
-            in:
-              {
-                type: string,
-                description: "The group or layer it is in. With none, or one that is gone, it is in the first layer.",
-              }
+            in: { type: string, description: "The group or layer it is in. With none, or one that is gone, it is in the first layer." }
             name: { type: string, maxLength: 80 }
             hidden: { type: boolean }
             locked: { type: boolean }
-            base:
-              {
-                type: boolean,
-                description: "On a layer: it is the first, which holds all that names none.",
-              }
-            turn:
-              {
-                type: number,
-                minimum: -360,
-                maximum: 360,
-                description: "Degrees it is turned about its middle, clockwise.",
-              }
+            base: { type: boolean, description: "On a layer: it is the first, which holds all that names none." }
+            turn: { type: number, minimum: -360, maximum: 360, description: "Degrees it is turned about its middle, clockwise." }
             flipX: { type: boolean }
             flipY: { type: boolean }
             opacity: { type: number, minimum: 0, maximum: 1 }
             width: { type: number, minimum: 0, maximum: 1000 }
             radius: { type: number, minimum: 0, maximum: 10000 }
-            dashes:
-              {
-                type: array,
-                maxItems: 16,
-                items: { type: number, minimum: 0 },
-                description: "Dashes and gaps in pixels, in place of dash.",
-              }
+            dashes: { type: array, maxItems: 16, items: { type: number, minimum: 0 }, description: "Dashes and gaps in pixels, in place of dash." }
             cap: { type: string, enum: [round, square] }
             join: { type: string, enum: [round, bevel] }
             rule: { type: string, enum: [evenodd] }
-            frame:
-              {
-                type: array,
-                minItems: 2,
-                maxItems: 2,
-                items: { type: number, minimum: 0 },
-                description: "The width and height that points are written for. They stretch with the box.",
-              }
+            frame: { type: array, minItems: 2, maxItems: 2, items: { type: number, minimum: 0 }, description: "The width and height that points are written for. They stretch with the box." }
             align: { type: string, enum: [left, center, right] }
-            px:
-              {
-                type: number,
-                minimum: 4,
-                maximum: 400,
-                description: "The size of its words in pixels, in place of size.",
-              }
+            px: { type: number, minimum: 4, maximum: 400, description: "The size of its words in pixels, in place of size." }
             font: { type: string, enum: [sans, serif, mono] }
             color: { type: string, description: "The color of its words." }
           default: {}
-          description: 'How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON.'
+          description: "How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size (\"s\", \"m\" or \"l\"), route (\"straight\", \"elbow\" or \"curved\"), start and end (arrowheads: \"none\" or \"arrow\"), dash (\"solid\", \"dashed\" or \"dotted\"), fromSide and toSide (\"top\", \"right\", \"bottom\" or \"left\"). At most 2,000 bytes as compact JSON."
         from_id:
           type: string
           nullable: true
@@ -9202,7 +8744,7 @@ components:
             y: { type: number }
             w: { type: number, minimum: 0 }
             h: { type: number, minimum: 0 }
-          description: 'Where the shape is, in the drawing''s own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line''s or arrow''s box holds its points. A group''s and a layer''s mean nothing. At most 200 bytes as compact JSON.'
+          description: "Where the shape is, in the drawing's own pixels: {\"x\", \"y\", \"w\", \"h\"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON."
         points:
           type: array
           maxItems: 5000
@@ -9231,60 +8773,27 @@ components:
             dash: { type: string, enum: [solid, dashed, dotted] }
             fromSide: { type: string, enum: [top, right, bottom, left] }
             toSide: { type: string, enum: [top, right, bottom, left] }
-            in:
-              {
-                type: string,
-                description: "The group or layer it is in. With none, or one that is gone, it is in the first layer.",
-              }
+            in: { type: string, description: "The group or layer it is in. With none, or one that is gone, it is in the first layer." }
             name: { type: string, maxLength: 80 }
             hidden: { type: boolean }
             locked: { type: boolean }
-            base:
-              {
-                type: boolean,
-                description: "On a layer: it is the first, which holds all that names none.",
-              }
-            turn:
-              {
-                type: number,
-                minimum: -360,
-                maximum: 360,
-                description: "Degrees it is turned about its middle, clockwise.",
-              }
+            base: { type: boolean, description: "On a layer: it is the first, which holds all that names none." }
+            turn: { type: number, minimum: -360, maximum: 360, description: "Degrees it is turned about its middle, clockwise." }
             flipX: { type: boolean }
             flipY: { type: boolean }
             opacity: { type: number, minimum: 0, maximum: 1 }
             width: { type: number, minimum: 0, maximum: 1000 }
             radius: { type: number, minimum: 0, maximum: 10000 }
-            dashes:
-              {
-                type: array,
-                maxItems: 16,
-                items: { type: number, minimum: 0 },
-                description: "Dashes and gaps in pixels, in place of dash.",
-              }
+            dashes: { type: array, maxItems: 16, items: { type: number, minimum: 0 }, description: "Dashes and gaps in pixels, in place of dash." }
             cap: { type: string, enum: [round, square] }
             join: { type: string, enum: [round, bevel] }
             rule: { type: string, enum: [evenodd] }
-            frame:
-              {
-                type: array,
-                minItems: 2,
-                maxItems: 2,
-                items: { type: number, minimum: 0 },
-                description: "The width and height that points are written for. They stretch with the box.",
-              }
+            frame: { type: array, minItems: 2, maxItems: 2, items: { type: number, minimum: 0 }, description: "The width and height that points are written for. They stretch with the box." }
             align: { type: string, enum: [left, center, right] }
-            px:
-              {
-                type: number,
-                minimum: 4,
-                maximum: 400,
-                description: "The size of its words in pixels, in place of size.",
-              }
+            px: { type: number, minimum: 4, maximum: 400, description: "The size of its words in pixels, in place of size." }
             font: { type: string, enum: [sans, serif, mono] }
             color: { type: string, description: "The color of its words." }
-          description: 'How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON.'
+          description: "How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size (\"s\", \"m\" or \"l\"), route (\"straight\", \"elbow\" or \"curved\"), start and end (arrowheads: \"none\" or \"arrow\"), dash (\"solid\", \"dashed\" or \"dotted\"), fromSide and toSide (\"top\", \"right\", \"bottom\" or \"left\"). At most 2,000 bytes as compact JSON."
         from_id:
           type: string
           nullable: true
@@ -9310,17 +8819,7 @@ components:
     Folder:
       description: "A folder in Files: with subnotebook_id, in that subnotebook's files (its Files tab), for whoever is in the subnotebook; without, in Notebook Files, which guests do not see. A subnotebook's editors change them. Deleting a folder does not delete what it holds: delete that too."
       type: object
-      required:
-        [
-          id,
-          subnotebook_id,
-          parent_id,
-          name,
-          made_by,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, subnotebook_id, parent_id, name, made_by, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         subnotebook_id:
@@ -9409,19 +8908,7 @@ components:
     File:
       description: "A file in Files, for whoever is in its subnotebook, or in Notebook Files for the notebook's members, in a folder or at the top of a subnotebook's files or Notebook Files. A subnotebook's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /notebooks/{notebookId}/file-uploads and a new version with POST /notebooks/{notebookId}/files/{fileId}/versions; rename, move or delete it here. To move it to another subnotebook's files, set subnotebook_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /notebooks/{notebookId}/files/{fileId}/check-out and /check-in."
       type: object
-      required:
-        [
-          id,
-          subnotebook_id,
-          folder_id,
-          name,
-          uploaded_by,
-          deleted_at,
-          checked_out_by,
-          checked_out_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, subnotebook_id, folder_id, name, uploaded_by, deleted_at, checked_out_by, checked_out_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         subnotebook_id:
@@ -9498,19 +8985,7 @@ components:
     FileVersion:
       description: "One upload of a file's bytes. Fetch them from /notebooks/{notebookId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one."
       type: object
-      required:
-        [
-          id,
-          file_id,
-          number,
-          mime,
-          size,
-          storage_key,
-          uploaded_by,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, file_id, number, mime, size, storage_key, uploaded_by, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         file_id:
@@ -9569,8 +9044,7 @@ components:
     NoteFile:
       description: "A file in Files that a note links to; the note shows the file's newest version, to those who see the file. The link goes along when the note moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row."
       type: object
-      required:
-        [id, note_id, file_id, added_by, deleted_at, created_at, updated_at]
+      required: [id, note_id, file_id, added_by, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         note_id:
@@ -9624,17 +9098,7 @@ components:
     DictionaryWord:
       description: "A word the spell checker accepts: in your own list, which nobody else sees; in a subnotebook's, for whoever is in it; or in the notebook's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted."
       type: object
-      required:
-        [
-          id,
-          user_id,
-          subnotebook_id,
-          word,
-          ignored,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, user_id, subnotebook_id, word, ignored, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         user_id:
@@ -9716,18 +9180,7 @@ components:
     SavedSearch:
       description: "A search you keep under a name of yours, which the app shows in its left pane. Nobody else sees it. To run it, ask GET .../notes for its query and filters."
       type: object
-      required:
-        [
-          id,
-          user_id,
-          name,
-          query,
-          filters,
-          sort_key,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, user_id, name, query, filters, sort_key, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         user_id:
@@ -9748,39 +9201,13 @@ components:
             type: object
             required: [kind]
             properties:
-              kind:
-                {
-                  type: string,
-                  enum: [in, tag, date, by],
-                  description: "What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.",
-                }
-              id:
-                {
-                  type: string,
-                  nullable: true,
-                  description: "For in, the subnotebook, or null for your Unfiled; for by, the person.",
-                }
-              tag:
-                { type: string, description: "For tag: it, or one inside it." }
-              on:
-                {
-                  type: string,
-                  enum: [changed, made],
-                  description: "For date, which one.",
-                }
-              when:
-                {
-                  type: string,
-                  enum: [today, week, month],
-                  description: "For date: the day, week or month it is when the search is run. Without it, from and to.",
-                }
-              from:
-                {
-                  type: string,
-                  description: "For date: that day, as 2026-01-31, or later.",
-                }
-              to:
-                { type: string, description: "For date: that day or earlier." }
+              kind: { type: string, enum: [in, tag, date, by], description: "What it goes by: the subnotebook, a tag, a date, or who made or last changed the note." }
+              id: { type: string, nullable: true, description: "For in, the subnotebook, or null for your Unfiled; for by, the person." }
+              tag: { type: string, description: "For tag: it, or one inside it." }
+              on: { type: string, enum: [changed, made], description: "For date, which one." }
+              when: { type: string, enum: [today, week, month], description: "For date: the day, week or month it is when the search is run. Without it, from and to." }
+              from: { type: string, description: "For date: that day, as 2026-01-31, or later." }
+              to: { type: string, description: "For date: that day or earlier." }
           description: "What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON."
         sort_key:
           type: string
@@ -9830,39 +9257,13 @@ components:
             type: object
             required: [kind]
             properties:
-              kind:
-                {
-                  type: string,
-                  enum: [in, tag, date, by],
-                  description: "What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.",
-                }
-              id:
-                {
-                  type: string,
-                  nullable: true,
-                  description: "For in, the subnotebook, or null for your Unfiled; for by, the person.",
-                }
-              tag:
-                { type: string, description: "For tag: it, or one inside it." }
-              on:
-                {
-                  type: string,
-                  enum: [changed, made],
-                  description: "For date, which one.",
-                }
-              when:
-                {
-                  type: string,
-                  enum: [today, week, month],
-                  description: "For date: the day, week or month it is when the search is run. Without it, from and to.",
-                }
-              from:
-                {
-                  type: string,
-                  description: "For date: that day, as 2026-01-31, or later.",
-                }
-              to:
-                { type: string, description: "For date: that day or earlier." }
+              kind: { type: string, enum: [in, tag, date, by], description: "What it goes by: the subnotebook, a tag, a date, or who made or last changed the note." }
+              id: { type: string, nullable: true, description: "For in, the subnotebook, or null for your Unfiled; for by, the person." }
+              tag: { type: string, description: "For tag: it, or one inside it." }
+              on: { type: string, enum: [changed, made], description: "For date, which one." }
+              when: { type: string, enum: [today, week, month], description: "For date: the day, week or month it is when the search is run. Without it, from and to." }
+              from: { type: string, description: "For date: that day, as 2026-01-31, or later." }
+              to: { type: string, description: "For date: that day or earlier." }
           default: []
           description: "What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON."
         sort_key:
@@ -9895,39 +9296,13 @@ components:
             type: object
             required: [kind]
             properties:
-              kind:
-                {
-                  type: string,
-                  enum: [in, tag, date, by],
-                  description: "What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.",
-                }
-              id:
-                {
-                  type: string,
-                  nullable: true,
-                  description: "For in, the subnotebook, or null for your Unfiled; for by, the person.",
-                }
-              tag:
-                { type: string, description: "For tag: it, or one inside it." }
-              on:
-                {
-                  type: string,
-                  enum: [changed, made],
-                  description: "For date, which one.",
-                }
-              when:
-                {
-                  type: string,
-                  enum: [today, week, month],
-                  description: "For date: the day, week or month it is when the search is run. Without it, from and to.",
-                }
-              from:
-                {
-                  type: string,
-                  description: "For date: that day, as 2026-01-31, or later.",
-                }
-              to:
-                { type: string, description: "For date: that day or earlier." }
+              kind: { type: string, enum: [in, tag, date, by], description: "What it goes by: the subnotebook, a tag, a date, or who made or last changed the note." }
+              id: { type: string, nullable: true, description: "For in, the subnotebook, or null for your Unfiled; for by, the person." }
+              tag: { type: string, description: "For tag: it, or one inside it." }
+              on: { type: string, enum: [changed, made], description: "For date, which one." }
+              when: { type: string, enum: [today, week, month], description: "For date: the day, week or month it is when the search is run. Without it, from and to." }
+              from: { type: string, description: "For date: that day, as 2026-01-31, or later." }
+              to: { type: string, description: "For date: that day or earlier." }
           description: "What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON."
         sort_key:
           type: string
@@ -9942,17 +9317,7 @@ components:
     Favorite:
       description: "A note or a subnotebook you keep at hand, which the app shows at the top of its left pane. Nobody else sees which. Its ID is made from you and what it is, so adding one again answers with the one there, brought back if it was removed. One whose note or subnotebook is gone, or no longer yours to see, stays and shows nowhere."
       type: object
-      required:
-        [
-          id,
-          user_id,
-          note_id,
-          subnotebook_id,
-          sort_key,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, user_id, note_id, subnotebook_id, sort_key, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         user_id:
@@ -10040,20 +9405,7 @@ components:
     NotebookTheme:
       description: "A theme the notebook offers everyone in it, guests too, as the app's Settings, Notebook themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a notebook offers 10 at most."
       type: object
-      required:
-        [
-          id,
-          name,
-          body,
-          source_id,
-          suggested_at,
-          published_by,
-          published_at,
-          sort_key,
-          deleted_at,
-          created_at,
-          updated_at,
-        ]
+      required: [id, name, body, source_id, suggested_at, published_by, published_at, sort_key, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         name:

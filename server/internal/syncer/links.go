@@ -11,6 +11,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"encoding/json"
 	"net/url"
 	"slices"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/locodarwin/preston/server/internal/db"
+	"github.com/locodarwin/preston/server/internal/notename"
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/ydoc"
 )
@@ -69,13 +71,37 @@ const renamesDeep = 4
 
 type renameKey struct{}
 
+// renaming is a rename on its way: how far it has come, who began it, and what the last
+// note was called, just now and before agents renamed it.
+type renaming struct {
+	deep   int
+	by     *viewer
+	was    string
+	before []string
+}
+
 // renamed gives the links to a note its new name (renameLinks), when it has one.
 func (s *Service) renamed(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, notebookID string, r *row, was, is string, now time.Time) error {
-	deep, _ := ctx.Value(renameKey{}).(int)
-	if was == is || deep >= renamesDeep {
+	on, _ := ctx.Value(renameKey{}).(renaming)
+	if was == is || on.deep >= renamesDeep {
 		return nil
 	}
-	return s.renameLinks(context.WithValue(ctx, renameKey{}, deep+1), q, tx, v, notebookID, r.id, ownScope(entities["note"], r), was, is, now)
+	if on.deep++; on.by == nil {
+		on.by = v
+	}
+	var before []string
+	if on.by.only == nil {
+		var err error
+		if before, err = s.namesBeforeAgents(ctx, tx, r); err != nil {
+			return err
+		}
+		for _, old := range on.before { // it is called by a link to the last one
+			before = append(before, strings.Replace(was, on.was, old, 1))
+		}
+	}
+	on.was, on.before = was, before
+	shown := append([]string{was}, before...)
+	return s.renameLinks(context.WithValue(ctx, renameKey{}, on), q, tx, v, on.by, notebookID, r.id, ownScope(entities["note"], r), shown, is, now)
 }
 
 // renameLinks gives the links to a renamed note (target) in the notebook's notes
@@ -84,7 +110,10 @@ func (s *Service) renamed(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 // those note_links says link to it, and of those only the ones whose every
 // reader sees the target: the new name of a note in someone's Unfiled, or in a
 // subnotebook someone is not in, never shows in a note they read.
-func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, notebookID, target string, in scope, oldName, newName string, now time.Time) error {
+//
+// An agent that was given places changes only the notes in those, whoever by has: elsewhere
+// a link keeps the name it shows, and leads where it did, until a person renames the note.
+func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, v, by *viewer, notebookID, target string, in scope, oldNames []string, newName string, now time.Time) error {
 	d := s.st.DB()
 	actor := v.actor
 	v = serverViewer(v.userID)
@@ -103,7 +132,7 @@ func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, 
 		return err
 	}
 	for _, id := range ids {
-		if at, there := places[id]; !there || !seenByReaders(people, at.in, in) {
+		if at, there := places[id]; !there || !seenByReaders(people, at.in, in) || by.only != nil && !by.sees(at.in) {
 			continue
 		}
 		rows, err := loadDoc(ctx, tx, d.Dialect, id)
@@ -117,7 +146,12 @@ func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, 
 		if err != nil {
 			return err
 		}
-		next, changed := ydoc.RenameLinks(doc, points, oldName, newName)
+		next, changed := doc, false
+		for _, old := range oldNames {
+			also := false
+			next, also = ydoc.RenameLinks(next, points, old, newName)
+			changed = changed || also
+		}
 		if !changed || bodyTooLong(ydoc.Markdown(next)) {
 			continue // a longer name may not fit; the rename goes on
 		}
@@ -138,6 +172,30 @@ func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, 
 		}
 	}
 	return nil
+}
+
+// namesBeforeAgents are the names a note had before agents renamed it, which links in the
+// notes that those agents don't reach may still show.
+func (s *Service) namesBeforeAgents(ctx context.Context, tx *sql.Tx, r *row) ([]string, error) {
+	list, err := queryIDs(ctx, tx, rebind(s.st.DB().Dialect, "SELECT was FROM agent_changes WHERE entity = 'note' AND entity_id = ? ORDER BY run_id"), r.id)
+	if err != nil {
+		return nil, err
+	}
+	title, _ := r.values["title"].(string)
+	var names []string
+	for _, raw := range list {
+		was := values{}
+		if err := json.Unmarshal([]byte(raw), &was); err != nil {
+			return nil, err
+		}
+		if _, retitled := was["title"]; !retitled && title != "" {
+			continue // its first words were not its name
+		}
+		if old := notename.Of(was.text("title"), was.text("body")); old != "" && !slices.Contains(names, old) {
+			names = append(names, old)
+		}
+	}
+	return names, nil
 }
 
 // seenByReaders is whether everyone who reads what is in doc's scope sees

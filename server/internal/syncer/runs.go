@@ -26,6 +26,10 @@ const (
 	runGap = 10 * time.Minute
 	// runLongest ends one that never pauses.
 	runLongest = 12 * time.Hour
+	// maxNewRuns is how many runs a token begins in an hour. What it does past that is part
+	// of its latest, so that calling each piece of work by a new name can't push what it
+	// did before out of sight.
+	maxNewRuns = 20
 	// overwrote marks, among what a run left, that it wrote over something someone else had
 	// written in the middle of it.
 	overwrote = "~"
@@ -55,6 +59,20 @@ func (s *Service) currentRun(ctx context.Context, tx *sql.Tx, a *Agent, now time
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return "", err
+	}
+	if a.TokenID != "" {
+		hour, n := now.Add(-time.Hour), 0
+		if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT COUNT(*) FROM agent_runs WHERE token_id = ? AND started_at > ?"), a.TokenID, hour).Scan(&n); err != nil {
+			return "", err
+		}
+		if n >= maxNewRuns {
+			// Unless that is undone: what comes after an undo is a run of its own.
+			err := tx.QueryRowContext(ctx, rebind(d.Dialect, "UPDATE agent_runs SET last_at = ? WHERE id = (SELECT id FROM agent_runs WHERE token_id = ? AND started_at > ? ORDER BY last_at DESC, id DESC LIMIT 1) AND undone_at IS NULL RETURNING id"),
+				now, a.TokenID, hour).Scan(&id)
+			if !errors.Is(err, sql.ErrNoRows) {
+				return id, err
+			}
+		}
 	}
 	id = uuid.Must(uuid.NewV7()).String()
 	null := func(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
@@ -111,7 +129,11 @@ func (s *Service) remember(ctx context.Context, tx *sql.Tx, v *viewer, e *entity
 		}
 		c.became[name] = rawOf(is[name])
 	}
-	return c.save(ctx, tx, d.Dialect, there)
+	size, err := c.save(ctx, tx, d.Dialect, there)
+	if a.Kept != nil {
+		a.Kept.Add(int64(max(0, size-len(was)-len(became))))
+	}
+	return err
 }
 
 // runChange is what a run did to one row.
@@ -148,23 +170,25 @@ func (v values) text(name string) string {
 	return s
 }
 
-func (c *runChange) save(ctx context.Context, tx *sql.Tx, dialect db.Dialect, there bool) error {
+// save writes it down and says how long it is.
+func (c *runChange) save(ctx context.Context, tx *sql.Tx, dialect db.Dialect, there bool) (int, error) {
 	was, err := json.Marshal(c.was)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	became, err := json.Marshal(c.became)
 	if err != nil {
-		return err
+		return 0, err
 	}
+	size := len(was) + len(became)
 	if there {
 		_, err = tx.ExecContext(ctx, rebind(dialect, "UPDATE agent_changes SET was = ?, became = ? WHERE run_id = ? AND seq = ?"), string(was), string(became), c.runID, c.seq)
-		return err
+		return size, err
 	}
 	_, err = tx.ExecContext(ctx, rebind(dialect, "INSERT INTO agent_changes (run_id, seq, notebook_id, entity, entity_id, note_id, made, was, became)"+
 		" SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ?, ?, ?, ?, ? FROM agent_changes WHERE run_id = ?"),
 		c.runID, c.notebookID, c.entity, c.id, c.note, c.made, string(was), string(became), c.runID)
-	return err
+	return size, err
 }
 
 // Run is what an agent or a rule did in one go.
@@ -208,13 +232,80 @@ const runColumns = "SELECT id, actor_id, COALESCE(token_id, ''), COALESCE(rule_i
 
 // Runs lists what was done lately in someone's name, the newest first: by actor, who is
 // them or a bot of theirs. byRule is what their rules did rather than what an agent did.
-func (s *Service) Runs(ctx context.Context, userID, actor string, byRule bool) ([]Run, error) {
+// after is the run that the page before ended with, or empty, and next the one that this
+// one ends with, if there are more.
+func (s *Service) Runs(ctx context.Context, userID, actor string, byRule bool, after string) (list []Run, next string, err error) {
 	by := "rule_id IS NULL"
 	if byRule {
 		by = "rule_id IS NOT NULL"
 	}
-	return s.runs(ctx, userID, " WHERE user_id = ? AND actor_id = ? AND "+by+" AND last_at > ? ORDER BY last_at DESC, id DESC LIMIT ?",
-		userID, actor, s.now().AddDate(0, 0, -RunDays), maxRuns)
+	where, args := " WHERE user_id = ? AND actor_id = ? AND "+by+" AND last_at > ?", []any{userID, actor, s.now().AddDate(0, 0, -RunDays)}
+	if after != "" {
+		const last = "(SELECT o.last_at FROM agent_runs o WHERE o.id = ? AND o.user_id = agent_runs.user_id)"
+		where += " AND (last_at < " + last + " OR (last_at = " + last + " AND id < ?))"
+		args = append(args, after, after, after)
+	}
+	list, err = s.runs(ctx, userID, where+" ORDER BY last_at DESC, id DESC LIMIT ?", append(args, maxRuns+1)...)
+	if len(list) > maxRuns {
+		list = list[:maxRuns]
+		next = list[maxRuns-1].ID
+	}
+	return list, next, err
+}
+
+// UndoneRuns is what UndoSince did.
+type UndoneRuns struct {
+	// Runs is how many it took back, and Kept how many things in them it left.
+	Runs, Kept int
+	// More is whether some are left for another go.
+	More bool
+}
+
+// sinceAtOnce is how many runs one call of UndoSince takes back.
+const sinceAtOnce = 20
+
+// UndoSince takes back a run and all that the same one did after it, the last first: a
+// person's tokens, a bot of theirs, or their rules.
+func (s *Service) UndoSince(ctx context.Context, userID, runID string) (*UndoneRuns, error) {
+	d := s.st.DB()
+	n := 0
+	if err := d.QueryRowContext(ctx, rebind(d.Dialect, "SELECT COUNT(*) FROM agent_runs WHERE id = ? AND user_id = ?"), runID, userID).Scan(&n); err != nil {
+		return nil, err
+	}
+	if n == 0 {
+		return nil, errNoRun
+	}
+	rows, err := d.QueryContext(ctx, rebind(d.Dialect, "SELECT r.id FROM agent_runs r JOIN agent_runs o ON o.id = ? AND r.user_id = o.user_id AND r.actor_id = o.actor_id"+
+		" AND (r.rule_id IS NULL) = (o.rule_id IS NULL) WHERE r.user_id = ? AND r.undone_at IS NULL AND (r.last_at > o.last_at OR (r.last_at = o.last_at AND r.id >= o.id))"+
+		" ORDER BY r.last_at DESC, r.id DESC LIMIT ?"), runID, userID, sinceAtOnce+1)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	out := &UndoneRuns{More: len(ids) > sinceAtOnce}
+	for _, id := range ids[:min(len(ids), sinceAtOnce)] {
+		run, err := s.UndoRun(ctx, userID, id)
+		if apperr.KindOf(err) == apperr.Conflict || apperr.KindOf(err) == apperr.NotFound {
+			continue // undone meanwhile, in another window
+		}
+		if err != nil {
+			return nil, err
+		}
+		out.Runs++
+		out.Kept += len(run.Kept)
+	}
+	return out, nil
 }
 
 func (s *Service) runs(ctx context.Context, userID, where string, args ...any) ([]Run, error) {
@@ -441,9 +532,16 @@ var errHolds = errors.New("something is in it")
 
 const changedSince = "Someone has changed it since."
 
+// outOfSight is all that an undo says of what its person doesn't see, whether it is gone,
+// or somewhere they are not, and whatever became of it there.
+const outOfSight = "It is gone, or you no longer see it."
+
 // takeBackOne takes back what a run did to one row, or says why some of it stays.
 func (s *Service) takeBackOne(ctx context.Context, userID, actor string, c runChange) (string, error) {
 	v, err := s.viewer(ctx, s.st, userID, c.notebookID)
+	if apperr.KindOf(err) == apperr.NotFound {
+		return outOfSight, nil
+	}
 	if err != nil {
 		return "", err
 	}
@@ -455,8 +553,16 @@ func (s *Service) takeBackOne(ctx context.Context, userID, actor string, c runCh
 	err = s.applyTogether(ctx, v, c.notebookID, func(_ store.Queries, tx *sql.Tx, add func(Op) error) error {
 		why = ""
 		r, err := loadRow(ctx, tx, s.st.DB().Dialect, e, c.id)
-		if err != nil || !r.exists || r.notebookID != c.notebookID {
+		if err != nil {
 			return err
+		}
+		in, err := scopeOf(ctx, tx, s.st.DB().Dialect, e, r)
+		if err != nil {
+			return err
+		}
+		if !r.exists || r.notebookID != c.notebookID || !v.sees(in) {
+			why = outOfSight
+			return nil
 		}
 		fields := map[string]json.RawMessage{}
 		if c.made {
@@ -467,7 +573,7 @@ func (s *Service) takeBackOne(ctx context.Context, userID, actor string, c runCh
 				why = changedSince
 				return nil
 			}
-			if holds, err := s.holdsSomething(ctx, tx, e, r.id); err != nil || holds {
+			if holds, err := s.holdsSomething(ctx, tx, v, e, r); err != nil || holds {
 				return errors.Join(err, errHolds)
 			}
 			fields["deleted_at"] = rawOf(s.now())
@@ -557,9 +663,11 @@ func (c *runChange) without(e *entity, f *field, r *row) (json.RawMessage, bool,
 	return rawOf(out), !clash, nil
 }
 
-// holdsSomething is whether anything that is not in the trash names a row: a note under it,
-// a comment on it, a file in it.
-func (s *Service) holdsSomething(ctx context.Context, tx *sql.Tx, e *entity, id string) (bool, error) {
+// holdsSomething is whether anything that someone sees, and that is not in the trash, names
+// a row: a note under it, a comment on it, a file in it. What they don't see goes the way
+// it does when they delete the row themselves, unsaid.
+func (s *Service) holdsSomething(ctx context.Context, tx *sql.Tx, v *viewer, e *entity, r *row) (bool, error) {
+	d := s.st.DB().Dialect
 	for _, name := range slices.Sorted(maps.Keys(entities)) {
 		by := entities[name]
 		if by.internal || by.field("deleted_at") == nil {
@@ -573,9 +681,28 @@ func (s *Service) holdsSomething(ctx context.Context, tx *sql.Tx, e *entity, id 
 			if name == "file_version" {
 				continue
 			}
-			var n int
-			if err := tx.QueryRowContext(ctx, rebind(s.st.DB().Dialect, "SELECT COUNT(*) FROM "+by.table+" WHERE "+f.name+" = ? AND deleted_at IS NULL"), id).Scan(&n); err != nil || n > 0 {
-				return n > 0, err
+			ids, err := queryIDs(ctx, tx, rebind(d, "SELECT id FROM "+by.table+" WHERE notebook_id = ? AND "+f.name+" = ? AND deleted_at IS NULL"), r.notebookID, r.id)
+			if err != nil {
+				return false, err
+			}
+			for chunk := range slices.Chunk(ids, 200) {
+				args := make([]any, len(chunk))
+				for i, id := range chunk {
+					args[i] = id
+				}
+				rows, err := scopeRows(ctx, tx, d, by, args)
+				if err != nil {
+					return false, err
+				}
+				scopes, err := scopesOf(ctx, tx, d, by, rows)
+				if err != nil {
+					return false, err
+				}
+				for _, in := range scopes {
+					if v.sees(in) {
+						return true, nil
+					}
+				}
 			}
 		}
 	}

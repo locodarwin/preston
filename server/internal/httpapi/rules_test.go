@@ -96,7 +96,7 @@ func TestRulesDoTheirPart(t *testing.T) {
 		}
 
 		// Undone, and by itself.
-		runs := w.owner.list("/me/agent-runs?rules=true")
+		runs := w.owner.runs("/me/agent-runs?rules=true")
 		var move map[string]any
 		for _, r := range runs {
 			if r["name"] == "Tagged recipe: move to Recipes" && strings.Contains(fmt.Sprint(r["notes"]), "Soup") {
@@ -124,7 +124,7 @@ func TestRulesDoTheirPart(t *testing.T) {
 			t.Errorf("a bot follows its note out of its places: %d", resp.StatusCode)
 		}
 		bots := w.owner.list("/me/bots")
-		run := w.owner.list("/me/agent-runs?botId=" + bots[0]["id"].(string))[0]
+		run := w.owner.runs("/me/agent-runs?botId=" + bots[0]["id"].(string))[0]
 		if _, undone := w.owner.do("POST", "/me/agent-runs/"+run["id"].(string)+"/undo", nil); len(undone["kept"].([]any)) != 0 || read(tea["id"].(string))["deleted_at"] == nil {
 			t.Errorf("undoing a bot's: %v", undone)
 		}
@@ -149,7 +149,18 @@ func TestARuleWithLessAccess(t *testing.T) {
 	if resp, out := person.do("POST", "/me/rules", said); resp.StatusCode != 201 || out["actionName"] == "" {
 		t.Fatalf("rule = %d %v", resp.StatusCode, out)
 	}
+	_, bot := b.s.bot(t, person, "Robin", at(b.ws, "unfiled"))
+	stays := func(when string) {
+		t.Helper()
+		id := bot.make(b.ws, "notes", map[string]any{"title": "x", "tags": []string{"x"}})
+		if _, r := person.do("GET", "/notebooks/"+b.ws+"/notes/"+id, nil); r["subnotebook_id"] != nil {
+			t.Errorf("%s, a rule moved it to %v", when, r["subnotebook_id"])
+		}
+	}
+	b.author.do("PUT", "/notebooks/"+b.ws+"/subnotebooks/"+place+"/people/"+person.userID(), map[string]string{"role": "reader"})
+	stays("as a reader")
 	b.author.do("DELETE", "/notebooks/"+b.ws+"/subnotebooks/"+place+"/people/"+person.userID(), nil)
+	stays("with nothing")
 	if got := person.say("/me/rules"); strings.Contains(strings.ToLower(got), "quillfish") {
 		t.Errorf("rules = %s", got)
 	}

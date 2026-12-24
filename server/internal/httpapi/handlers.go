@@ -174,9 +174,12 @@ func (h *handlers) authenticate(next http.Handler) http.Handler {
 				return
 			}
 			ctx := context.WithValue(r.Context(), authKey{}, auth)
+			kept := new(atomic.Int64)
 			next.ServeHTTP(w, r.WithContext(syncer.WithAgent(ctx, &syncer.Agent{
-				Owner: auth.User.ID, Actor: auth.ActorID(), TokenID: auth.Token.ID, Name: auth.Token.Name, Key: runName(r), Within: auth.Within,
+				Owner: auth.User.ID, Actor: auth.ActorID(), TokenID: auth.Token.ID, Name: auth.Token.Name, Key: runName(r), Within: auth.Within, Kept: kept,
 			})))
+			// How much is known only once it is written: the next write waits for it.
+			h.writeBytes.Owe(auth.User.ID, float64(kept.Load()))
 			return
 		}
 		token, ok := h.sessionCookie(r)

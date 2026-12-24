@@ -19,7 +19,8 @@
 <p>
 	A token reaches all your notebooks, or only what you tick: a whole notebook, or some of its
 	subnotebooks, your Unfiled there, and its templates and Notebook Files. For it, there is nothing
-	else.
+	else, except that a link in a note it reads shows the name of the note it leads to. A note that
+	moves into such a place brings its history along.
 </p>
 <p>
 	Change, beside a token, chooses that anew. The token itself stays the same. If you leave a
@@ -54,7 +55,8 @@
 	What a bot did in one go is listed with it in Settings, Bots, and what was done with your own
 	tokens in Settings, API tokens. Undo puts all of it back in one step: text, titles, tags and
 	places go back to what they were, and what it made goes to the trash. What someone has changed
-	since stays, and the list says so. You can undo it for 30 days.
+	since stays, and the list says so. Undo everything since does that for one and all above it. You
+	can undo it for 30 days.
 </p>
 
 <h2 id="this-computer" tabindex="-1">Programs on this computer</h2>

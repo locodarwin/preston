@@ -237,6 +237,7 @@ var tokenRoutes = map[string]string{
 	"GET /notebooks/{notebookId}/untidy":                                          "none",
 	"GET /me/agent-runs":                                                          "none",
 	"POST /me/agent-runs/{runId}/undo":                                            "none",
+	"POST /me/agent-runs/{runId}/undo-since":                                      "none",
 	"GET /me/bots":                                                                "none",
 	"POST /me/bots":                                                               "none",
 	"PATCH /me/bots/{botId}":                                                      "none",

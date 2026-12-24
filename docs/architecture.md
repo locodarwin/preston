@@ -493,7 +493,11 @@ An API token is its person's, and reaches what they do at that moment, narrowed 
 - The place of a note is one thing: all of it goes back, or none.
 - What can't go back is listed with the run as kept, and why. So is what the person may no longer change.
 
-Runs are kept as long as the trash, 30 days, and hold the words of notes for that time.
+Of a row that the person doesn't see, whatever became of it, an undo says one and the same thing, and it is asked before anything else is looked at. `UndoSince` undoes one run and the later ones of the same list, the newest first, some at a time.
+
+Runs are kept as long as the trash, 30 days, and hold the words of notes for that time. An agent chooses its run names, so a token begins at most 20 an hour (`maxNewRuns`), the list is paged, and the bytes kept are taken from the person's write budget once they are known (`Agent.Kept`, `Limiter.Owe`).
+
+**Links and an agent's rename.** `renameLinks` follows a rename into every note that links to the one renamed. When an agent with chosen places renames, it stops at the notes outside them. The names from before are still in `agent_changes`, so the next rename by a person finds the links that show them (`namesBeforeAgents`). What an agent reads is not masked the other way around: the words of a link are part of the text, and an agent that wrote back a text with other words in it would overwrite them.
 
 **A rule** waits for an event that `eventOf` reads from a saved op on a note: a tag it didn't have, a place it wasn't in, a template it wasn't of. After the transaction, `runRules` does what the person's rules say, each in a write of its own as the person, with a run of its own to undo. What an agent sets off goes in the agent's run instead, so that undoing it takes back both. Each rule acts once on a note in a chain, so no two go round. Undoing sets off no rule.
 

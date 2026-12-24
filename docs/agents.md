@@ -7,7 +7,9 @@ An agent works in Preston through an API token, over MCP (the Model Context Prot
 Settings, API tokens makes one. Choose:
 
 - **Read only**, or read and write.
-- **Where**: whole notebooks, or some of their subnotebooks, your Unfiled there, and their templates and Notebook Files. To the agent there is nothing else: no names, no search results, no links to it.
+- **Where**: whole notebooks, or some of their subnotebooks, your Unfiled there, and their templates and Notebook Files. To the agent there is nothing else: no names, no search results, no list of what links to a note. Two things come along with a note it does reach, since they are part of that note:
+  - **The words of its links.** A link shows the name of the note it leads to, and takes the new one when that is renamed, also when the agent can't open that note. So a private note's name is in the notes that link to it. Leave the link out, or give it words of your own, which stay, where an agent shouldn't read the name.
+  - **Its history.** When a note moves into a place an agent reaches, the agent can read what the note said before. Where that matters, put a copy of the text in a new note.
 
 Keep the token in a file that only you can read. Revoking it stops the agent at once.
 
@@ -25,7 +27,11 @@ A bot reaches what is ticked and what you reach yourself, whichever is less. Swi
 
 Settings, Bots lists what each bot did, and Settings, API tokens what was done with your own tokens. What one token changes with less than ten minutes between is one entry (a run), and Undo takes all of it back: fields go back to what they were, words it put in a text go out, and what it made goes to the trash. What someone has changed since stays, and the entry says what that was. Entries are kept for 30 days.
 
-An agent that knows better where one piece of work ends can say so with a header on each request, `Preston-Run`, holding any name up to 100 characters: everything a token sends with the same one is one run. Only a person can undo, in the app.
+**Undo everything since** takes back one entry and all above it in the same list, the newest first.
+
+An agent that knows better where one piece of work ends can say so with a header on each request, `Preston-Run`, holding any name up to 100 characters: everything a token sends with the same one is one run. A token begins 20 runs an hour at most, and what it does past that belongs to its latest, whatever name it gives. What is kept for undoing (the text of a note before and after) counts against the 32 MB that one person may write in an hour. Only a person can undo, in the app.
+
+When an agent with chosen places renames a note, the links to it in those places take the new name. Links in your other notes keep the old one, and still lead to the note, until you rename it yourself or an agent that reaches everything does.
 
 What a rule of yours (Settings, Rules) does because of an agent's change is part of the agent's run, even where the rule takes a note out of the agent's places.
 

@@ -78,7 +78,7 @@ func TestABotWorksUnderItsName(t *testing.T) {
 		if resp, _ := mo.do("PATCH", "/me/bots/"+id, map[string]any{"off": true}); resp.StatusCode != 404 {
 			t.Errorf("someone else's bot: %d", resp.StatusCode)
 		}
-		if resp, _ := mo.do("GET", "/me/agent-runs?botId="+id, nil); resp.StatusCode != 200 || mo.say("/me/agent-runs?botId="+id) != "[]\n" {
+		if resp, _ := mo.do("GET", "/me/agent-runs?botId="+id, nil); resp.StatusCode != 200 || mo.say("/me/agent-runs?botId="+id) != "{\"items\":[]}\n" {
 			t.Errorf("what someone else's bot did: %d", resp.StatusCode)
 		}
 		w.owner.do("PATCH", "/me/bots/"+id, map[string]any{"off": true})
@@ -136,7 +136,7 @@ func TestUndoingWhatAnAgentDid(t *testing.T) {
 		w.owner.do("PATCH", base+"/notes/"+both, map[string]any{"title": "Mine now", "tags": []string{"old", "bots", "mine"}})
 		w.owner.do("PATCH", base+"/notes/"+liked["id"].(string), map[string]any{"body": "Keep me, please"})
 
-		runs := w.owner.list("/me/agent-runs?botId=" + id)
+		runs := w.owner.runs("/me/agent-runs?botId=" + id)
 		if len(runs) != 1 || !strings.Contains(fmt.Sprint(runs[0]["notes"]), "Liked") {
 			t.Fatalf("runs = %v", runs)
 		}
@@ -184,7 +184,7 @@ func TestUndoingWhatAnAgentDid(t *testing.T) {
 		}
 		// The next thing it does is another run.
 		a.do("add_to_note", map[string]any{"note": soup, "text": "Again"})
-		if runs := w.owner.list("/me/agent-runs?botId=" + id); len(runs) != 2 {
+		if runs := w.owner.runs("/me/agent-runs?botId=" + id); len(runs) != 2 {
 			t.Errorf("runs after = %v", runs)
 		}
 	})
@@ -203,7 +203,7 @@ func TestUndoingWithLessAccess(t *testing.T) {
 	bots := person.list("/me/bots")
 	b.author.do("DELETE", "/notebooks/"+b.ws+"/subnotebooks/"+b.subnotebook["subnotebook"]+"/people/"+person.userID(), nil)
 	path := "/me/agent-runs?botId=" + bots[0]["id"].(string)
-	runs := person.list(path)
+	runs := person.runs(path)
 	if len(runs) != 1 || len(runs[0]["notes"].([]any)) != 0 || strings.Contains(strings.ToLower(person.say(path)), "quillfish") {
 		t.Errorf("runs = %v", runs)
 	}

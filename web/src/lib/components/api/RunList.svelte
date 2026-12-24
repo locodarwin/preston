@@ -19,19 +19,78 @@
 
 	let { botId, rules = false, empty }: Props = $props();
 	let runs = $state<Schemas['AgentRun'][] | null>(null);
+	let next = $state<string>();
 	let busy = $state<string | null>(null);
+	let confirming = $state<string | null>(null);
+	/** The newest that isn't undone: after it there is nothing to undo along with it. */
+	const newest = $derived(runs?.find((r) => !r.undoneAt)?.id);
+
+	const page = (after?: string) =>
+		call(
+			api.GET('/me/agent-runs', {
+				params: {
+					query: {
+						...(botId ? { botId } : {}),
+						...(rules ? { rules } : {}),
+						...(after ? { after } : {})
+					}
+				}
+			})
+		);
 
 	$effect(() => {
-		const query = { ...(botId ? { botId } : {}), ...(rules ? { rules } : {}) };
 		let current = true;
-		call(api.GET('/me/agent-runs', { params: { query } })).then(
-			(list) => {
-				if (current) runs = list;
+		page().then(
+			(p) => {
+				if (current) ({ items: runs, next } = { next: undefined, ...p });
 			},
 			(err) => showFailure(err)
 		);
 		return () => (current = false);
 	});
+
+	async function more() {
+		busy = 'more';
+		try {
+			const p = await page(next);
+			const there = new Set(runs?.map((r) => r.id));
+			runs = [...(runs ?? []), ...p.items.filter((r) => !there.has(r.id))];
+			next = p.next;
+		} catch (err) {
+			showFailure(err);
+		} finally {
+			busy = null;
+		}
+	}
+
+	async function undoSince(run: Schemas['AgentRun']) {
+		if (confirming !== run.id) {
+			confirming = run.id;
+			return;
+		}
+		confirming = null;
+		busy = run.id;
+		let kept = 0;
+		try {
+			for (let left = true; left;) {
+				const done = await call(
+					api.POST('/me/agent-runs/{runId}/undo-since', { params: { path: { runId: run.id } } })
+				);
+				kept += done.kept;
+				left = done.more;
+			}
+			toasts.show(kept ? 'Undone, but for what is listed' : 'Undone');
+		} catch (err) {
+			showFailure(err);
+		}
+		try {
+			({ items: runs, next } = { next: undefined, ...(await page()) });
+		} catch (err) {
+			showFailure(err);
+		} finally {
+			busy = null;
+		}
+	}
 
 	async function undo(run: Schemas['AgentRun']) {
 		busy = run.id;
@@ -81,6 +140,16 @@
 				{#if r.undoneAt}
 					<span class="when">Undone</span>
 				{:else}
+					{#if r.id !== newest}
+						<Button
+							size="sm"
+							title="Undo this and all that is above it"
+							aria-label={`${confirming === r.id ? 'Confirm undo of' : 'Undo'} everything since ${r.name} ${relative(r.lastAt)}`}
+							disabled={busy !== null}
+							onclick={() => undoSince(r)}
+							>{confirming === r.id ? 'Confirm' : 'Undo everything since'}</Button
+						>
+					{/if}
 					<Button
 						size="sm"
 						title="Put back all it changed here, but for what someone has changed since"
@@ -92,9 +161,12 @@
 			</li>
 		{/each}
 	</ul>
+	{#if next}
+		<Button size="sm" disabled={busy !== null} onclick={more}>Show more</Button>
+	{/if}
 	<p class="hint">
-		Undo puts back all that was changed in one go, but for what someone has changed since. You can
-		do it for 30 days.
+		Undo puts back all that was changed in one go, but for what someone has changed since. Undo
+		everything since does that for one and all above it. You can do it for 30 days.
 	</p>
 {:else if runs}
 	<p class="hint">{empty}</p>
@@ -112,8 +184,10 @@
 	}
 	.runs > li {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-start;
-		gap: var(--space-3);
+		justify-content: flex-end;
+		gap: var(--space-2) var(--space-3);
 	}
 	.kept {
 		gap: 0;
@@ -122,7 +196,7 @@
 		color: var(--text-secondary);
 	}
 	.grow {
-		flex: 1;
+		flex: 1 1 14rem;
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}

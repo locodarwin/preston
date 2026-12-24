@@ -212,6 +212,9 @@ test('a bot works where it may, under its name, and what it did is undone', asyn
 	const headers = { Authorization: `Bearer ${secret}` };
 	const text = `${origin}/api/v1${at}/notes/${soup.id}/text`;
 	expect((await request.post(text, { headers, data: { append: 'Salt' } })).status()).toBe(200);
+	const later = { ...headers, 'Preston-Run': 'Later' };
+	const again = await request.post(text, { headers: later, data: { append: 'Pepper' } });
+	expect(again.status()).toBe(200);
 	const thread = await make('note-threads', { note_id: soup.id, quote: 'Leeks' });
 	const comment = await request.post(`${origin}/api/v1${at}/note-comments`, {
 		headers,
@@ -228,9 +231,11 @@ test('a bot works where it may, under its name, and what it did is undone', asyn
 	await own.goto('/settings/bots');
 	await own.getByRole('button', { name: 'Set up Robin' }).click();
 	const done = robin.getByRole('list', { name: 'What was done' });
-	await expect(done.getByRole('link', { name: 'Soup' })).toBeVisible();
-	await done.getByRole('button', { name: /^Undo what/ }).click();
-	await expect(done).toContainText('Undone');
+	await expect(done.getByRole('link', { name: 'Soup' })).toHaveCount(2);
+	await axe(own);
+	await done.getByRole('button', { name: /^Undo everything since/ }).click();
+	await done.getByRole('button', { name: /^Confirm undo of everything since/ }).click();
+	await expect(done.getByText('Undone')).toHaveCount(2);
 	expect((await apiCall(own, 'GET', `${at}/notes/${soup.id}`)).body).toMatchObject({
 		body: 'Leeks'
 	});
