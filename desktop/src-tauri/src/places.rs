@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Places {
     /// Every place, in the order the Places screen lists them.
     #[serde(default)]
@@ -18,6 +18,15 @@ pub struct Places {
     /// When this app's updates are installed.
     #[serde(default)]
     pub updates: crate::updates::When,
+    /// The keys that open a quick note from any program (src/quick.rs), or none.
+    #[serde(default = "crate::quick::first_keys")]
+    pub quick_keys: String,
+}
+
+impl Default for Places {
+    fn default() -> Places {
+        Places { list: vec![], last: None, open_last: false, updates: Default::default(), quick_keys: crate::quick::first_keys() }
+    }
 }
 
 /// One place: a server, named by its origin, or one on this computer, "local" for the
@@ -342,6 +351,7 @@ mod tests {
             last: Some(LOCAL.into()),
             open_last: true,
             updates: crate::updates::When::Ask,
+            quick_keys: "Mod+Shift+Space".into(),
         };
         save(&home, &places).unwrap();
         let back = load(&home);

@@ -35,10 +35,12 @@ export interface NavFor {
 	/** The desktop app's mode on this computer: no sign-in, nobody else, nothing leaving it. */
 	local: boolean;
 	instanceAdmin: boolean;
+	/** Whether this is the desktop app's window. */
+	desktop?: boolean;
 }
 
 /** Settings' groups and their pages, for this person, notebook and mode. */
-export function settingsNav({ notebook: w, local, instanceAdmin }: NavFor): NavGroup[] {
+export function settingsNav({ notebook: w, local, instanceAdmin, desktop }: NavFor): NavGroup[] {
 	const you: NavItem[] = [
 		{ label: 'Profile', icon: 'profile', href: resolve('/(app)/settings/profile') },
 		{ label: 'Appearance', icon: 'appearance', href: resolve('/(app)/settings/appearance') },
@@ -52,7 +54,10 @@ export function settingsNav({ notebook: w, local, instanceAdmin }: NavFor): NavG
 		// On this computer, Security is its Recent activity alone: tokens made
 		// and revoked, for a program working there.
 		{ label: 'Security', icon: 'security', href: resolve('/(app)/settings/security') },
-		{ label: 'API tokens', icon: 'tokens', href: resolve('/(app)/settings/tokens') }
+		{ label: 'API tokens', icon: 'tokens', href: resolve('/(app)/settings/tokens') },
+		...(desktop
+			? [{ label: 'Desktop app', icon: 'app' as const, href: resolve('/(app)/settings/app') }]
+			: [])
 	];
 	const groups: NavGroup[] = [{ id: 'you', label: 'You', items: you }];
 	if (w) {

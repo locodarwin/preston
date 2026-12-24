@@ -804,6 +804,11 @@ export const HELP: Topic[] = [
 				keywords: ['browser', 'passkey', 'sign in']
 			},
 			{
+				id: 'quick-note',
+				title: 'A quick note from any program',
+				keywords: ['shortcut', 'global', 'system', 'wayland', 'x11', 'keys', 'command']
+			},
+			{
 				id: 'this-computer',
 				title: 'Keeping it on this computer',
 				keywords: ['local', 'backup', 'folder', 'delete', 'remove']

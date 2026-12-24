@@ -69,6 +69,24 @@
 	starts with http:// is <HelpLink topic="offline-and-sync" section="https">different</HelpLink>.
 </p>
 
+<h2 id="quick-note" tabindex="-1">A quick note from any program</h2>
+<p>
+	Press Ctrl+Alt+N in any program while the app is open: Preston comes forward with a quick note,
+	ready to type in. As everywhere, what you type is kept at once. It goes in the place you have
+	open, or in the last one you had open.
+</p>
+<p>
+	Change the keys, or take them away, in Settings, Desktop app. They need two of Ctrl, Alt and Shift
+	with a letter, a digit or Space, and can't be keys that other programs use a lot, such as a
+	terminal's copy and paste. If another program has them already, that page says so.
+</p>
+<p>
+	On Linux the keys work under X11. Wayland, which many systems use now, lets no program take keys.
+	There, Settings, Desktop app shows a command that opens a quick note. In your system's own
+	settings, add a keyboard shortcut that runs it. The command also starts Preston if it isn't open.
+	Whether the window comes to the front is up to your system.
+</p>
+
 <h2 id="this-computer" tabindex="-1">Keeping it on this computer</h2>
 <p>
 	With this, there is no server and no account, and nothing leaves your computer. The app runs

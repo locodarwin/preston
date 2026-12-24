@@ -357,3 +357,46 @@ test('in a browser, the forget page does nothing', async ({ browser }) => {
 	expect(await signedIn(page)).toBe(true);
 	await context.close();
 });
+
+test("the app's settings change the keys for a quick note from any program", async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'the desktop app is on a desktop');
+	const { context, page } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ida');
+	await context.addInitScript(() => {
+		const w = window as unknown as Record<string, unknown>;
+		let keys = 'Mod+Alt+n';
+		w.asked = false;
+		w.__TAURI_INTERNALS__ = {
+			invoke: async (command: string, args?: { keys: string }) => {
+				if (command === 'desktop_settings')
+					return { keys, problem: null, takes_keys: true, command: 'preston --quick-note' };
+				if (command === 'desktop_set_quick_keys') {
+					if (args!.keys === 'Mod+Shift+v') throw 'Other programs use those keys. Choose others.';
+					keys = args!.keys;
+				}
+				if (command === 'desktop_take_quick') return w.asked;
+				return undefined;
+			}
+		};
+	});
+	await page.goto('/settings/app');
+	const main = page.getByRole('main');
+	await expect(main.getByText('N', { exact: true })).toBeVisible();
+	await main.getByRole('button', { name: 'Change' }).click();
+	await page.keyboard.press('Control+Shift+v');
+	await expect(main.getByRole('alert')).toContainText('Other programs use those keys');
+	await main.getByRole('button', { name: 'Change' }).click();
+	await page.keyboard.press('Control+Alt+j');
+	await expect(main.getByText('J', { exact: true })).toBeVisible();
+	await expect(main.getByRole('alert')).toHaveCount(0);
+
+	// The keys pressed in another program: the note is there to type in.
+	await page.evaluate(() => {
+		(window as unknown as { asked: boolean }).asked = true;
+		window.dispatchEvent(new Event('preston-quick-note'));
+	});
+	await expect(page.getByRole('dialog', { name: 'Quick note' })).toBeVisible();
+	await context.close();
+});

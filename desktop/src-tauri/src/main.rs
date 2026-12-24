@@ -6,6 +6,7 @@
 mod confirm;
 mod local;
 mod places;
+mod quick;
 mod signin;
 mod updates;
 
@@ -93,6 +94,10 @@ struct App {
     notice: Mutex<Option<String>>,
     /// The app is closing, once its page has saved.
     closing: AtomicBool,
+    /// When a quick note was asked for that no page has opened yet, and why its keys don't
+    /// work, if they don't (src/quick.rs).
+    quick: Mutex<Option<Instant>>,
+    quick_problem: Mutex<Option<String>>,
     /// The newer version of this app, once there is one (src/updates.rs).
     updates: updates::Updates,
 }
@@ -252,6 +257,14 @@ fn window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     app.get_webview_window("main")
 }
 
+/// Brings the window forward.
+fn show_window(app: &AppHandle) {
+    let Some(w) = window(app) else { return };
+    let _ = w.unminimize();
+    let _ = w.show();
+    let _ = w.set_focus();
+}
+
 /// Pages from a place may use these commands and nothing else. Linux can't tell a frame
 /// from the window, so a place's own pages keep frame-ancestors 'none'.
 fn allow_place(app: &AppHandle, origin: &str) {
@@ -259,6 +272,9 @@ fn allow_place(app: &AppHandle, origin: &str) {
         "allow-desktop-take-sign-in",
         "allow-desktop-take-forget",
         "allow-desktop-forgot",
+        "allow-desktop-take-quick",
+        "allow-desktop-settings",
+        "allow-desktop-set-quick-keys",
     ];
     if app.state::<App>().smoke.is_some() {
         permissions.push("allow-smoke-report");
@@ -1202,20 +1218,26 @@ fn on_menu(app: &AppHandle, id: &str) {
         }
         other => {
             if let Some(place) = other.strip_prefix("place:") {
-                if places::is_local(place) {
-                    let (inner, place) = (app.clone(), place.to_string());
-                    tauri::async_runtime::spawn_blocking(move || {
-                        if let Err(e) = show_local(&inner, &place) {
-                            eprintln!("{e}");
-                            show_start(&inner, None);
-                        }
-                    });
-                } else {
-                    let _ = show_server(app, place);
-                }
+                go_to_place(app, place);
             }
         }
     }
+}
+
+/// Shows a place on the list, or the Places screen when it can't start.
+fn go_to_place(app: &AppHandle, id: &str) {
+    if !places::is_local(id) {
+        let _ = show_server(app, id);
+        return;
+    }
+    let (inner, id) = (app.clone(), id.to_string());
+    // Starting it blocks, and the window has to stay alive meanwhile.
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(e) = show_local(&inner, &id) {
+            eprintln!("{e}");
+            show_start(&inner, None);
+        }
+    });
 }
 
 fn main() {
@@ -1228,11 +1250,12 @@ fn main() {
     }
     let loaded = places::load(&home);
     let built = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            // A second launch brings this one forward.
-            if let Some(w) = window(app) {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            // A second launch brings this one forward, with a quick note if that asks for one.
+            if args.iter().skip(1).any(|a| a == quick::ARGUMENT) {
+                quick::open(app);
+            } else {
+                show_window(app);
             }
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
@@ -1260,6 +1283,8 @@ fn main() {
             forgets: AtomicU64::new(0),
             notice: Mutex::new(None),
             closing: AtomicBool::new(false),
+            quick: Mutex::new(None),
+            quick_problem: Mutex::new(None),
             updates: Default::default(),
         })
         .invoke_handler(tauri::generate_handler![
@@ -1278,6 +1303,9 @@ fn main() {
             desktop_take_sign_in,
             desktop_take_forget,
             desktop_forgot,
+            quick::desktop_take_quick,
+            quick::desktop_settings,
+            quick::desktop_set_quick_keys,
             smoke_report
         ])
         .setup(move |tauri_app| {
@@ -1400,20 +1428,11 @@ fn main() {
                 });
             } else {
                 updates::start(&app);
-                match last {
-                    Some(id) if places::is_local(&id) => {
-                        let inner = app.clone();
-                        std::thread::spawn(move || {
-                            if let Err(e) = show_local(&inner, &id) {
-                                eprintln!("{e}");
-                                show_start(&inner, None);
-                            }
-                        });
-                    }
-                    Some(origin) => {
-                        let _ = show_server(&app, &origin);
-                    }
-                    None => {}
+                quick::start(&app);
+                if std::env::args().skip(1).any(|a| a == quick::ARGUMENT) {
+                    quick::open(&app);
+                } else if let Some(id) = last {
+                    go_to_place(&app, &id);
                 }
             }
             Ok(())

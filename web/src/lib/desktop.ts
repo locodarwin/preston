@@ -47,6 +47,44 @@ export function desktopForgot(outcome: 'done' | 'canceled' | 'failed', ended: bo
 	return call('desktop_forgot', { outcome, ended });
 }
 
+/** The app's own settings on this computer (desktop/src-tauri/src/quick.rs). */
+export interface AppSettings {
+	/** The keys that open a quick note from any program, as a binding, or none. */
+	keys: string;
+	/** Why they don't work, if they don't. */
+	problem: string | null;
+	/** Whether the system lets a program take keys. */
+	takes_keys: boolean;
+	/** What opens a quick note, for a shortcut set in the system's own settings. */
+	command: string;
+}
+
+/** The app's settings; null in a browser, or in an app older than these. */
+export async function appSettings(): Promise<AppSettings | null> {
+	return ((await call('desktop_settings').catch(() => null)) as AppSettings | null) ?? null;
+}
+
+/** Changes the keys for a quick note from any program. Fails with why they can't be had. */
+export const setQuickKeys = (keys: string) => call('desktop_set_quick_keys', { keys });
+
+const QUICK = 'preston-quick-note';
+
+/**
+ * Opens a quick note whenever the app is asked for one, now if it was before this page had
+ * loaded. Undone by the function it returns.
+ */
+export function followQuickNote(open: () => void): () => void {
+	if (!isDesktop()) return () => {};
+	const look = () =>
+		void call('desktop_take_quick').then(
+			(asked) => asked === true && open(),
+			() => {} // An app older than this.
+		);
+	look();
+	window.addEventListener(QUICK, look);
+	return () => window.removeEventListener(QUICK, look);
+}
+
 /** Goes where a link for a new tab leads, keeping the window on Preston for a stored file. */
 const go = (href: string, name: string) =>
 	void import('./storedFile').then((m) => m.follow(href, name));

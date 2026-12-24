@@ -19,6 +19,9 @@ fn main() {
             "desktop_take_sign_in",
             "desktop_take_forget",
             "desktop_forgot",
+            "desktop_take_quick",
+            "desktop_settings",
+            "desktop_set_quick_keys",
             "smoke_report",
         ])),
     )

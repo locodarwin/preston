@@ -40,7 +40,7 @@
 	import { preferences } from '#lib/preferences.svelte.js';
 	import { quickNote, quickNotes } from '#lib/quickNote.svelte.js';
 	import { session } from '#lib/session.svelte.js';
-	import { keepLinksInWindow } from '#lib/desktop.js';
+	import { followQuickNote, keepLinksInWindow } from '#lib/desktop.js';
 	import { loadSignout } from '#lib/arriving.js';
 	import { recovered } from '#lib/recovered/recovered.svelte.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
@@ -281,6 +281,7 @@
 	const inHelp = $derived(page.url.pathname.startsWith(helpHref));
 
 	$effect(keepLinksInWindow);
+	$effect(() => followQuickNote(quickNote));
 </script>
 
 <svelte:window onkeydown={keys} />
