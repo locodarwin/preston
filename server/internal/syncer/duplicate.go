@@ -31,6 +31,7 @@ type copying struct {
 	q          store.Queries
 	tx         *sql.Tx
 	actor      string
+	v          *viewer // who copies, if what they do is to be undone (runs.go)
 	notebookID string
 	now        time.Time
 	// pairs are the IDs copied so far, each with the copy's: texts and values name them too.
@@ -94,6 +95,11 @@ func (c *copying) rows(ctx context.Context, from string, to *row, names []string
 			if err := logChange(ctx, c.q, c.actor, c.notebookID, e, made, fields, in, c.now); err != nil {
 				return err
 			}
+			if c.v != nil {
+				if err := c.s.remember(ctx, c.tx, c.v, e, made, nil, fields, c.now); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return nil
@@ -147,7 +153,7 @@ func (s *Service) DuplicateNote(ctx context.Context, userID, notebookID, noteID,
 				return refuse(apperr.Invalid, "", "There are too many notes under this one to copy at once. Copy them in parts.")
 			}
 		}
-		c := &copying{s: s, q: q, tx: tx, actor: v.actor, notebookID: notebookID, now: s.now()}
+		c := &copying{s: s, q: q, tx: tx, actor: v.actor, v: v, notebookID: notebookID, now: s.now()}
 		fresh := map[string]string{}
 		for _, r := range notes {
 			fresh[r.id] = uuid.NewString()

@@ -175,6 +175,9 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 		if err := deleteUserRows(ctx, q, user); err != nil {
 			return err
 		}
+		if err := q.AnonymizeBots(ctx, sqlitedb.AnonymizeBotsParams{OwnerID: sql.NullString{String: userID, Valid: true}, Now: store.NullNow()}); err != nil {
+			return err
+		}
 		return q.AnonymizeUser(ctx, sqlitedb.AnonymizeUserParams{
 			ID: userID, Email: "deleted-" + userID + "@deleted.invalid", Now: store.NullNow(),
 		})

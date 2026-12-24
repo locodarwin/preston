@@ -455,6 +455,11 @@ func maintain(ctx context.Context, log *slog.Logger, s *syncer.Service, acc *acc
 	} else if n.Changes > 0 || n.Ops > 0 {
 		log.Info("compacted the sync log", "changes", n.Changes, "ops", n.Ops)
 	}
+	if n, err := s.ForgetRuns(ctx, now); err != nil {
+		log.Warn("forget what agents did", "err", err)
+	} else if n > 0 {
+		log.Info("forgot what agents did, past the time to undo it", "runs", n)
+	}
 	if n, err := s.Purge(ctx); err != nil {
 		log.Warn("purge", "err", err)
 	} else if n > 0 {

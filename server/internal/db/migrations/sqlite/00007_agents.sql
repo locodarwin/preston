@@ -39,19 +39,19 @@ CREATE TABLE agent_runs (
 );
 CREATE INDEX agent_runs_user ON agent_runs (user_id, last_at);
 
--- What a run changed. A row it touched is here once, with its fields as they were before
--- the run and the clocks the run gave them, by which an undo tells what has changed since.
--- Each write of a note's text is a row of its own, with the text after it too.
+-- What a run changed: each row it touched once, with those of its fields as they were
+-- before and as the run left them, by which an undo tells what has changed since. note_id
+-- is the note the row is or hangs off.
 CREATE TABLE agent_changes (
 	run_id      TEXT NOT NULL REFERENCES agent_runs (id) ON DELETE CASCADE,
 	seq         BIGINT NOT NULL,
 	notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
 	entity      TEXT NOT NULL,
 	entity_id   TEXT NOT NULL,
+	note_id     TEXT,
 	made        BOOLEAN NOT NULL,
 	was         TEXT NOT NULL,
-	clocks      TEXT NOT NULL,
-	became      TEXT,
+	became      TEXT NOT NULL,
 	PRIMARY KEY (run_id, seq)
 );
 CREATE INDEX agent_changes_row ON agent_changes (run_id, entity_id);

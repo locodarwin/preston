@@ -12,6 +12,8 @@ import (
 
 type Querier interface {
 	AcceptInvite(ctx context.Context, arg AcceptInviteParams) (int64, error)
+	// With the account of the person whose they are.
+	AnonymizeBots(ctx context.Context, arg AnonymizeBotsParams) error
 	AnonymizeUser(ctx context.Context, arg AnonymizeUserParams) error
 	// AppCodePaused counts 1 when wrong codes paused signing in with an app's
 	// code for the person, else 0.
@@ -49,6 +51,8 @@ type Querier interface {
 	CountUnusedRecoveryCodes(ctx context.Context) ([]CountUnusedRecoveryCodesRow, error)
 	CountUserThemes(ctx context.Context, userID string) (int64, error)
 	CountUsers(ctx context.Context) (int64, error)
+	// Bots
+	CreateBot(ctx context.Context, arg CreateBotParams) error
 	// WebAuthn ceremonies
 	CreateChallenge(ctx context.Context, arg CreateChallengeParams) error
 	// Email changes
@@ -77,6 +81,8 @@ type Querier interface {
 	DeleteAllSecondStepDue(ctx context.Context) error
 	DeleteApiTokenNotebooks(ctx context.Context, tokenID string) error
 	DeleteAppCodeTries(ctx context.Context, email string) error
+	// Its name stays, on what it did.
+	DeleteBot(ctx context.Context, arg DeleteBotParams) error
 	DeleteChangesThrough(ctx context.Context, arg DeleteChangesThroughParams) (int64, error)
 	DeleteClosedInvites(ctx context.Context, before time.Time) (int64, error)
 	// Upkeep: sign-in tokens and records past their use, removed hourly.
@@ -167,6 +173,7 @@ type Querier interface {
 	GetApiToken(ctx context.Context, arg GetApiTokenParams) (ApiToken, error)
 	GetApiTokenByHash(ctx context.Context, tokenHash string) (ApiToken, error)
 	GetAvatarOwner(ctx context.Context, avatar sql.NullString) (string, error)
+	GetBot(ctx context.Context, arg GetBotParams) (User, error)
 	GetChangeSeq(ctx context.Context, id string) (int64, error)
 	// One query file for both dialects. Parameters use sqlc.arg() so the SQL
 	// is the same for SQLite and Postgres; keep to syntax both understand.
@@ -248,6 +255,9 @@ type Querier interface {
 	ListApiTokenNotebooks(ctx context.Context, tokenID string) ([]string, error)
 	// Someone's tokens not revoked, newest first; those expired stay until revoked.
 	ListApiTokens(ctx context.Context, userID string) ([]ApiToken, error)
+	// The tokens of someone's bots that are not revoked, newest first.
+	ListBotTokens(ctx context.Context, ownerID string) ([]ApiToken, error)
+	ListBots(ctx context.Context, ownerID sql.NullString) ([]User, error)
 	// Whom a stretch of changes is for: each scope in it, once (syncer's scope).
 	ListChangedScopes(ctx context.Context, arg ListChangedScopesParams) ([]sql.NullString, error)
 	ListChanges(ctx context.Context, arg ListChangesParams) ([]ChangeLog, error)
@@ -408,6 +418,7 @@ type Querier interface {
 	RevokeSessionByTokenHash(ctx context.Context, arg RevokeSessionByTokenHashParams) error
 	// Ends every token someone made when an admin signs them out everywhere: a
 	// token outlives sessions, so a stolen one would.
+	// Their bots' go too.
 	RevokeUserApiTokens(ctx context.Context, arg RevokeUserApiTokensParams) error
 	// Signs a user out everywhere, returning the sessions that ended.
 	RevokeUserSessions(ctx context.Context, arg RevokeUserSessionsParams) ([]string, error)
@@ -415,6 +426,7 @@ type Querier interface {
 	// names, returning the sessions that ended.
 	RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUserSessionsByOthersParams) ([]string, error)
 	SetApiTokenAllNotebooks(ctx context.Context, arg SetApiTokenAllNotebooksParams) error
+	SetBotOff(ctx context.Context, arg SetBotOffParams) error
 	SetInstanceAdmin(ctx context.Context, arg SetInstanceAdminParams) error
 	SetMemberResetSeq(ctx context.Context, arg SetMemberResetSeqParams) error
 	SetNotificationEmailed(ctx context.Context, arg SetNotificationEmailedParams) error

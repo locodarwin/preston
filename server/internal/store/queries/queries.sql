@@ -1176,7 +1176,15 @@ RETURNING name;
 -- name: RevokeUserApiTokens :exec
 -- Ends every token someone made when an admin signs them out everywhere: a
 -- token outlives sessions, so a stolen one would.
-UPDATE api_tokens SET revoked_at = sqlc.arg(now) WHERE user_id = sqlc.arg(user_id) AND revoked_at IS NULL;
+-- Their bots' go too.
+UPDATE api_tokens SET revoked_at = sqlc.arg(now) WHERE revoked_at IS NULL
+    AND (user_id = sqlc.arg(user_id) OR user_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(sqlc.arg(user_id) AS TEXT)));
+
+-- name: ListBotTokens :many
+-- The tokens of someone's bots that are not revoked, newest first.
+SELECT * FROM api_tokens WHERE revoked_at IS NULL
+    AND user_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(sqlc.arg(owner_id) AS TEXT))
+ORDER BY created_at DESC, id DESC;
 
 -- name: DeleteMemberApiTokenNotebooks :exec
 -- Takes a notebook someone leaves out of what their tokens reach, so a
@@ -1226,7 +1234,32 @@ UPDATE api_tokens SET last_used_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND (last_used_at IS NULL OR last_used_at < sqlc.arg(before));
 
 -- name: DeleteUserApiTokens :exec
-DELETE FROM api_tokens WHERE user_id = sqlc.arg(user_id);
+DELETE FROM api_tokens WHERE user_id = sqlc.arg(user_id)
+    OR user_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(sqlc.arg(user_id) AS TEXT));
+
+-- Bots
+
+-- name: CreateBot :exec
+INSERT INTO users (id, email, name, is_instance_admin, settings, created_at, updated_at, bot_of)
+VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.arg(name), FALSE, '{}', sqlc.arg(now), sqlc.arg(now), sqlc.narg(owner_id));
+
+-- name: ListBots :many
+SELECT * FROM users WHERE bot_of = sqlc.narg(owner_id) AND deleted_at IS NULL ORDER BY name, id;
+
+-- name: GetBot :one
+SELECT * FROM users WHERE id = sqlc.arg(id) AND bot_of = sqlc.narg(owner_id) AND deleted_at IS NULL;
+
+-- name: SetBotOff :exec
+UPDATE users SET bot_off_at = sqlc.narg(off_at), updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
+
+-- name: DeleteBot :exec
+-- Its name stays, on what it did.
+UPDATE users SET deleted_at = sqlc.arg(now), avatar = NULL, updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
+
+-- name: AnonymizeBots :exec
+-- With the account of the person whose they are.
+UPDATE users SET name = 'Deleted user', avatar = NULL, deleted_at = sqlc.arg(now), updated_at = sqlc.arg(now)
+WHERE bot_of = sqlc.narg(owner_id);
 
 -- Signing in to the desktop app
 

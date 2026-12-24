@@ -21,6 +21,10 @@ func (p pgQueries) AcceptInvite(ctx context.Context, arg sqlitedb.AcceptInvitePa
 	return p.q.AcceptInvite(ctx, pgdb.AcceptInviteParams(arg))
 }
 
+func (p pgQueries) AnonymizeBots(ctx context.Context, arg sqlitedb.AnonymizeBotsParams) error {
+	return p.q.AnonymizeBots(ctx, pgdb.AnonymizeBotsParams(arg))
+}
+
 func (p pgQueries) AnonymizeUser(ctx context.Context, arg sqlitedb.AnonymizeUserParams) error {
 	return p.q.AnonymizeUser(ctx, pgdb.AnonymizeUserParams(arg))
 }
@@ -116,6 +120,10 @@ func (p pgQueries) CountUsers(ctx context.Context) (int64, error) {
 	return p.q.CountUsers(ctx)
 }
 
+func (p pgQueries) CreateBot(ctx context.Context, arg sqlitedb.CreateBotParams) error {
+	return p.q.CreateBot(ctx, pgdb.CreateBotParams(arg))
+}
+
 func (p pgQueries) CreateChallenge(ctx context.Context, arg sqlitedb.CreateChallengeParams) error {
 	return p.q.CreateChallenge(ctx, pgdb.CreateChallengeParams(arg))
 }
@@ -174,6 +182,10 @@ func (p pgQueries) DeleteApiTokenNotebooks(ctx context.Context, tokenID string) 
 
 func (p pgQueries) DeleteAppCodeTries(ctx context.Context, email string) error {
 	return p.q.DeleteAppCodeTries(ctx, email)
+}
+
+func (p pgQueries) DeleteBot(ctx context.Context, arg sqlitedb.DeleteBotParams) error {
+	return p.q.DeleteBot(ctx, pgdb.DeleteBotParams(arg))
 }
 
 func (p pgQueries) DeleteChangesThrough(ctx context.Context, arg sqlitedb.DeleteChangesThroughParams) (int64, error) {
@@ -437,6 +449,11 @@ func (p pgQueries) GetAvatarOwner(ctx context.Context, avatar sql.NullString) (s
 	return p.q.GetAvatarOwner(ctx, avatar)
 }
 
+func (p pgQueries) GetBot(ctx context.Context, arg sqlitedb.GetBotParams) (sqlitedb.User, error) {
+	v, err := p.q.GetBot(ctx, pgdb.GetBotParams(arg))
+	return sqlitedb.User(v), err
+}
+
 func (p pgQueries) GetChangeSeq(ctx context.Context, id string) (int64, error) {
 	return p.q.GetChangeSeq(ctx, id)
 }
@@ -676,6 +693,24 @@ func (p pgQueries) ListApiTokens(ctx context.Context, userID string) ([]sqlitedb
 	out := make([]sqlitedb.ApiToken, len(v))
 	for i := range v {
 		out[i] = sqlitedb.ApiToken(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListBotTokens(ctx context.Context, ownerID string) ([]sqlitedb.ApiToken, error) {
+	v, err := p.q.ListBotTokens(ctx, ownerID)
+	out := make([]sqlitedb.ApiToken, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ApiToken(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListBots(ctx context.Context, ownerID sql.NullString) ([]sqlitedb.User, error) {
+	v, err := p.q.ListBots(ctx, ownerID)
+	out := make([]sqlitedb.User, len(v))
+	for i := range v {
+		out[i] = sqlitedb.User(v[i])
 	}
 	return out, err
 }
@@ -1167,6 +1202,10 @@ func (p pgQueries) RevokeUserSessionsByOthers(ctx context.Context, arg sqlitedb.
 
 func (p pgQueries) SetApiTokenAllNotebooks(ctx context.Context, arg sqlitedb.SetApiTokenAllNotebooksParams) error {
 	return p.q.SetApiTokenAllNotebooks(ctx, pgdb.SetApiTokenAllNotebooksParams(arg))
+}
+
+func (p pgQueries) SetBotOff(ctx context.Context, arg sqlitedb.SetBotOffParams) error {
+	return p.q.SetBotOff(ctx, pgdb.SetBotOffParams(arg))
 }
 
 func (p pgQueries) SetInstanceAdmin(ctx context.Context, arg sqlitedb.SetInstanceAdminParams) error {

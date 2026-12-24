@@ -48,7 +48,8 @@ type secrets struct {
 
 func newSecrets(t *testing.T, d *db.DB) *secrets {
 	t.Helper()
-	s := newServerOn(t, d)
+	// Every endpoint is asked more often than one person's script may.
+	s := newServerWith(t, d, func(d *Deps) { d.APIReadsPerMinute, d.APIWritesPerMinute = 100_000, 100_000 })
 	owner := s.browser(t)
 	s.setup(t, owner)
 	_, lib := owner.do("POST", "/notebooks", map[string]string{"name": "Harbor Press"})

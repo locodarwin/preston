@@ -25,10 +25,10 @@ type AgentChange struct {
 	NotebookID string
 	Entity     string
 	EntityID   string
+	NoteID     sql.NullString
 	Made       bool
 	Was        string
-	Clocks     string
-	Became     sql.NullString
+	Became     string
 }
 
 type AgentPlace struct {

@@ -365,7 +365,7 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 			continue
 		}
 		var who *string
-		if json.Unmarshal(raw, &who) != nil || who != nil && *who != v.actor {
+		if json.Unmarshal(raw, &who) != nil || who != nil && *who != v.self(e, &f) {
 			return nil, false, &apperr.Error{Kind: apperr.Forbidden, Message: f.name + " must be you.", Field: f.name}
 		}
 	}

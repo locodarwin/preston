@@ -217,7 +217,7 @@ func checkCheckout(ctx context.Context, q store.Queries, tx *sql.Tx, dialect db.
 		}
 		fileID, _ := r.values["file_id"].(string)
 		notebookID, holder, at, found, err := fileHolder(ctx, tx, dialect, fileID)
-		if err != nil || !found || notebookID != r.notebookID || holder == "" || holder == v.actor {
+		if err != nil || !found || notebookID != r.notebookID || holder == "" || v.is(holder) {
 			return err
 		}
 		then := "A new version can be added once it's checked in."
@@ -249,7 +249,7 @@ func checkFileCheckout(ctx context.Context, q store.Queries, tx *sql.Tx, dialect
 	if slices.Contains(accepted, "checked_out_by") && before != after {
 		switch {
 		// Taking someone's check-out, or releasing it without the right.
-		case before != "" && before != v.actor && (after != "" || !v.mayRelease(&row{values: previous})):
+		case before != "" && !v.is(before) && (after != "" || !v.mayRelease(&row{values: previous})):
 			return checkedOut(ctx, q, "checked_out_by", v.actor, before, at, now, "Only they can check it in, or an owner or admin can release it.")
 		case after != "" && r.values["deleted_at"] != nil:
 			return refuse(apperr.Invalid, "checked_out_by", "This file is in the trash. Bring it back before checking it out.")
@@ -257,7 +257,7 @@ func checkFileCheckout(ctx context.Context, q store.Queries, tx *sql.Tx, dialect
 	}
 	// Deleting it while someone else holds it, before this op and after.
 	deleting := slices.Contains(accepted, "deleted_at") && r.values["deleted_at"] != nil && previous["deleted_at"] == nil
-	if deleting && before != "" && before != v.actor && after == before {
+	if deleting && before != "" && !v.is(before) && after == before {
 		return checkedOut(ctx, q, "deleted_at", v.actor, before, at, now, "It can be deleted once it's checked in.")
 	}
 	return nil

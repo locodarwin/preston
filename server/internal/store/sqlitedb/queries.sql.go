@@ -28,6 +28,22 @@ func (q *Queries) AcceptInvite(ctx context.Context, arg AcceptInviteParams) (int
 	return result.RowsAffected()
 }
 
+const anonymizeBots = `-- name: AnonymizeBots :exec
+UPDATE users SET name = 'Deleted user', avatar = NULL, deleted_at = ?1, updated_at = ?1
+WHERE bot_of = ?2
+`
+
+type AnonymizeBotsParams struct {
+	Now     sql.NullTime
+	OwnerID sql.NullString
+}
+
+// With the account of the person whose they are.
+func (q *Queries) AnonymizeBots(ctx context.Context, arg AnonymizeBotsParams) error {
+	_, err := q.db.ExecContext(ctx, anonymizeBots, arg.Now, arg.OwnerID)
+	return err
+}
+
 const anonymizeUser = `-- name: AnonymizeUser :exec
 UPDATE users SET name = 'Deleted user', email = ?1, settings = '{}', is_instance_admin = FALSE,
     avatar = NULL, deleted_at = ?2, updated_at = ?2
@@ -400,6 +416,32 @@ func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const createBot = `-- name: CreateBot :exec
+
+INSERT INTO users (id, email, name, is_instance_admin, settings, created_at, updated_at, bot_of)
+VALUES (?1, ?2, ?3, FALSE, '{}', ?4, ?4, ?5)
+`
+
+type CreateBotParams struct {
+	ID      string
+	Email   string
+	Name    string
+	Now     time.Time
+	OwnerID sql.NullString
+}
+
+// Bots
+func (q *Queries) CreateBot(ctx context.Context, arg CreateBotParams) error {
+	_, err := q.db.ExecContext(ctx, createBot,
+		arg.ID,
+		arg.Email,
+		arg.Name,
+		arg.Now,
+		arg.OwnerID,
+	)
+	return err
+}
+
 const createChallenge = `-- name: CreateChallenge :exec
 
 INSERT INTO webauthn_challenges (id, user_id, kind, data, expires_at)
@@ -750,6 +792,21 @@ DELETE FROM app_code_tries WHERE email = ?1
 
 func (q *Queries) DeleteAppCodeTries(ctx context.Context, email string) error {
 	_, err := q.db.ExecContext(ctx, deleteAppCodeTries, email)
+	return err
+}
+
+const deleteBot = `-- name: DeleteBot :exec
+UPDATE users SET deleted_at = ?1, avatar = NULL, updated_at = ?1 WHERE id = ?2
+`
+
+type DeleteBotParams struct {
+	Now sql.NullTime
+	ID  string
+}
+
+// Its name stays, on what it did.
+func (q *Queries) DeleteBot(ctx context.Context, arg DeleteBotParams) error {
+	_, err := q.db.ExecContext(ctx, deleteBot, arg.Now, arg.ID)
 	return err
 }
 
@@ -1156,6 +1213,7 @@ func (q *Queries) DeleteSubnotebookPerson(ctx context.Context, arg DeleteSubnote
 
 const deleteUserApiTokens = `-- name: DeleteUserApiTokens :exec
 DELETE FROM api_tokens WHERE user_id = ?1
+    OR user_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(?1 AS TEXT))
 `
 
 func (q *Queries) DeleteUserApiTokens(ctx context.Context, userID string) error {
@@ -1601,6 +1659,34 @@ func (q *Queries) GetAvatarOwner(ctx context.Context, avatar sql.NullString) (st
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const getBot = `-- name: GetBot :one
+SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar, bot_of, bot_off_at FROM users WHERE id = ?1 AND bot_of = ?2 AND deleted_at IS NULL
+`
+
+type GetBotParams struct {
+	ID      string
+	OwnerID sql.NullString
+}
+
+func (q *Queries) GetBot(ctx context.Context, arg GetBotParams) (User, error) {
+	row := q.db.QueryRowContext(ctx, getBot, arg.ID, arg.OwnerID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.IsInstanceAdmin,
+		&i.Settings,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.Avatar,
+		&i.BotOf,
+		&i.BotOffAt,
+	)
+	return i, err
 }
 
 const getChangeSeq = `-- name: GetChangeSeq :one
@@ -2859,6 +2945,86 @@ func (q *Queries) ListApiTokens(ctx context.Context, userID string) ([]ApiToken,
 			&i.LastUsedAt,
 			&i.RevokedAt,
 			&i.AllNotebooks,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBotTokens = `-- name: ListBotTokens :many
+SELECT id, user_id, name, token_hash, can_write, created_at, expires_at, last_used_at, revoked_at, all_notebooks FROM api_tokens WHERE revoked_at IS NULL
+    AND user_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(?1 AS TEXT))
+ORDER BY created_at DESC, id DESC
+`
+
+// The tokens of someone's bots that are not revoked, newest first.
+func (q *Queries) ListBotTokens(ctx context.Context, ownerID string) ([]ApiToken, error) {
+	rows, err := q.db.QueryContext(ctx, listBotTokens, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ApiToken
+	for rows.Next() {
+		var i ApiToken
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Name,
+			&i.TokenHash,
+			&i.CanWrite,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.LastUsedAt,
+			&i.RevokedAt,
+			&i.AllNotebooks,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBots = `-- name: ListBots :many
+SELECT id, email, name, is_instance_admin, settings, created_at, updated_at, deleted_at, avatar, bot_of, bot_off_at FROM users WHERE bot_of = ?1 AND deleted_at IS NULL ORDER BY name, id
+`
+
+func (q *Queries) ListBots(ctx context.Context, ownerID sql.NullString) ([]User, error) {
+	rows, err := q.db.QueryContext(ctx, listBots, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.IsInstanceAdmin,
+			&i.Settings,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.Avatar,
+			&i.BotOf,
+			&i.BotOffAt,
 		); err != nil {
 			return nil, err
 		}
@@ -5242,7 +5408,8 @@ func (q *Queries) RevokeSessionByTokenHash(ctx context.Context, arg RevokeSessio
 }
 
 const revokeUserApiTokens = `-- name: RevokeUserApiTokens :exec
-UPDATE api_tokens SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL
+UPDATE api_tokens SET revoked_at = ?1 WHERE revoked_at IS NULL
+    AND (user_id = ?2 OR user_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(?2 AS TEXT)))
 `
 
 type RevokeUserApiTokensParams struct {
@@ -5252,6 +5419,7 @@ type RevokeUserApiTokensParams struct {
 
 // Ends every token someone made when an admin signs them out everywhere: a
 // token outlives sessions, so a stolen one would.
+// Their bots' go too.
 func (q *Queries) RevokeUserApiTokens(ctx context.Context, arg RevokeUserApiTokensParams) error {
 	_, err := q.db.ExecContext(ctx, revokeUserApiTokens, arg.Now, arg.UserID)
 	return err
@@ -5347,6 +5515,21 @@ type SetApiTokenAllNotebooksParams struct {
 
 func (q *Queries) SetApiTokenAllNotebooks(ctx context.Context, arg SetApiTokenAllNotebooksParams) error {
 	_, err := q.db.ExecContext(ctx, setApiTokenAllNotebooks, arg.AllNotebooks, arg.ID)
+	return err
+}
+
+const setBotOff = `-- name: SetBotOff :exec
+UPDATE users SET bot_off_at = ?1, updated_at = ?2 WHERE id = ?3
+`
+
+type SetBotOffParams struct {
+	OffAt sql.NullTime
+	Now   time.Time
+	ID    string
+}
+
+func (q *Queries) SetBotOff(ctx context.Context, arg SetBotOffParams) error {
+	_, err := q.db.ExecContext(ctx, setBotOff, arg.OffAt, arg.Now, arg.ID)
 	return err
 }
 

@@ -234,8 +234,18 @@ var tokenRoutes = map[string]string{
 	"GET /notebooks/{notebookId}/theme-use":                                       "none",
 	"GET /notebooks/{notebookId}/trash":                                           "read",
 	"GET /notebooks/{notebookId}/untidy":                                          "none",
-	"POST /mcp":                                                                   "read", // each tool is asked for again, as a request of its own
-	"GET /openapi.json":                                                           "none",
+	"GET /me/agent-runs":                                                          "none",
+	"POST /me/agent-runs/{runId}/undo":                                            "none",
+	"GET /me/bots":                                                                "none",
+	"POST /me/bots":                                                               "none",
+	"PATCH /me/bots/{botId}":                                                      "none",
+	"DELETE /me/bots/{botId}":                                                     "none",
+	"PUT /me/bots/{botId}/avatar":                                                 "none",
+	"DELETE /me/bots/{botId}/avatar":                                              "none",
+	"POST /me/bots/{botId}/tokens":                                                "none",
+	"DELETE /me/bots/{botId}/tokens/{tokenId}":                                    "none",
+	"POST /mcp":         "read", // each tool is asked for again, as a request of its own
+	"GET /openapi.json": "none",
 }
 
 type bearer struct{ secret string }
@@ -266,6 +276,27 @@ func (s *testServer) token(t *testing.T, c *client, write bool, places ...map[st
 
 func at(notebook, place string) map[string]any {
 	return map[string]any{"notebookId": notebook, "place": place}
+}
+
+// bot makes one of c's that reaches some places and returns its ID and a client that comes
+// with a token of its.
+func (s *testServer) bot(t *testing.T, c *client, name string, places ...map[string]any) (string, *client) {
+	t.Helper()
+	resp, made := c.do("POST", "/me/bots", map[string]any{"name": name})
+	if resp.StatusCode != 201 {
+		t.Fatalf("bot = %d %v", resp.StatusCode, made)
+	}
+	id := made["id"].(string)
+	if len(places) > 0 {
+		if resp, out := c.do("PATCH", "/me/bots/"+id, map[string]any{"places": places}); resp.StatusCode != 200 {
+			t.Fatalf("its places = %d %v", resp.StatusCode, out)
+		}
+	}
+	resp, token := c.do("POST", "/me/bots/"+id+"/tokens", map[string]any{"name": "Its token", "canWrite": true})
+	if resp.StatusCode != 201 {
+		t.Fatalf("its token = %d %v", resp.StatusCode, token)
+	}
+	return id, s.agent(t, token["secret"].(string))
 }
 
 // What a token may do is written down for every endpoint, and is so.
@@ -336,7 +367,8 @@ func newAgents(t *testing.T, d *db.DB) (*secrets, map[string]string) {
 	b.subnotebook = maps.Clone(b.subnotebook)
 	b.subnotebook["note_template"] = shared["note_template"]
 	b.open = given
-	b.people = map[string]*client{"token": b.s.token(t, b.author, true, at(b.ws, given["subnotebook"]))}
+	_, bot := b.s.bot(t, b.author, "Robin", at(b.ws, given["subnotebook"]))
+	b.people = map[string]*client{"token": b.s.token(t, b.author, true, at(b.ws, given["subnotebook"])), "bot": bot}
 	return b, given
 }
 
@@ -379,7 +411,9 @@ func TestATokenLosesWhatItsPersonDoes(t *testing.T) {
 		b := newSecrets(t, d)
 		person := b.people["member who edits"]
 		sub, note := b.subnotebook["subnotebook"], "/notebooks/"+b.ws+"/notes/"+b.subnotebook["note"]
-		agents := []*client{b.s.token(t, person, true), b.s.token(t, person, true, at(b.ws, sub))}
+		_, one := b.s.bot(t, person, "One", at(b.ws, sub))
+		_, whole := b.s.bot(t, person, "Whole", at(b.ws, "all"))
+		agents := []*client{b.s.token(t, person, true), b.s.token(t, person, true, at(b.ws, sub)), one, whole}
 		check := func(when string, read, write int) {
 			t.Helper()
 			for i, c := range agents {

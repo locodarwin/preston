@@ -4323,6 +4323,419 @@
         }
       }
     },
+    "/me/bots": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "listBots",
+        "description": "The caller's bots by name, with what each reaches and its tokens. Not open to a token.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Bot"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "createBot",
+        "description": "Makes a bot: an agent with a name, a picture and tokens of its own, whose changes show as its own. It reaches nothing until it is given places. 25 at most. Not open to a token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 60
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bot"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/bots/{botId}": {
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "changeBot",
+        "description": "Changes a bot's name or places, or switches it off or on. Off, its tokens do nothing from that moment. Places it did not reach before need a sign-in from the last ten minutes (403 sign_in_again). Not open to a token.",
+        "parameters": [
+          {
+            "name": "botId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "off": {
+                    "type": "boolean"
+                  },
+                  "places": {
+                    "$ref": "#/components/schemas/AgentPlaces"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The bot as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bot"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "deleteBot",
+        "description": "Ends a bot and its tokens. What it did stays, under its name. Not open to a token.",
+        "parameters": [
+          {
+            "name": "botId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/bots/{botId}/avatar": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "setBotAvatar",
+        "description": "Sets a bot's picture, as PUT /me/avatar sets yours, and counts as that does.",
+        "parameters": [
+          {
+            "name": "botId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The bot, with the new picture.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bot"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "removeBotAvatar",
+        "description": "Removes a bot's picture.",
+        "parameters": [
+          {
+            "name": "botId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bot, without a picture.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bot"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/bots/{botId}/tokens": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "createBotToken",
+        "description": "Makes an API token of a bot's, which reaches what the bot does. As POST /me/tokens, it needs a recent sign-in, goes in the security log and emails you, and the answer holds the token, shown only this once.",
+        "parameters": [
+          {
+            "name": "botId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "canWrite"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "canWrite": {
+                    "type": "boolean",
+                    "description": "False for read only."
+                  },
+                  "expiresInDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3650,
+                    "description": "Left out, it never expires."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewApiToken"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/bots/{botId}/tokens/{tokenId}": {
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "revokeBotToken",
+        "description": "Stops one of a bot's tokens working, at once.",
+        "parameters": [
+          {
+            "name": "botId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tokenId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/agent-runs": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "listAgentRuns",
+        "description": "What was done lately with the caller's own tokens, by one of their bots or by their rules, a run at a time, the newest first. What one token does with less than ten minutes between is one run, and so is what it sends with one Preston-Run header, a name of the agent's choosing. Runs are kept for 30 days. Not open to a token.",
+        "parameters": [
+          {
+            "name": "botId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "What this bot did."
+          },
+          {
+            "name": "rules",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "What the caller's rules did."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentRun"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/agent-runs/{runId}/undo": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "undoAgentRun",
+        "description": "Takes back all that a run did, as the caller. What someone has changed since stays, and so does what the caller may no longer change; kept names it. Not open to a token.",
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The run, undone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRun"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/invites/preview": {
       "post": {
         "tags": [
@@ -11702,6 +12115,159 @@
           }
         }
       },
+      "Bot": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "avatar",
+          "off",
+          "createdAt",
+          "places",
+          "tokens"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string",
+            "nullable": true,
+            "description": "The picture's path, /api/v1/avatars/<key>, or null to show initials."
+          },
+          "off": {
+            "type": "boolean",
+            "description": "Whether it is switched off."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "places": {
+            "$ref": "#/components/schemas/AgentPlaces"
+          },
+          "tokens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiToken"
+            }
+          }
+        }
+      },
+      "AgentRun": {
+        "type": "object",
+        "required": [
+          "id",
+          "actorId",
+          "name",
+          "startedAt",
+          "lastAt",
+          "notes",
+          "more",
+          "kept"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string",
+            "description": "Who it shows as."
+          },
+          "name": {
+            "type": "string",
+            "description": "What the token or the rule was called."
+          },
+          "ruleId": {
+            "type": "string",
+            "description": "The rule that did it."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "undoneAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "notes": {
+            "type": "array",
+            "description": "The first ten of the notes it made or changed that you still see.",
+            "items": {
+              "$ref": "#/components/schemas/AgentRunNote"
+            }
+          },
+          "more": {
+            "type": "integer",
+            "description": "How many other notes and things it touched."
+          },
+          "kept": {
+            "type": "array",
+            "description": "What undoing it left as it was.",
+            "items": {
+              "$ref": "#/components/schemas/AgentRunKept"
+            }
+          }
+        }
+      },
+      "AgentRunNote": {
+        "type": "object",
+        "required": [
+          "notebookId",
+          "id",
+          "name",
+          "made"
+        ],
+        "properties": {
+          "notebookId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "made": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AgentRunKept": {
+        "type": "object",
+        "required": [
+          "notebookId",
+          "noteId",
+          "name",
+          "entity",
+          "why"
+        ],
+        "properties": {
+          "notebookId": {
+            "type": "string"
+          },
+          "noteId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The note, or empty if you see it no more."
+          },
+          "entity": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      },
       "TokenReach": {
         "type": "object",
         "required": [
@@ -11931,7 +12497,9 @@
         "required": [
           "userId",
           "name",
-          "deleted"
+          "deleted",
+          "bot",
+          "avatar"
         ],
         "properties": {
           "userId": {
@@ -11939,6 +12507,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "bot": {
+            "type": "boolean",
+            "description": "True for a member's bot."
+          },
+          "avatar": {
+            "type": "string",
+            "nullable": true,
+            "description": "The address of a bot's picture."
           },
           "deleted": {
             "type": "boolean",

@@ -215,6 +215,8 @@ type viewer struct {
 	userID string
 	// actor is who what they do shows as: the person, or a bot of theirs (agent.go).
 	actor string
+	// undoes is whose work they take back, which is then theirs to change (runs.go).
+	undoes string
 	// only is what an agent reaches of the notebook, or nil for all that its person does.
 	only *reach
 	role authz.Role
@@ -235,6 +237,18 @@ type viewer struct {
 // serverViewer is the server acting for itself in someone's name.
 func serverViewer(userID string) *viewer {
 	return &viewer{userID: userID, actor: userID, role: authz.Owner, server: true, all: true}
+}
+
+// is says whether what names someone names who this is.
+func (v *viewer) is(id any) bool { return id == v.actor || v.undoes != "" && id == v.undoes }
+
+// self is who a field that only takes oneself is to name: what is private is the person's,
+// whoever did it for them.
+func (v *viewer) self(e *entity, f *field) string {
+	if f.name == e.privateTo {
+		return v.userID
+	}
+	return v.actor
 }
 
 func (v *viewer) guest() bool { return v.role == authz.Guest }
@@ -944,7 +958,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		if err := checkRowOfDoc(e, name, val, op); err != nil {
 			return err
 		}
-		if f.kind == kSelf && val != nil && val != v.actor {
+		if f.kind == kSelf && val != nil && val != v.self(e, f) {
 			return refuse(apperr.Forbidden, name, "%s must be you.", name)
 		}
 		// A REST write that sets a field to what it holds already is still
@@ -1118,7 +1132,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if err != nil {
 		return err
 	}
-	if e.owner != "" && r.exists && r.values[e.owner] != nil && r.values[e.owner] != v.actor {
+	if e.owner != "" && r.exists && r.values[e.owner] != nil && !v.is(r.values[e.owner]) {
 		onlyDeleting := len(accepted) == 1 && accepted[0] == "deleted_at"
 		if !onlyDeleting || !v.mayDeleteOthers(after) {
 			return refuse(apperr.Forbidden, "", "Only its author can change this %s.", e.label())
@@ -1128,7 +1142,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		// Deleting a thread takes its comments out of sight, and comments are
 		// their authors' to delete.
 		var others int
-		if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT COUNT(*) FROM note_comments WHERE thread_id = ? AND author_id <> ? AND deleted_at IS NULL"), r.id, v.actor).Scan(&others); err != nil {
+		if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT COUNT(*) FROM note_comments WHERE thread_id = ? AND author_id NOT IN (?, ?) AND deleted_at IS NULL"), r.id, v.actor, v.undoes).Scan(&others); err != nil {
 			return err
 		}
 		if others > 0 {
@@ -1220,7 +1234,10 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			return err
 		}
 	}
-	return nil
+	if op.derived {
+		return nil
+	}
+	return s.remember(ctx, tx, v, e, r, previous, accepted, now)
 }
 
 // follow sets fields on a row as part of what an op of hlc did to another,

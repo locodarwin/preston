@@ -75,6 +75,12 @@ func (s *Service) AvatarVisible(ctx context.Context, viewer store.User, key stri
 	if err != nil {
 		return false, err
 	}
+	if u, err := s.st.GetUser(ctx, owner); err != nil {
+		return false, err
+	} else if u.BotOf.Valid {
+		// A bot is met where its person is.
+		owner = u.BotOf.String
+	}
 	if owner == viewer.ID {
 		return true, nil
 	}

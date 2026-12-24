@@ -87,7 +87,10 @@ func (h *handlers) ListFormerMembers(w http.ResponseWriter, r *http.Request, not
 	}
 	out := make([]api.FormerMember, len(list))
 	for i, m := range list {
-		out[i] = api.FormerMember{UserId: m.ID, Name: m.Name, Deleted: m.DeletedAt.Valid}
+		out[i] = api.FormerMember{UserId: m.ID, Name: m.Name, Deleted: m.DeletedAt.Valid, Bot: m.BotOf.Valid}
+		if m.BotOf.Valid {
+			out[i].Deleted, out[i].Avatar = false, avatarPath(m.Avatar)
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

@@ -1932,6 +1932,128 @@ export interface paths {
 		patch: operations['setApiTokenReach'];
 		trace?: never;
 	};
+	'/me/bots': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The caller's bots by name, with what each reaches and its tokens. Not open to a token. */
+		get: operations['listBots'];
+		put?: never;
+		/** @description Makes a bot: an agent with a name, a picture and tokens of its own, whose changes show as its own. It reaches nothing until it is given places. 25 at most. Not open to a token. */
+		post: operations['createBot'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/bots/{botId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Ends a bot and its tokens. What it did stays, under its name. Not open to a token. */
+		delete: operations['deleteBot'];
+		options?: never;
+		head?: never;
+		/** @description Changes a bot's name or places, or switches it off or on. Off, its tokens do nothing from that moment. Places it did not reach before need a sign-in from the last ten minutes (403 sign_in_again). Not open to a token. */
+		patch: operations['changeBot'];
+		trace?: never;
+	};
+	'/me/bots/{botId}/avatar': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Sets a bot's picture, as PUT /me/avatar sets yours, and counts as that does. */
+		put: operations['setBotAvatar'];
+		post?: never;
+		/** @description Removes a bot's picture. */
+		delete: operations['removeBotAvatar'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/bots/{botId}/tokens': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Makes an API token of a bot's, which reaches what the bot does. As POST /me/tokens, it needs a recent sign-in, goes in the security log and emails you, and the answer holds the token, shown only this once. */
+		post: operations['createBotToken'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/bots/{botId}/tokens/{tokenId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Stops one of a bot's tokens working, at once. */
+		delete: operations['revokeBotToken'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/agent-runs': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description What was done lately with the caller's own tokens, by one of their bots or by their rules, a run at a time, the newest first. What one token does with less than ten minutes between is one run, and so is what it sends with one Preston-Run header, a name of the agent's choosing. Runs are kept for 30 days. Not open to a token. */
+		get: operations['listAgentRuns'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/agent-runs/{runId}/undo': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Takes back all that a run did, as the caller. What someone has changed since stays, and so does what the caller may no longer change; kept names it. Not open to a token. */
+		post: operations['undoAgentRun'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/invites/preview': {
 		parameters: {
 			query?: never;
@@ -3968,6 +4090,53 @@ export interface components {
 			 */
 			lastUsedAt?: string;
 		};
+		Bot: {
+			id: string;
+			name: string;
+			/** @description The picture's path, /api/v1/avatars/<key>, or null to show initials. */
+			avatar: string | null;
+			/** @description Whether it is switched off. */
+			off: boolean;
+			/** Format: date-time */
+			createdAt: string;
+			places: components['schemas']['AgentPlaces'];
+			tokens: components['schemas']['ApiToken'][];
+		};
+		AgentRun: {
+			id: string;
+			/** @description Who it shows as. */
+			actorId: string;
+			/** @description What the token or the rule was called. */
+			name: string;
+			/** @description The rule that did it. */
+			ruleId?: string;
+			/** Format: date-time */
+			startedAt: string;
+			/** Format: date-time */
+			lastAt: string;
+			/** Format: date-time */
+			undoneAt?: string;
+			/** @description The first ten of the notes it made or changed that you still see. */
+			notes: components['schemas']['AgentRunNote'][];
+			/** @description How many other notes and things it touched. */
+			more: number;
+			/** @description What undoing it left as it was. */
+			kept: components['schemas']['AgentRunKept'][];
+		};
+		AgentRunNote: {
+			notebookId: string;
+			id: string;
+			name: string;
+			made: boolean;
+		};
+		AgentRunKept: {
+			notebookId: string;
+			noteId: string;
+			/** @description The note, or empty if you see it no more. */
+			name: string;
+			entity: string;
+			why: string;
+		};
 		TokenReach: {
 			/** @description The notebooks it is to reach whole, each one its person is in. Empty, and with no places, all of them, now and later. */
 			notebookIds: string[];
@@ -4037,6 +4206,10 @@ export interface components {
 		FormerMember: {
 			userId: string;
 			name: string;
+			/** @description True for a member's bot. */
+			bot: boolean;
+			/** @description The address of a bot's picture. */
+			avatar: string | null;
 			/** @description True for a deleted account. */
 			deleted: boolean;
 		};
@@ -8798,6 +8971,263 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['ApiToken'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listBots: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'][];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					name: string;
+				};
+			};
+		};
+		responses: {
+			/** @description Made. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	changeBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					name?: string;
+					off?: boolean;
+					places?: components['schemas']['AgentPlaces'];
+				};
+			};
+		};
+		responses: {
+			/** @description The bot as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	setBotAvatar: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'multipart/form-data': {
+					/** Format: binary */
+					file: string;
+				};
+			};
+		};
+		responses: {
+			/** @description The bot, with the new picture. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	removeBotAvatar: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The bot, without a picture. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createBotToken: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					name: string;
+					/** @description False for read only. */
+					canWrite: boolean;
+					/** @description Left out, it never expires. */
+					expiresInDays?: number;
+				};
+			};
+		};
+		responses: {
+			/** @description Made. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['NewApiToken'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	revokeBotToken: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: string;
+				tokenId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Revoked. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listAgentRuns: {
+		parameters: {
+			query?: {
+				/** @description What this bot did. */
+				botId?: string;
+				/** @description What the caller's rules did. */
+				rules?: boolean;
+			};
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AgentRun'][];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	undoAgentRun: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				runId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The run, undone. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AgentRun'];
 				};
 			};
 			default: components['responses']['Error'];

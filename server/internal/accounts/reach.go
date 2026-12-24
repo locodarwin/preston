@@ -85,6 +85,33 @@ func (s *Service) checkReach(ctx context.Context, q store.Queries, userID string
 	return out, nil
 }
 
+// stillThere leaves out of a reach what the token or bot has already and its person has
+// lost since: it does nothing there, and is not to stand in the way of another change.
+func (s *Service) stillThere(ctx context.Context, q store.Queries, userID string, has, want Reach) (Reach, error) {
+	var out Reach
+	try := func(one Reach) error {
+		_, err := s.checkReach(ctx, q, userID, one)
+		if k := KindOf(err); err != nil && has.holds(one) && (k == NotFound || k == Forbidden) {
+			return nil
+		}
+		if err == nil {
+			out.Notebooks, out.Places = append(out.Notebooks, one.Notebooks...), append(out.Places, one.Places...)
+		}
+		return err
+	}
+	for _, ws := range want.Notebooks {
+		if err := try(Reach{Notebooks: []string{ws}}); err != nil {
+			return out, err
+		}
+	}
+	for _, p := range want.Places {
+		if err := try(Reach{Places: []Place{p}}); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
 // setPlaces writes the places a token or a bot reaches.
 func setPlaces(ctx context.Context, q store.Queries, tokenID, botID sql.NullString, list []Place) error {
 	if err := q.DeleteAgentPlaces(ctx, sqlitedb.DeleteAgentPlacesParams{TokenID: tokenID, BotID: botID}); err != nil {
@@ -105,6 +132,15 @@ func listPlaces(ctx context.Context, q store.Queries, tokenID, botID sql.NullStr
 		out.Add(r.NotebookID, r.Place)
 	}
 	return out, err
+}
+
+// whole is a reach as places alone, as a bot's is kept.
+func (r Reach) whole() []Place {
+	out := slices.Clone(r.Places)
+	for _, ws := range r.Notebooks {
+		out = append(out, Place{ws, places.All})
+	}
+	return out
 }
 
 // Add puts a place as the database has it in a reach.

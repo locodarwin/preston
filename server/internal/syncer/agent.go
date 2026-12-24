@@ -18,6 +18,8 @@ type Agent struct {
 	Owner, Actor string
 	// TokenID and Name are the token's, and Key what the agent calls this run, if anything.
 	TokenID, Name, Key string
+	// RuleID is the rule's, when it is one that does this (rules.go).
+	RuleID string
 	// Within are the places it reaches of a notebook, or whole for all of it.
 	Within func(notebookID string) (given []string, whole bool)
 }
@@ -27,6 +29,11 @@ type agentKey struct{}
 // WithAgent marks what is done under this context as an agent's.
 func WithAgent(ctx context.Context, a *Agent) context.Context {
 	return context.WithValue(ctx, agentKey{}, a)
+}
+
+// asPerson is a context in which someone does something themselves.
+func asPerson(ctx context.Context) context.Context {
+	return context.WithValue(ctx, agentKey{}, (*Agent)(nil))
 }
 
 func agentOf(ctx context.Context) *Agent {
