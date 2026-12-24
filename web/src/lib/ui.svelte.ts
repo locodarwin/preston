@@ -1,6 +1,20 @@
 import { untrack } from 'svelte';
 import type { Filter } from './find/match';
 
+/** What the export dialog is about: a notebook, a subnotebook in it, or some of its notes. */
+export interface Exporting {
+	ws: string;
+	name: string;
+	subnotebookId?: string;
+	noteIds?: string[];
+}
+/** Where an import goes, unless another place is chosen. */
+export interface Importing {
+	ws: string;
+	name: string;
+	subnotebookId?: string;
+}
+
 /** The subnotebook dialog: a new one, or the details of one there is. */
 export type SubnotebookForm = { id: string } | Record<string, never>;
 
@@ -8,13 +22,24 @@ export type SubnotebookForm = { id: string } | Record<string, never>;
 // help, the Quick note, or the dialog for a subnotebook or for who it is shared with. One at a time.
 class UI {
 	overlay = $state<
-		null | 'palette' | 'search' | 'help' | 'subnotebook' | 'share' | 'save' | 'quick'
+		| null
+		| 'palette'
+		| 'search'
+		| 'help'
+		| 'subnotebook'
+		| 'share'
+		| 'save'
+		| 'quick'
+		| 'export'
+		| 'import'
 	>(null);
 	subnotebook = $state.raw<SubnotebookForm>({});
 	/** The subnotebook the share dialog is about. */
 	sharing = $state('');
 	/** The search that is being given a name: one that is asked, or a saved one. */
 	saving = $state.raw<{ id: string } | { query: string; filters: Filter[] }>({ id: '' });
+	exporting = $state.raw<Exporting>({ ws: '', name: '' });
+	importing = $state.raw<Importing>({ ws: '', name: '' });
 	/** What search opens with, where that is not what it was last asked. */
 	asked = $state.raw<string | null>(null);
 
@@ -48,6 +73,16 @@ class UI {
 	shareSubnotebook(id: string) {
 		this.sharing = id;
 		this.overlay = 'share';
+	}
+
+	exportFrom(what: Exporting) {
+		this.exporting = what;
+		this.overlay = 'export';
+	}
+
+	importInto(where: Importing) {
+		this.importing = where;
+		this.overlay = 'import';
 	}
 
 	close() {

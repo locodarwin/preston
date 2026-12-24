@@ -647,7 +647,7 @@ func nextSortKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer,
 
 // lastKey is the largest key the server can follow among an entity's rows in a
 // notebook that the viewer sees and that the condition holds for, or "" for none.
-func lastKey(ctx context.Context, tx *sql.Tx, dialect db.Dialect, v *viewer, e *entity, notebookID, where string, args ...any) (string, error) {
+func lastKey(ctx context.Context, tx querier, dialect db.Dialect, v *viewer, e *entity, notebookID, where string, args ...any) (string, error) {
 	// Keys compare byte by byte, as in the app; Postgres would otherwise
 	// order them by the database's locale.
 	col := "sort_key"

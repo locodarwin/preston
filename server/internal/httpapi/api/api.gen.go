@@ -1084,6 +1084,69 @@ func (e GivenSubnotebookRole) Valid() bool {
 	}
 }
 
+// Defines values for ImportLookTreeKind.
+const (
+	ImportLookTreeKindNote        ImportLookTreeKind = "note"
+	ImportLookTreeKindSubnotebook ImportLookTreeKind = "subnotebook"
+	ImportLookTreeKindUnfiled     ImportLookTreeKind = "unfiled"
+)
+
+// Valid indicates whether the value is a known member of the ImportLookTreeKind enum.
+func (e ImportLookTreeKind) Valid() bool {
+	switch e {
+	case ImportLookTreeKindNote:
+		return true
+	case ImportLookTreeKindSubnotebook:
+		return true
+	case ImportLookTreeKindUnfiled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportLookTreeState.
+const (
+	ImportLookTreeStateChanged ImportLookTreeState = "changed"
+	ImportLookTreeStateNew     ImportLookTreeState = "new"
+	ImportLookTreeStateSame    ImportLookTreeState = "same"
+)
+
+// Valid indicates whether the value is a known member of the ImportLookTreeState enum.
+func (e ImportLookTreeState) Valid() bool {
+	switch e {
+	case ImportLookTreeStateChanged:
+		return true
+	case ImportLookTreeStateNew:
+		return true
+	case ImportLookTreeStateSame:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportLookWhat.
+const (
+	ImportLookWhatNotebook    ImportLookWhat = "notebook"
+	ImportLookWhatNotes       ImportLookWhat = "notes"
+	ImportLookWhatSubnotebook ImportLookWhat = "subnotebook"
+)
+
+// Valid indicates whether the value is a known member of the ImportLookWhat enum.
+func (e ImportLookWhat) Valid() bool {
+	switch e {
+	case ImportLookWhatNotebook:
+		return true
+	case ImportLookWhatNotes:
+		return true
+	case ImportLookWhatSubnotebook:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LostFileKind.
 const (
 	LostFileKindFile    LostFileKind = "file"
@@ -3716,6 +3779,69 @@ type HeldFile struct {
 	Version *FileVersion `json:"version,omitempty"`
 }
 
+// ImportInto defines model for ImportInto.
+type ImportInto struct {
+	// Subnotebook The subnotebook that takes all of it. Without one its subnotebooks come beside those of the notebook, and what is in none comes to your Unfiled.
+	Subnotebook *string `json:"subnotebook,omitempty"`
+
+	// Update Whether to change what an earlier import made, or what the export was made of, rather than to make all of it again. Nothing written here later is overwritten, and a note that says something else altogether stays, with the other beside it.
+	Update *bool `json:"update,omitempty"`
+}
+
+// ImportLook defines model for ImportLook.
+type ImportLook struct {
+	// Beside How many notes would come beside one that says something else.
+	Beside int `json:"beside"`
+
+	// By The name of whoever made it.
+	By string `json:"by"`
+
+	// Bytes How large the files are that it would add.
+	Bytes int64 `json:"bytes"`
+
+	// Changed How many notes that are here would change.
+	Changed int `json:"changed"`
+
+	// Known Whether notes of it are here already.
+	Known bool      `json:"known"`
+	Made  time.Time `json:"made"`
+
+	// More How many more there are than the tree shows.
+	More int    `json:"more"`
+	Name string `json:"name"`
+
+	// New How many it would make of each kind of thing, by the names sync has for them.
+	New map[string]int `json:"new"`
+
+	// Notices What can't come along, in words.
+	Notices []string `json:"notices"`
+
+	// Same How many things are here as they are in the export.
+	Same int `json:"same"`
+
+	// Tree The subnotebooks and notes as they would be, 500 at most.
+	Tree []struct {
+		Color string              `json:"color"`
+		Depth int                 `json:"depth"`
+		Icon  string              `json:"icon"`
+		Kind  ImportLookTreeKind  `json:"kind"`
+		Name  string              `json:"name"`
+		State ImportLookTreeState `json:"state"`
+	} `json:"tree"`
+
+	// What What the export is of.
+	What ImportLookWhat `json:"what"`
+}
+
+// ImportLookTreeKind defines model for ImportLook.Tree.Kind.
+type ImportLookTreeKind string
+
+// ImportLookTreeState defines model for ImportLook.Tree.State.
+type ImportLookTreeState string
+
+// ImportLookWhat What the export is of.
+type ImportLookWhat string
+
 // Instance defines model for Instance.
 type Instance struct {
 	Name    string `json:"name"`
@@ -3778,6 +3904,15 @@ type LostLink struct {
 	InTrash  bool   `json:"in_trash"`
 	NoteId   string `json:"note_id"`
 	TargetId string `json:"target_id"`
+}
+
+// MadeImport defines model for MadeImport.
+type MadeImport struct {
+	// First The ID of one of them.
+	First *string `json:"first,omitempty"`
+
+	// Notes How many notes it made or changed.
+	Notes int `json:"notes"`
 }
 
 // MadeNote defines model for MadeNote.
@@ -5161,6 +5296,12 @@ type SetupRequest struct {
 	Token string `json:"token"`
 }
 
+// StartedImport defines model for StartedImport.
+type StartedImport struct {
+	Id   string     `json:"id"`
+	Look ImportLook `json:"look"`
+}
+
 // Subnotebook A subnotebook: what notes and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../subnotebooks/{subnotebookId}/owner and .../private. In a subnotebook that is not private the notebook's members are editors, and its owners and admins can do what the subnotebook's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../subnotebooks/{subnotebookId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist.
 type Subnotebook struct {
 	ArchivedAt  *time.Time       `json:"archived_at"`
@@ -5615,6 +5756,9 @@ type IfMatch = string
 // IfNoneMatch defines model for IfNoneMatch.
 type IfNoneMatch = string
 
+// ImportId defines model for ImportId.
+type ImportId = string
+
 // IncludeDeleted defines model for IncludeDeleted.
 type IncludeDeleted = bool
 
@@ -5963,6 +6107,18 @@ type UpdateDrawingShapeParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ExportNotebookParams defines parameters for ExportNotebook.
+type ExportNotebookParams struct {
+	// Subnotebook Only this subnotebook.
+	Subnotebook *string `form:"subnotebook,omitempty" json:"subnotebook,omitempty"`
+
+	// Note Only these notes, and those under them.
+	Note *[]string `form:"note,omitempty" json:"note,omitempty"`
+
+	// History Whether the earlier versions of the notes and files go along.
+	History *bool `form:"history,omitempty" json:"history,omitempty"`
+}
+
 // ListFavoritesParams defines parameters for ListFavorites.
 type ListFavoritesParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
@@ -6163,6 +6319,14 @@ type GetFolderParams struct {
 type UpdateFolderParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// StartImportMultipartBody defines parameters for StartImport.
+type StartImportMultipartBody struct {
+	File openapi_types.File `json:"file"`
+
+	// Subnotebook The subnotebook it is to go into
+	Subnotebook *string `json:"subnotebook,omitempty"`
 }
 
 // CreateInviteJSONBody defines parameters for CreateInvite.
@@ -6948,6 +7112,15 @@ type CreateFolderJSONRequestBody = FolderCreate
 // UpdateFolderJSONRequestBody defines body for UpdateFolder for application/json ContentType.
 type UpdateFolderJSONRequestBody = FolderPatch
 
+// StartImportMultipartRequestBody defines body for StartImport for multipart/form-data ContentType.
+type StartImportMultipartRequestBody StartImportMultipartBody
+
+// MakeImportJSONRequestBody defines body for MakeImport for application/json ContentType.
+type MakeImportJSONRequestBody = ImportInto
+
+// LookAtImportJSONRequestBody defines body for LookAtImport for application/json ContentType.
+type LookAtImportJSONRequestBody = ImportInto
+
 // CreateInviteJSONRequestBody defines body for CreateInvite for application/json ContentType.
 type CreateInviteJSONRequestBody CreateInviteJSONBody
 
@@ -7625,6 +7798,9 @@ type ServerInterface interface {
 	// UpdateDrawingShape Change a drawing shape
 	// (PATCH /notebooks/{notebookId}/drawing-shapes/{drawingShapeId})
 	UpdateDrawingShape(w http.ResponseWriter, r *http.Request, notebookId NotebookId, drawingShapeId DrawingShapeId, params UpdateDrawingShapeParams)
+
+	// (GET /notebooks/{notebookId}/export)
+	ExportNotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ExportNotebookParams)
 	// ListFavorites List favorites
 	// (GET /notebooks/{notebookId}/favorites)
 	ListFavorites(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListFavoritesParams)
@@ -7706,6 +7882,21 @@ type ServerInterface interface {
 
 	// (GET /notebooks/{notebookId}/former-members)
 	ListFormerMembers(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (POST /notebooks/{notebookId}/imports)
+	StartImport(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (DELETE /notebooks/{notebookId}/imports/{importId})
+	DropImport(w http.ResponseWriter, r *http.Request, notebookId NotebookId, importId ImportId)
+
+	// (POST /notebooks/{notebookId}/imports/{importId})
+	MakeImport(w http.ResponseWriter, r *http.Request, notebookId NotebookId, importId ImportId)
+
+	// (POST /notebooks/{notebookId}/imports/{importId}/look)
+	LookAtImport(w http.ResponseWriter, r *http.Request, notebookId NotebookId, importId ImportId)
+
+	// (POST /notebooks/{notebookId}/imports/{importId}/undo)
+	UndoImport(w http.ResponseWriter, r *http.Request, notebookId NotebookId, importId ImportId)
 
 	// (GET /notebooks/{notebookId}/invites)
 	ListInvites(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
@@ -10375,6 +10566,74 @@ func (siw *ServerInterfaceWrapper) UpdateDrawingShape(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ExportNotebook operation middleware
+func (siw *ServerInterfaceWrapper) ExportNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportNotebookParams
+
+	// ------------- Optional query parameter "subnotebook" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "subnotebook", r.URL.Query(), &params.Subnotebook, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subnotebook"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subnotebook", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "note" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "note", r.URL.Query(), &params.Note, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "note"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "note", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "history" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "history", r.URL.Query(), &params.History, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "history"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "history", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportNotebook(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListFavorites operation middleware
 func (siw *ServerInterfaceWrapper) ListFavorites(w http.ResponseWriter, r *http.Request) {
 
@@ -11862,6 +12121,172 @@ func (siw *ServerInterfaceWrapper) ListFormerMembers(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListFormerMembers(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartImport operation middleware
+func (siw *ServerInterfaceWrapper) StartImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartImport(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DropImport operation middleware
+func (siw *ServerInterfaceWrapper) DropImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importId ImportId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DropImport(w, r, notebookId, importId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeImport operation middleware
+func (siw *ServerInterfaceWrapper) MakeImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importId ImportId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeImport(w, r, notebookId, importId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LookAtImport operation middleware
+func (siw *ServerInterfaceWrapper) LookAtImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importId ImportId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookAtImport(w, r, notebookId, importId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoImport operation middleware
+func (siw *ServerInterfaceWrapper) UndoImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importId ImportId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoImport(w, r, notebookId, importId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16995,6 +17420,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/attachments", wrapper.UploadNoteAttachment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/linked-images", wrapper.FetchNoteLinkedImage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/attachments/{attachmentId}/file", wrapper.DownloadAttachment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/export", wrapper.ExportNotebook)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/imports", wrapper.StartImport)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/imports/{importId}", wrapper.DropImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/imports/{importId}", wrapper.MakeImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/imports/{importId}/look", wrapper.LookAtImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/imports/{importId}/undo", wrapper.UndoImport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/file-uploads", wrapper.UploadFile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/files/{fileId}/versions", wrapper.UploadFileVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/files/{fileId}/check-out", wrapper.CheckOutFile)

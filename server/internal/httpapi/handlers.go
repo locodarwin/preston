@@ -18,6 +18,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/authz"
 	"github.com/locodarwin/preston/server/internal/backup"
 	"github.com/locodarwin/preston/server/internal/db"
+	"github.com/locodarwin/preston/server/internal/exchange"
 	"github.com/locodarwin/preston/server/internal/files"
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
 	"github.com/locodarwin/preston/server/internal/linkimage"
@@ -77,6 +78,10 @@ type handlers struct {
 	// uploading is attachments and uploads to Files under way at once, per
 	// person (uploading.go).
 	uploading *uploading
+	// imports are the files sent to be imported, and exports the turns of
+	// those being written (exchange.go).
+	imports *exchange.Imports
+	exports chan struct{}
 	// writeBytes is what each person writes through sync and REST, in
 	// bytes (writebudget.go).
 	writeBytes *ratelimit.Limiter

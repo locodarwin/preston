@@ -1,0 +1,255 @@
+<script lang="ts">
+	// Imports a file into a notebook: reads it, shows what would be made, and makes it, all of it
+	// or nothing. One undo takes it back.
+	import { onDestroy } from 'svelte';
+	import { announce } from '../../announce.svelte';
+	import { api, call, messageOf } from '../../api/client';
+	import type { PickedFile } from '../../import/run';
+	import { mayEdit } from '../../subnotebookRole';
+	import { engine } from '../../sync/engine.svelte';
+	import {
+		dropImport,
+		lookAt,
+		makeImport,
+		sendImport,
+		undoImport,
+		type ImportLook
+	} from '../../sync/exchange';
+	import { toasts } from '../../toasts.svelte';
+	import { ui } from '../../ui.svelte';
+	import Button from '../Button.svelte';
+	import Checkbox from '../Checkbox.svelte';
+	import HelpLink from '../help/HelpLink.svelte';
+	import ExchangeDialog from './ExchangeDialog.svelte';
+	import FileDrop from './FileDrop.svelte';
+	import { lookSummary } from './look';
+	import LookTree from './LookTree.svelte';
+	import NoticeList from './NoticeList.svelte';
+	import Progress from './Progress.svelte';
+
+	const { ws, name, subnotebookId = '' } = ui.importing;
+	const uid = $props.id();
+	const close = () => ui.overlay === 'import' && ui.close();
+
+	let into = $state(subnotebookId);
+	let update = $state(false);
+	let error = $state('');
+	let working = $state<{ label: string; value: number } | null>(null);
+	/** What was sent and not imported yet, and what importing it would make. */
+	let sent = $state.raw<{ id: string; look: ImportLook } | null>(null);
+	let isLooking = $state(false);
+	let job: AbortController | undefined;
+	onDestroy(() => {
+		job?.abort();
+		if (sent) dropImport(ws, sent.id);
+	});
+
+	/** Where it can go. A notebook that is not open here is asked for on the server. */
+	let places = $state.raw<{ id: string; name: string }[]>(
+		(engine.replica(ws)?.subnotebooks() ?? []).filter((s) => mayEdit(ws, s.id) && !s.archivedAt)
+	);
+	if (!engine.replica(ws))
+		void call(
+			api.GET('/notebooks/{notebookId}/subnotebooks', {
+				params: { path: { notebookId: ws }, query: { limit: 500 } }
+			})
+		).then(
+			(list) => (places = list.items.filter((s) => !s.archived_at)),
+			() => {}
+		);
+
+	async function pick(files: PickedFile[]) {
+		const mine = (job = new AbortController());
+		error = '';
+		if (files.length !== 1) {
+			error = 'Choose one .zip that Preston exported.';
+			return;
+		}
+		working = { label: 'Sending the file…', value: 0 };
+		try {
+			const made = await sendImport(ws, files[0].bytes as Blob, into, {
+				signal: mine.signal,
+				onProgress: (value) =>
+					(working = { label: value < 1 ? 'Sending the file…' : 'Reading it…', value })
+			});
+			if (mine.signal.aborted) return dropImport(ws, made.id);
+			sent = made;
+			announce(lookSummary(made.look));
+		} catch (err) {
+			if (!mine.signal.aborted) error = messageOf(err);
+		} finally {
+			working = null;
+		}
+	}
+
+	let asked = 0;
+	/** Looks again, for another place or way. */
+	async function look() {
+		if (!sent) return;
+		const mine = ++asked;
+		isLooking = true;
+		error = '';
+		try {
+			const look = await lookAt(ws, sent.id, { subnotebook: into, update });
+			if (mine !== asked || !sent) return;
+			sent = { ...sent, look };
+			announce(lookSummary(look));
+		} catch (err) {
+			if (mine === asked) error = messageOf(err);
+		} finally {
+			if (mine === asked) isLooking = false;
+		}
+	}
+
+	async function save() {
+		if (!sent || working || isLooking) return;
+		const { id, look } = sent;
+		working = { label: 'Importing…', value: 1 };
+		error = '';
+		try {
+			const made = await makeImport(ws, id, { subnotebook: into, update });
+			sent = null;
+			const n = `${made.notes.toLocaleString('en-US')} ${made.notes === 1 ? 'note' : 'notes'}`;
+			toasts.show(`Imported ${look.name}: ${n}`, {
+				sticky: true,
+				closable: true,
+				onundo: () =>
+					void undoImport(ws, id).then(
+						() => toasts.show('The import is undone'),
+						(err) => toasts.error(messageOf(err))
+					)
+			});
+			close();
+		} catch (err) {
+			error = messageOf(err);
+		} finally {
+			working = null;
+		}
+	}
+
+	function back() {
+		if (sent) dropImport(ws, sent.id);
+		sent = null;
+		update = false;
+		error = '';
+	}
+	const nothing = $derived(
+		!!sent && !sent.look.changed && !sent.look.beside && !Object.values(sent.look.new).some(Boolean)
+	);
+</script>
+
+{#snippet side()}
+	<section class="result" aria-labelledby="{uid}-made" aria-busy={isLooking}>
+		<h3 id="{uid}-made">What will be made</h3>
+		<p class="summary">{lookSummary(sent!.look)}</p>
+		<!-- It scrolls, so the keyboard must reach it. -->
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="tree" tabindex="0" role="group" aria-label="Notes">
+			<LookTree look={sent!.look} />
+		</div>
+	</section>
+{/snippet}
+
+<ExchangeDialog
+	title="Import into {name}"
+	onclose={close}
+	onsubmit={() => void save()}
+	side={sent && !working ? side : undefined}
+	step={working ? 'working' : sent ? 'preview' : 'pick'}
+>
+	{#if working}
+		<Progress label={working.label} value={working.value} />
+	{:else if !sent}
+		<FileDrop
+			hint="Drop a .zip that Preston exported here."
+			accept=".zip"
+			onpick={(f) => void pick(f)}
+		/>
+		<p><HelpLink topic="import-and-export">About imports</HelpLink></p>
+	{:else}
+		<p>
+			{sent.look.name}, exported {sent.look.by ? `by ${sent.look.by} ` : ''}on
+			{new Date(sent.look.made).toLocaleDateString('en-US', { dateStyle: 'medium' })}.
+		</p>
+		<label class="field">
+			<span>Goes into</span>
+			<select bind:value={into} onchange={() => void look()}>
+				<option value="">The notebook itself</option>
+				{#each places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+			</select>
+		</label>
+		{#if !into}
+			<p>Subnotebooks come beside those that are there. Notes in none come to your Unfiled.</p>
+		{/if}
+		{#if sent.look.known}
+			<Checkbox label="Update what is there" bind:checked={update} onchange={() => void look()} />
+			<p>
+				Some of these notes are here already. Updating changes them where the export is newer, and
+				keeps what was written here since. Otherwise a second copy of everything is made.
+			</p>
+		{/if}
+		<NoticeList
+			notices={sent.look.notices.map((message) => ({
+				kind: 'left-out' as const,
+				where: '',
+				message,
+				count: 1
+			}))}
+		/>
+	{/if}
+	{#if error}<p class="error" role="alert">{error}</p>{/if}
+
+	{#snippet foot()}
+		{#if working}
+			{#if !sent}<Button onclick={() => job?.abort()}>Cancel</Button>{/if}
+		{:else if sent}
+			<Button type="submit" variant="primary" disabled={isLooking || nothing}>Import</Button>
+			<Button onclick={back}>Back</Button>
+			<Button onclick={close}>Cancel</Button>
+		{:else}
+			<Button onclick={close}>Cancel</Button>
+		{/if}
+	{/snippet}
+</ExchangeDialog>
+
+<style>
+	.result {
+		display: grid;
+		grid-template-rows: auto auto minmax(0, 1fr);
+		gap: var(--space-2);
+		height: 100%;
+	}
+	h3 {
+		margin: 0;
+		font-size: var(--text-md);
+	}
+	.summary {
+		margin: 0;
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
+	}
+	.tree {
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.field {
+		display: grid;
+		gap: var(--space-1);
+	}
+	.field span {
+		font-size: var(--text-sm);
+		font-weight: 550;
+	}
+	select {
+		width: 100%;
+		min-height: max(var(--tap-min), 34px);
+		padding: 0 var(--space-3);
+		border: var(--border-width) solid var(--input-border);
+		border-radius: var(--radius-md);
+		background: var(--input-bg);
+		color: var(--input-text);
+	}
+	.error {
+		color: var(--danger) !important;
+	}
+</style>

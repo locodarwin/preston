@@ -156,3 +156,27 @@ func SetRenderer(write func(*ydoc.Node) string) func() {
 
 // RendererSetting is where the server notes that the bodies were written again.
 const RendererSetting = rendererSetting
+
+// Exchanged is every field that an export knows what to do with, by its entity, with
+// whether an export has it.
+func Exchanged() map[string]map[string]bool {
+	out := map[string]map[string]bool{}
+	for name, fields := range exchanged {
+		out[name] = map[string]bool{}
+		for f, how := range fields {
+			out[name][f] = how != let && how != measured && how != inDoc
+		}
+	}
+	return out
+}
+
+// EntityFields are the fields of every entity.
+func EntityFields() map[string][]string {
+	out := map[string][]string{}
+	for name, e := range entities {
+		for _, f := range e.fields {
+			out[name] = append(out[name], f.name)
+		}
+	}
+	return out
+}

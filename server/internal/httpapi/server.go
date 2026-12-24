@@ -18,6 +18,7 @@ import (
 
 	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/backup"
+	"github.com/locodarwin/preston/server/internal/exchange"
 	"github.com/locodarwin/preston/server/internal/files"
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
 	"github.com/locodarwin/preston/server/internal/linkimage"
@@ -58,6 +59,8 @@ type Deps struct {
 	Hub      *syncer.Hub
 	Files    *files.Store
 	Notify   *notify.Service
+	// Imports are the files people sent to be imported (exchange.go).
+	Imports *exchange.Imports
 	// Backup makes and lists backups for the admin page; nil when there
 	// is none (tests).
 	Backup *backup.Service
@@ -157,6 +160,8 @@ func New(d Deps) (http.Handler, error) {
 		// script with a handful of workers, never meet it; many sent
 		// slowly to hold the disk's room do.
 		uploading:  newUploading(8),
+		imports:    d.Imports,
+		exports:    make(chan struct{}, maxExports),
 		writeBytes: ratelimit.NewPerHour(writeBudget, writeBudget),
 		backup:     d.Backup,
 		schema:     d.Schema,
