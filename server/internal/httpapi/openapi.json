@@ -96,6 +96,10 @@
       "description": "A search you keep under a name of yours, which the app shows in its left pane. Nobody else sees it. To run it, ask GET .../notes for its query and filters."
     },
     {
+      "name": "favorites",
+      "description": "A note or a subnotebook you keep at hand, which the app shows at the top of its left pane. Nobody else sees which. Its ID is made from you and what it is, so adding one again answers with the one there, brought back if it was removed. One whose note or subnotebook is gone, or no longer yours to see, stays and shows nowhere."
+    },
+    {
       "name": "notebook-themes",
       "description": "A theme the notebook offers everyone in it, guests too, as the app's Settings, Notebook themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a notebook offers 10 at most."
     }
@@ -4752,6 +4756,14 @@
             }
           },
           {
+            "name": "sort_by",
+            "in": "query",
+            "description": "Only rows whose sort_by is this.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "private",
             "in": "query",
             "description": "Only rows whose private is this.",
@@ -8380,6 +8392,247 @@
         }
       }
     },
+    "/notebooks/{notebookId}/favorites": {
+      "get": {
+        "tags": [
+          "favorites"
+        ],
+        "operationId": "listFavorites",
+        "summary": "List favorites",
+        "description": "The favorites you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          },
+          {
+            "$ref": "#/components/parameters/ListAfter"
+          },
+          {
+            "$ref": "#/components/parameters/ListLimit"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeDeleted"
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "description": "Only rows whose user_id is this.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of favorites.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavoritePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "favorites"
+        ],
+        "operationId": "createFavorite",
+        "summary": "Make a favorite",
+        "description": "Adds a favorite. Its ID is made from the notebook, user_id, and note_id or subnotebook_id, so adding the same one again answers 200 with the row it has, brought back if it was deleted.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavoriteCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key).",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Favorite"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Made.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Favorite"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/favorites/{favoriteId}": {
+      "get": {
+        "tags": [
+          "favorites"
+        ],
+        "operationId": "getFavorite",
+        "summary": "Get a favorite",
+        "description": "One favorite. A deleted one comes back with deleted_at set until it is purged.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          },
+          {
+            "$ref": "#/components/parameters/FavoriteId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Favorite"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified since the ETag given in If-None-Match."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "favorites"
+        ],
+        "operationId": "updateFavorite",
+        "summary": "Change a favorite",
+        "description": "Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          },
+          {
+            "$ref": "#/components/parameters/FavoriteId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavoritePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The row as it stands now.",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Favorite"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "favorites"
+        ],
+        "operationId": "deleteFavorite",
+        "summary": "Delete a favorite",
+        "description": "Sets deleted_at. Deleting what is deleted already changes nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          },
+          {
+            "$ref": "#/components/parameters/FavoriteId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/notebooks/{notebookId}/notebook-themes": {
       "get": {
         "tags": [
@@ -8882,6 +9135,14 @@
       },
       "SavedSearchId": {
         "name": "savedSearchId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "FavoriteId": {
+        "name": "favoriteId",
         "in": "path",
         "required": true,
         "schema": {
@@ -11780,6 +12041,8 @@
           "name",
           "description",
           "color",
+          "icon",
+          "sort_by",
           "language",
           "sort_key",
           "archived_at",
@@ -11819,6 +12082,21 @@
               "purple",
               "pink"
             ]
+          },
+          "icon": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one."
+          },
+          "sort_by": {
+            "type": "string",
+            "enum": [
+              "hand",
+              "name",
+              "changed",
+              "made"
+            ],
+            "description": "How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again."
           },
           "language": {
             "type": "string",
@@ -11921,6 +12199,23 @@
             ],
             "default": "blue"
           },
+          "icon": {
+            "type": "string",
+            "maxLength": 40,
+            "default": "",
+            "description": "What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one."
+          },
+          "sort_by": {
+            "type": "string",
+            "enum": [
+              "hand",
+              "name",
+              "changed",
+              "made"
+            ],
+            "default": "hand",
+            "description": "How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again."
+          },
           "language": {
             "type": "string",
             "maxLength": 35,
@@ -11977,6 +12272,21 @@
               "purple",
               "pink"
             ]
+          },
+          "icon": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one."
+          },
+          "sort_by": {
+            "type": "string",
+            "enum": [
+              "hand",
+              "name",
+              "changed",
+              "made"
+            ],
+            "description": "How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again."
           },
           "language": {
             "type": "string",
@@ -12380,9 +12690,12 @@
           "body",
           "aliases",
           "tags",
+          "icon",
           "picture_id",
           "sort_key",
           "deleted_at",
+          "pinned_at",
+          "archived_at",
           "locked_by",
           "locked_at",
           "name",
@@ -12460,6 +12773,11 @@
             },
             "description": "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON."
           },
+          "icon": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one."
+          },
           "picture_id": {
             "type": "string",
             "nullable": true,
@@ -12475,6 +12793,18 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "pinned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it was pinned, or null. Pinned notes come first among those beside them."
+          },
+          "archived_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it was put away, or null. Such a note is in none of the lists; search and links still find it. Archiving a note does not archive the notes under it: archive them too, at the same time, so that they come back with it."
           },
           "locked_by": {
             "type": "string",
@@ -12599,6 +12929,12 @@
             "default": [],
             "description": "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON."
           },
+          "icon": {
+            "type": "string",
+            "maxLength": 40,
+            "default": "",
+            "description": "What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one."
+          },
           "picture_id": {
             "type": "string",
             "nullable": true,
@@ -12616,6 +12952,20 @@
             "format": "date-time",
             "nullable": true,
             "default": null
+          },
+          "pinned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "default": null,
+            "description": "When it was pinned, or null. Pinned notes come first among those beside them."
+          },
+          "archived_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "default": null,
+            "description": "When it was put away, or null. Such a note is in none of the lists; search and links still find it. Archiving a note does not archive the notes under it: archive them too, at the same time, so that they come back with it."
           },
           "locked_by": {
             "type": "string",
@@ -12686,6 +13036,11 @@
             },
             "description": "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON."
           },
+          "icon": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one."
+          },
           "picture_id": {
             "type": "string",
             "nullable": true,
@@ -12701,6 +13056,18 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "pinned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it was pinned, or null. Pinned notes come first among those beside them."
+          },
+          "archived_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When it was put away, or null. Such a note is in none of the lists; search and links still find it. Archiving a note does not archive the notes under it: archive them too, at the same time, so that they come back with it."
           },
           "locked_by": {
             "type": "string",
@@ -14892,6 +15259,140 @@
             },
             "description": "What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON."
           },
+          "sort_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "Favorite": {
+        "description": "A note or a subnotebook you keep at hand, which the app shows at the top of its left pane. Nobody else sees which. Its ID is made from you and what it is, so adding one again answers with the one there, brought back if it was removed. One whose note or subnotebook is gone, or no longer yours to see, stays and shows nowhere.",
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "note_id",
+          "subnotebook_id",
+          "sort_key",
+          "deleted_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "user_id": {
+            "type": "string",
+            "description": "You: nobody else sees it. Set when the row is made; it never changes."
+          },
+          "note_id": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "description": "The note it is, or null. A favorite has this or subnotebook_id. Set when the row is made; it never changes."
+          },
+          "subnotebook_id": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "description": "The subnotebook it is, or null. Set when the row is made; it never changes."
+          },
+          "sort_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          }
+        }
+      },
+      "FavoritePage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Favorite"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "Pass as after for the next page; absent when this page came back short."
+          }
+        }
+      },
+      "FavoriteCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Made from the notebook, user_id, and note_id or subnotebook_id; leave it out."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "You: nobody else sees it. Set when the row is made; it never changes."
+          },
+          "note_id": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "default": null,
+            "description": "The note it is, or null. A favorite has this or subnotebook_id. Set when the row is made; it never changes."
+          },
+          "subnotebook_id": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true,
+            "default": null,
+            "description": "The subnotebook it is, or null. Set when the row is made; it never changes."
+          },
+          "sort_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "default": null
+          }
+        }
+      },
+      "FavoritePatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
           "sort_key": {
             "type": "string",
             "minLength": 1,

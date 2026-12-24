@@ -121,6 +121,19 @@ type EmailChange struct {
 	SessionID sql.NullString
 }
 
+type Favorite struct {
+	ID            string
+	NotebookID    string
+	UserID        string
+	NoteID        sql.NullString
+	SubnotebookID sql.NullString
+	SortKey       string
+	DeletedAt     sql.NullTime
+	Clocks        string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type File struct {
 	ID            string
 	NotebookID    string
@@ -254,6 +267,9 @@ type Note struct {
 	Tags          string
 	ChangedBy     sql.NullString
 	Day           sql.NullString
+	Icon          string
+	PinnedAt      sql.NullTime
+	ArchivedAt    sql.NullTime
 }
 
 type NoteAttachment struct {
@@ -563,6 +579,8 @@ type Subnotebook struct {
 	Clocks      string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	SortBy      string
+	Icon        string
 }
 
 type SubnotebookPerson struct {

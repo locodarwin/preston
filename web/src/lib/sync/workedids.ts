@@ -27,6 +27,11 @@ export function builtInTemplateId(notebookId: string, key: string): string {
 	return hashId(`note template\n${notebookId}\n${key}`);
 }
 
+/** The ID of one of someone's favorites: a note or a subnotebook. */
+export function favoriteId(notebookId: string, userId: string, of: string): string {
+	return userId && of ? hashId(`favorite\n${notebookId}\n${userId}\n${of}`) : '';
+}
+
 type Text = (field: string) => string;
 
 const WORKED_OUT: Partial<Record<Entity, (notebookId: string, v: Text) => string>> = {
@@ -34,7 +39,9 @@ const WORKED_OUT: Partial<Record<Entity, (notebookId: string, v: Text) => string
 	note_file: (_, v) => pairId(v('note_id'), v('file_id')),
 	note_field: (_, v) => noteFieldId(v('note_id'), v('field_id')),
 	dictionary_word: (notebookId, v) =>
-		wordId(notebookId, v('user_id') + v('subnotebook_id'), v('word'))
+		wordId(notebookId, v('user_id') + v('subnotebook_id'), v('word')),
+	favorite: (notebookId, v) =>
+		favoriteId(notebookId, v('user_id'), v('note_id') + v('subnotebook_id'))
 };
 
 /** The entities with rows whose ID is worked out. */

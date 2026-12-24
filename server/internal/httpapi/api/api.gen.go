@@ -1903,6 +1903,30 @@ func (e SubnotebookColor) Valid() bool {
 	}
 }
 
+// Defines values for SubnotebookSortBy.
+const (
+	SubnotebookSortByChanged SubnotebookSortBy = "changed"
+	SubnotebookSortByHand    SubnotebookSortBy = "hand"
+	SubnotebookSortByMade    SubnotebookSortBy = "made"
+	SubnotebookSortByName    SubnotebookSortBy = "name"
+)
+
+// Valid indicates whether the value is a known member of the SubnotebookSortBy enum.
+func (e SubnotebookSortBy) Valid() bool {
+	switch e {
+	case SubnotebookSortByChanged:
+		return true
+	case SubnotebookSortByHand:
+		return true
+	case SubnotebookSortByMade:
+		return true
+	case SubnotebookSortByName:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SubnotebookCreateColor.
 const (
 	SubnotebookCreateColorAmber  SubnotebookCreateColor = "amber"
@@ -1951,6 +1975,30 @@ func (e SubnotebookCreateColor) Valid() bool {
 	}
 }
 
+// Defines values for SubnotebookCreateSortBy.
+const (
+	SubnotebookCreateSortByChanged SubnotebookCreateSortBy = "changed"
+	SubnotebookCreateSortByHand    SubnotebookCreateSortBy = "hand"
+	SubnotebookCreateSortByMade    SubnotebookCreateSortBy = "made"
+	SubnotebookCreateSortByName    SubnotebookCreateSortBy = "name"
+)
+
+// Valid indicates whether the value is a known member of the SubnotebookCreateSortBy enum.
+func (e SubnotebookCreateSortBy) Valid() bool {
+	switch e {
+	case SubnotebookCreateSortByChanged:
+		return true
+	case SubnotebookCreateSortByHand:
+		return true
+	case SubnotebookCreateSortByMade:
+		return true
+	case SubnotebookCreateSortByName:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SubnotebookPatchColor.
 const (
 	SubnotebookPatchColorAmber  SubnotebookPatchColor = "amber"
@@ -1993,6 +2041,30 @@ func (e SubnotebookPatchColor) Valid() bool {
 	case SubnotebookPatchColorTeal:
 		return true
 	case SubnotebookPatchColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubnotebookPatchSortBy.
+const (
+	SubnotebookPatchSortByChanged SubnotebookPatchSortBy = "changed"
+	SubnotebookPatchSortByHand    SubnotebookPatchSortBy = "hand"
+	SubnotebookPatchSortByMade    SubnotebookPatchSortBy = "made"
+	SubnotebookPatchSortByName    SubnotebookPatchSortBy = "name"
+)
+
+// Valid indicates whether the value is a known member of the SubnotebookPatchSortBy enum.
+func (e SubnotebookPatchSortBy) Valid() bool {
+	switch e {
+	case SubnotebookPatchSortByChanged:
+		return true
+	case SubnotebookPatchSortByHand:
+		return true
+	case SubnotebookPatchSortByMade:
+		return true
+	case SubnotebookPatchSortByName:
 		return true
 	default:
 		return false
@@ -2885,6 +2957,62 @@ type Error struct {
 	Message string  `json:"message"`
 }
 
+// Favorite A note or a subnotebook you keep at hand, which the app shows at the top of its left pane. Nobody else sees which. Its ID is made from you and what it is, so adding one again answers with the one there, brought back if it was removed. One whose note or subnotebook is gone, or no longer yours to see, stays and shows nowhere.
+type Favorite struct {
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+	Id        *string    `json:"id,omitempty"`
+
+	// NoteId The note it is, or null. A favorite has this or subnotebook_id. Set when the row is made; it never changes.
+	NoteId *string `json:"note_id"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey string `json:"sort_key"`
+
+	// SubnotebookId The subnotebook it is, or null. Set when the row is made; it never changes.
+	SubnotebookId *string    `json:"subnotebook_id"`
+	UpdatedAt     *time.Time `json:"updated_at,omitempty"`
+
+	// UserId You: nobody else sees it. Set when the row is made; it never changes.
+	UserId string `json:"user_id"`
+}
+
+// FavoriteCreate defines model for FavoriteCreate.
+type FavoriteCreate struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Id Made from the notebook, user_id, and note_id or subnotebook_id; leave it out.
+	Id *string `json:"id,omitempty"`
+
+	// NoteId The note it is, or null. A favorite has this or subnotebook_id. Set when the row is made; it never changes.
+	NoteId *string `json:"note_id,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+
+	// SubnotebookId The subnotebook it is, or null. Set when the row is made; it never changes.
+	SubnotebookId *string `json:"subnotebook_id,omitempty"`
+
+	// UserId You: nobody else sees it. Set when the row is made; it never changes.
+	UserId *string `json:"user_id,omitempty"`
+}
+
+// FavoritePage defines model for FavoritePage.
+type FavoritePage struct {
+	Items []Favorite `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// FavoritePatch defines model for FavoritePatch.
+type FavoritePatch struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+}
+
 // File A file in Files, for whoever is in its subnotebook, or in Notebook Files for the notebook's members, in a folder or at the top of a subnotebook's files or Notebook Files. A subnotebook's editors change them. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /notebooks/{notebookId}/file-uploads and a new version with POST /notebooks/{notebookId}/files/{fileId}/versions; rename, move or delete it here. To move it to another subnotebook's files, set subnotebook_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see POST /notebooks/{notebookId}/files/{fileId}/check-out and /check-in.
 type File struct {
 	// CheckedOutAt When the file was checked out, or null while it is not. It goes with checked_out_by; a write that gives checked_out_by alone fills it in.
@@ -3172,6 +3300,9 @@ type Note struct {
 	// Aliases Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
 	Aliases []string `json:"aliases"`
 
+	// ArchivedAt When it was put away, or null. Such a note is in none of the lists; search and links still find it. Archiving a note does not archive the notes under it: archive them too, at the same time, so that they come back with it.
+	ArchivedAt *time.Time `json:"archived_at"`
+
 	// Body The note as Markdown. The note itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
 	Body string `json:"body"`
 
@@ -3185,7 +3316,10 @@ type Note struct {
 	// Day The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes.
 	Day       *string    `json:"day"`
 	DeletedAt *time.Time `json:"deleted_at"`
-	Id        *string    `json:"id,omitempty"`
+
+	// Icon What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one.
+	Icon string  `json:"icon"`
+	Id   *string `json:"id,omitempty"`
 
 	// LockedAt When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 	LockedAt *time.Time `json:"locked_at"`
@@ -3201,6 +3335,9 @@ type Note struct {
 
 	// PictureId Its picture, one of the note's own files, or null.
 	PictureId *string `json:"picture_id"`
+
+	// PinnedAt When it was pinned, or null. Pinned notes come first among those beside them.
+	PinnedAt *time.Time `json:"pinned_at"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey string `json:"sort_key"`
@@ -3315,6 +3452,9 @@ type NoteCreate struct {
 	// Aliases Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
 	Aliases *[]string `json:"aliases,omitempty"`
 
+	// ArchivedAt When it was put away, or null. Such a note is in none of the lists; search and links still find it. Archiving a note does not archive the notes under it: archive them too, at the same time, so that they come back with it.
+	ArchivedAt *time.Time `json:"archived_at,omitempty"`
+
 	// Body The note as Markdown. The note itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
 	Body *string `json:"body,omitempty"`
 
@@ -3324,6 +3464,9 @@ type NoteCreate struct {
 	// Day The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes.
 	Day       *string    `json:"day,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Icon What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one.
+	Icon *string `json:"icon,omitempty"`
 
 	// Id Made from the notebook, created_by and day, for a daily note; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
 	Id *string `json:"id,omitempty"`
@@ -3339,6 +3482,9 @@ type NoteCreate struct {
 
 	// PictureId Its picture, one of the note's own files, or null.
 	PictureId *string `json:"picture_id,omitempty"`
+
+	// PinnedAt When it was pinned, or null. Pinned notes come first among those beside them.
+	PinnedAt *time.Time `json:"pinned_at,omitempty"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
@@ -3566,9 +3712,15 @@ type NotePatch struct {
 	// Aliases Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON.
 	Aliases *[]string `json:"aliases,omitempty"`
 
+	// ArchivedAt When it was put away, or null. Such a note is in none of the lists; search and links still find it. Archiving a note does not archive the notes under it: archive them too, at the same time, so that they come back with it.
+	ArchivedAt *time.Time `json:"archived_at,omitempty"`
+
 	// Body The note as Markdown. The note itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ.
 	Body      *string    `json:"body,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Icon What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one.
+	Icon *string `json:"icon,omitempty"`
 
 	// LockedAt When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 	LockedAt *time.Time `json:"locked_at,omitempty"`
@@ -3581,6 +3733,9 @@ type NotePatch struct {
 
 	// PictureId Its picture, one of the note's own files, or null.
 	PictureId *string `json:"picture_id,omitempty"`
+
+	// PinnedAt When it was pinned, or null. Pinned notes come first among those beside them.
+	PinnedAt *time.Time `json:"pinned_at,omitempty"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
@@ -4493,7 +4648,10 @@ type Subnotebook struct {
 	CreatedAt   *time.Time       `json:"created_at,omitempty"`
 	DeletedAt   *time.Time       `json:"deleted_at"`
 	Description string           `json:"description"`
-	Id          *string          `json:"id,omitempty"`
+
+	// Icon What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one.
+	Icon string  `json:"icon"`
+	Id   *string `json:"id,omitempty"`
 
 	// Language The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
 	Language string `json:"language"`
@@ -4505,6 +4663,9 @@ type Subnotebook struct {
 	// Private Whether it is hidden from everyone in the notebook who is not in it themselves.
 	Private *bool `json:"private,omitempty"`
 
+	// SortBy How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again.
+	SortBy SubnotebookSortBy `json:"sort_by"`
+
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey   string     `json:"sort_key"`
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
@@ -4513,12 +4674,18 @@ type Subnotebook struct {
 // SubnotebookColor defines model for Subnotebook.Color.
 type SubnotebookColor string
 
+// SubnotebookSortBy How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again.
+type SubnotebookSortBy string
+
 // SubnotebookCreate defines model for SubnotebookCreate.
 type SubnotebookCreate struct {
 	ArchivedAt  *time.Time              `json:"archived_at,omitempty"`
 	Color       *SubnotebookCreateColor `json:"color,omitempty"`
 	DeletedAt   *time.Time              `json:"deleted_at,omitempty"`
 	Description *string                 `json:"description,omitempty"`
+
+	// Icon What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one.
+	Icon *string `json:"icon,omitempty"`
 
 	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
 	Id *string `json:"id,omitempty"`
@@ -4527,12 +4694,18 @@ type SubnotebookCreate struct {
 	Language *string `json:"language,omitempty"`
 	Name     string  `json:"name"`
 
+	// SortBy How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again.
+	SortBy *SubnotebookCreateSortBy `json:"sort_by,omitempty"`
+
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
 }
 
 // SubnotebookCreateColor defines model for SubnotebookCreate.Color.
 type SubnotebookCreateColor string
+
+// SubnotebookCreateSortBy How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again.
+type SubnotebookCreateSortBy string
 
 // SubnotebookGuest defines model for SubnotebookGuest.
 type SubnotebookGuest struct {
@@ -4560,9 +4733,15 @@ type SubnotebookPatch struct {
 	DeletedAt   *time.Time             `json:"deleted_at,omitempty"`
 	Description *string                `json:"description,omitempty"`
 
+	// Icon What shows beside its name: an emoji, or the name of one of the app's icons, such as house; or empty for the usual one.
+	Icon *string `json:"icon,omitempty"`
+
 	// Language The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty.
 	Language *string `json:"language,omitempty"`
 	Name     *string `json:"name,omitempty"`
+
+	// SortBy How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again.
+	SortBy *SubnotebookPatchSortBy `json:"sort_by,omitempty"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
@@ -4570,6 +4749,9 @@ type SubnotebookPatch struct {
 
 // SubnotebookPatchColor defines model for SubnotebookPatch.Color.
 type SubnotebookPatchColor string
+
+// SubnotebookPatchSortBy How its notes are listed, for everyone: hand (by their sort_key), name, changed (the last changed first) or made (the newest first). Pinned notes come first in any of them. The sort_keys stay as they are, for when it is by hand again.
+type SubnotebookPatchSortBy string
 
 // SubnotebookPerson defines model for SubnotebookPerson.
 type SubnotebookPerson struct {
@@ -4891,6 +5073,9 @@ type DictionaryWordId = string
 
 // DrawingShapeId defines model for DrawingShapeId.
 type DrawingShapeId = string
+
+// FavoriteId defines model for FavoriteId.
+type FavoriteId = string
 
 // FileId defines model for FileId.
 type FileId = string
@@ -5254,6 +5439,45 @@ type GetDrawingShapeParams struct {
 
 // UpdateDrawingShapeParams defines parameters for UpdateDrawingShape.
 type UpdateDrawingShapeParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListFavoritesParams defines parameters for ListFavorites.
+type ListFavoritesParams struct {
+	// After The ID of the last row of the page before; the next field of that page.
+	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
+
+	// Limit How many rows, from 1 to 500.
+	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// IncludeDeleted true to list deleted rows too, which the trash still holds.
+	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
+
+	// UserId Only rows whose user_id is this.
+	UserId *string `form:"user_id,omitempty" json:"user_id,omitempty"`
+}
+
+// CreateFavoriteParams defines parameters for CreateFavorite.
+type CreateFavoriteParams struct {
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeleteFavoriteParams defines parameters for DeleteFavorite.
+type DeleteFavoriteParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// GetFavoriteParams defines parameters for GetFavorite.
+type GetFavoriteParams struct {
+	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// UpdateFavoriteParams defines parameters for UpdateFavorite.
+type UpdateFavoriteParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
@@ -5911,6 +6135,9 @@ type ListSubnotebooksParams struct {
 	// Color Only rows whose color is this.
 	Color *string `form:"color,omitempty" json:"color,omitempty"`
 
+	// SortBy Only rows whose sort_by is this.
+	SortBy *string `form:"sort_by,omitempty" json:"sort_by,omitempty"`
+
 	// Private Only rows whose private is this.
 	Private *string `form:"private,omitempty" json:"private,omitempty"`
 }
@@ -6158,6 +6385,12 @@ type CreateDrawingShapeJSONRequestBody = DrawingShapeCreate
 
 // UpdateDrawingShapeJSONRequestBody defines body for UpdateDrawingShape for application/json ContentType.
 type UpdateDrawingShapeJSONRequestBody = DrawingShapePatch
+
+// CreateFavoriteJSONRequestBody defines body for CreateFavorite for application/json ContentType.
+type CreateFavoriteJSONRequestBody = FavoriteCreate
+
+// UpdateFavoriteJSONRequestBody defines body for UpdateFavorite for application/json ContentType.
+type UpdateFavoriteJSONRequestBody = FavoritePatch
 
 // SaveToFilesJSONRequestBody defines body for SaveToFiles for application/json ContentType.
 type SaveToFilesJSONRequestBody SaveToFilesJSONBody
@@ -6854,6 +7087,21 @@ type ServerInterface interface {
 	// UpdateDrawingShape Change a drawing shape
 	// (PATCH /notebooks/{notebookId}/drawing-shapes/{drawingShapeId})
 	UpdateDrawingShape(w http.ResponseWriter, r *http.Request, notebookId NotebookId, drawingShapeId DrawingShapeId, params UpdateDrawingShapeParams)
+	// ListFavorites List favorites
+	// (GET /notebooks/{notebookId}/favorites)
+	ListFavorites(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListFavoritesParams)
+	// CreateFavorite Make a favorite
+	// (POST /notebooks/{notebookId}/favorites)
+	CreateFavorite(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateFavoriteParams)
+	// DeleteFavorite Delete a favorite
+	// (DELETE /notebooks/{notebookId}/favorites/{favoriteId})
+	DeleteFavorite(w http.ResponseWriter, r *http.Request, notebookId NotebookId, favoriteId FavoriteId, params DeleteFavoriteParams)
+	// GetFavorite Get a favorite
+	// (GET /notebooks/{notebookId}/favorites/{favoriteId})
+	GetFavorite(w http.ResponseWriter, r *http.Request, notebookId NotebookId, favoriteId FavoriteId, params GetFavoriteParams)
+	// UpdateFavorite Change a favorite
+	// (PATCH /notebooks/{notebookId}/favorites/{favoriteId})
+	UpdateFavorite(w http.ResponseWriter, r *http.Request, notebookId NotebookId, favoriteId FavoriteId, params UpdateFavoriteParams)
 
 	// (POST /notebooks/{notebookId}/file-saves)
 	SaveToFiles(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
@@ -9571,6 +9819,314 @@ func (siw *ServerInterfaceWrapper) UpdateDrawingShape(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateDrawingShape(w, r, notebookId, drawingShapeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFavorites operation middleware
+func (siw *ServerInterfaceWrapper) ListFavorites(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFavoritesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "user_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "user_id", r.URL.Query(), &params.UserId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "user_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFavorites(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateFavorite operation middleware
+func (siw *ServerInterfaceWrapper) CreateFavorite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateFavoriteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateFavorite(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteFavorite operation middleware
+func (siw *ServerInterfaceWrapper) DeleteFavorite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "favoriteId" -------------
+	var favoriteId FavoriteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "favoriteId", r.PathValue("favoriteId"), &favoriteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "favoriteId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteFavoriteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteFavorite(w, r, notebookId, favoriteId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFavorite operation middleware
+func (siw *ServerInterfaceWrapper) GetFavorite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "favoriteId" -------------
+	var favoriteId FavoriteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "favoriteId", r.PathValue("favoriteId"), &favoriteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "favoriteId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFavoriteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFavorite(w, r, notebookId, favoriteId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFavorite operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFavorite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "favoriteId" -------------
+	var favoriteId FavoriteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "favoriteId", r.PathValue("favoriteId"), &favoriteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "favoriteId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateFavoriteParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFavorite(w, r, notebookId, favoriteId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14503,6 +15059,19 @@ func (siw *ServerInterfaceWrapper) ListSubnotebooks(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// ------------- Optional query parameter "sort_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort_by", r.URL.Query(), &params.SortBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort_by", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "private" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "private", r.URL.Query(), &params.Private, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -15876,6 +16445,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/saved-searches/{savedSearchId}", wrapper.DeleteSavedSearch)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/saved-searches/{savedSearchId}", wrapper.GetSavedSearch)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/saved-searches/{savedSearchId}", wrapper.UpdateSavedSearch)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/favorites", wrapper.ListFavorites)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/favorites", wrapper.CreateFavorite)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/favorites/{favoriteId}", wrapper.DeleteFavorite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/favorites/{favoriteId}", wrapper.GetFavorite)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/favorites/{favoriteId}", wrapper.UpdateFavorite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notebook-themes", wrapper.ListNotebookThemes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notebook-themes", wrapper.CreateNotebookTheme)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/notebook-themes/{notebookThemeId}", wrapper.DeleteNotebookTheme)

@@ -322,6 +322,28 @@ func (h *handlers) DeleteSavedSearch(w http.ResponseWriter, r *http.Request, ws 
 	h.deleteRow(w, r, "saved_search", ws, id)
 }
 
+// Favorites
+
+func (h *handlers) ListFavorites(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListFavoritesParams) {
+	h.listRows(w, r, "favorite", ws)
+}
+
+func (h *handlers) CreateFavorite(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateFavoriteParams) {
+	h.createRow(w, r, "favorite", ws)
+}
+
+func (h *handlers) GetFavorite(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FavoriteId, _ api.GetFavoriteParams) {
+	h.getRow(w, r, "favorite", ws, id)
+}
+
+func (h *handlers) UpdateFavorite(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FavoriteId, _ api.UpdateFavoriteParams) {
+	h.patchRow(w, r, "favorite", ws, id)
+}
+
+func (h *handlers) DeleteFavorite(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.FavoriteId, _ api.DeleteFavoriteParams) {
+	h.deleteRow(w, r, "favorite", ws, id)
+}
+
 // NotebookThemes
 
 func (h *handlers) ListNotebookThemes(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListNotebookThemesParams) {

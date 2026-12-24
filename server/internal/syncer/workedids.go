@@ -38,6 +38,9 @@ var workedIDs = map[string]workedID{
 	"dictionary_word": {from: "the notebook, the list (user_id, subnotebook_id, or neither for the notebook's own) and the word", of: func(notebookID string, v func(string) string) string {
 		return WordID(notebookID, v("user_id")+v("subnotebook_id"), v("word"))
 	}},
+	"favorite": {from: "the notebook, user_id, and note_id or subnotebook_id", of: func(notebookID string, v func(string) string) string {
+		return FavoriteID(notebookID, v("user_id"), v("note_id")+v("subnotebook_id"))
+	}},
 }
 
 // PairID is the ID of a row that stands for a pair (a file a note links
@@ -61,6 +64,14 @@ func WordID(notebookID, list, word string) string {
 		list = notebookID
 	}
 	return ids.HashID("word\n" + notebookID + "\n" + list + "\n" + word)
+}
+
+// FavoriteID is the ID of someone's favorite: a note or a subnotebook of a notebook.
+func FavoriteID(notebookID, userID, of string) string {
+	if userID == "" || of == "" {
+		return ""
+	}
+	return ids.HashID("favorite\n" + notebookID + "\n" + userID + "\n" + of)
 }
 
 // workedIDOf is the ID a row's values make, or "" when they make none.
@@ -102,8 +113,12 @@ func checkNewID(e *entity, r *row, notebookID, userID string, chosen bool) error
 var wordLists = []string{"user_id", "subnotebook_id"}
 
 // checkOneList holds a new word to at most one of the lists it can name: a
-// person's or a subnotebook's, and with neither it is in the notebook's.
+// person's or a subnotebook's, and with neither it is in the notebook's. A new favorite is
+// one thing.
 func checkOneList(e *entity, r *row) error {
+	if e.name == "favorite" && (r.values["note_id"] == nil) == (r.values["subnotebook_id"] == nil) {
+		return refuse(apperr.Invalid, "note_id", "A favorite is a note or a subnotebook: give note_id or subnotebook_id.")
+	}
 	if e.name != "dictionary_word" || r.values["user_id"] == nil || r.values["subnotebook_id"] == nil {
 		return nil
 	}

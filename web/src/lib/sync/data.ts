@@ -6,7 +6,7 @@ import { nextColor } from '../subnotebookColor';
 import { keyToPlace } from '../reorder';
 import { uuid } from '../uuid';
 import { engine } from './engine.svelte';
-import type { Entity, Values } from './entities';
+import type { Entity, SortBy, Values } from './entities';
 import { keyBetween } from './sortkey';
 
 /** The notebook's copy here, which has to be loaded. */
@@ -35,6 +35,8 @@ export interface SubnotebookFields {
 	name?: string;
 	description?: string;
 	color?: string;
+	icon?: string;
+	sort_by?: SortBy;
 	language?: string;
 }
 

@@ -1141,7 +1141,8 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		!slices.ContainsFunc(accepted, func(name string) bool { return !slices.Contains(placeFields, name) }) {
 		touched = time.Time{}
 	}
-	if e.name == "note" && len(news) > 0 && !touched.IsZero() {
+	isSaid := slices.ContainsFunc(news, func(name string) bool { return !slices.Contains(besideFields, name) })
+	if e.name == "note" && isSaid && !touched.IsZero() {
 		nowChangedBy(v.userID, r, clock, op.derived, &accepted)
 	}
 	nothing, err := wereNothing(ctx, tx, d.Dialect, e, r)

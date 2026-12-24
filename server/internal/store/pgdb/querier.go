@@ -123,6 +123,7 @@ type Querier interface {
 	DeleteUserChallenges(ctx context.Context, userID sql.NullString) error
 	DeleteUserDesktopCodes(ctx context.Context, userID string) error
 	DeleteUserEmailChanges(ctx context.Context, userID string) error
+	DeleteUserFavorites(ctx context.Context, userID string) error
 	DeleteUserKnownDevices(ctx context.Context, userID string) error
 	DeleteUserMemberships(ctx context.Context, userID string) error
 	DeleteUserNotifications(ctx context.Context, userID string) error
