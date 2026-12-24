@@ -19,7 +19,17 @@ import { epochTime, RESTORED_KEY } from '../owner';
 import { toasts } from '../toasts.svelte';
 import { askHeld, fateOf, newest, timeOf, type Fate, type Held } from './held';
 import { pictureFile, wordsOf } from './drawings';
-import { keep, lostFile, Shelf, typingOf, WRITTEN, type Names, type Refused } from './keep';
+import {
+	itemKey,
+	sameItem,
+	keep,
+	lostFile,
+	Shelf,
+	typingOf,
+	WRITTEN,
+	type Names,
+	type Refused
+} from './keep';
 import { asEdit } from './others';
 import { toRecovered } from './show';
 import { recoveredFor, type Recovered } from './store';
@@ -258,6 +268,33 @@ export class Restored {
 		return !(theirs > mine && timeOf(theirs) < epochTime(this.b.epoch));
 	}
 
+	/**
+	 * What a list here holds that was sent before the edit to it that waits, and that the
+	 * server lacks now. That edit is still sent, and says of it that it was there, so the
+	 * server takes it for something that someone took out since. Null when no such edit waits.
+	 */
+	#sentOnce(r: Row, name: string): unknown[] | null {
+		const now = r.values[name];
+		const there = this.#now.get(rowKey(r.entity, r.id))?.values[name];
+		const key = rowKey(r.entity, r.id);
+		if (!Array.isArray(now) || !this.#waiting.get(key)?.has(r.clocks[name] ?? '')) return null;
+		if (!this.#maySend({ entity: r.entity, id: r.id, fields: { [name]: now } })) return null;
+		// The first that waits says what was sent.
+		const first = [...this.#unsent.values()].find(
+			({ edit: { op } }) => op.entity === r.entity && op.id === r.id && name in op.fields
+		);
+		const was = first?.edit.op.was?.[name];
+		if (!Array.isArray(was)) return null;
+		const [before, theirs] = [was, Array.isArray(there) ? there : []].map(
+			(list) => new Map(list.map((x: unknown) => [itemKey(x), x]))
+		);
+		// One that a waiting edit changed goes with that edit.
+		return now.filter((x) => {
+			const key = itemKey(x);
+			return before.has(key) && sameItem(x, before.get(key)) && !sameItem(x, theirs.get(key));
+		});
+	}
+
 	/** Puts these in Recovered text, a few at a time. */
 	async #keep(lost: Refused[]) {
 		const { user, ws, replica } = this.b;
@@ -292,7 +329,10 @@ export class Restored {
 			const waits = this.#waiting.get(rowKey(r.entity, r.id));
 			const fields: Row['values'] = {};
 			for (const name of names) {
-				if (!r.values[name] || !this.#lacks(r, name)) continue;
+				if (!r.values[name]) continue;
+				const sent = this.#sentOnce(r, name);
+				if (sent?.length && (what === 'lost' || this.#isMine(r, name))) fields[name] = sent;
+				if (sent || !this.#lacks(r, name)) continue;
 				// The text comes from its document, where there is one.
 				if (name === 'body' && r.entity === 'note' && this.b.replica.noteUpdates(r.id).length)
 					continue;

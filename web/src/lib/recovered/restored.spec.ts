@@ -173,6 +173,7 @@ const { recoveredDB, recoveredFor, textOf } = await import('./store');
 const { keepForLater } = await import('./restored');
 const { resetsNow } = await import('../sync/docResets.svelte');
 const { toasts } = await import('../toasts.svelte');
+const { setAliases } = await import('../sync/notes');
 await import('./read');
 
 const ws = 'w1';
@@ -511,6 +512,43 @@ describe('what was not sent yet', () => {
 		expect(server.rows.get('note/new')?.fields.title).toBe('New');
 		expect((await kept()).map(textOf)).toEqual(['At the tap.\n\nAnd the door.']);
 		expect(await local.outbox.count()).toBe(0);
+	});
+
+	it('leaves the names and fields that were sent before it in Recovered text', async () => {
+		const field = (name: string) => ({ id: name, name, kind: 'number' });
+		theirs('note', 'hose', { aliases: ['Tube'] });
+		theirs('note_template', 'form', { name: 'Form', fields: [field('Budget')], sort_key: 'a0' });
+		await pull();
+		/** Adds to both lists, as the app does. */
+		const add = async (name: string, but = '') => {
+			const { aliases } = lib().note('hose')!;
+			await setAliases(ws, 'hose', [...aliases.filter((n) => n !== but), name]);
+			const { fields } = lib().template('form')!;
+			// The app says what is in a field in another order than the server.
+			const all = [...fields.filter((f) => f.name !== but), field(name)].map(
+				({ kind, name, id }) => ({ kind, name, id })
+			);
+			await engine.mutate(ws, 'note_template', 'form', { fields: all });
+		};
+		for (const [sent, waits, says] of [
+			['Pipe', 'Line', 'Pipe\nPipe'],
+			['Spout', 'Drain', 'Spout\nSpout\nPipe\nPipe']
+		]) {
+			const backup = backUp();
+			await add(sent);
+			await add(`${sent} taken out`);
+			await engine.flush();
+			await pull();
+			offline = true;
+			await add(waits, `${sent} taken out`);
+			await add(`${waits} too`);
+			offline = false;
+			restore(backup);
+			await pull();
+			// The server's own names are no loss, nor is what goes to it now or was taken out.
+			expect(await words()).toBe(says);
+			expect(await local.outbox.count()).toBe(0);
+		}
 	});
 
 	it('goes with the note it is in, begun since, whether or not the backup has all the rest', async () => {

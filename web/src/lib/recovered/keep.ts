@@ -86,6 +86,14 @@ const wordsIn = (v: unknown): string =>
 /** What tells an item of a list from the others: a template's field by its ID, a name by itself. */
 export const itemKey = (x: unknown): string => str((x as Values | null)?.id) || JSON.stringify(x);
 
+/** Whether two items say the same, in whatever order they say it. */
+export function sameItem(a: unknown, b: unknown): boolean {
+	const text = (x: unknown) => JSON.stringify(x ?? null);
+	if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return text(a) === text(b);
+	const [one, other] = [a, b] as Values[];
+	return Object.keys({ ...one, ...other }).every((k) => text(one[k]) === text(other[k]));
+}
+
 /**
  * A list as one more edit leaves it. Two windows may each have changed it with nothing of
  * the other's in sight, so of what is there only what the edit took out goes.
@@ -94,10 +102,9 @@ function listAfter(list: unknown[], op: Op, field: string): unknown[] {
 	const byKey = (v: unknown) =>
 		new Map((Array.isArray(v) ? v : []).map((x: unknown) => [itemKey(x), x]));
 	const [mine, was] = [byKey(op.fields[field]), byKey(op.was?.[field])];
-	const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 	const left = new Map<string, unknown>();
 	for (const [key, x] of byKey(list)) {
-		if (mine.has(key)) left.set(key, same(mine.get(key), was.get(key)) ? x : mine.get(key));
+		if (mine.has(key)) left.set(key, sameItem(mine.get(key), was.get(key)) ? x : mine.get(key));
 		else if (!was.has(key)) left.set(key, x);
 	}
 	for (const [key, x] of mine) if (!left.has(key)) left.set(key, x);
