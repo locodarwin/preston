@@ -66,7 +66,13 @@
 		["Before <!-- preston:image 50 left \"on the wall\" -->![](/x.png) after", ["Before after"]],
 		["- <details>\n  <summary>More &amp; more</summary>\n\n  Kept *in* here\n\n  </details>", ["More & more", "Kept in here"]],
 		["`&amp;` and &amp;\n\n```\n&#97; \\* <!-- x -->\n```", ["&amp; and &", "&#97; \\* <!-- x -->"]],
-		["[Cold *frame*](/notes?note=1b2c)", ["Cold frame"]]
+		["[Cold *frame*](/notes?note=1b2c)", ["Cold frame"]],
+		["Mend the cold\\\nframe\\\n\\\nsoon\n\nNext", ["Mend the cold frame soon", "Next"]],
+		["- a **cold**\\\n  frame\n\n> b\\\n> c", ["a cold frame", "b c"]],
+		["ends in one \\\\\nand goes on \\\\\\\nhere\\", ["ends in one \\", "and goes on \\ here"]],
+		["before\\\n```\ncode\\\nmore\n```", ["before", "code\\", "more"]],
+		["| a\\|b | `c\\|d` |\n| --- | --- |\n| x<br>y | z |", ["a|b c|d", "x y z"]],
+		["`c\\|d` | e", ["c\\|d | e"]]
 	],
 	"fold": [
 		["Roof", "roof"],
@@ -119,7 +125,7 @@
 			{"id": "sam", "name": "Sam Lee"}
 		],
 		"notes": [
-			{"id": "a1", "title": "Roof", "body": "Slates and *lead*.", "aliases": [], "tags": [], "fields": [], "subnotebook": "garden", "createdBy": "ann", "changedBy": "ann", "made": "2026-01-05T12:00:00Z", "changed": "2026-03-01T04:30:00Z"},
+			{"id": "a1", "title": "Roof", "body": "Slates and *lead*.\n\nGreen\\\nslag", "aliases": [], "tags": [], "fields": [], "subnotebook": "garden", "createdBy": "ann", "changedBy": "ann", "made": "2026-01-05T12:00:00Z", "changed": "2026-03-01T04:30:00Z"},
 			{"id": "a2", "title": "Roof repair", "body": "Call the roofer.", "aliases": [], "tags": ["house/roof"], "fields": [], "subnotebook": "house", "createdBy": "ann", "changedBy": "ann", "made": "2026-01-05T12:00:00Z", "changed": "2026-04-01T03:59:59Z"},
 			{"id": "a3", "title": "The old roof", "body": "", "aliases": [], "tags": [], "fields": [], "subnotebook": "house", "createdBy": "sam", "changedBy": "sam", "made": "2026-01-05T12:00:00Z", "changed": "2026-04-01T04:00:00Z"},
 			{"id": "a4", "title": "Waterproofing", "body": "Coat the cellar.", "aliases": [], "tags": [], "fields": [], "subnotebook": "house", "createdBy": "ann", "changedBy": "sam", "made": "2026-01-05T12:00:00Z", "changed": "2026-06-01T12:00:00Z"},
@@ -137,6 +143,7 @@
 			["roof repair", ["a2"]],
 			["repair roof", ["a2"]],
 			["roof slates", ["a1"]],
+			["\"green slag\"", ["a1"]],
 			["roofer", ["a2"]],
 			["old roof", ["a3", "a5", "a8"]],
 			["leiter", ["a7"]],

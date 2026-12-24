@@ -1,7 +1,7 @@
 import { getSchema } from '@tiptap/core';
 import { expect, it } from 'vitest';
 import { commentExtensions, parseComment } from './comments';
-import { findWords, linesOf } from './wordsAt';
+import { findWords, linesOf, moved } from './wordsAt';
 
 const schema = getSchema(commentExtensions());
 const doc = (md: string) => schema.nodeFromJSON(parseComment(md));
@@ -27,4 +27,21 @@ it('goes to the line with the most of the words, over bold and accents', () => {
 	expect(at('Nothing.', ['cold'])).toBeNull();
 	expect(at('', ['cold'])).toBeNull();
 	expect(at('Anything.', [])).toBeNull();
+});
+
+it('keeps to its words when the text around them changes, and not when they do', () => {
+	const was = doc('One.\n\nThe cold frame.\n\nLast.');
+	const cold = findWords(was, ['cold'])!;
+	const after = (md: string) => {
+		const now = doc(md);
+		const at = moved(was, now, cold);
+		return at && now.textBetween(at.from, at.to);
+	};
+	expect(after('One.\n\nThe cold frame.\n\nLast.')).toBe('cold');
+	expect(after('One and two.\n\nThe cold frame.\n\nLast.')).toBe('cold');
+	expect(after('The cold frame.\n\nLast.')).toBe('cold');
+	expect(after('One.\n\nThe cold frames.\n\nThe end.')).toBe('cold');
+	expect(after('One.\n\nA cold frame.\n\nLast.')).toBe('cold');
+	expect(after('One.\n\nThe old frame.\n\nLast.')).toBeNull();
+	expect(after('One.\n\nLast.')).toBeNull();
 });

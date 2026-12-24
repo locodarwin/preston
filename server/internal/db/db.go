@@ -231,9 +231,28 @@ func (d *DB) MigrateTo(ctx context.Context, version int64) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if d.Dialect == Postgres {
+		// Two servers that start at once on one database: the second waits, and then
+		// finds nothing left to do. Closing the connection lets go of the lock too.
+		conn, err := d.Conn(ctx)
+		if err != nil {
+			return 0, err
+		}
+		defer func() { _ = conn.Close() }()
+		if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock($1, hashtext(current_schema()))", migrating); err != nil {
+			return 0, err
+		}
+		defer func() {
+			_, _ = conn.ExecContext(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1, hashtext(current_schema()))", migrating)
+		}()
+	}
 	results, err := p.UpTo(ctx, version)
 	return len(results), err
 }
+
+// migrating is the first number of the lock that a server holds in Postgres while it
+// migrates; the second is of the schema.
+const migrating = 7_737_866
 
 // MigrateDownTo undoes the migrations after version, for tests of a
 // migration's Down. Nothing else runs it: Preston never migrates down.

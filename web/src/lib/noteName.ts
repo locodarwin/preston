@@ -58,10 +58,10 @@ const ENTITIES: Record<string, string> = {
 };
 const PUNCTUATION = /[!-/:-@[-`{-~]/;
 /**
- * Around what `apart` asks to be told of in a line: links and code, and the line
- * between two cells. No text has these: they are for private use.
+ * Around what `apart` asks to be told of in a line, links and code, and between two
+ * cells or two paragraphs in one. No text has these: they are for private use.
  */
-export const APART = { from: '\ue0f0', to: '\ue0f1' };
+export const APART = { from: '\ue0f0', to: '\ue0f1', edge: '\ue0f2' };
 const apartIf = (yes: boolean, words: string) => (yes ? APART.from + words + APART.to : words);
 
 /** What a line has to hold to read otherwise than it is written. */
@@ -97,19 +97,28 @@ export function fullName(note: Named): string {
  * Hands over the lines of a Markdown text one by one as they read (plain), until
  * it is told to stop. Those of a block of code only for `code`, as they are, and
  * the first `most` characters of each, where that is given. With `apart` the words of
- * links and code are between APART's two characters.
+ * links and code are between APART's two characters. A line that a backslash breaks is
+ * one with the next, with a space between, for `whole`.
  */
 export function eachLine(
 	body: string,
 	{
 		most = Infinity,
 		code = false,
-		apart = false
-	}: { most?: number; code?: boolean; apart?: boolean },
+		apart = false,
+		whole = false
+	}: { most?: number; code?: boolean; apart?: boolean; whole?: boolean },
 	see: (words: string) => boolean | void
 ): void {
 	let inFence = '';
 	let inComment = false;
+	/** The broken line so far. */
+	let held = '';
+	const tell = (words: string) => {
+		const all = held + words;
+		held = '';
+		return see(all);
+	};
 	let at = 0;
 	while (at < body.length) {
 		LINE_BREAK.lastIndex = at;
@@ -143,16 +152,31 @@ export function eachLine(
 		const fenced = FENCE.exec(start);
 		if (fenced) {
 			inFence = /^(?:`+|~+)/.exec(fenced[1])![0];
+			if (held && tell('')) return;
 			continue;
 		}
 		start = start.replace(CHECKBOX, '').replace(CALLOUT, '');
 		const heading = HEADING.exec(start);
 		line = heading ? withoutEnd(start.slice(heading[0].length) + rest) : start + rest;
 		if (TABLE_RULE.test(line) && line.includes('|')) continue;
-		const read = plain(line, /^[ \t]*\|/.test(line), apart);
+		const isBroken = endsBroken(line);
+		if (isBroken) line = line.slice(0, -1);
+		// A fold's title holds no links.
+		const inTitle = apart && /^[ \t]*<summary>/i.test(line);
+		const read = plain(line, /^[ \t]*\|/.test(line), apart && !inTitle);
+		read.words = apartIf(inTitle, read.words);
 		inComment = read.open;
-		if (see(read.words)) return;
+		if (isBroken && whole && !inComment) held += `${read.words} `;
+		else if (tell(read.words)) return;
 	}
+	if (held) tell('');
+}
+
+/** Whether a line ends in a backslash that breaks it, which is not one of the text's own. */
+function endsBroken(line: string): boolean {
+	let at = line.length;
+	while (at > 0 && line[at - 1] === '\\') at--;
+	return (line.length - at) % 2 === 1;
 }
 
 /** A heading without the signs it may end with. */
@@ -186,7 +210,9 @@ function plain(line: string, row: boolean, apart = false): { words: string; open
 			while (line[run] === '`') run++;
 			const length = run - i;
 			const end = closing(line, run, length);
-			words += end < 0 ? line.slice(i, run) : apartIf(apart, line.slice(run, end));
+			// In a table that is how the line between two cells is told from one in the code.
+			const code = row ? line.slice(run, end).replaceAll('\\|', '|') : line.slice(run, end);
+			words += end < 0 ? line.slice(i, run) : apartIf(apart, code);
 			i = end < 0 ? run : end + length;
 		} else if (line.startsWith('<!--', i)) {
 			const end = line.indexOf('-->', i + 4);
@@ -198,7 +224,9 @@ function plain(line: string, row: boolean, apart = false): { words: string; open
 			const tag = address ? null : TAG.exec(rest);
 			if (address) words += apartIf(apart, address[1]);
 			else if (!tag) words += '<';
-			else if (tag[1].toLowerCase() === 'br') words += ' ';
+			// Two are between paragraphs.
+			else if (tag[1].toLowerCase() === 'br')
+				words += apart && row && /^<br><br>/i.test(rest) ? APART.edge : ' ';
 			i += (address ?? tag)?.[0].length ?? 1;
 		} else if (c === '&') {
 			const m = ENTITY.exec(line.slice(i, i + 12));
@@ -219,7 +247,7 @@ function plain(line: string, row: boolean, apart = false): { words: string; open
 		} else if (line.startsWith('~~', i)) {
 			i += 2;
 		} else {
-			words += c === '|' && row ? (apart ? APART.from + c + APART.to : ' ') : c;
+			words += c === '|' && row ? (apart ? APART.edge : ' ') : c;
 			i++;
 		}
 	}

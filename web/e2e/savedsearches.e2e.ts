@@ -114,6 +114,23 @@ test('a search is saved, stands in the left pane and follows the notes', async (
 	await expect(found(page)).toHaveCount(0);
 });
 
+test('a long name is cut where it stands, and the page is no wider for it', async ({
+	browser,
+	isMobile
+}) => {
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Tess');
+	const name = 'All that is left to do in the garden and in the shed before the first frost';
+	const values = { name, query: 'frost', sort_key: 'a0' };
+	await make(page, notebook.id, 'saved-searches', values);
+	await page.goto('/');
+	const row = list(page, isMobile).getByRole('link', { name });
+	await expect(row).toBeVisible();
+	const words = (await row.locator('.name').boundingBox())!;
+	const around = (await list(page, isMobile).boundingBox())!;
+	expect(words.x + words.width).toBeLessThanOrEqual(around.x + around.width);
+	expect(around.x + around.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
 test('one is renamed, moved, changed and removed, and each can be undone or is kept', async ({
 	browser,
 	isMobile

@@ -98,6 +98,104 @@ test('one is linked offline, while the other note is open elsewhere', async ({ b
 	await expect(noteText(other).getByRole('link', { name: 'cold frame' })).toBeVisible();
 });
 
+test('each opens at its own place, and there is none where there can be no link', async ({
+	browser
+}) => {
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Tess');
+	const ws = notebook.id;
+	const place = (await makeSubnotebook(page, ws, { name: 'Garden' })).id;
+	const note = (title: string, body: string) =>
+		make(page, ws, 'notes', { subnotebook_id: place, sort_key: 'a0', title, body });
+	const frame = await note('Cold frame', 'By the wall.');
+	const filler = Array.from({ length: 40 }, (_, i) => `Line ${i} says little.`).join('\n\n');
+	const fold = '<details>\n<summary>The cold frame</summary>\n\nNothing about it.\n\n</details>';
+	await note(
+		'Order',
+		`First cold frame.\n\n${filler}\n\nSecond cold frame.\n\n${filler}\n\nThird cold frame.\n\n${fold}`
+	);
+	await page.goto(noteAt(ws, frame));
+	await synced(page);
+	await expect(said(page)).toHaveText([/First/, /Second/, /Third/]);
+	await rows(page).nth(1).getByRole('link', { name: 'Order' }).click();
+	await expect(noteTitle(page)).toHaveValue('Order');
+	await expect(noteText(page).getByText('Second cold frame.')).toBeInViewport();
+	const marked = () =>
+		page.evaluate(() => {
+			const [range] = [...(CSS.highlights.get('found-words') ?? [])] as Range[];
+			return range?.startContainer.parentElement?.closest('p')?.textContent;
+		});
+	expect(await marked()).toBe('Second cold frame.');
+
+	// One in a table, in a note that names it before that, and "Link all" with it.
+	const table = '| What | Where |\n| --- | --- |\n| Paint | the cold frame there |';
+	const list = await note('List', `A cold frame first.\n\n${filler}\n\n${table}`);
+	await page.goto(noteAt(ws, frame));
+	await expect(rows(page)).toHaveCount(5);
+	await rows(page).filter({ hasText: 'there' }).getByRole('link', { name: 'List' }).click();
+	await expect(noteText(page).getByText('the cold frame there')).toBeInViewport();
+	expect(await marked()).toBe('the cold frame there');
+	await page.goto(noteAt(ws, frame));
+	await section(page).getByRole('button', { name: 'Link all 5' }).click();
+	await expect(toast(page, /^Linked 5 of 5 places/)).toBeVisible();
+	await expect(section(page)).toHaveCount(0);
+	await expect
+		.poll(async () => (await serverNote(page, ws, list)).body)
+		.toContain(`| Paint | the [cold frame](/notes?note=${frame}) there |`);
+});
+
+test('hundreds are linked while the page goes on: it says how far, and can be left, stopped and undone', async ({
+	browser
+}) => {
+	test.slow();
+	const { page, notebook } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Tess');
+	const ws = notebook.id;
+	const place = (await makeSubnotebook(page, ws, { name: 'Garden' })).id;
+	const note = (title: string, body: string) =>
+		make(page, ws, 'notes', { subnotebook_id: place, sort_key: 'a0', title, body });
+	const MANY = 300;
+	for (let i = 0; i < MANY; i += 20)
+		await Promise.all(
+			Array.from({ length: 20 }, (_, k) =>
+				note(`Wren ${i + k}`, `Wren ${i + k} by the cold frame.`)
+			)
+		);
+	const frame = await note('Cold frame', 'By the wall.');
+	const linked = async () => {
+		const { body } = await apiCall(page, 'GET', `/notebooks/${ws}/notes?limit=500`);
+		return body.items.filter((n: { body: string }) => n.body.includes('(/notes?note=')).length;
+	};
+	await page.goto(noteAt(ws, frame));
+	await synced(page);
+	const slow = await page.context().newCDPSession(page);
+	await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+	const far = section(page).getByRole('progressbar');
+	const all = section(page).getByRole('button', { name: `Link all ${MANY}` });
+	await all.click();
+	await expect(far).toHaveText(/^Linking: \d+ of 300$/);
+	// It goes on while another note is looked at.
+	const until = async (n: number) =>
+		expect.poll(async () => Number(await far.getAttribute('aria-valuenow'))).toBeGreaterThan(n);
+	await until(5);
+	await rows(page).first().getByRole('link').click();
+	await expect(noteTitle(page)).toHaveValue(/^Wren/);
+	await page.goBack();
+	await expect(noteTitle(page)).toHaveValue('Cold frame');
+	await until(10);
+	await section(page).getByRole('button', { name: 'Stop' }).click();
+	const message = toast(page, /^Linked \d+ of 300 places/);
+	await expect(message).toBeVisible();
+	const n = Number(/Linked (\d+)/.exec((await message.textContent())!)![1]);
+	expect(n).toBeGreaterThan(10);
+	expect(n).toBeLessThan(MANY);
+	await expect(section(page).getByRole('button', { name: `Link all ${MANY - n}` })).toBeVisible();
+	await message.hover();
+	await expect.poll(linked).toBe(n);
+	await message.getByRole('button', { name: 'Undo' }).click();
+	await expect(all).toBeVisible({ timeout: 30_000 });
+	await synced(page);
+	await expect.poll(linked).toBe(0);
+});
+
 test('nothing is told of a note out of sight, and a reader is offered no links', async ({
 	browser
 }) => {

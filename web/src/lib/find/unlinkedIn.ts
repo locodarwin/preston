@@ -6,16 +6,15 @@ import type { Row } from '../sync/replica.svelte';
 import { aroundPlace, type Part } from './excerpt';
 import { bodyOf, find, STRETCH, turn, type Hit } from './finder';
 import { fold } from './fold';
-import { linesApart, namesToFind, placesIn } from './unlinked';
+import { linesApart, namesToFind, placesIn, saidAt, type ShownPlace } from './unlinked';
 
 export interface Unlinked {
 	key: string;
 	/** The note it is in. */
 	id: string;
 	row: Row;
-	/** Which it is of all such places in that note, and how many there are. */
-	nth: number;
-	count: number;
+	/** Which it is of all such places in that note. */
+	place: ShownPlace;
 	/** What it says there, folded, and with what is around it. */
 	words: string;
 	parts: Part[];
@@ -66,7 +65,8 @@ function placesOf(row: Row, body: string, names: string[]): Unlinked[] {
 	return places.map(({ line, from, to }, nth) => {
 		const { text } = lines[line];
 		return {
-			...{ key: `${row.id} ${nth}`, id: row.id, row, nth, count: places.length },
+			...{ key: `${row.id} ${nth}`, id: row.id, row },
+			place: { names, nth, count: places.length, said: saidAt(lines, places[nth]) },
 			words: fold(text.slice(from, to)),
 			parts: aroundPlace(text, from, to)
 		};

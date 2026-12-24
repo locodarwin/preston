@@ -18,13 +18,15 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 
 - **For one person.** Keep real notes in it by yourself, on as many devices as you like. Two people changing the same line of a note at the same moment can still double or lose words there, so don't share a notebook with notes that matter yet. The same goes for typing in one note on two of your own devices at once.
 - **Reload every window after an update.** An old and a new version open side by side can get out of step.
-- **Not in it yet:** search, the daily note, import and export, bots, and the desktop app.
+- **Not in it yet:** the daily note, import and export, bots, and the desktop app.
 
 ## Things to try
 
 - **Quick note.** Press N, type, and close it with Escape. The note is in Unfiled, named by its first line.
 - **File it.** Make a subnotebook with the plus in the left pane. In Unfiled, pick a note or a few and press M, or drag them onto the subnotebook.
 - **Tags.** Press T on a note, or use + Tag under its title, in Quick note or in a template. Type `house/roof` to put a tag inside another. Click a tag for its page, and rename it there on every note at once.
+- **Search.** Press `/` and type. Narrow it with the buttons, or type `tag:roof`, `in:garden`, `"exact words"` or `-not`. Enter opens the note at the match. Save this search keeps it in the left pane.
+- **Named without a link.** Name one note in the text of another. At the bottom of the first, the place is listed with a Link button.
 - **Notes inside notes.** In a subnotebook, make a note under another, start one from a template, and type `[[` to link to another note.
 - **Write offline.** In the browser's developer tools, set the network to Offline, keep writing, then go back online. The dot at the bottom of the sidebar says what is happening.
 - **Sign in on a second device.** Open Preston in a private window or another browser, ask for an email link, and copy the link boxed in the terminal into that window. Then change things in one window and watch the other.

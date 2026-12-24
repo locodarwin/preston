@@ -47,6 +47,10 @@ describe('where they stand in a text', () => {
 			'cold frame'
 		]);
 	});
+	it('over a line that is broken, but not from one paragraph of a cell to the next', () => {
+		expect(found('The cold\\\nframe.', 'Cold frame')).toEqual(['cold frame']);
+		expect(found('| cold<br>frame | cold<br><br>frame |', 'Cold frame')).toEqual(['cold frame']);
+	});
 	it('once each, the longer name before one inside it', () => {
 		expect(found('The cold frame, and a frame.', 'Frame', 'Cold frame')).toEqual([
 			'cold frame',
