@@ -4644,6 +4644,38 @@
         }
       }
     },
+    "/notebooks/{notebookId}/notes/{noteId}/summary": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/NotebookId"
+        },
+        {
+          "$ref": "#/components/parameters/NoteId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "asking"
+        ],
+        "operationId": "summarizeNote",
+        "description": "Sums up a note that the caller sees. The note goes to the language model, a long one in parts. The summary comes as it is written, in lines as an answer does (askNotes). It is kept nowhere and the note is not changed. Ending the request stops it.",
+        "responses": {
+          "200": {
+            "description": "The summary.",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskingPiece"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/admin/asking": {
       "get": {
         "tags": [
@@ -9832,6 +9864,22 @@
                 "type": "string",
                 "description": "Names it in a link to the note",
                 "after \"#p=\".": null
+              }
+            }
+          },
+          "reading": {
+            "type": "object",
+            "description": "Which part of a long note is being read, before there are any words.",
+            "required": [
+              "part",
+              "of"
+            ],
+            "properties": {
+              "part": {
+                "type": "integer"
+              },
+              "of": {
+                "type": "integer"
               }
             }
           },

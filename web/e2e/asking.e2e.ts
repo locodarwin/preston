@@ -35,7 +35,7 @@ async function lookFor(page: Page, words: string, phone: boolean) {
 	await search(page).getByRole('combobox').fill(words);
 }
 
-test('a model is set up and turned on, finds notes by what they mean and answers', async ({
+test('a model is set up and turned on, finds notes by what they mean, answers and sums up', async ({
 	browser,
 	isMobile
 }, info) => {
@@ -48,7 +48,10 @@ test('a model is set up and turned on, finds notes by what they mean and answers
 		const ws = made.body.id as string;
 		const note = (title: string, body: string) =>
 			make(page, ws, 'notes', { subnotebook_id: null, sort_key: 'a0', title, body });
-		await note('Tuesday', 'Took the vehicle in.\n\nNew brakes and tires, 300 all told.');
+		const tuesday = await note(
+			'Tuesday',
+			'Took the vehicle in.\n\nNew brakes and tires, 300 all told.'
+		);
 		await note('Sunday', 'Onions, and an hour in the oven.');
 		await server.stop();
 		anHourAgo(server);
@@ -130,6 +133,24 @@ test('a model is set up and turned on, finds notes by what they mean and answers
 			'What did the car cost?'
 		);
 		await expect(noteText(page).getByRole('link', { name: 'Tuesday' })).toBeVisible();
+
+		// Summed up, a note is as it was until that is put in.
+		model.reply = () => 'The car has new brakes.';
+		await page.goto(`/notes?note=${tuesday}`);
+		await expect(noteText(page)).toContainText('Took the vehicle in.');
+		const sumUp = page.getByRole(isMobile ? 'menuitem' : 'button', { name: 'Summarize' });
+		await expect(async () => {
+			if (!(await sumUp.isVisible()))
+				await page.getByRole('button', { name: 'More for this note' }).click({ timeout: 1000 });
+			await sumUp.click({ timeout: 1000 });
+		}).toPass();
+		const summary = page.getByRole('region', { name: 'Summary' });
+		await expect(summary).toContainText('The car has new brakes.');
+		await axe(page);
+		await expect(noteText(page)).not.toContainText('has new brakes');
+		await summary.getByRole('button', { name: 'Put in at the top' }).click();
+		await expect(summary).toHaveCount(0);
+		await expect(noteText(page).locator('p').first()).toHaveText('The car has new brakes.');
 
 		// A long answer is stopped.
 		model.pause = 200;

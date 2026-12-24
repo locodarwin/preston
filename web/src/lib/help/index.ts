@@ -166,6 +166,11 @@ export const HELP: Topic[] = [
 				keywords: ['answer', 'source', 'link', 'keep', 'stop', 'all notebooks']
 			},
 			{
+				id: 'summary',
+				title: 'Summing up a note',
+				keywords: ['summary', 'summarize', 'long note', 'short', 'put in']
+			},
+			{
 				id: 'close',
 				title: 'Close in meaning',
 				keywords: ['similar', 'like', 'find', 'search', 'other words']

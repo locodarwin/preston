@@ -317,3 +317,20 @@ func (h *handlers) AskNotes(w http.ResponseWriter, r *http.Request) {
 	end, err := h.asking.Ask(r.Context(), who, in, place, body.Question, p.say)
 	p.end(h, r, end, err)
 }
+
+func (h *handlers) SummarizeNote(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
+	who := h.asks(w, r)
+	if who == "" {
+		return
+	}
+	p := answerInPieces(w)
+	err := h.asking.Summarize(r.Context(), who, notebookID, noteID, func(at asking.Progress) error {
+		return p.line(api.AskingPiece{Reading: &struct {
+			Of   int `json:"of"`
+			Part int `json:"part"`
+		}{Of: at.Of, Part: at.Part}})
+	}, func(words string) error {
+		return p.line(api.AskingPiece{Text: &words})
+	})
+	p.end(h, r, asking.End{}, err)
+}

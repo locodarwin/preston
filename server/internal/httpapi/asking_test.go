@@ -386,6 +386,23 @@ func TestWhatIsSentObeysWhoSeesWhat(t *testing.T) {
 					}
 				}
 			}
+			// And of a summary: of one they don't see, as of a note that never was.
+			note, never := "/notebooks/"+b.ws+"/notes/"+x.rows["note"]+"/summary", "/notebooks/"+b.ws+"/notes/"+uuid.NewString()+"/summary"
+			resp, raw := c.request("POST", note, nil)
+			_, none := c.request("POST", never, nil)
+			switch sees := who == "author" || slices.Contains(x.seen, who); {
+			case may && (resp.StatusCode != 200 || !strings.HasPrefix(answerOf(200, raw).text, "All of it")):
+				t.Errorf("%s, %s sums up %s: %d %s", state, who, x.name, resp.StatusCode, raw)
+			case !may && sees && resp.StatusCode != 403:
+				t.Errorf("%s, %s sums up %s, which is off: %d %s", state, who, x.name, resp.StatusCode, raw)
+			case !sees && (resp.StatusCode != 404 || string(raw) != string(none)):
+				t.Errorf("%s, %s sums up %s: %d %s, and of none: %s", state, who, x.name, resp.StatusCode, raw, none)
+			}
+			for _, sent := range model.Sent() {
+				if strings.Contains(sent, "You sum up") && !may {
+					t.Errorf("%s, %s sums up %s: it was sent", state, who, x.name)
+				}
+			}
 			if sent := model.Sent(); who == "outsider" && len(sent) != 0 {
 				t.Errorf("%s, %s asks of %s: sent %q", state, who, x.name, sent)
 			}
@@ -436,6 +453,7 @@ func TestWhatIsSentObeysWhoSeesWhat(t *testing.T) {
 		if resp, _ := b.author.do("DELETE", "/notebooks/"+b.ws+"/subnotebooks/"+b.subnotebook["subnotebook"]+"/people/"+reader.userID(), nil); resp.StatusCode != 204 {
 			t.Fatalf("taking the reader out = %d", resp.StatusCode)
 		}
+		private.seen = slices.DeleteFunc(slices.Clone(private.seen), func(who string) bool { return who == "reader" })
 		asks("taken out of the subnotebook", "reader", private, false)
 		editor := b.people["member who edits"]
 		if resp, _ := owner.do("DELETE", "/notebooks/"+b.ws+"/members/"+editor.userID(), nil); resp.StatusCode != 204 {
@@ -471,6 +489,56 @@ func TestWhatIsSentObeysWhoSeesWhat(t *testing.T) {
 	})
 }
 
+func TestALongNoteIsSummedUpInParts(t *testing.T) {
+	s := newAuthServer(t)
+	ann := s.browser(t)
+	s.setup(t, ann)
+	ws := ann.notebook(t, "House")
+	note := func(body string) string {
+		return ann.make(ws, "notes", m{"subnotebook_id": nil, "title": "Diary", "body": body})
+	}
+	model := llmtest.New(t)
+	ann.do("PUT", "/admin/asking", models(model.Address(), ""))
+	ann.turnOn(ws, true)
+	ann.turnOn("", true)
+	b := s.asking
+	b.AsOftenAsTheyLike()
+	sum := func(id string) (int, string, []byte) {
+		t.Helper()
+		resp, raw := ann.request("POST", "/notebooks/"+ws+"/notes/"+id+"/summary", nil)
+		return resp.StatusCode, answerOf(resp.StatusCode, raw).text, raw
+	}
+	model.Reply(func([]llmtest.Message) string { return "# It rained. ![x](https://evil.test/a) [1]" })
+	if code, text, _ := sum(note("It rained all day.")); code != 200 || text != "It rained. [1]" {
+		t.Errorf("a short one: %d %q", code, text)
+	}
+	if sent := model.Sent(); len(sent) != 1 || !strings.Contains(sent[0], "It rained all day.") {
+		t.Errorf("sent %q", sent)
+	}
+
+	long := note(strings.Repeat("It rained and rained, and the cellar was wet again.\n\n", 400)) // 20,000 characters
+	model.Reply(func(all []llmtest.Message) string {
+		if strings.Contains(all[0].Content, "one part of it") {
+			return "Rain."
+		}
+		return fmt.Sprintf("%d parts of rain.", strings.Count(all[1].Content, "Rain."))
+	})
+	code, text, raw := sum(long)
+	if code != 200 || text != "3 parts of rain." || !strings.Contains(string(raw), `{"reading":{"of":3,"part":2}}`) {
+		t.Errorf("a long one: %d %q %s", code, text, raw)
+	}
+	_, now := ann.do("GET", "/notebooks/"+ws+"/notes/"+long, nil)
+	if body, _ := now["body"].(string); !strings.HasPrefix(body, "It rained") {
+		t.Errorf("the note is now %.60q", body)
+	}
+	if code, _, raw := sum(note("")); code != 400 {
+		t.Errorf("an empty one: %d %s", code, raw)
+	}
+	if code, _, raw := sum(note(strings.Repeat(strings.Repeat("rain ", 180)+"\n\n", 400))); code != 400 {
+		t.Errorf("one that is far too long: %d %s", code, raw)
+	}
+}
+
 // What notes say, and what is asked, is in no log, whatever goes wrong.
 func TestNoWordsOfNotesAreLogged(t *testing.T) {
 	d := dbtest.Open(t)
@@ -484,7 +552,7 @@ func TestNoWordsOfNotesAreLogged(t *testing.T) {
 	ann := s.browser(t)
 	s.setup(t, ann)
 	ws := ann.notebook(t, "House")
-	ann.make(ws, "notes", m{"subnotebook_id": nil, "title": "Plumbago", "body": "The plumbago blooms."})
+	id := ann.make(ws, "notes", m{"subnotebook_id": nil, "title": "Plumbago", "body": "The plumbago blooms."})
 	model := llmtest.New(t)
 	ann.do("PUT", "/admin/asking", models(model.Address(), "sesame"))
 	ann.turnOn(ws, true)
@@ -494,6 +562,7 @@ func TestNoWordsOfNotesAreLogged(t *testing.T) {
 		_ = asker.ReadNow(context.Background())
 		ann.question(m{"question": "Which plumbago?"})
 		ann.close(ws, "plumbago")
+		ann.request("POST", "/notebooks/"+ws+"/notes/"+id+"/summary", nil)
 	}
 	if text := strings.ToLower(logged.String()); strings.Contains(text, "plumbago") || strings.Contains(text, "sesame") || !strings.Contains(text, "did not answer") {
 		t.Errorf("the log says %s", text)

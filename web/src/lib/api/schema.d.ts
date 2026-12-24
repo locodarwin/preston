@@ -2039,6 +2039,26 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/notes/{noteId}/summary': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+			};
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Sums up a note that the caller sees. The note goes to the language model, a long one in parts. The summary comes as it is written, in lines as an answer does (askNotes). It is kept nowhere and the note is not changed. Ending the request stops it. */
+		post: operations['summarizeNote'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/admin/asking': {
 		parameters: {
 			query?: never;
@@ -3285,6 +3305,11 @@ export interface components {
 				words: string;
 				/** @description Names it in a link to the note */
 				paragraph: string;
+			};
+			/** @description Which part of a long note is being read, before there are any words. */
+			reading?: {
+				part: number;
+				of: number;
 			};
 			/** @description That was all. */
 			end?: {
@@ -9150,6 +9175,30 @@ export interface operations {
 		};
 		responses: {
 			/** @description The answer. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/x-ndjson': components['schemas']['AskingPiece'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	summarizeNote: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The summary. */
 			200: {
 				headers: {
 					[name: string]: unknown;

@@ -24,7 +24,7 @@ export async function askPieces(
 		response = await fetch(`/api/v1${path}`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(body),
+			body: body === undefined ? undefined : JSON.stringify(body),
 			signal
 		});
 	} catch (err) {

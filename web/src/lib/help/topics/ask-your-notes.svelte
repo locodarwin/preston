@@ -35,6 +35,14 @@
 	one when you open Ask your notes again.
 </p>
 
+<h2 id="summary" tabindex="-1">Summing up a note</h2>
+<p>
+	Open a note's menu and choose Summarize. The summary shows above the text, where only you see it,
+	and is no part of the note. Put in at the top adds it to the note as text of its own, which you
+	can change or undo. Copy takes it elsewhere, and Throw away lets it go. A long note is read in
+	parts, which can take some minutes. A very long one has to be split first.
+</p>
+
 <h2 id="close" tabindex="-1">Close in meaning</h2>
 <p>
 	Search finds the notes that have your words. Under those, choose Close in meaning, and it lists
