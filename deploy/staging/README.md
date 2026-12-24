@@ -31,6 +31,6 @@ podman save localhost/preston:loaded | gzip | ssh <server> 'gunzip | sudo docker
 
 It waits for Preston to answer, and puts the image before it back if it doesn't.
 
-`sudo -u prestondeploy docker compose --project-directory /srv/preston logs -f preston` follows the log. The first start of a new server prints a one-time setup link there.
+`sudo docker logs -f preston-preston-1` follows the log. The first start of a new server prints a one-time setup link there.
 
 When `deploy/compose.proxy.yaml` changes, copy it to `/srv/preston/compose.yaml` again; a deploy does not.
