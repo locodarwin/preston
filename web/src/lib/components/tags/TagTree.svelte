@@ -19,7 +19,7 @@
 		const q = tagKey(cleanTag(words));
 		if (!q) return words.trim() ? [] : null;
 		return all
-			.map((t) => ({ t, s: score(t.tag, q) }))
+			.map((t) => ({ t, s: score(t.key, q) }))
 			.filter((f) => f.s > 0)
 			.sort((a, b) => b.s - a.s)
 			.map((f) => f.t);

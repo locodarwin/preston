@@ -24,6 +24,7 @@
 	import { canOrganize } from '../roles';
 	import { session } from '../session.svelte';
 	import { engine } from '../sync/engine.svelte';
+	import { tagKey } from '../tags';
 	import { appearance } from '../theme/appearance.svelte';
 	import { presets } from '../theme/presets.svelte';
 	import { themes } from '../theme/themes.svelte';
@@ -248,10 +249,10 @@
 				});
 		}
 		// Tags, with or without the #.
-		const tag = q.replace(/^#/, '');
+		const tag = tagKey(query.trim().replace(/^#/, ''));
 		if (tag)
 			for (const t of [...(replica?.tags().values() ?? [])]
-				.map((t) => ({ ...t, s: score(t.tag, tag) }))
+				.map((t) => ({ ...t, s: score(t.key, tag) }))
 				.filter((t) => t.s > 0)
 				.sort((a, b) => b.s - a.s || b.notes - a.notes)
 				.slice(0, 10))
