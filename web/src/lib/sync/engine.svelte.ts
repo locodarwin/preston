@@ -117,6 +117,9 @@ const TYPED_LATEST = 5000;
 /** How long an edit that is only in the page may take to reach the server before that is said, in milliseconds. */
 const SENT_WITHIN = 2000;
 
+/** Whether something was done. */
+const SAID = [() => true, () => false] as const;
+
 /** What this page has taken in and IndexedDB has not. */
 interface Owed {
 	/** Rows to be written as the replica has them by then, or taken out if it has them no more. */
@@ -1224,11 +1227,47 @@ class SyncEngine {
 		return written;
 	}
 
-	/** Writes all that waits to be, in one go. */
+	/** Writes all that waits to be, in one go, or else what there is room for. */
 	async #write() {
 		const those = this.#queue;
 		if (!those.length) return;
 		const writing = [...those];
+		let left: Writing[] = [];
+		try {
+			await this.#writeOf(writing);
+		} catch (err) {
+			console.warn('Preston: edits could not be written yet:', err);
+			if (this.#queue !== those) return;
+			const isAlone = writing.length === 1;
+			const put = async (w: Writing) =>
+				!isAlone && this.#queue === those && (await this.#writeOf([w]).then(...SAID));
+			left = await journal.whereRoom(writing, put);
+			if (this.#queue !== those) return;
+		}
+		const typed = this.#typing?.opId;
+		const isTyped = !!typed && writing.every((w) => w.ops.every((op) => op.opId === typed));
+		if (left.length) {
+			// What was said of it stays said until something is kept again.
+			const waited = journal.onPage().length;
+			if (!journal.again()) this.#isRoomless = true;
+			else if (waited) this.#isRoomless = false;
+			this.#writeLater();
+			if (left.length < writing.length) void this.#recount();
+			this.#tally();
+			this.pending = Math.max(this.pending, this.#unwritten);
+			this.#scheduleFlush();
+			return;
+		}
+		this.#isRoomless = false;
+		this.#written();
+		this.#tally();
+		if (isTyped) this.#sendTyped();
+		else this.#scheduleFlush();
+	}
+
+	/** Writes some of what waits to be, and takes it out of that. */
+	async #writeOf(writing: Writing[]) {
+		const those = this.#queue;
 		const parts = writing.flatMap((w) => {
 			const replica = this.replicas.get(w.ws);
 			return w.rows.flatMap((part) => {
@@ -1242,37 +1281,20 @@ class SyncEngine {
 			w.ops.map((op) => ({ ws: w.ws, op: $state.snapshot(op), schema: w.schema, user: w.user }))
 		);
 		let gone = 0;
-		try {
-			await local.transaction('rw', local.rows, local.outbox, async () => {
-				await this.#putParts(parts);
-				await local.outbox.bulkAdd(edits);
-				// Of one that is being sent just now the server hears first, and of this one after.
-				const over = new Set(writing.map((w) => w.over));
-				if (writing.some((w) => w.over))
-					gone = await local.outbox.filter((p) => over.has(p.op.opId)).delete();
-			});
-		} catch (err) {
-			console.warn('Preston: edits could not be written yet:', err);
-			if (this.#queue !== those) return;
-			this.#isRoomless = !journal.again();
-			this.#writeLater();
-			this.#tally();
-			this.pending = Math.max(this.pending, this.#unwritten);
-			this.#scheduleFlush();
-			return;
-		}
+		await local.transaction('rw', local.rows, local.outbox, async () => {
+			await this.#putParts(parts);
+			await local.outbox.bulkAdd(edits);
+			// Of one that is being sent just now the server hears first, and of this one after.
+			const over = new Set(writing.map((w) => w.over));
+			if (writing.some((w) => w.over))
+				gone = await local.outbox.filter((p) => over.has(p.op.opId)).delete();
+		});
 		for (const w of writing) journal.done(w.key);
 		if (this.#queue !== those) return;
-		those.splice(0, writing.length);
+		for (const w of writing) those.splice(those.indexOf(w), 1);
 		// Those that waited for this write are counted already.
 		if (!this.#unwritten) this.pending += edits.length;
 		this.pending = Math.max(0, this.pending - gone);
-		this.#isRoomless = false;
-		this.#written();
-		this.#tally();
-		const typed = this.#typing?.opId;
-		if (typed && edits.every((p) => p.op.opId === typed)) this.#sendTyped();
-		else this.#scheduleFlush();
 	}
 
 	/**
