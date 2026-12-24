@@ -70,9 +70,13 @@
 		arriving = '';
 		heading.focus();
 	});
-	function goOn(to: string) {
+	async function goOn(to: string) {
 		arriving = tagKey(to);
-		void go(to);
+		await go(to);
+		// The address may have had those capitals already, and then nothing opened.
+		if (arriving !== tagKey(to)) return;
+		arriving = '';
+		heading?.focus();
 	}
 	/** What had the focus went: a dialog's opener, or the Undo of a message. */
 	const refocus = () =>
@@ -96,13 +100,13 @@
 		toasts.show(`${what} ${howMany(step.changed, plan.templates.size)}${left}`, {
 			onundo: () => void step.undo().then((ok) => (ok && plan.to ? back(plan) : refocus()))
 		});
-		if (plan.to) goOn(plan.to);
+		if (plan.to) void goOn(plan.to);
 		// Its button may have gone with the last note it was for.
 		else void tick().then(() => heading?.focus());
 	}
 	/** After an undo, from the page it went to: only if that is still the one shown. */
 	const back = (plan: TagPlan) => {
-		if (location.pathname === tagHref(plan.to)) goOn(plan.from);
+		if (location.pathname === tagHref(plan.to)) void goOn(plan.from);
 	};
 </script>
 

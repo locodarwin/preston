@@ -798,6 +798,21 @@ test('the focus is on the page after a change of a tag, and what is typed for on
 	await expect(addTag(page)).toBeFocused();
 });
 
+test('the focus is on the page when only the capitals changed, to those in the address', async ({
+	browser
+}) => {
+	const { page, ws, ids } = await house(browser, { Gutter: ['house'] });
+	await page.goto(`/tags/HOUSE?ws=${ws}`);
+	const heading = page.getByRole('heading', { level: 1 });
+	await expect(heading).toHaveText('#house');
+	await main(page).getByRole('button', { name: 'Rename…' }).click();
+	await page.getByRole('dialog').getByLabel('New name').fill('HOUSE');
+	await page.keyboard.press('Enter');
+	await expect(heading).toHaveText('#HOUSE');
+	await expect(heading).toBeFocused();
+	await expect.poll(() => tagsOf(page, ws, ids.Gutter!)).toEqual(['HOUSE']);
+});
+
 test('a reader and a commenter are not offered to change a tag', async ({ browser }) => {
 	const { page } = await newOwner(browser, 'Ada');
 	const joined = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Gus', 'guest');
