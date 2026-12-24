@@ -95,6 +95,11 @@ const ALLOWED: { why: string; in?: RegExp; words: RegExp }[] = [
 		why: 'a name the spelling checker is tested with',
 		in: /^web\/src\/lib\/spelling\/hunspell\/cases\.ts$/,
 		words: /OpenBook\.org/g
+	},
+	{
+		why: 'what emoji are called',
+		in: /^web\/src\/lib\/docs\/emojiList\.ts$/,
+		words: /\brice_scene\b|\b(?:(?:closed|open|green|blue|orange)_)?books?\b|\blibrary\b/g
 	}
 ];
 
