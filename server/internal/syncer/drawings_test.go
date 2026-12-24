@@ -35,12 +35,23 @@ func TestDrawingsKeepToTheirNote(t *testing.T) {
 			op("note", other, later(2), newNote(subnotebook, main, "Other"))) {
 			wantStatus(t, r, "applied")
 		}
-		drawing, box, arrow := uuid.NewString(), uuid.NewString(), uuid.NewString()
+		drawing, box, arrow, group := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 		for _, r := range w.push("member",
 			op("note_drawing", drawing, later(3), map[string]any{"note_id": note, "name": "Flow", "made_by": w.users["member"]}),
 			op("drawing_shape", box, later(4), shapeRow(note, drawing, "rect", map[string]any{"text": "Start"})),
 			op("drawing_shape", arrow, later(5), shapeRow(note, drawing, "arrow", map[string]any{
 				"from_id": box, "points": []any{[]any{0, 0}, []any{40, -12.5}}, "style": map[string]any{"route": "curved", "end": "arrow"},
+			})),
+			op("drawing_shape", group, later(5), shapeRow(note, drawing, "group", map[string]any{"style": map[string]any{"name": "Barrel and pump", "hidden": true, "in": uuid.NewString()}})),
+			op("drawing_shape", uuid.NewString(), later(5), shapeRow(note, drawing, "path", map[string]any{
+				"points": []any{[]any{1}, []any{0, 0}, []any{40, 12.5, 30, 10, 50, 15}},
+				"style": map[string]any{
+					"in": group, "fill": "#1f6b4c80", "stroke": "3", "turn": -45.5, "opacity": 0.25, "width": 4, "frame": []any{40, 12.5},
+					"dashes": []any{2, 0.5}, "cap": "round", "join": "bevel", "rule": "evenodd", "flipX": true, "from a newer app": map[string]any{"a": 1},
+				},
+			})),
+			op("drawing_shape", uuid.NewString(), later(5), shapeRow(note, drawing, "star", map[string]any{
+				"style": map[string]any{"px": 28, "font": "mono", "align": "left", "color": "#ffffff", "radius": 3},
 			}))) {
 			wantStatus(t, r, "applied")
 		}
@@ -48,11 +59,34 @@ func TestDrawingsKeepToTheirNote(t *testing.T) {
 			"a shape on another note":   shapeRow(other, drawing, "rect", nil),
 			"a line to another line":    shapeRow(note, drawing, "line", map[string]any{"to_id": arrow}),
 			"a line to itself":          nil,
-			"a kind no app draws":       shapeRow(note, drawing, "hexagon", nil),
+			"a kind no app draws":       shapeRow(note, drawing, "squiggle", nil),
 			"a box out of shape":        shapeRow(note, drawing, "rect", map[string]any{"box": map[string]any{"x": 1, "y": 2}}),
 			"a box of negative size":    shapeRow(note, drawing, "rect", map[string]any{"box": map[string]any{"x": 1, "y": 2, "w": -1, "h": 3}}),
 			"a style out of shape":      shapeRow(note, drawing, "rect", map[string]any{"style": map[string]any{"route": "zigzag"}}),
 			"points that are not pairs": shapeRow(note, drawing, "pen", map[string]any{"points": []any{[]any{1, 2, 3}}}),
+			"a pen stroke with handles": shapeRow(note, drawing, "pen", map[string]any{"points": []any{[]any{1, 2, 3, 4, 5, 6}}}),
+			"a part that is no part":    shapeRow(note, drawing, "path", map[string]any{"points": []any{[]any{2}, []any{1, 2}}}),
+			"a point far away":          shapeRow(note, drawing, "path", map[string]any{"points": []any{[]any{0}, []any{1e300, 2}}}),
+			"a line to a group":         shapeRow(note, drawing, "line", map[string]any{"to_id": group}),
+		}
+		// What the app writes into SVG is a name it knows, a number or a color, never more.
+		for name, style := range map[string]map[string]any{
+			"an address for a color":   {"fill": "url(https://evil.example/a.svg#b)"},
+			"markup for a color":       {"stroke": `red"/><script>`},
+			"a half color":             {"color": "#12345"},
+			"see-through past all":     {"opacity": 1.5},
+			"a width without end":      {"width": 1e308},
+			"a turn in words":          {"turn": "90deg"},
+			"a font of its own":        {"font": "url(x)"},
+			"dashes that go backward":  {"dashes": []any{3, -1}},
+			"a frame of one number":    {"frame": []any{3}},
+			"a name of two lines":      {"name": "a\nb"},
+			"a name without end":       {"name": strings.Repeat("a", 81)},
+			"a group that is no ID":    {"in": "../up"},
+			"hidden in words":          {"hidden": "yes"},
+			"a style larger than room": {"later": strings.Repeat("a", 2_000)},
+		} {
+			refused[name] = shapeRow(note, drawing, "rect", map[string]any{"style": style})
 		}
 		for name, row := range refused {
 			id := uuid.NewString()

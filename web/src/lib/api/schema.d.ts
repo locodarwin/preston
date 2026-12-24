@@ -4846,7 +4846,7 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A shape of a drawing: a box, ellipse, diamond, cylinder, text, sticky note, line, arrow, pen stroke or picture, with its place, words and look. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order. A drawing holds 2,000 shapes at most. */
+		/** @description A shape of a drawing: a box, another plain shape, text, sticky note, line, arrow, pen stroke, path or picture, with its place, words and look. A group and a layer are rows too: what is in one names it in its style, as in. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order among those in the same group or layer, and layers in theirs. A drawing holds 2,000 at most, groups and layers among them. */
 		DrawingShape: {
 			readonly id: string;
 			/** @description The ID of a note in this notebook. Set when the row is made; it never changes. */
@@ -4867,18 +4867,32 @@ export interface components {
 				| 'arrow'
 				| 'line'
 				| 'pen'
-				| 'image';
-			/** @description Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. At most 200 bytes as compact JSON. */
+				| 'image'
+				| 'triangle'
+				| 'parallelogram'
+				| 'trapezoid'
+				| 'pentagon'
+				| 'hexagon'
+				| 'octagon'
+				| 'star'
+				| 'cross'
+				| 'cloud'
+				| 'bubble'
+				| 'arrow-block'
+				| 'path'
+				| 'group'
+				| 'layer';
+			/** @description Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON. */
 			box: {
 				x: number;
 				y: number;
 				w: number;
 				h: number;
 			};
-			/** @description A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON. */
+			/** @description A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels, from the corner of the box. A path begins each of its parts with [0], or [1] for a closed one, and a point the line curves at has its two handles too: [x, y, x1, y1, x2, y2]. At most 200,000 bytes as compact JSON. */
 			points: number[][] | null;
 			text: string;
-			/** @description How it looks, each part optional: fill and stroke (names of theme colors), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON. */
+			/** @description How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON. */
 			style: {
 				fill?: string;
 				stroke?: string;
@@ -4899,6 +4913,38 @@ export interface components {
 				fromSide?: 'top' | 'right' | 'bottom' | 'left';
 				/** @enum {string} */
 				toSide?: 'top' | 'right' | 'bottom' | 'left';
+				/** @description The group or layer it is in. With none, or one that is gone, it is in the first layer. */
+				in?: string;
+				name?: string;
+				hidden?: boolean;
+				locked?: boolean;
+				/** @description On a layer: it is the first, which holds all that names none. */
+				base?: boolean;
+				/** @description Degrees it is turned about its middle, clockwise. */
+				turn?: number;
+				flipX?: boolean;
+				flipY?: boolean;
+				opacity?: number;
+				width?: number;
+				radius?: number;
+				/** @description Dashes and gaps in pixels, in place of dash. */
+				dashes?: number[];
+				/** @enum {string} */
+				cap?: 'round' | 'square';
+				/** @enum {string} */
+				join?: 'round' | 'bevel';
+				/** @enum {string} */
+				rule?: 'evenodd';
+				/** @description The width and height that points are written for. They stretch with the box. */
+				frame?: number[];
+				/** @enum {string} */
+				align?: 'left' | 'center' | 'right';
+				/** @description The size of its words in pixels, in place of size. */
+				px?: number;
+				/** @enum {string} */
+				font?: 'sans' | 'serif' | 'mono';
+				/** @description The color of its words. */
+				color?: string;
 			};
 			/** @description The shape a line or arrow starts on, which it follows. */
 			from_id: string | null;
@@ -4941,8 +4987,22 @@ export interface components {
 				| 'arrow'
 				| 'line'
 				| 'pen'
-				| 'image';
-			/** @description Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. At most 200 bytes as compact JSON. */
+				| 'image'
+				| 'triangle'
+				| 'parallelogram'
+				| 'trapezoid'
+				| 'pentagon'
+				| 'hexagon'
+				| 'octagon'
+				| 'star'
+				| 'cross'
+				| 'cloud'
+				| 'bubble'
+				| 'arrow-block'
+				| 'path'
+				| 'group'
+				| 'layer';
+			/** @description Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON. */
 			box: {
 				x: number;
 				y: number;
@@ -4950,14 +5010,14 @@ export interface components {
 				h: number;
 			};
 			/**
-			 * @description A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON.
+			 * @description A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels, from the corner of the box. A path begins each of its parts with [0], or [1] for a closed one, and a point the line curves at has its two handles too: [x, y, x1, y1, x2, y2]. At most 200,000 bytes as compact JSON.
 			 * @default null
 			 */
 			points: number[][] | null;
 			/** @default  */
 			text: string;
 			/**
-			 * @description How it looks, each part optional: fill and stroke (names of theme colors), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON.
+			 * @description How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON.
 			 * @default {}
 			 */
 			style: {
@@ -4980,6 +5040,38 @@ export interface components {
 				fromSide?: 'top' | 'right' | 'bottom' | 'left';
 				/** @enum {string} */
 				toSide?: 'top' | 'right' | 'bottom' | 'left';
+				/** @description The group or layer it is in. With none, or one that is gone, it is in the first layer. */
+				in?: string;
+				name?: string;
+				hidden?: boolean;
+				locked?: boolean;
+				/** @description On a layer: it is the first, which holds all that names none. */
+				base?: boolean;
+				/** @description Degrees it is turned about its middle, clockwise. */
+				turn?: number;
+				flipX?: boolean;
+				flipY?: boolean;
+				opacity?: number;
+				width?: number;
+				radius?: number;
+				/** @description Dashes and gaps in pixels, in place of dash. */
+				dashes?: number[];
+				/** @enum {string} */
+				cap?: 'round' | 'square';
+				/** @enum {string} */
+				join?: 'round' | 'bevel';
+				/** @enum {string} */
+				rule?: 'evenodd';
+				/** @description The width and height that points are written for. They stretch with the box. */
+				frame?: number[];
+				/** @enum {string} */
+				align?: 'left' | 'center' | 'right';
+				/** @description The size of its words in pixels, in place of size. */
+				px?: number;
+				/** @enum {string} */
+				font?: 'sans' | 'serif' | 'mono';
+				/** @description The color of its words. */
+				color?: string;
 			};
 			/**
 			 * @description The shape a line or arrow starts on, which it follows.
@@ -5005,17 +5097,17 @@ export interface components {
 			deleted_at: string | null;
 		};
 		DrawingShapePatch: {
-			/** @description Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. At most 200 bytes as compact JSON. */
+			/** @description Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON. */
 			box?: {
 				x: number;
 				y: number;
 				w: number;
 				h: number;
 			};
-			/** @description A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON. */
+			/** @description A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels, from the corner of the box. A path begins each of its parts with [0], or [1] for a closed one, and a point the line curves at has its two handles too: [x, y, x1, y1, x2, y2]. At most 200,000 bytes as compact JSON. */
 			points?: number[][] | null;
 			text?: string;
-			/** @description How it looks, each part optional: fill and stroke (names of theme colors), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON. */
+			/** @description How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON. */
 			style?: {
 				fill?: string;
 				stroke?: string;
@@ -5036,6 +5128,38 @@ export interface components {
 				fromSide?: 'top' | 'right' | 'bottom' | 'left';
 				/** @enum {string} */
 				toSide?: 'top' | 'right' | 'bottom' | 'left';
+				/** @description The group or layer it is in. With none, or one that is gone, it is in the first layer. */
+				in?: string;
+				name?: string;
+				hidden?: boolean;
+				locked?: boolean;
+				/** @description On a layer: it is the first, which holds all that names none. */
+				base?: boolean;
+				/** @description Degrees it is turned about its middle, clockwise. */
+				turn?: number;
+				flipX?: boolean;
+				flipY?: boolean;
+				opacity?: number;
+				width?: number;
+				radius?: number;
+				/** @description Dashes and gaps in pixels, in place of dash. */
+				dashes?: number[];
+				/** @enum {string} */
+				cap?: 'round' | 'square';
+				/** @enum {string} */
+				join?: 'round' | 'bevel';
+				/** @enum {string} */
+				rule?: 'evenodd';
+				/** @description The width and height that points are written for. They stretch with the box. */
+				frame?: number[];
+				/** @enum {string} */
+				align?: 'left' | 'center' | 'right';
+				/** @description The size of its words in pixels, in place of size. */
+				px?: number;
+				/** @enum {string} */
+				font?: 'sans' | 'serif' | 'mono';
+				/** @description The color of its words. */
+				color?: string;
 			};
 			/** @description The shape a line or arrow starts on, which it follows. */
 			from_id?: string | null;

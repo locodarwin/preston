@@ -72,7 +72,8 @@
 	import ImagePicker from './ImagePicker.svelte';
 	import DiagramPicker from './DiagramPicker.svelte';
 	import DrawingPicker from '../drawing/DrawingPicker.svelte';
-	import { MAX_DRAWINGS, type DrawingStarter } from '../../drawing';
+	import type { NewDrawing } from '../../sync/drawings.svelte';
+	import { MAX_DRAWINGS } from '../../drawingRows';
 	import { session } from '../../session.svelte';
 	import {
 		FONT_NAMES,
@@ -504,7 +505,7 @@
 		putImages(at, images);
 	};
 	let pickingDrawing = $state(false);
-	async function insertDrawing(starter: DrawingStarter) {
+	async function insertDrawing(starter: NewDrawing) {
 		const me = session.user?.id ?? '';
 		if ((engine.replica(ws)?.drawingCount(noteId) ?? 0) >= MAX_DRAWINGS) {
 			toasts.error(`A note holds ${MAX_DRAWINGS} drawings at most.`);
@@ -1513,7 +1514,7 @@
 	<DiagramPicker bind:open={pickingDiagram} onpick={insertStarter} />
 {/if}
 {#if pickingDrawing}
-	<DrawingPicker bind:open={pickingDrawing} onpick={insertDrawing} />
+	<DrawingPicker {ws} {noteId} bind:open={pickingDrawing} onpick={insertDrawing} />
 {/if}
 
 <style>

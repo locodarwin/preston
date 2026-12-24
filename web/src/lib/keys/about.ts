@@ -41,10 +41,5 @@ export const ABOUT: Partial<Record<CommandId, string>> = {
 	'diagram.zoom':
 		'On a diagram shown full screen: plus zooms in, minus zooms out, and zero fits it to the window.',
 	'diagram.leave':
-		"In a diagram's source, in a note: the diagram stays picked, and Enter goes back into its source.",
-	'drawing.move': 'In the drawing editor, by a step of the grid; Shift moves a single pixel.',
-	'drawing.edit': 'In the drawing editor. Enter again, or Escape, finishes.',
-	'drawing.delete': 'In the drawing editor; lines joined to them go too.',
-	'drawing.undo': 'In the drawing editor: its own changes, back to when it opened.',
-	'drawing.duplicate': 'In the drawing editor.'
+		"In a diagram's source, in a note: the diagram stays picked, and Enter goes back into its source."
 };

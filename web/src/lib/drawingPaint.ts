@@ -3,41 +3,28 @@
 // note for other apps and exports, in the Standard light theme's colors
 // written out. Loaded only with a drawing.
 import { rightNow } from './sync/deviceClock';
-import { DRAWING_TOKENS, drawingSvg, type Measure, type Paint, type Shape } from './drawing';
+import { DRAWING_TOKENS, drawingSvg, measurer, type Paint, type Shape } from './drawing';
 import { resolveTokens } from './theme/resolve';
 import { colorCss, tokenVar } from './theme/css';
+import { FONTS } from './theme/document';
 import { attachmentOf as fileOf, ownPicture } from './attachmentUrl';
 import { fileUrl, uploadFile } from './uploads';
 import { engine } from './sync/engine.svelte';
 
-let canvas: CanvasRenderingContext2D | null | undefined;
-
-/** Measures text in a font, as the browser lays it out. */
-export function measurer(font: string): Measure {
-	canvas ??=
-		typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
-	const cache = new Map<string, number>();
-	return (text, size, bold) => {
-		const key = `${size}|${bold ? 1 : 0}|${text}`;
-		const hit = cache.get(key);
-		if (hit !== undefined) return hit;
-		let w = text.length * size * 0.55;
-		if (canvas) {
-			canvas.font = `${bold ? 600 : 400} ${size}px ${font}`;
-			w = canvas.measureText(text).width;
-		}
-		if (cache.size > 5000) cache.clear();
-		cache.set(key, w);
-		return w;
-	};
-}
+/** The fonts words can be in besides the note's own. */
+export const DRAWING_FONTS = {
+	sans: FONTS.inter,
+	serif: FONTS['source-serif'],
+	mono: FONTS['jetbrains-mono']
+};
 
 /** The paint for a drawing shown in the app, in the theme's own colors. */
 export function livePaint(ws: string, font: string): Paint {
 	return {
 		color: tokenVar,
-		measure: measurer(font),
+		measure: measurer(font, DRAWING_FONTS),
 		font,
+		fonts: DRAWING_FONTS,
 		image: (id) => fileUrl(ws, id)
 	};
 }
@@ -55,15 +42,20 @@ function standardProbe(): HTMLElement {
 	return el;
 }
 
-async function asDataUrl(url: string): Promise<string | null> {
+async function asDataUrl(url: string, most: number): Promise<string | null> {
 	try {
 		// What the device holds first: the server gives no picture of a note that has gone.
 		const held =
 			typeof caches === 'undefined' ? undefined : await caches.match(url, { ignoreVary: true });
 		const res = held ?? (await fetch(url));
 		if (!res.ok) return null;
-		const blob = await res.blob();
-		if (blob.size > 2 * 1024 * 1024) return null;
+		let blob = await res.blob();
+		if (blob.size > most) return null;
+		if (blob.type.startsWith('image/svg')) {
+			// Someone else's file, perhaps: written anew without what runs or loads.
+			const { cleanSvg } = await import('./drawing/svg/clean');
+			blob = new Blob([cleanSvg(await blob.text())], { type: 'image/svg+xml' });
+		} else if (!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)) return null;
 		return await new Promise((done) => {
 			const reader = new FileReader();
 			reader.onload = () => done(typeof reader.result === 'string' ? reader.result : null);
@@ -76,11 +68,16 @@ async function asDataUrl(url: string): Promise<string | null> {
 }
 
 /**
- * The picture of a drawing saved with the note: an SVG file of its own, in
- * the Standard light theme, its pictures written into it, so it shows
- * the same anywhere.
+ * Draws with the paint of a file of its own: the Standard light theme's colors written out, and
+ * the pictures in it as data, so it shows the same anywhere. One of more than `most` bytes is
+ * left out: the note's own picture of a drawing stays small.
  */
-export async function pictureOf(ws: string, shapes: Shape[], title: string): Promise<string> {
+export async function withFilePaint<T>(
+	ws: string,
+	shapes: Shape[],
+	use: (paint: Paint, background: string) => T,
+	most = 2 * 1024 * 1024
+): Promise<T> {
 	const probe = standardProbe();
 	try {
 		const colors = resolveTokens(probe, DRAWING_TOKENS);
@@ -88,7 +85,7 @@ export async function pictureOf(ws: string, shapes: Shape[], title: string): Pro
 		const images = new Map<string, string>();
 		for (const s of shapes)
 			if (s.kind === 'image' && s.imageId && !images.has(s.imageId)) {
-				const data = await asDataUrl(fileUrl(ws, s.imageId));
+				const data = await asDataUrl(fileUrl(ws, s.imageId), most);
 				if (data) images.set(s.imageId, data);
 			}
 		const color = (token: string) => {
@@ -97,15 +94,20 @@ export async function pictureOf(ws: string, shapes: Shape[], title: string): Pro
 		};
 		const paint: Paint = {
 			color,
-			measure: measurer(font),
+			measure: measurer(font, DRAWING_FONTS),
 			font,
+			fonts: DRAWING_FONTS,
 			image: (id) => images.get(id) ?? null
 		};
-		return drawingSvg(shapes, paint, title, color('surface-0'));
+		return use(paint, color('surface-0'));
 	} finally {
 		probe.remove();
 	}
 }
+
+/** The picture of a drawing saved with the note: an SVG file of its own. */
+export const pictureOf = (ws: string, shapes: Shape[], title: string): Promise<string> =>
+	withFilePaint(ws, shapes, (paint, background) => drawingSvg(shapes, paint, title, background));
 
 /** The note file a picture's address names, if it is one: this Preston's address alone. */
 export function attachmentOf(src: string): string | null {

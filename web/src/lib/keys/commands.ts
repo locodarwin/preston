@@ -409,55 +409,6 @@ export const COMMANDS = [
 		remappable: false
 	},
 	{
-		id: 'drawing.move',
-		name: 'Move the picked shapes in a drawing',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: [
-			'ArrowLeft',
-			'ArrowRight',
-			'ArrowUp',
-			'ArrowDown',
-			'Shift+ArrowLeft',
-			'Shift+ArrowRight',
-			'Shift+ArrowUp',
-			'Shift+ArrowDown'
-		],
-		remappable: false
-	},
-	{
-		id: 'drawing.edit',
-		name: 'Write in the picked shape',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: ['Enter'],
-		remappable: false
-	},
-	{
-		id: 'drawing.delete',
-		name: 'Delete the picked shapes',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: ['Delete', 'Backspace'],
-		remappable: false
-	},
-	{
-		id: 'drawing.undo',
-		name: 'Undo or redo in a drawing',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: ['Mod+z', 'Mod+Shift+z', 'Mod+y'],
-		remappable: false
-	},
-	{
-		id: 'drawing.duplicate',
-		name: 'Duplicate the picked shapes, or pick them all',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: ['Mod+d', 'Mod+a'],
-		remappable: false
-	},
-	{
 		id: 'theme.undo',
 		name: 'Undo a change in the theme editor',
 		scope: 'elsewhere',

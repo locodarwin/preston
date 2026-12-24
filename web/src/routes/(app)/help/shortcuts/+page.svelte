@@ -6,6 +6,7 @@
 	import TextInput from '#lib/components/TextInput.svelte';
 	import { announce } from '#lib/announce.svelte.js';
 	import { COMMANDS, command, type CommandId } from '#lib/keys/commands.js';
+	import { DRAWING_KEYS } from '#lib/keys/drawing.js';
 	import { keymap } from '#lib/keys/keymap.svelte.js';
 	import { preferences } from '#lib/preferences.svelte.js';
 	import { score } from '#lib/search.js';
@@ -13,7 +14,7 @@
 	let query = $state('');
 	const shown = $derived.by(() => {
 		const q = query.trim().toLowerCase();
-		return COMMANDS.filter((c) => score(c.name, q) > 0).length;
+		return [...COMMANDS, ...DRAWING_KEYS].filter((c) => score(c.name, q) > 0).length;
 	});
 	$effect(() => {
 		if (query.trim())
