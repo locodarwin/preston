@@ -4,6 +4,7 @@
 import { expect, routed, test, type Browser, type BrowserContext, type Page } from './test';
 import { SERVER } from '../playwright.config';
 import {
+	apiCall,
 	atHome,
 	makeNote,
 	make,
@@ -512,6 +513,31 @@ test('a comment on some words, and one on what has gone since', async ({ browser
 	const back = await serverSignIn(p.context, p.email);
 	await back.goto('/recovered');
 	await expect(back.getByRole('article')).toContainText('Which one?');
+});
+
+test('a title being typed as the note goes to the trash elsewhere goes along with it', async ({
+	browser
+}) => {
+	const p = await person(browser, 'Ada');
+	const { page } = p;
+	await openNote(page, p.at);
+	await noteTitle(page).fill('');
+	const words = 'The harbor in winter ';
+	await page.keyboard.type(words);
+	// Digits: no key of them does anything once the title is not there.
+	const digits = '1234567890'.repeat(4);
+	const gone = apiCall(p.owner, 'DELETE', `/notebooks/${p.notebook.id}/notes/${p.id}`);
+	await page.keyboard.type(digits, { delay: 25 });
+	expect((await gone).status).toBe(204);
+	await expect(noteTitle(page)).toHaveCount(0);
+	await synced(page);
+	// All that was typed by the time it went is in the trash with it.
+	const title = async () => {
+		const { body } = await apiCall(p.owner, 'GET', `/notebooks/${p.notebook.id}/trash`);
+		return String(body[0].fields.title);
+	};
+	await expect.poll(title).toContain(words.trim());
+	expect((words + digits).startsWith(await title())).toBe(true);
 });
 
 test('a name put aside half typed is one name, not two', async ({ browser }) => {

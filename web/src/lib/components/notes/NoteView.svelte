@@ -12,7 +12,7 @@
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import PanelRight from '@lucide/svelte/icons/panel-right';
 	import X from '@lucide/svelte/icons/x';
-	import { tick, untrack, type Snippet } from 'svelte';
+	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
 	import { page as route } from '$app/state';
 	import { aboveKeyboard } from '../../aboveKeyboard';
 	import { announce } from '../../announce.svelte';
@@ -400,8 +400,7 @@
 	let titleWas = '';
 	/** Whether a phone's keyboard is at a word in it: it is not to be changed under that. */
 	let composing = $state(false);
-	function followTitle() {
-		const title = note.title;
+	function followTitle(title: string) {
 		const isNews = title !== titleWas.trim();
 		let next = draft;
 		if (retitled) next = isNews ? mergeWords(titleWas, draft, title) : draft;
@@ -420,7 +419,7 @@
 				// Another note: what was typed for the last one is saved first.
 				if (retitled) saveTitle(true);
 				draft = titleWas = title;
-			} else if (!isBusy) followTitle();
+			} else if (!isBusy) followTitle(title);
 			titleOfShown = id;
 			typedFor = id;
 		});
@@ -433,26 +432,32 @@
 	/**
 	 * One that is empty is saved only once the field is left. It is being typed anew: with
 	 * none the note goes by its first line for a moment, and links to it with it.
+	 *
+	 * It reads the note's row and not `note`, which is no more once the note has gone to the
+	 * trash elsewhere: what was typed until then goes along with it, as its text does.
 	 */
 	function saveTitle(left = false) {
 		saving.stop();
-		if (typedFor === note.id && note.title !== titleWas.trim()) {
+		const p = replica?.note(typedFor);
+		if (typedFor === titleOfShown && p && p.title !== titleWas.trim()) {
 			// Once the word is done.
 			if (composing && !left) return saving.typed();
-			followTitle();
+			followTitle(p.title);
 		}
 		if (!left && !draft.trim()) return;
 		retitled = false;
 		titleWas = draft;
-		const p = replica?.note(typedFor);
 		// A day not written in yet is made by its title too, also by one typed as it was left.
 		const isNew = isUnmade(typedFor) && !!draft.trim();
-		if (isNew || (p && !isLocked(p) && editable && draft.trim() !== p.title))
+		if (isNew || (p && !isLocked(p) && mayEdit(ws, p.subnotebookId) && draft.trim() !== p.title))
 			void setNoteTitle(ws, typedFor, draft, { typing: true });
 	}
 
 	$effect(() => openText({ save: () => saving.save() }));
 	$effect(() => openText({ save: () => retitled && saveTitle(true), leaving: true }));
+	onDestroy(() => {
+		if (retitled) saveTitle(true);
+	});
 
 	/** Saves what was typed here, before a lock that would refuse its last words. */
 	export async function flush() {
@@ -945,7 +950,7 @@
 				oncompositionend={() => (composing = false)}
 				onblur={() => {
 					if (retitled) saveTitle(true);
-					else draft = note.title;
+					else draft = replica?.note(typedFor)?.title ?? draft;
 					engine.typed();
 				}}
 				onkeydown={(e) => {
