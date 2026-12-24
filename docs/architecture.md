@@ -16,6 +16,7 @@ Preston is one Go program with the web app inside it. The web app keeps a copy o
 | Field on a note (Date, Serves) | `note_field`                                                                         |
 | Dictionary                     | `dictionary_word`: a word the spell checker accepts                                  |
 | Saved search                   | `saved_search`: words and filters to search by, under a name                         |
+| Favorite                       | `favorite`: a note or a subnotebook that someone keeps at hand                       |
 
 ## Synced rows
 
@@ -23,9 +24,9 @@ Every synced row is described in `server/internal/syncer/entities.go`, in the mi
 
 A migration that has been in a build never changes: a database that ran it doesn't run it again. Every change after that is a new migration, for SQLite and for Postgres. `internal/db/released_test.go` holds the released ones to what they said, and opens a database of each earlier build to see that every row of it is kept.
 
-`subnotebook`: `name`, `description`, `color`, `language` (for the spell checker), `sort_key`, `archived_at`, `owner_id`, `private`, `deleted_at`. The server alone sets `owner_id` and `private` (`syncer/ownership.go`).
+`subnotebook`: `name`, `description`, `color`, `icon`, `language` (for the spell checker), `sort_by`, `sort_key`, `archived_at`, `owner_id`, `private`, `deleted_at`. The server alone sets `owner_id` and `private` (`syncer/ownership.go`).
 
-`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `tags`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `locked_by`, `locked_at`, `changed_by`. `body` is Markdown the server writes from the live document.
+`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `tags`, `icon`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `pinned_at`, `archived_at`, `locked_by`, `locked_at`, `changed_by`. `body` is Markdown the server writes from the live document.
 
 - `subnotebook_id` and `unfiled_by` say where the note is. Exactly one of them is set, and the database holds them to it. `unfiled_by` is whose Unfiled it is in.
 - A note with a `parent_id` is always in the same place as that note.
