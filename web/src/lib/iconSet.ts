@@ -2,7 +2,6 @@
 // first time one shows (NameIcon.svelte).
 import type { Component } from 'svelte';
 import Notebook from '@lucide/svelte/icons/notebook';
-import BookOpen from '@lucide/svelte/icons/book-open';
 import Star from '@lucide/svelte/icons/star';
 import Heart from '@lucide/svelte/icons/heart';
 import Flag from '@lucide/svelte/icons/flag';
@@ -61,7 +60,6 @@ import Archive from '@lucide/svelte/icons/archive';
 
 export const ICONS: Record<string, Component<{ size?: number | string; color?: string }>> = {
 	notebook: Notebook,
-	'book-open': BookOpen,
 	star: Star,
 	heart: Heart,
 	flag: Flag,

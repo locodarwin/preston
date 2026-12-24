@@ -293,16 +293,16 @@ func TestPrivateRowsGoWithTheAccount(t *testing.T) {
 			if err := d.QueryRowContext(ctx, "SELECT (SELECT COUNT(*) FROM notes), (SELECT COUNT(*) FROM dictionary_words), (SELECT COUNT(*) FROM saved_searches) + (SELECT COUNT(*) FROM favorites), (SELECT COUNT(*) FROM change_log)").Scan(&notes, &words, &searches, &changes); err != nil {
 				t.Fatal(err)
 			}
-			return fmt.Sprintf("%d notes, %d words, %d searches, %d changes", notes, words, searches, changes)
+			return fmt.Sprintf("%d notes, %d words, %d searches and favorites, %d changes", notes, words, searches, changes)
 		}
 		wantKind(t, f.svc.DeleteAccount(ctx, owner.User.ID, owner.User.Email), accounts.Conflict)
-		if got := left(); got != "2 notes, 2 words, 2 searches, 2 changes" {
+		if got := left(); got != "2 notes, 2 words, 4 searches and favorites, 2 changes" {
 			t.Fatalf("after a refused deletion: %s", got)
 		}
 		if err := f.svc.DeleteAccount(ctx, dana.User.ID, "dana@example.com"); err != nil {
 			t.Fatal(err)
 		}
-		if got := left(); got != "1 notes, 1 words, 1 searches, 1 changes" {
+		if got := left(); got != "1 notes, 1 words, 2 searches and favorites, 1 changes" {
 			t.Fatalf("after deleting the account: %s", got)
 		}
 	})
