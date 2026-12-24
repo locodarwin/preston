@@ -7,9 +7,10 @@
 <h2 id="adding" tabindex="-1">Adding a tag</h2>
 <p>
 	A tag gathers notes on one thing from all over the notebook, whichever subnotebook they are in.
-	Choose + Tag under a note's title<Keys id="note.tag" lead=", or press " />. Type a tag, or choose
-	one of those there are, the most used first. Enter or a comma ends a tag, and you can go on to the
-	next. The × beside a tag takes it off.
+	Choose + Tag under a note's title<Keys id="note.tag" lead=", or press " />. Type a tag and end it
+	with Enter or a comma, and you can go on to the next. Under it are the tags there are, the most
+	used first: choose one, or go to it with the arrow keys and press Enter. The × beside a tag takes
+	it off. A <HelpLink topic="unfiled" section="quick">Quick note</HelpLink> has + Tag too, under its text.
 </p>
 <p>
 	A tag has letters and digits of any language, - and _. A space becomes a -, and capitals make no
@@ -39,6 +40,13 @@
 	<HelpLink topic="notes" section="several">Several notes at once</HelpLink>.
 </p>
 
+<h2 id="templates" tabindex="-1">Tags in a template</h2>
+<p>
+	A <HelpLink topic="notes" section="templates">template</HelpLink> can have tags, and a note made from
+	it starts with them. Choose + Tag where you edit the template. Changing its tags later changes no note.
+	Everyone in the notebook sees its templates, so they see those tags too. Guests don't.
+</p>
+
 <h2 id="page" tabindex="-1">The tags page</h2>
 <p>
 	Choose a tag on a note to see every note that has it, or one inside it. Search finds tags too, and
@@ -55,9 +63,9 @@
 	takes it, and the tags inside it, off every note.
 </p>
 <p>
-	Before you say yes, Preston says how many notes will change. Locked notes, and notes you may only
-	read, stay as they are. So do notes in the trash. One Undo puts everything back. All of it works
-	offline.
+	Templates that have the tag change along with the notes. Before you say yes, Preston says how many
+	of each will change. Locked notes, and notes you may only read, stay as they are. So do notes in
+	the trash. One Undo puts everything back. All of it works offline.
 </p>
 
 <h2 id="seeing" tabindex="-1">Who can see a tag</h2>

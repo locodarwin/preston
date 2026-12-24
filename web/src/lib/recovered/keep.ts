@@ -7,6 +7,7 @@ import type { Picture } from '../sync/db';
 import { docKey } from '../sync/liveBody';
 import { sayNoRoom } from '../sync/noRoom';
 import type { Edit, Op, Replica, Row } from '../sync/replica.svelte';
+import { renamedIn, tagsChangedTo } from '../tags';
 import { madeAt } from '../uuid';
 import type { DrawnRow } from './drawings';
 import {
@@ -26,7 +27,10 @@ export const WRITTEN: Partial<
 		kind: 'note',
 		fields: { title: 'Title', aliases: 'Other names', tags: 'Tags', body: 'Text' }
 	},
-	note_template: { kind: 'template', fields: { name: 'Name', fields: 'Fields', body: 'Text' } },
+	note_template: {
+		kind: 'template',
+		fields: { name: 'Name', fields: 'Fields', tags: 'Tags', body: 'Text' }
+	},
 	dictionary_word: { kind: 'word', fields: { word: 'Word' } },
 	note_comment: { kind: 'comment', fields: { body: 'Comment' } },
 	drawing_shape: { kind: 'drawing', fields: { text: 'Text' } },
@@ -76,6 +80,9 @@ export function noteOf(op: Edit, replica?: Names): string | null {
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
+
+const tagsIn = (v: unknown): string[] =>
+	Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 
 /** What a field holds, as words: a list's items, and a template's fields by their names. */
 const wordsIn = (v: unknown): string =>
@@ -288,7 +295,12 @@ export async function writingIn(
 			let value: unknown = op.fields[field];
 			if (Array.isArray(value)) {
 				const list = `${op.entity}:${op.id}:${field}`;
-				value = listAfter(lists.get(list) ?? [], op, field);
+				const before = lists.get(list) ?? [];
+				// A tag called something else is nobody's words, and its old name is still there.
+				const renamed = field === 'tags' ? renamedIn(tagsIn(op.was?.tags), tagsIn(value)) : null;
+				value = renamed
+					? tagsChangedTo(tagsIn(before), renamed.from, renamed.to)
+					: listAfter(before, op, field);
 				lists.set(list, value as unknown[]);
 			}
 			const text = wordsIn(value);

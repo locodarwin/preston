@@ -1,8 +1,10 @@
 <script lang="ts">
 	// Asks how a tag is to change on every note: called something else, made one with
-	// another, or taken off. Says beforehand how many notes change and how many can't.
+	// another, or taken off. Says beforehand how many notes and templates change, and how
+	// many notes can't.
+	import { untrack } from 'svelte';
 	import { engine } from '../../sync/engine.svelte';
-	import { planTagChange, type TagPlan } from '../../sync/tags';
+	import { howMany, planTagChange, type TagPlan } from '../../sync/tags';
 	import { cleanTag, inTree, isInside } from '../../tags';
 	import Button from '../Button.svelte';
 	import Modal from '../files/Modal.svelte';
@@ -27,13 +29,15 @@
 			(t) => isInside(t.tag, tag) && t.tag.length > tag.length
 		)
 	);
-	let words = $derived(tag);
+	/** Starts as the tag, and is this person's from then on, whatever others make of it. */
+	let words = $state(untrack(() => tag));
 	let into = $state('');
 	const to = $derived(how === 'rename' ? cleanTag(words) : into);
 	const plan = $derived(planTagChange(ws, tag, to));
 	const asked = $derived(how === 'off' || (!!to && to !== tag));
-	const ready = $derived(asked && !plan.wrong && plan.changes.size > 0);
-	const plural = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'note' : 'notes'}`;
+	/** Those it changes, in words. */
+	const those = $derived(howMany(plan.changes.size, plan.templates.size));
+	const ready = $derived(asked && !plan.wrong && !!those);
 
 	let field = $state<HTMLInputElement | HTMLSelectElement>();
 	$effect(() => {
@@ -89,10 +93,10 @@
 				<p>There is a #{plan.to} already, so the two become one.</p>
 			{/if}
 			<p>
-				{plan.changes.size
+				{those
 					? how === 'off'
-						? `It comes off ${plural(plan.changes.size)}.`
-						: `${plural(plan.changes.size)} will change.`
+						? `It comes off ${those}.`
+						: `${those} will change.`
 					: 'No note will change.'}
 				{#if inside}{how === 'off'
 						? 'The tags inside it come off too.'
@@ -101,7 +105,7 @@
 			</p>
 			{#if plan.kept}
 				<p>
-					{plural(plan.kept)} with it {plan.kept === 1 ? 'stays' : 'stay'} as before: locked, or only
+					{howMany(plan.kept)} with it {plan.kept === 1 ? 'stays' : 'stay'} as before: locked, or only
 					for you to read.
 				</p>
 			{/if}

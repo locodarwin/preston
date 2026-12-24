@@ -18,8 +18,9 @@
 	{#if tag}
 		{#await pagePart(() => import('#lib/components/tags/TagNotes.svelte')) then { default: TagNotes }}
 			{#key `${ws} ${tag}`}
+				<!-- It takes the focus itself, which a reset would take away again. -->
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- tagHref resolves it -->
-				<TagNotes {ws} {tag} go={(to) => goto(tagHref(to), { replace: true })} />
+				<TagNotes {ws} {tag} go={(to) => goto(tagHref(to), { replace: true, reset: false })} />
 			{/key}
 		{/await}
 	{:else}

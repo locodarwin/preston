@@ -1,12 +1,18 @@
+<script module lang="ts">
+	/** The tag whose page takes the focus as it opens, for a change has just led to it. */
+	let arriving = '';
+</script>
+
 <script lang="ts">
 	// One tag: what it is in, the tags in it, the notes that have it or one of those, and
-	// what can be done with it on all of them at once.
+	// what can be done with it on all of them at once, the templates that have it too.
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Tag from '@lucide/svelte/icons/tag';
+	import { tick } from 'svelte';
 	import { Growing } from '../../growing.svelte';
 	import { noteHref, noteTitle, tagHref, whereIs } from '../../notes';
 	import { engine } from '../../sync/engine.svelte';
-	import { doPlan, type TagPlan } from '../../sync/tags';
+	import { doPlan, howMany, mayTag, type TagPlan } from '../../sync/tags';
 	import { inTree, isInside, sameTag, tagKey } from '../../tags';
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
@@ -48,7 +54,32 @@
 			.sort((a, b) => a.title.localeCompare(b.title, 'en-US', { numeric: true }))
 	);
 	const growing = new Growing(() => notes.length);
-	const plural = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'note' : 'notes'}`;
+	const templates = $derived(
+		replica
+			.taggedTemplates()
+			.filter((t) => t.tags.some((x) => isInside(x, name)))
+			.map((t) => t.name)
+	);
+
+	/** Whether a change of it would change anything. */
+	const may = $derived(templates.length > 0 || notes.some((n) => mayTag(ws, n.note)));
+
+	let heading = $state<HTMLElement>();
+	$effect(() => {
+		if (!heading || arriving !== tagKey(tag)) return;
+		arriving = '';
+		heading.focus();
+	});
+	function goOn(to: string) {
+		arriving = tagKey(to);
+		void go(to);
+	}
+	/** What had the focus went: a dialog's opener, or the Undo of a message. */
+	const refocus = () =>
+		void tick().then(() => {
+			const now = document.activeElement;
+			if (!now || now === document.body || !now.isConnected) heading?.focus();
+		});
 
 	let asking = $state<'rename' | 'merge' | 'off' | null>(null);
 	function run(plan: TagPlan) {
@@ -60,21 +91,23 @@
 				? `Merged #${plan.from} into #${plan.to} on`
 				: `Renamed #${plan.from} to #${plan.to} on`;
 		const left = plan.kept
-			? `. ${plural(plan.kept)} ${plan.kept === 1 ? 'was' : 'were'} left as before`
+			? `. ${howMany(plan.kept)} ${plan.kept === 1 ? 'was' : 'were'} left as before`
 			: '';
-		toasts.show(`${what} ${plural(step.changed)}${left}`, {
-			onundo: () => void step.undo().then((ok) => ok && plan.to && back(plan))
+		toasts.show(`${what} ${howMany(step.changed, plan.templates.size)}${left}`, {
+			onundo: () => void step.undo().then((ok) => (ok && plan.to ? back(plan) : refocus()))
 		});
-		if (plan.to) void go(plan.to);
+		if (plan.to) goOn(plan.to);
+		// Its button may have gone with the last note it was for.
+		else void tick().then(() => heading?.focus());
 	}
 	/** After an undo, from the page it went to: only if that is still the one shown. */
 	const back = (plan: TagPlan) => {
-		if (location.pathname === tagHref(plan.to)) void go(plan.from);
+		if (location.pathname === tagHref(plan.to)) goOn(plan.from);
 	};
 </script>
 
 <header class="page">
-	<h1>#{name}</h1>
+	<h1 tabindex="-1" bind:this={heading}>#{name}</h1>
 </header>
 <div class="top">
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- tagHref resolves it -->
@@ -87,7 +120,7 @@
 		<span aria-hidden="true">/</span>
 		<span aria-current="page">{name.split('/').at(-1)}</span>
 	</nav>
-	{#if notes.length}
+	{#if may}
 		<div class="do">
 			<Button size="sm" onclick={() => (asking = 'rename')}>Rename…</Button>
 			{#if tags.size > inside.length + 1}
@@ -115,8 +148,14 @@
 		</ul>
 	</section>
 {/if}
+{#if templates.length}
+	<p class="starts">
+		New notes start with it from {templates.length === 1 ? 'the template' : 'the templates'}
+		{new Intl.ListFormat('en-US').format(templates)}.
+	</p>
+{/if}
 {#if notes.length}
-	<h2>{plural(notes.length)}</h2>
+	<h2>{howMany(notes.length)}</h2>
 	<ul class="notes" aria-label={`Notes with #${name}`}>
 		{#each notes.slice(0, growing.limit) as n (n.note.id)}
 			<li>
@@ -131,7 +170,10 @@
 	</ul>
 	<div use:growing.more></div>
 {:else}
-	<EmptyState title={`No note has #${name}`} hint="A tag is there while a note has it." />
+	<EmptyState
+		title={`No note has #${name}`}
+		hint="A tag is there while a note or a template has it."
+	/>
 {/if}
 <!-- eslint-enable svelte/no-navigation-without-resolve -->
 
@@ -213,6 +255,13 @@
 		margin-left: var(--space-1);
 		font-weight: 400;
 	}
+	.starts {
+		margin: 0;
+		padding: 0 var(--space-5) var(--space-3);
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
+		overflow-wrap: anywhere;
+	}
 	h2 {
 		margin: 0;
 		padding: var(--space-2) var(--space-5);
@@ -257,6 +306,7 @@
 	@media (max-width: 720px) {
 		.top,
 		.inside,
+		.starts,
 		h2,
 		.notes a {
 			padding-right: var(--space-4);

@@ -909,7 +909,7 @@
 						>
 					{/if}
 				{/if}
-				<NoteTags {note} onadd={fixed ? undefined : (by) => ontag(note, by)} />
+				<NoteTags tags={note.tags} onadd={fixed ? undefined : (by) => ontag(note, by)} />
 			</div>
 			<div class="subject" class:pictured={!!note.pictureId}>
 				{#if note.pictureId}

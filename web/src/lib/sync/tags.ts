@@ -1,5 +1,5 @@
-// What the app does with tags: put on notes, taken off them, and changed on every note
-// that has them. Each is ordinary edits of notes, together in one step, so it works offline
+// What the app does with tags: put on notes and templates, taken off them, and changed on
+// all that have them. Each is ordinary edits of notes, together in one step, so it works offline
 // and one undo reverses it. No note's title or text is touched.
 import { isLocked } from '../noteLock';
 import { mayEdit } from '../subnotebookRole';
@@ -44,32 +44,63 @@ export function asWritten(ws: string, tag: string): string {
 	return tag;
 }
 
-function retag(ws: string, changes: Map<string, string[]>) {
+function retag(ws: string, changes: Map<string, string[]>, templates?: Map<string, string[]>) {
 	const step = engine.track(() =>
 		engine.together(ws, () => {
 			for (const [id, tags] of changes) void engine.mutate(ws, 'note', id, { tags });
+			for (const [id, tags] of templates ?? [])
+				void engine.mutate(ws, 'note_template', id, { tags });
 		})
 	);
 	return { changed: changes.size, ...step };
 }
 
+/** Tags with one more or, with on false, without just that one; or why they stay as they are. */
+export function withTag(
+	ws: string,
+	tags: string[],
+	tag: string,
+	on: boolean
+): string[] | 'same' | 'full' {
+	if (hasTag(tags, tag) === on) return 'same';
+	if (!on) return tags.filter((t) => !sameTag(t, tag));
+	return tags.length >= MAX_TAGS ? 'full' : [...tags, asWritten(ws, tag)];
+}
+
+/** What a tag did to one thing that is no note in a list: a template, or a quick note. */
+export const retagged = (
+	what: string[] | 'same' | 'full',
+	step: Pick<Retagged, 'done' | 'undo'> = { done: Promise.resolve(), undo: async () => false }
+): Retagged => ({
+	changed: Array.isArray(what) ? 1 : 0,
+	kept: 0,
+	full: what === 'full' ? 1 : 0,
+	...step
+});
+
+/** Puts a tag on a template, for the notes made from it after, or takes just that one off. */
+export function setTemplateTag(ws: string, id: string, tag: string, on: boolean): Retagged {
+	const template = replicaOf(ws).template(id);
+	const tags = template ? withTag(ws, template.tags, tag, on) : 'same';
+	if (!Array.isArray(tags)) return retagged(tags);
+	return retagged(
+		tags,
+		engine.track(() => engine.mutate(ws, 'note_template', id, { tags }))
+	);
+}
+
 /** Puts a tag on notes, or with on false takes just that one off them. */
 export function setTag(ws: string, noteIds: Iterable<string>, tag: string, on: boolean): Retagged {
 	const replica = replicaOf(ws);
-	const written = asWritten(ws, tag);
 	const changes = new Map<string, string[]>();
 	let [kept, full] = [0, 0];
 	for (const id of noteIds) {
 		const note = replica.note(id);
-		if (!note || hasTag(note.tags, tag) === on) continue;
+		const tags = note ? withTag(ws, note.tags, tag, on) : 'same';
+		if (!note || tags === 'same') continue;
 		if (!mayTag(ws, note)) kept++;
-		else if (!on)
-			changes.set(
-				id,
-				note.tags.filter((t) => !sameTag(t, tag))
-			);
-		else if (note.tags.length >= MAX_TAGS) full++;
-		else changes.set(id, [...note.tags, written]);
+		else if (tags === 'full') full++;
+		else changes.set(id, tags);
 	}
 	return { ...retag(ws, changes), kept, full };
 }
@@ -81,6 +112,8 @@ export interface TagPlan {
 	to: string;
 	/** What the tags of each note that changes become. */
 	changes: Map<string, string[]>;
+	/** And those of each template, which are the whole notebook's: who sees them may change them. */
+	templates: Map<string, string[]>;
 	/** How many more notes have it that this person can't change. */
 	kept: number;
 	/** Whether there is such a tag already, so that the two become one. */
@@ -91,7 +124,7 @@ export interface TagPlan {
 
 /**
  * Plans calling a tag, with those inside it, something else on every note this person
- * can change, or for '' taking them off. Nothing is done until doPlan.
+ * can change and every template, or for '' taking them off. Nothing is done until doPlan.
  */
 export function planTagChange(ws: string, from: string, to: string): TagPlan {
 	const replica = replicaOf(ws);
@@ -101,6 +134,7 @@ export function planTagChange(ws: string, from: string, to: string): TagPlan {
 		// Another tag that is there is taken as it is written; its own capitals may change.
 		to: to && !itself ? asWritten(ws, to) : to,
 		changes: new Map(),
+		templates: new Map(),
 		kept: 0,
 		merges: to !== '' && !itself && replica.tags().has(tagKey(to)),
 		wrong: ''
@@ -109,23 +143,40 @@ export function planTagChange(ws: string, from: string, to: string): TagPlan {
 		plan.wrong = 'A tag has letters, digits, - and _, with / for one inside another.';
 	else if (to && !itself && isInside(to, from)) plan.wrong = 'A tag cannot go inside itself.';
 	if (plan.wrong) return plan;
+	/** What some tags become, or null when they stay as they are. */
+	const changed = (had: string[]) => {
+		if (!had.some((t) => isInside(t, from))) return null;
+		const tags = tagsChangedTo(had, from, plan.to);
+		return tags.length === had.length && tags.every((t, i) => t === had[i]) ? null : tags;
+	};
+	const add = (to: Map<string, string[]>, id: string, tags: string[]) => {
+		if (!tags.every(isTag))
+			plan.wrong = `One of the tags inside it would be longer than ${MAX_TAG} characters.`;
+		to.set(id, tags);
+	};
 	for (const note of replica.taggedNotes()) {
-		if (!note.tags.some((t) => isInside(t, from))) continue;
-		const tags = tagsChangedTo(note.tags, from, plan.to);
-		if (tags.length === note.tags.length && tags.every((t, i) => t === note.tags[i])) continue;
-		if (!mayTag(ws, note)) plan.kept++;
-		else {
-			if (!tags.every(isTag))
-				plan.wrong = `One of the tags inside it would be longer than ${MAX_TAG} characters.`;
-			plan.changes.set(note.id, tags);
-		}
+		const tags = changed(note.tags);
+		if (!tags) continue;
+		if (mayTag(ws, note)) add(plan.changes, note.id, tags);
+		else plan.kept++;
+	}
+	for (const template of replica.taggedTemplates()) {
+		const tags = changed(template.tags);
+		if (tags) add(plan.templates, template.id, tags);
 	}
 	return plan;
 }
 
+/** How many notes and templates, in words: "3 notes and 1 template". */
+export function howMany(notes: number, templates = 0): string {
+	const words = (n: number, what: string) =>
+		n ? `${n.toLocaleString('en-US')} ${what}${n === 1 ? '' : 's'}` : '';
+	return [words(notes, 'note'), words(templates, 'template')].filter(Boolean).join(' and ');
+}
+
 /** Does what was planned, as one step. */
 export const doPlan = (ws: string, plan: TagPlan): Retagged => ({
-	...retag(ws, plan.changes),
+	...retag(ws, plan.changes, plan.templates),
 	kept: plan.kept,
 	full: 0
 });

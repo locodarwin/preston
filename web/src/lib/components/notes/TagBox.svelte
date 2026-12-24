@@ -1,9 +1,11 @@
 <script lang="ts">
 	// The tags of one note, or those that several notes picked in a list have in common:
 	// each can be taken off, and a field under them puts more on, with those there are to
-	// choose from, the most used first. What is typed is a tag only once it is chosen or
-	// ended with Enter or a comma: closing the box, leaving the note or losing the page
-	// drops it. It says what it did once it closes, with one Undo for all of it.
+	// choose from, the most used first. What is typed is a tag only once it is ended with
+	// Enter or a comma, as it was typed: one like it is taken by choosing it. So closing the
+	// box, leaving the note or losing the page drops it. It says what it did once it closes,
+	// with one Undo for all of it. The same box is for what is no note in a list: a template,
+	// or a quick note that may not be made yet.
 	import Plus from '@lucide/svelte/icons/plus';
 	import Tag from '@lucide/svelte/icons/tag';
 	import X from '@lucide/svelte/icons/x';
@@ -22,26 +24,30 @@
 	interface Props {
 		ws: string;
 		/** The notes it is about, by their IDs. */
-		ids: string[];
+		ids?: string[];
+		/** Or the one thing it is about, and how a tag is put on it or taken off. */
+		own?: { name: string; tags: string[]; set: (tag: string, on: boolean) => Retagged };
+		/** Says nothing when it closes: what it did shows, and has no undo. */
+		quiet?: boolean;
 		/** What it opens beside: a button, a row or the bar about those picked. */
 		by?: Element | null;
 		onclose: () => void;
 	}
-	let { ws, ids, by, onclose }: Props = $props();
+	let { ws, ids = [], own, quiet = false, by, onclose }: Props = $props();
 	const uid = $props.id();
 	const replica = $derived(engine.replica(ws));
 	const notes = $derived(ids.map((id) => replica?.note(id)).filter((n): n is Note => !!n));
+	/** As it opened, for whoever opened it has let go of it by the time this closes. */
+	const beside = untrack(() => by);
 	const several = untrack(() => ids.length > 1);
 	const plural = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'note' : 'notes'}`;
 
 	/** Those that all of the notes have. */
 	const shared = $derived(
-		(notes[0]?.tags ?? []).filter((t) => notes.every((n) => hasTag(n.tags, t)))
+		own?.tags ?? (notes[0]?.tags ?? []).filter((t) => notes.every((n) => hasTag(n.tags, t)))
 	);
 
 	let words = $state('');
-	/** The choice Enter takes: none until something is typed or an arrow key is pressed. */
-	let active = $derived(words.trim() ? 0 : -1);
 	const typed = $derived(cleanTag(words));
 	/** How many choices are shown: more of them are found by typing. */
 	const MOST = 50;
@@ -50,22 +56,36 @@
 			(a, b) => b.own - a.own || b.notes - a.notes || a.tag.localeCompare(b.tag, 'en-US')
 		)
 	);
+	const typedKey = $derived(tagKey(typed));
+	const hasTyped = $derived(!!typed && hasTag(shared, typed));
+	/** What is typed, first, whether or not there is such a tag, and then those like it. */
 	const choices = $derived.by(() => {
 		const here = new Set(shared.map(tagKey));
-		const others = byUse.filter((t) => !here.has(t.key));
-		const q = tagKey(typed);
-		const found = q
+		const q = typedKey;
+		const others = byUse.filter((t) => !here.has(t.key) && t.key !== q);
+		const like = q
 			? others
-					.map((t) => ({ tag: t.tag, s: score(t.tag, q) }))
-					.filter((t) => t.s > 0)
+					.map((t) => ({ t, s: score(t.key, q) }))
+					.filter((f) => f.s > 0)
 					.sort((a, b) => b.s - a.s)
+					.map((f) => f.t)
 			: words.trim()
 				? []
 				: others;
-		const out = found.slice(0, MOST).map((t) => ({ tag: t.tag, isNew: false }));
-		if (q && !here.has(q) && !replica?.tags().has(q))
-			out.push({ tag: asWritten(ws, typed), isNew: true });
+		const out = like.slice(0, MOST).map((t) => ({ key: t.key, tag: t.tag, isNew: false }));
+		if (q && !hasTyped)
+			out.unshift({ key: q, tag: asWritten(ws, typed), isNew: !replica?.tags().has(q) });
 		return out;
+	});
+	/** The one the arrow keys went to, by its key, until something else is typed. */
+	let gone = $derived.by<string | null>(() => {
+		void words;
+		return null;
+	});
+	/** The choice Enter takes: what is typed, unless the arrow keys chose another. */
+	const active = $derived.by(() => {
+		const at = gone === null ? -1 : choices.findIndex((c) => c.key === gone);
+		return at < 0 && typed && !hasTyped ? 0 : at;
 	});
 	$effect(() => {
 		if (typed) announce(`${choices.filter((c) => !c.isNew).length} found`, 500);
@@ -75,10 +95,14 @@
 	let problem = $state('');
 	const steps: { tag: string; on: boolean; did: Retagged }[] = [];
 	function change(tag: string, on: boolean) {
-		const did = setTag(ws, ids, tag, on);
+		const did = own ? own.set(tag, on) : setTag(ws, ids, tag, on);
 		problem = [
 			did.kept ? `${plural(did.kept)} stayed as before: locked, or only for you to read` : '',
-			did.full ? `${plural(did.full)} already with ${MAX_TAGS} tags, the most there can be` : ''
+			!did.full
+				? ''
+				: own
+					? `It has ${MAX_TAGS} tags already, the most there can be`
+					: `${plural(did.full)} already with ${MAX_TAGS} tags, the most there can be`
 		]
 			.filter(Boolean)
 			.join('. ');
@@ -124,11 +148,11 @@
 			}
 		});
 	}
-	onDestroy(() => steps.length && tell());
+	onDestroy(() => steps.length && !quiet && tell());
 
 	// All of them went, by someone else's hand.
 	$effect(() => {
-		if (!notes.length) onclose();
+		if (!own && !notes.length) onclose();
 	});
 
 	let dialog = $state<HTMLDialogElement>();
@@ -153,8 +177,13 @@
 		return () => {
 			queueMicrotask(() => {
 				const now = document.activeElement;
-				if ((!now || now === document.body) && opener instanceof HTMLElement && opener.isConnected)
-					opener.focus();
+				if (now && now !== document.body) return;
+				// What had the focus, or when nothing had it what this opened beside.
+				for (const el of [opener, beside, beside?.querySelector('button')])
+					if (el instanceof HTMLElement && el !== document.body && el.isConnected) {
+						el.focus();
+						if (document.activeElement === el) return;
+					}
 			});
 		};
 	});
@@ -164,7 +193,9 @@
 		const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
 		if (by) {
 			e.preventDefault();
-			active = Math.max(0, Math.min(choices.length - 1, active + by));
+			const to = choices[Math.max(0, Math.min(choices.length - 1, active + by))];
+			if (!to) return;
+			gone = to.key;
 			void tick().then(() =>
 				document.getElementById(`${uid}-${active}`)?.scrollIntoView({ block: 'nearest' })
 			);
@@ -184,7 +215,7 @@
 	bind:this={dialog}
 	aria-label={several
 		? `Tags of ${plural(ids.length)}`
-		: `Tags of ${notes[0] ? noteTitle(notes[0]) : ''}`}
+		: `Tags of ${own ? own.name : notes[0] ? noteTitle(notes[0]) : ''}`}
 	class:placed={at}
 	style:left={at ? `${at.left}px` : null}
 	style:top={at?.top === undefined ? null : `${at.top}px`}
@@ -240,8 +271,9 @@
 			onkeydown={keys}
 		/>
 		{#if problem}<p id="{uid}-problem" class="problem">{problem}.</p>{/if}
+		{#if hasTyped}<p>{several ? 'They all have' : 'It has'} that tag already.</p>{/if}
 		<ul class="choices" id="{uid}-list" role="listbox" aria-label="Tags">
-			{#each choices as c, i (c.isNew ? 'new' : c.tag)}
+			{#each choices as c, i (c.key)}
 				<!-- The field has the keys. -->
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
 				<li
@@ -250,20 +282,17 @@
 					aria-selected={i === active}
 					class:new={c.isNew}
 					onclick={() => add(c.tag)}
-					onpointermove={() => (active = i)}
 				>
 					{#if c.isNew}<Plus size={16} />{:else}<Tag size={14} />{/if}
 					<span>{c.isNew ? `New tag “${c.tag}”` : c.tag}</span>
 				</li>
 			{/each}
 		</ul>
-		{#if !choices.length}
+		{#if !typed && !choices.length}
 			<p>
-				{typed
-					? 'It has that tag already.'
-					: words.trim()
-						? 'A tag has letters, digits, - and _.'
-						: 'Type a tag, such as house, or house/roof for one inside it.'}
+				{words.trim()
+					? 'A tag has letters, digits, - and _.'
+					: 'Type a tag, such as house, or house/roof for one inside it.'}
 			</p>
 		{/if}
 		<div class="foot"><Button size="sm" onclick={onclose}>Done</Button></div>
@@ -363,6 +392,11 @@
 		padding: 0 var(--space-2);
 		border-radius: var(--radius-md);
 		cursor: pointer;
+	}
+	@media (hover: hover) {
+		.choices li:hover {
+			background: var(--surface-2);
+		}
 	}
 	.choices li[aria-selected='true'] {
 		background: var(--accent-soft);

@@ -1,4 +1,4 @@
-// What a tag is. It is only its name, kept on the notes that have it: letters and digits
+// What a tag is. It is only its name, kept on the notes and templates that have it: letters and digits
 // of any language, - and _, with a slash between a tag and one inside it (house/roof is in
 // house). The server has the same rules (server/internal/syncer/tags.go), and
 // shared/tag-vectors.json holds both to them.
@@ -54,6 +54,13 @@ export function isInside(tag: string, other: string): boolean {
 
 export const hasTag = (tags: string[], tag: string): boolean => tags.some((t) => sameTag(t, tag));
 
+/** Tags with those of others they lack after them, as many as a note can have. */
+export function joinTags(tags: string[], more: string[]): string[] {
+	const out = [...tags];
+	for (const tag of more) if (out.length < MAX_TAGS && !hasTag(out, tag)) out.push(tag);
+	return out;
+}
+
 /**
  * A note's tags with one of them, and those inside it, under another name, or off for ''.
  * One that the note then has twice stays as it was before, where it was.
@@ -76,6 +83,29 @@ export function tagsChangedTo(tags: string[], from: string, to: string): string[
 	return out;
 }
 
+/**
+ * What a list of tags was given another name for, when one list is the other with just that
+ * done to it (tagsChangedTo): a rename, or a merge. Null for any other change.
+ */
+export function renamedIn(was: string[], is: string[]): { from: string; to: string } | null {
+	const off = was.find((t) => !is.includes(t));
+	if (!off) return null;
+	const same = (to: string, from: string) => {
+		const out = tagsChangedTo(was, from, to);
+		return out.length === is.length && out.every((t, i) => t === is[i]);
+	};
+	for (const on of is) {
+		if (was.includes(on)) continue;
+		const [from, to] = [off.split('/'), on.split('/')];
+		// With others in house, house/roof to home/roof is house to home.
+		for (;;) {
+			if (same(to.join('/'), from.join('/'))) return { from: from.join('/'), to: to.join('/') };
+			if (from.length < 2 || to.length < 2 || from.pop() !== to.pop()) break;
+		}
+	}
+	return null;
+}
+
 /** A tag there is, with how many notes have it. */
 export interface TagCount {
 	/** Its whole name, as the oldest note that has it writes it. */
@@ -86,10 +116,22 @@ export interface TagCount {
 	own: number;
 }
 
-/** The tags on some notes, given the oldest first, with those that tags are inside, by their keys. */
-export function countTags(notes: Iterable<{ tags: string[] }>): Map<string, TagCount> {
+/**
+ * The tags on some notes, given the oldest first, with those that tags are inside, by their
+ * keys. Those on templates are there too, but a template is no note and is not counted.
+ */
+export function countTags(
+	notes: Iterable<{ tags: string[] }>,
+	templates: Iterable<{ tags: string[] }> = []
+): Map<string, TagCount> {
 	const out = new Map<string, TagCount>();
-	for (const { tags } of notes) {
+	count(out, notes, true);
+	count(out, templates, false);
+	return out;
+}
+
+function count(out: Map<string, TagCount>, all: Iterable<{ tags: string[] }>, areNotes: boolean) {
+	for (const { tags } of all) {
 		const counted = new Set<TagCount>();
 		for (const tag of tags) {
 			let at = -1;
@@ -99,15 +141,14 @@ export function countTags(notes: Iterable<{ tags: string[] }>): Map<string, TagC
 				const key = tagKey(name);
 				let count = out.get(key);
 				if (!count) out.set(key, (count = { tag: name, key, notes: 0, own: 0 }));
-				if (!counted.has(count)) {
+				if (areNotes && !counted.has(count)) {
 					counted.add(count);
 					count.notes++;
 				}
-				if (at < 0) count.own++;
+				if (areNotes && at < 0) count.own++;
 			} while (at >= 0);
 		}
 	}
-	return out;
 }
 
 const byWords = new Intl.Collator('en-US', { numeric: true });

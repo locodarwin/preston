@@ -1,23 +1,27 @@
 <script lang="ts">
-	// A note's tags under its title: each a link to the notes that have it, and a button
-	// for more.
+	// The tags of a note, under its title, or of a template: each a link to the notes that
+	// have it, and a button for more. In a quick note they are no links: one would leave it.
 	import Plus from '@lucide/svelte/icons/plus';
 	import { tagHref } from '../../notes';
-	import type { Note } from '../../sync/entities';
 
 	interface Props {
-		note: Note;
+		tags: string[];
+		plain?: boolean;
 		/** Asks for a tag, beside the button; not given where they can't be changed. */
 		onadd?: (by: Element) => void;
 	}
-	let { note, onadd }: Props = $props();
+	let { tags, plain = false, onadd }: Props = $props();
 </script>
 
-{#if note.tags.length}
+{#if tags.length}
 	<ul aria-label="Tags">
-		{#each note.tags as tag (tag)}
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- tagHref resolves it -->
-			<li><a href={tagHref(tag)}>#{tag}</a></li>
+		{#each tags as tag (tag)}
+			<li>
+				{#if plain}<span>#{tag}</span>{:else}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- tagHref resolves it -->
+					<a href={tagHref(tag)}>#{tag}</a>
+				{/if}
+			</li>
 		{/each}
 	</ul>
 {/if}
@@ -44,6 +48,7 @@
 		max-width: 100%;
 	}
 	a,
+	span,
 	button {
 		display: inline-flex;
 		align-items: center;
@@ -70,6 +75,7 @@
 	}
 	@media (max-width: 720px) {
 		a,
+		span,
 		button {
 			font-size: var(--text-sm);
 		}

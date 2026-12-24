@@ -1,6 +1,6 @@
 <script lang="ts">
-	// A template: its name and color, its fields, and the text its notes start
-	// with. Changing it changes no note. A new field is offered to the notes
+	// A template: its name and color, its tags and fields, and the text its notes
+	// start with. Changing it changes no note. A new field is offered to the notes
 	// that use the template already.
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
@@ -10,6 +10,7 @@
 	import { engine } from '../../sync/engine.svelte';
 	import type { FieldKind, NoteTemplate, TemplateField } from '../../sync/entities';
 	import { addFieldToNotes, notesByTemplate, updateTemplate } from '../../sync/notes';
+	import { setTemplateTag } from '../../sync/tags';
 	import { PALETTE } from '../../theme/palette';
 	import { toasts } from '../../toasts.svelte';
 	import { uuid } from '../../uuid';
@@ -17,6 +18,8 @@
 	import { Draft } from './draft.svelte';
 	import DraftInput from './DraftInput.svelte';
 	import { KIND_LABELS } from './fieldKinds';
+	import NoteTags from './NoteTags.svelte';
+	import TagBox from './TagBox.svelte';
 
 	interface Props {
 		ws: string;
@@ -79,6 +82,9 @@
 			)
 		);
 	}
+
+	/** What the box for its tags opens beside, while it does. */
+	let tagging = $state.raw<Element | null>(null);
 
 	let adding = $state(false);
 	/** A field just added, which the notes there are could have too. */
@@ -153,6 +159,11 @@
 			{/each}
 		</fieldset>
 	</div>
+
+	<section aria-labelledby="{uid}-tags">
+		<svelte:element this={part} id="{uid}-tags">Tags</svelte:element>
+		<div class="tags"><NoteTags tags={template.tags} onadd={(by) => (tagging = by)} /></div>
+	</section>
 
 	<section aria-labelledby="{uid}-fields">
 		<svelte:element this={part} id="{uid}-fields">Fields</svelte:element>
@@ -237,6 +248,18 @@
 		{/await}
 	</section>
 </div>
+{#if tagging}
+	<TagBox
+		{ws}
+		own={{
+			name: template.name,
+			tags: template.tags,
+			set: (tag, on) => setTemplateTag(ws, id, tag, on)
+		}}
+		by={tagging}
+		onclose={() => (tagging = null)}
+	/>
+{/if}
 {#if adding}
 	{#await import('./AddField.svelte') then { default: AddField }}
 		<AddField
@@ -284,6 +307,12 @@
 	}
 	section > :global(:is(h2, h3)) {
 		font-size: var(--text-md);
+	}
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 	}
 	.basics {
 		display: flex;

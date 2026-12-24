@@ -127,6 +127,54 @@ describe('a quick note', () => {
 	});
 });
 
+describe('its tags', () => {
+	it('do not make it, and are on it once it is', async () => {
+		quick.setTag('plan', true);
+		quick.setTag('house', true);
+		quick.setTag('PLAN', false);
+		quick.save();
+		expect(quick.note).toBeUndefined();
+		expect(lib().rows.size).toBe(1);
+		expect(quick.tags).toEqual(['house']);
+		quick.typed('T');
+		expect(quick.note?.tags).toEqual(['house']);
+		expect(quick.setTag('roof', true).changed).toBe(1);
+		expect(quick.note?.tags).toEqual(['house', 'roof']);
+		expect(quick.tags).toEqual(['house', 'roof']);
+		await engine.undo();
+		expect(quick.note?.tags).toEqual(['house', 'roof']);
+		await moveNotes(ws, [quick.id], { subnotebookId: house });
+		expect(quick.note).toMatchObject({ subnotebookId: house, tags: ['house', 'roof'] });
+	});
+
+	it('keep nothing that has no words, and are there when it is written in once more', () => {
+		quick.setTag('house', true);
+		quick.typed('T');
+		quick.typed('');
+		quick.save();
+		quick.letGoIfBlank(null);
+		expect(quick.note).toBeUndefined();
+		expect(quick.tags).toEqual(['house']);
+		quick.setTag('plan', true);
+		expect(quick.note).toBeUndefined();
+		quick.typed('Tide');
+		expect(quick.note?.tags).toEqual(['house', 'plan']);
+	});
+
+	it('go with it when it is opened in full with nothing else in it', () => {
+		quick.setTag('house', true);
+		quick.make();
+		expect(quick.note?.tags).toEqual(['house']);
+	});
+
+	it('stay as they are while it is locked', async () => {
+		quick.typed('T');
+		await setNoteLock(ws, quick.id, true);
+		expect(quick.setTag('house', true)).toMatchObject({ changed: 0, kept: 1 });
+		expect(quick.tags).toEqual([]);
+	});
+});
+
 describe('emptied again', () => {
 	it('goes, and comes back when it is written in once more', () => {
 		quick.typed('T');

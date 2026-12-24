@@ -15,6 +15,10 @@
 	in full goes on with the note on its own page. If there is nothing in it when you close it, no
 	note is made.
 </p>
+<p>
+	+ Tag under the text gives the note <HelpLink topic="tags">tags</HelpLink>. They stay on it when
+	you file it. Tags alone don't make a note: it needs a title, some words or a picture.
+</p>
 
 <h2 id="what" tabindex="-1">What Unfiled is</h2>
 <p>

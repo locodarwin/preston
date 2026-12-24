@@ -33,7 +33,9 @@ vi.mock('../api/client', async (actual) => {
 const { engine } = await import('./engine.svelte');
 const { local, wipeLocal } = await import('./db');
 const { hasOnlyText } = await import('./blankNotes');
-const { asWritten, doPlan, planTagChange, setTag } = await import('./tags');
+const { asWritten, doPlan, howMany, planTagChange, setTag, setTemplateTag } =
+	await import('./tags');
+const { createNote, setNoteTemplate } = await import('./notes');
 
 let made = 0;
 /** A note as this device has stored it, the first given the oldest. */
@@ -43,6 +45,20 @@ function note(id: string, tags: string[] | undefined, extra: Values = {}): Row {
 	const at = `${1_790_000_000_000 + made++}-0000-s`;
 	const clocks = Object.fromEntries(Object.keys(values).map((k) => [k, at]));
 	return { entity: 'note', id, values, clocks };
+}
+/** A template, as an older device has it when no tags are given. */
+function template(id: string, tags?: string[], extra: Values = {}): Row {
+	const values: Values = {
+		name: id,
+		color: 'blue',
+		fields: [],
+		body: '',
+		sort_key: id,
+		deleted_at: null,
+		...(tags ? { tags } : {}),
+		...extra
+	};
+	return { entity: 'note_template', id, values, clocks: {} };
 }
 const sample = (rows: Row[]) => {
 	const ws = `tags-${Math.random()}`;
@@ -113,10 +129,126 @@ describe('putting on and taking off', () => {
 	});
 });
 
-it('a note that has only a tag is not let go of as a blank one', () => {
-	const { ws } = sample([note('a', ['house'], { title: '' }), note('b', [], { title: '' })]);
-	expect(hasOnlyText(ws, 'a')).toBe(false);
-	expect(hasOnlyText(ws, 'b')).toBe(true);
+describe('done, undone, and done again, each change ends as it did the first time', () => {
+	const everywhere = (from: string, to: string) => (ws: string) =>
+		doPlan(ws, planTagChange(ws, from, to));
+	const changes: [string, (ws: string) => { done: Promise<unknown>; undo: () => unknown }][] = [
+		['put on one', (ws) => setTag(ws, ['b'], 'car', true)],
+		['taken off one', (ws) => setTag(ws, ['a'], 'house', false)],
+		['put on several', (ws) => setTag(ws, ['a', 'b', 'c'], 'car', true)],
+		['taken off several', (ws) => setTag(ws, ['a', 'c'], 'plan', false)],
+		['renamed', everywhere('house', 'home')],
+		['in other capitals', everywhere('house', 'HOUSE')],
+		['merged', everywhere('house', 'plan')],
+		['taken off everywhere', everywhere('house', '')],
+		['put on a template', (ws) => setTemplateTag(ws, 't', 'car', true)],
+		['taken off a template', (ws) => setTemplateTag(ws, 't', 'plan', false)]
+	];
+	it.each(changes)('%s', async (_, change) => {
+		const { ws, replica } = sample([
+			note('a', ['house', 'plan', 'house/roof']),
+			note('b', []),
+			note('c', ['plan', 'house']),
+			template('t', ['house', 'plan'])
+		]);
+		const all = () => [
+			...['a', 'b', 'c'].map((id) => replica.note(id)!.tags),
+			replica.template('t')!.tags
+		];
+		const was = all();
+		const first = change(ws);
+		await first.done;
+		const is = all();
+		expect(is).not.toEqual(was);
+		await first.undo();
+		expect(all()).toEqual(was);
+		const again = change(ws);
+		await again.done;
+		expect(all()).toEqual(is);
+		await again.undo();
+		expect(all()).toEqual(was);
+	});
+});
+
+it('a note that has only a tag is as blank as one that has none', () => {
+	const { ws } = sample([
+		note('a', ['house'], { title: '' }),
+		note('b', ['house'], { title: '', aliases: ['Home'] })
+	]);
+	expect(hasOnlyText(ws, 'a')).toBe(true);
+	expect(hasOnlyText(ws, 'b')).toBe(false);
+});
+
+describe('templates', () => {
+	it('are given tags and lose them, each with its undo, and no note changes', async () => {
+		const { ws, replica } = sample([
+			note('a', ['House'], { template_id: 'repair' }),
+			template('repair')
+		]);
+		expect(replica.template('repair')!.tags).toEqual([]);
+		const on = setTemplateTag(ws, 'repair', 'house/roof', true);
+		await on.done;
+		expect(on).toMatchObject({ changed: 1, kept: 0, full: 0 });
+		expect(replica.template('repair')!.tags).toEqual(['House/roof']);
+		expect(setTemplateTag(ws, 'repair', 'HOUSE/ROOF', true).changed).toBe(0);
+		await on.undo();
+		// One from before there were tags goes back to none, which the server takes.
+		expect(replica.get('note_template', 'repair')!.values.tags).toEqual([]);
+		expect(replica.note('a')!.tags).toEqual(['House']);
+		await engine.mutate(ws, 'note_template', 'repair', {
+			tags: [...Array(50)].map((_, i) => `t${i}`)
+		});
+		expect(setTemplateTag(ws, 'repair', 'more', true)).toMatchObject({ changed: 0, full: 1 });
+	});
+
+	it('give their tags to a note made from them, and to one that comes to use them', async () => {
+		const { ws, replica } = sample([
+			note('a', ['mine', 'HOUSE'], { subnotebook_id: null, sort_key: 'a0' }),
+			template('repair', ['house', 'plan']),
+			template('trip', ['away'])
+		]);
+		const made = await createNote(ws, {
+			subnotebookId: null,
+			template: replica.template('repair'),
+			tags: ['Plan', 'own']
+		});
+		expect(replica.note(made)!.tags).toEqual(['house', 'plan', 'own']);
+		await engine.mutate(ws, 'note_template', 'repair', { tags: ['other'] });
+		expect(replica.note(made)!.tags).toEqual(['house', 'plan', 'own']);
+		// Added to its own; and another template, or none, takes nothing off.
+		await engine.mutate(ws, 'note_template', 'repair', { tags: ['house', 'plan'] });
+		const step = engine.track(() => setNoteTemplate(ws, 'a', replica.template('repair')!));
+		await step.done;
+		expect(replica.note('a')!.tags).toEqual(['mine', 'HOUSE', 'plan']);
+		await step.undo();
+		expect(replica.note('a')).toMatchObject({ tags: ['mine', 'HOUSE'], templateId: null });
+		await setNoteTemplate(ws, made, replica.template('trip')!);
+		await setNoteTemplate(ws, made, null);
+		expect(replica.note(made)!.tags).toEqual(['house', 'plan', 'own', 'away']);
+	});
+
+	it('are no notes, and change with a tag changed everywhere, in one undo', async () => {
+		const { ws, replica } = sample([
+			note('a', ['house']),
+			template('repair', ['house/roof', 'plan']),
+			template('gone', ['binned'], { deleted_at: '2026-12-01T00:00:00Z' })
+		]);
+		const counts = () => [...replica.tags().values()].map((t) => `${t.tag} ${t.notes} ${t.own}`);
+		expect(counts()).toEqual(['house 1 1', 'house/roof 0 0', 'plan 0 0']);
+		const plan = planTagChange(ws, 'house', 'home');
+		expect(howMany(plan.changes.size, plan.templates.size)).toBe('1 note and 1 template');
+		const step = doPlan(ws, plan);
+		await step.done;
+		expect(step.changed).toBe(1);
+		expect(replica.template('repair')!.tags).toEqual(['home/roof', 'plan']);
+		expect(counts()).toEqual(['home 1 1', 'home/roof 0 0', 'plan 0 0']);
+		await step.undo();
+		expect(replica.template('repair')!.tags).toEqual(['house/roof', 'plan']);
+		expect(replica.note('a')!.tags).toEqual(['house']);
+		// A tag that only a template has can be taken off too.
+		await doPlan(ws, planTagChange(ws, 'plan', '')).done;
+		expect(counts()).toEqual(['house 1 1', 'house/roof 0 0']);
+	});
 });
 
 describe('changing one everywhere', () => {

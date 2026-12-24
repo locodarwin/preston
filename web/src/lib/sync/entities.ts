@@ -38,7 +38,7 @@ export type Values = Record<string, unknown>;
 /** Fields that hold a list of which two people may each change their own part (Op.was). */
 export const LISTS: Partial<Record<Entity, string[]>> = {
 	note: ['aliases', 'tags'],
-	note_template: ['fields']
+	note_template: ['fields', 'tags']
 };
 
 /** What a new row of each entity holds, parents before what hangs off them. */
@@ -62,6 +62,7 @@ export const DEFAULTS: Record<Entity, Values> = {
 		color: 'blue',
 		fields: [],
 		body: '',
+		tags: [],
 		sort_key: '',
 		deleted_at: null
 	},
@@ -240,6 +241,8 @@ export interface NoteTemplate {
 	color: string;
 	fields: TemplateField[];
 	body: string;
+	/** The tags a note made from it starts with. */
+	tags: string[];
 	sortKey: string;
 	deletedAt: string | null;
 }

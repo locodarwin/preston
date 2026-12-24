@@ -7,6 +7,7 @@ import { rightNow } from './deviceClock';
 import { lockedUnder } from '../noteLock';
 import { PALETTE } from '../theme/palette';
 import { session } from '../session.svelte';
+import { joinTags } from '../tags';
 import { comeBack, outermost, under } from '../tree';
 import { uuid } from '../uuid';
 import { keyAfter, keyIn, replicaOf, setDeleted, setSubnotebookDeleted } from './data';
@@ -29,8 +30,10 @@ export interface NewNote {
 	title?: string;
 	/** The note it is under, or null for the top. */
 	parentId?: string | null;
-	/** What it starts from: its fields are made, all empty. */
+	/** What it starts from: its fields are made, all empty, and it has its tags. */
 	template?: NoteTemplate | null;
+	/** Tags of its own, after the template's. */
+	tags?: string[];
 	/** Text of its own, for one that starts with some. */
 	body?: string;
 	/** Its ID, for one that was known by it before it was made. */
@@ -52,6 +55,7 @@ export async function createNote(
 	const above = note.parentId ? replicaOf(ws).note(note.parentId) : undefined;
 	const parentId = above?.id ?? null;
 	const subnotebookId = above ? above.subnotebookId : note.subnotebookId;
+	const tags = joinTags(template?.tags ?? [], note.tags ?? []);
 	await engine.together(
 		ws,
 		() => {
@@ -62,6 +66,7 @@ export async function createNote(
 				...(template ? { template_id: template.id } : {}),
 				title: note.title?.trim() ?? '',
 				body: note.body ?? '',
+				...(tags.length ? { tags } : {}),
 				sort_key: keyAfter(replica.notes(subnotebookId).filter((p) => p.parentId === parentId)),
 				deleted_at: null
 			}));
@@ -299,17 +304,22 @@ export async function moveField(ws: string, noteId: string, fieldId: string, by:
 }
 
 /**
- * Has a note go by another template, or by none. It gets the fields it lacks.
+ * Has a note go by another template, or by none. It gets the fields and the tags it lacks.
  * What it says stays: only fields of the old one that were never filled in go.
  */
 export function setNoteTemplate(ws: string, noteId: string, template: NoteTemplate | null) {
 	const replica = replicaOf(ws);
 	const keep = new Set((template?.fields ?? []).map((f) => f.id));
+	const had = replica.note(noteId)?.tags ?? [];
+	const tags = joinTags(had, template?.tags ?? []);
 	const empty = replica
 		.noteFields(noteId)
 		.filter((f) => f.fieldId && !f.value && !keep.has(f.fieldId));
 	return engine.together(ws, () => {
-		void engine.mutate(ws, 'note', noteId, { template_id: template?.id ?? null });
+		void engine.mutate(ws, 'note', noteId, {
+			template_id: template?.id ?? null,
+			...(tags.length > had.length ? { tags } : {})
+		});
 		for (const f of empty) void deleteNoteField(ws, f.id);
 		if (template) addFields(ws, noteId, template.fields);
 	});
@@ -317,7 +327,9 @@ export function setNoteTemplate(ws: string, noteId: string, template: NoteTempla
 
 // Templates
 
-export type TemplateChange = Partial<Pick<NoteTemplate, 'name' | 'color' | 'fields' | 'body'>>;
+export type TemplateChange = Partial<
+	Pick<NoteTemplate, 'name' | 'color' | 'fields' | 'body' | 'tags'>
+>;
 
 export async function createTemplate(ws: string, name: string): Promise<string> {
 	const id = uuid();
@@ -326,6 +338,7 @@ export async function createTemplate(ws: string, name: string): Promise<string> 
 		color: PALETTE[replica.templates().length % PALETTE.length],
 		fields: [],
 		body: '',
+		tags: [],
 		sort_key: keyAfter(replica.templates()),
 		deleted_at: null
 	}));

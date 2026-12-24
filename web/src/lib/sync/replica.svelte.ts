@@ -104,6 +104,7 @@ function toTemplate(r: Row): NoteTemplate {
 		color: text(v.color, 'blue'),
 		fields: templateFields(v.fields),
 		body: text(v.body),
+		tags: texts(v.tags),
 		sortKey: text(v.sort_key),
 		deletedAt: textOrNull(v.deleted_at)
 	};
@@ -256,7 +257,7 @@ function index(map: Index, key: string, row: Row, add: boolean) {
 function changesTags(old: Row | undefined, now: Row | undefined): boolean {
 	const row = now ?? old;
 	if (row?.entity === 'subnotebook') return old?.values.deleted_at !== now?.values.deleted_at;
-	if (row?.entity !== 'note') return false;
+	if (row?.entity !== 'note' && row?.entity !== 'note_template') return false;
 	const [was, is] = [old, now].map((r) => (r && r.values.deleted_at == null ? r.values : null));
 	return (
 		was?.tags !== is?.tags ||
@@ -615,10 +616,15 @@ export class Replica {
 		);
 	}
 
-	/** The tags on those notes, by their keys (tags.ts). Worked out again only once one changed. */
+	/** The templates that have tags, in the order they are listed. */
+	taggedTemplates(): NoteTemplate[] {
+		return this.templates().filter((t) => t.tags.length > 0);
+	}
+
+	/** The tags on those notes and templates, by their keys (tags.ts). Worked out again only once one changed. */
 	tags(): ReadonlyMap<string, TagCount> {
 		void this.#version;
-		return (this.#tags ??= countTags(this.taggedNotes()));
+		return (this.#tags ??= countTags(this.taggedNotes(), this.taggedTemplates()));
 	}
 
 	/** Every live note the device holds, wherever it is: for search. */

@@ -87,10 +87,11 @@
 
 <h2 id="templates" tabindex="-1">Templates</h2>
 <p>
-	A template gives a new note fields to fill in and headings to write under. A notebook starts with
-	ones for a meeting, a person, a recipe, a trip and how to do something. Use them, change them or
-	do without: a note made from a template is an ordinary note, and you can rename, move or remove
-	anything in it.
+	A template gives a new note fields to fill in, headings to write under and
+	<HelpLink topic="tags" section="templates">tags</HelpLink>. A notebook starts with ones for a
+	meeting, a person, a recipe, a trip and how to do something. Use them, change them or do without:
+	a note made from a template is an ordinary note, and you can rename, move or remove anything in
+	it.
 </p>
 <p>
 	Choose Templates, under the list of notes, to change one, add your own, or delete the ones you
@@ -99,7 +100,8 @@
 <p>
 	Changing a template never changes the notes made from it. When you add a field to one, Preston
 	asks whether to add it, empty, to the notes that use the template already. To have a note use
-	another template, choose Template in its menu. What you filled in stays.
+	another template, choose Template in its menu. What you filled in stays, and so do the note's
+	tags: it only gets those of the template it doesn't have.
 </p>
 
 <h2 id="details" tabindex="-1">Fields, other names and a picture</h2>

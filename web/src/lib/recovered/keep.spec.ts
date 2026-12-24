@@ -43,6 +43,26 @@ it('tags that could not be put on are kept, by their name', async () => {
 	);
 	expect(await kept('tagged')).toEqual(['house, roof']);
 	expect(WRITTEN.note!.fields.tags).toBe('Tags');
+	expect(WRITTEN.note_template!.fields.tags).toBe('Tags');
+});
+
+it('a tag that could not be renamed is not kept, for its old name still stands', async () => {
+	await keep(
+		'renamed-tag',
+		'ws',
+		refused('note', [[{ tags: ['plan', 'home/roof'] }, { tags: ['plan', 'house/roof'] }]])
+	);
+	expect(await kept('renamed-tag')).toEqual([]);
+	// One put on in the same go is, by the name it was given last.
+	await keep(
+		'put-on',
+		'ws',
+		refused('note', [
+			[{ tags: ['plan', 'house'] }, { tags: ['plan'] }],
+			[{ tags: ['plan', 'home'] }, { tags: ['plan', 'house'] }]
+		])
+	);
+	expect(await kept('put-on')).toEqual(['plan, home']);
 });
 
 it('fields that two windows each added to a template are both kept', async () => {

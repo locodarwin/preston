@@ -99,6 +99,11 @@ export const HELP: Topic[] = [
 				title: 'Tags for several notes',
 				keywords: ['select', 'multiple', 'bulk', 'all']
 			},
+			{
+				id: 'templates',
+				title: 'Tags in a template',
+				keywords: ['template', 'new notes', 'start']
+			},
 			{ id: 'page', title: 'The tags page', keywords: ['list', 'count', 'find', 'every tag'] },
 			{
 				id: 'changing',

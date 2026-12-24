@@ -115,6 +115,10 @@
 		{#if template}
 			{#if template.fields.length}<p><strong>Fields:</strong> {fieldsOf(template)}</p>{/if}
 			{#if headingsOf(template)}<p><strong>Headings:</strong> {headingsOf(template)}</p>{/if}
+			{#if template.tags.length}<p>
+					<strong>Tags:</strong>
+					{template.tags.map((t) => `#${t}`).join(', ')}
+				</p>{/if}
 			{#if ontemplate}
 				<p>
 					<Button
