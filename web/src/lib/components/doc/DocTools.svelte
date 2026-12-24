@@ -9,6 +9,8 @@
 	// the lists and code blocks a comment may hold instead of fonts and sizes, `@`
 	// mentions someone, and `/note` refers to a note.
 	import ALargeSmall from '@lucide/svelte/icons/a-large-small';
+	import ArrowDownAZ from '@lucide/svelte/icons/arrow-down-a-z';
+	import ArrowDownZA from '@lucide/svelte/icons/arrow-down-z-a';
 	import Bold from '@lucide/svelte/icons/bold';
 	import Captions from '@lucide/svelte/icons/captions';
 	import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
@@ -18,6 +20,7 @@
 	import ListCollapse from '@lucide/svelte/icons/list-collapse';
 	import Scaling from '@lucide/svelte/icons/scaling';
 	import TextAlignCenter from '@lucide/svelte/icons/text-align-center';
+	import Sigma from '@lucide/svelte/icons/sigma';
 	import Type from '@lucide/svelte/icons/type';
 	import Ungroup from '@lucide/svelte/icons/ungroup';
 	import { Fragment } from '@tiptap/pm/model';
@@ -684,6 +687,23 @@
 			pressed: () => editor.isActive('heading')
 		}
 	];
+	async function column(what: 'up' | 'down' | 'total') {
+		const { sortTable, totalColumn } = await import('../../docs/tableColumns');
+		const merged = () => toasts.show('A table with merged cells can’t do this.');
+		if (what === 'total') {
+			const total = totalColumn(editor);
+			if (total === 'merged') return merged();
+			if (!total) return toasts.show('No cell in this column is only a number.');
+			const { sum, left } = total;
+			if (!left) return announce(`The column adds up to ${sum}`);
+			return toasts.show(
+				`The column adds up to ${sum}, without ${left === 1 ? 'a cell' : `${left} cells`} that ${left === 1 ? 'is' : 'are'} not only a number.`
+			);
+		}
+		const done = sortTable(editor, what === 'down');
+		if (done === 'merged') merged();
+		else if (done) announce(done === 'sorted' ? 'Sorted the table' : 'The table is in that order');
+	}
 	const TABLE: Tool[] = [
 		{
 			id: 'row',
@@ -696,6 +716,24 @@
 			label: 'Add a column',
 			icon: BetweenVerticalEnd,
 			run: () => run().addColumnAfter().run()
+		},
+		{
+			id: 'sort-up',
+			label: 'Sort by this column',
+			icon: ArrowDownAZ,
+			run: () => void column('up')
+		},
+		{
+			id: 'sort-down',
+			label: 'Sort by this column, last first',
+			icon: ArrowDownZA,
+			run: () => void column('down')
+		},
+		{
+			id: 'total',
+			label: 'Add up this column',
+			icon: Sigma,
+			run: () => void column('total')
 		},
 		{
 			id: 'delete-row',

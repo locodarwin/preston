@@ -94,6 +94,12 @@
 	<code>```python</code>.
 </p>
 
+<p>
+	The bar also sorts a table by the column the cursor is in, from the first or from the last, and
+	adds the column up. Numbers sort by their size, also with a currency or a unit, and empty cells go
+	last. The sum goes into a last row named Total, which stays last when you sort. It doesn't follow
+	the numbers by itself: add the column up again after a change. Undo takes back either in one step.
+</p>
 <h2 id="columns" tabindex="-1">Columns and foldable sections</h2>
 <p>
 	Columns put text, lists, images, boxes and tables side by side. Where there is no room, as on a

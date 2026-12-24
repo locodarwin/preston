@@ -331,7 +331,11 @@ export const HELP: Topic[] = [
 					'warning',
 					'divider',
 					'emoji',
-					'smiley'
+					'smiley',
+					'sort',
+					'sum',
+					'total',
+					'add up'
 				]
 			},
 			{
