@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ABOUT } from '../../keys/about';
 	import { COMMANDS, SCOPES, command, type CommandId, type Scope } from '../../keys/commands';
+	import { DRAWING_KEYS, DRAWING_KEYS_NAME } from '../../keys/drawing';
 	import { keymap } from '../../keys/keymap.svelte';
 	import { score } from '../../search';
 	import Kbd from '../Kbd.svelte';
@@ -33,6 +34,11 @@
 					.filter((r) => (!compact || r.keys.length) && score(r.name, q) > 0)
 			}))
 			.filter((g) => g.rows.length)
+	);
+	const drawing = $derived(
+		compact || (scopes && !scopes.includes('elsewhere'))
+			? []
+			: DRAWING_KEYS.filter((r) => score(r.name, q) > 0)
 	);
 </script>
 
@@ -85,6 +91,32 @@
 			</tbody>
 		</table>
 	{/each}
+	{#if drawing.length}
+		<table id="keys-drawing" tabindex="-1">
+			<caption>{DRAWING_KEYS_NAME}</caption>
+			<colgroup><col /><col class="keys-col" /></colgroup>
+			<thead>
+				<tr><th scope="col">Action</th><th scope="col">Keys</th></tr>
+			</thead>
+			<tbody>
+				{#each drawing as row (row.name)}
+					<tr>
+						<th scope="row">{row.name}</th>
+						<td>
+							<div class="keys">
+								{#each row.keys as b, i (b)}{#if i}<span class="or">or</span>{/if}<Kbd
+										binding={b}
+									/>{/each}
+							</div>
+						</td>
+					</tr>
+					{#if row.help}
+						<tr class="note"><td colspan="2" class="about">{row.help}</td></tr>
+					{/if}
+				{/each}
+			</tbody>
+		</table>
+	{/if}
 </div>
 
 <style>

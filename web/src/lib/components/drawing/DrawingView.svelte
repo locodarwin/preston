@@ -6,7 +6,7 @@
 	// shows instead. Loaded with the editor (nodeviews.svelte.ts).
 	import Maximize2 from '@lucide/svelte/icons/maximize-2';
 	import Pencil from '@lucide/svelte/icons/pencil';
-	import { boundsOf, drawingSummary, inOrder, shapeSvg, type Shape } from '../../drawing';
+	import { boundsOf, drawingBody, drawingSummary, type Shape } from '../../drawing';
 	import { livePaint } from '../../drawingPaint';
 	import { engine } from '../../sync/engine.svelte';
 	import { shapesOf } from '../../sync/drawings.svelte';
@@ -51,15 +51,10 @@
 		return replica ? shapesOf(ws, noteId, id) : [];
 	});
 	const paint = $derived(livePaint(ws, font));
-	const byId = $derived(new Map(shapes.map((s) => [s.id, s])));
-	const bounds = $derived(boundsOf(shapes));
-	const markup = $derived(
-		inOrder(shapes)
-			.map((s) => shapeSvg(s, byId, paint))
-			.join('')
-	);
+	const drawn = $derived(drawingBody(shapes, paint));
+	const bounds = $derived(boundsOf(drawn.shown, 24, new Map(shapes.map((s) => [s.id, s]))));
 	const label = $derived(name.trim() || 'Drawing');
-	const summary = $derived(drawingSummary(shapes));
+	const summary = $derived(drawingSummary(drawn.shown));
 	const descId = `drawing-desc-${uuid()}`;
 
 	function svgMarkup(el: SVGGElement, html: string) {
@@ -101,7 +96,7 @@
 			<Maximize2 size={15} aria-hidden="true" />
 		</button>
 	</div>
-	{#if shapes.length}
+	{#if drawn.shown.length}
 		<svg
 			class="art"
 			viewBox="{bounds.x} {bounds.y} {bounds.w} {bounds.h}"
@@ -111,7 +106,7 @@
 			aria-describedby={descId}
 			ondblclick={() => editable && openEditor(false)}
 		>
-			<g use:svgMarkup={markup}></g>
+			<g use:svgMarkup={drawn.body}></g>
 		</svg>
 		<p class="visually-hidden" id={descId}>{summary}</p>
 	{:else if !known && src}

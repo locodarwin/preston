@@ -145,7 +145,9 @@ describe('the token registry', () => {
 				decl.get(name)?.[0] === value.trim() ? `var(--${name})` : all
 			);
 		// A page for trying the spelling checker by hand, never part of the app.
-		const outside = (path: string) => path.startsWith('lib/spelling/trial/');
+		// And the colors a drawing has of its own, as an SVG file does, whatever the theme.
+		const outside = (path: string) =>
+			path.startsWith('lib/spelling/trial/') || path === 'lib/drawing/svg/color.ts';
 		for (const f of files) {
 			if (f.path === TOKENS_CSS || outside(f.path)) continue;
 			const sheet = styles(f);

@@ -475,6 +475,12 @@ They are anyone's, so nothing in one runs, fetches anything or holds the page up
 
 `e2e/office.e2e.ts` opens a file that points at another server in every way we know and expects no request, and files made to be slow, which must not hold the page up for 2 seconds.
 
+### Drawings, and SVG files
+
+The drawing editor is in `web/src/lib/drawing/`, and its README says how it works and how another app can have it. It reaches the app through one object, which `components/drawing/DrawingEditor.svelte` makes. Groups and layers are rows of `drawing_shape` like any shape, and what is in one names it in its style, so an app that does not know them draws the shapes where they are and keeps the rest.
+
+An SVG file that someone opens as a drawing is anyone's. It is read as text by a reader of our own, never by the browser, within limits (10 million letters, 50,000 elements, 100 deep). Shapes are made of what can be one. Parts with gradients, filters or masks are written anew as pictures, from lists of allowed elements and attributes, and may name nothing outside themselves. The pictures in a drawing that is saved as a file go through the same. The server checks each shape's kind, numbers and colors.
+
 ### What takes up room, and Tidy
 
 A device knows its own copy and no more, so `GET /notebooks/{notebookId}/untidy` (`server/internal/syncer/tidy.go`) says what is gone for good and what is empty in its history too. It says nothing of what is there but out of the person's sight, and only looks. Without a connection, `/tidy` lists what the device has in the trash, and `/files/space` its files and old versions by size.
