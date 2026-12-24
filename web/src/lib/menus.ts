@@ -3,12 +3,11 @@
 // same way, with the same undo. Someone who can't do a thing isn't offered it.
 // Loaded the first time a menu opens.
 import { goto } from '$app/navigation';
-import { resolve } from '$app/paths';
 import { copyText } from './clipboard';
 import { freshNote } from './components/notes/fresh.svelte';
-import type { MenuItem, MenuSpec } from './contextMenu.svelte';
+import type { MenuAction, MenuItem, MenuSpec } from './contextMenu.svelte';
 import { isDesktop } from './desktop';
-import { noteTitle, placeHref, searchHref } from './notes';
+import { noteHref, noteTitle, placeHref, searchHref, subnotebookHref } from './notes';
 import { mayEdit, mayRun } from './subnotebookRole';
 import { canOrganize, canShare } from './roles';
 import { session } from './session.svelte';
@@ -16,6 +15,7 @@ import { createNote, unarchiveNote } from './sync/notes';
 import { moveSubnotebook, setSubnotebookArchived, setSubnotebookDeleted } from './sync/data';
 import { engine } from './sync/engine.svelte';
 import type { Note } from './sync/entities';
+import { addFavorite, atHand, isFavorite, moveFavorite, removeFavorite } from './sync/favorites';
 import { deleteSearch, moveSearch } from './sync/searches';
 import { toasts } from './toasts.svelte';
 import { ui } from './ui.svelte';
@@ -44,7 +44,6 @@ const newTab = (href: string): MenuItem[] =>
 		? []
 		: [{ id: 'tab', label: 'Open in a new tab', run: () => void window.open(href, '_blank') }];
 
-const subnotebookHref = (id: string) => resolve('/(app)/subnotebooks/[id]', { id });
 /** Sends a subnotebook to the trash, with a way back. */
 export const trashSubnotebook = (ws: string, p: { id: string; name: string }) =>
 	tracked(`Moved "${p.name}" to the trash`, () => setSubnotebookDeleted(ws, p.id, true));
@@ -90,6 +89,40 @@ export function searchMenu(ws: string, id: string): MenuSpec | null {
 		run: () => removeSearch(ws, search)
 	});
 	return { name: search.name, kind: 'saved search actions', items };
+}
+
+/** Keeps a note or a subnotebook at hand, or no longer. */
+export function favoriteItem(ws: string, kind: 'note' | 'subnotebook', id: string): MenuAction {
+	return isFavorite(ws, id)
+		? {
+				id: 'favorite',
+				label: 'Remove from favorites',
+				run: () => tracked('Removed from favorites', () => removeFavorite(ws, id))
+			}
+		: {
+				id: 'favorite',
+				label: 'Add to favorites',
+				run: () => tracked('Added to favorites', () => addFavorite(ws, kind, id))
+			};
+}
+
+/** A favorite's menu: in the sidebar, and in the list a phone has. */
+export function favoriteMenu(ws: string, id: string): MenuSpec | null {
+	const list = atHand(ws);
+	const at = list.findIndex((f) => f.id === id);
+	const f = list[at];
+	if (!f) return null;
+	const href = f.note ? noteHref(f.note) : subnotebookHref(id);
+	const items: MenuItem[] = [
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above
+		{ id: 'open', label: 'Open', run: () => goto(href) },
+		...newTab(href)
+	];
+	if (at > 0) items.push({ id: 'up', label: 'Move up', run: () => moveFavorite(ws, id, -1) });
+	if (at < list.length - 1)
+		items.push({ id: 'down', label: 'Move down', run: () => moveFavorite(ws, id, 1) });
+	items.push(sep, favoriteItem(ws, f.note ? 'note' : 'subnotebook', id));
+	return { name: f.name, kind: 'favorite actions', items };
 }
 
 /** A subnotebook's menu: in the sidebar, in the list of them, and at its own title. */
@@ -147,6 +180,7 @@ export function subnotebookMenu(ws: string, subnotebookId: string): MenuSpec | n
 		label: 'Copy link',
 		run: () => copyLink(subnotebookHref(subnotebook.id))
 	});
+	items.push(favoriteItem(ws, 'subnotebook', subnotebook.id));
 	const last: MenuItem[] = [];
 	if (edits)
 		last.push({
@@ -243,7 +277,7 @@ export function noteMenu(p: {
 		...newTab(p.href)
 	];
 	const link: MenuItem = { id: 'link', label: 'Copy link', run: () => copyLink(p.href) };
-	if (!p.may) return { name: p.title, kind: 'note actions', items: [...read, link] };
+	if (!p.may) return { name: p.title, kind: 'note actions', items: [...read, link, ...p.more] };
 	const items: MenuItem[] = [
 		...read,
 		{

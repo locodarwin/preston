@@ -226,6 +226,11 @@ export const HELP: Topic[] = [
 		sections: [
 			{ id: 'making', title: 'Making a subnotebook', keywords: ['new', 'add', 'start'] },
 			{ id: 'notebook', title: 'The notebook page', keywords: ['home', 'list', 'order', 'count'] },
+			{
+				id: 'favorites',
+				title: 'Favorites',
+				keywords: ['favorite', 'star', 'bookmark', 'at hand', 'shortcut']
+			},
 			{ id: 'inside', title: 'Notes and Files', keywords: ['tab', 'tabs', 'files'] },
 			{
 				id: 'details',

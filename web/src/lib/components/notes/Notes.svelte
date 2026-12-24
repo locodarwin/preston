@@ -48,6 +48,7 @@
 	import SheetButton from '../SheetButton.svelte';
 	import Splitter from '../Splitter.svelte';
 	import type { Days } from './days';
+	import { isFavorite } from '../../sync/favorites';
 	import { way } from '../../opened.svelte';
 	import { freshNote } from './fresh.svelte';
 	import { lastNote, rememberNote } from './lastNote';
@@ -600,8 +601,10 @@
 	}
 	/** What else is done to a note, the same in its row's menu and in its own. */
 	function more(p: Note): MenuItem[] {
-		if (days || !mayEdit(ws, p.subnotebookId)) return [];
+		const fave = replica?.isLive(p.id) ? [favorite(p)] : [];
+		if (days || !mayEdit(ws, p.subnotebookId)) return fave;
 		return [
+			...fave,
 			{
 				id: 'pin',
 				label: p.pinnedAt ? 'Unpin' : 'Pin to the top',
@@ -620,6 +623,12 @@
 				: { id: 'archive', label: 'Archive', run: () => archive([p]) }
 		];
 	}
+	/** Keeps a note at hand in the left pane, or no longer (menus.ts has it for the rest). */
+	const favorite = (p: Note): MenuItem => ({
+		id: 'favorite',
+		label: isFavorite(ws, p.id) ? 'Remove from favorites' : 'Add to favorites',
+		run: () => import('../../menus').then((m) => m.favoriteItem(ws, 'note', p.id).run?.())
+	});
 	/** What a key pressed on a row does (keys/commands.ts, "note"). */
 	function command(id: CommandId, on: string) {
 		const p = notes.find((x) => x.id === on);

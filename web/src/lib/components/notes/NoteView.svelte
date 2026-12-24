@@ -622,6 +622,7 @@
 			...remark,
 			...change,
 			{ id: 'link', label: 'Copy link', run: copyLink, unavailable: unmade?.why },
+			...(editable ? [] : (more?.(note) ?? [])),
 			{
 				id: 'toolbar',
 				label: 'Show the formatting toolbar',

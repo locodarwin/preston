@@ -165,3 +165,17 @@ test('the palette starts with the notes opened last, and keys go back and forwar
 	await page.keyboard.press('ControlOrMeta+]');
 	await expect(noteTitle(page)).toHaveValue('Boiler');
 });
+
+test('favorites are kept at hand, and lead to the note', async ({ browser }) => {
+	const { page, notebook } = await newOwner(browser);
+	const { id } = await withNotes(page, notebook.id, ['Boiler', 'Roof']);
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	await fromRow(page, 'Roof', 'Add to favorites');
+	await expect(page.getByText('Added to favorites')).toBeVisible();
+	await page.goto(`/?ws=${notebook.id}`);
+	const favorites = onPhone(page)
+		? page.getByRole('navigation', { name: 'Favorites' })
+		: page.getByRole('region', { name: 'Favorites' });
+	await favorites.getByRole('link', { name: 'Roof' }).click();
+	await expect(noteTitle(page)).toHaveValue('Roof');
+});

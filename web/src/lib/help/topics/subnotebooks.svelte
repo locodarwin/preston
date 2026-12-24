@@ -33,6 +33,15 @@
 	<HelpLink topic="offline-and-sync" section="notebooks">Switching notebooks</HelpLink>.
 </p>
 
+<h2 id="favorites" tabindex="-1">Favorites</h2>
+<p>
+	Add to favorites, in the menu of a note or a subnotebook, keeps it in a short list at the top of
+	the left pane, wherever it is in the notebook. On a phone the list is on the notebook's page. Your
+	favorites are yours alone, and the same on each of your devices. Move up and Move down, in the
+	menu of one, change the order, and Remove from favorites takes it off the list and changes nothing
+	else.
+</p>
+
 <h2 id="inside" tabindex="-1">Notes and Files</h2>
 <p>
 	A subnotebook opens on its notes: the list on the left and the note you choose beside it. The
