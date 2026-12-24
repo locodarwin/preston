@@ -708,10 +708,14 @@
 						count: picking.picked.length,
 						move: () => (movingPicked = true),
 						tag: tagPicked,
-						pinned: picking.picked.every((p) => p.pinnedAt),
-						pin: () => pin(picking.picked),
-						merge: () => (merging = notes.filter((n) => picking.has(n.id))),
-						archive: () => archive(picking.picked),
+						arrange: days
+							? null
+							: {
+									pinned: picking.picked.every((p) => p.pinnedAt),
+									pin: () => pin(picking.picked),
+									merge: () => (merging = notes.filter((n) => picking.has(n.id))),
+									archive: () => archive(picking.picked)
+								},
 						remove: () => remove(picking.picked),
 						clear: picking.clear
 					})

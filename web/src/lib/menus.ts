@@ -212,11 +212,14 @@ export function pickedMenu(p: {
 	count: number;
 	move: () => unknown;
 	tag: () => unknown;
-	/** Whether all of them are pinned, and pinning those that aren't, or unpinning them. */
-	pinned: boolean;
-	pin: () => unknown;
-	merge: () => unknown;
-	archive: () => unknown;
+	/** What is not done to daily notes. */
+	arrange: {
+		/** Whether all of them are pinned, and pinning those that aren't, or unpinning them. */
+		pinned: boolean;
+		pin: () => unknown;
+		merge: () => unknown;
+		archive: () => unknown;
+	} | null;
 	remove: () => unknown;
 	clear: () => unknown;
 }): MenuSpec {
@@ -226,14 +229,18 @@ export function pickedMenu(p: {
 		items: [
 			{ id: 'move', label: 'Move to…', command: 'note.move', run: p.move },
 			{ id: 'tags', label: 'Tags…', command: 'note.tag', run: p.tag },
-			{
-				id: 'pin',
-				label: p.pinned ? 'Unpin' : 'Pin to the top',
-				command: 'note.pin',
-				run: p.pin
-			},
-			{ id: 'merge', label: 'Merge…', run: p.merge },
-			{ id: 'archive', label: 'Archive', run: p.archive },
+			...(p.arrange
+				? [
+						{
+							id: 'pin',
+							label: p.arrange.pinned ? 'Unpin' : 'Pin to the top',
+							command: 'note.pin' as const,
+							run: p.arrange.pin
+						},
+						{ id: 'merge', label: 'Merge…', run: p.arrange.merge },
+						{ id: 'archive', label: 'Archive', run: p.arrange.archive }
+					]
+				: []),
 			{ id: 'none', label: 'Select none', command: 'note.pick-none', run: p.clear },
 			sep,
 			{
