@@ -1,5 +1,6 @@
 <script lang="ts">
 	// What to call a version of a note, or the note as it is now, in its history.
+	import { untrack } from 'svelte';
 	import { messageOf } from '../../api/client';
 	import Button from '../Button.svelte';
 	import { LONGEST_NAME } from './name';
@@ -13,7 +14,7 @@
 	}
 	let { name = '', onname, oncancel }: Props = $props();
 	const uid = $props.id();
-	let value = $state(name);
+	let value = $state(untrack(() => name));
 	let busy = $state(false);
 	let error = $state('');
 

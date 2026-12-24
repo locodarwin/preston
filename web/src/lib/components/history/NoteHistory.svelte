@@ -18,7 +18,7 @@
 	import { toasts } from '../../toasts.svelte';
 	import Announcer from '../Announcer.svelte';
 	import Button from '../Button.svelte';
-	import { compare, type Row } from './compare';
+	import { compare, findAgain, type Row } from './compare';
 	import NameForm from './NameForm.svelte';
 	import { blocksOfText } from './read';
 	import TextCompare from './TextCompare.svelte';
@@ -142,7 +142,10 @@
 		try {
 			const { putText } = await import('./putBack');
 			const undo = await putText(ws, noteId, v.body, only);
-			if (!undo) return false;
+			if (!undo) {
+				if (only) toasts.show('This paragraph was changed a moment ago. Nothing was put back.');
+				return false;
+			}
 			const what = v.name ? `“${v.name}”` : `the version from ${moment(v.at)}`;
 			toasts.show(said ?? `Restored ${what}`, {
 				onundo: () => void undo()
@@ -171,25 +174,8 @@
 	/** Puts one paragraph back, found again in the note as it is this moment. */
 	function restoreRow(row: Row): Promise<boolean> {
 		const was = pair?.now ?? [];
-		const text = (blocks: PNode[], r: Row) =>
-			blocks
-				.slice(...r.now)
-				.map((b) => b.textContent)
-				.join('\n');
-		const wanted = text(was, row);
 		return put(
-			(rows, now) =>
-				rows
-					.filter(
-						(r) =>
-							r.kind === row.kind &&
-							r.then[0] === row.then[0] &&
-							r.then[1] === row.then[1] &&
-							text(now, r) === wanted
-					)
-					// The same words may have been added twice: the one nearest to where it was.
-					.sort((a, b) => Math.abs(a.now[0] - row.now[0]) - Math.abs(b.now[0] - row.now[0]))
-					.slice(0, 1),
+			(rows, now) => findAgain(row, was, rows, now),
 			row.kind === 'added' ? 'Removed the paragraph' : 'Restored the paragraph'
 		);
 	}
@@ -265,7 +251,8 @@
 					<p class="hint">
 						{#if against === 'now'}
 							{#if nothing}This is how the note reads now.{:else}Underlined words were added since.
-								Words struck through are only in this version.{/if}
+								Words struck through are only in this version.
+								{#if mayRestore}The arrow beside a paragraph puts back just that one.{/if}{/if}
 						{:else if chosen === bodies.length - 1}The first version.{:else}Added words are
 							underlined, removed ones struck through.{/if}
 					</p>

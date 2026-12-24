@@ -359,3 +359,30 @@ export function restoring(rows: readonly Row[], then: readonly PNode[]): BlockEd
 	}
 	return out;
 }
+
+/**
+ * Finds a row again among those of a comparison made anew, with the text as it is now: the
+ * same paragraph of the earlier text, beside the same words. None where someone has changed
+ * them meanwhile. `was` is the later text that the row is of.
+ */
+export function findAgain(row: Row, was: readonly PNode[], rows: readonly Row[], now: PNode[]) {
+	const text = (blocks: readonly PNode[], r: Row) =>
+		blocks
+			.slice(...r.now)
+			.map((b) => b.textContent)
+			.join('\n');
+	const wanted = text(was, row);
+	return (
+		rows
+			.filter(
+				(r) =>
+					r.kind === row.kind &&
+					r.then[0] === row.then[0] &&
+					r.then[1] === row.then[1] &&
+					text(now, r) === wanted
+			)
+			// The same words may have been added twice: the one nearest to where it was.
+			.sort((a, b) => Math.abs(a.now[0] - row.now[0]) - Math.abs(b.now[0] - row.now[0]))
+			.slice(0, 1)
+	);
+}
