@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -35,20 +36,26 @@ func themeShape(v any) error {
 	return nil
 }
 
-// shapeKinds are what a drawing's shapes may be (web/src/lib/drawing.ts).
-var shapeKinds = []string{"rect", "ellipse", "diamond", "cylinder", "text", "sticky", "arrow", "line", "pen", "image"}
+// shapeKinds are what a drawing's shapes may be (web/src/lib/drawing/model.ts). A group or a
+// layer is a row too, and what is in one names it in its style.
+var shapeKinds = []string{"rect", "ellipse", "diamond", "cylinder", "text", "sticky", "arrow", "line", "pen", "image",
+	"triangle", "parallelogram", "trapezoid", "pentagon", "hexagon", "octagon", "star", "cross", "cloud", "bubble", "arrow-block",
+	"path", "group", "layer"}
 
 // maxCoordinate bounds where a shape may be in its drawing, either way.
 const maxCoordinate = 1_000_000
 
 // coordinate: a finite JSON number within maxCoordinate of the origin.
-func coordinate(v any) bool {
+func coordinate(v any) bool { return within(v, -maxCoordinate, maxCoordinate) }
+
+// within: a finite JSON number from least to most.
+func within(v any, least, most float64) bool {
 	n, ok := v.(json.Number)
 	if !ok {
 		return false
 	}
 	f, err := n.Float64()
-	return err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) && math.Abs(f) <= maxCoordinate
+	return err == nil && !math.IsNaN(f) && f >= least && f <= most
 }
 
 var boxSchema = []string{"type: object", "required: [x, y, w, h]", "properties:",
@@ -73,12 +80,14 @@ func boxShape(v any) error {
 	return nil
 }
 
-// maxPoints bounds a pen stroke's points.
+// maxPoints bounds a pen stroke's points, and a path's.
 const maxPoints = 5_000
 
-var pointsSchema = []string{"type: array", "maxItems: 5000", "items:", "  type: array", "  minItems: 2", "  maxItems: 2", "  items: { type: number }"}
+var pointsSchema = []string{"type: array", "maxItems: 5000", "items:", "  type: array", "  minItems: 1", "  maxItems: 6", "  items: { type: number }"}
 
-// pointsShape: a list of at most maxPoints [x, y] pairs of numbers.
+// pointsShape: a list of at most maxPoints [x, y] pairs of numbers. A path's
+// (checkShape keeps the rest to pairs) may have its handles after them, and
+// begins each of its parts with [0], or [1] for a closed one.
 func pointsShape(v any) error {
 	list, ok := v.([]any)
 	if !ok {
@@ -88,16 +97,40 @@ func pointsShape(v any) error {
 		return fmt.Errorf("holds %d points at most", maxPoints)
 	}
 	for i, p := range list {
-		pair, ok := p.([]any)
-		if !ok || len(pair) != 2 || !coordinate(pair[0]) || !coordinate(pair[1]) {
+		point, ok := p.([]any)
+		switch {
+		case ok && len(point) == 1 && (point[0] == json.Number("0") || point[0] == json.Number("1")):
+		case !ok || len(point) != 2 && len(point) != 6:
 			return fmt.Errorf("point %d must be [x, y], two numbers", i+1)
+		default:
+			for _, n := range point {
+				if !coordinate(n) {
+					return fmt.Errorf("point %d must be numbers within %d of 0", i+1, maxCoordinate)
+				}
+			}
 		}
 	}
 	return nil
 }
 
+// onlyPairs: whether stored points are all [x, y], as those of anything but a
+// path must be.
+func onlyPairs(points any) bool {
+	text, _ := points.(jsonText)
+	var list [][]json.Number
+	if text == "" || json.Unmarshal([]byte(text), &list) != nil {
+		return true
+	}
+	for _, p := range list {
+		if len(p) != 2 {
+			return false
+		}
+	}
+	return true
+}
+
 // drawingStyleChoices are the parts of a shape's style that take one of a
-// few words; the colors are names the app reads, any string to it.
+// few words.
 var drawingStyleChoices = map[string][]string{
 	"size":     {"s", "m", "l"},
 	"route":    {"straight", "elbow", "curved"},
@@ -106,7 +139,25 @@ var drawingStyleChoices = map[string][]string{
 	"dash":     {"solid", "dashed", "dotted"},
 	"fromSide": {"top", "right", "bottom", "left"},
 	"toSide":   {"top", "right", "bottom", "left"},
+	"cap":      {"round", "square"},
+	"join":     {"round", "bevel"},
+	"rule":     {"evenodd"},
+	"align":    {"left", "center", "right"},
+	"font":     {"sans", "serif", "mono"},
 }
+
+// drawingStyleNumbers are those that take a number, with the least and most
+// it may be.
+var drawingStyleNumbers = map[string][2]float64{
+	"turn": {-360, 360}, "opacity": {0, 1}, "width": {0, 1000}, "radius": {0, 10_000}, "px": {4, 400},
+}
+
+// drawingColor is a color of the theme by its name, or one of its own. The app
+// writes it into SVG: nothing else may be one, so no address ever is.
+var drawingColor = regexp.MustCompile(`^(?:[a-z0-9-]{1,40}|#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?)$`)
+
+// maxShapeName bounds the name a shape, group or layer has in the list.
+const maxShapeName = 80
 
 var drawingStyleSchema = []string{"type: object", "properties:",
 	"  fill: { type: string }", "  stroke: { type: string }",
@@ -114,7 +165,18 @@ var drawingStyleSchema = []string{"type: object", "properties:",
 	"  size: { type: string, enum: [s, m, l] }", "  route: { type: string, enum: [straight, elbow, curved] }",
 	"  start: { type: string, enum: [none, arrow] }", "  end: { type: string, enum: [none, arrow] }",
 	"  dash: { type: string, enum: [solid, dashed, dotted] }",
-	"  fromSide: { type: string, enum: [top, right, bottom, left] }", "  toSide: { type: string, enum: [top, right, bottom, left] }"}
+	"  fromSide: { type: string, enum: [top, right, bottom, left] }", "  toSide: { type: string, enum: [top, right, bottom, left] }",
+	"  in: { type: string, description: \"The group or layer it is in. With none, or one that is gone, it is in the first layer.\" }",
+	"  name: { type: string, maxLength: 80 }", "  hidden: { type: boolean }", "  locked: { type: boolean }",
+	"  base: { type: boolean, description: \"On a layer: it is the first, which holds all that names none.\" }",
+	"  turn: { type: number, minimum: -360, maximum: 360, description: \"Degrees it is turned about its middle, clockwise.\" }",
+	"  flipX: { type: boolean }", "  flipY: { type: boolean }",
+	"  opacity: { type: number, minimum: 0, maximum: 1 }", "  width: { type: number, minimum: 0, maximum: 1000 }", "  radius: { type: number, minimum: 0, maximum: 10000 }",
+	"  dashes: { type: array, maxItems: 16, items: { type: number, minimum: 0 }, description: \"Dashes and gaps in pixels, in place of dash.\" }",
+	"  cap: { type: string, enum: [round, square] }", "  join: { type: string, enum: [round, bevel] }", "  rule: { type: string, enum: [evenodd] }",
+	"  frame: { type: array, minItems: 2, maxItems: 2, items: { type: number, minimum: 0 }, description: \"The width and height that points are written for. They stretch with the box.\" }",
+	"  align: { type: string, enum: [left, center, right] }", "  px: { type: number, minimum: 4, maximum: 400, description: \"The size of its words in pixels, in place of size.\" }",
+	"  font: { type: string, enum: [sans, serif, mono] }", "  color: { type: string, description: \"The color of its words.\" }"}
 
 // drawingStyleShape: an object whose known parts have their types; the
 // rest is left for a newer app.
@@ -125,15 +187,32 @@ func drawingStyleShape(v any) error {
 	}
 	for name, part := range style {
 		switch name {
-		case "fill", "stroke":
-			if s, ok := part.(string); !ok || len(s) > 40 {
-				return fmt.Errorf("%s must be a color's name", name)
+		case "fill", "stroke", "color":
+			if s, ok := part.(string); !ok || !drawingColor.MatchString(s) {
+				return fmt.Errorf("%s must be a color's name, or a color such as #1f6b4c", name)
 			}
-		case "rounded", "bold", "italic":
+		case "rounded", "bold", "italic", "hidden", "locked", "base", "flipX", "flipY":
 			if _, ok := part.(bool); !ok {
 				return fmt.Errorf("%s must be true or false", name)
 			}
+		case "in":
+			if s, _ := part.(string); !idPattern.MatchString(s) {
+				return errors.New("in must be the ID of a group or layer")
+			}
+		case "name":
+			if err := nameShape(part, maxShapeName); err != nil {
+				return fmt.Errorf("the name %w", err)
+			}
+		case "dashes", "frame":
+			list, ok := part.([]any)
+			if !ok || len(list) > 16 || name == "frame" && len(list) != 2 ||
+				slices.ContainsFunc(list, func(n any) bool { return !within(n, 0, maxCoordinate) }) {
+				return fmt.Errorf("%s must be a list of numbers, none of them negative", name)
+			}
 		default:
+			if span, known := drawingStyleNumbers[name]; known && !within(part, span[0], span[1]) {
+				return fmt.Errorf("%s must be a number from %g to %g", name, span[0], span[1])
+			}
 			if choices, known := drawingStyleChoices[name]; known {
 				if s, ok := part.(string); !ok || !slices.Contains(choices, s) {
 					return fmt.Errorf("%s must be one of %s", name, strings.Join(choices, ", "))

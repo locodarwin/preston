@@ -69,7 +69,7 @@
     },
     {
       "name": "drawing-shapes",
-      "description": "A shape of a drawing: a box, ellipse, diamond, cylinder, text, sticky note, line, arrow, pen stroke or picture, with its place, words and look. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order. A drawing holds 2,000 shapes at most."
+      "description": "A shape of a drawing: a box, another plain shape, text, sticky note, line, arrow, pen stroke, path or picture, with its place, words and look. A group and a layer are rows too: what is in one names it in its style, as in. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order among those in the same group or layer, and layers in theirs. A drawing holds 2,000 at most, groups and layers among them."
     },
     {
       "name": "folders",
@@ -13430,7 +13430,7 @@
         }
       },
       "DrawingShape": {
-        "description": "A shape of a drawing: a box, ellipse, diamond, cylinder, text, sticky note, line, arrow, pen stroke or picture, with its place, words and look. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order. A drawing holds 2,000 shapes at most.",
+        "description": "A shape of a drawing: a box, another plain shape, text, sticky note, line, arrow, pen stroke, path or picture, with its place, words and look. A group and a layer are rows too: what is in one names it in its style, as in. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order among those in the same group or layer, and layers in theirs. A drawing holds 2,000 at most, groups and layers among them.",
         "type": "object",
         "required": [
           "id",
@@ -13474,7 +13474,21 @@
               "arrow",
               "line",
               "pen",
-              "image"
+              "image",
+              "triangle",
+              "parallelogram",
+              "trapezoid",
+              "pentagon",
+              "hexagon",
+              "octagon",
+              "star",
+              "cross",
+              "cloud",
+              "bubble",
+              "arrow-block",
+              "path",
+              "group",
+              "layer"
             ],
             "description": "Set when the row is made; it never changes."
           },
@@ -13502,21 +13516,21 @@
                 "minimum": 0
               }
             },
-            "description": "Where the shape is, in the drawing's own pixels: {\"x\", \"y\", \"w\", \"h\"}, numbers, x and y its top left. A line's or arrow's box holds its points. At most 200 bytes as compact JSON."
+            "description": "Where the shape is, in the drawing's own pixels: {\"x\", \"y\", \"w\", \"h\"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON."
           },
           "points": {
             "type": "array",
             "maxItems": 5000,
             "items": {
               "type": "array",
-              "minItems": 2,
-              "maxItems": 2,
+              "minItems": 1,
+              "maxItems": 6,
               "items": {
                 "type": "number"
               }
             },
             "nullable": true,
-            "description": "A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON."
+            "description": "A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels, from the corner of the box. A path begins each of its parts with [0], or [1] for a closed one, and a point the line curves at has its two handles too: [x, y, x1, y1, x2, y2]. At most 200,000 bytes as compact JSON."
           },
           "text": {
             "type": "string",
@@ -13595,9 +13609,119 @@
                   "bottom",
                   "left"
                 ]
+              },
+              "in": {
+                "type": "string",
+                "description": "The group or layer it is in. With none, or one that is gone, it is in the first layer."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "hidden": {
+                "type": "boolean"
+              },
+              "locked": {
+                "type": "boolean"
+              },
+              "base": {
+                "type": "boolean",
+                "description": "On a layer: it is the first, which holds all that names none."
+              },
+              "turn": {
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360,
+                "description": "Degrees it is turned about its middle, clockwise."
+              },
+              "flipX": {
+                "type": "boolean"
+              },
+              "flipY": {
+                "type": "boolean"
+              },
+              "opacity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "radius": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "dashes": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "description": "Dashes and gaps in pixels, in place of dash."
+              },
+              "cap": {
+                "type": "string",
+                "enum": [
+                  "round",
+                  "square"
+                ]
+              },
+              "join": {
+                "type": "string",
+                "enum": [
+                  "round",
+                  "bevel"
+                ]
+              },
+              "rule": {
+                "type": "string",
+                "enum": [
+                  "evenodd"
+                ]
+              },
+              "frame": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "description": "The width and height that points are written for. They stretch with the box."
+              },
+              "align": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ]
+              },
+              "px": {
+                "type": "number",
+                "minimum": 4,
+                "maximum": 400,
+                "description": "The size of its words in pixels, in place of size."
+              },
+              "font": {
+                "type": "string",
+                "enum": [
+                  "sans",
+                  "serif",
+                  "mono"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "description": "The color of its words."
               }
             },
-            "description": "How it looks, each part optional: fill and stroke (names of theme colors), rounded, bold and italic (true or false), size (\"s\", \"m\" or \"l\"), route (\"straight\", \"elbow\" or \"curved\"), start and end (arrowheads: \"none\" or \"arrow\"), dash (\"solid\", \"dashed\" or \"dotted\"), fromSide and toSide (\"top\", \"right\", \"bottom\" or \"left\"). At most 2,000 bytes as compact JSON."
+            "description": "How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size (\"s\", \"m\" or \"l\"), route (\"straight\", \"elbow\" or \"curved\"), start and end (arrowheads: \"none\" or \"arrow\"), dash (\"solid\", \"dashed\" or \"dotted\"), fromSide and toSide (\"top\", \"right\", \"bottom\" or \"left\"). At most 2,000 bytes as compact JSON."
           },
           "from_id": {
             "type": "string",
@@ -13689,7 +13813,21 @@
               "arrow",
               "line",
               "pen",
-              "image"
+              "image",
+              "triangle",
+              "parallelogram",
+              "trapezoid",
+              "pentagon",
+              "hexagon",
+              "octagon",
+              "star",
+              "cross",
+              "cloud",
+              "bubble",
+              "arrow-block",
+              "path",
+              "group",
+              "layer"
             ],
             "description": "Set when the row is made; it never changes."
           },
@@ -13717,22 +13855,22 @@
                 "minimum": 0
               }
             },
-            "description": "Where the shape is, in the drawing's own pixels: {\"x\", \"y\", \"w\", \"h\"}, numbers, x and y its top left. A line's or arrow's box holds its points. At most 200 bytes as compact JSON."
+            "description": "Where the shape is, in the drawing's own pixels: {\"x\", \"y\", \"w\", \"h\"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON."
           },
           "points": {
             "type": "array",
             "maxItems": 5000,
             "items": {
               "type": "array",
-              "minItems": 2,
-              "maxItems": 2,
+              "minItems": 1,
+              "maxItems": 6,
               "items": {
                 "type": "number"
               }
             },
             "nullable": true,
             "default": null,
-            "description": "A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON."
+            "description": "A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels, from the corner of the box. A path begins each of its parts with [0], or [1] for a closed one, and a point the line curves at has its two handles too: [x, y, x1, y1, x2, y2]. At most 200,000 bytes as compact JSON."
           },
           "text": {
             "type": "string",
@@ -13812,10 +13950,120 @@
                   "bottom",
                   "left"
                 ]
+              },
+              "in": {
+                "type": "string",
+                "description": "The group or layer it is in. With none, or one that is gone, it is in the first layer."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "hidden": {
+                "type": "boolean"
+              },
+              "locked": {
+                "type": "boolean"
+              },
+              "base": {
+                "type": "boolean",
+                "description": "On a layer: it is the first, which holds all that names none."
+              },
+              "turn": {
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360,
+                "description": "Degrees it is turned about its middle, clockwise."
+              },
+              "flipX": {
+                "type": "boolean"
+              },
+              "flipY": {
+                "type": "boolean"
+              },
+              "opacity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "radius": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "dashes": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "description": "Dashes and gaps in pixels, in place of dash."
+              },
+              "cap": {
+                "type": "string",
+                "enum": [
+                  "round",
+                  "square"
+                ]
+              },
+              "join": {
+                "type": "string",
+                "enum": [
+                  "round",
+                  "bevel"
+                ]
+              },
+              "rule": {
+                "type": "string",
+                "enum": [
+                  "evenodd"
+                ]
+              },
+              "frame": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "description": "The width and height that points are written for. They stretch with the box."
+              },
+              "align": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ]
+              },
+              "px": {
+                "type": "number",
+                "minimum": 4,
+                "maximum": 400,
+                "description": "The size of its words in pixels, in place of size."
+              },
+              "font": {
+                "type": "string",
+                "enum": [
+                  "sans",
+                  "serif",
+                  "mono"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "description": "The color of its words."
               }
             },
             "default": {},
-            "description": "How it looks, each part optional: fill and stroke (names of theme colors), rounded, bold and italic (true or false), size (\"s\", \"m\" or \"l\"), route (\"straight\", \"elbow\" or \"curved\"), start and end (arrowheads: \"none\" or \"arrow\"), dash (\"solid\", \"dashed\" or \"dotted\"), fromSide and toSide (\"top\", \"right\", \"bottom\" or \"left\"). At most 2,000 bytes as compact JSON."
+            "description": "How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size (\"s\", \"m\" or \"l\"), route (\"straight\", \"elbow\" or \"curved\"), start and end (arrowheads: \"none\" or \"arrow\"), dash (\"solid\", \"dashed\" or \"dotted\"), fromSide and toSide (\"top\", \"right\", \"bottom\" or \"left\"). At most 2,000 bytes as compact JSON."
           },
           "from_id": {
             "type": "string",
@@ -13878,21 +14126,21 @@
                 "minimum": 0
               }
             },
-            "description": "Where the shape is, in the drawing's own pixels: {\"x\", \"y\", \"w\", \"h\"}, numbers, x and y its top left. A line's or arrow's box holds its points. At most 200 bytes as compact JSON."
+            "description": "Where the shape is, in the drawing's own pixels: {\"x\", \"y\", \"w\", \"h\"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON."
           },
           "points": {
             "type": "array",
             "maxItems": 5000,
             "items": {
               "type": "array",
-              "minItems": 2,
-              "maxItems": 2,
+              "minItems": 1,
+              "maxItems": 6,
               "items": {
                 "type": "number"
               }
             },
             "nullable": true,
-            "description": "A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON."
+            "description": "A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels, from the corner of the box. A path begins each of its parts with [0], or [1] for a closed one, and a point the line curves at has its two handles too: [x, y, x1, y1, x2, y2]. At most 200,000 bytes as compact JSON."
           },
           "text": {
             "type": "string",
@@ -13971,9 +14219,119 @@
                   "bottom",
                   "left"
                 ]
+              },
+              "in": {
+                "type": "string",
+                "description": "The group or layer it is in. With none, or one that is gone, it is in the first layer."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "hidden": {
+                "type": "boolean"
+              },
+              "locked": {
+                "type": "boolean"
+              },
+              "base": {
+                "type": "boolean",
+                "description": "On a layer: it is the first, which holds all that names none."
+              },
+              "turn": {
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360,
+                "description": "Degrees it is turned about its middle, clockwise."
+              },
+              "flipX": {
+                "type": "boolean"
+              },
+              "flipY": {
+                "type": "boolean"
+              },
+              "opacity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "radius": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "dashes": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "description": "Dashes and gaps in pixels, in place of dash."
+              },
+              "cap": {
+                "type": "string",
+                "enum": [
+                  "round",
+                  "square"
+                ]
+              },
+              "join": {
+                "type": "string",
+                "enum": [
+                  "round",
+                  "bevel"
+                ]
+              },
+              "rule": {
+                "type": "string",
+                "enum": [
+                  "evenodd"
+                ]
+              },
+              "frame": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "description": "The width and height that points are written for. They stretch with the box."
+              },
+              "align": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ]
+              },
+              "px": {
+                "type": "number",
+                "minimum": 4,
+                "maximum": 400,
+                "description": "The size of its words in pixels, in place of size."
+              },
+              "font": {
+                "type": "string",
+                "enum": [
+                  "sans",
+                  "serif",
+                  "mono"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "description": "The color of its words."
               }
             },
-            "description": "How it looks, each part optional: fill and stroke (names of theme colors), rounded, bold and italic (true or false), size (\"s\", \"m\" or \"l\"), route (\"straight\", \"elbow\" or \"curved\"), start and end (arrowheads: \"none\" or \"arrow\"), dash (\"solid\", \"dashed\" or \"dotted\"), fromSide and toSide (\"top\", \"right\", \"bottom\" or \"left\"). At most 2,000 bytes as compact JSON."
+            "description": "How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size (\"s\", \"m\" or \"l\"), route (\"straight\", \"elbow\" or \"curved\"), start and end (arrowheads: \"none\" or \"arrow\"), dash (\"solid\", \"dashed\" or \"dotted\"), fromSide and toSide (\"top\", \"right\", \"bottom\" or \"left\"). At most 2,000 bytes as compact JSON."
           },
           "from_id": {
             "type": "string",

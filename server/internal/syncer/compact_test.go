@@ -151,8 +151,10 @@ func TestCheckSchema(t *testing.T) {
 // Then who last changed a note, which only the server sets, and saved searches, which such
 // an app passes over. Then the day of a daily note, which such an app neither sends nor
 // changes: it shows the note as one without a title (TestADayOnAnOlderDevice).
+// Then more kinds of shapes in a drawing, groups and layers among them. Such an app draws one
+// it does not know as a box, and keeps what it does not know of a style.
 var fingerprints = map[int]string{
-	1: "bbeda53da65649a5",
+	1: "d5cff21e80cf6171",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

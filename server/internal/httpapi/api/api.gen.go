@@ -177,16 +177,30 @@ func (e CustomThemeTarget) Valid() bool {
 
 // Defines values for DrawingShapeKind.
 const (
-	DrawingShapeKindArrow    DrawingShapeKind = "arrow"
-	DrawingShapeKindCylinder DrawingShapeKind = "cylinder"
-	DrawingShapeKindDiamond  DrawingShapeKind = "diamond"
-	DrawingShapeKindEllipse  DrawingShapeKind = "ellipse"
-	DrawingShapeKindImage    DrawingShapeKind = "image"
-	DrawingShapeKindLine     DrawingShapeKind = "line"
-	DrawingShapeKindPen      DrawingShapeKind = "pen"
-	DrawingShapeKindRect     DrawingShapeKind = "rect"
-	DrawingShapeKindSticky   DrawingShapeKind = "sticky"
-	DrawingShapeKindText     DrawingShapeKind = "text"
+	DrawingShapeKindArrow         DrawingShapeKind = "arrow"
+	DrawingShapeKindArrowBlock    DrawingShapeKind = "arrow-block"
+	DrawingShapeKindBubble        DrawingShapeKind = "bubble"
+	DrawingShapeKindCloud         DrawingShapeKind = "cloud"
+	DrawingShapeKindCross         DrawingShapeKind = "cross"
+	DrawingShapeKindCylinder      DrawingShapeKind = "cylinder"
+	DrawingShapeKindDiamond       DrawingShapeKind = "diamond"
+	DrawingShapeKindEllipse       DrawingShapeKind = "ellipse"
+	DrawingShapeKindGroup         DrawingShapeKind = "group"
+	DrawingShapeKindHexagon       DrawingShapeKind = "hexagon"
+	DrawingShapeKindImage         DrawingShapeKind = "image"
+	DrawingShapeKindLayer         DrawingShapeKind = "layer"
+	DrawingShapeKindLine          DrawingShapeKind = "line"
+	DrawingShapeKindOctagon       DrawingShapeKind = "octagon"
+	DrawingShapeKindParallelogram DrawingShapeKind = "parallelogram"
+	DrawingShapeKindPath          DrawingShapeKind = "path"
+	DrawingShapeKindPen           DrawingShapeKind = "pen"
+	DrawingShapeKindPentagon      DrawingShapeKind = "pentagon"
+	DrawingShapeKindRect          DrawingShapeKind = "rect"
+	DrawingShapeKindStar          DrawingShapeKind = "star"
+	DrawingShapeKindSticky        DrawingShapeKind = "sticky"
+	DrawingShapeKindText          DrawingShapeKind = "text"
+	DrawingShapeKindTrapezoid     DrawingShapeKind = "trapezoid"
+	DrawingShapeKindTriangle      DrawingShapeKind = "triangle"
 )
 
 // Valid indicates whether the value is a known member of the DrawingShapeKind enum.
@@ -194,23 +208,90 @@ func (e DrawingShapeKind) Valid() bool {
 	switch e {
 	case DrawingShapeKindArrow:
 		return true
+	case DrawingShapeKindArrowBlock:
+		return true
+	case DrawingShapeKindBubble:
+		return true
+	case DrawingShapeKindCloud:
+		return true
+	case DrawingShapeKindCross:
+		return true
 	case DrawingShapeKindCylinder:
 		return true
 	case DrawingShapeKindDiamond:
 		return true
 	case DrawingShapeKindEllipse:
 		return true
+	case DrawingShapeKindGroup:
+		return true
+	case DrawingShapeKindHexagon:
+		return true
 	case DrawingShapeKindImage:
+		return true
+	case DrawingShapeKindLayer:
 		return true
 	case DrawingShapeKindLine:
 		return true
+	case DrawingShapeKindOctagon:
+		return true
+	case DrawingShapeKindParallelogram:
+		return true
+	case DrawingShapeKindPath:
+		return true
 	case DrawingShapeKindPen:
 		return true
+	case DrawingShapeKindPentagon:
+		return true
 	case DrawingShapeKindRect:
+		return true
+	case DrawingShapeKindStar:
 		return true
 	case DrawingShapeKindSticky:
 		return true
 	case DrawingShapeKindText:
+		return true
+	case DrawingShapeKindTrapezoid:
+		return true
+	case DrawingShapeKindTriangle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrawingShapeStyleAlign.
+const (
+	DrawingShapeStyleAlignCenter DrawingShapeStyleAlign = "center"
+	DrawingShapeStyleAlignLeft   DrawingShapeStyleAlign = "left"
+	DrawingShapeStyleAlignRight  DrawingShapeStyleAlign = "right"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapeStyleAlign enum.
+func (e DrawingShapeStyleAlign) Valid() bool {
+	switch e {
+	case DrawingShapeStyleAlignCenter:
+		return true
+	case DrawingShapeStyleAlignLeft:
+		return true
+	case DrawingShapeStyleAlignRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrawingShapeStyleCap.
+const (
+	DrawingShapeStyleCapRound  DrawingShapeStyleCap = "round"
+	DrawingShapeStyleCapSquare DrawingShapeStyleCap = "square"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapeStyleCap enum.
+func (e DrawingShapeStyleCap) Valid() bool {
+	switch e {
+	case DrawingShapeStyleCapRound:
+		return true
+	case DrawingShapeStyleCapSquare:
 		return true
 	default:
 		return false
@@ -256,6 +337,27 @@ func (e DrawingShapeStyleEnd) Valid() bool {
 	}
 }
 
+// Defines values for DrawingShapeStyleFont.
+const (
+	DrawingShapeStyleFontMono  DrawingShapeStyleFont = "mono"
+	DrawingShapeStyleFontSans  DrawingShapeStyleFont = "sans"
+	DrawingShapeStyleFontSerif DrawingShapeStyleFont = "serif"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapeStyleFont enum.
+func (e DrawingShapeStyleFont) Valid() bool {
+	switch e {
+	case DrawingShapeStyleFontMono:
+		return true
+	case DrawingShapeStyleFontSans:
+		return true
+	case DrawingShapeStyleFontSerif:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrawingShapeStyleFromSide.
 const (
 	DrawingShapeStyleFromSideBottom DrawingShapeStyleFromSide = "bottom"
@@ -280,6 +382,24 @@ func (e DrawingShapeStyleFromSide) Valid() bool {
 	}
 }
 
+// Defines values for DrawingShapeStyleJoin.
+const (
+	DrawingShapeStyleJoinBevel DrawingShapeStyleJoin = "bevel"
+	DrawingShapeStyleJoinRound DrawingShapeStyleJoin = "round"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapeStyleJoin enum.
+func (e DrawingShapeStyleJoin) Valid() bool {
+	switch e {
+	case DrawingShapeStyleJoinBevel:
+		return true
+	case DrawingShapeStyleJoinRound:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrawingShapeStyleRoute.
 const (
 	DrawingShapeStyleRouteCurved   DrawingShapeStyleRoute = "curved"
@@ -295,6 +415,21 @@ func (e DrawingShapeStyleRoute) Valid() bool {
 	case DrawingShapeStyleRouteElbow:
 		return true
 	case DrawingShapeStyleRouteStraight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrawingShapeStyleRule.
+const (
+	DrawingShapeStyleRuleEvenodd DrawingShapeStyleRule = "evenodd"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapeStyleRule enum.
+func (e DrawingShapeStyleRule) Valid() bool {
+	switch e {
+	case DrawingShapeStyleRuleEvenodd:
 		return true
 	default:
 		return false
@@ -366,16 +501,30 @@ func (e DrawingShapeStyleToSide) Valid() bool {
 
 // Defines values for DrawingShapeCreateKind.
 const (
-	DrawingShapeCreateKindArrow    DrawingShapeCreateKind = "arrow"
-	DrawingShapeCreateKindCylinder DrawingShapeCreateKind = "cylinder"
-	DrawingShapeCreateKindDiamond  DrawingShapeCreateKind = "diamond"
-	DrawingShapeCreateKindEllipse  DrawingShapeCreateKind = "ellipse"
-	DrawingShapeCreateKindImage    DrawingShapeCreateKind = "image"
-	DrawingShapeCreateKindLine     DrawingShapeCreateKind = "line"
-	DrawingShapeCreateKindPen      DrawingShapeCreateKind = "pen"
-	DrawingShapeCreateKindRect     DrawingShapeCreateKind = "rect"
-	DrawingShapeCreateKindSticky   DrawingShapeCreateKind = "sticky"
-	DrawingShapeCreateKindText     DrawingShapeCreateKind = "text"
+	DrawingShapeCreateKindArrow         DrawingShapeCreateKind = "arrow"
+	DrawingShapeCreateKindArrowBlock    DrawingShapeCreateKind = "arrow-block"
+	DrawingShapeCreateKindBubble        DrawingShapeCreateKind = "bubble"
+	DrawingShapeCreateKindCloud         DrawingShapeCreateKind = "cloud"
+	DrawingShapeCreateKindCross         DrawingShapeCreateKind = "cross"
+	DrawingShapeCreateKindCylinder      DrawingShapeCreateKind = "cylinder"
+	DrawingShapeCreateKindDiamond       DrawingShapeCreateKind = "diamond"
+	DrawingShapeCreateKindEllipse       DrawingShapeCreateKind = "ellipse"
+	DrawingShapeCreateKindGroup         DrawingShapeCreateKind = "group"
+	DrawingShapeCreateKindHexagon       DrawingShapeCreateKind = "hexagon"
+	DrawingShapeCreateKindImage         DrawingShapeCreateKind = "image"
+	DrawingShapeCreateKindLayer         DrawingShapeCreateKind = "layer"
+	DrawingShapeCreateKindLine          DrawingShapeCreateKind = "line"
+	DrawingShapeCreateKindOctagon       DrawingShapeCreateKind = "octagon"
+	DrawingShapeCreateKindParallelogram DrawingShapeCreateKind = "parallelogram"
+	DrawingShapeCreateKindPath          DrawingShapeCreateKind = "path"
+	DrawingShapeCreateKindPen           DrawingShapeCreateKind = "pen"
+	DrawingShapeCreateKindPentagon      DrawingShapeCreateKind = "pentagon"
+	DrawingShapeCreateKindRect          DrawingShapeCreateKind = "rect"
+	DrawingShapeCreateKindStar          DrawingShapeCreateKind = "star"
+	DrawingShapeCreateKindSticky        DrawingShapeCreateKind = "sticky"
+	DrawingShapeCreateKindText          DrawingShapeCreateKind = "text"
+	DrawingShapeCreateKindTrapezoid     DrawingShapeCreateKind = "trapezoid"
+	DrawingShapeCreateKindTriangle      DrawingShapeCreateKind = "triangle"
 )
 
 // Valid indicates whether the value is a known member of the DrawingShapeCreateKind enum.
@@ -383,23 +532,90 @@ func (e DrawingShapeCreateKind) Valid() bool {
 	switch e {
 	case DrawingShapeCreateKindArrow:
 		return true
+	case DrawingShapeCreateKindArrowBlock:
+		return true
+	case DrawingShapeCreateKindBubble:
+		return true
+	case DrawingShapeCreateKindCloud:
+		return true
+	case DrawingShapeCreateKindCross:
+		return true
 	case DrawingShapeCreateKindCylinder:
 		return true
 	case DrawingShapeCreateKindDiamond:
 		return true
 	case DrawingShapeCreateKindEllipse:
 		return true
+	case DrawingShapeCreateKindGroup:
+		return true
+	case DrawingShapeCreateKindHexagon:
+		return true
 	case DrawingShapeCreateKindImage:
+		return true
+	case DrawingShapeCreateKindLayer:
 		return true
 	case DrawingShapeCreateKindLine:
 		return true
+	case DrawingShapeCreateKindOctagon:
+		return true
+	case DrawingShapeCreateKindParallelogram:
+		return true
+	case DrawingShapeCreateKindPath:
+		return true
 	case DrawingShapeCreateKindPen:
 		return true
+	case DrawingShapeCreateKindPentagon:
+		return true
 	case DrawingShapeCreateKindRect:
+		return true
+	case DrawingShapeCreateKindStar:
 		return true
 	case DrawingShapeCreateKindSticky:
 		return true
 	case DrawingShapeCreateKindText:
+		return true
+	case DrawingShapeCreateKindTrapezoid:
+		return true
+	case DrawingShapeCreateKindTriangle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrawingShapeCreateStyleAlign.
+const (
+	DrawingShapeCreateStyleAlignCenter DrawingShapeCreateStyleAlign = "center"
+	DrawingShapeCreateStyleAlignLeft   DrawingShapeCreateStyleAlign = "left"
+	DrawingShapeCreateStyleAlignRight  DrawingShapeCreateStyleAlign = "right"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapeCreateStyleAlign enum.
+func (e DrawingShapeCreateStyleAlign) Valid() bool {
+	switch e {
+	case DrawingShapeCreateStyleAlignCenter:
+		return true
+	case DrawingShapeCreateStyleAlignLeft:
+		return true
+	case DrawingShapeCreateStyleAlignRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrawingShapeCreateStyleCap.
+const (
+	DrawingShapeCreateStyleCapRound  DrawingShapeCreateStyleCap = "round"
+	DrawingShapeCreateStyleCapSquare DrawingShapeCreateStyleCap = "square"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapeCreateStyleCap enum.
+func (e DrawingShapeCreateStyleCap) Valid() bool {
+	switch e {
+	case DrawingShapeCreateStyleCapRound:
+		return true
+	case DrawingShapeCreateStyleCapSquare:
 		return true
 	default:
 		return false
@@ -445,6 +661,27 @@ func (e DrawingShapeCreateStyleEnd) Valid() bool {
 	}
 }
 
+// Defines values for DrawingShapeCreateStyleFont.
+const (
+	DrawingShapeCreateStyleFontMono  DrawingShapeCreateStyleFont = "mono"
+	DrawingShapeCreateStyleFontSans  DrawingShapeCreateStyleFont = "sans"
+	DrawingShapeCreateStyleFontSerif DrawingShapeCreateStyleFont = "serif"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapeCreateStyleFont enum.
+func (e DrawingShapeCreateStyleFont) Valid() bool {
+	switch e {
+	case DrawingShapeCreateStyleFontMono:
+		return true
+	case DrawingShapeCreateStyleFontSans:
+		return true
+	case DrawingShapeCreateStyleFontSerif:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrawingShapeCreateStyleFromSide.
 const (
 	DrawingShapeCreateStyleFromSideBottom DrawingShapeCreateStyleFromSide = "bottom"
@@ -469,6 +706,24 @@ func (e DrawingShapeCreateStyleFromSide) Valid() bool {
 	}
 }
 
+// Defines values for DrawingShapeCreateStyleJoin.
+const (
+	DrawingShapeCreateStyleJoinBevel DrawingShapeCreateStyleJoin = "bevel"
+	DrawingShapeCreateStyleJoinRound DrawingShapeCreateStyleJoin = "round"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapeCreateStyleJoin enum.
+func (e DrawingShapeCreateStyleJoin) Valid() bool {
+	switch e {
+	case DrawingShapeCreateStyleJoinBevel:
+		return true
+	case DrawingShapeCreateStyleJoinRound:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrawingShapeCreateStyleRoute.
 const (
 	DrawingShapeCreateStyleRouteCurved   DrawingShapeCreateStyleRoute = "curved"
@@ -484,6 +739,21 @@ func (e DrawingShapeCreateStyleRoute) Valid() bool {
 	case DrawingShapeCreateStyleRouteElbow:
 		return true
 	case DrawingShapeCreateStyleRouteStraight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrawingShapeCreateStyleRule.
+const (
+	DrawingShapeCreateStyleRuleEvenodd DrawingShapeCreateStyleRule = "evenodd"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapeCreateStyleRule enum.
+func (e DrawingShapeCreateStyleRule) Valid() bool {
+	switch e {
+	case DrawingShapeCreateStyleRuleEvenodd:
 		return true
 	default:
 		return false
@@ -553,6 +823,45 @@ func (e DrawingShapeCreateStyleToSide) Valid() bool {
 	}
 }
 
+// Defines values for DrawingShapePatchStyleAlign.
+const (
+	DrawingShapePatchStyleAlignCenter DrawingShapePatchStyleAlign = "center"
+	DrawingShapePatchStyleAlignLeft   DrawingShapePatchStyleAlign = "left"
+	DrawingShapePatchStyleAlignRight  DrawingShapePatchStyleAlign = "right"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapePatchStyleAlign enum.
+func (e DrawingShapePatchStyleAlign) Valid() bool {
+	switch e {
+	case DrawingShapePatchStyleAlignCenter:
+		return true
+	case DrawingShapePatchStyleAlignLeft:
+		return true
+	case DrawingShapePatchStyleAlignRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrawingShapePatchStyleCap.
+const (
+	DrawingShapePatchStyleCapRound  DrawingShapePatchStyleCap = "round"
+	DrawingShapePatchStyleCapSquare DrawingShapePatchStyleCap = "square"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapePatchStyleCap enum.
+func (e DrawingShapePatchStyleCap) Valid() bool {
+	switch e {
+	case DrawingShapePatchStyleCapRound:
+		return true
+	case DrawingShapePatchStyleCapSquare:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrawingShapePatchStyleDash.
 const (
 	DrawingShapePatchStyleDashDashed DrawingShapePatchStyleDash = "dashed"
@@ -592,6 +901,27 @@ func (e DrawingShapePatchStyleEnd) Valid() bool {
 	}
 }
 
+// Defines values for DrawingShapePatchStyleFont.
+const (
+	DrawingShapePatchStyleFontMono  DrawingShapePatchStyleFont = "mono"
+	DrawingShapePatchStyleFontSans  DrawingShapePatchStyleFont = "sans"
+	DrawingShapePatchStyleFontSerif DrawingShapePatchStyleFont = "serif"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapePatchStyleFont enum.
+func (e DrawingShapePatchStyleFont) Valid() bool {
+	switch e {
+	case DrawingShapePatchStyleFontMono:
+		return true
+	case DrawingShapePatchStyleFontSans:
+		return true
+	case DrawingShapePatchStyleFontSerif:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrawingShapePatchStyleFromSide.
 const (
 	DrawingShapePatchStyleFromSideBottom DrawingShapePatchStyleFromSide = "bottom"
@@ -616,6 +946,24 @@ func (e DrawingShapePatchStyleFromSide) Valid() bool {
 	}
 }
 
+// Defines values for DrawingShapePatchStyleJoin.
+const (
+	DrawingShapePatchStyleJoinBevel DrawingShapePatchStyleJoin = "bevel"
+	DrawingShapePatchStyleJoinRound DrawingShapePatchStyleJoin = "round"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapePatchStyleJoin enum.
+func (e DrawingShapePatchStyleJoin) Valid() bool {
+	switch e {
+	case DrawingShapePatchStyleJoinBevel:
+		return true
+	case DrawingShapePatchStyleJoinRound:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DrawingShapePatchStyleRoute.
 const (
 	DrawingShapePatchStyleRouteCurved   DrawingShapePatchStyleRoute = "curved"
@@ -631,6 +979,21 @@ func (e DrawingShapePatchStyleRoute) Valid() bool {
 	case DrawingShapePatchStyleRouteElbow:
 		return true
 	case DrawingShapePatchStyleRouteStraight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DrawingShapePatchStyleRule.
+const (
+	DrawingShapePatchStyleRuleEvenodd DrawingShapePatchStyleRule = "evenodd"
+)
+
+// Valid indicates whether the value is a known member of the DrawingShapePatchStyleRule enum.
+func (e DrawingShapePatchStyleRule) Valid() bool {
+	switch e {
+	case DrawingShapePatchStyleRuleEvenodd:
 		return true
 	default:
 		return false
@@ -2642,9 +3005,9 @@ type DictionaryWordPatch struct {
 	Ignored *bool `json:"ignored,omitempty"`
 }
 
-// DrawingShape A shape of a drawing: a box, ellipse, diamond, cylinder, text, sticky note, line, arrow, pen stroke or picture, with its place, words and look. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order. A drawing holds 2,000 shapes at most.
+// DrawingShape A shape of a drawing: a box, another plain shape, text, sticky note, line, arrow, pen stroke, path or picture, with its place, words and look. A group and a layer are rows too: what is in one names it in its style, as in. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order among those in the same group or layer, and layers in theirs. A drawing holds 2,000 at most, groups and layers among them.
 type DrawingShape struct {
-	// Box Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. At most 200 bytes as compact JSON.
+	// Box Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON.
 	Box struct {
 		H float32 `json:"h"`
 		W float32 `json:"w"`
@@ -2670,26 +3033,60 @@ type DrawingShape struct {
 	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
 	NoteId string `json:"note_id"`
 
-	// Points A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON.
+	// Points A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels, from the corner of the box. A path begins each of its parts with [0], or [1] for a closed one, and a point the line curves at has its two handles too: [x, y, x1, y1, x2, y2]. At most 200,000 bytes as compact JSON.
 	Points *[][]float32 `json:"points"`
 
 	// SortKey Which shapes are drawn over which: higher keys over lower ones. Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey string `json:"sort_key"`
 
-	// Style How it looks, each part optional: fill and stroke (names of theme colors), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON.
+	// Style How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON.
 	Style struct {
-		Bold     *bool                      `json:"bold,omitempty"`
-		Dash     *DrawingShapeStyleDash     `json:"dash,omitempty"`
-		End      *DrawingShapeStyleEnd      `json:"end,omitempty"`
-		Fill     *string                    `json:"fill,omitempty"`
+		Align *DrawingShapeStyleAlign `json:"align,omitempty"`
+
+		// Base On a layer: it is the first, which holds all that names none.
+		Base *bool                 `json:"base,omitempty"`
+		Bold *bool                 `json:"bold,omitempty"`
+		Cap  *DrawingShapeStyleCap `json:"cap,omitempty"`
+
+		// Color The color of its words.
+		Color *string                `json:"color,omitempty"`
+		Dash  *DrawingShapeStyleDash `json:"dash,omitempty"`
+
+		// Dashes Dashes and gaps in pixels, in place of dash.
+		Dashes *[]float32             `json:"dashes,omitempty"`
+		End    *DrawingShapeStyleEnd  `json:"end,omitempty"`
+		Fill   *string                `json:"fill,omitempty"`
+		FlipX  *bool                  `json:"flipX,omitempty"`
+		FlipY  *bool                  `json:"flipY,omitempty"`
+		Font   *DrawingShapeStyleFont `json:"font,omitempty"`
+
+		// Frame The width and height that points are written for. They stretch with the box.
+		Frame    *[]float32                 `json:"frame,omitempty"`
 		FromSide *DrawingShapeStyleFromSide `json:"fromSide,omitempty"`
-		Italic   *bool                      `json:"italic,omitempty"`
-		Rounded  *bool                      `json:"rounded,omitempty"`
-		Route    *DrawingShapeStyleRoute    `json:"route,omitempty"`
-		Size     *DrawingShapeStyleSize     `json:"size,omitempty"`
-		Start    *DrawingShapeStyleStart    `json:"start,omitempty"`
-		Stroke   *string                    `json:"stroke,omitempty"`
-		ToSide   *DrawingShapeStyleToSide   `json:"toSide,omitempty"`
+		Hidden   *bool                      `json:"hidden,omitempty"`
+
+		// In The group or layer it is in. With none, or one that is gone, it is in the first layer.
+		In      *string                `json:"in,omitempty"`
+		Italic  *bool                  `json:"italic,omitempty"`
+		Join    *DrawingShapeStyleJoin `json:"join,omitempty"`
+		Locked  *bool                  `json:"locked,omitempty"`
+		Name    *string                `json:"name,omitempty"`
+		Opacity *float32               `json:"opacity,omitempty"`
+
+		// Px The size of its words in pixels, in place of size.
+		Px      *float32                 `json:"px,omitempty"`
+		Radius  *float32                 `json:"radius,omitempty"`
+		Rounded *bool                    `json:"rounded,omitempty"`
+		Route   *DrawingShapeStyleRoute  `json:"route,omitempty"`
+		Rule    *DrawingShapeStyleRule   `json:"rule,omitempty"`
+		Size    *DrawingShapeStyleSize   `json:"size,omitempty"`
+		Start   *DrawingShapeStyleStart  `json:"start,omitempty"`
+		Stroke  *string                  `json:"stroke,omitempty"`
+		ToSide  *DrawingShapeStyleToSide `json:"toSide,omitempty"`
+
+		// Turn Degrees it is turned about its middle, clockwise.
+		Turn  *float32 `json:"turn,omitempty"`
+		Width *float32 `json:"width,omitempty"`
 	} `json:"style"`
 	Text string `json:"text"`
 
@@ -2701,17 +3098,32 @@ type DrawingShape struct {
 // DrawingShapeKind Set when the row is made; it never changes.
 type DrawingShapeKind string
 
+// DrawingShapeStyleAlign defines model for DrawingShape.Style.Align.
+type DrawingShapeStyleAlign string
+
+// DrawingShapeStyleCap defines model for DrawingShape.Style.Cap.
+type DrawingShapeStyleCap string
+
 // DrawingShapeStyleDash defines model for DrawingShape.Style.Dash.
 type DrawingShapeStyleDash string
 
 // DrawingShapeStyleEnd defines model for DrawingShape.Style.End.
 type DrawingShapeStyleEnd string
 
+// DrawingShapeStyleFont defines model for DrawingShape.Style.Font.
+type DrawingShapeStyleFont string
+
 // DrawingShapeStyleFromSide defines model for DrawingShape.Style.FromSide.
 type DrawingShapeStyleFromSide string
 
+// DrawingShapeStyleJoin defines model for DrawingShape.Style.Join.
+type DrawingShapeStyleJoin string
+
 // DrawingShapeStyleRoute defines model for DrawingShape.Style.Route.
 type DrawingShapeStyleRoute string
+
+// DrawingShapeStyleRule defines model for DrawingShape.Style.Rule.
+type DrawingShapeStyleRule string
 
 // DrawingShapeStyleSize defines model for DrawingShape.Style.Size.
 type DrawingShapeStyleSize string
@@ -2724,7 +3136,7 @@ type DrawingShapeStyleToSide string
 
 // DrawingShapeCreate defines model for DrawingShapeCreate.
 type DrawingShapeCreate struct {
-	// Box Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. At most 200 bytes as compact JSON.
+	// Box Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON.
 	Box struct {
 		H float32 `json:"h"`
 		W float32 `json:"w"`
@@ -2751,26 +3163,60 @@ type DrawingShapeCreate struct {
 	// NoteId The ID of a note in this notebook. Set when the row is made; it never changes.
 	NoteId string `json:"note_id"`
 
-	// Points A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON.
+	// Points A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels, from the corner of the box. A path begins each of its parts with [0], or [1] for a closed one, and a point the line curves at has its two handles too: [x, y, x1, y1, x2, y2]. At most 200,000 bytes as compact JSON.
 	Points *[][]float32 `json:"points,omitempty"`
 
 	// SortKey Which shapes are drawn over which: higher keys over lower ones. Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
 
-	// Style How it looks, each part optional: fill and stroke (names of theme colors), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON.
+	// Style How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON.
 	Style *struct {
-		Bold     *bool                            `json:"bold,omitempty"`
-		Dash     *DrawingShapeCreateStyleDash     `json:"dash,omitempty"`
-		End      *DrawingShapeCreateStyleEnd      `json:"end,omitempty"`
-		Fill     *string                          `json:"fill,omitempty"`
+		Align *DrawingShapeCreateStyleAlign `json:"align,omitempty"`
+
+		// Base On a layer: it is the first, which holds all that names none.
+		Base *bool                       `json:"base,omitempty"`
+		Bold *bool                       `json:"bold,omitempty"`
+		Cap  *DrawingShapeCreateStyleCap `json:"cap,omitempty"`
+
+		// Color The color of its words.
+		Color *string                      `json:"color,omitempty"`
+		Dash  *DrawingShapeCreateStyleDash `json:"dash,omitempty"`
+
+		// Dashes Dashes and gaps in pixels, in place of dash.
+		Dashes *[]float32                   `json:"dashes,omitempty"`
+		End    *DrawingShapeCreateStyleEnd  `json:"end,omitempty"`
+		Fill   *string                      `json:"fill,omitempty"`
+		FlipX  *bool                        `json:"flipX,omitempty"`
+		FlipY  *bool                        `json:"flipY,omitempty"`
+		Font   *DrawingShapeCreateStyleFont `json:"font,omitempty"`
+
+		// Frame The width and height that points are written for. They stretch with the box.
+		Frame    *[]float32                       `json:"frame,omitempty"`
 		FromSide *DrawingShapeCreateStyleFromSide `json:"fromSide,omitempty"`
-		Italic   *bool                            `json:"italic,omitempty"`
-		Rounded  *bool                            `json:"rounded,omitempty"`
-		Route    *DrawingShapeCreateStyleRoute    `json:"route,omitempty"`
-		Size     *DrawingShapeCreateStyleSize     `json:"size,omitempty"`
-		Start    *DrawingShapeCreateStyleStart    `json:"start,omitempty"`
-		Stroke   *string                          `json:"stroke,omitempty"`
-		ToSide   *DrawingShapeCreateStyleToSide   `json:"toSide,omitempty"`
+		Hidden   *bool                            `json:"hidden,omitempty"`
+
+		// In The group or layer it is in. With none, or one that is gone, it is in the first layer.
+		In      *string                      `json:"in,omitempty"`
+		Italic  *bool                        `json:"italic,omitempty"`
+		Join    *DrawingShapeCreateStyleJoin `json:"join,omitempty"`
+		Locked  *bool                        `json:"locked,omitempty"`
+		Name    *string                      `json:"name,omitempty"`
+		Opacity *float32                     `json:"opacity,omitempty"`
+
+		// Px The size of its words in pixels, in place of size.
+		Px      *float32                       `json:"px,omitempty"`
+		Radius  *float32                       `json:"radius,omitempty"`
+		Rounded *bool                          `json:"rounded,omitempty"`
+		Route   *DrawingShapeCreateStyleRoute  `json:"route,omitempty"`
+		Rule    *DrawingShapeCreateStyleRule   `json:"rule,omitempty"`
+		Size    *DrawingShapeCreateStyleSize   `json:"size,omitempty"`
+		Start   *DrawingShapeCreateStyleStart  `json:"start,omitempty"`
+		Stroke  *string                        `json:"stroke,omitempty"`
+		ToSide  *DrawingShapeCreateStyleToSide `json:"toSide,omitempty"`
+
+		// Turn Degrees it is turned about its middle, clockwise.
+		Turn  *float32 `json:"turn,omitempty"`
+		Width *float32 `json:"width,omitempty"`
 	} `json:"style,omitempty"`
 	Text *string `json:"text,omitempty"`
 
@@ -2781,17 +3227,32 @@ type DrawingShapeCreate struct {
 // DrawingShapeCreateKind Set when the row is made; it never changes.
 type DrawingShapeCreateKind string
 
+// DrawingShapeCreateStyleAlign defines model for DrawingShapeCreate.Style.Align.
+type DrawingShapeCreateStyleAlign string
+
+// DrawingShapeCreateStyleCap defines model for DrawingShapeCreate.Style.Cap.
+type DrawingShapeCreateStyleCap string
+
 // DrawingShapeCreateStyleDash defines model for DrawingShapeCreate.Style.Dash.
 type DrawingShapeCreateStyleDash string
 
 // DrawingShapeCreateStyleEnd defines model for DrawingShapeCreate.Style.End.
 type DrawingShapeCreateStyleEnd string
 
+// DrawingShapeCreateStyleFont defines model for DrawingShapeCreate.Style.Font.
+type DrawingShapeCreateStyleFont string
+
 // DrawingShapeCreateStyleFromSide defines model for DrawingShapeCreate.Style.FromSide.
 type DrawingShapeCreateStyleFromSide string
 
+// DrawingShapeCreateStyleJoin defines model for DrawingShapeCreate.Style.Join.
+type DrawingShapeCreateStyleJoin string
+
 // DrawingShapeCreateStyleRoute defines model for DrawingShapeCreate.Style.Route.
 type DrawingShapeCreateStyleRoute string
+
+// DrawingShapeCreateStyleRule defines model for DrawingShapeCreate.Style.Rule.
+type DrawingShapeCreateStyleRule string
 
 // DrawingShapeCreateStyleSize defines model for DrawingShapeCreate.Style.Size.
 type DrawingShapeCreateStyleSize string
@@ -2812,7 +3273,7 @@ type DrawingShapePage struct {
 
 // DrawingShapePatch defines model for DrawingShapePatch.
 type DrawingShapePatch struct {
-	// Box Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. At most 200 bytes as compact JSON.
+	// Box Where the shape is, in the drawing's own pixels: {"x", "y", "w", "h"}, numbers, x and y its top left. A line's or arrow's box holds its points. A group's and a layer's mean nothing. At most 200 bytes as compact JSON.
 	Box *struct {
 		H float32 `json:"h"`
 		W float32 `json:"w"`
@@ -2827,26 +3288,60 @@ type DrawingShapePatch struct {
 	// ImageId The note's file a picture shows.
 	ImageId *string `json:"image_id,omitempty"`
 
-	// Points A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels. At most 200,000 bytes as compact JSON.
+	// Points A pen stroke's points, or a line's or arrow's ends when they are not on a shape: [[x, y], ...], in the drawing's pixels, from the corner of the box. A path begins each of its parts with [0], or [1] for a closed one, and a point the line curves at has its two handles too: [x, y, x1, y1, x2, y2]. At most 200,000 bytes as compact JSON.
 	Points *[][]float32 `json:"points,omitempty"`
 
 	// SortKey Which shapes are drawn over which: higher keys over lower ones. Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
 
-	// Style How it looks, each part optional: fill and stroke (names of theme colors), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON.
+	// Style How it looks and what it is in, each part optional: fill and stroke (names of theme colors, or #rrggbb, or #rrggbbaa for a see-through one), rounded, bold and italic (true or false), size ("s", "m" or "l"), route ("straight", "elbow" or "curved"), start and end (arrowheads: "none" or "arrow"), dash ("solid", "dashed" or "dotted"), fromSide and toSide ("top", "right", "bottom" or "left"). At most 2,000 bytes as compact JSON.
 	Style *struct {
-		Bold     *bool                           `json:"bold,omitempty"`
-		Dash     *DrawingShapePatchStyleDash     `json:"dash,omitempty"`
-		End      *DrawingShapePatchStyleEnd      `json:"end,omitempty"`
-		Fill     *string                         `json:"fill,omitempty"`
+		Align *DrawingShapePatchStyleAlign `json:"align,omitempty"`
+
+		// Base On a layer: it is the first, which holds all that names none.
+		Base *bool                      `json:"base,omitempty"`
+		Bold *bool                      `json:"bold,omitempty"`
+		Cap  *DrawingShapePatchStyleCap `json:"cap,omitempty"`
+
+		// Color The color of its words.
+		Color *string                     `json:"color,omitempty"`
+		Dash  *DrawingShapePatchStyleDash `json:"dash,omitempty"`
+
+		// Dashes Dashes and gaps in pixels, in place of dash.
+		Dashes *[]float32                  `json:"dashes,omitempty"`
+		End    *DrawingShapePatchStyleEnd  `json:"end,omitempty"`
+		Fill   *string                     `json:"fill,omitempty"`
+		FlipX  *bool                       `json:"flipX,omitempty"`
+		FlipY  *bool                       `json:"flipY,omitempty"`
+		Font   *DrawingShapePatchStyleFont `json:"font,omitempty"`
+
+		// Frame The width and height that points are written for. They stretch with the box.
+		Frame    *[]float32                      `json:"frame,omitempty"`
 		FromSide *DrawingShapePatchStyleFromSide `json:"fromSide,omitempty"`
-		Italic   *bool                           `json:"italic,omitempty"`
-		Rounded  *bool                           `json:"rounded,omitempty"`
-		Route    *DrawingShapePatchStyleRoute    `json:"route,omitempty"`
-		Size     *DrawingShapePatchStyleSize     `json:"size,omitempty"`
-		Start    *DrawingShapePatchStyleStart    `json:"start,omitempty"`
-		Stroke   *string                         `json:"stroke,omitempty"`
-		ToSide   *DrawingShapePatchStyleToSide   `json:"toSide,omitempty"`
+		Hidden   *bool                           `json:"hidden,omitempty"`
+
+		// In The group or layer it is in. With none, or one that is gone, it is in the first layer.
+		In      *string                     `json:"in,omitempty"`
+		Italic  *bool                       `json:"italic,omitempty"`
+		Join    *DrawingShapePatchStyleJoin `json:"join,omitempty"`
+		Locked  *bool                       `json:"locked,omitempty"`
+		Name    *string                     `json:"name,omitempty"`
+		Opacity *float32                    `json:"opacity,omitempty"`
+
+		// Px The size of its words in pixels, in place of size.
+		Px      *float32                      `json:"px,omitempty"`
+		Radius  *float32                      `json:"radius,omitempty"`
+		Rounded *bool                         `json:"rounded,omitempty"`
+		Route   *DrawingShapePatchStyleRoute  `json:"route,omitempty"`
+		Rule    *DrawingShapePatchStyleRule   `json:"rule,omitempty"`
+		Size    *DrawingShapePatchStyleSize   `json:"size,omitempty"`
+		Start   *DrawingShapePatchStyleStart  `json:"start,omitempty"`
+		Stroke  *string                       `json:"stroke,omitempty"`
+		ToSide  *DrawingShapePatchStyleToSide `json:"toSide,omitempty"`
+
+		// Turn Degrees it is turned about its middle, clockwise.
+		Turn  *float32 `json:"turn,omitempty"`
+		Width *float32 `json:"width,omitempty"`
 	} `json:"style,omitempty"`
 	Text *string `json:"text,omitempty"`
 
@@ -2854,17 +3349,32 @@ type DrawingShapePatch struct {
 	ToId *string `json:"to_id,omitempty"`
 }
 
+// DrawingShapePatchStyleAlign defines model for DrawingShapePatch.Style.Align.
+type DrawingShapePatchStyleAlign string
+
+// DrawingShapePatchStyleCap defines model for DrawingShapePatch.Style.Cap.
+type DrawingShapePatchStyleCap string
+
 // DrawingShapePatchStyleDash defines model for DrawingShapePatch.Style.Dash.
 type DrawingShapePatchStyleDash string
 
 // DrawingShapePatchStyleEnd defines model for DrawingShapePatch.Style.End.
 type DrawingShapePatchStyleEnd string
 
+// DrawingShapePatchStyleFont defines model for DrawingShapePatch.Style.Font.
+type DrawingShapePatchStyleFont string
+
 // DrawingShapePatchStyleFromSide defines model for DrawingShapePatch.Style.FromSide.
 type DrawingShapePatchStyleFromSide string
 
+// DrawingShapePatchStyleJoin defines model for DrawingShapePatch.Style.Join.
+type DrawingShapePatchStyleJoin string
+
 // DrawingShapePatchStyleRoute defines model for DrawingShapePatch.Style.Route.
 type DrawingShapePatchStyleRoute string
+
+// DrawingShapePatchStyleRule defines model for DrawingShapePatch.Style.Rule.
+type DrawingShapePatchStyleRule string
 
 // DrawingShapePatchStyleSize defines model for DrawingShapePatch.Style.Size.
 type DrawingShapePatchStyleSize string
