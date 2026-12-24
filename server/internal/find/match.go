@@ -69,7 +69,7 @@ func read(n Note) folded {
 // for a code such as &#97;, and none of what only the app reads.
 func textLines(body string) []string {
 	var out []string
-	notename.Lines(body, 0, true, func(words string) bool {
+	notename.Lines(body, 0, true, true, func(words string) bool {
 		if line := notename.Squeeze(words); line != "" {
 			out = append(out, line)
 		}

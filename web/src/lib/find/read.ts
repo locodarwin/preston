@@ -28,7 +28,7 @@ export interface Folded {
  */
 export function textLines(body: string): string[] {
 	const out: string[] = [];
-	eachLine(body, { code: true }, (words) => {
+	eachLine(body, { code: true, whole: true }, (words) => {
 		const line = squeeze(words);
 		if (line) out.push(line);
 	});

@@ -16,7 +16,8 @@ interface Line {
 	apart: [number, number][];
 }
 
-/** A document's paragraphs, headings, cells and code, with white space as one space. */
+/** A document's paragraphs, headings, cells and code, with white space as one space, and so
+ * is where a line is broken. */
 export function linesOf(doc: PMNode): Line[] {
 	const out: Line[] = [];
 	doc.descendants((node, start) => {
@@ -55,7 +56,7 @@ export function linesOf(doc: PMNode): Line[] {
 					} else add(child.text![i], pos + i);
 				}
 				part();
-			} else if (child.type.name === 'hardBreak') close();
+			} else if (child.type.name === 'hardBreak') add(' ', pos);
 		});
 		close();
 		return false;

@@ -33,7 +33,7 @@ export function namesToFind(note: { title: string; body: string; aliases: string
 /** The lines of a Markdown text but for its blocks of code. */
 export function linesApart(body: string): Line[] {
 	const out: Line[] = [];
-	eachLine(body, { apart: true }, (words) => {
+	eachLine(body, { apart: true, whole: true }, (words) => {
 		const line: Line = { text: '', apart: [] };
 		let from = -1;
 		for (const c of squeeze(words)) {

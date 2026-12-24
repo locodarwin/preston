@@ -53,7 +53,7 @@ func Of(title, body string) string {
 		return name
 	}
 	name := ""
-	Lines(body, maxLine, false, func(words string) bool {
+	Lines(body, maxLine, false, false, func(words string) bool {
 		name = Squeeze(words)
 		return name == ""
 	})
@@ -62,9 +62,18 @@ func Of(title, body string) string {
 
 // Lines hands over the lines of a Markdown text one by one as they read
 // (plain), for as long as see says so. Those of a block of code only for code,
-// as they are, and the first most characters of each, if that is not 0.
-func Lines(body string, most int, code bool, see func(words string) bool) {
+// as they are, and the first most characters of each, if that is not 0. A line that a
+// backslash breaks is one with the next, with a space between, for whole.
+func Lines(body string, most int, code, whole bool, see func(words string) bool) {
 	inFence, inComment := "", false
+	// The broken line so far.
+	var held []byte
+	tell := func(words string) bool {
+		if len(held) > 0 {
+			words, held = string(held)+words, held[:0]
+		}
+		return see(words)
+	}
 	for body != "" {
 		line := body
 		if at := strings.IndexAny(body, "\r\n"); at >= 0 {
@@ -107,6 +116,9 @@ func Lines(body string, most int, code bool, see func(words string) bool) {
 		}
 		if m := fence.FindStringSubmatch(start); m != nil {
 			inFence = m[1][:len(m[1])-len(strings.TrimLeft(m[1], m[1][:1]))]
+			if len(held) > 0 && !tell("") {
+				return
+			}
 			continue
 		}
 		start = start[len(checkbox.FindString(start)):]
@@ -119,11 +131,21 @@ func Lines(body string, most int, code bool, see func(words string) bool) {
 		if tableRule.MatchString(line) && strings.Contains(line, "|") {
 			continue
 		}
+		// Not a backslash of the text's own, which has another before it.
+		broken := (len(line)-len(strings.TrimRight(line, `\`)))%2 == 1
+		if broken {
+			line = line[:len(line)-1]
+		}
 		var words string
 		words, inComment = plain(line, strings.HasPrefix(strings.TrimLeft(line, " \t"), "|"))
-		if !see(words) {
+		if broken && whole && !inComment {
+			held = append(append(held, words...), ' ')
+		} else if !tell(words) {
 			return
 		}
+	}
+	if len(held) > 0 {
+		tell("")
 	}
 }
 
@@ -162,7 +184,12 @@ func plain(line string, row bool) (words string, open bool) {
 			run := line[:len(line)-len(strings.TrimLeft(line, "`"))]
 			line = line[len(run):]
 			if end := closing(line, run); end >= 0 {
-				b.WriteString(line[:end])
+				code := line[:end]
+				if row {
+					// How the line between two cells is told from one in the code.
+					code = strings.ReplaceAll(code, `\|`, "|")
+				}
+				b.WriteString(code)
 				line = line[end+len(run):]
 			} else {
 				b.WriteString(run)
