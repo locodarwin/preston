@@ -49,6 +49,15 @@
 	<HelpLink topic="files">Files</HelpLink>.
 </p>
 
+<h2 id="table" tabindex="-1">Notes as a table</h2>
+<p>
+	The Table tab shows a subnotebook's notes as rows. When notes were made from a template, its
+	fields are the columns. Choose a column's name to sort by it, and again to turn the order around.
+	Type or choose under a name to show only the notes that match. The menu at the top changes to the
+	notes of another template, or to all of them. How it is sorted is only on this device, and changes
+	nothing in the notes.
+</p>
+
 <h2 id="details" tabindex="-1">Name, color, icon and language</h2>
 <p>
 	Right-click a subnotebook for its menu, or use the More button at its top. Edit details changes

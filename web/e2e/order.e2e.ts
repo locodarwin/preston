@@ -220,3 +220,52 @@ test('notes are merged into one, and split again at its headings', async ({ brow
 			['Roof', 'New tiles.']
 		]);
 });
+
+test('a table shows the fields of a template, to sort and filter', async ({ browser }) => {
+	const { page, notebook } = await newOwner(browser);
+	const { id, ids } = await withNotes(page, notebook.id, ['Apple', 'Walnut', 'Plum', 'Shears']);
+	const template = await make(page, notebook.id, 'note-templates', {
+		name: 'Tree',
+		color: 'green',
+		sort_key: sortKey(9),
+		fields: [
+			{ id: 'height', name: 'Height', kind: 'number' },
+			{ id: 'kind', name: 'Kind', kind: 'choice', choices: ['Fruit', 'Nut'] }
+		]
+	});
+	for (const [name, height, kind] of [
+		['Apple', '9', 'Fruit'],
+		['Walnut', '20', 'Nut'],
+		['Plum', '4', 'Fruit']
+	]) {
+		const note_id = ids[name!]!;
+		await apiCall(page, 'PATCH', `/notebooks/${notebook.id}/notes/${note_id}`, {
+			template_id: template
+		});
+		for (const [field_id, field, type, value] of [
+			['height', 'Height', 'number', height],
+			['kind', 'Kind', 'choice', kind]
+		])
+			await make(page, notebook.id, 'note-fields', {
+				note_id,
+				field_id,
+				name: field,
+				kind: type,
+				value,
+				sort_key: 'a0'
+			});
+	}
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	await page.getByRole('link', { name: 'Table' }).click();
+	const names = page.getByRole('region', { name: 'Notes as a table' }).getByRole('rowheader');
+	await expect(names).toHaveText(['Apple', 'Plum', 'Walnut']);
+	await page.getByRole('button', { name: 'Height' }).click();
+	await expect(names).toHaveText(['Plum', 'Apple', 'Walnut']);
+	await page.getByRole('button', { name: 'Height' }).click();
+	await expect(names).toHaveText(['Walnut', 'Apple', 'Plum']);
+	await page.getByLabel('Filter by Kind').selectOption('Fruit');
+	await expect(names).toHaveText(['Apple', 'Plum']);
+	await axe(page);
+	await names.first().getByRole('link').click();
+	await expect(noteTitle(page)).toHaveValue('Apple');
+});

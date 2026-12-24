@@ -238,6 +238,11 @@ export const HELP: Topic[] = [
 			},
 			{ id: 'inside', title: 'Notes and Files', keywords: ['tab', 'tabs', 'files'] },
 			{
+				id: 'table',
+				title: 'Notes as a table',
+				keywords: ['table', 'columns', 'sort', 'filter', 'fields', 'spreadsheet', 'database']
+			},
+			{
 				id: 'details',
 				title: 'Name, color, icon and language',
 				keywords: ['rename', 'edit', 'color', 'description', 'language']
