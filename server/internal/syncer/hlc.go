@@ -75,7 +75,8 @@ func isNewer(hlc, clock string, now time.Time) bool {
 	if hlc > clock {
 		return true
 	}
-	if made, ok := madeAt(clock); ok {
+	// When it was made may be from the future too: the server's clock was wrong twice.
+	if made, ok := madeAt(clock); ok && !made.After(now.Add(heldAhead)) {
 		return !hlcTime(hlc).Before(made)
 	}
 	return isAhead(clock, now)

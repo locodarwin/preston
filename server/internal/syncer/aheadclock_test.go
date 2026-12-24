@@ -92,6 +92,27 @@ func TestAfterTheServersClockWasAhead(t *testing.T) {
 	})
 }
 
+// The clock may be wrong once more, by less, before it is right: what is written in that
+// time says so too, and does not keep out what is written once it is right.
+func TestAfterTheServersClockWasAheadTwice(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		for _, off := range []time.Duration{50 * time.Second, 10 * time.Minute, 23 * time.Hour} {
+			w := newAhead(t, d, 24*time.Hour)
+			w.set(w.at(1, "a"), map[string]any{"title": "While it was a day ahead"})
+			w.off = off
+			w.set(w.at(2, "a"), map[string]any{"title": "While it was still ahead"})
+			w.is("title", "While it was still ahead")
+			w.off = 0
+			w.set(w.at(10, "a"), map[string]any{"title": "Harbor plans"})
+			w.is("title", "Harbor plans")
+			w.set(w.at(5, "phone"), map[string]any{"title": "Written before that, sent after"})
+			w.is("title", "Harbor plans")
+			w.set(w.at(11, "phone"), map[string]any{"title": "Newest"})
+			w.is("title", "Newest")
+		}
+	})
+}
+
 // The same for all else that an edit changes.
 func TestAllThatIsWrittenAfterTheServersClockWasAhead(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
