@@ -20,6 +20,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/exchange"
 	"github.com/locodarwin/preston/server/internal/files"
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
+	"github.com/locodarwin/preston/server/internal/inbound"
 	"github.com/locodarwin/preston/server/internal/linkimage"
 	"github.com/locodarwin/preston/server/internal/notify"
 	"github.com/locodarwin/preston/server/internal/ratelimit"
@@ -87,7 +88,10 @@ type handlers struct {
 	// imports are the files sent to be imported, and exports the turns of
 	// those being written (exchange.go).
 	imports *exchange.Imports
-	exports chan struct{}
+	// mailbox is where notes are emailed to, or nil (emailin.go).
+	mailbox        *inbound.Reader
+	mailboxAddress string
+	exports        chan struct{}
 	// scheduled is the export made every day, or nil.
 	scheduled *exchange.Schedule
 	// writeBytes is what each person writes through sync and REST, in
@@ -352,7 +356,7 @@ func preferencesJSON(p accounts.Preferences) api.Preferences {
 		Shortcuts: shortcuts, CustomTheme: customThemeJSON(p.CustomTheme),
 		ThemeAnswers: themeAnswersJSON(p.ThemeAnswers),
 		NoteToolbar:  p.NoteToolbar,
-		HideRead:     p.HideRead, LinkTitles: p.LinkTitles, DailyTemplates: p.DailyTemplates,
+		HideRead:     p.HideRead, LinkTitles: p.LinkTitles, VoiceText: p.VoiceText, DailyTemplates: p.DailyTemplates,
 	}
 }
 
@@ -868,7 +872,13 @@ func (h *handlers) CreateNotebook(w http.ResponseWriter, r *http.Request) {
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
-	ws, err := h.acc.CreateNotebook(r.Context(), a.User.ID, body.Name)
+	var ws accounts.NotebookSummary
+	var err error
+	if body.MovedFrom != nil {
+		ws, err = h.acc.MovedNotebook(r.Context(), a.User.ID, body.Name, *body.MovedFrom)
+	} else {
+		ws, err = h.acc.CreateNotebook(r.Context(), a.User.ID, body.Name)
+	}
 	if err != nil {
 		h.fail(w, r, err)
 		return

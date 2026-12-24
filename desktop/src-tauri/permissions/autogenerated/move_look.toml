@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-move-look"
+description = "Enables the move_look command without any pre-configured scope."
+commands.allow = ["move_look"]
+
+[[permission]]
+identifier = "deny-move-look"
+description = "Denies the move_look command without any pre-configured scope."
+commands.deny = ["move_look"]

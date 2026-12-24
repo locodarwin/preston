@@ -26,6 +26,10 @@ fn main() {
             "desktop_open_note",
             "desktop_on_top",
             "desktop_copy",
+            "move_look",
+            "move_start",
+            "move_status",
+            "move_end",
             "smoke_report",
         ])),
     )

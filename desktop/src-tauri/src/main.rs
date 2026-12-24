@@ -6,6 +6,7 @@
 mod confirm;
 mod folder_copy;
 mod local;
+mod moving;
 mod note_windows;
 mod places;
 mod quick;
@@ -106,6 +107,8 @@ struct App {
     updates: updates::Updates,
     /// The readable copies of places' notes (src/folder_copy.rs).
     copies: folder_copy::Copies,
+    /// Notes on their way to a server.
+    moving: moving::Moving,
 }
 
 /// A place whose window storage (its copy of the notebooks, files kept offline, held
@@ -530,6 +533,7 @@ fn server_is_newer(origin: &str) -> bool {
 /// Starts a place on this computer if it isn't running, and shows it.
 fn show_local(app: &AppHandle, id: &str) -> Result<(), String> {
     let state = app.state::<App>();
+    moving::not_from(app, id)?;
     {
         // The first place on this computer may be opened before it is listed: the
         // first start's choice, and the self-test.
@@ -830,6 +834,7 @@ async fn sign_out_place(handle: AppHandle, id: String) -> Result<(), String> {
 #[tauri::command]
 async fn forget_place(handle: AppHandle, id: String, delete: bool, typed: Option<String>) -> Result<(), String> {
     on_places_screen(&handle.state::<App>().current)?;
+    moving::not_from(&handle, &id)?;
     let title = handle.state::<App>().places.lock().unwrap().list.iter().find(|p| p.id == id).map(Place::title).ok_or("The app doesn't know that place.")?;
     if delete && (!places::is_local(&id) || typed.as_deref().map(str::trim) != Some(title.as_str())) {
         return Err(format!("Type {title} to delete its notes."));
@@ -1334,6 +1339,7 @@ fn main() {
             quick_problem: Mutex::new(None),
             updates: Default::default(),
             copies: Default::default(),
+            moving: Default::default(),
         })
         .invoke_handler(tauri::generate_handler![
             places_list,
@@ -1358,6 +1364,10 @@ fn main() {
             note_windows::desktop_open_note,
             note_windows::desktop_on_top,
             folder_copy::desktop_copy,
+            moving::move_look,
+            moving::move_start,
+            moving::move_status,
+            moving::move_end,
             smoke_report
         ])
         .setup(move |tauri_app| {

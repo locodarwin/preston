@@ -94,6 +94,19 @@ func TestValidate(t *testing.T) {
 		"export hour 24":     func(c *Config) { c.ExportHour = "24" },
 		"no exports kept":    func(c *Config) { c.ExportKeep = "0" },
 		"backup at noonish":  func(c *Config) { c.BackupHour = "noon" },
+		"a mailbox alone":    func(c *Config) { c.IMAPURL = "imaps://a:b@example.com" },
+		"addresses alone":    func(c *Config) { c.InboundAddress = "{token}@example.com" },
+		"web for a mailbox":  func(c *Config) { c.IMAPURL, c.InboundAddress = "https://a:b@example.com", "{token}@example.com" },
+		"mailbox, no user":   func(c *Config) { c.IMAPURL, c.InboundAddress = "imaps://example.com", "{token}@example.com" },
+		"mailbox in clear": func(c *Config) {
+			c.IMAPURL, c.InboundAddress = "imap://a:b@example.com?tls=none", "{token}@example.com"
+		},
+		"one address": func(c *Config) { c.IMAPURL, c.InboundAddress = "imaps://a:b@example.com", "preston@example.com" },
+		"token in domain": func(c *Config) {
+			c.IMAPURL, c.InboundAddress = "imaps://a:b@example.com", "preston@{token}.example.com"
+		},
+		"never looked in": func(c *Config) { c.IMAPPoll = "0" },
+		"mail moved":      func(c *Config) { c.IMAPAfter = "move" },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -108,6 +121,7 @@ func TestValidate(t *testing.T) {
 	cfg := Defaults()
 	cfg.DatabaseURL = "postgres://u:p@localhost/preston"
 	cfg.BaseURL = "https://preston.example.com/"
+	cfg.IMAPURL, cfg.InboundAddress = "imaps://a%40example.com:b@example.com:993/INBOX", "preston+{token}@example.com"
 	if err := cfg.Validate(); err != nil {
 		t.Errorf("valid config rejected: %v", err)
 	}
@@ -152,6 +166,10 @@ func TestRedacted(t *testing.T) {
 	if strings.Contains(r.DatabaseURL, "secret") || strings.Contains(r.SMTPURL, "tok3n") {
 		t.Errorf("secret not redacted: %s %s", r.DatabaseURL, r.SMTPURL)
 	}
+	cfg.IMAPURL = "imaps://preston%40example.com:hunter2@imap.example.com:993/INBOX"
+	if r := cfg.Redacted(); strings.Contains(r.IMAPURL, "hunter2") || !strings.Contains(r.IMAPURL, "imap.example.com") {
+		t.Errorf("imap_url = %s", r.IMAPURL)
+	}
 	if !strings.Contains(r.SMTPURL, "@mail.example.com:587") {
 		t.Errorf("the host went too: %s", r.SMTPURL)
 	}
@@ -187,7 +205,10 @@ func TestLocalModeStaysOnThisComputer(t *testing.T) {
 		"a name, not an IP":    func(c *Config) { c.BaseURL = "http://localhost.example.com:8894" },
 		"a short key":          func(c *Config) { c.LocalKey = "short" },
 		// Nothing reaches beyond this computer, whatever the environment says.
-		"sending email":            func(c *Config) { c.SMTPURL = "smtp://mail.example.com:587" },
+		"sending email": func(c *Config) { c.SMTPURL = "smtp://mail.example.com:587" },
+		"reading email": func(c *Config) {
+			c.IMAPURL, c.InboundAddress = "imaps://a:b@example.com", "{token}@example.com"
+		},
 		"a provider on the inside": func(c *Config) { c.OIDCAllowPrivate = "on" },
 	} {
 		c := good()
@@ -273,12 +294,13 @@ func TestLanguageModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if answers, meaning := cfg.Models(); answers.Address != "http://nas:11434/v1" || meaning.Set() {
-		t.Errorf("models %+v and %+v", answers, meaning)
+	if answers, meaning, speech := cfg.Models(); answers.Address != "http://nas:11434/v1" || meaning.Set() || speech.Set() {
+		t.Errorf("models %+v, %+v and %+v", answers, meaning, speech)
 	}
 	for _, bad := range []map[string]string{
 		{"PRESTON_ASK_URL": "http://nas/v1"},
 		{"PRESTON_MEANING_MODEL": "small"},
+		{"PRESTON_SPEECH_URL": "http://nas/v1"},
 		{"PRESTON_MEANING_URL": "ftp://nas", "PRESTON_MEANING_MODEL": "small"},
 	} {
 		if _, err := Load("serve", nil, env(bad)); err == nil {

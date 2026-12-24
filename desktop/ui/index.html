@@ -57,6 +57,29 @@
 			<div class="row"><button type="submit" class="primary">Make it</button><button type="button" class="back">Back</button></div>
 		</form>
 	</section>
+	<section id="move" hidden>
+		<h1 id="move-title" tabindex="-1">Move to a server</h1>
+		<p class="muted" id="move-says"></p>
+		<form id="move-form">
+			<fieldset id="move-notebooks">
+				<legend>What goes</legend>
+				<p class="muted" id="move-looking" role="status">Looking at what is here…</p>
+				<ul id="move-list" class="list"></ul>
+			</fieldset>
+			<label for="move-to">To</label>
+			<select id="move-to"></select>
+			<p class="muted">These don't go along: what is in the trash, your settings and own themes, notifications, and API tokens, agents and rules. They stay here with the rest.</p>
+			<div class="row"><button type="submit" class="primary" id="move-go" disabled>Move</button><button type="button" id="move-connect" hidden>Connect to a server</button><button type="button" class="back">Back</button></div>
+		</form>
+	</section>
+	<section id="moving" hidden>
+		<h1 id="moving-title" tabindex="-1">Moving your notes</h1>
+		<p id="moving-step" role="status"></p>
+		<progress id="moving-part" max="1" aria-labelledby="moving-title"></progress>
+		<ul id="moving-done" class="list"></ul>
+		<p id="moving-after" class="muted"></p>
+		<div class="row"><button type="button" class="primary" id="moving-open" hidden>Open</button><button type="button" id="moving-again" hidden>Start again</button><button type="button" id="moving-end">Stop</button></div>
+	</section>
 	<section id="waiting" hidden>
 		<h1>Waiting for your browser</h1>
 		<p class="muted">Sign in there. When it says you can close its tab, this window opens your notebooks.</p>

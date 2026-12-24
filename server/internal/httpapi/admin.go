@@ -82,6 +82,16 @@ func (h *handlers) GetAdminStatus(w http.ResponseWriter, r *http.Request) {
 			out.Export.LastError = &st.LastError
 		}
 	}
+	if h.mailbox != nil {
+		st := h.mailbox.Status()
+		out.Mailbox = &api.MailboxStatus{Address: h.mailboxAddress, Host: st.Host}
+		if !st.LastCheck.IsZero() {
+			out.Mailbox.LastCheckAt = &st.LastCheck
+		}
+		if st.LastError != "" {
+			out.Mailbox.LastError = &st.LastError
+		}
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 

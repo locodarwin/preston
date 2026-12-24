@@ -22,6 +22,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/exchange"
 	"github.com/locodarwin/preston/server/internal/files"
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
+	"github.com/locodarwin/preston/server/internal/inbound"
 	"github.com/locodarwin/preston/server/internal/linkimage"
 	"github.com/locodarwin/preston/server/internal/notify"
 	"github.com/locodarwin/preston/server/internal/ratelimit"
@@ -67,6 +68,10 @@ type Deps struct {
 	Imports *exchange.Imports
 	// Exports is the export made every day, or nil without a folder for it.
 	Exports *exchange.Schedule
+	// Mailbox is where notes are emailed to, or nil without one, and MailboxAddress what
+	// people's addresses there look like.
+	Mailbox        *inbound.Reader
+	MailboxAddress string
 	// Backup makes and lists backups for the admin page; nil when there
 	// is none (tests).
 	Backup *backup.Service
@@ -171,8 +176,9 @@ func New(d Deps) (http.Handler, error) {
 		// one at a time from each tab, so a few tabs or devices, or a
 		// script with a handful of workers, never meet it; many sent
 		// slowly to hold the disk's room do.
-		uploading:  newUploading(8),
-		imports:    d.Imports,
+		uploading: newUploading(8),
+		imports:   d.Imports,
+		mailbox:   d.Mailbox, mailboxAddress: d.MailboxAddress,
 		scheduled:  d.Exports,
 		exports:    make(chan struct{}, maxExports),
 		writeBytes: ratelimit.NewPerHour(writeBudget, writeBudget),

@@ -35,6 +35,85 @@ func models(address, key string) m {
 	return m{"answers": one, "meaning": one}
 }
 
+// Turning a recording into text sends only what may be sent, and nothing about it.
+func TestARecordingIsTurnedIntoText(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := newServerOn(t, d)
+		ann := s.browser(t)
+		s.setup(t, ann)
+		ws := ann.notebook(t, "House")
+		ben := s.join(t, ann, ws, "ben@example.com", "Ben", "admin")
+		note := ann.make(ws, "notes", m{"subnotebook_id": nil, "title": "Diary", "body": ""})
+		attach := func(name, bytes string) string {
+			t.Helper()
+			code, up := s.uploadFile(t, ann, "/notebooks/"+ws+"/notes/"+note+"/attachments", nil, name, bytes)
+			if code != 201 {
+				t.Fatalf("upload = %d %v", code, up)
+			}
+			return up["id"].(string)
+		}
+		sound, text := attach("Doctor Tuesday.m4a", "the sound"), attach("plain.txt", "words")
+		hear := func(c *client, id string) (int, string, string) {
+			t.Helper()
+			resp, raw := c.request("POST", "/notebooks/"+ws+"/attachments/"+id+"/words", nil)
+			return resp.StatusCode, answerOf(resp.StatusCode, raw).text, string(raw)
+		}
+		if code, _, raw := hear(ann, sound); code != 503 {
+			t.Errorf("with none set: %d %s", code, raw)
+		}
+		server := llmtest.New(t)
+		one := m{"address": server.Address() + "/audio/transcriptions", "model": "whisper-1", "key": "sesame"}
+		if _, out := ann.do("POST", "/admin/asking/try", m{"answers": m{}, "meaning": m{}, "speech": one}); out["speech"].(m)["ok"] != true || out["answers"] != nil {
+			t.Errorf("try: %v", out)
+		}
+		if resp, out := ann.do("PUT", "/admin/asking", m{"answers": m{}, "meaning": m{}, "speech": one}); resp.StatusCode != 200 || out["speech"].(m)["address"] != server.Address() {
+			t.Fatalf("save: %d %v", resp.StatusCode, out)
+		}
+		if _, out := ann.do("GET", "/asking", nil); out["speech"] != true || out["answers"] != false || out["to"] != "127.0.0.1" {
+			t.Errorf("for a person: %v", out)
+		}
+		server.Heard()
+		server.Reply(func([]llmtest.Message) string { return " Call the <b>dentist</b>.\u0007\nThen rest. " })
+		// Off for the notebook, and on for that but not for Ann's Unfiled.
+		if code, _, raw := hear(ann, sound); code != 403 {
+			t.Errorf("off: %d %s", code, raw)
+		}
+		ann.turnOn(ws, true)
+		if code, _, raw := hear(ann, sound); code != 403 {
+			t.Errorf("not for Unfiled: %d %s", code, raw)
+		}
+		ann.turnOn("", true)
+		// Someone else doesn't see the note, and it is as if there were none.
+		if code, _, _ := hear(ben, sound); code != 404 {
+			t.Errorf("Ben: %d", code)
+		}
+		if code, _, _ := hear(ann, text); code != 400 {
+			t.Errorf("a text file: %d", code)
+		}
+		if sent := server.Heard(); len(sent) != 0 {
+			t.Fatalf("sent %q", sent)
+		}
+		if code, text, raw := hear(ann, sound); code != 200 || text != "Call the <b>dentist</b>.\nThen rest." {
+			t.Errorf("%d %q %s", code, text, raw)
+		}
+		if sent := server.Heard(); len(sent) != 1 || sent[0] != "recording.m4a the sound" {
+			t.Errorf("sent %q", sent)
+		}
+		if keys := server.Keys(); keys[len(keys)-1] != "sesame" {
+			t.Errorf("keys %v", keys)
+		}
+		server.Fail(500)
+		if code, _, raw := hear(ann, sound); code != 503 || !strings.Contains(raw, "speech server") {
+			t.Errorf("out of order: %d %s", code, raw)
+		}
+		server.Fail(0)
+		ann.turnOn(ws, false)
+		if code, _, _ := hear(ann, sound); code != 403 {
+			t.Errorf("off again: %d", code)
+		}
+	})
+}
+
 func TestAnAdminSetsTheLanguageModel(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		s := newServerOn(t, d)

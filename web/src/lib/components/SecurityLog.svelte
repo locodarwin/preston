@@ -141,6 +141,14 @@
 				return `Unlinked ${e.detail} from their account at the organization`;
 			case 'token_reach_changed':
 				return `Changed the notebooks the API token ${e.detail} reaches`;
+			case 'email_in_made':
+				return 'Made a new address for emailing notes in';
+			case 'email_in_senders':
+				return e.detail
+					? `Changed whom your address for emailing notes takes mail from: ${e.detail}`
+					: 'Your address for emailing notes takes mail from you alone again';
+			case 'email_in_ended':
+				return 'Turned off the address for emailing notes in';
 		}
 		return e.kind;
 	}
@@ -172,7 +180,10 @@
 		org_sign_in_refused: ShieldCheck,
 		org_unlinked: ShieldCheck,
 		unlinked_org_of: ShieldCheck,
-		token_reach_changed: KeyRound
+		token_reach_changed: KeyRound,
+		email_in_made: Mail,
+		email_in_senders: Mail,
+		email_in_ended: Mail
 	};
 
 	function when(at: string): string {

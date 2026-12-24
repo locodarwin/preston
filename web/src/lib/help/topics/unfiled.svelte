@@ -55,6 +55,27 @@
 	<HelpLink topic="notes" section="several">Several notes at once</HelpLink>.
 </p>
 
+<h2 id="email" tabindex="-1">Emailing a note in</h2>
+<p>
+	In Settings, Email to notes, you can make a private address. An email you send or forward to it
+	becomes a note in Unfiled in My Notebook, a minute or two later. The subject is the title, without
+	Fwd and Re. The text keeps its headings, lists, links and tables. Pictures stay in their places,
+	and other files are linked under the text. Whoever runs your Preston has to set up a mailbox
+	first.
+</p>
+<p>
+	It takes mail from your own address, and from others you allow there. All other mail to it is
+	turned away, and nobody is ever answered. Someone can fake the address an email is from, so keep
+	the private address to yourself. If it gets out, make a new one: the old one stops at once.
+</p>
+<p>
+	Nothing in an email is run. Pictures that are on the web rather than in the email are left out,
+	since fetching one tells its sender that you read it. A file can be up to 25 MB, an email up to 36
+	MB with 20 files, and one address makes at most 50 notes a day. What comes after that is tried
+	again until there is room. If a part of an email could not be kept, its note says so at the end.
+	The page lists what came in the last month and why something was turned away.
+</p>
+
 <h2 id="private" tabindex="-1">Only you see it</h2>
 <p>
 	Your Unfiled is only yours, in a shared notebook too. Everyone in the notebook has their own, and

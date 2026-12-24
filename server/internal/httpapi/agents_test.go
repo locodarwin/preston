@@ -18,6 +18,10 @@ import (
 // makes it, who then has thought about it.
 var tokenRoutes = map[string]string{
 	"POST /link-titles":                  "none",
+	"GET /me/email-in":                   "none",
+	"POST /me/email-in":                  "none",
+	"PUT /me/email-in":                   "none",
+	"DELETE /me/email-in":                "none",
 	"GET /admin/asking":                  "none",
 	"PUT /admin/asking":                  "none",
 	"POST /admin/asking/try":             "none",
@@ -26,7 +30,8 @@ var tokenRoutes = map[string]string{
 	"POST /asking/questions":             "none",
 	"POST /asking/close":                 "none",
 	"PUT /notebooks/{notebookId}/asking": "none",
-	"POST /notebooks/{notebookId}/notes/{noteId}/summary": "none",
+	"POST /notebooks/{notebookId}/attachments/{attachmentId}/words": "none",
+	"POST /notebooks/{notebookId}/notes/{noteId}/summary":           "none",
 	"POST /admin/backups":                                         "none",
 	"GET /admin/files":                                            "none",
 	"PUT /admin/files":                                            "none",

@@ -23,6 +23,8 @@ type State struct {
 	// Answers is whether questions are answered and notes summed up, and Meaning whether
 	// notes are found by it.
 	Answers, Meaning bool
+	// Speech is whether voice notes are turned into text.
+	Speech bool
 	// To is where what is sent goes.
 	To string
 	// Own is whether what only they see may be sent too: their Unfiled, and the private
@@ -38,7 +40,7 @@ func (s *Service) State(ctx context.Context, userID string) (State, error) {
 	if err != nil {
 		return out, err
 	}
-	out.Answers, out.Meaning, out.To = p.Answers.Set(), p.Meaning.Set(), p.To()
+	out.Answers, out.Meaning, out.Speech, out.To = p.Answers.Set(), p.Meaning.Set(), p.Speech.Set(), p.To()
 	if out.To == "" {
 		return out, nil
 	}

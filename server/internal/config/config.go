@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/BurntSushi/toml"
 
@@ -30,6 +31,14 @@ type Config struct {
 	LogLevel    string `toml:"log_level"`
 	SMTPURL     string `toml:"smtp_url"`
 	MailFrom    string `toml:"mail_from"`
+	// IMAPURL is the mailbox that people email notes to; empty is none.
+	IMAPURL string `toml:"imap_url"`
+	// InboundAddress is what a person's address there looks like, with {token} in it.
+	InboundAddress string `toml:"inbound_address"`
+	// IMAPPoll is how often it is looked in, in seconds.
+	IMAPPoll string `toml:"imap_poll"`
+	// IMAPAfter is what becomes of mail once dealt with: keep or delete.
+	IMAPAfter string `toml:"imap_after"`
 	// Local is the desktop app's mode, on or off: one person on one computer, no
 	// sign-in, nobody else and nothing leaving it.
 	Local string `toml:"local"`
@@ -95,6 +104,10 @@ type Config struct {
 	MeaningURL   string `toml:"meaning_url"`
 	MeaningModel string `toml:"meaning_model"`
 	MeaningKey   string `toml:"meaning_key"`
+	// SpeechURL, SpeechModel and SpeechKey are the server that turns speech into text.
+	SpeechURL   string `toml:"speech_url"`
+	SpeechModel string `toml:"speech_model"`
+	SpeechKey   string `toml:"speech_key"`
 }
 
 // setting ties one field to its flag, environment variable and help text.
@@ -112,6 +125,10 @@ var settings = []setting{
 	{"log-level", "PRESTON_LOG_LEVEL", "debug, info, warn or error", func(c *Config) *string { return &c.LogLevel }},
 	{"smtp-url", "PRESTON_SMTP_URL", "smtp://user:pass@host:587, smtps://...:465 or file:///dir; empty writes email to the log", func(c *Config) *string { return &c.SMTPURL }},
 	{"mail-from", "PRESTON_MAIL_FROM", "sender address for email; defaults to preston@ the base URL's host", func(c *Config) *string { return &c.MailFrom }},
+	{"imap-url", "PRESTON_IMAP_URL", "the mailbox people email notes to: imaps://user:pass@host:993/INBOX, or imap://... for STARTTLS; empty turns it off", func(c *Config) *string { return &c.IMAPURL }},
+	{"inbound-address", "PRESTON_INBOUND_ADDRESS", "what a person's address there looks like, such as preston+{token}@example.com or {token}@in.example.com", func(c *Config) *string { return &c.InboundAddress }},
+	{"imap-poll", "PRESTON_IMAP_POLL", "how often to look in the mailbox, in seconds", func(c *Config) *string { return &c.IMAPPoll }},
+	{"imap-after", "PRESTON_IMAP_AFTER", "what becomes of mail for Preston once dealt with: keep or delete", func(c *Config) *string { return &c.IMAPAfter }},
 	{"local", "PRESTON_LOCAL", "the desktop app's mode, for one person on this computer: on or off", func(c *Config) *string { return &c.Local }},
 	{"local-key", "PRESTON_LOCAL_KEY", "signs the desktop app's window in, once; set by the app, in the environment", func(c *Config) *string { return &c.LocalKey }},
 	{"exit-with-stdin", "PRESTON_EXIT_WITH_STDIN", "stop when standard input closes: on or off", func(c *Config) *string { return &c.ExitWithStdin }},
@@ -138,6 +155,9 @@ var settings = []setting{
 	{"meaning-url", "PRESTON_MEANING_URL", "where the model is that finds notes by meaning (embeddings); empty leaves it to Settings, Admin", func(c *Config) *string { return &c.MeaningURL }},
 	{"meaning-model", "PRESTON_MEANING_MODEL", "the name of that model", func(c *Config) *string { return &c.MeaningModel }},
 	{"meaning-key", "PRESTON_MEANING_KEY", "a key for it, if it needs one", func(c *Config) *string { return &c.MeaningKey }},
+	{"speech-url", "PRESTON_SPEECH_URL", "where the server is that turns voice notes into text, such as http://192.168.1.20:8000/v1; empty leaves it to Settings, Admin", func(c *Config) *string { return &c.SpeechURL }},
+	{"speech-model", "PRESTON_SPEECH_MODEL", "the name of its model, such as whisper-1", func(c *Config) *string { return &c.SpeechModel }},
+	{"speech-key", "PRESTON_SPEECH_KEY", "a key for it, if it needs one", func(c *Config) *string { return &c.SpeechKey }},
 	{"trusted-proxies", "PRESTON_TRUSTED_PROXIES", "comma-separated addresses or CIDRs of reverse proxies whose X-Forwarded-For is trusted", func(c *Config) *string { return &c.TrustedProxies }},
 }
 
@@ -151,6 +171,8 @@ func Defaults() Config {
 		LogLevel:         "info",
 		SignInRate:       "10",
 		InviteRate:       "2",
+		IMAPPoll:         "60",
+		IMAPAfter:        "keep",
 		OIDCAllowPrivate: "off",
 		ForgetSealed:     "off",
 		Local:            "off",
@@ -281,6 +303,9 @@ func (c Config) validateLocal() error {
 	if c.SMTPURL != "" {
 		return errors.New("local: nothing leaves this computer, so smtp_url must be empty")
 	}
+	if c.IMAPURL != "" {
+		return errors.New("local: nothing leaves this computer, so imap_url must be empty")
+	}
 	if c.TLSDomain != "" {
 		return errors.New("local: nothing leaves this computer, so tls_domain must be empty")
 	}
@@ -291,6 +316,51 @@ func (c Config) validateLocal() error {
 		return errors.New("local: nobody signs in with an organization on this computer, so oidc_allow_private must be off")
 	}
 	return nil
+}
+
+// validateIMAP holds the settings of emailing notes in together: the mailbox, and what an
+// address that reaches it looks like.
+func (c Config) validateIMAP() error {
+	if n, err := strconv.Atoi(c.IMAPPoll); err != nil || n < 1 || n > 86400 {
+		return fmt.Errorf("imap_poll: %q is not a whole number of seconds from 1 to 86400", c.IMAPPoll)
+	}
+	if c.IMAPAfter != "keep" && c.IMAPAfter != "delete" {
+		return fmt.Errorf("imap_after: %q is not keep or delete", c.IMAPAfter)
+	}
+	if c.IMAPURL == "" && c.InboundAddress == "" {
+		return nil
+	}
+	if c.IMAPURL == "" || c.InboundAddress == "" {
+		return errors.New("imap_url and inbound_address: set both, or neither")
+	}
+	u, err := url.Parse(c.IMAPURL)
+	if err != nil {
+		// The parser's message would repeat the password.
+		return errors.New("imap_url: is not a URL; a password with special characters must be percent-encoded")
+	}
+	switch u.Scheme {
+	case "imaps", "imap":
+		if u.Host == "" || u.User == nil {
+			return errors.New("imap_url: needs a user and a host, as in imaps://user:pass@host:993/INBOX")
+		}
+		if ip := net.ParseIP(u.Hostname()); u.Query().Get("tls") == "none" && u.Hostname() != "localhost" && (ip == nil || !ip.IsLoopback()) {
+			return errors.New("imap_url: tls=none is only for a mailbox on this machine")
+		}
+	case "file": // a folder of .eml files, for tests
+	default:
+		return errors.New("imap_url: must start with imaps:// or imap://")
+	}
+	local, domain, ok := strings.Cut(c.InboundAddress, "@")
+	if !ok || domain == "" || strings.ContainsAny(domain, "@{") || strings.Count(local, "{token}") != 1 {
+		return fmt.Errorf("inbound_address: %q must look like preston+{token}@example.com or {token}@in.example.com", c.InboundAddress)
+	}
+	return nil
+}
+
+// IMAPEvery is how often to look in the mailbox.
+func (c Config) IMAPEvery() time.Duration {
+	n, _ := strconv.Atoi(c.IMAPPoll)
+	return time.Duration(n) * time.Second
 }
 
 // domainName is a name a certificate can be had for: labels of letters,
@@ -365,6 +435,9 @@ func (c Config) Validate() error {
 	if err := c.validateTLS(); err != nil {
 		return err
 	}
+	if err := c.validateIMAP(); err != nil {
+		return err
+	}
 	switch c.OIDCAllowPrivate {
 	case "on", "off":
 	default:
@@ -378,7 +451,7 @@ func (c Config) Validate() error {
 	if _, err := c.ImageLinkAddresses(); err != nil {
 		return err
 	}
-	for _, m := range []struct{ name, url, model string }{{"ask", c.AskURL, c.AskModel}, {"meaning", c.MeaningURL, c.MeaningModel}} {
+	for _, m := range []struct{ name, url, model string }{{"ask", c.AskURL, c.AskModel}, {"meaning", c.MeaningURL, c.MeaningModel}, {"speech", c.SpeechURL, c.SpeechModel}} {
 		if (m.url == "") != (m.model == "") {
 			return fmt.Errorf("%s_url and %s_model: set both or neither", m.name, m.name)
 		}
@@ -494,10 +567,11 @@ func (c Config) HTTPS() bool { return strings.HasPrefix(c.BaseURL, "https://") }
 func (c Config) Redacted() Config {
 	c.DatabaseURL = redactURL(c.DatabaseURL)
 	c.SMTPURL = redactURL(c.SMTPURL)
+	c.IMAPURL = redactURL(c.IMAPURL)
 	if c.LocalKey != "" {
 		c.LocalKey = "redacted"
 	}
-	for _, key := range []*string{&c.AskKey, &c.MeaningKey} {
+	for _, key := range []*string{&c.AskKey, &c.MeaningKey, &c.SpeechKey} {
 		if *key != "" {
 			*key = "redacted"
 		}
@@ -536,10 +610,13 @@ func (c Config) ImageLinkAddresses() ([]netip.AddrPort, error) {
 	return out, nil
 }
 
-// Models are the language models set here, for answers and for what texts mean.
-func (c Config) Models() (answers, meaning llm.Place) {
+// Models are the language models set here, for answers and for what texts mean, and the
+// server that turns speech into text.
+func (c Config) Models() (answers, meaning, speech llm.Place) {
 	// Checked when the settings were read.
 	ask, _ := llm.CleanAddress(c.AskURL)
 	mean, _ := llm.CleanAddress(c.MeaningURL)
-	return llm.Place{Address: ask, Model: c.AskModel, Key: c.AskKey}, llm.Place{Address: mean, Model: c.MeaningModel, Key: c.MeaningKey}
+	hear, _ := llm.CleanAddress(c.SpeechURL)
+	return llm.Place{Address: ask, Model: c.AskModel, Key: c.AskKey}, llm.Place{Address: mean, Model: c.MeaningModel, Key: c.MeaningKey},
+		llm.Place{Address: hear, Model: c.SpeechModel, Key: c.SpeechKey}
 }

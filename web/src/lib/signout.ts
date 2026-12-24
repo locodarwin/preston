@@ -18,6 +18,7 @@ import {
 } from './sync/db';
 import { dropHeld, held, heldFor, hold, namesOf } from './sync/held';
 import { saveTyping } from './sync/openTexts';
+import { recording } from './recording/now.svelte';
 import type { Replica } from './sync/replica.svelte';
 import { toasts } from './toasts.svelte';
 import { notifications } from './notifications.svelte';
@@ -224,7 +225,11 @@ export async function signOutHere(
 
 /** A person's pictures that are not uploaded yet. */
 const picturesOf = async (user: string | null): Promise<Waits[]> =>
-	(await picturesHere().catch(() => [])).filter((p) => !p.user || p.user === user);
+	[
+		...(await picturesHere().catch(() => [])),
+		// And voice notes that are still being recorded.
+		...(await local.recordings.toArray().catch(() => []))
+	].filter((p) => !p.user || p.user === user);
 const pictureId = (p: Waits) => `picture ${p.id}`;
 
 let unsentNotice: number | undefined;
@@ -325,6 +330,7 @@ export async function warnOfUnsent(
 
 /** Sends the pictures that wait, as far as that goes in a moment. */
 async function lastPictures() {
+	if (recording.now) await import('./recording/recorder').then((m) => m.stop()).catch(() => {});
 	if (!engine.running || !(await picturesOf(session.user?.id ?? null)).length) return;
 	// With no connection there may be nothing here to send them with. They are counted all the same.
 	const pictures = await import('./sync/pictures').catch(() => null);

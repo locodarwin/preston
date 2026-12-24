@@ -32,6 +32,8 @@ services:
       PRESTON_DATABASE_URL: ${PRESTON_DATABASE_URL:-}
       PRESTON_SMTP_URL: ${PRESTON_SMTP_URL:-}
       PRESTON_MAIL_FROM: ${PRESTON_MAIL_FROM:-}
+      PRESTON_IMAP_URL: ${PRESTON_IMAP_URL:-}
+      PRESTON_INBOUND_ADDRESS: ${PRESTON_INBOUND_ADDRESS:-}
       # Nightly backups go to /data/backups at 03:00 UTC; the data volume
       # holds them, so copy it somewhere else as well.
       PRESTON_BACKUP_HOUR: ${PRESTON_BACKUP_HOUR:-3}

@@ -118,6 +118,10 @@ func TestSecurityHeaders(t *testing.T) {
 	if !strings.Contains(csp, "script-src 'self' "+hash) {
 		t.Errorf("CSP does not allow the bootstrap script by hash: %s", csp)
 	}
+	// The app itself may record a voice note, and nothing else may.
+	if got := rec.Header().Get("Permissions-Policy"); got != "camera=(), microphone=(self), geolocation=()" {
+		t.Errorf("Permissions-Policy is %q", got)
+	}
 	for _, directive := range strings.Split(csp, ";") {
 		if strings.Contains(directive, "script-src") && strings.Contains(directive, "unsafe-inline") {
 			t.Errorf("scripts must not allow unsafe-inline: %s", csp)

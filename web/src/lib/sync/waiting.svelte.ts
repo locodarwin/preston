@@ -2,7 +2,7 @@
 // tab: which they are and what they are on, and not the pictures themselves. Small, for
 // the sync dot and the notes; what sends them (pictures.ts) loads when there are some.
 import { SvelteMap } from 'svelte/reactivity';
-import { picturesHere, type Waits } from './db';
+import { local, picturesHere, type Waits } from './db';
 import { engine } from './engine.svelte';
 import { follow } from './follow';
 
@@ -60,8 +60,15 @@ class WaitingPictures {
 			},
 			(err) => console.warn('Preston: waiting pictures could not be counted:', err)
 		);
+		// A voice note whose page closed as it was recorded becomes one of them.
+		const stopLeft = follow(
+			() => local.recordings.toCollection().primaryKeys(),
+			(all) => all.length && void import('../recording/left').then((m) => m.takeOver(user)),
+			() => {}
+		);
 		return () => {
 			stop();
+			stopLeft();
 			this.#all.clear();
 		};
 	}

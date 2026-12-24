@@ -2051,6 +2051,26 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/me/email-in': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The caller's private address for emailing notes in, whom it takes mail from and what became of the mail to it in the last month. Not open to a token. */
+		get: operations['getEmailIn'];
+		/** @description Changes whom the address takes mail from, besides the caller's own address. Adding one needs a sign-in from the last ten minutes (403 sign_in_again). Not open to a token. */
+		put: operations['setEmailInSenders'];
+		/** @description Gives the caller a private address, in place of the one they had, which ends at once. Goes in the security log and emails the person. Not open to a token. */
+		post: operations['makeEmailIn'];
+		/** @description Turns the address off, at once and for good. Not open to a token. */
+		delete: operations['endEmailIn'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/me/tokens': {
 		parameters: {
 			query?: never;
@@ -2427,6 +2447,26 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/attachments/{attachmentId}/words': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				attachmentId: components['parameters']['AttachmentId'];
+			};
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Turns a recording that is a file of a note the caller sees into text. The recording goes to the server for speech that this Preston's admin set. The text comes in lines as an answer does (askNotes), all of it in one. It is kept nowhere and the note is not changed. Ending the request stops it. 403 where the notebook is not turned on. */
+		post: operations['hearAttachment'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/admin/asking': {
 		parameters: {
 			query?: never;
@@ -2436,7 +2476,7 @@ export interface paths {
 		};
 		/** @description The language models' addresses and names. A key is never given back. */
 		get: operations['getAskingSettings'];
-		/** @description Sets where the language models are, each by the address of a chat completions and embeddings API. An empty address turns that one off. An empty key keeps the saved one for the server it was saved with. With a model on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		/** @description Sets where the language models are, each by the address of a chat completions and embeddings API, and the server for speech, by that of a transcriptions API. An empty address turns that one off. An empty key keeps the saved one for the server it was saved with. With a model on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		put: operations['saveAskingSettings'];
 		post?: never;
 		delete?: never;
@@ -3663,6 +3703,8 @@ export interface components {
 			answers: boolean;
 			/** @description Whether notes are found by what they mean. */
 			meaning: boolean;
+			/** @description Whether recordings are turned into text. */
+			speech: boolean;
 			/** @description Where what is sent goes: the names of the computers. Empty when there is no language model. */
 			to: string;
 			/** @description Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own. */
@@ -3728,6 +3770,7 @@ export interface components {
 		AskingSettings: {
 			answers: components['schemas']['AskingModel'];
 			meaning: components['schemas']['AskingModel'];
+			speech: components['schemas']['AskingModel'];
 		};
 		AskingModelState: {
 			address: string;
@@ -3741,6 +3784,7 @@ export interface components {
 		AskingState: {
 			answers: components['schemas']['AskingModelState'];
 			meaning: components['schemas']['AskingModelState'];
+			speech: components['schemas']['AskingModelState'];
 			/** @description How many notes have been read for what they mean. */
 			read: number;
 			/** @description What went wrong when they were last read. */
@@ -3831,6 +3875,8 @@ export interface components {
 			hideRead: boolean;
 			/** @description Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default. */
 			linkTitles: boolean;
+			/** @description Whether a voice note one records is turned into text without asking, where this Preston can and its notebook is turned on. Off by default. */
+			voiceText: boolean;
 			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
 			dailyTemplates: {
 				[key: string]: string;
@@ -3888,6 +3934,8 @@ export interface components {
 			hideRead?: boolean;
 			/** @description Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default. */
 			linkTitles?: boolean;
+			/** @description Whether a voice note one records is turned into text without asking, where this Preston can and its notebook is turned on. Off by default. */
+			voiceText?: boolean;
 			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
 			dailyTemplates?: {
 				[key: string]: string;
@@ -4023,6 +4071,11 @@ export interface components {
 		};
 		TokenRequest: {
 			token: string;
+		};
+		NewNotebook: {
+			name: string;
+			/** @description The ID, in another Preston, of the notebook that is to move into this one. Asked for again by the same person it is the notebook made the first time, as long as they own it. It starts with no templates. */
+			movedFrom?: string;
 		};
 		NameRequest: {
 			name: string;
@@ -4252,6 +4305,8 @@ export interface components {
 			subnotebook?: string;
 			/** @description Whether to change what an earlier import made, or what the export was made of, rather than to make all of it again. Nothing written here later is overwritten, and a note that says something else altogether stays, with the other beside it. */
 			update?: boolean;
+			/** @description Whether whoever made the export is who imports it, as when notes move from another Preston: their comments are then theirs here, whatever they are called. */
+			mine?: boolean;
 		};
 		StartedImport: {
 			id: string;
@@ -4260,6 +4315,10 @@ export interface components {
 		MadeImport: {
 			/** @description How many notes it made or changed. */
 			notes: number;
+			/** @description How many of the export's things there are in the notebook now, by the names sync has for them, made by this or there before. note_version is the earlier versions of the notes. */
+			here: {
+				[key: string]: number;
+			};
 			/** @description The ID of one of them. */
 			first?: string;
 		};
@@ -4850,7 +4909,10 @@ export interface components {
 			| 'org_sign_in_refused'
 			| 'org_unlinked'
 			| 'unlinked_org_of'
-			| 'token_reach_changed';
+			| 'token_reach_changed'
+			| 'email_in_made'
+			| 'email_in_senders'
+			| 'email_in_ended';
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
@@ -4966,7 +5028,50 @@ export interface components {
 			users: number;
 			backup?: components['schemas']['BackupStatus'];
 			export?: components['schemas']['ExportStatus'];
+			mailbox?: components['schemas']['MailboxStatus'];
 			update?: components['schemas']['UpdateNotice'];
+		};
+		/** @description Someone's private address for emailing notes in. */
+		EmailIn: {
+			/** @description False where the server has no mailbox set up. */
+			available: boolean;
+			on: boolean;
+			/** @description Where to send. Whoever has it can try, so it is not to be given to anyone. */
+			address: string | null;
+			/** @description Why an address that is on can't be shown. */
+			problem: string | null;
+			/** @description The person's own address, which it always takes mail from. */
+			ownEmail: string;
+			/** @description The others it takes mail from. */
+			senders: string[];
+			/** @description The mail to it lately, newest first. */
+			recent: components['schemas']['EmailedIn'][];
+		};
+		EmailedIn: {
+			id: string;
+			from: string;
+			subject: string;
+			/**
+			 * @description made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day (tried again later), too large, or not readable.
+			 * @enum {string}
+			 */
+			outcome:
+				'made' | 'sender' | 'automatic' | 'spam' | 'forged' | 'limit' | 'too_large' | 'failed';
+			/** @description The note it made. */
+			noteId?: string;
+			/** Format: date-time */
+			at: string;
+		};
+		/** @description The mailbox that notes are emailed to. Absent when none is set. */
+		MailboxStatus: {
+			/** @description What people's addresses look like, with {token} for the private part. */
+			address: string;
+			/** @description The mail server. */
+			host: string;
+			/** Format: date-time */
+			lastCheckAt?: string;
+			/** @description Why the last look in it failed. */
+			lastError?: string;
 		};
 		/** @description A newer release of Preston than the one running, from GitHub, which the server asks once a day when PRESTON_UPDATE_CHECK is on (it is off unless set). Absent when none is known. */
 		UpdateNotice: {
@@ -8087,7 +8192,7 @@ export interface operations {
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['NameRequest'];
+				'application/json': components['schemas']['NewNotebook'];
 			};
 		};
 		responses: {
@@ -9804,6 +9909,95 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	getEmailIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailIn'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	setEmailInSenders: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					/** @description The other addresses. Ten at most. */
+					senders: string[];
+				};
+			};
+		};
+		responses: {
+			/** @description As it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailIn'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	makeEmailIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The new address. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailIn'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	endEmailIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Off. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	listApiTokens: {
 		parameters: {
 			query?: never;
@@ -10540,6 +10734,30 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	hearAttachment: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				attachmentId: components['parameters']['AttachmentId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The text. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/x-ndjson': components['schemas']['AskingPiece'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	getAskingSettings: {
 		parameters: {
 			query?: never;
@@ -10608,6 +10826,7 @@ export interface operations {
 					'application/json': {
 						answers?: components['schemas']['AskingTried'];
 						meaning?: components['schemas']['AskingTried'];
+						speech?: components['schemas']['AskingTried'];
 					};
 				};
 			};

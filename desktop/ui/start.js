@@ -2,7 +2,7 @@
 // adds, opens, renames and removes them.
 const $ = (id) => document.getElementById(id);
 const invoke = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
-const sections = ['home', 'first', 'server', 'local', 'waiting', 'starting', 'clearing'];
+const sections = ['home', 'first', 'server', 'local', 'move', 'moving', 'waiting', 'starting', 'clearing'];
 let places = [];
 
 function show(which) {
@@ -55,6 +55,8 @@ async function start() {
 	if (view.updates) $('updates').value = view.updates;
 	// How the last sign-out or removal went, when something of the place stayed behind.
 	if (view.notice) fail(view.notice);
+	const move = await invoke('move_status');
+	if (move) return follow(move);
 	if (location.hash === '#server') return toServer();
 	if (location.hash === '#local') return toLocal();
 	if (!places.length) return show('first');
@@ -160,6 +162,7 @@ function toggleMenu(button, p) {
 		{ role: 'menu', 'aria-label': `More for ${p.title}` },
 		item('Rename…', () => rename(p)),
 		p.local ? item('Show its folder', () => invoke('show_folder', { id: p.id }).catch((e) => fail(String(e))), p.address) : null,
+		p.local ? item('Move to a server…', () => toMove(p), 'Its notes stay here too') : null,
 		!p.local ? item('Sign out', () => signOut(p), "Clears this computer's copy; your notes stay on the server") : null,
 		item('Remove from this app…', () => askRemove(p), p.local ? 'You choose whether its notes stay' : "Signs out and clears this computer's copy", 'danger')
 	);
@@ -357,5 +360,162 @@ document.addEventListener('contextmenu', (e) => {
 });
 $('updates').addEventListener('change', () => invoke('set_updates', { when: $('updates').value }).catch((e) => fail(String(e))));
 $('open-last').addEventListener('change', () => invoke('set_open_last', { on: $('open-last').checked }).catch((e) => fail(String(e))));
+
+// Moving a place on this computer to a server (src/moving.rs).
+const KINDS = [
+	['note', 'note', 'notes'],
+	['subnotebook', 'subnotebook', 'subnotebooks'],
+	['note_version', 'earlier version of notes', 'earlier versions of notes'],
+	['note_attachment', 'picture or file in notes', 'pictures and files in notes'],
+	['file', 'file in Files', 'files in Files'],
+	['file_version', 'version of those files', 'versions of those files'],
+	['folder', 'folder', 'folders'],
+	['note_drawing', 'drawing', 'drawings'],
+	['drawing_shape', 'shape in drawings', 'shapes in drawings'],
+	['note_comment', 'comment', 'comments'],
+	['note_field', 'field', 'fields'],
+	['note_template', 'template', 'templates'],
+	['saved_search', 'saved search', 'saved searches'],
+	['favorite', 'favorite', 'favorites'],
+	['dictionary_word', 'word in the dictionary', 'words in the dictionary'],
+	['notebook_theme', 'theme', 'themes']
+];
+const amount = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+/** What there is, in words; the few that say most when `short`. */
+function inWords(counts, short) {
+	const main = ['note', 'subnotebook', 'note_attachment', 'file', 'note_drawing', 'note_version'];
+	const list = KINDS.filter(([k]) => counts[k] && (!short || main.includes(k))).map(([k, one, many]) => amount(counts[k], one, many));
+	return list.length ? list.join(', ') : 'Nothing in it yet';
+}
+function inBytes(n) {
+	const units = ['KB', 'MB', 'GB'];
+	let i = 0;
+	for (n /= 1000; n >= 1000 && i < 2; i++) n /= 1000;
+	return `${n < 10 && i ? n.toFixed(1) : Math.max(1, Math.round(n))} ${units[i]}`;
+}
+
+let mover = null;
+/** The notebooks left out, for a move begun again. */
+let leftOut = new Set();
+
+async function toMove(p, to) {
+	fail('');
+	if (mover?.id !== p.id) leftOut = new Set();
+	mover = p;
+	const servers = places.filter((x) => !x.local);
+	$('move-says').textContent = `From ${p.title}. Everything ticked goes there whole: notes with their history, pictures, files, drawings and comments. Your notes stay on this computer as well, set aside, until you delete them.`;
+	$('move-to').replaceChildren(...servers.map((s) => el('option', { value: s.id }, s.title === s.address ? s.title : `${s.title} (${s.address})`)));
+	if (to) $('move-to').value = to;
+	$('move-to').hidden = !servers.length;
+	$('move-connect').hidden = !!servers.length;
+	document.querySelector('label[for="move-to"]').textContent = servers.length ? 'To' : 'Connect to your server first. Then come back to this list, and choose Move to a server again.';
+	$('move-list').replaceChildren();
+	$('move-looking').hidden = false;
+	$('move-go').disabled = true;
+	show('move');
+	$('move-title').focus();
+	let list;
+	try {
+		list = await invoke('move_look', { id: p.id });
+	} catch (e) {
+		if (mover === p && !$('move').hidden) {
+			$('move-looking').hidden = true;
+			fail(String(e));
+		}
+		return;
+	}
+	if (mover !== p || $('move').hidden) return;
+	$('move-looking').hidden = true;
+	$('move-list').replaceChildren(
+		...list.map((n) => {
+			const box = el('input', { type: 'checkbox', value: n.id, id: `move-${n.id}`, onchange: ready });
+			box.checked = !leftOut.has(n.id);
+			const where = n.own ? 'Goes into your own notebook there, and Unfiled into your Unfiled.' : 'Becomes a notebook of yours there.';
+			return el('li', { class: 'notebook' }, box, el('label', { for: `move-${n.id}` }, n.name), el('small', {}, `${inWords(n.counts, true)}. ${inBytes(n.bytes)}`), el('small', {}, where));
+		})
+	);
+	ready();
+}
+const ticked = () => [...document.querySelectorAll('#move-list input:checked')].map((b) => b.value);
+function ready() {
+	$('move-go').disabled = !$('move-to').value || !ticked().length;
+}
+$('move-connect').addEventListener('click', toServer);
+$('move-form').addEventListener('submit', async (e) => {
+	e.preventDefault();
+	fail('');
+	leftOut = new Set([...document.querySelectorAll('#move-list input:not(:checked)')].map((b) => b.value));
+	try {
+		await invoke('move_start', { id: mover.id, to: $('move-to').value, notebooks: ticked() });
+		follow(await invoke('move_status'));
+	} catch (err) {
+		fail(String(err));
+	}
+});
+
+function went(n) {
+	const lacks = Object.keys(n.here).filter((k) => (n.there[k] ?? 0) !== n.here[k]);
+	const words = (k) => {
+		const [, one, many] = KINDS.find(([x]) => x === k) ?? [k, k, k];
+		return `${(n.there[k] ?? 0).toLocaleString()} of ${amount(n.here[k], one, many)}`;
+	};
+	return el(
+		'li',
+		{ class: 'notebook went' },
+		el('b', {}, n.name),
+		el('small', {}, lacks.length ? 'Compared with what is here, not everything arrived:' : `All of it is there: ${inWords(n.here)}.`),
+		...lacks.map((k) => el('small', { class: 'lacks' }, words(k))),
+		...n.notices.map((t) => el('small', {}, t))
+	);
+}
+
+/** Shows how a move goes, until it ends. */
+async function follow(m) {
+	show('moving');
+	$('moving-title').focus();
+	for (;;) {
+		const ended = !m.running;
+		const stopped = m.problem === 'stopped';
+		$('moving-title').textContent = !ended ? `Moving your notes to ${m.to_title}` : m.aside ? `Your notes are on ${m.to_title}` : stopped ? 'The move was stopped' : 'The move did not finish';
+		$('moving-step').textContent = ended ? '' : m.part == null ? `${m.step}…` : `${m.step}, ${Math.floor(m.part * 100)}%`;
+		$('moving-part').hidden = ended;
+		if (m.part == null) $('moving-part').removeAttribute('value');
+		else $('moving-part').value = m.part;
+		if ($('moving-done').childElementCount !== m.done.length) $('moving-done').replaceChildren(...m.done.map(went));
+		$('moving-open').hidden = !m.aside;
+		$('moving-open').textContent = `Open ${m.to_title}`;
+		$('moving-again').hidden = !ended || !!m.aside;
+		$('moving-end').textContent = ended ? 'Back to all places' : 'Stop';
+		$('moving-end').disabled = false;
+		$('moving-after').textContent = !ended
+			? 'You can stop at any time and start again later. Nothing is lost, and nothing is there twice.'
+			: m.aside
+				? `What was here stays on this computer, as it was, and is called ${m.aside} in the list. What you write from now on goes to the server. When you no longer need the old notes, choose Remove from this app in that place's menu.`
+				: 'Everything is still on this computer. Notebooks listed here have arrived. Start again to go on: nothing is there twice.';
+		if (ended) {
+			if (m.problem && !stopped) fail(m.problem);
+			$('moving-open').onclick = () => invoke('move_end').then(() => invoke('open_place', { id: m.to })).catch((e) => fail(String(e)));
+			$('moving-again').onclick = async () => {
+				await invoke('move_end');
+				const p = places.find((x) => x.id === m.from);
+				if (p) toMove(p, m.to);
+			};
+			$('moving-title').focus();
+			return;
+		}
+		await new Promise((r) => setTimeout(r, 400));
+		m = await invoke('move_status');
+		if (!m) return;
+	}
+}
+$('moving-end').addEventListener('click', async () => {
+	const ended = $('moving-part').hidden;
+	$('moving-end').disabled = !ended;
+	await invoke('move_end').catch((e) => fail(String(e)));
+	if (!ended) return;
+	fail('');
+	places = (await invoke('places_list')).places;
+	back();
+});
 
 start().catch((e) => fail(String(e)));

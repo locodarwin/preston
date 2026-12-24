@@ -231,6 +231,26 @@ type GoneDay struct {
 	GoneAt     time.Time
 }
 
+type InboundAddress struct {
+	UserID    string
+	Token     string
+	TokenHash string
+	Senders   string
+	CreatedAt time.Time
+}
+
+type InboundMail struct {
+	ID          string
+	UserID      string
+	NoteID      sql.NullString
+	FromAddress string
+	Subject     string
+	Outcome     string
+	Size        int64
+	Partial     bool
+	ReceivedAt  time.Time
+}
+
 type InstanceSetting struct {
 	Key       string
 	Value     string

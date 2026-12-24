@@ -57,7 +57,7 @@ export function settingsNav({ notebook: w, local, instanceAdmin, desktop }: NavF
 		{ label: 'API tokens', icon: 'tokens', href: resolve('/(app)/settings/tokens') },
 		{ label: 'Bots', icon: 'bots', href: resolve('/(app)/settings/bots') },
 		{ label: 'Rules', icon: 'rules', href: resolve('/(app)/settings/rules') },
-		// Nothing leaves this computer.
+		// Nothing leaves this computer, and nobody emails it.
 		...(local
 			? []
 			: [
@@ -65,6 +65,11 @@ export function settingsNav({ notebook: w, local, instanceAdmin, desktop }: NavF
 						label: 'Ask your notes',
 						icon: 'asking' as const,
 						href: resolve('/(app)/settings/asking')
+					},
+					{
+						label: 'Email to notes',
+						icon: 'email' as const,
+						href: resolve('/(app)/settings/email')
 					}
 				]),
 		...(desktop

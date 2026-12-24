@@ -126,7 +126,7 @@ func newServerLocal(t *testing.T, d *db.DB, local string, change func(*Deps)) *t
 	acc.SetNotices(notifier)
 	acc.SetContent(syncSvc)
 	backups := backup.New(st, log, runner, backup.Config{Dir: t.TempDir(), Hour: 3})
-	asker := asking.New(st, syncSvc, log, asking.Config{Secrets: secrets, Local: local != ""})
+	asker := asking.New(st, syncSvc, log, asking.Config{Secrets: secrets, Files: store, Local: local != ""})
 	deps := Deps{Asking: asker, Log: log, DB: fakeDB{}, Web: web, Accounts: acc, Origin: origin,
 		Sync: syncSvc, Hub: hub, Files: store, Notify: notifier, Imports: imports,
 		Backup: backups, Schema: d, Dialect: string(d.Dialect), MailMode: "file", BaseURL: origin}

@@ -36,6 +36,7 @@ type Querier interface {
 	CountApiTokens(ctx context.Context, userID string) (int64, error)
 	CountInstanceAdmins(ctx context.Context) (int64, error)
 	CountKnownDevices(ctx context.Context, userID string) (int64, error)
+	CountNotebooksByID(ctx context.Context, id string) (int64, error)
 	CountOwners(ctx context.Context, notebookID string) (int64, error)
 	CountRecentEmailChanges(ctx context.Context, arg CountRecentEmailChangesParams) (int64, error)
 	// Links for an address since a time from one browser the account knows
@@ -90,6 +91,8 @@ type Querier interface {
 	DeleteExpiredChallenges(ctx context.Context, before time.Time) (int64, error)
 	// What a guest was told about a subnotebook no longer shared with them.
 	DeleteGuestSubnotebookNotifications(ctx context.Context, arg DeleteGuestSubnotebookNotificationsParams) error
+	DeleteInboundAddress(ctx context.Context, userID string) error
+	DeleteInboundMailOf(ctx context.Context, userID string) error
 	DeleteInstanceSetting(ctx context.Context, key string) error
 	DeleteMagicLinks(ctx context.Context, email string) error
 	// As DeleteMemberApiTokenNotebooks, for the places in it that their tokens and bots reach.
@@ -178,6 +181,9 @@ type Querier interface {
 	GetAvatarOwner(ctx context.Context, avatar sql.NullString) (string, error)
 	GetBot(ctx context.Context, arg GetBotParams) (User, error)
 	GetChangeSeq(ctx context.Context, id string) (int64, error)
+	// Email a note in
+	GetInboundAddress(ctx context.Context, userID string) (InboundAddress, error)
+	GetInboundAddressByHash(ctx context.Context, tokenHash string) (InboundAddress, error)
 	// One query file for both dialects. Parameters use sqlc.arg() so the SQL
 	// is the same for SQLite and Postgres; keep to syntax both understand.
 	// Times passed in are always UTC (see store.Now), which keeps SQLite's text
@@ -208,6 +214,9 @@ type Querier interface {
 	GetUserTheme(ctx context.Context, arg GetUserThemeParams) (UserTheme, error)
 	GiveAskingConsent(ctx context.Context, arg GiveAskingConsentParams) error
 	GivenInSubnotebook(ctx context.Context, arg GivenInSubnotebookParams) (string, error)
+	InboundMailOfNote(ctx context.Context, arg InboundMailOfNoteParams) (InboundMail, error)
+	// What an address took and what it turned away since a time.
+	InboundMailSince(ctx context.Context, arg InboundMailSinceParams) (InboundMailSinceRow, error)
 	// Activity: what happened to a subnotebook itself, kept as long as it is.
 	InsertActivity(ctx context.Context, arg InsertActivityParams) error
 	InsertAgentPlace(ctx context.Context, arg InsertAgentPlaceParams) error
@@ -217,6 +226,7 @@ type Querier interface {
 	InsertChange(ctx context.Context, arg InsertChangeParams) error
 	// Signing in to the desktop app
 	InsertDesktopCode(ctx context.Context, arg InsertDesktopCodeParams) error
+	InsertInboundMail(ctx context.Context, arg InsertInboundMailParams) error
 	InsertInstanceSettingIfAbsent(ctx context.Context, arg InsertInstanceSettingIfAbsentParams) error
 	// Jobs: work done outside a request, claimed by the runner.
 	InsertJob(ctx context.Context, arg InsertJobParams) error
@@ -279,6 +289,7 @@ type Querier interface {
 	// longer members: those who left, and deleted accounts. What is in someone
 	// else's Unfiled says nothing here.
 	ListFormerMembers(ctx context.Context, arg ListFormerMembersParams) ([]ListFormerMembersRow, error)
+	ListInboundMail(ctx context.Context, userID string) ([]InboundMail, error)
 	ListInstanceAdmins(ctx context.Context) ([]User, error)
 	// Everyone with an account, deleted accounts and bots left out, by name.
 	ListLiveUsers(ctx context.Context) ([]User, error)
@@ -398,9 +409,12 @@ type Querier interface {
 	// How many private subnotebooks a notebook holds, and the bytes in them.
 	PrivateUse(ctx context.Context, notebookID string) (PrivateUseRow, error)
 	PurgeDesktopCodes(ctx context.Context, now time.Time) error
+	PurgeInboundMail(ctx context.Context, before time.Time) error
 	// Removes a notebook and, by the foreign keys, everything in it.
 	PurgeNotebook(ctx context.Context, id string) error
 	PurgeOIDCSignIns(ctx context.Context, before time.Time) error
+	// A new address in place of the one before, if there was one. Whom it takes mail from stays.
+	PutInboundAddress(ctx context.Context, arg PutInboundAddressParams) error
 	PutSubnotebookPerson(ctx context.Context, arg PutSubnotebookPersonParams) error
 	RaiseLogFloor(ctx context.Context, arg RaiseLogFloorParams) error
 	RecordAppliedOp(ctx context.Context, arg RecordAppliedOpParams) (int64, error)
@@ -434,6 +448,7 @@ type Querier interface {
 	RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUserSessionsByOthersParams) ([]string, error)
 	SetApiTokenAllNotebooks(ctx context.Context, arg SetApiTokenAllNotebooksParams) error
 	SetBotOff(ctx context.Context, arg SetBotOffParams) error
+	SetInboundSenders(ctx context.Context, arg SetInboundSendersParams) (int64, error)
 	SetInstanceAdmin(ctx context.Context, arg SetInstanceAdminParams) error
 	SetMemberResetSeq(ctx context.Context, arg SetMemberResetSeqParams) error
 	SetNotificationEmailed(ctx context.Context, arg SetNotificationEmailedParams) error

@@ -176,6 +176,11 @@ export const HELP: Topic[] = [
 				keywords: ['similar', 'like', 'find', 'search', 'other words']
 			},
 			{
+				id: 'speech',
+				title: 'Voice notes as text',
+				keywords: ['voice', 'recording', 'transcribe', 'transcript', 'speech', 'audio', 'dictate']
+			},
+			{
 				id: 'sent',
 				title: 'What leaves Preston',
 				keywords: ['privacy', 'sent', 'address', 'service', 'secret']
@@ -259,6 +264,11 @@ export const HELP: Topic[] = [
 			},
 			{ id: 'what', title: 'What Unfiled is', keywords: ['inbox', 'count', 'newest'] },
 			{ id: 'filing', title: 'Filing a note', keywords: ['file', 'move to', 'sort'] },
+			{
+				id: 'email',
+				title: 'Emailing a note in',
+				keywords: ['email', 'mail', 'forward', 'send', 'address', 'attachment', 'sender']
+			},
 			{
 				id: 'private',
 				title: 'Only you see it',
@@ -533,6 +543,21 @@ export const HELP: Topic[] = [
 					'sum',
 					'total',
 					'add up'
+				]
+			},
+			{
+				id: 'voice',
+				title: 'Voice notes and audio files',
+				keywords: [
+					'record',
+					'voice',
+					'audio',
+					'sound',
+					'microphone',
+					'mp3',
+					'dictate',
+					'play',
+					'speed'
 				]
 			},
 			{
@@ -947,6 +972,11 @@ export const HELP: Topic[] = [
 				id: 'this-computer',
 				title: 'Keeping it on this computer',
 				keywords: ['local', 'backup', 'folder', 'delete', 'remove']
+			},
+			{
+				id: 'move',
+				title: 'Moving to a server',
+				keywords: ['move', 'server', 'transfer', 'migrate', 'upload', 'set aside']
 			}
 		],
 		related: ['offline-and-sync', 'api']

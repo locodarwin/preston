@@ -17,6 +17,7 @@ import {
 } from '@tiptap/pm/state';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import { saveTyping } from '../sync/openTexts';
+import { kindOf } from '../files';
 import { toasts } from '../toasts.svelte';
 import { imageSource } from '../attachmentUrl';
 import { putImageLines, type NewImage } from './imageLines';
@@ -30,13 +31,16 @@ import {
 	imageAddress,
 	offline,
 	outsideImage,
-	uploadImages
+	uploadImages,
+	uploadSounds
 } from '../uploads';
 
 export interface ImageInputOptions {
 	ws: string;
 	/** The note the images go to; none takes no images. */
 	noteId: string | null;
+	/** Whether audio files go in too, as players: in a note, not in a comment. */
+	sounds?: boolean;
 }
 
 /** Editors taking in what was written in the note's Markdown view, which reaches them as a device's does. */
@@ -110,6 +114,13 @@ async function putFiles(
 	if (!o.noteId) return;
 	const place = new Place(editor, pos, pasted);
 	try {
+		const sounds = o.sounds ? files.filter((f) => kindOf(f.name, f.type) === 'audio') : [];
+		if (sounds.length) {
+			const { putSounds } = await import('./audioLines');
+			putSounds(place, await uploadSounds(o.ws, o.noteId, sounds));
+			if (sounds.length === files.length) return;
+			files = files.filter((f) => !sounds.includes(f));
+		}
 		const done = await uploadImages(o.ws, o.noteId, files);
 		putImages(
 			place,

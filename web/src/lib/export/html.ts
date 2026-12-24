@@ -80,6 +80,8 @@ class NoteText {
 				const lone = n.content?.filter((c) => c.type !== 'text' || c.text?.trim());
 				if (lone?.length === 1 && lone[0].type === 'image')
 					return this.picture(lone[0].attrs, true);
+				const sound = await this.sound(lone);
+				if (sound) return sound;
 				return `<p>${(await this.inline(n.content)) || '<br>'}</p>\n`;
 			}
 			case 'heading': {
@@ -140,6 +142,20 @@ class NoteText {
 			default:
 				return n.content ? inner() : '';
 		}
+	}
+
+	/** The player of a paragraph that is a sound of the note's, as in the app (docs/audioLine.ts). */
+	async sound(nodes: JSONContent[] = []): Promise<string | null> {
+		const link = nodes[0]?.marks?.find((m) => m.type === 'link')?.attrs;
+		const to = link && this.from.target(this.note, String(link.href ?? ''));
+		if (!to || !('file' in to)) return null;
+		if (link.title !== 'Audio' && !/\.(?:mp3|m4a|wav|ogg|oga|opus|flac|aac|weba)$/i.test(to.file))
+			return null;
+		for (const n of nodes)
+			if (n.marks?.find((m) => m.type === 'link')?.attrs?.href !== link.href) return null;
+		const at = await this.at.file(to.file);
+		if (!at) return null;
+		return `<p>${await this.inline(nodes)}<br><audio controls preload="none" src="${escape(at)}"></audio></p>\n`;
 	}
 
 	async code(n: JSONContent): Promise<string> {
@@ -317,7 +333,7 @@ export const pageOf = (title: string, body: string) => `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob: file:; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob: file:; media-src 'self' file:; style-src 'unsafe-inline'">
 <title>${escape(title)}</title>
 <style>${PAGE_CSS}</style>
 </head>

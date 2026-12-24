@@ -67,6 +67,7 @@ export default defineConfig({
 					: 'cd .. && make build && rm -rf tmp/e2e && mkdir -p tmp/e2e/exports',
 				`&& ./bin/preston serve --update-check off --listen 127.0.0.1:${PORT} --base-url ` + SERVER,
 				`--data-dir ${DIR}/data --smtp-url file://$PWD/${DIR}/mail --sign-in-rate 1000 --invite-rate 10000`,
+				`--imap-url file://$PWD/${DIR}/inbox --inbound-address 'preston+{token}@example.com' --imap-poll 1`,
 				`--export-dir $PWD/${DIR}/exports`,
 				// The organization sign-in's stand-in provider is on this computer.
 				'--oidc-allow-private on',

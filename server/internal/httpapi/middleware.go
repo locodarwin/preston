@@ -24,6 +24,8 @@ func securityHeaders(next http.Handler, scriptHashes []string, https bool) http.
 		// Svelte sets style attributes from script; styles cannot run code.
 		"style-src 'self' 'unsafe-inline'",
 		"img-src 'self' data: blob:",
+		// A recording that waits on the device to be sent plays from there.
+		"media-src 'self' blob:",
 		"font-src 'self'",
 		"connect-src 'self'",
 		"worker-src 'self' blob:",
@@ -39,7 +41,7 @@ func securityHeaders(next http.Handler, scriptHashes []string, https bool) http.
 		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		h.Set("Permissions-Policy", "camera=(), microphone=(self), geolocation=()")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		if https {
 			h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")

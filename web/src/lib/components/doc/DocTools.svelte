@@ -42,7 +42,7 @@
 	import TableRowsSplit from '@lucide/svelte/icons/table-rows-split';
 	import type { Editor } from '@tiptap/core';
 	import type { Component } from 'svelte';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
 	import { announce } from '../../announce.svelte';
 	import { keymap } from '../../keys/keymap.svelte';
@@ -87,6 +87,10 @@
 	import { stepSize, typedSize } from '../../docs/imageResize';
 	import { putImages } from '../../docs/imageInput';
 	import type { NewImage } from '../../docs/imageLines';
+	import { formatClock, formatDate } from '../../dates';
+	import { part } from '../../part';
+	import { recording } from '../../recording/now.svelte';
+	import { fileUrl } from '../../attachmentUrl';
 	import { resizeSelected, shownPercent, sizedAttrs } from '../../docs/imageView';
 
 	interface Props {
@@ -216,6 +220,7 @@
 					.map((b) => ({
 						id: b.id,
 						label: b.label,
+						detail: b.detail,
 						choose: () => insertBlock(b)
 					}))
 			);
@@ -414,6 +419,7 @@
 		else if (block.id === 'image') pickImage();
 		else if (block.id === 'diagram') pickingDiagram = true;
 		else if (block.id === 'drawing') pickingDrawing = true;
+		else if (block.id === 'voice') return void record();
 		announce(
 			block.id === 'image'
 				? 'Choose an image'
@@ -424,6 +430,50 @@
 						: `Inserted ${block.label.toLowerCase()}`
 		);
 	}
+	// A voice note: its link goes in as it begins, so its place is kept whatever becomes of
+	// this page. It ends when this text is left.
+	let isMine = $state(false);
+	async function record() {
+		const place = new Place(editor);
+		const [{ start, discard, CantRecord }, { putSounds }] = await part(
+			() => Promise.all([import('../../recording/recorder'), import('../../docs/audioLines')]),
+			() => place.stop()
+		);
+		try {
+			const { id } = await start(ws, noteId);
+			if (isGone) return void discard();
+			isMine = true;
+			const name = `Voice note, ${formatDate(new Date(), {})}, ${formatClock(new Date())}`;
+			if (!putSounds(place, [{ src: fileUrl(ws, id), name }])) await endRecording(true);
+		} catch (err) {
+			if (!(err instanceof CantRecord)) throw err;
+			toasts.error(err.message);
+		} finally {
+			place.stop();
+		}
+	}
+	async function endRecording(isThrown = false) {
+		if (!isMine) return;
+		isMine = false;
+		const id = recording.now?.id;
+		const [{ stop, discard }, { takeOut }] = await Promise.all([
+			import('../../recording/recorder'),
+			import('../../docs/audioLines')
+		]);
+		if (!isThrown) {
+			await stop();
+			return announce('The voice note is kept');
+		}
+		if (id && !editor.isDestroyed) takeOut(editor.view, fileUrl(ws, id));
+		await discard();
+		announce('The voice note is thrown away');
+	}
+	let isGone = false;
+	onDestroy(() => {
+		isGone = true;
+		void endRecording();
+	});
+
 	/**
 	 * A block from the `/` menu's list, put in from the toolbar: a kind of
 	 * line changes the line the caret is on, anything else goes on a line
@@ -1498,6 +1548,18 @@
 {/if}
 {#if comment}
 	<span class="visually-hidden" role="status">{said}</span>
+{/if}
+
+{#if isMine && recording.now?.note === noteId}
+	{#await part(() => import('./VoiceBar.svelte')) then { default: VoiceBar }}
+		<VoiceBar
+			onstop={() => void endRecording()}
+			ondiscard={() => {
+				void endRecording(true);
+				editor.view.focus();
+			}}
+		/>
+	{/await}
 {/if}
 
 {#if picking && place}

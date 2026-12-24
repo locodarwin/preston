@@ -32,6 +32,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/exchange"
 	"github.com/locodarwin/preston/server/internal/files"
 	"github.com/locodarwin/preston/server/internal/httpapi"
+	"github.com/locodarwin/preston/server/internal/inbound"
 	"github.com/locodarwin/preston/server/internal/jobs"
 	"github.com/locodarwin/preston/server/internal/keyfile"
 	"github.com/locodarwin/preston/server/internal/mail"
@@ -260,8 +261,8 @@ func serve(args []string) error {
 	syncSvc.SetHandOverNotice(notify.SubnotebookHandedOver)
 	acc.SetNotices(notifier)
 	acc.SetContent(syncSvc)
-	answers, meaning := cfg.Models()
-	asker := asking.New(st, syncSvc, log, asking.Config{Answers: answers, Meaning: meaning, Local: cfg.Local == "on", Secrets: keyfile.At(cfg.DataDir)})
+	answers, meaning, speech := cfg.Models()
+	asker := asking.New(st, syncSvc, log, asking.Config{Answers: answers, Meaning: meaning, Speech: speech, Files: attachments, Local: cfg.Local == "on", Secrets: keyfile.At(cfg.DataDir)})
 	exportHour, exportKeep := cfg.Exports()
 	exports := exchange.NewSchedule(st, syncSvc, attachments, log, runner, exchange.ScheduleConfig{
 		Dir: cfg.ExportDir, Hour: exportHour, Keep: exportKeep, Mail: queueMail(st, runner)})
@@ -309,7 +310,12 @@ func serve(args []string) error {
 	proxies, _ := cfg.ProxyNets() // validated by config
 	// Checked when the settings were read.
 	imageLinkAllow, _ := cfg.ImageLinkAddresses()
+	mailbox, mailboxDone, err := startMailbox(ctx, cfg, st, log, syncSvc, attachments, rewritten)
+	if err != nil {
+		return err
+	}
 	deps := httpapi.Deps{
+		Mailbox: mailbox, MailboxAddress: cfg.InboundAddress,
 		Log:             log,
 		DB:              d,
 		Web:             webui.FS(),
@@ -437,11 +443,39 @@ func serve(args []string) error {
 	case <-shutdownCtx.Done():
 		log.Warn("jobs still running at shutdown")
 	}
+	select {
+	case <-mailboxDone:
+	case <-shutdownCtx.Done():
+		log.Warn("still reading the mailbox at shutdown")
+	}
 	// A copy made of the database until now is an older one from now on.
 	if e := backup.Count(shutdownCtx, st, cfg.DataDir); e != nil {
 		log.Warn("count the database", "err", e)
 	}
 	return err
+}
+
+// startMailbox reads the mailbox that notes are emailed to until ctx ends, and closes done
+// once it has stopped. Without one the reader is nil.
+func startMailbox(ctx context.Context, cfg config.Config, st *store.Store, log *slog.Logger, s *syncer.Service, fs *files.Store, after <-chan struct{}) (*inbound.Reader, <-chan struct{}, error) {
+	done := make(chan struct{})
+	if cfg.IMAPURL == "" {
+		close(done)
+		return nil, done, nil
+	}
+	r, err := inbound.NewReader(inbound.New(st, log, s, fs, cfg.InboundAddress), cfg.IMAPURL, cfg.IMAPEvery(), cfg.IMAPAfter == "delete")
+	if err != nil {
+		return nil, nil, err
+	}
+	go func() {
+		defer close(done)
+		select {
+		case <-after:
+			r.Run(ctx)
+		case <-ctx.Done():
+		}
+	}()
+	return r, done, nil
 }
 
 // rewriteWait is how long the server puts off answering for rewriteBodies.
@@ -653,6 +687,12 @@ func configCheck(args []string) error {
 		what, err = checkAddress(c, cfg.BaseURL, instance)
 		done()
 		report("Address", what, err)
+		if cfg.IMAPURL != "" {
+			c, done = check()
+			what, err = inbound.CheckMailbox(c, cfg.IMAPURL)
+			done()
+			report("The mailbox notes are emailed to", what, err)
+		}
 	}
 	if problems > 0 {
 		return fmt.Errorf("%d %s to fix", problems, map[bool]string{true: "problem", false: "problems"}[problems == 1])

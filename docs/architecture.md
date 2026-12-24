@@ -385,6 +385,8 @@ Each time, three things decide what is sent, and `sendable` and `asked` in `sync
 
 **Asking.** `ask.go` ranks passages by words (BM25) and by meaning, and takes up to 12 of the best of both. Their texts are read last, as whoever asks sees the notes at that moment. `POST /asking/questions` answers in lines of JSON as the model writes. What it writes passes `clean.go`: words get through, and `[n]` as a link to passage n where that was sent. Pictures, links, other numbers and addresses that no passage has are left out. The model has no tools, so a note that tells it to do something can at most make the answer worse. Neither questions, notes nor what the model's server answers are logged.
 
+**Speech.** `hear.go` sends a recording that is a file of a note to the server for speech, by the same three rules, and answers with the text. It writes nothing. The page that asked puts the text under the player, as an ordinary foldable section with plain words in it (`docs/spoken.ts`), so it syncs, exports and is found like the rest of the note. Those that are to be turned into text without asking are listed on the device that recorded them (`recording/toWrite.ts`), and it is done once their player is on the page and the file is on the server.
+
 **Export and import.** An export has the rows that sync knows, and nothing of asking is one: not the passages and vectors, not who turned what on, not the model's address or key. A note that is imported is read for its meaning like one that was written, where that is on.
 
 ## Saving what is typed
@@ -496,6 +498,8 @@ A picture in a note's text works with no connection. There is one way for it, wi
 
 An SVG can carry scripts, and ask for other files. The app only ever shows one as an image, in which nothing runs and nothing is loaded. A photo that waits here gets a `blob:` address, which is one of the app's own: what is opened at it is a page of this Preston. So an SVG, and whatever else might be read as a page, gets a `data:` address instead (`pictureAddress.ts`), which has no origin and which a page can't open in a tab. That is so in notes, in Recovered text and in Files. At its own address the server sends an SVG with rules that let nothing in it run or load, and the copy a device keeps of it has the same (`asServed` in `fileCache.ts`).
 
+**A sound goes the same way.** A voice note, or an audio file dropped in, is a file of its note and a link to it, alone in its paragraph with the title "Audio" (`docs/audioLine.ts`), and a player shows in its place. A voice note chooses its ID as it begins, and its link goes into the text then. What is recorded is written to IndexedDB every two seconds (`web/src/lib/recording/store.ts`) under a lock with the recording's name. When its window goes, however it goes, the browser frees the lock, and another window, or the next one that opens, makes a file of the pieces (`left.ts`), which goes up as a picture does. Browsers leave the length out of the WebM they record, so it is put in then (`sound.ts`).
+
 **Who may see a file can change, though the file never does.** A browser keeps each file and picture it fetched, and asks the server each time before it shows it (`no-cache`, with the file's ID as its ETag): a short 304 if this person may still see it, else a 404. The service worker keeps them for when there is no connection (`fileCache.ts`). Those of a note go with the note, and when the whole copy is read again, all that it has no row for go.
 
 **When it can't go**, it is not dropped without a word:
@@ -579,6 +583,19 @@ What uses a file is known in one place, `web/src/lib/files/uses.ts`: Files, its 
 
 A note is called empty only when both agree. The server holds it to the rule for a note it lets go of (`leftNothing`), and it must have rested an hour. The device then looks at its own rows, at text still on its way out or in, and at notes under it (`web/src/lib/tidy/tidy.ts`). Moving them to the trash asks the server again first, and each op says `ifBlank`, so the server looks a last time as it does it, and `keepHistory`, so Undo has everything. Words that another device wrote in one meanwhile bring it back.
 
+## Email made into notes
+
+`server/internal/inbound` reads a mailbox over IMAP (`mailbox.go`) and makes notes of the mail to people's private addresses. Everything in an email is a stranger's:
+
+- The headers are read first (`message.go`). Without the address of someone here in them, and a From that this person allows, the rest is never read. The checks that the receiving server wrote on it (`authresults.go`) can turn a message away, and nothing in one can let it in.
+- Reading a mail header can cost the square of its length in the mail package, so the long ones count as missing.
+- A message, its parts, its files and what one address takes in a day are all limited (`deliver.go`). What is turned away is a line in `inbound_mail` for the person, 20 a day at most. No sender is answered.
+- What a message had that could not be read is said at the end of its note, and `inbound_mail.partial` keeps that mail from being deleted. Only mail that is a whole note is.
+- `inbound_position` in the instance settings says how far the mailbox is read, which message is being read, and which wait to be tried again and when (`mailbox.go`). Waiting mail comes after new mail. Only the mail server's own answer that it can't give a message counts against that message, or that the server ended while reading it.
+- HTML is read into the document's own nodes (`html.go`). Only kinds of node and link that it names come through, so there is nothing to clean out. A picture is one that came along; none is fetched. Pictures other than photos and screenshots, SVG above all, are files to download.
+- The note is written through sync as the person, in the Unfiled of their My Notebook, so every rule of notes holds. Its ID and those of its files are worked out from the person, the Message-ID and a secret of the server (`inbound_secret`), so one read twice, or cut short, is one note, and nobody can take its ID first. Without a Message-ID all of its headers and its size stand in for it.
+- The address is sealed in `inbound_addresses` as other secrets are, and found by a fingerprint of it.
+
 ## Export and import
 
 An export (`server/internal/syncer/exchange*.go`) is a folder, sent as a .zip: a Markdown file for each note, in folders as the notes nest, its pictures and files beside it, and `preston.json`. That one file holds what Markdown can't: every row of the export with its fields and the clocks they were written at, a row to a line. `preston/text` has the live document of each note, so that marks that Markdown has no sign for come back too, and `preston/history` the earlier versions, if they were asked for.
@@ -592,6 +609,7 @@ An export (`server/internal/syncer/exchange*.go`) is a folder, sent as a .zip: a
 - A Markdown file that was changed after the export (its hash is in `preston.json`) counts over the live document. That is how notes edited in another program come back.
 - "Update what is there" finds a row by the ID it had, or by the one that an earlier import gave it. Field by field the newest clock wins. Texts that share a history are merged as two devices' are; of two that don't, the other is put beside, as "(imported)". An update moves nothing.
 - The file is hostile until read: limits on size, on growth, on the number of entries, rows and notes; no path that climbs; every field held to what sync would take; links that would run something are dropped.
+- Moving from the desktop app to a server (`desktop/src-tauri/src/moving.rs`) is an export with history and an import with `update` and `mine`, for each notebook. A new notebook gets an ID worked out from the one it is of (`movedFrom`), so nothing keeps track of a move: begun again, it finds what arrived. The import counts in the database what is there of the export, and the app compares that with what `preston.json` lists.
 - An import is one transaction. What it did is kept in `imports/` in the data directory for 30 days (`server/internal/exchange`), which is what Undo goes by. It is for a person alone, not for tokens or bots, and sets off no rules.
 
 ## Starting

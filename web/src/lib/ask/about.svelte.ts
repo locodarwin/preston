@@ -6,7 +6,14 @@ import { session } from '../session.svelte';
 
 export type About = Schemas['Asking'];
 
-const NONE: About = { answers: false, meaning: false, to: '', own: false, notebooks: [] };
+const NONE: About = {
+	answers: false,
+	meaning: false,
+	speech: false,
+	to: '',
+	own: false,
+	notebooks: []
+};
 
 class Asked {
 	now = $state.raw<About>(NONE);

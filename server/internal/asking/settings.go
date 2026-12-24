@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -28,7 +29,9 @@ import (
 type Config struct {
 	// Answers and Meaning are the models set where the server is started. Then they can't be
 	// changed in the app.
-	Answers, Meaning llm.Place
+	Answers, Meaning, Speech llm.Place
+	// Files are the notes' files, for the recordings in them.
+	Files Files
 	// Local is the desktop app's mode, which sends nothing anywhere.
 	Local bool
 	// Secrets seals the keys.
@@ -47,6 +50,8 @@ type Service struct {
 	// looks is how often they may look for what is close in meaning, as they type.
 	looks *ratelimit.Limiter
 	busy  turns
+	// hears is busy for recordings, which take long.
+	hears turns
 	// wake has the notes read now (reading.go).
 	wake chan struct{}
 	// rest is how long a note is left alone after a change before it is read.
@@ -61,7 +66,7 @@ type Service struct {
 func New(st *store.Store, sync *syncer.Service, log *slog.Logger, cfg Config) *Service {
 	return &Service{
 		st: st, sync: sync, log: log, cfg: cfg, model: llm.New(),
-		often: ratelimit.New(6, 20), looks: ratelimit.New(30, 30), busy: turns{of: map[string]int{}},
+		often: ratelimit.New(6, 20), looks: ratelimit.New(30, 30), busy: turns{of: map[string]int{}}, hears: turns{of: map[string]int{}},
 		wake: make(chan struct{}, 1), rest: noteRests,
 	}
 }
@@ -70,6 +75,7 @@ const (
 	settingKey = "asking"
 	answersFor = "asking.answers"
 	meaningFor = "asking.meaning"
+	speechFor  = "asking.speech"
 )
 
 // Model is a model as the admin sets it. Key is a new one, or empty to keep the one there
@@ -78,8 +84,8 @@ type Model struct {
 	Address, Model, Key string
 }
 
-// Settings are both.
-type Settings struct{ Answers, Meaning Model }
+// Settings are all of them.
+type Settings struct{ Answers, Meaning, Speech Model }
 
 // ModelState is a model as the admin is shown it.
 type ModelState struct {
@@ -93,7 +99,7 @@ type ModelState struct {
 
 // SettingsState is what the admin is shown.
 type SettingsState struct {
-	Answers, Meaning ModelState
+	Answers, Meaning, Speech ModelState
 	// Trouble is what went wrong when notes were last read for their meaning.
 	Trouble string
 	// Read is how many notes have been.
@@ -109,6 +115,7 @@ type storedModel struct {
 type stored struct {
 	Answers storedModel `json:"answers"`
 	Meaning storedModel `json:"meaning"`
+	Speech  storedModel `json:"speech"`
 }
 
 func (s *Service) load(ctx context.Context) (stored, error) {
@@ -137,17 +144,20 @@ func (s *Service) open(m storedModel, purpose string) (llm.Place, string) {
 	return p, ""
 }
 
-// Places are the models that are set.
-type Places struct{ Answers, Meaning llm.Place }
+// Places are the models that are set. Speech is the one that turns speech into text.
+type Places struct{ Answers, Meaning, Speech llm.Place }
 
 // To is where what is sent goes, for people to read, and what they agree to: the computers'
 // names. It is empty when no model is set.
 func (p Places) To() string {
 	var hosts []string
-	for _, m := range []llm.Place{p.Answers, p.Meaning} {
-		if h := m.Host(); m.Set() && (len(hosts) == 0 || hosts[0] != h) {
+	for _, m := range []llm.Place{p.Answers, p.Meaning, p.Speech} {
+		if h := m.Host(); m.Set() && !slices.Contains(hosts, h) {
 			hosts = append(hosts, h)
 		}
+	}
+	if n := len(hosts); n > 2 {
+		return strings.Join(hosts[:n-1], ", ") + " and " + hosts[n-1]
 	}
 	return strings.Join(hosts, " and ")
 }
@@ -156,8 +166,8 @@ func (s *Service) places(ctx context.Context) (Places, error) {
 	if s.cfg.Local {
 		return Places{}, nil
 	}
-	out := Places{Answers: s.cfg.Answers, Meaning: s.cfg.Meaning}
-	if out.Answers.Set() && out.Meaning.Set() {
+	out := Places{Answers: s.cfg.Answers, Meaning: s.cfg.Meaning, Speech: s.cfg.Speech}
+	if out.Answers.Set() && out.Meaning.Set() && out.Speech.Set() {
 		return out, nil
 	}
 	set, err := s.load(ctx)
@@ -169,6 +179,9 @@ func (s *Service) places(ctx context.Context) (Places, error) {
 	}
 	if !out.Meaning.Set() {
 		out.Meaning, _ = s.open(set.Meaning, meaningFor)
+	}
+	if !out.Speech.Set() {
+		out.Speech, _ = s.open(set.Speech, speechFor)
 	}
 	return out, nil
 }
@@ -186,7 +199,7 @@ func (s *Service) AdminState(ctx context.Context) (SettingsState, error) {
 		_, problem := s.open(m, purpose)
 		return ModelState{Address: m.Address, Model: m.Model, KeySaved: m.Key != "", Problem: problem}
 	}
-	out := SettingsState{Answers: state(set.Answers, answersFor, s.cfg.Answers), Meaning: state(set.Meaning, meaningFor, s.cfg.Meaning)}
+	out := SettingsState{Answers: state(set.Answers, answersFor, s.cfg.Answers), Meaning: state(set.Meaning, meaningFor, s.cfg.Meaning), Speech: state(set.Speech, speechFor, s.cfg.Speech)}
 	s.mu.Lock()
 	out.Trouble = s.trouble
 	s.mu.Unlock()
@@ -251,7 +264,10 @@ func (s *Service) typed(ctx context.Context, in Settings) (Places, error) {
 	if out.Answers, err = s.merged("answers", in.Answers, was.Answers, answersFor, s.cfg.Answers); err != nil {
 		return Places{}, err
 	}
-	out.Meaning, err = s.merged("meaning", in.Meaning, was.Meaning, meaningFor, s.cfg.Meaning)
+	if out.Meaning, err = s.merged("meaning", in.Meaning, was.Meaning, meaningFor, s.cfg.Meaning); err != nil {
+		return Places{}, err
+	}
+	out.Speech, err = s.merged("speech", in.Speech, was.Speech, speechFor, s.cfg.Speech)
 	return out, err
 }
 
@@ -283,6 +299,9 @@ func (s *Service) Save(ctx context.Context, in Settings) (SettingsState, error) 
 	if set.Meaning, err = seal(p.Meaning, s.cfg.Meaning, meaningFor); err != nil {
 		return SettingsState{}, err
 	}
+	if set.Speech, err = seal(p.Speech, s.cfg.Speech, speechFor); err != nil {
+		return SettingsState{}, err
+	}
 	raw, err := json.Marshal(set)
 	if err != nil {
 		return SettingsState{}, err
@@ -303,10 +322,10 @@ type Tried struct {
 
 // Try asks each model typed for a little, with nothing of anyone's notes. One that is not
 // set has an empty Message.
-func (s *Service) Try(ctx context.Context, in Settings) (answers, meaning Tried, err error) {
+func (s *Service) Try(ctx context.Context, in Settings) (answers, meaning, speech Tried, err error) {
 	p, err := s.typed(ctx, in)
 	if err != nil {
-		return answers, meaning, err
+		return answers, meaning, speech, err
 	}
 	var wait sync.WaitGroup
 	if p.Answers.Set() {
@@ -328,8 +347,15 @@ func (s *Service) Try(ctx context.Context, in Settings) (answers, meaning Tried,
 			meaning = tried(err, "It says what a text means.")
 		})
 	}
+	if p.Speech.Set() {
+		wait.Go(func() {
+			// A server that hears nothing in silence has answered.
+			_, err := s.model.Hear(ctx, p.Speech, quiet())
+			speech = tried(err, "It turns speech into text.")
+		})
+	}
 	wait.Wait()
-	return answers, meaning, ctx.Err()
+	return answers, meaning, speech, ctx.Err()
 }
 
 func tried(err error, ok string) Tried {

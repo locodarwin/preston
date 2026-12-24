@@ -18,7 +18,7 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 
 - **For one person.** Keep real notes in it by yourself, on as many devices as you like. Two people changing the same line of a note at the same moment can still double or lose words there, so don't share a notebook with notes that matter yet. The same goes for typing in one note on two of your own devices at once.
 - **Reload every window after an update.** An old and a new version open side by side can get out of step.
-- **Not in it yet:** import and export, bots, and the desktop app.
+- **Not in this test build:** the desktop app, which is built on its own.
 
 ## Things to try
 
@@ -39,6 +39,8 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 - **Export and import.** Export a notebook, a subnotebook or some notes as a .zip that reads without Preston, and import it into any notebook. Or export as web pages, Word or PDF. Import folders of Markdown (Obsidian vaults too), Word, HTML, Evernote, Google Keep, Notion, Joplin, DokuWiki, and pages from Mila.
 - **Bots, tokens and rules.** Settings: a bot has its own name, picture and tokens, and reaches only the places you tick. Take back all it did in one press. An MCP server is at /api/v1/mcp. Rules move, tag or pin a note by itself, such as one tagged #recipe.
 - **Ask your notes.** Needs the address of a language model (Settings, Admin, Language model), and each notebook turned on (Settings, Ask your notes). Then ask from search, find notes close in meaning, or summarize a long note. Off at first, and not yet tried with a real model.
+- **Voice notes.** Record into a note from Insert, `/voice` or Quick note. Without a connection it is kept and sent later. It becomes text where the server has a speech server (Settings, Admin, Language model).
+- **Email to notes.** Where the server has a mailbox, make an address in Settings, Email to notes. What is sent there becomes a note in Unfiled.
 - **PIN lock.** Settings, Security: covers Preston after any number of minutes, or when asked. Off at first. It hides the app and doesn't encrypt.
 - **Link titles and sharing.** A pasted link can get its page's title (Settings, Preferences; off at first). On Android, with Preston installed from https, other apps can share to it.
 - **Drawings.** Open one: layers, groups, alignment, more shapes, curves. Save it as SVG or PNG, or open an SVG file from Insert a drawing.

@@ -1087,6 +1087,42 @@ func (e DrawingShapePatchStyleToSide) Valid() bool {
 	}
 }
 
+// Defines values for EmailedInOutcome.
+const (
+	EmailedInOutcomeAutomatic EmailedInOutcome = "automatic"
+	EmailedInOutcomeFailed    EmailedInOutcome = "failed"
+	EmailedInOutcomeForged    EmailedInOutcome = "forged"
+	EmailedInOutcomeLimit     EmailedInOutcome = "limit"
+	EmailedInOutcomeMade      EmailedInOutcome = "made"
+	EmailedInOutcomeSender    EmailedInOutcome = "sender"
+	EmailedInOutcomeSpam      EmailedInOutcome = "spam"
+	EmailedInOutcomeTooLarge  EmailedInOutcome = "too_large"
+)
+
+// Valid indicates whether the value is a known member of the EmailedInOutcome enum.
+func (e EmailedInOutcome) Valid() bool {
+	switch e {
+	case EmailedInOutcomeAutomatic:
+		return true
+	case EmailedInOutcomeFailed:
+		return true
+	case EmailedInOutcomeForged:
+		return true
+	case EmailedInOutcomeLimit:
+		return true
+	case EmailedInOutcomeMade:
+		return true
+	case EmailedInOutcomeSender:
+		return true
+	case EmailedInOutcomeSpam:
+		return true
+	case EmailedInOutcomeTooLarge:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GivenSubnotebookRole.
 const (
 	GivenSubnotebookRoleCommenter GivenSubnotebookRole = "commenter"
@@ -2269,6 +2305,9 @@ const (
 	SecurityEventKindAuthenticatorAdded   SecurityEventKind = "authenticator_added"
 	SecurityEventKindAuthenticatorRemoved SecurityEventKind = "authenticator_removed"
 	SecurityEventKindEmailChanged         SecurityEventKind = "email_changed"
+	SecurityEventKindEmailInEnded         SecurityEventKind = "email_in_ended"
+	SecurityEventKindEmailInMade          SecurityEventKind = "email_in_made"
+	SecurityEventKindEmailInSenders       SecurityEventKind = "email_in_senders"
 	SecurityEventKindInviteAccepted       SecurityEventKind = "invite_accepted"
 	SecurityEventKindOrgLinked            SecurityEventKind = "org_linked"
 	SecurityEventKindOrgSignInChanged     SecurityEventKind = "org_sign_in_changed"
@@ -2307,6 +2346,12 @@ func (e SecurityEventKind) Valid() bool {
 	case SecurityEventKindAuthenticatorRemoved:
 		return true
 	case SecurityEventKindEmailChanged:
+		return true
+	case SecurityEventKindEmailInEnded:
+		return true
+	case SecurityEventKindEmailInMade:
+		return true
+	case SecurityEventKindEmailInSenders:
 		return true
 	case SecurityEventKindInviteAccepted:
 		return true
@@ -2942,6 +2987,9 @@ type AdminStatus struct {
 	// LatestSchema The newest migration this binary carries.
 	LatestSchema int64 `json:"latestSchema"`
 
+	// Mailbox The mailbox that notes are emailed to. Absent when none is set.
+	Mailbox *MailboxStatus `json:"mailbox,omitempty"`
+
 	// MigratedAt When the last migration ran.
 	MigratedAt *time.Time `json:"migratedAt,omitempty"`
 	Passkeys   bool       `json:"passkeys"`
@@ -3094,6 +3142,9 @@ type Asking struct {
 	// Own Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own.
 	Own bool `json:"own"`
 
+	// Speech Whether recordings are turned into text.
+	Speech bool `json:"speech"`
+
 	// To Where what is sent goes: the names of the computers. Empty when there is no language model.
 	To string `json:"to"`
 }
@@ -3166,6 +3217,7 @@ type AskingPiece struct {
 type AskingSettings struct {
 	Answers AskingModel `json:"answers"`
 	Meaning AskingModel `json:"meaning"`
+	Speech  AskingModel `json:"speech"`
 }
 
 // AskingState defines model for AskingState.
@@ -3174,7 +3226,8 @@ type AskingState struct {
 	Meaning AskingModelState `json:"meaning"`
 
 	// Read How many notes have been read for what they mean.
-	Read int `json:"read"`
+	Read   int              `json:"read"`
+	Speech AskingModelState `json:"speech"`
 
 	// Trouble What went wrong when they were last read.
 	Trouble *string `json:"trouble,omitempty"`
@@ -3813,6 +3866,45 @@ type DrawingShapePatchStyleStart string
 // DrawingShapePatchStyleToSide defines model for DrawingShapePatch.Style.ToSide.
 type DrawingShapePatchStyleToSide string
 
+// EmailIn Someone's private address for emailing notes in.
+type EmailIn struct {
+	// Address Where to send. Whoever has it can try, so it is not to be given to anyone.
+	Address *string `json:"address"`
+
+	// Available False where the server has no mailbox set up.
+	Available bool `json:"available"`
+	On        bool `json:"on"`
+
+	// OwnEmail The person's own address, which it always takes mail from.
+	OwnEmail string `json:"ownEmail"`
+
+	// Problem Why an address that is on can't be shown.
+	Problem *string `json:"problem"`
+
+	// Recent The mail to it lately, newest first.
+	Recent []EmailedIn `json:"recent"`
+
+	// Senders The others it takes mail from.
+	Senders []string `json:"senders"`
+}
+
+// EmailedIn defines model for EmailedIn.
+type EmailedIn struct {
+	At   time.Time `json:"at"`
+	From string    `json:"from"`
+	Id   string    `json:"id"`
+
+	// NoteId The note it made.
+	NoteId *string `json:"noteId,omitempty"`
+
+	// Outcome made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day (tried again later), too large, or not readable.
+	Outcome EmailedInOutcome `json:"outcome"`
+	Subject string           `json:"subject"`
+}
+
+// EmailedInOutcome made, or why it was turned away: a sender not allowed, an automatic answer, marked as spam, not from whom it says by the mail server's own checks, past what one address takes in a day (tried again later), too large, or not readable.
+type EmailedInOutcome string
+
 // Error defines model for Error.
 type Error struct {
 	// Error A stable code, such as not_found or forbidden.
@@ -4101,6 +4193,9 @@ type HeldFile struct {
 
 // ImportInto defines model for ImportInto.
 type ImportInto struct {
+	// Mine Whether whoever made the export is who imports it, as when notes move from another Preston: their comments are then theirs here, whatever they are called.
+	Mine *bool `json:"mine,omitempty"`
+
 	// Subnotebook The subnotebook that takes all of it. Without one its subnotebooks come beside those of the notebook, and what is in none comes to your Unfiled.
 	Subnotebook *string `json:"subnotebook,omitempty"`
 
@@ -4242,6 +4337,9 @@ type MadeImport struct {
 	// First The ID of one of them.
 	First *string `json:"first,omitempty"`
 
+	// Here How many of the export's things there are in the notebook now, by the names sync has for them, made by this or there before. note_version is the earlier versions of the notes.
+	Here map[string]int `json:"here"`
+
 	// Notes How many notes it made or changed.
 	Notes int `json:"notes"`
 }
@@ -4254,6 +4352,19 @@ type MadeNote struct {
 // MadeNotes defines model for MadeNotes.
 type MadeNotes struct {
 	Ids []string `json:"ids"`
+}
+
+// MailboxStatus The mailbox that notes are emailed to. Absent when none is set.
+type MailboxStatus struct {
+	// Address What people's addresses look like, with {token} for the private part.
+	Address string `json:"address"`
+
+	// Host The mail server.
+	Host        string     `json:"host"`
+	LastCheckAt *time.Time `json:"lastCheckAt,omitempty"`
+
+	// LastError Why the last look in it failed.
+	LastError *string `json:"lastError,omitempty"`
 }
 
 // Member defines model for Member.
@@ -4277,6 +4388,13 @@ type NewApiToken struct {
 	// Secret The token to send as Authorization: Bearer; shown only once.
 	Secret string   `json:"secret"`
 	Token  ApiToken `json:"token"`
+}
+
+// NewNotebook defines model for NewNotebook.
+type NewNotebook struct {
+	// MovedFrom The ID, in another Preston, of the notebook that is to move into this one. Asked for again by the same person it is the notebook made the first time, as long as they own it. It starts with no templates.
+	MovedFrom *string `json:"movedFrom,omitempty"`
+	Name      string  `json:"name"`
 }
 
 // Note A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.
@@ -5277,6 +5395,9 @@ type Preferences struct {
 	// ThemeAnswers The notebook themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100.
 	ThemeAnswers []openapi_types.UUID `json:"themeAnswers"`
 
+	// VoiceText Whether a voice note one records is turned into text without asking, where this Preston can and its notebook is turned on. Off by default.
+	VoiceText bool `json:"voiceText"`
+
 	// WeekStart The first day of the week; auto follows the device's region.
 	WeekStart PreferencesWeekStart `json:"weekStart"`
 }
@@ -5340,6 +5461,9 @@ type PreferencesPatch struct {
 
 	// ThemeAnswers The notebook themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100.
 	ThemeAnswers *[]openapi_types.UUID `json:"themeAnswers,omitempty"`
+
+	// VoiceText Whether a voice note one records is turned into text without asking, where this Preston can and its notebook is turned on. Off by default.
+	VoiceText *bool `json:"voiceText,omitempty"`
 
 	// WeekStart The first day of the week; auto follows the device's region.
 	WeekStart *PreferencesPatchWeekStart `json:"weekStart,omitempty"`
@@ -6402,6 +6526,12 @@ type DeleteAccountJSONBody struct {
 type RequestEmailChangeJSONBody struct {
 	// Email The new address.
 	Email string `json:"email"`
+}
+
+// SetEmailInSendersJSONBody defines parameters for SetEmailInSenders.
+type SetEmailInSendersJSONBody struct {
+	// Senders The other addresses. Ten at most.
+	Senders []string `json:"senders"`
 }
 
 // ListNotificationsParams defines parameters for ListNotifications.
@@ -7585,6 +7715,9 @@ type DeleteAccountJSONRequestBody DeleteAccountJSONBody
 // RequestEmailChangeJSONRequestBody defines body for RequestEmailChange for application/json ContentType.
 type RequestEmailChangeJSONRequestBody RequestEmailChangeJSONBody
 
+// SetEmailInSendersJSONRequestBody defines body for SetEmailInSenders for application/json ContentType.
+type SetEmailInSendersJSONRequestBody SetEmailInSendersJSONBody
+
 // ClearNotificationsJSONRequestBody defines body for ClearNotifications for application/json ContentType.
 type ClearNotificationsJSONRequestBody ClearNotificationsJSONBody
 
@@ -7634,7 +7767,7 @@ type CreateApiTokenJSONRequestBody CreateApiTokenJSONBody
 type SetApiTokenReachJSONRequestBody = TokenReach
 
 // CreateNotebookJSONRequestBody defines body for CreateNotebook for application/json ContentType.
-type CreateNotebookJSONRequestBody = NameRequest
+type CreateNotebookJSONRequestBody = NewNotebook
 
 // RenameNotebookJSONRequestBody defines body for RenameNotebook for application/json ContentType.
 type RenameNotebookJSONRequestBody = NameRequest
@@ -8299,6 +8432,18 @@ type ServerInterface interface {
 	// (POST /me/email)
 	RequestEmailChange(w http.ResponseWriter, r *http.Request)
 
+	// (DELETE /me/email-in)
+	EndEmailIn(w http.ResponseWriter, r *http.Request)
+
+	// (GET /me/email-in)
+	GetEmailIn(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/email-in)
+	MakeEmailIn(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /me/email-in)
+	SetEmailInSenders(w http.ResponseWriter, r *http.Request)
+
 	// (GET /me/notifications)
 	ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams)
 
@@ -8433,6 +8578,9 @@ type ServerInterface interface {
 
 	// (GET /notebooks/{notebookId}/attachments/{attachmentId}/file)
 	DownloadAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, attachmentId AttachmentId)
+
+	// (POST /notebooks/{notebookId}/attachments/{attachmentId}/words)
+	HearAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, attachmentId AttachmentId)
 
 	// (PUT /notebooks/{notebookId}/daily-notes/{day})
 	DailyNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, day string)
@@ -10175,6 +10323,62 @@ func (siw *ServerInterfaceWrapper) RequestEmailChange(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// EndEmailIn operation middleware
+func (siw *ServerInterfaceWrapper) EndEmailIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndEmailIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEmailIn operation middleware
+func (siw *ServerInterfaceWrapper) GetEmailIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEmailIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeEmailIn operation middleware
+func (siw *ServerInterfaceWrapper) MakeEmailIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeEmailIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetEmailInSenders operation middleware
+func (siw *ServerInterfaceWrapper) SetEmailInSenders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetEmailInSenders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListNotifications operation middleware
 func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *http.Request) {
 
@@ -11097,6 +11301,41 @@ func (siw *ServerInterfaceWrapper) DownloadAttachment(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DownloadAttachment(w, r, notebookId, attachmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HearAttachment operation middleware
+func (siw *ServerInterfaceWrapper) HearAttachment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attachmentId" -------------
+	var attachmentId AttachmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attachmentId", r.PathValue("attachmentId"), &attachmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attachmentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HearAttachment(w, r, notebookId, attachmentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18972,6 +19211,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/files-usage", wrapper.GetFilesUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/untidy", wrapper.GetUntidy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/file-uses", wrapper.GetFileUses)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/email-in", wrapper.EndEmailIn)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/email-in", wrapper.GetEmailIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/email-in", wrapper.MakeEmailIn)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/email-in", wrapper.SetEmailInSenders)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/tokens", wrapper.ListApiTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/tokens", wrapper.CreateApiToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/tokens/{tokenId}", wrapper.RevokeApiToken)
@@ -19000,6 +19243,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/asking/close", wrapper.FindClose)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/asking/questions", wrapper.AskNotes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/summary", wrapper.SummarizeNote)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/attachments/{attachmentId}/words", wrapper.HearAttachment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/asking", wrapper.GetAskingSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/asking", wrapper.SaveAskingSettings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/asking/try", wrapper.TryAskingSettings)

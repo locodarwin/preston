@@ -111,6 +111,40 @@ export async function keepPicture(ws: string, note: string, file: File): Promise
 	return id;
 }
 
+/**
+ * Keeps a sound of a note on this device, to go up as a picture does: call sendPictures.
+ * It has the ID that a recording had from its start, or a new one.
+ */
+export async function keepSound(
+	{
+		ws,
+		note,
+		name,
+		mime,
+		user = engine.user ?? ''
+	}: Omit<Partial<Picture>, 'bytes'> & Pick<Picture, 'ws' | 'note' | 'name' | 'mime'>,
+	sound: Blob,
+	id = timedUuid()
+): Promise<string> {
+	let bytes: Blob;
+	try {
+		bytes = new Blob([await sound.arrayBuffer()], { type: mime });
+	} catch (err) {
+		console.warn('Preston: a sound could not be read:', err);
+		throw new NotTaken(`${name} could not be read.`);
+	}
+	try {
+		await storePictures([{ id, ws, user, file: '', subnotebook: '', note, name, mime, bytes }]);
+	} catch (err) {
+		console.warn('Preston: a sound could not be kept on this device:', err);
+		throw new NoRoom(
+			`${name} could not be added. This device has no room to keep it until it is sent.`
+		);
+	}
+	waiting.add({ id, user, ws, note });
+	return id;
+}
+
 /** A file for a note, still to be put in local.pictures, and where it will be. */
 export function fileOfNote(
 	ws: string,

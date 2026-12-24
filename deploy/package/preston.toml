@@ -28,3 +28,8 @@ trusted_proxies = "127.0.0.1/32,::1/128"
 # links are written to the log (journalctl -u preston).
 # smtp_url = "smtps://user:password@smtp.example.com:465"
 # mail_from = "Preston <preston@example.com>"
+
+# A mailbox for people to email notes to, and what their addresses in it look
+# like. docs/hosting.md, "Emailing notes in", says more.
+# imap_url = "imaps://user:password@imap.example.com:993/INBOX"
+# inbound_address = "preston+{token}@example.com"

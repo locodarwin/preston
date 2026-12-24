@@ -71,6 +71,11 @@ const (
 	// EventTokenReachChanged is the notebooks one of the person's tokens
 	// reaches changed; detail names the token.
 	EventTokenReachChanged = "token_reach_changed"
+	// EventEmailInMade is a new address for emailing notes in, EventEmailInSenders the
+	// others it takes mail from changed (detail: them), EventEmailInEnded it turned off.
+	EventEmailInMade    = "email_in_made"
+	EventEmailInSenders = "email_in_senders"
+	EventEmailInEnded   = "email_in_ended"
 )
 
 // How someone signed in, and who changed something for them.

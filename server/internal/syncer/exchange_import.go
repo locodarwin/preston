@@ -33,6 +33,9 @@ type ImportInto struct {
 	// Update changes what an earlier import made, or what the export was made of, rather
 	// than to make all of it again.
 	Update bool `json:"update"`
+	// Mine says that whoever made the export is who imports it, by another name perhaps, as
+	// when notes move from one Preston to another: what they said there is theirs here.
+	Mine bool `json:"mine"`
 }
 
 // Keeper keeps the bytes of files.
@@ -632,7 +635,7 @@ var mentions = regexp.MustCompile(`@\[([^\]\n]{1,100})\]\(user:([A-Za-z0-9-]{1,6
 // isMe says whether someone in the export is whoever imports it. On another Preston they
 // have another ID, and go by the same name.
 func (p *importPlan) isMe(id string) bool {
-	return id == p.v.userID || p.f.about.People[id] != "" && p.f.about.People[id] == p.me
+	return id == p.v.userID || p.into.Mine && id == p.f.about.By.ID || p.f.about.People[id] != "" && p.f.about.People[id] == p.me
 }
 
 // onNotes plans what is on the notes, but for the files they link to.
@@ -904,9 +907,10 @@ func (p *importPlan) searches(ctx context.Context) error {
 			p.edit(e, in, was, values)
 			continue
 		}
-		if slices.ContainsFunc(own, func(r *row) bool {
+		if i := slices.IndexFunc(own, func(r *row) bool {
 			return r.values["name"] == values["name"] && r.values["query"] == values["query"] && sameValue(r.values["filters"], values["filters"])
-		}) {
+		}); i >= 0 {
+			p.ids[in.id] = own[i].id
 			p.same++
 			continue
 		}
@@ -996,9 +1000,10 @@ func (p *importPlan) themes(ctx context.Context) error {
 			p.edit(e, in, was, values)
 			continue
 		}
-		if slices.ContainsFunc(own, func(r *row) bool {
+		if i := slices.IndexFunc(own, func(r *row) bool {
 			return r.values["name"] == values["name"] && sameValue(r.values["body"], values["body"])
-		}) {
+		}); i >= 0 {
+			p.ids[in.id] = own[i].id
 			p.same++
 			continue
 		}
@@ -1297,6 +1302,64 @@ type Imported struct {
 	// Notes is how many notes it made or changed, and First one of them to show.
 	Notes int    `json:"notes"`
 	First string `json:"first"`
+	// Here is how many of the export's rows there are in the notebook after it, by the kind of
+	// thing, made now or there before; and under pastVersions how many earlier versions.
+	Here map[string]int `json:"here"`
+}
+
+// pastVersions is what the earlier versions of notes are counted as, being no rows.
+const pastVersions = "note_version"
+
+// countHere looks in the database for all that the export has, after it was written.
+func (p *importPlan) countHere(ctx context.Context, tx *sql.Tx) (map[string]int, error) {
+	d := p.s.st.DB()
+	out := map[string]int{}
+	for _, name := range syncOrder {
+		rows := p.f.rows[name]
+		if name == updateRows || len(rows) == 0 {
+			continue
+		}
+		var ids []string
+		for _, in := range rows {
+			if id := p.ids[in.id]; id != "" {
+				ids = append(ids, id)
+			}
+		}
+		here := map[string]bool{}
+		if err := p.each(ids, func(marks string, args []any) error {
+			found, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM "+entities[name].table+" WHERE id IN ("+marks+") AND deleted_at IS NULL"), args...)
+			for _, id := range found {
+				here[id] = true
+			}
+			return err
+		}); err != nil {
+			return nil, err
+		}
+		for _, in := range rows {
+			if here[p.ids[in.id]] {
+				out[name]++
+			}
+		}
+	}
+	for _, in := range p.f.rows["note"] {
+		if in.history == "" || p.ids[in.id] == "" {
+			continue
+		}
+		raw, err := p.f.read(in.history, maxOneHistory)
+		if err != nil {
+			return nil, err
+		}
+		var list []json.RawMessage
+		if json.Unmarshal(raw, &list) != nil {
+			continue
+		}
+		var n int
+		if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT COUNT(*) FROM note_versions WHERE note_id = ?"), p.ids[in.id]).Scan(&n); err != nil {
+			return nil, err
+		}
+		out[pastVersions] += min(n, len(list))
+	}
+	return out, nil
 }
 
 type importedRow struct {
@@ -1501,7 +1564,12 @@ func (p *importPlan) write(ctx context.Context, q store.Queries, tx *sql.Tx, kep
 			}
 		}
 	}
-	return out, p.writeEdits(ctx, q, tx, out)
+	if err := p.writeEdits(ctx, q, tx, out); err != nil {
+		return nil, err
+	}
+	var err error
+	out.Here, err = p.countHere(ctx, tx)
+	return out, err
 }
 
 // writeEdits changes what is here already. Each goes as an op of the server's in the

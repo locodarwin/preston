@@ -1,6 +1,6 @@
 <script lang="ts">
-	// Settings, Admin, Language model: where the two are that answer questions and say what
-	// notes mean, their names and keys. A key is never sent back here.
+	// Settings, Admin, Language model: where the models are that answer questions, say what
+	// notes mean and turn speech into text, their names and keys. A key is never sent back here.
 	import { resolve } from '$app/paths';
 	import { announce } from '../../announce.svelte';
 	import { api, ApiError, call, messageOf, type Schemas } from '../../api/client';
@@ -9,26 +9,35 @@
 	import { uuid } from '../../uuid';
 	import Button from '../Button.svelte';
 
-	type Which = 'answers' | 'meaning';
-	const PARTS: { which: Which; title: string; hint: string; model: string }[] = [
+	type Which = 'answers' | 'meaning' | 'speech';
+	const PARTS: { which: Which; title: string; hint: string; model: string; address: string }[] = [
 		{
 			which: 'answers',
 			title: 'For answers',
 			hint: 'Answers questions from notes, and sums up long ones.',
-			model: 'llama3.2'
+			model: 'llama3.2',
+			address: 'http://192.168.1.20:11434/v1'
 		},
 		{
 			which: 'meaning',
 			title: 'For meaning',
 			hint: 'Finds notes by what they mean. This is another kind of model, for embeddings. It often runs at the same address.',
-			model: 'nomic-embed-text'
+			model: 'nomic-embed-text',
+			address: 'http://192.168.1.20:11434/v1'
+		},
+		{
+			which: 'speech',
+			title: 'For speech',
+			hint: 'Turns voice notes into text. This is a server of its own kind, for the common transcriptions API, as servers for Whisper have. If it knows no names of models, write whisper-1.',
+			model: 'whisper-1',
+			address: 'http://192.168.1.20:8000/v1'
 		}
 	];
 	const id = `model-${uuid()}`;
 
 	let saved = $state<Schemas['AskingState'] | null>(null);
 	const empty = () => ({ address: '', model: '', key: '' });
-	let typed = $state({ answers: empty(), meaning: empty() });
+	let typed = $state({ answers: empty(), meaning: empty(), speech: empty() });
 	let tried = $state<Partial<Record<Which, Schemas['AskingTried']>>>({});
 	let busy = $state<'' | 'try' | 'save'>('');
 	let error = $state('');
@@ -99,7 +108,7 @@
 								inputmode="url"
 								autocomplete="off"
 								spellcheck="false"
-								placeholder="http://192.168.1.20:11434/v1"
+								placeholder={p.address}
 							/>
 						</label>
 						<label>

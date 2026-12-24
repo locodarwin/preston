@@ -23,6 +23,7 @@
 	import ListCollapse from '@lucide/svelte/icons/list-collapse';
 	import ListOrdered from '@lucide/svelte/icons/list-ordered';
 	import ListTodo from '@lucide/svelte/icons/list-todo';
+	import Mic from '@lucide/svelte/icons/mic';
 	import Minus from '@lucide/svelte/icons/minus';
 	import NotebookText from '@lucide/svelte/icons/notebook-text';
 	import Network from '@lucide/svelte/icons/network';
@@ -272,9 +273,13 @@
 		image: ImageIcon,
 		diagram: Network,
 		drawing: Shapes,
+		voice: Mic,
 		'shown-note': NotebookText
 	};
-	const NAMES: Record<string, string> = { image: 'Image or SVG file' };
+	const NAMES: Record<string, string> = {
+		image: 'Image or SVG file',
+		voice: 'Voice note, up to 60 minutes'
+	};
 	const insertGroups = INSERT_GROUPS.map((g) => ({
 		name: g.name,
 		items: g.ids.flatMap((id) => {

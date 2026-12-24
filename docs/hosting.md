@@ -171,6 +171,10 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_DATABASE_URL` | SQLite in the data folder | `sqlite:///path/to/preston.db` or `postgres://user:password@host/preston`. |
 | `PRESTON_SMTP_URL` | none: email goes to the log | `smtp://user:password@host:587` or `smtps://user:password@host:465`. |
 | `PRESTON_MAIL_FROM` | `preston@` the address's host | Who Preston's email is from. |
+| `PRESTON_IMAP_URL` | none | The mailbox people [email notes to](#emailing-notes-in), such as `imaps://user:password@host:993/INBOX`. |
+| `PRESTON_INBOUND_ADDRESS` | none | What a person's address there looks like, such as `preston+{token}@example.com`. |
+| `PRESTON_IMAP_POLL` | `60` | How often to look in that mailbox, in seconds. |
+| `PRESTON_IMAP_AFTER` | `keep` | `delete` deletes mail from it that is a note now, whole. |
 | `PRESTON_TRUSTED_PROXIES` | none | Addresses or networks, separated by commas, whose `X-Forwarded-For` is believed. |
 | `PRESTON_TLS_DOMAIN` | none: HTTPS is a proxy's | The domain Preston gets its own certificate for. |
 | `PRESTON_TLS_EMAIL` | none | An address Let's Encrypt writes to about the certificate. |
@@ -190,11 +194,46 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_UPDATE_CHECK` | `off` | `on` asks GitHub once a day whether a newer Preston is out, sending nothing else. There is no release for it to find yet. |
 | `PRESTON_ASK_URL`, `PRESTON_ASK_MODEL`, `PRESTON_ASK_KEY` | none | A language model that answers questions about notes. See [Language model](#language-model). |
 | `PRESTON_MEANING_URL`, `PRESTON_MEANING_MODEL`, `PRESTON_MEANING_KEY` | none | One that finds notes by what they mean. |
+| `PRESTON_SPEECH_URL`, `PRESTON_SPEECH_MODEL`, `PRESTON_SPEECH_KEY` | none | A server that turns voice notes into text. |
 | `PRESTON_FORGET_SEALED` | `off` | `on`, for one start, gives up secrets that a lost `secret.key` can't open. See [Backups](#backups). |
 | `PRESTON_LOG_FORMAT` | `json` | `json` or `text`. |
 | `PRESTON_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 
 SQLite suits one person or a small group. For Postgres, set `POSTGRES_PASSWORD` and `PRESTON_DATABASE_URL` in `.env` as the comments in `compose.yaml` say, and start with `docker compose --profile postgres up -d`. To move from one to the other, stop Preston and run `preston migrate-db --to <url>`.
+
+## Emailing notes in
+
+People can send or forward an email to a private address of theirs and find it as a note in their Unfiled. For that, Preston reads a mailbox you give it over IMAP, about once a minute, so nothing new on your server is open to the internet. Set both of these and restart Preston:
+
+```sh
+PRESTON_IMAP_URL=imaps://user:password@imap.example.com:993/INBOX
+PRESTON_INBOUND_ADDRESS=preston+{token}@example.com
+```
+
+Each person then makes their address in Settings, Email to notes. `preston config check` tries the mailbox without reading anything, and Settings, Admin shows how the last look in it went.
+
+**The address.** `{token}` stands for each person's private part. The address has to deliver to the mailbox. Either of these does:
+
+- `preston+{token}@example.com`, for the mailbox `preston@example.com` of a provider that delivers `preston+anything@` to it. Most do. Send yourself a test first.
+- `{token}@in.example.com`, for a domain or subdomain that delivers everything to one mailbox.
+
+**The mailbox.** `imaps://` is encrypted from the start, usually on port 993. `imap://` turns to it with STARTTLS, usually on port 143. Write characters such as `@` in the user name or password as `%40`. The path names the folder. Preston signs in with a password: many providers want an app password for that, made in the account's settings. Outlook.com and Microsoft 365 take no password over IMAP, so they don't work. For a certificate of your own that no authority signed, add `?verify=off`. On the same machine with no encryption, add `?tls=none`.
+
+A mailbox of its own is best. In one with other mail, Preston reads the headers of everything to find its own addresses, and the rest of a message only when someone here takes mail from its sender. It starts from the newest mail, marks nothing as read and leaves everything there.
+
+With `PRESTON_IMAP_AFTER=delete` it deletes the mail that became a note with all that was in it. The rest stays in the mailbox: what was turned away, what could not be read, and mail that something is missing of in its note, which says so at the end.
+
+**What is tried again.** Mail over someone's daily limit, and mail with files while the disk is almost full, is tried again every hour, for up to 30 days. A message that the mail server can't hand over is tried three times, over more than an hour, and is then passed over and listed as not made a note. Other mail does not wait for any of these. A connection that breaks never counts against a message.
+
+**What keeps strangers out.** The From line of an email can be faked. Preston goes by the checks that the receiving mail server writes on each message (Authentication-Results), and turns away what fails them:
+
+- Mail that passes, for the domain it says it is from, is taken.
+- Mail with such a header that proves nothing is turned away, as is mail that fails. That is a header without a result for SPF, DKIM or DMARC, one that says `none`, and one whose results are for another domain. If mail from a sender you know is turned away like this, their domain has none of the three set up.
+- Mail with no such header at all is taken. The mail server does not write any then, and a sender could add one, so turning it away would keep nobody out. That leaves only the private address itself to go by, so pick a provider that writes the header.
+
+Mail to an address nobody has is dropped, and nobody is ever answered. An address makes at most 50 notes a day, of 200 MB together.
+
+The addresses are sealed in the database with `secret.key`. The mailbox's password is only in Preston's settings.
 
 ## Language model
 
@@ -206,6 +245,8 @@ There are two, and either works without the other. One writes: it answers questi
 - **Each person turns it on** for the notebooks they own, in Settings, Ask your notes, and is told the name of the computer their notes go to. If you set a model on another computer, it is off for everyone until they turn it on again.
 - **What is sent** is the pieces of notes that a question is answered from, a note that is summed up, and, to find by meaning, each note once and again after it changes. The model gets it in plain text over `http://`, so for one outside your network use an `https://` address.
 - **What notes mean is kept** in the database, about a kilobyte for each half page. It is made again from the notes if it is lost.
+
+A third, for speech, turns voice notes into text. It is a server with the common transcriptions API (`/audio/transcriptions`), as servers for Whisper have, set in the same place and turned on by the same choice. Its address begins the same way, such as `http://192.168.1.20:8000/v1`. A recording is sent when someone presses Turn into text on its player, or, if they chose that, when they have recorded it: the sound alone, without its name or anything of the note. An hour of speech can take a small computer an hour, and is given up after 75 minutes. A proxy in front of Preston has to let an answer take that long; Preston writes an empty line every 20 seconds meanwhile.
 
 Nothing in Preston waits for the model. When it doesn't answer, asking says so, and the rest goes on.
 
