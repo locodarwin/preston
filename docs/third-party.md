@@ -45,6 +45,10 @@ The licenses below are those named by the packages of [wooorm/dictionaries](http
 | Russian                          | BSD-3-Clause                   | Allowed. Not included yet                                                                 |
 | Turkish                          | MIT                            | Allowed. Not included yet: its word list is 9 MB                                          |
 
+## The desktop app
+
+The Rust packages it is made from are in `desktop/src-tauri/Cargo.toml`, and are not in this repository. Tauri and its plugins are under the MIT and Apache-2.0 licenses. So is `global-hotkey`, which takes the keys for a quick note from the system, and comes with the plugin of that name. `zip` (MIT) and `crc32fast` (MIT or Apache-2.0) make the readable copy of the notes from an export.
+
 ## Math
 
 [KaTeX](https://github.com/KaTeX/KaTeX) by Khan Academy and others, under the MIT license, draws math. It is a package in `web/package.json`, which diagrams need as well. Its fonts ship with it, under the SIL Open Font License.

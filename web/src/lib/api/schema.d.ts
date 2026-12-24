@@ -1705,6 +1705,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/link-titles': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Reads the title of the web page at an address, for a link pasted on its own (the linkTitles preference). The page is asked for with its address and nothing else. Only web servers on the public internet are reached, as for linked-images, and no address inside the server's network, whatever its settings allow for images. At most a megabyte is read, within 8 seconds. Refused with 422 (no_title) when there is no title to give, whatever the reason. Limited per person. */
+		post: operations['getLinkTitle'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/notebooks/{notebookId}/attachments/{attachmentId}/file': {
 		parameters: {
 			query?: never;
@@ -3308,6 +3325,8 @@ export interface components {
 			noteToolbar: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead: boolean;
+			/** @description Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default. */
+			linkTitles: boolean;
 			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
 			dailyTemplates: {
 				[key: string]: string;
@@ -3363,6 +3382,8 @@ export interface components {
 			noteToolbar?: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead?: boolean;
+			/** @description Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default. */
+			linkTitles?: boolean;
 			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
 			dailyTemplates?: {
 				[key: string]: string;
@@ -3787,6 +3808,13 @@ export interface components {
 		};
 		MadeNotes: {
 			ids: string[];
+		};
+		LinkToRead: {
+			/** @description The page's address, starting with http:// or https://. */
+			url: string;
+		};
+		LinkTitle: {
+			title: string;
 		};
 		LinkedImage: {
 			/** @description The image's address, starting with http:// or https://. */
@@ -8531,6 +8559,31 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['SyncRow'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getLinkTitle: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['LinkToRead'];
+			};
+		};
+		responses: {
+			/** @description The title, as one line of plain text of 200 letters at most. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['LinkTitle'];
 				};
 			};
 			default: components['responses']['Error'];

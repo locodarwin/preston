@@ -3904,6 +3904,17 @@ type InvitePreview struct {
 	SubnotebookRole *SubnotebookRole `json:"subnotebookRole,omitempty"`
 }
 
+// LinkTitle defines model for LinkTitle.
+type LinkTitle struct {
+	Title string `json:"title"`
+}
+
+// LinkToRead defines model for LinkToRead.
+type LinkToRead struct {
+	// Url The page's address, starting with http:// or https://.
+	Url string `json:"url"`
+}
+
 // LinkedImage defines model for LinkedImage.
 type LinkedImage struct {
 	// Url The image's address, starting with http:// or https://.
@@ -4936,6 +4947,9 @@ type Preferences struct {
 	// HideRead Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again.
 	HideRead bool `json:"hideRead"`
 
+	// LinkTitles Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default.
+	LinkTitles bool `json:"linkTitles"`
+
 	// NoteToolbar Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone).
 	NoteToolbar bool              `json:"noteToolbar"`
 	Scheme      PreferencesScheme `json:"scheme"`
@@ -4996,6 +5010,9 @@ type PreferencesPatch struct {
 
 	// HideRead Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again.
 	HideRead *bool `json:"hideRead,omitempty"`
+
+	// LinkTitles Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default.
+	LinkTitles *bool `json:"linkTitles,omitempty"`
 
 	// NoteToolbar Whether notes show the formatting toolbar in the note's bar (and above the keyboard on a phone).
 	NoteToolbar *bool                   `json:"noteToolbar,omitempty"`
@@ -7058,6 +7075,9 @@ type AcceptInviteJSONRequestBody AcceptInviteJSONBody
 // PreviewInviteJSONRequestBody defines body for PreviewInvite for application/json ContentType.
 type PreviewInviteJSONRequestBody = TokenRequest
 
+// GetLinkTitleJSONRequestBody defines body for GetLinkTitle for application/json ContentType.
+type GetLinkTitleJSONRequestBody = LinkToRead
+
 // UpdateMeJSONRequestBody defines body for UpdateMe for application/json ContentType.
 type UpdateMeJSONRequestBody = NameRequest
 
@@ -7684,6 +7704,9 @@ type ServerInterface interface {
 
 	// (POST /invites/preview)
 	PreviewInvite(w http.ResponseWriter, r *http.Request)
+
+	// (POST /link-titles)
+	GetLinkTitle(w http.ResponseWriter, r *http.Request)
 
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -9015,6 +9038,20 @@ func (siw *ServerInterfaceWrapper) PreviewInvite(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PreviewInvite(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLinkTitle operation middleware
+func (siw *ServerInterfaceWrapper) GetLinkTitle(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLinkTitle(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17590,6 +17627,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/split", wrapper.SplitNote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/attachments", wrapper.UploadNoteAttachment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/linked-images", wrapper.FetchNoteLinkedImage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/link-titles", wrapper.GetLinkTitle)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/attachments/{attachmentId}/file", wrapper.DownloadAttachment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/export", wrapper.ExportNotebook)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/imports", wrapper.StartImport)

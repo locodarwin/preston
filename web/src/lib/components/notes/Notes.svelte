@@ -19,6 +19,7 @@
 	import { keymap } from '../../keys/keymap.svelte';
 	import { layout, NOTE_TREE } from '../../layout.svelte';
 	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../noteLock';
+	import { noteByItself } from '../../noteWindow';
 	import { noteHref, noteTitle, placeHref, placeName, whereIs } from '../../notes';
 	import { listedNotes, SORT_NAMES } from '../../noteOrder';
 	import { mayEdit } from '../../subnotebookRole';
@@ -209,7 +210,7 @@
 		}
 	}
 	const listShown = $derived(
-		phone ? (days ? days.listed : !note && !noteId) && !template : treeOpen
+		!noteByItself() && (phone ? (days ? days.listed : !note && !noteId) && !template : treeOpen)
 	);
 	let view = $state<{
 		flush(): Promise<void>;
@@ -984,7 +985,7 @@
 			notes={beside(note)}
 			{heading}
 			{phone}
-			{treeOpen}
+			treeOpen={treeOpen && !noteByItself()}
 			ontree={() => void toggleTree()}
 			onopen={open}
 			onnew={(p) => void newNote(p)}

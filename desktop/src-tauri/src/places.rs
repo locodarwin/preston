@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Places {
     /// Every place, in the order the Places screen lists them.
     #[serde(default)]
@@ -18,6 +18,18 @@ pub struct Places {
     /// When this app's updates are installed.
     #[serde(default)]
     pub updates: crate::updates::When,
+    /// The keys that open a quick note from any program (src/quick.rs), or none.
+    #[serde(default = "crate::quick::first_keys")]
+    pub quick_keys: String,
+    /// Whether closing the window leaves Preston running (src/tray.rs).
+    #[serde(default)]
+    pub keep_running: bool,
+}
+
+impl Default for Places {
+    fn default() -> Places {
+        Places { list: vec![], last: None, open_last: false, updates: Default::default(), quick_keys: crate::quick::first_keys(), keep_running: false }
+    }
 }
 
 /// One place: a server, named by its origin, or one on this computer, "local" for the
@@ -36,11 +48,15 @@ pub struct Place {
     /// When it was last opened, in seconds since 1970.
     #[serde(default)]
     pub opened: Option<u64>,
+    /// The folder in Documents/Preston with a readable copy of its notes, if there is to be
+    /// one (src/folder_copy.rs).
+    #[serde(default)]
+    pub copy_to: Option<String>,
 }
 
 impl Place {
     pub fn server(origin: &str) -> Place {
-        Place { id: origin.to_string(), name: None, port: None, opened: None }
+        Place { id: origin.to_string(), name: None, port: None, opened: None, copy_to: None }
     }
 
     pub fn is_local(&self) -> bool {
@@ -133,6 +149,7 @@ fn checked(mut places: Places) -> Places {
             place.id = id;
             place.name = place.name.as_deref().and_then(tidy_name);
             place.port = place.port.filter(|p| *p != 0);
+            place.copy_to = place.copy_to.filter(|f| crate::folder_copy::is_folder(f));
             Some(place)
         })
         .collect();
@@ -338,14 +355,20 @@ mod tests {
     fn places_survive_a_save() {
         let home = std::env::temp_dir().join(format!("preston-places-{}", std::process::id()));
         let places = Places {
-            list: vec![Place::server("https://a.example"), Place { id: LOCAL.into(), name: Some("Mine".into()), port: Some(9000), opened: Some(5) }],
+            list: vec![Place::server("https://a.example"), Place { id: LOCAL.into(), name: Some("Mine".into()), port: Some(9000), opened: Some(5), copy_to: None }],
             last: Some(LOCAL.into()),
             open_last: true,
             updates: crate::updates::When::Ask,
+            quick_keys: "Mod+Shift+Space".into(),
+            keep_running: true,
         };
         save(&home, &places).unwrap();
         let back = load(&home);
         assert_eq!(back, places);
+        // One kept by a version without these.
+        std::fs::write(file(&home), br#"{"list":[],"last":null,"open_last":true}"#).unwrap();
+        let older = load(&home);
+        assert_eq!((older.quick_keys, older.keep_running), (crate::quick::first_keys(), false));
         std::fs::write(file(&home), b"not json").unwrap();
         assert_eq!(load(&home), Places::default(), "a broken file starts afresh");
         std::fs::remove_dir_all(home).unwrap();
@@ -403,8 +426,8 @@ mod tests {
     #[test]
     fn places_are_named_by_the_person_or_their_address() {
         assert_eq!(Place::server("https://preston.example.com").title(), "preston.example.com");
-        assert_eq!(Place { id: LOCAL.into(), name: None, port: None, opened: None }.title(), "On this computer");
-        assert_eq!(Place { id: "local-ab".into(), name: Some("  Side notes ".into()), port: None, opened: None }.title(), "Side notes");
+        assert_eq!(Place { id: LOCAL.into(), name: None, port: None, opened: None, copy_to: None }.title(), "On this computer");
+        assert_eq!(Place { id: "local-ab".into(), name: Some("  Side notes ".into()), port: None, opened: None, copy_to: None }.title(), "Side notes");
         assert_eq!(tidy_name("  Work\n "), Some("Work".into()));
         assert_eq!(tidy_name("   "), None);
         assert_eq!(tidy_name(&"x".repeat(100)).unwrap().len(), 60);
@@ -417,7 +440,7 @@ mod tests {
         assert_eq!(local_dir(home, "local-ab12"), home.join("places").join("local-ab12"));
         let mut places = Places::default();
         assert_eq!(new_local_id(&places), LOCAL);
-        places.list.push(Place { id: LOCAL.into(), name: None, port: None, opened: None });
+        places.list.push(Place { id: LOCAL.into(), name: None, port: None, opened: None, copy_to: None });
         let next = new_local_id(&places);
         assert!(next.starts_with("local-") && next.len() > 6 && !next.contains(['/', '.']), "{next}");
     }

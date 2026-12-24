@@ -4,9 +4,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod confirm;
+mod folder_copy;
 mod local;
+mod note_windows;
 mod places;
+mod quick;
 mod signin;
+mod tray;
 mod updates;
 
 #[cfg(not(any(target_os = "linux", windows)))]
@@ -23,6 +27,7 @@ use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Manager, RunEvent, State, Webview, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_window_state::StateFlags;
 
 /// This app's version: its release's number, which the release build gives
 /// Tauri's config (Cargo.toml stays at 0.0.0), set as the app starts.
@@ -93,8 +98,14 @@ struct App {
     notice: Mutex<Option<String>>,
     /// The app is closing, once its page has saved.
     closing: AtomicBool,
+    /// When a quick note was asked for that no page has opened yet, and why its keys don't
+    /// work, if they don't (src/quick.rs).
+    quick: Mutex<Option<Instant>>,
+    quick_problem: Mutex<Option<String>>,
     /// The newer version of this app, once there is one (src/updates.rs).
     updates: updates::Updates,
+    /// The readable copies of places' notes (src/folder_copy.rs).
+    copies: folder_copy::Copies,
 }
 
 /// A place whose window storage (its copy of the notebooks, files kept offline, held
@@ -252,6 +263,14 @@ fn window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     app.get_webview_window("main")
 }
 
+/// Brings the window forward.
+fn show_window(app: &AppHandle) {
+    let Some(w) = window(app) else { return };
+    let _ = w.unminimize();
+    let _ = w.show();
+    let _ = w.set_focus();
+}
+
 /// Pages from a place may use these commands and nothing else. Linux can't tell a frame
 /// from the window, so a place's own pages keep frame-ancestors 'none'.
 fn allow_place(app: &AppHandle, origin: &str) {
@@ -259,13 +278,20 @@ fn allow_place(app: &AppHandle, origin: &str) {
         "allow-desktop-take-sign-in",
         "allow-desktop-take-forget",
         "allow-desktop-forgot",
+        "allow-desktop-take-quick",
+        "allow-desktop-settings",
+        "allow-desktop-set-quick-keys",
+        "allow-desktop-set-keep-running",
+        "allow-desktop-open-note",
+        "allow-desktop-on-top",
+        "allow-desktop-copy",
     ];
     if app.state::<App>().smoke.is_some() {
         permissions.push("allow-smoke-report");
     }
     let capability = serde_json::json!({
         "identifier": format!("place-{}", origin.replace(|c: char| !c.is_ascii_alphanumeric(), "-")),
-        "windows": ["main"],
+        "windows": ["main", format!("{}*", note_windows::PREFIX)],
         "remote": { "urls": [format!("{origin}/*")] },
         "permissions": permissions,
     });
@@ -317,8 +343,9 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 }
 
 fn refresh_menu(app: &AppHandle) {
-    if let Ok(menu) = build_menu(app) {
-        let _ = app.set_menu(menu);
+    // The main window's own: a note in a window of its own has none.
+    if let (Ok(menu), Some(w)) = (build_menu(app), window(app)) {
+        let _ = w.set_menu(menu);
     }
 }
 
@@ -386,20 +413,47 @@ const WRITE_WAIT: Duration = Duration::from_millis(400);
 /// say so. Preston's pages save on it, those of older servers too.
 const GOING_AWAY: &str = "window.dispatchEvent(new PageTransitionEvent('pagehide')); true";
 
-/// Has the page save what it has not yet, and waits until that is done, though never for
-/// long: a page that hangs doesn't keep the app open. Not for the window's own thread,
-/// which the page needs meanwhile.
+/// Has every window's page save what it has not yet.
 fn let_page_save(app: &AppHandle) {
-    if app.state::<App>().current.lock().unwrap().is_none() {
-        return;
+    let mut windows = note_windows::all(app);
+    if app.state::<App>().current.lock().unwrap().is_some() {
+        windows.extend(window(app));
     }
-    let Some(w) = window(app) else { return };
+    let_pages_save(&windows);
+}
+
+/// Has these windows' pages save what they have not yet, and waits until that is done,
+/// though never for long: a page that hangs doesn't keep the app open. Not for the window's
+/// own thread, which the pages need meanwhile.
+fn let_pages_save(windows: &[tauri::WebviewWindow]) {
     let (told, saved) = std::sync::mpsc::channel();
-    let asked = w.eval_with_callback(GOING_AWAY, move |_| {
-        let _ = told.send(());
+    let asked = windows.iter().filter(|w| {
+        let told = told.clone();
+        w.eval_with_callback(GOING_AWAY, move |_| {
+            let _ = told.send(());
+        })
+        .is_ok()
     });
-    if asked.is_ok() && saved.recv_timeout(SAVE_WAIT).is_ok() {
+    let asked = asked.count();
+    let end = Instant::now() + SAVE_WAIT;
+    let said = (0..asked).take_while(|_| saved.recv_timeout(end.saturating_duration_since(Instant::now())).is_ok()).count();
+    if said > 0 {
         std::thread::sleep(WRITE_WAIT);
+    }
+}
+
+/// The main window's close button: it hides the window if Preston is to keep running, or
+/// while a note is open in a window of its own, and else quits. The page goes on behind it, saving and sending, and saves at once what was typed
+/// a moment ago, as it does whenever it is out of sight.
+fn window_closed(app: &AppHandle) {
+    let keeps = app.state::<App>().places.lock().unwrap().keep_running;
+    if !keeps && note_windows::all(app).is_empty() {
+        return close(app);
+    }
+    if let Some(w) = window(app) {
+        // A quick note open in it closes too, so that the keys open a new one.
+        let _ = w.eval("window.dispatchEvent(new Event('preston-window-closed'))");
+        let _ = w.hide();
     }
 }
 
@@ -484,7 +538,7 @@ fn show_local(app: &AppHandle, id: &str) -> Result<(), String> {
             if id != LOCAL {
                 return Err("The app doesn't know that place.".into());
             }
-            places.list.push(Place { id: LOCAL.into(), name: None, port: None, opened: None });
+            places.list.push(Place { id: LOCAL.into(), name: None, port: None, opened: None, copy_to: None });
         }
     }
     let (origin, first_key) = ensure_local(app, id)?;
@@ -715,7 +769,7 @@ async fn add_local(handle: AppHandle, name: Option<String>) -> Result<(), String
         let mut places = state.places.lock().unwrap();
         let id = places::new_local_id(&places);
         let name = name.as_deref().and_then(places::tidy_name);
-        places.list.push(Place { id: id.clone(), name, port: None, opened: None });
+        places.list.push(Place { id: id.clone(), name, port: None, opened: None, copy_to: None });
         id
     };
     save_places(&handle);
@@ -794,6 +848,10 @@ async fn forget_place(handle: AppHandle, id: String, delete: bool, typed: Option
     if state.current_place.lock().unwrap().as_deref() == Some(id.as_str()) {
         show_start(&handle, None);
     }
+    let running = state.local.lock().unwrap().get(&id).map(|s| s.origin.clone());
+    if let Some(origin) = running {
+        note_windows::close_those_of(&handle, &origin);
+    }
     drop(state.local.lock().unwrap().remove(&id));
     unlist(&handle, &id);
     Ok(())
@@ -848,6 +906,7 @@ fn begin_forget(app: &AppHandle, id: &str, remove: bool, delete: bool) -> Result
         });
         return Ok(());
     }
+    note_windows::close_those_of(app, &origin);
     allow_place(app, &origin);
     *state.current.lock().unwrap() = Some(origin.clone());
     *state.current_place.lock().unwrap() = Some(id.to_string());
@@ -1191,6 +1250,9 @@ fn finish_smoke(handle: &AppHandle, passed: bool) {
 }
 
 fn on_menu(app: &AppHandle, id: &str) {
+    if tray::chosen(app, id) {
+        return;
+    }
     match id {
         "places" => show_start(app, None),
         "update-now" => updates::now(app),
@@ -1202,20 +1264,26 @@ fn on_menu(app: &AppHandle, id: &str) {
         }
         other => {
             if let Some(place) = other.strip_prefix("place:") {
-                if places::is_local(place) {
-                    let (inner, place) = (app.clone(), place.to_string());
-                    tauri::async_runtime::spawn_blocking(move || {
-                        if let Err(e) = show_local(&inner, &place) {
-                            eprintln!("{e}");
-                            show_start(&inner, None);
-                        }
-                    });
-                } else {
-                    let _ = show_server(app, place);
-                }
+                go_to_place(app, place);
             }
         }
     }
+}
+
+/// Shows a place on the list, or the Places screen when it can't start.
+fn go_to_place(app: &AppHandle, id: &str) {
+    if !places::is_local(id) {
+        let _ = show_server(app, id);
+        return;
+    }
+    let (inner, id) = (app.clone(), id.to_string());
+    // Starting it blocks, and the window has to stay alive meanwhile.
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(e) = show_local(&inner, &id) {
+            eprintln!("{e}");
+            show_start(&inner, None);
+        }
+    });
 }
 
 fn main() {
@@ -1228,14 +1296,16 @@ fn main() {
     }
     let loaded = places::load(&home);
     let built = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            // A second launch brings this one forward.
-            if let Some(w) = window(app) {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            // A second launch brings this one forward, with a quick note if that asks for one.
+            if args.iter().skip(1).any(|a| a == quick::ARGUMENT) {
+                quick::open(app);
+            } else {
+                show_window(app);
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // Whether it was hidden is not kept: Preston always starts with its window.
+        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(StateFlags::all() & !StateFlags::VISIBLE).build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -1260,7 +1330,10 @@ fn main() {
             forgets: AtomicU64::new(0),
             notice: Mutex::new(None),
             closing: AtomicBool::new(false),
+            quick: Mutex::new(None),
+            quick_problem: Mutex::new(None),
             updates: Default::default(),
+            copies: Default::default(),
         })
         .invoke_handler(tauri::generate_handler![
             places_list,
@@ -1278,6 +1351,13 @@ fn main() {
             desktop_take_sign_in,
             desktop_take_forget,
             desktop_forgot,
+            quick::desktop_take_quick,
+            quick::desktop_settings,
+            quick::desktop_set_quick_keys,
+            tray::desktop_set_keep_running,
+            note_windows::desktop_open_note,
+            note_windows::desktop_on_top,
+            folder_copy::desktop_copy,
             smoke_report
         ])
         .setup(move |tauri_app| {
@@ -1400,20 +1480,13 @@ fn main() {
                 });
             } else {
                 updates::start(&app);
-                match last {
-                    Some(id) if places::is_local(&id) => {
-                        let inner = app.clone();
-                        std::thread::spawn(move || {
-                            if let Err(e) = show_local(&inner, &id) {
-                                eprintln!("{e}");
-                                show_start(&inner, None);
-                            }
-                        });
-                    }
-                    Some(origin) => {
-                        let _ = show_server(&app, &origin);
-                    }
-                    None => {}
+                quick::start(&app);
+                tray::follow(&app);
+                folder_copy::start(&app);
+                if std::env::args().skip(1).any(|a| a == quick::ARGUMENT) {
+                    quick::open(&app);
+                } else if let Some(id) = last {
+                    go_to_place(&app, &id);
                 }
             }
             Ok(())
@@ -1421,9 +1494,13 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("starting the app");
     built.run(|handle, event| match event {
-        RunEvent::WindowEvent { event: WindowEvent::CloseRequested { api, .. }, .. } => {
+        RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { api, .. }, .. } => {
             api.prevent_close();
-            close(handle);
+            if label.starts_with(note_windows::PREFIX) {
+                note_windows::closed(handle, &label);
+            } else {
+                window_closed(handle);
+            }
         }
         RunEvent::Exit => {
             // Stops the places on this computer, and only then replaces their program.
@@ -1575,7 +1652,7 @@ mod tests {
     #[test]
     fn a_places_origin_is_its_address_or_its_port_here() {
         assert_eq!(origin_of(&Place::server("https://preston.example.com")).as_deref(), Some("https://preston.example.com"));
-        let here = Place { id: "local-ab12".into(), name: None, port: Some(41000), opened: None };
+        let here = Place { id: "local-ab12".into(), name: None, port: Some(41000), opened: None, copy_to: None };
         assert_eq!(origin_of(&here).as_deref(), Some("http://127.0.0.1:41000"));
         assert_eq!(origin_of(&Place { port: None, ..here }), None, "never started");
     }

@@ -4,6 +4,7 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { today } from '../daily/today.svelte';
+import { lock } from '../lock.svelte';
 import { quickNote } from '../quickNote.svelte';
 import { canOrganize } from '../roles';
 import { session } from '../session.svelte';
@@ -47,6 +48,9 @@ export const ACTIONS: Partial<Record<CommandId, () => unknown>> = {
 	'go.settings': () => goto(resolve('/(app)/settings')),
 	'go.preferences': () => goto(resolve('/(app)/settings/preferences')),
 	'go.keyboard': () => goto(resolve('/(app)/settings/keyboard')),
+	// With no PIN yet, where to set one.
+	// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, with the part of the page
+	lock: () => lock.now() || goto(`${resolve('/(app)/settings/security')}#lock`),
 	'scheme.light': () => appearance.set({ scheme: 'light' }),
 	'scheme.dark': () => appearance.set({ scheme: 'dark' }),
 	'scheme.system': () => appearance.set({ scheme: 'system' }),

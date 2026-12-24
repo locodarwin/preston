@@ -9,6 +9,7 @@
 	import LifeBuoy from '@lucide/svelte/icons/life-buoy';
 	import Folder from '@lucide/svelte/icons/folder';
 	import Inbox from '@lucide/svelte/icons/inbox';
+	import Lock from '@lucide/svelte/icons/lock';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Palette from '@lucide/svelte/icons/palette';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
@@ -32,16 +33,18 @@
 	import { layout, SIDEBAR } from '#lib/layout.svelte.js';
 	import { arrive } from '#lib/motion.js';
 	import { contextMenu } from '#lib/contextMenu.svelte.js';
-	import { phoneChrome, typing, ui } from '#lib/ui.svelte.js';
+	import { immersive, phoneChrome, typing, ui } from '#lib/ui.svelte.js';
+	import { lock } from '#lib/lock.svelte.js';
 	import { ACTIONS } from '#lib/keys/actions.js';
 	import { keymap } from '#lib/keys/keymap.svelte.js';
 	import { UNFILED } from '#lib/notes.js';
+	import { noteByItself } from '#lib/noteWindow.js';
 	import { notesGone } from '#lib/notesGone.js';
 	import { followElsewhere, notePlace } from '#lib/places.svelte.js';
 	import { preferences } from '#lib/preferences.svelte.js';
 	import { quickNote, quickNotes } from '#lib/quickNote.svelte.js';
 	import { session } from '#lib/session.svelte.js';
-	import { keepLinksInWindow } from '#lib/desktop.js';
+	import { followQuickNote, keepLinksInWindow } from '#lib/desktop.js';
 	import { loadSignout } from '#lib/arriving.js';
 	import { recovered } from '#lib/recovered/recovered.svelte.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
@@ -290,9 +293,42 @@
 	const inHelp = $derived(page.url.pathname.startsWith(helpHref));
 
 	$effect(keepLinksInWindow);
+	// The lock on this device (lock.svelte.ts). What is behind it is hidden at once.
+	const locked = $derived(lock.on && !session.local);
+	$effect(lock.follow);
+	$effect(() => {
+		if (!locked) return;
+		const root = document.documentElement;
+		root.dataset.locked = '';
+		return () => delete root.dataset.locked;
+	});
+	// The app's window for one note has nothing around it: no sidebar, and no phone's bars.
+	const byItself = $derived(noteByItself());
+	$effect(() => {
+		if (byItself) return immersive();
+	});
+	// A quick note asked for while it is locked opens once it no longer is: over the lock it
+	// would be in the way of the PIN. One with what a phone shared waits for the notebook too.
+	$effect(() =>
+		followQuickNote(
+			() => (untrack(() => locked) ? (quickNotes.asked = { title: '', text: '' }) : quickNote()),
+			() => ui.overlay === 'quick' && ui.close()
+		)
+	);
+	$effect(() => {
+		const { asked } = quickNotes;
+		if (locked || !asked || !session.notebook || !engine.hasCopy(session.notebook.id)) return;
+		quickNotes.asked = null;
+		untrack(() => quickNote(asked));
+	});
 </script>
 
 <svelte:window onkeydown={keys} />
+{#if locked}
+	{#await insist(() => import('#lib/components/security/LockScreen.svelte')) then { default: LockScreen }}
+		<LockScreen />
+	{/await}
+{/if}
 <!-- Before the palette, which may open over it: it closes first. -->
 {#each quickNotes.list as session, i (session.id)}
 	<QuickNote
@@ -327,6 +363,7 @@
 	class="shell"
 	class:collapsed
 	class:resizing
+	class:by-itself={byItself}
 	style:--sidebar-width={collapsed ? undefined : `${layout.sidebarWidth}px`}
 >
 	<nav class="sidebar" id="sidebar" aria-label="Main">
@@ -350,7 +387,7 @@
 				type="button"
 				title={collapsed ? 'Quick note' : undefined}
 				aria-keyshortcuts={keymap.aria('note.quick')}
-				onclick={quickNote}
+				onclick={() => quickNote()}
 			>
 				<Plus size={16} /><span class="name">Quick note</span>
 				{#if keymap.label('note.quick') && !collapsed}<kbd aria-hidden="true"
@@ -426,6 +463,16 @@
 					title={collapsed ? 'Help' : undefined}
 					><CircleQuestionMark size={16} /><span class="name">Help</span></a
 				>
+				{#if lock.kept && !session.local}
+					<button
+						class="footer-link"
+						type="button"
+						title={collapsed ? 'Lock Preston' : undefined}
+						onclick={() => lock.now()}
+					>
+						<Lock size={16} /><span class="name">Lock Preston</span>
+					</button>
+				{/if}
 				{#if !session.local}
 					<button
 						class="footer-link"
@@ -570,6 +617,12 @@
 		.shell {
 			transition: none;
 		}
+	}
+	.shell.by-itself {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.by-itself > .sidebar {
+		display: none;
 	}
 	.shell.resizing {
 		transition: none;

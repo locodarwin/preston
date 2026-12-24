@@ -24,6 +24,13 @@ describe('settingsNav', () => {
 		expect(labels(false, false)).not.toContain('Admin');
 	});
 
+	it("offers the desktop app's own page in its window alone", () => {
+		const at = (desktop: boolean) =>
+			settingsNav({ notebook, local: true, instanceAdmin: false, desktop })[0]!.items.at(-1)!.label;
+		expect(at(true)).toBe('Desktop app');
+		expect(at(false)).toBe('API tokens');
+	});
+
 	it("shows a notebook's people to its members, and not to guests or in a personal one", () => {
 		const of = (w: Partial<typeof notebook>) =>
 			settingsNav({ notebook: { ...notebook, ...w }, local: false, instanceAdmin: false })

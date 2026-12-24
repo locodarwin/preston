@@ -18,6 +18,18 @@
 </section>
 
 <section class="half">
+	<h2>Links</h2>
+	<Checkbox
+		label="Give a pasted link the title of its page"
+		bind:checked={() => preferences.current.linkTitles, (on) => preferences.set({ linkTitles: on })}
+	/>
+	<p class="hint">
+		{session.local ? 'This computer' : 'Your Preston server'} then opens the page to read its title, so
+		the site sees a visit. It is sent nothing of your note.
+	</p>
+</section>
+
+<section class="half">
 	<h2>Tabs</h2>
 	<Checkbox
 		label="Open notes in tabs"

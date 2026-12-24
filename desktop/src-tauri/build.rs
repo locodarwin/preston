@@ -19,6 +19,13 @@ fn main() {
             "desktop_take_sign_in",
             "desktop_take_forget",
             "desktop_forgot",
+            "desktop_take_quick",
+            "desktop_settings",
+            "desktop_set_quick_keys",
+            "desktop_set_keep_running",
+            "desktop_open_note",
+            "desktop_on_top",
+            "desktop_copy",
             "smoke_report",
         ])),
     )

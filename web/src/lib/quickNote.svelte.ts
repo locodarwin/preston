@@ -3,15 +3,21 @@
 import { flushSync } from 'svelte';
 import { QuickSession } from './components/notes/quickSession.svelte';
 import { session } from './session.svelte';
+import type { Given } from './shared';
 import { engine } from './sync/engine.svelte';
 import { ui } from './ui.svelte';
 
 class QuickNotes {
 	/** The one that is open, last, and any before it that a picture is still on its way to. */
 	list = $state.raw<QuickSession[]>([]);
+	/** One to open as soon as it can, with what goes in it: the app's layout does. */
+	asked = $state.raw<Given | null>(null);
 
-	begin(ws: string) {
-		this.list = [...this.list, new QuickSession(ws)];
+	begin(ws: string, given?: Given) {
+		const session = new QuickSession(ws);
+		if (given?.title) session.titled(given.title);
+		if (given?.text) session.typed(given.text);
+		this.list = [...this.list, session];
 	}
 
 	drop(which: QuickSession) {
@@ -23,13 +29,13 @@ class QuickNotes {
 export const quickNotes = new QuickNotes();
 
 /** Opens it, in the notebook that is open. The next key goes into its text. */
-export function quickNote(): void {
+export function quickNote(given?: Given): void {
 	const ws = session.notebook?.id;
 	if (!ws || !engine.hasCopy(ws)) return;
 	// The palette it was chosen in closes first, and gives the focus back.
 	flushSync();
 	if (ui.overlay === 'quick') return;
-	quickNotes.begin(ws);
+	quickNotes.begin(ws, given);
 	ui.open('quick');
 	flushSync();
 }

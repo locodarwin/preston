@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import { MediaQuery } from 'svelte/reactivity';
 	import PlaceHead from '#lib/components/PlaceHead.svelte';
+	import { noteByItself } from '#lib/noteWindow.js';
 	import { pagePart } from '#lib/pagePart.js';
 	import { UNFILED } from '#lib/notes.js';
 	import { session } from '#lib/session.svelte.js';
@@ -14,7 +15,7 @@
 	const ws = $derived(session.notebook?.id ?? '');
 	const asked = $derived(page.url.searchParams.get('note'));
 	const template = $derived(page.url.searchParams.get('template'));
-	const reading = $derived(phone.current && !!(asked || template));
+	const reading = $derived((phone.current && !!(asked || template)) || noteByItself());
 
 	function go(to: Record<string, string | null>, replace = false) {
 		const u = new URL(page.url.href);

@@ -218,6 +218,11 @@ export const HELP: Topic[] = [
 				title: 'Writing something down',
 				keywords: ['quick note', 'new note', 'fast', 'title', 'window', 'open in full', 'save']
 			},
+			{
+				id: 'share',
+				title: 'Sharing to Preston from a phone',
+				keywords: ['share', 'android', 'iphone', 'phone', 'install', 'link', 'capture', 'https']
+			},
 			{ id: 'what', title: 'What Unfiled is', keywords: ['inbox', 'count', 'newest'] },
 			{ id: 'filing', title: 'Filing a note', keywords: ['file', 'move to', 'sort'] },
 			{
@@ -576,6 +581,11 @@ export const HELP: Topic[] = [
 				]
 			},
 			{
+				id: 'web-links',
+				title: 'Links to web pages',
+				keywords: ['link', 'address', 'url', 'website', 'page title', 'paste']
+			},
+			{
 				id: 'type',
 				title: "A note's font and size",
 				keywords: ['font', 'size', 'typeface', 'serif', 'theme']
@@ -862,7 +872,7 @@ export const HELP: Topic[] = [
 		sections: [
 			{
 				id: 'places',
-				title: 'Where your work lives',
+				title: 'Where your notes are kept',
 				keywords: [
 					'server',
 					'computer',
@@ -878,6 +888,26 @@ export const HELP: Topic[] = [
 				id: 'signing-in',
 				title: 'Signing in to a server',
 				keywords: ['browser', 'passkey', 'sign in']
+			},
+			{
+				id: 'quick-note',
+				title: 'A quick note from any program',
+				keywords: ['shortcut', 'global', 'system', 'wayland', 'x11', 'keys', 'command']
+			},
+			{
+				id: 'note-window',
+				title: 'A note in its own window',
+				keywords: ['window', 'on top', 'pin', 'sticky', 'float', 'always on top', 'pop out']
+			},
+			{
+				id: 'closing',
+				title: 'Closing the window',
+				keywords: ['tray', 'icon', 'background', 'quit', 'close', 'running']
+			},
+			{
+				id: 'copy',
+				title: 'A copy to read without Preston',
+				keywords: ['markdown', 'folder', 'files', 'documents', 'copy', 'export']
 			},
 			{
 				id: 'this-computer',
@@ -987,6 +1017,31 @@ export const HELP: Topic[] = [
 		related: ['organization-sign-in', 'desktop-app', 'api']
 	},
 	{
+		slug: 'locking',
+		title: 'Locking Preston on a device',
+		summary: 'A PIN that covers Preston on a phone or a shared computer after a while unused.',
+		keywords: ['lock', 'pin', 'privacy', 'shared computer', 'phone', 'timeout', 'hide'],
+		sections: [
+			{
+				id: 'pin',
+				title: 'Locking Preston with a PIN',
+				keywords: ['set', 'minutes', 'never', 'lock now', 'unused', 'idle']
+			},
+			{ id: 'hides', title: 'What it does not do', keywords: ['encrypt', 'encryption', 'safe'] },
+			{
+				id: 'fingerprint',
+				title: 'Fingerprint or face',
+				keywords: ['touch id', 'face id', 'windows hello', 'https', 'biometric']
+			},
+			{
+				id: 'forgotten',
+				title: 'If you forget the PIN',
+				keywords: ['forgot', 'reset', 'locked out', 'sign in again']
+			}
+		],
+		related: ['signing-in', 'offline-and-sync']
+	},
+	{
 		slug: 'organization-sign-in',
 		title: 'Signing in with your organization',
 		summary: 'Okta, Microsoft Entra ID, Google Workspace or Authentik: one button to sign in.',
@@ -1063,7 +1118,11 @@ export const HELP_GROUPS: HelpGroup[] = [
 		title: 'Beyond the browser',
 		topics: ['import-and-export', 'desktop-app', 'api']
 	},
-	{ id: 'account', title: 'Your account', topics: ['signing-in', 'organization-sign-in'] }
+	{
+		id: 'account',
+		title: 'Your account',
+		topics: ['signing-in', 'locking', 'organization-sign-in']
+	}
 ];
 
 const bySlug = new Map(HELP.map((t) => [t.slug, t]));
