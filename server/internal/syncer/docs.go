@@ -327,7 +327,7 @@ func (s *Service) renderDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v 
 	if err != nil {
 		return err
 	}
-	md := ydoc.Markdown(doc)
+	md := writeBody(doc)
 	if bodyTooLong(md) {
 		// As a document past its bounds, so that the app offers the text
 		// back; merging its rows would not make it shorter.

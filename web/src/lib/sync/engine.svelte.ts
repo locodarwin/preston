@@ -176,6 +176,9 @@ class SyncEngine {
 							: 'synced'
 	);
 
+	/** Goes up each time the server is reached again, which may be another version of it by then. */
+	reached = $state(0);
+
 	/**
 	 * Called when a request is refused as not signed in. It resolves to
 	 * whether the session has ended; false when the refusal was not the
@@ -2179,6 +2182,7 @@ class SyncEngine {
 			opened = true;
 			this.#retry = 0;
 			this.#online = true;
+			this.reached++;
 			// Catch up on anything missed while disconnected.
 			void this.flush();
 			for (const ws of this.replicas.keys()) void this.pull(ws);

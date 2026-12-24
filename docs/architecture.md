@@ -417,6 +417,15 @@ A note's history has a version for each editing session (one person's edits with
 
 What is put back is an edit on the device that writes only the paragraphs that differ. The others keep their place in the document, so what someone else types in them meanwhile stays, and undo has the restore as one step. It is saved apart from the typing before it, as an edit marked `restore`, and the server ends the typing's version for it: what the restore replaced is in the history, even when it was typed a minute earlier. A text is only put back when all of its words were read from its Markdown (`readsWhole` in `read.ts`). Otherwise nothing is written, and the person is told. A version is drawn by `draw.ts`, which loads no picture from elsewhere and makes no link that can be followed.
 
+**When the writer learns something.** A stored text is written again only when its document changes, so what an older writer left out, or wrote in other words, would stay so in search and in the history until someone types there. `RewriteBodies` (`syncer/rewrite.go`) looks over all notes once as the server starts, and writes those that differ. `bodyWriter` names the writer: whoever changes what `ydoc.Markdown` writes makes it one higher. The instance's settings keep the last one that was done, so a backup from before is looked over again when it is put back.
+
+- The live document is only read. The note keeps its times and who last changed it. The body's clock goes up by one count, so every edit made after the one it is from still wins.
+- The same text is corrected in place wherever it stands in the note's history. An older wording that is put back would change what nobody has touched.
+- The list of links (`note_links`) is brought up to date, also where the text stays as it is.
+- A text that can't be read, or that the writer fails on, stays as it was, and the log names the note.
+- The server answers nobody before it is done, or for 20 seconds at most, so that no device keeps something from the middle of it. The rest is done while it answers, and each note is told to the devices as any change is. The jobs wait for all of it, since the purge goes by the texts for the pictures that are still shown. What a stop leaves is done at the next start.
+- A device takes the new text as any change. It keeps no version of the history; a history that is open is fetched again when the server is back.
+
 A note's locks and unlocks, and tags put on it or taken off, are rows of `note_versions` with an `event` and no text, the newest 100 of each of the two kept.
 
 A subnotebook has a short history of its own: that it was handed over, made private or opened, or came from another notebook.
