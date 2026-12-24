@@ -103,7 +103,7 @@ export function takenApart(
 
 /** How a viewBox fills the room it is given. */
 export function boxInto(
-	[x, y, w, h]: number[],
+	[x, y, w, h]: readonly number[],
 	width: number,
 	height: number,
 	fit: string | undefined
