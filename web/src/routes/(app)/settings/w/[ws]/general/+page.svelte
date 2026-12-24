@@ -10,6 +10,7 @@
 	import { sendTyping } from '#lib/sync/sendTyping.js';
 	import { showFailure } from '#lib/signInAgain.js';
 	import { toasts } from '#lib/toasts.svelte.js';
+	import { ui } from '#lib/ui.svelte.js';
 
 	const ws = $derived(settingsNotebook());
 	const me = $derived(session.user);
@@ -120,6 +121,18 @@
 			<a href={`${resolve('/(app)/files/space')}?ws=${ws.id}`}>See what takes up room</a>
 		</p>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	</section>
+
+	<section class="half">
+		<h2>Import and export</h2>
+		<p class="hint">
+			An export has the notes as Markdown files that any program can read, with their pictures and
+			files. It can be imported into any notebook, in this Preston or another.
+		</p>
+		<p class="to">
+			<Button onclick={() => ui.exportFrom({ ws: ws.id, name: ws.name })}>Export {ws.name}</Button>
+			<Button onclick={() => ui.importInto({ ws: ws.id, name: ws.name })}>Import</Button>
+		</p>
 	</section>
 
 	{#if !ws.isPersonal}

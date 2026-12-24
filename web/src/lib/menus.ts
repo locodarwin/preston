@@ -18,7 +18,7 @@ import type { Note } from './sync/entities';
 import { addFavorite, atHand, isFavorite, moveFavorite, removeFavorite } from './sync/favorites';
 import { deleteSearch, moveSearch } from './sync/searches';
 import { toasts } from './toasts.svelte';
-import { ui } from './ui.svelte';
+import { ui, type Exporting } from './ui.svelte';
 
 const role = () => session.notebook?.role;
 const may = (check: (r: NonNullable<ReturnType<typeof role>>) => boolean) => {
@@ -106,6 +106,13 @@ export function favoriteItem(ws: string, kind: 'note' | 'subnotebook', id: strin
 			};
 }
 
+/** Asks how a subnotebook or some notes are to be exported. */
+export const exportItem = (what: Exporting): MenuAction => ({
+	id: 'export',
+	label: 'Export…',
+	run: () => ui.exportFrom(what)
+});
+
 /** A favorite's menu: in the sidebar, and in the list a phone has. */
 export function favoriteMenu(ws: string, id: string): MenuSpec | null {
 	const list = atHand(ws);
@@ -181,6 +188,13 @@ export function subnotebookMenu(ws: string, subnotebookId: string): MenuSpec | n
 		run: () => copyLink(subnotebookHref(subnotebook.id))
 	});
 	items.push(favoriteItem(ws, 'subnotebook', subnotebook.id));
+	items.push(sep, exportItem({ ws, name: subnotebook.name, subnotebookId: subnotebook.id }));
+	if (edits && !subnotebook.archivedAt)
+		items.push({
+			id: 'import',
+			label: 'Import into it…',
+			run: () => ui.importInto({ ws, name: subnotebook.name, subnotebookId: subnotebook.id })
+		});
 	const last: MenuItem[] = [];
 	if (edits)
 		last.push({
@@ -220,6 +234,7 @@ export function pickedMenu(p: {
 		merge: () => unknown;
 		archive: () => unknown;
 	} | null;
+	export: () => unknown;
 	remove: () => unknown;
 	clear: () => unknown;
 }): MenuSpec {
@@ -241,6 +256,7 @@ export function pickedMenu(p: {
 						{ id: 'archive', label: 'Archive', run: p.arrange.archive }
 					]
 				: []),
+			{ id: 'export', label: 'Export…', run: p.export },
 			{ id: 'none', label: 'Select none', command: 'note.pick-none', run: p.clear },
 			sep,
 			{

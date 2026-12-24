@@ -28,6 +28,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/backup"
 	"github.com/locodarwin/preston/server/internal/config"
 	"github.com/locodarwin/preston/server/internal/db"
+	"github.com/locodarwin/preston/server/internal/exchange"
 	"github.com/locodarwin/preston/server/internal/files"
 	"github.com/locodarwin/preston/server/internal/httpapi"
 	"github.com/locodarwin/preston/server/internal/jobs"
@@ -248,12 +249,19 @@ func serve(args []string) error {
 	if err != nil {
 		return fmt.Errorf("attachments: %w", err)
 	}
+	imports, err := exchange.NewImports(filepath.Join(cfg.DataDir, "imports"), syncSvc, attachments, log)
+	if err != nil {
+		return fmt.Errorf("imports: %w", err)
+	}
 	runner := jobs.New(st, log, nil)
 	notifier := notify.New(st, log, runner, sender, syncSvc, hub, notify.Config{BaseURL: cfg.BaseURL, Email: mail.ModeOf(sender) != mail.ModeLog})
 	syncSvc.SetWatcher(notifier)
 	syncSvc.SetHandOverNotice(notify.SubnotebookHandedOver)
 	acc.SetNotices(notifier)
 	acc.SetContent(syncSvc)
+	exportHour, exportKeep := cfg.Exports()
+	exports := exchange.NewSchedule(st, syncSvc, attachments, log, runner, exchange.ScheduleConfig{
+		Dir: cfg.ExportDir, Hour: exportHour, Keep: exportKeep, Mail: queueMail(st, runner)})
 	backups := backup.New(st, log, runner, backupConfig(cfg, st, runner))
 	// Whether a newer Preston is out, asked of GitHub once a day: only when
 	// whoever runs this turned the check on.
@@ -265,7 +273,7 @@ func serve(args []string) error {
 	}
 	runner.Every("maintenance", time.Hour, func(ctx context.Context) error {
 		maintain(ctx, log, syncSvc, acc, attachments, cfg.BackupDir, runner.Now())
-		return nil
+		return imports.Sweep(runner.Now())
 	})
 	// Jobs stop with the server, which waits for the ones under way to
 	// record how they went before closing the database. They wait for the
@@ -300,6 +308,8 @@ func serve(args []string) error {
 		Hub:             hub,
 		Files:           attachments,
 		Notify:          notifier,
+		Imports:         imports,
+		Exports:         exports,
 		Backup:          backups,
 		Schema:          d,
 		Dialect:         string(d.Dialect),

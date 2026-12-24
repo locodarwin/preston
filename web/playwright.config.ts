@@ -63,10 +63,11 @@ export default defineConfig({
 		{
 			command: [
 				FRESH
-					? `cd .. && mkdir -p ${DIR}`
-					: 'cd .. && make build && rm -rf tmp/e2e && mkdir -p tmp/e2e',
+					? `cd .. && mkdir -p ${DIR}/exports`
+					: 'cd .. && make build && rm -rf tmp/e2e && mkdir -p tmp/e2e/exports',
 				`&& ./bin/preston serve --update-check off --listen 127.0.0.1:${PORT} --base-url ` + SERVER,
 				`--data-dir ${DIR}/data --smtp-url file://$PWD/${DIR}/mail --sign-in-rate 1000 --invite-rate 10000`,
+				`--export-dir $PWD/${DIR}/exports`,
 				// The organization sign-in's stand-in provider is on this computer.
 				'--oidc-allow-private on',
 				`--image-link-allow 127.0.0.1:${Number(PORT) + 100}`,

@@ -19,7 +19,7 @@
 <p>
 	Your rules are yours alone. They act on what you do, and what your bots and tokens do, never on
 	what others in the notebook do. They can do no more than you can. What you did offline they take
-	up when it reaches the server.
+	up when it reaches the server. An import sets off no rules.
 </p>
 <p>
 	What one rule does can set off another. Each acts once on a note at a time, so two that send a

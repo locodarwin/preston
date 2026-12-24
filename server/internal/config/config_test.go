@@ -91,6 +91,8 @@ func TestValidate(t *testing.T) {
 		"zero sign-in rate":  func(c *Config) { c.SignInRate = "0" },
 		"backup maybe":       func(c *Config) { c.Backup = "maybe" },
 		"backup hour 24":     func(c *Config) { c.BackupHour = "24" },
+		"export hour 24":     func(c *Config) { c.ExportHour = "24" },
+		"no exports kept":    func(c *Config) { c.ExportKeep = "0" },
 		"backup at noonish":  func(c *Config) { c.BackupHour = "noon" },
 	}
 	for name, mutate := range cases {

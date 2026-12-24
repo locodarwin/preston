@@ -251,12 +251,19 @@ var tokenRoutes = map[string]string{
 	"POST /me/rules/preview":                                                "none",
 	"PATCH /me/rules/{ruleId}":                                              "none",
 	"DELETE /me/rules/{ruleId}":                                             "none",
+	"GET /notebooks/{notebookId}/export":                                    "read",
+	"POST /notebooks/{notebookId}/imports":                                  "none",
+	"POST /notebooks/{notebookId}/imports/{importId}":                       "none",
+	"DELETE /notebooks/{notebookId}/imports/{importId}":                     "none",
+	"POST /notebooks/{notebookId}/imports/{importId}/look":                  "none",
+	"POST /notebooks/{notebookId}/imports/{importId}/undo":                  "none",
 	"POST /notebooks/{notebookId}/notes/{noteId}/merge":                     "none",
 	"POST /notebooks/{notebookId}/notes/{noteId}/split":                     "none",
 	"POST /notebooks/{notebookId}/notes/{noteId}/versions":                  "write",
 	"PATCH /notebooks/{notebookId}/notes/{noteId}/versions/{noteVersionId}": "write",
-	"POST /mcp":         "read", // each tool is asked for again, as a request of its own
-	"GET /openapi.json": "none",
+	"POST /admin/exports":                                                   "none",
+	"POST /mcp":                                                             "read", // each tool is asked for again, as a request of its own
+	"GET /openapi.json":                                                     "none",
 }
 
 type bearer struct{ secret string }

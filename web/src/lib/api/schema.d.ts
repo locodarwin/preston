@@ -1795,6 +1795,92 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description All of a notebook that you see, or a subnotebook, or some notes with those under them, as one .zip: every note as a Markdown file, in folders as the notes are, with its pictures and files beside it, and preston.json with all that Markdown can't hold. POST .../imports takes it, here or in another Preston. Of what is one person's alone (their Unfiled, their saved searches) only yours is in it. What is in the trash is not. */
+		get: operations['exportNotebook'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/imports': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Takes an export from Preston (GET .../export) and says what an import of it into the notebook would make. Nothing is made yet: POST .../imports/{importId} makes it. The file is kept for a day. */
+		post: operations['startImport'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/imports/{importId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Makes an import, all of it or nothing. Everything in it gets a new ID, and what in it leads to something else in it leads to the new one. The rows arrive by sync. */
+		post: operations['makeImport'];
+		/** @description Lets go of a file that is not to be imported after all. */
+		delete: operations['dropImport'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/imports/{importId}/look': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Says what an import would make in another place or in another way, and makes nothing. */
+		post: operations['lookAtImport'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/imports/{importId}/undo': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Takes an import back: what it made goes to the trash, and what it changed is as it was, but for what has been changed again since. For whoever imported it, for 30 days. */
+		post: operations['undoImport'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/notebooks/{notebookId}/file-uploads': {
 		parameters: {
 			query?: never;
@@ -2315,6 +2401,23 @@ export interface paths {
 		put?: never;
 		/** @description Queues a backup now, beside the nightly ones. It is made in the background; the status shows it once it is done. */
 		post: operations['requestBackup'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/exports': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Queues an export of the notes to the folder on the server now, beside the daily ones (PRESTON_EXPORT_DIR). The status shows it once it is done. */
+		post: operations['requestExport'];
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -3889,6 +3992,66 @@ export interface components {
 				mustUse: boolean;
 			};
 		};
+		ImportInto: {
+			/** @description The subnotebook that takes all of it. Without one its subnotebooks come beside those of the notebook, and what is in none comes to your Unfiled. */
+			subnotebook?: string;
+			/** @description Whether to change what an earlier import made, or what the export was made of, rather than to make all of it again. Nothing written here later is overwritten, and a note that says something else altogether stays, with the other beside it. */
+			update?: boolean;
+		};
+		StartedImport: {
+			id: string;
+			look: components['schemas']['ImportLook'];
+		};
+		MadeImport: {
+			/** @description How many notes it made or changed. */
+			notes: number;
+			/** @description The ID of one of them. */
+			first?: string;
+		};
+		ImportLook: {
+			/**
+			 * @description What the export is of.
+			 * @enum {string}
+			 */
+			what: 'notebook' | 'subnotebook' | 'notes';
+			name: string;
+			/** @description The name of whoever made it. */
+			by: string;
+			/** Format: date-time */
+			made: string;
+			/** @description How many it would make of each kind of thing, by the names sync has for them. */
+			new: {
+				[key: string]: number;
+			};
+			/** @description How many notes that are here would change. */
+			changed: number;
+			/** @description How many things are here as they are in the export. */
+			same: number;
+			/** @description How many notes would come beside one that says something else. */
+			beside: number;
+			/** @description Whether notes of it are here already. */
+			known: boolean;
+			/** @description The subnotebooks and notes as they would be, 500 at most. */
+			tree: {
+				/** @enum {string} */
+				kind: 'subnotebook' | 'unfiled' | 'note';
+				name: string;
+				icon: string;
+				color: string;
+				depth: number;
+				/** @enum {string} */
+				state: 'new' | 'changed' | 'same';
+			}[];
+			/** @description How many more there are than the tree shows. */
+			more: number;
+			/** @description What can't come along, in words. */
+			notices: string[];
+			/**
+			 * Format: int64
+			 * @description How large the files are that it would add.
+			 */
+			bytes: number;
+		};
 		MadeNote: {
 			id: string;
 		};
@@ -4490,6 +4653,23 @@ export interface components {
 			/** @description Every backup kept, newest first. */
 			recent: components['schemas']['Backup'][];
 		};
+		ExportStatus: {
+			/** @description The folder on the server that takes the exports (PRESTON_EXPORT_DIR). */
+			dir: string;
+			/** @description The hour of the daily export, UTC. */
+			hour: number;
+			/** @description How many are kept. */
+			keep: number;
+			/** Format: date-time */
+			lastOkAt?: string;
+			lastError?: string;
+			/** Format: date-time */
+			lastErrorAt?: string;
+			/** @description How many files the last one left out, for they are not on the disk. */
+			missing: number;
+			/** @description The folders of those that are kept, newest first. */
+			kept: string[];
+		};
 		DesktopCode: {
 			code: string;
 		};
@@ -4523,6 +4703,7 @@ export interface components {
 			/** @description Accounts on the instance, deleted ones left out. */
 			users: number;
 			backup?: components['schemas']['BackupStatus'];
+			export?: components['schemas']['ExportStatus'];
 			update?: components['schemas']['UpdateNotice'];
 		};
 		/** @description A newer release of Preston than the one running, from GitHub, which the server asks once a day when PRESTON_UPDATE_CHECK is on (it is off unless set). Absent when none is known. */
@@ -6162,6 +6343,7 @@ export interface components {
 		InviteId: string;
 		SessionId: string;
 		PasskeyId: string;
+		ImportId: string;
 		AttachmentId: string;
 		NotificationId: string;
 		SubnotebookId: string;
@@ -8909,6 +9091,168 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	exportNotebook: {
+		parameters: {
+			query?: {
+				/** @description Only this subnotebook. */
+				subnotebook?: string;
+				/** @description Only these notes, and those under them. */
+				note?: string[];
+				/** @description Whether the earlier versions of the notes and files go along. */
+				history?: boolean;
+			};
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The .zip. If it can't be finished the connection breaks off. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/zip': string;
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	startImport: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'multipart/form-data': {
+					/** @description The subnotebook it is to go into */
+					subnotebook?: string;
+					/** Format: binary */
+					file: string;
+				};
+			};
+		};
+		responses: {
+			/** @description Taken, and not imported yet. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['StartedImport'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	makeImport: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				importId: components['parameters']['ImportId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['ImportInto'];
+			};
+		};
+		responses: {
+			/** @description Made. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['MadeImport'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	dropImport: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				importId: components['parameters']['ImportId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Gone. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	lookAtImport: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				importId: components['parameters']['ImportId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['ImportInto'];
+			};
+		};
+		responses: {
+			/** @description What it would make. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ImportLook'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	undoImport: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				importId: components['parameters']['ImportId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Taken back. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	uploadFile: {
 		parameters: {
 			query?: never;
@@ -9910,6 +10254,25 @@ export interface operations {
 		};
 	};
 	requestBackup: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Queued. */
+			202: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	requestExport: {
 		parameters: {
 			query?: never;
 			header?: never;

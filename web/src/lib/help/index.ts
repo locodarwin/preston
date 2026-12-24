@@ -320,6 +320,62 @@ export const HELP: Topic[] = [
 		related: ['writing', 'subnotebooks']
 	},
 	{
+		slug: 'import-and-export',
+		title: 'Import and export',
+		summary:
+			'Take notes out as Markdown, web pages, PDF or Word, and bring them into any notebook.',
+		keywords: [
+			'import',
+			'export',
+			'zip',
+			'markdown',
+			'pdf',
+			'print',
+			'word',
+			'docx',
+			'html',
+			'obsidian',
+			'evernote',
+			'google keep',
+			'notion',
+			'joplin',
+			'dokuwiki',
+			'mila',
+			'daphne',
+			'html',
+			'download'
+		],
+		sections: [
+			{
+				id: 'exporting',
+				title: 'Exporting',
+				keywords: ['save', 'take out', 'download', 'versions']
+			},
+			{
+				id: 'kinds',
+				title: 'Web pages, PDF and Word',
+				keywords: ['html', 'pdf', 'print', 'docx', 'word']
+			},
+			{
+				id: 'inside',
+				title: 'What is in the Markdown export',
+				keywords: ['folders', 'preston.json', 'read']
+			},
+			{ id: 'importing', title: 'Importing', keywords: ['bring in', 'another notebook', 'undo'] },
+			{
+				id: 'from',
+				title: 'From other apps',
+				keywords: ['obsidian', 'evernote', 'keep', 'notion', 'joplin', 'dokuwiki', 'mila', 'daphne']
+			},
+			{
+				id: 'updating',
+				title: 'Updating notes that are there',
+				keywords: ['again', 'twice', 'newer', 'merge', 'both']
+			}
+		],
+		related: ['subnotebooks', 'files', 'trash']
+	},
+	{
 		slug: 'trash',
 		title: 'The trash',
 		summary: 'Where deleted notes, files and subnotebooks go, and how to restore them.',
@@ -1040,7 +1096,11 @@ export const HELP_GROUPS: HelpGroup[] = [
 		title: 'Making it yours',
 		topics: ['themes', 'touch-gestures', 'right-click-menus']
 	},
-	{ id: 'beyond', title: 'Beyond the browser', topics: ['desktop-app', 'api'] },
+	{
+		id: 'beyond',
+		title: 'Beyond the browser',
+		topics: ['import-and-export', 'desktop-app', 'api']
+	},
 	{ id: 'account', title: 'Your account', topics: ['signing-in', 'organization-sign-in'] }
 ];
 

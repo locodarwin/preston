@@ -162,5 +162,9 @@ func TestATokenHearsWhoSharesItsPlaces(t *testing.T) {
 		if a, b, all := name(one), name(two), name(whole); a == "" || b == "" || a == b || len(a) >= len(all) || len(b) >= len(all) {
 			t.Errorf("for one place %q, for the other %q, for the guest %q", a, b, all)
 		}
+		// Nor does an export tell a guest what the notebook is called.
+		if real := name(other.list("/notebooks")); real == "" || strings.Contains(guest.export(t, b.ws, ""), `"`+real+`"`) {
+			t.Errorf("a guest's export names the notebook %q", real)
+		}
 	})
 }

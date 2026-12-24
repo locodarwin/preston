@@ -70,6 +70,18 @@ func (h *handlers) GetAdminStatus(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Backup = &b
 	}
+	if h.scheduled != nil {
+		st, err := h.scheduled.Status(ctx)
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		out.Export = &api.ExportStatus{Dir: st.Dir, Hour: st.Hour, Keep: st.Keep, LastOkAt: st.LastOKAt, LastErrorAt: st.LastErrorAt,
+			Missing: st.Missing, Kept: st.Kept}
+		if st.LastError != "" {
+			out.Export.LastError = &st.LastError
+		}
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -87,6 +99,26 @@ func (h *handlers) RequestBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.backup.Request(r.Context()); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusAccepted)
+}
+
+func (h *handlers) RequestExport(w http.ResponseWriter, r *http.Request) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	if err := h.acc.InstanceAccess(r.Context(), a.User.ID, authz.BackUpInstance); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if h.scheduled == nil {
+		h.fail(w, r, apperr.New(apperr.Unavailable, "No folder for exports is set on this server (PRESTON_EXPORT_DIR)."))
+		return
+	}
+	if err := h.scheduled.Request(r.Context()); err != nil {
 		h.fail(w, r, err)
 		return
 	}

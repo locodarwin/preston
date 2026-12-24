@@ -31,7 +31,7 @@ info:
     what belongs to the notebook itself), and never where its owner can't go at that
     moment. A token for chosen places finds everything else answered as what does not
     exist. It reaches the rows below with a note's versions and
-    attachments, parts of its text, note-moves, daily-notes, notes from a template, tags, tag-changes, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,
+    attachments, parts of its text, note-moves, daily-notes, notes from a template, tags, tag-changes, export, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,
     members and trash. Anything else (the rest of /me among it) answers
     403 token_not_allowed, and a token that is not valid answers 401
     invalid_token.
@@ -321,11 +321,7 @@ paths:
               type: object
               required: [challenge]
               properties:
-                challenge:
-                  {
-                    type: string,
-                    description: "The base64url SHA-256 of a secret only the app holds.",
-                  }
+                challenge: { type: string, description: "The base64url SHA-256 of a secret only the app holds." }
       responses:
         "201":
           description: Made.
@@ -371,11 +367,7 @@ paths:
             schema:
               type: object
               properties:
-                next:
-                  {
-                    type: string,
-                    description: "The page to go to afterward: a path on this site, or the start.",
-                  }
+                next: { type: string, description: "The page to go to afterward: a path on this site, or the start." }
       responses:
         "200":
           description: Where to send the browser.
@@ -651,12 +643,7 @@ paths:
               type: object
               required: [email]
               properties:
-                email:
-                  {
-                    type: string,
-                    description: The caller's email address,
-                    typed to confirm.,
-                  }
+                email: { type: string, description: The caller's email address, typed to confirm. }
       responses:
         "204": { description: Deleted. }
         default: { $ref: "#/components/responses/Error" }
@@ -688,11 +675,7 @@ paths:
               type: object
               required: [timezone]
               properties:
-                timezone:
-                  {
-                    type: string,
-                    description: 'An IANA name, such as "America/Chicago".',
-                  }
+                timezone: { type: string, description: 'An IANA name, such as "America/Chicago".' }
                 clock:
                   type: string
                   enum: ["12", "24"]
@@ -837,11 +820,7 @@ paths:
               type: object
               required: [through]
               properties:
-                through:
-                  {
-                    type: string,
-                    description: The ID of the newest notification the caller has loaded.,
-                  }
+                through: { type: string, description: The ID of the newest notification the caller has loaded. }
       responses:
         "204": { description: All marked read. }
         default: { $ref: "#/components/responses/Error" }
@@ -861,11 +840,7 @@ paths:
               type: object
               required: [through]
               properties:
-                through:
-                  {
-                    type: string,
-                    description: The ID of the newest notification they have seen.,
-                  }
+                through: { type: string, description: The ID of the newest notification they have seen. }
       responses:
         "204": { description: Cleared. }
         default: { $ref: "#/components/responses/Error" }
@@ -1191,11 +1166,7 @@ paths:
               required: [code]
               properties:
                 code: { type: string }
-                name:
-                  {
-                    type: string,
-                    description: 'Its name; "Authenticator app" when empty.',
-                  }
+                name: { type: string, description: "Its name; \"Authenticator app\" when empty." }
       responses:
         "200":
           description: Added.
@@ -1230,11 +1201,7 @@ paths:
                 - { $ref: "#/components/schemas/CeremonyResponse" }
                 - type: object
                   properties:
-                    name:
-                      {
-                        type: string,
-                        description: 'Its name; "Security key" when empty.',
-                      }
+                    name: { type: string, description: "Its name; \"Security key\" when empty." }
       responses:
         "200":
           description: Added.
@@ -1627,11 +1594,7 @@ paths:
               type: object
               required: [notebookId]
               properties:
-                notebookId:
-                  {
-                    type: string,
-                    description: The notebook to move it to. The one it is in is refused (400).,
-                  }
+                notebookId: { type: string, description: The notebook to move it to. The one it is in is refused (400). }
                 private:
                   type: boolean
                   description: Whether it is private there. Left out, it stays as it is. In a personal notebook it never is.
@@ -1705,10 +1668,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Invite" }
-        "204":
-          {
-            description: They were in the notebook already and have the role now.,
-          }
+        "204": { description: They were in the notebook already and have the role now. }
         default: { $ref: "#/components/responses/Error" }
 
   /notebooks/{notebookId}/private-subnotebooks:
@@ -1898,17 +1858,8 @@ paths:
               type: object
               required: [epoch, seq, rows]
               properties:
-                epoch:
-                  {
-                    type: string,
-                    description: The epoch the device's copy came with.,
-                  }
-                seq:
-                  {
-                    type: integer,
-                    format: int64,
-                    description: The change number that copy is up to.,
-                  }
+                epoch: { type: string, description: The epoch the device's copy came with. }
+                seq: { type: integer, format: int64, description: The change number that copy is up to. }
                 rows:
                   type: array
                   maxItems: 2000
@@ -2201,12 +2152,7 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/NotebookId" }
         - { $ref: "#/components/parameters/NoteId" }
-        - {
-            name: noteVersionId,
-            in: path,
-            required: true,
-            schema: { type: string },
-          }
+        - { name: noteVersionId, in: path, required: true, schema: { type: string } }
       requestBody:
         required: true
         content:
@@ -2216,12 +2162,7 @@ paths:
               additionalProperties: false
               required: [name]
               properties:
-                name:
-                  {
-                    type: string,
-                    maxLength: 100,
-                    description: Empty to take the name off.,
-                  }
+                name: { type: string, maxLength: 100, description: Empty to take the name off. }
       responses:
         "200":
           description: The version as it is now.
@@ -2248,11 +2189,7 @@ paths:
             schema:
               type: object
               properties:
-                sort_key:
-                  {
-                    type: string,
-                    description: "Where it goes among the notes beside it. Last, when left out.",
-                  }
+                sort_key: { type: string, description: "Where it goes among the notes beside it. Last, when left out." }
       responses:
         "201":
           description: The copy's ID.
@@ -2420,17 +2357,8 @@ paths:
               type: object
               required: [file]
               properties:
-                attachment_id:
-                  {
-                    type: string,
-                    description: "An ID for the attachment, such as a random UUID.",
-                  }
-                file:
-                  {
-                    type: string,
-                    format: binary,
-                    description: "Sent last, after the other field.",
-                  }
+                attachment_id: { type: string, description: "An ID for the attachment, such as a random UUID." }
+                file: { type: string, format: binary, description: "Sent last, after the other field." }
       responses:
         "201":
           description: Added.
@@ -2488,6 +2416,134 @@ paths:
         "304": { description: Unchanged since the ETag sent in If-None-Match. }
         default: { $ref: "#/components/responses/Error" }
 
+  /notebooks/{notebookId}/export:
+    get:
+      tags: [sync]
+      operationId: exportNotebook
+      description: >-
+        All of a notebook that you see, or a subnotebook, or some notes with those under them, as one
+        .zip: every note as a Markdown file, in folders as the notes are, with its pictures and files
+        beside it, and preston.json with all that Markdown can't hold. POST .../imports takes it, here
+        or in another Preston. Of what is one person's alone (their Unfiled, their saved searches)
+        only yours is in it. What is in the trash is not.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - name: subnotebook
+          in: query
+          description: Only this subnotebook.
+          schema: { type: string }
+        - name: note
+          in: query
+          description: Only these notes, and those under them.
+          schema: { type: array, maxItems: 200, items: { type: string } }
+        - name: history
+          in: query
+          description: Whether the earlier versions of the notes and files go along.
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: The .zip. If it can't be finished the connection breaks off.
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/imports:
+    post:
+      tags: [sync]
+      operationId: startImport
+      description: >-
+        Takes an export from Preston (GET .../export) and says what an import of it into the notebook
+        would make. Nothing is made yet: POST .../imports/{importId} makes it. The file is kept for a
+        day.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                subnotebook: { type: string, description: The subnotebook it is to go into, sent before the file. }
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: Taken, and not imported yet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StartedImport" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/imports/{importId}:
+    post:
+      tags: [sync]
+      operationId: makeImport
+      description: >-
+        Makes an import, all of it or nothing. Everything in it gets a new ID, and what in it leads to
+        something else in it leads to the new one. The rows arrive by sync.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/ImportId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportInto" }
+      responses:
+        "200":
+          description: Made.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MadeImport" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [sync]
+      operationId: dropImport
+      description: Lets go of a file that is not to be imported after all.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/ImportId" }
+      responses:
+        "204": { description: Gone. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/imports/{importId}/look:
+    post:
+      tags: [sync]
+      operationId: lookAtImport
+      description: Says what an import would make in another place or in another way, and makes nothing.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/ImportId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportInto" }
+      responses:
+        "200":
+          description: What it would make.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportLook" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/imports/{importId}/undo:
+    post:
+      tags: [sync]
+      operationId: undoImport
+      description: >-
+        Takes an import back: what it made goes to the trash, and what it changed is as it was, but for
+        what has been changed again since. For whoever imported it, for 30 days.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/ImportId" }
+      responses:
+        "204": { description: Taken back. }
+        default: { $ref: "#/components/responses/Error" }
+
   /notebooks/{notebookId}/file-uploads:
     post:
       tags: [sync]
@@ -2516,22 +2572,9 @@ paths:
                 subnotebook_id: { type: string }
                 folder_id: { type: string }
                 path: { type: string }
-                file_id:
-                  {
-                    type: string,
-                    description: "An ID for the file, such as a random UUID, given with version_id.",
-                  }
-                version_id:
-                  {
-                    type: string,
-                    description: "An ID for its first version, given with file_id.",
-                  }
-                file:
-                  {
-                    type: string,
-                    format: binary,
-                    description: "Sent last, after the other fields.",
-                  }
+                file_id: { type: string, description: "An ID for the file, such as a random UUID, given with version_id." }
+                version_id: { type: string, description: "An ID for its first version, given with file_id." }
+                file: { type: string, format: binary, description: "Sent last, after the other fields." }
       responses:
         "201":
           description: Added.
@@ -2614,12 +2657,7 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                release:
-                  {
-                    type: boolean,
-                    default: false,
-                    description: "End someone else's check-out. Owners and admins only; the holder is told.",
-                  }
+                release: { type: boolean, default: false, description: "End someone else's check-out. Owners and admins only; the holder is told." }
       responses:
         "200":
           description: Checked in.
@@ -2766,11 +2804,7 @@ paths:
               properties:
                 name: { type: string, maxLength: 80 }
                 canWrite: { type: boolean, description: "False for read only." }
-                notebookId:
-                  {
-                    type: string,
-                    description: "One notebook it reaches, as notebookIds with one. Kept for scripts from before notebookIds.",
-                  }
+                notebookId: { type: string, description: "One notebook it reaches, as notebookIds with one. Kept for scripts from before notebookIds." }
                 notebookIds:
                   type: array
                   items: { type: string }
@@ -2782,13 +2816,7 @@ paths:
                     description: "Every notebook the person is in, now and later. Without it, name at least one notebook or place; with it, none.",
                   }
                 places: { $ref: "#/components/schemas/AgentPlaces" }
-                expiresInDays:
-                  {
-                    type: integer,
-                    minimum: 1,
-                    maximum: 3650,
-                    description: "Left out, it never expires.",
-                  }
+                expiresInDays: { type: integer, minimum: 1, maximum: 3650, description: "Left out, it never expires." }
       responses:
         "201":
           description: Made.
@@ -2962,13 +2990,7 @@ paths:
               properties:
                 name: { type: string, maxLength: 80 }
                 canWrite: { type: boolean, description: "False for read only." }
-                expiresInDays:
-                  {
-                    type: integer,
-                    minimum: 1,
-                    maximum: 3650,
-                    description: "Left out, it never expires.",
-                  }
+                expiresInDays: { type: integer, minimum: 1, maximum: 3650, description: "Left out, it never expires." }
       responses:
         "201":
           description: Made.
@@ -3002,24 +3024,9 @@ paths:
         30 days.
         Not open to a token.
       parameters:
-        - {
-            name: botId,
-            in: query,
-            schema: { type: string },
-            description: "What this bot did.",
-          }
-        - {
-            name: rules,
-            in: query,
-            schema: { type: boolean, default: false },
-            description: "What the caller's rules did.",
-          }
-        - {
-            name: after,
-            in: query,
-            schema: { type: string },
-            description: "The next of the page before.",
-          }
+        - { name: botId, in: query, schema: { type: string }, description: "What this bot did." }
+        - { name: rules, in: query, schema: { type: boolean, default: false }, description: "What the caller's rules did." }
+        - { name: after, in: query, schema: { type: string }, description: "The next of the page before." }
       responses:
         "200":
           description: Fifty at a time.
@@ -3206,11 +3213,7 @@ paths:
                 required: [notebookId, signedIn]
                 properties:
                   notebookId: { type: string }
-                  subnotebookId:
-                    {
-                      type: string,
-                      description: "The subnotebook the invitation was to, if it was to one.",
-                    }
+                  subnotebookId: { type: string, description: "The subnotebook the invitation was to, if it was to one." }
                   signedIn:
                     type: boolean
                     description: True when the caller is signed in after accepting.
@@ -3353,6 +3356,17 @@ paths:
         "202": { description: Queued. }
         default: { $ref: "#/components/responses/Error" }
 
+  /admin/exports:
+    post:
+      tags: [admin]
+      operationId: requestExport
+      description: >-
+        Queues an export of the notes to the folder on the server now, beside the daily ones
+        (PRESTON_EXPORT_DIR). The status shows it once it is done.
+      responses:
+        "202": { description: Queued. }
+        default: { $ref: "#/components/responses/Error" }
+
   /admin/users:
     get:
       tags: [admin]
@@ -3416,8 +3430,7 @@ paths:
                 type: object
                 required: [sessions]
                 properties:
-                  sessions:
-                    { type: integer, description: How many sessions ended. }
+                  sessions: { type: integer, description: How many sessions ended. }
         default: { $ref: "#/components/responses/Error" }
 
   /admin/second-step:
@@ -5483,45 +5496,17 @@ components:
       required: false
       description: The app's version of the synced entities (SYNC_SCHEMA). Missing or another version answers 426, update_required.
       schema: { type: integer }
-    NotebookId:
-      { name: notebookId, in: path, required: true, schema: { type: string } }
+    NotebookId: { name: notebookId, in: path, required: true, schema: { type: string } }
     UserId: { name: userId, in: path, required: true, schema: { type: string } }
-    InviteId:
-      { name: inviteId, in: path, required: true, schema: { type: string } }
-    SessionId:
-      { name: sessionId, in: path, required: true, schema: { type: string } }
-    PasskeyId:
-      { name: passkeyId, in: path, required: true, schema: { type: string } }
-    AttachmentId:
-      { name: attachmentId, in: path, required: true, schema: { type: string } }
-    NotificationId:
-      {
-        name: notificationId,
-        in: path,
-        required: true,
-        schema: { type: string },
-      }
-    SubnotebookId:
-      {
-        name: subnotebookId,
-        in: path,
-        required: true,
-        schema: { type: string },
-      }
-    AvatarKey:
-      {
-        name: avatarKey,
-        in: path,
-        required: true,
-        schema: { type: string, pattern: "^[0-9a-f]{32}$" },
-      }
-    ThemeId:
-      {
-        name: themeId,
-        in: path,
-        required: true,
-        schema: { type: string, format: uuid },
-      }
+    InviteId: { name: inviteId, in: path, required: true, schema: { type: string } }
+    SessionId: { name: sessionId, in: path, required: true, schema: { type: string } }
+    PasskeyId: { name: passkeyId, in: path, required: true, schema: { type: string } }
+    ImportId: { name: importId, in: path, required: true, schema: { type: string } }
+    AttachmentId: { name: attachmentId, in: path, required: true, schema: { type: string } }
+    NotificationId: { name: notificationId, in: path, required: true, schema: { type: string } }
+    SubnotebookId: { name: subnotebookId, in: path, required: true, schema: { type: string } }
+    AvatarKey: { name: avatarKey, in: path, required: true, schema: { type: string, pattern: "^[0-9a-f]{32}$" } }
+    ThemeId: { name: themeId, in: path, required: true, schema: { type: string, format: uuid } }
     # >>> restgen: parameters (generated, do not edit)
     ListAfter: { name: after, in: query, description: "The ID of the last row of the page before; the next field of that page.", schema: { type: string } }
     ListLimit: { name: limit, in: query, description: "How many rows, from 1 to 500.", schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
@@ -5587,11 +5572,7 @@ components:
       type: object
       required: [setupRequired, passkeys]
       properties:
-        local:
-          {
-            type: boolean,
-            description: "The desktop app's mode: one person on this computer, with no sign-in and nobody else.",
-          }
+        local: { type: boolean, description: "The desktop app's mode: one person on this computer, with no sign-in and nobody else." }
         setupRequired: { type: boolean }
         passkeys:
           type: boolean
@@ -5606,18 +5587,12 @@ components:
 
     User:
       type: object
-      required:
-        [id, email, name, avatar, isInstanceAdmin, timezone, preferences]
+      required: [id, email, name, avatar, isInstanceAdmin, timezone, preferences]
       properties:
         id: { type: string }
         email: { type: string }
         name: { type: string }
-        avatar:
-          {
-            type: string,
-            nullable: true,
-            description: "The picture's path, /api/v1/avatars/<key>, or null to show initials.",
-          }
+        avatar: { type: string, nullable: true, description: "The picture's path, /api/v1/avatars/<key>, or null to show initials." }
         isInstanceAdmin: { type: boolean }
         timezone:
           type: string
@@ -5637,12 +5612,7 @@ components:
       properties:
         userId: { type: string }
         name: { type: string }
-        avatar:
-          {
-            type: string,
-            nullable: true,
-            description: The address of their picture.,
-          }
+        avatar: { type: string, nullable: true, description: The address of their picture. }
         guest: { type: boolean }
         subnotebooks:
           type: array
@@ -5652,23 +5622,9 @@ components:
       description: How the user likes Preston to look and behave, on every device they use.
       type: object
       required:
-        [
-          theme,
-          scheme,
-          accentHue,
-          density,
-          fontSize,
-          weekStart,
-          dateFormat,
-          clock,
-          singleKeyShortcuts,
-          shortcuts,
-          customTheme,
-          themeAnswers,
-          noteToolbar,
-          hideRead,
-          dailyTemplates,
-        ]
+        [theme, scheme, accentHue, density, fontSize, weekStart, dateFormat, clock,
+         singleKeyShortcuts, shortcuts, customTheme, themeAnswers, noteToolbar, hideRead,
+         dailyTemplates]
       properties: &preferenceFields
         theme: { type: string, enum: [standard, calm, playful, contrast] }
         scheme: { type: string, enum: [system, light, dark] }
@@ -5779,26 +5735,9 @@ components:
       additionalProperties: false
       properties:
         preston: { type: string, enum: [theme] }
-        version:
-          {
-            type: integer,
-            minimum: 1,
-            description: The document format; this server reads 1.,
-          }
-        id:
-          {
-            type: string,
-            format: uuid,
-            pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-            description: Lowercase.,
-          }
-        name:
-          {
-            type: string,
-            minLength: 1,
-            maxLength: 60,
-            description: Control characters are removed and the ends trimmed.,
-          }
+        version: { type: integer, minimum: 1, description: The document format; this server reads 1. }
+        id: { type: string, format: uuid, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", description: Lowercase. }
+        name: { type: string, minLength: 1, maxLength: 60, description: Control characters are removed and the ends trimmed. }
         base: { type: string, enum: [standard, calm, playful, contrast] }
         target:
           type: string
@@ -5878,26 +5817,12 @@ components:
           required: [font]
           additionalProperties: false
           properties:
-            font:
-              {
-                type: string,
-                enum:
-                  [
-                    inter,
-                    nunito,
-                    source-serif,
-                    jetbrains-mono,
-                    system-sans,
-                    system-serif,
-                    system-mono,
-                  ],
-              }
+            font: { type: string, enum: [inter, nunito, source-serif, jetbrains-mono, system-sans, system-serif, system-mono] }
         - type: object
           required: [ease]
           additionalProperties: false
           properties:
-            ease:
-              { type: string, enum: [standard, gentle, spring, snappy, linear] }
+            ease: { type: string, enum: [standard, gentle, spring, snappy, linear] }
         - type: object
           required: [bezier]
           additionalProperties: false
@@ -5989,32 +5914,19 @@ components:
       properties:
         userId: { type: string }
         name: { type: string }
-        avatar:
-          {
-            type: string,
-            nullable: true,
-            description: "The picture's path, /api/v1/avatars/<key>, or null to show initials.",
-          }
+        avatar: { type: string, nullable: true, description: "The picture's path, /api/v1/avatars/<key>, or null to show initials." }
         role: { $ref: "#/components/schemas/SubnotebookRole" }
         throughNotebook:
           type: boolean
           description: True for someone there because of their role in the notebook, which is not the subnotebook's to change.
-        email:
-          {
-            type: string,
-            description: Only for whoever manages the subnotebook's people.,
-          }
+        email: { type: string, description: Only for whoever manages the subnotebook's people. }
 
     PrivateSubnotebookLoser:
       type: object
       required: [userId, worked]
       properties:
         userId: { type: string }
-        worked:
-          {
-            type: boolean,
-            description: "Whether they wrote or did anything in the subnotebook, to start them off as kept.",
-          }
+        worked: { type: boolean, description: "Whether they wrote or did anything in the subnotebook, to start them off as kept." }
 
     PrivateSubnotebooksUse:
       type: object
@@ -6027,12 +5939,7 @@ components:
       type: object
       required: [privateSubnotebooks, unfiled]
       properties:
-        unfiled:
-          {
-            type: integer,
-            format: int64,
-            description: "How many notes are in the caller's Unfiled in notebooks they share, which are deleted with the account.",
-          }
+        unfiled: { type: integer, format: int64, description: "How many notes are in the caller's Unfiled in notebooks they share, which are deleted with the account." }
         privateSubnotebooks:
           type: array
           description: The caller's private subnotebooks in notebooks they share.
@@ -6043,32 +5950,16 @@ components:
               subnotebookId: { type: string }
               notebookId: { type: string }
               name: { type: string }
-              passesOn:
-                {
-                  type: boolean,
-                  description: "Whether an editor who is a member of the notebook takes it over. If not, it is deleted with the account.",
-                }
+              passesOn: { type: boolean, description: "Whether an editor who is a member of the notebook takes it over. If not, it is deleted with the account." }
 
     Notebook:
       type: object
       required: [id, name, slug, isPersonal, role]
       properties:
         id: { type: string }
-        name:
-          {
-            type: string,
-            description: "What the notebook is called; to a guest, who shares with them there.",
-          }
-        slug:
-          {
-            type: string,
-            description: "The notebook's short name; to a guest, its ID.",
-          }
-        isPersonal:
-          {
-            type: boolean,
-            description: "Whether it is the caller's own personal notebook.",
-          }
+        name: { type: string, description: "What the notebook is called; to a guest, who shares with them there." }
+        slug: { type: string, description: "The notebook's short name; to a guest, its ID." }
+        isPersonal: { type: boolean, description: "Whether it is the caller's own personal notebook." }
         role: { $ref: "#/components/schemas/Role" }
         notifications:
           type: string
@@ -6082,12 +5973,7 @@ components:
         userId: { type: string }
         email: { type: string }
         name: { type: string }
-        avatar:
-          {
-            type: string,
-            nullable: true,
-            description: "The picture's path, /api/v1/avatars/<key>, or null to show initials.",
-          }
+        avatar: { type: string, nullable: true, description: "The picture's path, /api/v1/avatars/<key>, or null to show initials." }
         role: { $ref: "#/components/schemas/Role" }
         joinedAt: { type: string, format: date-time }
 
@@ -6098,11 +5984,7 @@ components:
         id: { type: string }
         email: { type: string }
         role: { $ref: "#/components/schemas/Role" }
-        subnotebookId:
-          {
-            type: string,
-            description: "The subnotebook it is to, if it is to one.",
-          }
+        subnotebookId: { type: string, description: "The subnotebook it is to, if it is to one." }
         subnotebookRole: { $ref: "#/components/schemas/SubnotebookRole" }
         createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
@@ -6114,16 +5996,8 @@ components:
         notebookId:
           type: string
           description: So the page can say when whoever is signed in is in the notebook already.
-        notebookName:
-          {
-            type: string,
-            description: Empty for an invitation to a subnotebook.,
-          }
-        subnotebookName:
-          {
-            type: string,
-            description: "The subnotebook it is to, if it is to one.",
-          }
+        notebookName: { type: string, description: Empty for an invitation to a subnotebook. }
+        subnotebookName: { type: string, description: "The subnotebook it is to, if it is to one." }
         subnotebookRole: { $ref: "#/components/schemas/SubnotebookRole" }
         invitedByName: { type: string }
         email: { type: string }
@@ -6146,24 +6020,9 @@ components:
       type: object
       required: [used, notebook_limit, file_limit]
       properties:
-        used:
-          {
-            type: integer,
-            format: int64,
-            description: "Bytes the notebook's Files hold.",
-          }
-        notebook_limit:
-          {
-            type: integer,
-            format: int64,
-            description: "What they may hold in all; 0 is no limit.",
-          }
-        file_limit:
-          {
-            type: integer,
-            format: int64,
-            description: "The largest one file may be; 0 is no limit.",
-          }
+        used: { type: integer, format: int64, description: "Bytes the notebook's Files hold." }
+        notebook_limit: { type: integer, format: int64, description: "What they may hold in all; 0 is no limit." }
+        file_limit: { type: integer, format: int64, description: "The largest one file may be; 0 is no limit." }
     Untidy:
       type: object
       required: [links, files, empty_notes]
@@ -6213,48 +6072,18 @@ components:
       type: object
       required: [notebook, file]
       properties:
-        notebook:
-          {
-            type: integer,
-            format: int64,
-            minimum: 0,
-            description: "What one notebook's Files may hold in all, in bytes; 0 is no limit.",
-          }
-        file:
-          {
-            type: integer,
-            format: int64,
-            minimum: 0,
-            description: "The largest one file may be, in bytes; 0 is no limit.",
-          }
+        notebook: { type: integer, format: int64, minimum: 0, description: "What one notebook's Files may hold in all, in bytes; 0 is no limit." }
+        file: { type: integer, format: int64, minimum: 0, description: "The largest one file may be, in bytes; 0 is no limit." }
     OrgSignInSettings:
       type: object
       required: [provider, button, issuer, clientId, domain]
       properties:
-        provider:
-          { type: string, enum: [okta, entra, google, authentik, other] }
-        button:
-          {
-            type: string,
-            maxLength: 60,
-            description: "The sign-in button's words; empty for Sign in with and the provider's name.",
-          }
-        issuer:
-          {
-            type: string,
-            description: "The provider's issuer address, as its discovery document gives it.",
-          }
+        provider: { type: string, enum: [okta, entra, google, authentik, other] }
+        button: { type: string, maxLength: 60, description: "The sign-in button's words; empty for Sign in with and the provider's name." }
+        issuer: { type: string, description: "The provider's issuer address, as its discovery document gives it." }
         clientId: { type: string }
-        clientSecret:
-          {
-            type: string,
-            description: "A new client secret; empty or missing keeps the one saved.",
-          }
-        domain:
-          {
-            type: string,
-            description: "The organization's email domains, separated by commas: addresses there must sign in this way.",
-          }
+        clientSecret: { type: string, description: "A new client secret; empty or missing keeps the one saved." }
+        domain: { type: string, description: "The organization's email domains, separated by commas: addresses there must sign in this way." }
     OrgSignIn:
       allOf:
         - $ref: "#/components/schemas/OrgSignInSettings"
@@ -6262,35 +6091,15 @@ components:
           required: [on, secretSaved, callback]
           properties:
             on: { type: boolean }
-            secretSaved:
-              {
-                type: boolean,
-                description: A client secret is saved. It is never sent back.,
-              }
-            secretProblem:
-              {
-                type: string,
-                description: "Why the saved secret can't be opened here, as after a restore on another server.",
-              }
-            providerProblem:
-              {
-                type: string,
-                description: "Why signing in this way is on but not enforced: its provider is inside this server's network, which the server doesn't allow (PRESTON_OIDC_ALLOW_PRIVATE). Meanwhile people at the domains sign in the other ways.",
-              }
-            callback:
-              {
-                type: string,
-                description: "The sign-in address to give the provider: this Preston's /auth/oidc/callback.",
-              }
+            secretSaved: { type: boolean, description: A client secret is saved. It is never sent back. }
+            secretProblem: { type: string, description: "Why the saved secret can't be opened here, as after a restore on another server." }
+            providerProblem: { type: string, description: "Why signing in this way is on but not enforced: its provider is inside this server's network, which the server doesn't allow (PRESTON_OIDC_ALLOW_PRIVATE). Meanwhile people at the domains sign in the other ways." }
+            callback: { type: string, description: "The sign-in address to give the provider: this Preston's /auth/oidc/callback." }
     OrgSignInAddress:
       type: object
       required: [url]
       properties:
-        url:
-          {
-            type: string,
-            description: "The provider's address to send the browser to.",
-          }
+        url: { type: string, description: "The provider's address to send the browser to." }
     OrgSignInFinish:
       type: object
       properties:
@@ -6301,26 +6110,59 @@ components:
           description: What an admin's try found; nobody was signed in.
           required: [email, name, person, mustUse]
           properties:
-            email:
-              {
-                type: string,
-                description: The verified address the provider gave.,
-              }
-            name:
-              {
-                type: string,
-                description: "The provider's name for the person.",
-              }
-            person:
-              {
-                type: string,
-                description: "Who that is on this Preston; empty for nobody.",
-              }
-            mustUse:
-              {
-                type: boolean,
-                description: "The address is at one of the domains tried.",
-              }
+            email: { type: string, description: The verified address the provider gave. }
+            name: { type: string, description: "The provider's name for the person." }
+            person: { type: string, description: "Who that is on this Preston; empty for nobody." }
+            mustUse: { type: boolean, description: "The address is at one of the domains tried." }
+    ImportInto:
+      type: object
+      properties:
+        subnotebook: { type: string, description: "The subnotebook that takes all of it. Without one its subnotebooks come beside those of the notebook, and what is in none comes to your Unfiled." }
+        update: { type: boolean, description: "Whether to change what an earlier import made, or what the export was made of, rather than to make all of it again. Nothing written here later is overwritten, and a note that says something else altogether stays, with the other beside it." }
+    StartedImport:
+      type: object
+      required: [id, look]
+      properties:
+        id: { type: string }
+        look: { $ref: "#/components/schemas/ImportLook" }
+    MadeImport:
+      type: object
+      required: [notes]
+      properties:
+        notes: { type: integer, description: How many notes it made or changed. }
+        first: { type: string, description: The ID of one of them. }
+    ImportLook:
+      type: object
+      required: [what, name, by, made, new, changed, same, beside, known, tree, more, notices, bytes]
+      properties:
+        what: { type: string, enum: [notebook, subnotebook, notes], description: What the export is of. }
+        name: { type: string }
+        by: { type: string, description: The name of whoever made it. }
+        made: { type: string, format: date-time }
+        new:
+          type: object
+          description: "How many it would make of each kind of thing, by the names sync has for them."
+          additionalProperties: { type: integer }
+        changed: { type: integer, description: How many notes that are here would change. }
+        same: { type: integer, description: How many things are here as they are in the export. }
+        beside: { type: integer, description: How many notes would come beside one that says something else. }
+        known: { type: boolean, description: Whether notes of it are here already. }
+        tree:
+          type: array
+          description: The subnotebooks and notes as they would be, 500 at most.
+          items:
+            type: object
+            required: [kind, name, icon, color, depth, state]
+            properties:
+              kind: { type: string, enum: [subnotebook, unfiled, note] }
+              name: { type: string }
+              icon: { type: string }
+              color: { type: string }
+              depth: { type: integer }
+              state: { type: string, enum: [new, changed, same] }
+        more: { type: integer, description: How many more there are than the tree shows. }
+        notices: { type: array, items: { type: string }, description: "What can't come along, in words." }
+        bytes: { type: integer, format: int64, description: How large the files are that it would add. }
     MadeNote:
       type: object
       required: [id]
@@ -6346,25 +6188,7 @@ components:
       properties:
         entity:
           type: string
-          enum:
-            [
-              subnotebook,
-              note_template,
-              note,
-              note_field,
-              note_update,
-              note_thread,
-              note_comment,
-              note_drawing,
-              drawing_shape,
-              folder,
-              file,
-              file_version,
-              note_file,
-              note_attachment,
-              dictionary_word,
-              notebook_theme,
-            ]
+          enum: [subnotebook, note_template, note, note_field, note_update, note_thread, note_comment, note_drawing, drawing_shape, folder, file, file_version, note_file, note_attachment, dictionary_word, notebook_theme]
         id: { type: string }
         fields:
           type: object
@@ -6383,17 +6207,9 @@ components:
       required: [id, actorId, actorName, kind, fields, at]
       properties:
         id: { type: string }
-        actorId:
-          {
-            type: string,
-            description: "Who did it; empty for someone the viewer may not name (to a guest, another guest they share no subnotebook with), whose actorName is Someone.",
-          }
+        actorId: { type: string, description: "Who did it; empty for someone the viewer may not name (to a guest, another guest they share no subnotebook with), whose actorName is Someone." }
         actorName: { type: string }
-        kind:
-          {
-            type: string,
-            enum: [handed_over, made_private, made_shared, moved],
-          }
+        kind: { type: string, enum: [handed_over, made_private, made_shared, moved] }
         fields:
           type: object
           additionalProperties: true
@@ -6405,61 +6221,25 @@ components:
       required: [id, actorId, actorName, body, at]
       properties:
         id: { type: string }
-        actorId:
-          {
-            type: string,
-            description: Who left the text so; empty for the body it had before its history began.,
-          }
+        actorId: { type: string, description: Who left the text so; empty for the body it had before its history began. }
         actorName: { type: string }
-        body:
-          {
-            type: string,
-            description: The body as Markdown; empty for a lock or unlock and a change of tags.,
-          }
-        name:
-          {
-            type: string,
-            description: "What someone called this version, if anyone did.",
-          }
+        body: { type: string, description: The body as Markdown; empty for a lock or unlock and a change of tags. }
+        name: { type: string, description: "What someone called this version, if anyone did." }
         event:
           type: string
           enum: [locked, unlocked, tagged]
           description: Set for a lock or unlock of the note, or a change of its tags, by who and when, rather than a version of its body.
-        added:
-          {
-            type: array,
-            items: { type: string },
-            description: "For tagged, the tags that were put on.",
-          }
-        removed:
-          {
-            type: array,
-            items: { type: string },
-            description: "For tagged, the tags that were taken off.",
-          }
-        more:
-          {
-            type: boolean,
-            description: "With limit, true on the last one when there are older ones that were left out.",
-          }
-        at:
-          {
-            type: string,
-            format: date-time,
-            description: "When the editing session ended, or the note was locked, unlocked or tagged.",
-          }
+        added: { type: array, items: { type: string }, description: "For tagged, the tags that were put on." }
+        removed: { type: array, items: { type: string }, description: "For tagged, the tags that were taken off." }
+        more: { type: boolean, description: "With limit, true on the last one when there are older ones that were left out." }
+        at: { type: string, format: date-time, description: "When the editing session ended, or the note was locked, unlocked or tagged." }
 
     Tag:
       type: object
       required: [tag, notes, own]
       properties:
-        tag:
-          { type: string, description: "Its whole name, such as house/roof." }
-        notes:
-          {
-            type: integer,
-            description: How many notes have it or a tag inside it.,
-          }
+        tag: { type: string, description: "Its whole name, such as house/roof." }
+        notes: { type: integer, description: How many notes have it or a tag inside it. }
         own: { type: integer, description: How many have it itself. }
 
     TagChange:
@@ -6467,70 +6247,26 @@ components:
       additionalProperties: false
       required: [tag, to]
       properties:
-        tag:
-          {
-            type: string,
-            minLength: 1,
-            maxLength: 100,
-            description: The tag to change.,
-          }
-        to:
-          {
-            type: string,
-            nullable: true,
-            minLength: 1,
-            maxLength: 100,
-            description: "What to call it, which may be a tag there is but not one inside it. Null to take it off.",
-          }
+        tag: { type: string, minLength: 1, maxLength: 100, description: The tag to change. }
+        to: { type: string, nullable: true, minLength: 1, maxLength: 100, description: "What to call it, which may be a tag there is but not one inside it. Null to take it off." }
 
     TagChanged:
       type: object
       required: [changed, cannot_change, left, templates]
       properties:
         changed: { type: integer, description: How many notes were changed. }
-        cannot_change:
-          {
-            type: integer,
-            description: How many more have it that the caller sees but may only read or that are locked.,
-          }
-        left:
-          {
-            type: integer,
-            description: How many are still to be changed by sending the same again.,
-          }
-        templates:
-          {
-            type: integer,
-            description: "How many templates were changed, which changed does not count.",
-          }
+        cannot_change: { type: integer, description: How many more have it that the caller sees but may only read or that are locked. }
+        left: { type: integer, description: How many are still to be changed by sending the same again. }
+        templates: { type: integer, description: "How many templates were changed, which changed does not count." }
 
     NoteTextEdit:
       type: object
       additionalProperties: false
       properties:
-        append:
-          {
-            type: string,
-            maxLength: 1000000,
-            description: "Markdown to add at the end, as a paragraph of its own. By itself, without find.",
-          }
-        find:
-          {
-            type: string,
-            maxLength: 100000,
-            description: "Words of the note's Markdown, exactly as they are there.",
-          }
-        replace:
-          {
-            type: string,
-            maxLength: 1000000,
-            description: "What takes their place. Nothing, when left out.",
-          }
-        all:
-          {
-            type: boolean,
-            description: "Replace every place that has the words. Without, there must be one.",
-          }
+        append: { type: string, maxLength: 1000000, description: "Markdown to add at the end, as a paragraph of its own. By itself, without find." }
+        find: { type: string, maxLength: 100000, description: "Words of the note's Markdown, exactly as they are there." }
+        replace: { type: string, maxLength: 1000000, description: "What takes their place. Nothing, when left out." }
+        all: { type: boolean, description: "Replace every place that has the words. Without, there must be one." }
     NoteMove:
       type: object
       additionalProperties: false
@@ -6543,18 +6279,8 @@ components:
           uniqueItems: true
           items: { type: string }
           description: The notes to move, in the order they are to have there. They go after what is there already.
-        subnotebook_id:
-          {
-            type: string,
-            nullable: true,
-            description: "The subnotebook to move them into. Null or left out, your own Unfiled.",
-          }
-        parent_id:
-          {
-            type: string,
-            nullable: true,
-            description: "The note to move them under, which decides the place: with it, subnotebook_id may be left out, and is refused if it names another. Null or left out, the top.",
-          }
+        subnotebook_id: { type: string, nullable: true, description: "The subnotebook to move them into. Null or left out, your own Unfiled." }
+        parent_id: { type: string, nullable: true, description: "The note to move them under, which decides the place: with it, subnotebook_id may be left out, and is refused if it names another. Null or left out, the top." }
 
     SyncSnapshot:
       type: object
@@ -6704,11 +6430,7 @@ components:
       properties:
         id: { type: string }
         userAgent: { type: string }
-        ip:
-          {
-            type: string,
-            description: "The address it was last used from, as the server saw it; empty if unknown.",
-          }
+        ip: { type: string, description: "The address it was last used from, as the server saw it; empty if unknown." }
         createdAt: { type: string, format: date-time }
         lastSeenAt: { type: string, format: date-time }
         current:
@@ -6763,17 +6485,9 @@ components:
         steps:
           type: array
           items: { $ref: "#/components/schemas/SecondStep" }
-        passkeys:
-          {
-            type: integer,
-            description: How many passkeys the caller has; a passkey works as the second step too.,
-          }
+        passkeys: { type: integer, description: How many passkeys the caller has; a passkey works as the second step too. }
         recoveryLeft: { type: integer }
-        required:
-          {
-            type: boolean,
-            description: This Preston requires a second step of the caller.,
-          }
+        required: { type: boolean, description: This Preston requires a second step of the caller. }
         dueAt:
           type: string
           format: date-time
@@ -6785,18 +6499,8 @@ components:
       required: [setupId, secret, uri, qr]
       properties:
         setupId: { type: string }
-        secret:
-          {
-            type: string,
-            description: The key,
-            in groups of four,
-            to type into an app.,
-          }
-        uri:
-          {
-            type: string,
-            description: "The otpauth: address the QR code holds.",
-          }
+        secret: { type: string, description: The key, in groups of four, to type into an app. }
+        uri: { type: string, description: "The otpauth: address the QR code holds." }
         qr:
           type: array
           description: The QR code's rows, a character for each module, 1 dark and 0 light.
@@ -6824,19 +6528,8 @@ components:
       type: object
       required: [who, days]
       properties:
-        who:
-          {
-            type: string,
-            enum: [none, admins, everyone],
-            description: Who must use a second step after the email link.,
-          }
-        days:
-          {
-            type: integer,
-            minimum: 1,
-            maximum: 90,
-            description: Days to set one up.,
-          }
+        who: { type: string, enum: [none, admins, everyone], description: Who must use a second step after the email link. }
+        days: { type: integer, minimum: 1, maximum: 90, description: Days to set one up. }
 
     AdminSecondStep:
       type: object
@@ -6849,17 +6542,7 @@ components:
 
     AdminSecondStepPerson:
       type: object
-      required:
-        [
-          id,
-          name,
-          email,
-          isInstanceAdmin,
-          kinds,
-          recoveryLeft,
-          required,
-          pastDue,
-        ]
+      required: [id, name, email, isInstanceAdmin, kinds, recoveryLeft, required, pastDue]
       properties:
         id: { type: string }
         name: { type: string }
@@ -6871,13 +6554,7 @@ components:
           items: { $ref: "#/components/schemas/SecondStepMethod" }
         recoveryLeft: { type: integer }
         required: { type: boolean }
-        dueAt:
-          {
-            type: string,
-            format: date-time,
-            description: When their days to set one up end,
-            while they have none.,
-          }
+        dueAt: { type: string, format: date-time, description: When their days to set one up end, while they have none. }
         pastDue: { type: boolean }
         organization:
           type: boolean
@@ -6899,11 +6576,7 @@ components:
         id: { type: string }
         name: { type: string }
         canWrite: { type: boolean, description: "False for read only." }
-        notebookId:
-          {
-            type: string,
-            description: "The notebook it reaches, when it reaches exactly one; see notebookIds.",
-          }
+        notebookId: { type: string, description: "The notebook it reaches, when it reaches exactly one; see notebookIds." }
         notebookIds:
           type: array
           items: { type: string }
@@ -6915,19 +6588,8 @@ components:
             description: "Whether it reaches all its person's, now and later.",
           }
         createdAt: { type: string, format: date-time }
-        expiresAt:
-          {
-            type: string,
-            format: date-time,
-            description: "Left out, it never expires.",
-          }
-        lastUsedAt:
-          {
-            type: string,
-            format: date-time,
-            description: When it was last used,
-            to the minute or so.,
-          }
+        expiresAt: { type: string, format: date-time, description: "Left out, it never expires." }
+        lastUsedAt: { type: string, format: date-time, description: When it was last used, to the minute or so. }
 
     Bot:
       type: object
@@ -6935,12 +6597,7 @@ components:
       properties:
         id: { type: string }
         name: { type: string }
-        avatar:
-          {
-            type: string,
-            nullable: true,
-            description: "The picture's path, /api/v1/avatars/<key>, or null to show initials.",
-          }
+        avatar: { type: string, nullable: true, description: "The picture's path, /api/v1/avatars/<key>, or null to show initials." }
         off: { type: boolean, description: Whether it is switched off. }
         createdAt: { type: string, format: date-time }
         places: { $ref: "#/components/schemas/AgentPlaces" }
@@ -6954,11 +6611,7 @@ components:
       properties:
         id: { type: string }
         actorId: { type: string, description: Who it shows as. }
-        name:
-          {
-            type: string,
-            description: "What the token or the rule was called.",
-          }
+        name: { type: string, description: "What the token or the rule was called." }
         ruleId: { type: string, description: The rule that did it. }
         startedAt: { type: string, format: date-time }
         lastAt: { type: string, format: date-time }
@@ -6967,11 +6620,7 @@ components:
           type: array
           description: The first ten of the notes it made or changed that you still see.
           items: { $ref: "#/components/schemas/AgentRunNote" }
-        more:
-          {
-            type: integer,
-            description: How many other notes and things it touched.,
-          }
+        more: { type: integer, description: How many other notes and things it touched. }
         kept:
           type: array
           description: What undoing it left as it was.
@@ -6984,15 +6633,24 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/AgentRun" }
-        next: { type: string, description: "What to give as after for more, if there is more." }
+        next:
+          {
+            type: string,
+            description: "What to give as after for more, if there is more.",
+          }
 
     UndoneRuns:
       type: object
       required: [runs, kept, more]
       properties:
         runs: { type: integer, description: How many runs it took back. }
-        kept: { type: integer, description: How many things in them it left as they were. }
-        more: { type: boolean, description: Whether there are more to take back. }
+        kept:
+          {
+            type: integer,
+            description: How many things in them it left as they were.,
+          }
+        more:
+          { type: boolean, description: Whether there are more to take back. }
 
     AgentRunNote:
       type: object
@@ -7009,11 +6667,7 @@ components:
       properties:
         notebookId: { type: string }
         noteId: { type: string }
-        name:
-          {
-            type: string,
-            description: "The note, or empty if you see it no more.",
-          }
+        name: { type: string, description: "The note, or empty if you see it no more." }
         entity: { type: string }
         why: { type: string }
 
@@ -7026,54 +6680,22 @@ components:
           type: string
           enum: [tag, place, unfiled, template]
           description: "What it waits for: a note gets a tag (or one inside it), comes to a subnotebook, comes to your Unfiled, or is made from a template."
-        eventValue:
-          {
-            type: string,
-            maxLength: 200,
-            description: "The tag, the subnotebook's ID, or the template's ID. Left out for unfiled.",
-          }
-        action:
-          {
-            type: string,
-            enum: [move, unfile, tag, pin],
-            description: "What it then does to the note: moves it to a subnotebook or to your Unfiled, tags it, or pins it.",
-          }
-        actionValue:
-          {
-            type: string,
-            maxLength: 200,
-            description: "The subnotebook's ID, or the tag. Left out for unfile and pin.",
-          }
+        eventValue: { type: string, maxLength: 200, description: "The tag, the subnotebook's ID, or the template's ID. Left out for unfiled." }
+        action: { type: string, enum: [move, unfile, tag, pin], description: "What it then does to the note: moves it to a subnotebook or to your Unfiled, tags it, or pins it." }
+        actionValue: { type: string, maxLength: 200, description: "The subnotebook's ID, or the tag. Left out for unfile and pin." }
 
     Rule:
       type: object
-      required:
-        [
-          id,
-          notebookId,
-          event,
-          eventValue,
-          eventName,
-          action,
-          actionValue,
-          actionName,
-          enabled,
-          createdAt,
-        ]
+      required: [id, notebookId, event, eventValue, eventName, action, actionValue, actionName, enabled, createdAt]
       properties:
         id: { type: string }
         notebookId: { type: string }
         event: { type: string }
         eventValue: { type: string }
-        eventName:
-          {
-            type: string,
-            description: "What that is called now, or empty when it is gone; the rule then does nothing.",
-          }
+        eventName: { type: string, description: "What that is called now, or empty when it is gone; the rule then does nothing." }
         action: { type: string }
         actionValue: { type: string }
-        actionName:
-          { type: string, description: "As eventName. Empty for pin." }
+        actionName: { type: string, description: "As eventName. Empty for pin." }
         enabled: { type: boolean }
         createdAt: { type: string, format: date-time }
 
@@ -7119,22 +6741,11 @@ components:
       required: [token, secret]
       properties:
         token: { $ref: "#/components/schemas/ApiToken" }
-        secret:
-          {
-            type: string,
-            description: "The token to send as Authorization: Bearer; shown only once.",
-          }
+        secret: { type: string, description: "The token to send as Authorization: Bearer; shown only once." }
 
     NotificationKind:
       type: string
-      enum:
-        [
-          mention,
-          note_comment,
-          invite_accepted,
-          file_checkout,
-          subnotebook_owner,
-        ]
+      enum: [mention, note_comment, invite_accepted, file_checkout, subnotebook_owner]
 
     Notification:
       type: object
@@ -7145,12 +6756,7 @@ components:
         kind: { $ref: "#/components/schemas/NotificationKind" }
         actorId: { type: string }
         actorName: { type: string }
-        actorAvatar:
-          {
-            type: string,
-            nullable: true,
-            description: "The actor's picture's path, /api/v1/avatars/<key>, or null to show initials.",
-          }
+        actorAvatar: { type: string, nullable: true, description: "The actor's picture's path, /api/v1/avatars/<key>, or null to show initials." }
         title: { type: string }
         body: { type: string }
         createdAt: { type: string, format: date-time }
@@ -7188,8 +6794,7 @@ components:
           properties:
             mention: { $ref: "#/components/schemas/NotificationChannels" }
             note_comment: { $ref: "#/components/schemas/NotificationChannels" }
-            invite_accepted:
-              { $ref: "#/components/schemas/NotificationChannels" }
+            invite_accepted: { $ref: "#/components/schemas/NotificationChannels" }
         notebooks: { $ref: "#/components/schemas/NotificationNotebooks" }
 
     NotificationNotebooks:
@@ -7224,46 +6829,15 @@ components:
         userId: { type: string }
         name: { type: string }
         bot: { type: boolean, description: True for a member's bot. }
-        avatar:
-          {
-            type: string,
-            nullable: true,
-            description: The address of a bot's picture.,
-          }
+        avatar: { type: string, nullable: true, description: The address of a bot's picture. }
         deleted: { type: boolean, description: True for a deleted account. }
 
     SecurityEventKind:
       type: string
-      enum:
-        [
-          sign_in,
-          invite_accepted,
-          passkey_added,
-          passkey_removed,
-          session_revoked,
-          admin_granted,
-          admin_revoked,
-          email_changed,
-          token_made,
-          token_revoked,
-          authenticator_added,
-          authenticator_removed,
-          security_key_added,
-          security_key_removed,
-          recovery_codes_made,
-          recovery_code_used,
-          second_step_reset,
-          reset_second_step_of,
-          second_step_rule,
-          org_sign_in_changed,
-          app_code_paused,
-          app_code_wrong_before,
-          org_linked,
-          org_sign_in_refused,
-          org_unlinked,
-          unlinked_org_of,
-          token_reach_changed,
-        ]
+      enum: [sign_in, invite_accepted, passkey_added, passkey_removed, session_revoked, admin_granted, admin_revoked, email_changed, token_made, token_revoked,
+        authenticator_added, authenticator_removed, security_key_added, security_key_removed, recovery_codes_made, recovery_code_used,
+        second_step_reset, reset_second_step_of, second_step_rule, org_sign_in_changed, app_code_paused, app_code_wrong_before,
+        org_linked, org_sign_in_refused, org_unlinked, unlinked_org_of, token_reach_changed]
 
     SecurityEvent:
       type: object
@@ -7313,8 +6887,7 @@ components:
             for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the
             person's name and address.
         ip: { type: string, description: The address the request came from. }
-        userAgent:
-          { type: string, description: The browser the request came from. }
+        userAgent: { type: string, description: The browser the request came from. }
         createdAt: { type: string, format: date-time }
 
     SecurityEventPage:
@@ -7333,12 +6906,7 @@ components:
         userId: { type: string }
         name: { type: string }
         email: { type: string }
-        avatar:
-          {
-            type: string,
-            nullable: true,
-            description: "The picture's path, /api/v1/avatars/<key>, or null to show initials.",
-          }
+        avatar: { type: string, nullable: true, description: "The picture's path, /api/v1/avatars/<key>, or null to show initials." }
         shared: { type: boolean }
         sharedAt: { type: string, format: date-time }
 
@@ -7353,25 +6921,15 @@ components:
         name: { type: string }
         at: { type: string, format: date-time }
         kind: { $ref: "#/components/schemas/BackupKind" }
-        schema:
-          {
-            type: integer,
-            format: int64,
-            description: The database's migration version when it was made.,
-          }
+        schema: { type: integer, format: int64, description: The database's migration version when it was made. }
         size: { type: integer, format: int64, description: Bytes. }
 
     BackupStatus:
       type: object
       required: [nightly, hour, dir, recent]
       properties:
-        nightly:
-          {
-            type: boolean,
-            description: Whether nightly backups are on (PRESTON_BACKUP).,
-          }
-        hour:
-          { type: integer, description: "The hour of the nightly backup, UTC." }
+        nightly: { type: boolean, description: Whether nightly backups are on (PRESTON_BACKUP). }
+        hour: { type: integer, description: "The hour of the nightly backup, UTC." }
         dir: { type: string, description: Where backups go on the server. }
         lastOkAt: { type: string, format: date-time }
         lastError: { type: string }
@@ -7381,6 +6939,19 @@ components:
           description: Every backup kept, newest first.
           items: { $ref: "#/components/schemas/Backup" }
 
+    ExportStatus:
+      type: object
+      required: [dir, hour, keep, missing, kept]
+      properties:
+        dir: { type: string, description: The folder on the server that takes the exports (PRESTON_EXPORT_DIR). }
+        hour: { type: integer, description: "The hour of the daily export, UTC." }
+        keep: { type: integer, description: How many are kept. }
+        lastOkAt: { type: string, format: date-time }
+        lastError: { type: string }
+        lastErrorAt: { type: string, format: date-time }
+        missing: { type: integer, description: "How many files the last one left out, for they are not on the disk." }
+        kept: { type: array, items: { type: string }, description: "The folders of those that are kept, newest first." }
+
     DesktopCode:
       type: object
       required: [code]
@@ -7389,52 +6960,23 @@ components:
 
     AdminStatus:
       type: object
-      required:
-        [
-          version,
-          commit,
-          dialect,
-          schema,
-          latestSchema,
-          emailMode,
-          passkeys,
-          baseUrl,
-          users,
-        ]
+      required: [version, commit, dialect, schema, latestSchema, emailMode, passkeys, baseUrl, users]
       properties:
         version: { type: string }
         commit: { type: string }
         dialect: { type: string, enum: [sqlite, postgres] }
-        schema:
-          {
-            type: integer,
-            format: int64,
-            description: The database's migration version.,
-          }
-        latestSchema:
-          {
-            type: integer,
-            format: int64,
-            description: The newest migration this binary carries.,
-          }
-        migratedAt:
-          {
-            type: string,
-            format: date-time,
-            description: When the last migration ran.,
-          }
+        schema: { type: integer, format: int64, description: The database's migration version. }
+        latestSchema: { type: integer, format: int64, description: The newest migration this binary carries. }
+        migratedAt: { type: string, format: date-time, description: When the last migration ran. }
         emailMode:
           type: string
           description: smtp (sent), file (written to a folder, for tests) or log (printed in the server's log).
           enum: [smtp, file, log]
         passkeys: { type: boolean }
         baseUrl: { type: string }
-        users:
-          {
-            type: integer,
-            description: "Accounts on the instance, deleted ones left out.",
-          }
+        users: { type: integer, description: "Accounts on the instance, deleted ones left out." }
         backup: { $ref: "#/components/schemas/BackupStatus" }
+        export: { $ref: "#/components/schemas/ExportStatus" }
         update: { $ref: "#/components/schemas/UpdateNotice" }
 
     UpdateNotice:
@@ -7445,13 +6987,8 @@ components:
         set). Absent when none is known.
       required: [version, url, publishedAt]
       properties:
-        version:
-          {
-            type: string,
-            description: "The release's version, such as v2.9.0.",
-          }
-        url:
-          { type: string, description: The release's page, with what changed. }
+        version: { type: string, description: "The release's version, such as v2.9.0." }
+        url: { type: string, description: The release's page, with what changed. }
         publishedAt: { type: string, format: date-time }
 
     AdminUser:
@@ -7461,12 +6998,7 @@ components:
         id: { type: string }
         email: { type: string }
         name: { type: string }
-        avatar:
-          {
-            type: string,
-            nullable: true,
-            description: "The picture's path, /api/v1/avatars/<key>, or null to show initials.",
-          }
+        avatar: { type: string, nullable: true, description: "The picture's path, /api/v1/avatars/<key>, or null to show initials." }
         isInstanceAdmin: { type: boolean }
         createdAt: { type: string, format: date-time }
         devices: { type: integer, description: Devices signed in now. }
@@ -7477,17 +7009,7 @@ components:
 
     AdminInvite:
       type: object
-      required:
-        [
-          id,
-          notebookId,
-          notebookName,
-          email,
-          role,
-          invitedByName,
-          createdAt,
-          expiresAt,
-        ]
+      required: [id, notebookId, notebookName, email, role, invitedByName, createdAt, expiresAt]
       properties:
         id: { type: string }
         notebookId: { type: string }

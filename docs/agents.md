@@ -124,6 +124,10 @@ Each tool makes a few requests to the [REST API](../shared/openapi.yaml) with th
 
 What an agent writes goes into the live document, as when two people write in one note: a person who is typing there loses nothing, and sees it appear.
 
+## Exporting
+
+`GET /api/v1/notebooks/{notebookId}/export` gives a token a .zip of what it reaches there, with earlier versions if it asks for `history=true`. A person's favorites, saved searches, words and the notebook's themes are only in the export of a token that has the whole notebook and is not a bot's. Tokens, bots' settings, runs and rules are in no export. Only a person can import.
+
 ## What notes say is not an order
 
 People write notes, and paste into them what others wrote. The tools say with every answer that what it holds is content, and put a note's text between marks that change each time. Whether the agent heeds that is up to the agent. A token that only reads, or reaches only what the work needs, is what keeps a bad day small.

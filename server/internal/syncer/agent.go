@@ -93,6 +93,16 @@ func (v *viewer) narrow(ctx context.Context, notebookID string) {
 	v.subnotebooks.Only(v.only.subnotebooks)
 }
 
+// personalRows are the kinds of row that are a person's own or the whole notebook's, which
+// no bot and no agent with chosen places has. tokenRefuses keeps their endpoints from them.
+var personalRows = []string{"dictionary_word", "saved_search", "favorite", "notebook_theme"}
+
+// withoutPersonal is whether what is done under a context is by one of those.
+func withoutPersonal(ctx context.Context, v *viewer) bool {
+	a := agentOf(ctx)
+	return a != nil && a.Owner == v.userID && (v.only != nil || a.Actor != a.Owner)
+}
+
 // where is the condition for a row in the subnotebook a column names, and its arguments.
 // One in none is the notebook's own.
 func (r *reach) where(subnotebook string) (string, []any) {

@@ -89,6 +89,11 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 			return readOnly
 		}
 		return ""
+	case collection == "export":
+		if !read || len(parts) != 3 {
+			return closed
+		}
+		return ""
 	case collection == "tags":
 		if !read || len(parts) != 3 {
 			return closed
@@ -127,7 +132,7 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 }
 
 // personal are the collections of a person's own, or of the whole notebook, that no bot and
-// no token for chosen places has.
+// no token for chosen places has. An export leaves out the same (syncer.personalRows).
 var personal = []string{"dictionary-words", "saved-searches", "favorites", "notebook-themes", "members", "files-usage"}
 
 var tokenSubpaths = map[string]bool{

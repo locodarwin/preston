@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -180,7 +182,32 @@ func (b *secrets) ask(c *client, method, path string, body any) (int, string) {
 		return resp.StatusCode, string(out)
 	}
 	resp, out := c.request(method, path, body)
-	return resp.StatusCode, string(out)
+	return resp.StatusCode, unzipped(b.t, out)
+}
+
+// unzipped is an answer as text: of a zip, the names of its files and all that is in them.
+func unzipped(t *testing.T, raw []byte) string {
+	t.Helper()
+	if !bytes.HasPrefix(raw, []byte("PK")) {
+		return string(raw)
+	}
+	z, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	for _, f := range z.File {
+		out.WriteString(f.Name + "\n")
+		r, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.Copy(&out, r); err != nil {
+			t.Fatal(err)
+		}
+		_ = r.Close()
+	}
+	return out.String()
 }
 
 const aFile = "--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"n.txt\"\r\nContent-Type: text/plain\r\n\r\nhello\r\n--x--\r\n"
@@ -227,7 +254,7 @@ func (b *secrets) askEverything(t *testing.T, mo string, least int) {
 		}
 		entity := byParam[names[1][1]]
 		if entity == "" || b.subnotebook[entity] == "" {
-			if !slices.Contains([]string{"userId", "inviteId", "noteTemplateId", "notebookThemeId", "day"}, names[1][1]) {
+			if !slices.Contains([]string{"userId", "inviteId", "noteTemplateId", "notebookThemeId", "day", "importId"}, names[1][1]) {
 				t.Errorf("%s is not tried: nothing hidden for {%s}", path, names[1][1])
 			}
 			continue
@@ -432,8 +459,24 @@ func (b *secrets) askEverything(t *testing.T, mo string, least int) {
 			if strings.Contains(path, "/sync/") {
 				at += "?after=0&schema=" + fmt.Sprint(syncer.Schema)
 			}
+			if strings.HasSuffix(path, "/export") {
+				at += "?history=true"
+			}
 			_, got := b.ask(c, "GET", at, nil)
 			b.clean(who, "GET "+path, got, "")
+		}
+	}
+
+	// Nor does an export of one they may not know of.
+	for who, c := range b.people {
+		for param, entity := range map[string]string{"note": "note", "subnotebook": "subnotebook"} {
+			for _, id := range b.hidden(who, entity) {
+				export := "/notebooks/" + b.ws + "/export?history=true&" + param + "="
+				code, got := b.ask(c, "GET", export+id, nil)
+				if wantCode, want := b.ask(c, "GET", export+uuid.NewString(), nil); code != wantCode || got != want || code < 400 {
+					t.Errorf("%s exports a hidden %s: %d %.200s; one that never was: %d %.200s", who, param, code, got, wantCode, want)
+				}
+			}
 		}
 	}
 

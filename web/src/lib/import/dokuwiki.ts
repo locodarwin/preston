@@ -366,9 +366,7 @@ async function readMedia(
 		const judged = judgeFile(bytes, m.path);
 		out.set(
 			id,
-			judged.problem !== undefined
-				? { problem: judged.problem }
-				: { path: m.path, bytes, ...judged }
+			judged.problem !== undefined ? { problem: judged.problem } : { path: m.path, ...judged }
 		);
 	}
 	return out;

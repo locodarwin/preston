@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/dbtest"
@@ -58,7 +59,9 @@ func TestRulesDoTheirPart(t *testing.T) {
 		}
 		// From a device too, and only as it gets the tag.
 		bread := note(w.owner, "Bread", map[string]any{"subnotebook_id": nil})
-		w.owner.push(w.ws, op("0000000000000001", "note", bread, map[string]any{"tags": []string{"recipe/bread"}}))
+		tagIt := op("0000000000000001", "note", bread, map[string]any{"tags": []string{"recipe/bread"}})
+		tagIt["hlc"] = fmt.Sprintf("%013d-0000-0000000000000001", time.Now().Add(time.Second).UnixMilli()) // after the note, not in the same millisecond
+		w.owner.push(w.ws, tagIt)
 		if read(bread)["subnotebook_id"] != recipes {
 			t.Errorf("from a device: %v", read(bread)["subnotebook_id"])
 		}

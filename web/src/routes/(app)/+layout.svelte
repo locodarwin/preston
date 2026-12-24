@@ -72,6 +72,8 @@
 	let SubnotebookDialog = $state.raw<Component | null>(null);
 	let ShareDialog = $state.raw<Component | null>(null);
 	let SaveSearch = $state.raw<Component | null>(null);
+	let ExportDialog = $state.raw<Component | null>(null);
+	let ImportDialog = $state.raw<Component | null>(null);
 	const loadHelp = () =>
 		import('#lib/components/ShortcutHelp.svelte').then((m) => (ShortcutHelp = m.default));
 	const loadDialog = () =>
@@ -88,7 +90,13 @@
 		help: loadHelp,
 		subnotebook: loadDialog,
 		share: loadShare,
-		save: loadSave
+		save: loadSave,
+		export: () =>
+			import('#lib/components/exchange/ExportDialog.svelte').then(
+				(m) => (ExportDialog = m.default)
+			),
+		import: () =>
+			import('#lib/components/exchange/ImportDialog.svelte').then((m) => (ImportDialog = m.default))
 	};
 	$effect(() => {
 		const asked = ui.overlay;
@@ -312,6 +320,8 @@
 {#if SubnotebookDialog && ui.overlay === 'subnotebook'}<SubnotebookDialog />{/if}
 {#if ShareDialog && ui.overlay === 'share'}<ShareDialog />{/if}
 {#if SaveSearch && ui.overlay === 'save'}<SaveSearch />{/if}
+{#if ExportDialog && ui.overlay === 'export'}<ExportDialog />{/if}
+{#if ImportDialog && ui.overlay === 'import'}<ImportDialog />{/if}
 
 <div
 	class="shell"
