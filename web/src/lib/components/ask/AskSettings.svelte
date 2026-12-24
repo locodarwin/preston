@@ -5,6 +5,7 @@
 	import { api, call, messageOf } from '../../api/client';
 	import { about } from '../../ask/about.svelte';
 	import { helpHref } from '../../help/links';
+	import { preferences } from '../../preferences.svelte';
 	import { session } from '../../session.svelte';
 	import { toasts } from '../../toasts.svelte';
 	import Checkbox from '../Checkbox.svelte';
@@ -16,11 +17,26 @@
 
 	const now = $derived(about.now);
 	const does = $derived(
-		now.answers && now.meaning
-			? 'It finds notes by what they mean, answers questions from them and sums them up.'
-			: now.answers
-				? 'It answers questions from your notes and sums them up.'
-				: 'It finds notes by what they mean.'
+		[
+			now.answers && now.meaning
+				? 'It finds notes by what they mean, answers questions from them and sums them up.'
+				: now.answers
+					? 'It answers questions from your notes and sums them up.'
+					: now.meaning
+						? 'It finds notes by what they mean.'
+						: '',
+			now.speech ? 'It turns voice notes into text.' : ''
+		]
+			.filter(Boolean)
+			.join(' ')
+	);
+	const what = $derived(
+		[
+			now.answers || now.meaning ? 'pieces of your notes' : '',
+			now.speech ? 'the voice notes you have turned into text' : ''
+		]
+			.filter(Boolean)
+			.join(' and ')
 	);
 	const known = $derived(new Map(now.notebooks.map((n) => [n.id, n])));
 	const mine = $derived(session.notebooks.filter((w) => known.get(w.id)?.mine));
@@ -64,9 +80,9 @@
 		</p>
 	{:else}
 		<p class="hint">
-			This Preston has a language model at <strong>{now.to}</strong>. {does} For that, pieces of your
-			notes leave this Preston and go to {now.to}, and so does what you ask. What happens to them
-			there is up to whoever runs it.
+			This Preston has a language model at <strong>{now.to}</strong>. {does} For that, {what} leave this
+			Preston and go to {now.to}{now.answers || now.meaning ? ', and so does what you ask' : ''}.
+			What happens to them there is up to whoever runs it.
 		</p>
 		<p class="hint">
 			Nothing is sent from a notebook that is not turned on here, whoever asks. Turned on, everyone
@@ -105,6 +121,21 @@
 			</li>
 		</ul>
 	</section>
+	{#if now.speech}
+		<section>
+			<h2>Voice notes</h2>
+			<Checkbox
+				label="Turn my voice notes into text by themselves"
+				bind:checked={
+					() => preferences.current.voiceText, (on) => preferences.set({ voiceText: on })
+				}
+			/>
+			<p class="hint">
+				Each one you record in a notebook that is turned on is sent as soon as it is on the server.
+				Off, only those are where you press Turn into text on the player.
+			</p>
+		</section>
+	{/if}
 	{#if others.length}
 		<section>
 			<h2>Notebooks of others</h2>

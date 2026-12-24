@@ -2,16 +2,20 @@
 	// A sound in a note: play, a place in it, how fast, and what to say while its file is not
 	// here. The whole file is read before it plays, so that one that waits on this device, or
 	// was heard here before, plays with no connection too.
+	import Captions from '@lucide/svelte/icons/captions';
 	import Download from '@lucide/svelte/icons/download';
 	import Mic from '@lucide/svelte/icons/mic';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
 	import X from '@lucide/svelte/icons/x';
 	import { onDestroy, tick } from 'svelte';
+	import { about } from '../../ask/about.svelte';
 	import { keptAt } from '../../attachmentUrl';
 	import { saveBlob } from '../../pictureAddress';
 	import { recording } from '../../recording/now.svelte';
 	import { player } from '../../recording/playing.svelte';
+	import { toWrite } from '../../recording/toWrite';
+	import { writing } from '../../recording/writing.svelte';
 	import { clockOf } from '../../recording/sound';
 	import { blobOf, local } from '../../sync/db';
 	import { engine } from '../../sync/engine.svelte';
@@ -23,8 +27,10 @@
 		name: string;
 		editable: boolean;
 		onremove: () => void;
+		/** Puts what was said in it under it. */
+		onwords: (text: string) => boolean;
 	}
-	let { src, name, editable, onremove }: Props = $props();
+	let { src, name, editable, onremove, onwords }: Props = $props();
 
 	/** One of this size is read as it comes into sight, a longer one when it is played. */
 	const SMALL = 3 * 1024 * 1024;
@@ -59,6 +65,30 @@
 							? 'On its way'
 							: 'Not here. It may still be on the device it was added on.')
 	);
+
+	// Turned into text once it is on the server, where the admin set that up and the notebook's
+	// owner turned it on.
+	const mayWrite = $derived(
+		editable &&
+			!!row &&
+			kept?.entity === 'note_attachment' &&
+			about.now.speech &&
+			about.isOn(kept.ws) &&
+			!writing.isWritten(src)
+	);
+	const isWriting = $derived(!!kept && writing.isBusy(kept.id));
+	const notWritten = $derived(kept && mayWrite ? writing.wrong(kept.id) : '');
+	$effect(() => (kept ? writing.shown(kept.id) : undefined));
+	const write = () => writing.start(kept!.ws, kept!.id, onwords);
+	$effect(() => {
+		if (!mayWrite || isWriting || notWritten || !toWrite.has(kept!.id)) return;
+		const { id } = kept!;
+		// One window does it.
+		if (!navigator.locks) return void write();
+		void navigator.locks.request(`preston-writing/${id}`, { ifAvailable: true }, async (mine) => {
+			if (mine && toWrite.has(id)) await write();
+		});
+	});
 
 	/** Reads the file, and gives the player its address. False when it can't be had. */
 	async function load(): Promise<boolean> {
@@ -187,6 +217,14 @@
 			title="Speed"
 			onclick={faster}>{player.speed}×</button
 		>
+		{#if mayWrite && !isWriting}
+			<button
+				type="button"
+				aria-label="Turn into text"
+				title={`Turn into text, by the server for speech at ${about.now.to}`}
+				onclick={() => void write()}><Captions size={14} /></button
+			>
+		{/if}
 		<button type="button" aria-label="Download" title="Download" onclick={() => void save()}
 			><Download size={14} /></button
 		>
@@ -200,6 +238,14 @@
 			title="Take it out of the note"
 			onclick={onremove}><X size={14} /></button
 		>
+	{/if}
+	{#if isWriting}
+		<p class="writing" role="status">
+			Turning it into text. It can take as long as the recording is.
+			<button type="button" class="speed" onclick={() => writing.stop(kept!.id)}>Stop</button>
+		</p>
+	{:else if notWritten}
+		<p class="writing" role="alert">{notWritten}</p>
 	{/if}
 	{#if url}
 		<audio
@@ -220,6 +266,7 @@
 <style>
 	.sound {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
 		max-width: 560px;
@@ -288,10 +335,19 @@
 		padding: 0 6px;
 		font-size: var(--text-xs);
 	}
+	.writing {
+		display: flex;
+		flex-basis: 100%;
+		align-items: center;
+		gap: var(--space-2);
+		margin: 0;
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+	}
 	input {
 		width: 100%;
 		min-width: 0;
-		height: 16px;
+		height: 24px;
 		margin: 0;
 		accent-color: var(--accent);
 	}
@@ -299,9 +355,6 @@
 		display: none;
 	}
 	@media (max-width: 720px) {
-		.sound {
-			flex-wrap: wrap;
-		}
 		.middle {
 			flex-basis: 60%;
 		}

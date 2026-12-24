@@ -66,7 +66,7 @@ func CleanAddress(raw string) (string, error) {
 		return "", errors.New("it can't have a ? or # in it")
 	}
 	u.Path = strings.TrimRight(u.Path, "/")
-	for _, end := range []string{"/chat/completions", "/embeddings"} {
+	for _, end := range []string{"/chat/completions", "/embeddings", "/audio/transcriptions"} {
 		u.Path = strings.TrimSuffix(u.Path, end)
 	}
 	if u.Path == "" {
@@ -270,6 +270,10 @@ func (c *Client) post(ctx context.Context, at Place, path string, body any) (*ht
 		return nil, &Error{Refused: true, Message: "The address can't be used."}
 	}
 	req.Header.Set("Content-Type", "application/json")
+	return c.send(ctx, at, req)
+}
+
+func (c *Client) send(ctx context.Context, at Place, req *http.Request) (*http.Response, error) {
 	req.Header.Set("User-Agent", "Preston")
 	if at.Key != "" {
 		req.Header.Set("Authorization", "Bearer "+at.Key)

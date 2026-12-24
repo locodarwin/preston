@@ -112,6 +112,7 @@ func TestPreferences(t *testing.T) {
 			`{"noteToolbar":"no"}`,
 			`{"hideRead":"yes"}`,
 			`{"linkTitles":"yes"}`,
+			`{"voiceText":"yes"}`,
 			`{"fontSize":"xxxl"}`,
 			`{"density":"dense","colour":"blue"}`,
 			`{"shortcuts":{"Quick-Add":["q"]}}`,

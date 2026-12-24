@@ -5885,6 +5885,38 @@
         }
       }
     },
+    "/notebooks/{notebookId}/attachments/{attachmentId}/words": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/NotebookId"
+        },
+        {
+          "$ref": "#/components/parameters/AttachmentId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "asking"
+        ],
+        "operationId": "hearAttachment",
+        "description": "Turns a recording that is a file of a note the caller sees into text. The recording goes to the server for speech that this Preston's admin set. The text comes in lines as an answer does (askNotes), all of it in one. It is kept nowhere and the note is not changed. Ending the request stops it. 403 where the notebook is not turned on.",
+        "responses": {
+          "200": {
+            "description": "The text.",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskingPiece"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/admin/asking": {
       "get": {
         "tags": [
@@ -5913,7 +5945,7 @@
           "admin"
         ],
         "operationId": "saveAskingSettings",
-        "description": "Sets where the language models are, each by the address of a chat completions and embeddings API. An empty address turns that one off. An empty key keeps the saved one for the server it was saved with. With a model on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again).",
+        "description": "Sets where the language models are, each by the address of a chat completions and embeddings API, and the server for speech, by that of a transcriptions API. An empty address turns that one off. An empty key keeps the saved one for the server it was saved with. With a model on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again).",
         "requestBody": {
           "required": true,
           "content": {
@@ -5970,6 +6002,9 @@
                       "$ref": "#/components/schemas/AskingTried"
                     },
                     "meaning": {
+                      "$ref": "#/components/schemas/AskingTried"
+                    },
+                    "speech": {
                       "$ref": "#/components/schemas/AskingTried"
                     }
                   }
@@ -11010,6 +11045,7 @@
         "required": [
           "answers",
           "meaning",
+          "speech",
           "to",
           "own",
           "notebooks"
@@ -11022,6 +11058,10 @@
           "meaning": {
             "type": "boolean",
             "description": "Whether notes are found by what they mean."
+          },
+          "speech": {
+            "type": "boolean",
+            "description": "Whether recordings are turned into text."
           },
           "to": {
             "type": "string",
@@ -11202,13 +11242,17 @@
         "type": "object",
         "required": [
           "answers",
-          "meaning"
+          "meaning",
+          "speech"
         ],
         "properties": {
           "answers": {
             "$ref": "#/components/schemas/AskingModel"
           },
           "meaning": {
+            "$ref": "#/components/schemas/AskingModel"
+          },
+          "speech": {
             "$ref": "#/components/schemas/AskingModel"
           }
         }
@@ -11246,6 +11290,7 @@
         "required": [
           "answers",
           "meaning",
+          "speech",
           "read"
         ],
         "properties": {
@@ -11253,6 +11298,9 @@
             "$ref": "#/components/schemas/AskingModelState"
           },
           "meaning": {
+            "$ref": "#/components/schemas/AskingModelState"
+          },
+          "speech": {
             "$ref": "#/components/schemas/AskingModelState"
           },
           "read": {
@@ -11452,6 +11500,7 @@
           "noteToolbar",
           "hideRead",
           "linkTitles",
+          "voiceText",
           "dailyTemplates"
         ],
         "properties": {
@@ -11536,6 +11585,10 @@
           "linkTitles": {
             "type": "boolean",
             "description": "Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default."
+          },
+          "voiceText": {
+            "type": "boolean",
+            "description": "Whether a voice note one records is turned into text without asking, where this Preston can and its notebook is turned on. Off by default."
           },
           "dailyTemplates": {
             "type": "object",
@@ -11684,6 +11737,10 @@
           "linkTitles": {
             "type": "boolean",
             "description": "Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default."
+          },
+          "voiceText": {
+            "type": "boolean",
+            "description": "Whether a voice note one records is turned into text without asking, where this Preston can and its notebook is turned on. Off by default."
           },
           "dailyTemplates": {
             "type": "object",

@@ -39,7 +39,7 @@ func (h *handlers) GetAsking(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	out := api.Asking{Answers: st.Answers, Meaning: st.Meaning, To: st.To, Own: st.Own}
+	out := api.Asking{Answers: st.Answers, Meaning: st.Meaning, Speech: st.Speech, To: st.To, Own: st.Own}
 	out.Notebooks = make([]struct {
 		Id   string `json:"id"`
 		Mine bool   `json:"mine"`
@@ -87,7 +87,7 @@ func askingState(s asking.SettingsState) api.AskingState {
 	model := func(m asking.ModelState) api.AskingModelState {
 		return api.AskingModelState{Address: m.Address, Model: m.Model, KeySaved: m.KeySaved, Problem: orNil(m.Problem), Fixed: m.Fixed}
 	}
-	return api.AskingState{Answers: model(s.Answers), Meaning: model(s.Meaning), Read: s.Read, Trouble: orNil(s.Trouble)}
+	return api.AskingState{Answers: model(s.Answers), Meaning: model(s.Meaning), Speech: model(s.Speech), Read: s.Read, Trouble: orNil(s.Trouble)}
 }
 
 func orNil(s string) *string {
@@ -105,7 +105,7 @@ func askingSettings(in api.AskingSettings) asking.Settings {
 		}
 		return out
 	}
-	return asking.Settings{Answers: model(in.Answers), Meaning: model(in.Meaning)}
+	return asking.Settings{Answers: model(in.Answers), Meaning: model(in.Meaning), Speech: model(in.Speech)}
 }
 
 func (h *handlers) GetAskingSettings(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +142,7 @@ func (h *handlers) TryAskingSettings(w http.ResponseWriter, r *http.Request) {
 	if !h.setsAsking(w, r, true) || !h.decode(w, r, &body) {
 		return
 	}
-	answers, meaning, err := h.asking.Try(r.Context(), askingSettings(body))
+	answers, meaning, speech, err := h.asking.Try(r.Context(), askingSettings(body))
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -150,12 +150,16 @@ func (h *handlers) TryAskingSettings(w http.ResponseWriter, r *http.Request) {
 	var out struct {
 		Answers *api.AskingTried `json:"answers,omitempty"`
 		Meaning *api.AskingTried `json:"meaning,omitempty"`
+		Speech  *api.AskingTried `json:"speech,omitempty"`
 	}
 	if answers.Message != "" {
 		out.Answers = &api.AskingTried{Ok: answers.OK, Message: answers.Message}
 	}
 	if meaning.Message != "" {
 		out.Meaning = &api.AskingTried{Ok: meaning.OK, Message: meaning.Message}
+	}
+	if speech.Message != "" {
+		out.Speech = &api.AskingTried{Ok: speech.OK, Message: speech.Message}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -325,5 +329,20 @@ func (h *handlers) SummarizeNote(w http.ResponseWriter, r *http.Request, noteboo
 	}, func(words string) error {
 		return p.line(api.AskingPiece{Text: &words})
 	})
+	p.end(h, r, asking.End{}, err)
+}
+
+// HearAttachment turns a recording into text. It can take as long as the recording is, so it
+// answers as a question is: the empty lines meanwhile keep the connection.
+func (h *handlers) HearAttachment(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, attachmentID api.AttachmentId) {
+	who := h.asks(w, r)
+	if who == "" {
+		return
+	}
+	p := answerInPieces(w)
+	text, err := h.asking.Hear(r.Context(), who, notebookID, attachmentID)
+	if err == nil {
+		err = p.line(api.AskingPiece{Text: &text})
+	}
 	p.end(h, r, asking.End{}, err)
 }

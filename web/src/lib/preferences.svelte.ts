@@ -29,6 +29,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	noteToolbar: true,
 	hideRead: false,
 	linkTitles: false,
+	voiceText: false,
 	dailyTemplates: {}
 };
 
@@ -64,6 +65,7 @@ function valid(key: Key, v: unknown): boolean {
 		case 'noteToolbar':
 		case 'hideRead':
 		case 'linkTitles':
+		case 'voiceText':
 			return typeof v === 'boolean';
 		case 'dailyTemplates':
 			return (

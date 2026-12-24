@@ -117,7 +117,9 @@
 <p>
 	A voice note is one of the note's files, and a player in its text: play it, go to a place in it,
 	or press 1× to hear it faster. Drop an audio file on a note, or paste one, and it gets the same
-	player. The arrow keys go into the link behind a player, where you can change its name.
+	player. The arrow keys go into the link behind a player, where you can change its name. If your
+	Preston can, the player also has
+	<HelpLink topic="ask-your-notes" section="speech">Turn into text</HelpLink>.
 </p>
 <p>
 	Browsers let a page record only at an address that starts with https, or on the computer Preston

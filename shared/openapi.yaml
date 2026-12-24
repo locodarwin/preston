@@ -3446,6 +3446,26 @@ paths:
               schema: { $ref: "#/components/schemas/AskingPiece" }
         default: { $ref: "#/components/responses/Error" }
 
+  /notebooks/{notebookId}/attachments/{attachmentId}/words:
+    parameters:
+      - $ref: "#/components/parameters/NotebookId"
+      - $ref: "#/components/parameters/AttachmentId"
+    post:
+      tags: [asking]
+      operationId: hearAttachment
+      description: >-
+        Turns a recording that is a file of a note the caller sees into text. The recording
+        goes to the server for speech that this Preston's admin set. The text comes in lines
+        as an answer does (askNotes), all of it in one. It is kept nowhere and the note is not
+        changed. Ending the request stops it. 403 where the notebook is not turned on.
+      responses:
+        "200":
+          description: The text.
+          content:
+            application/x-ndjson:
+              schema: { $ref: "#/components/schemas/AskingPiece" }
+        default: { $ref: "#/components/responses/Error" }
+
   /admin/asking:
     get:
       tags: [admin]
@@ -3463,7 +3483,7 @@ paths:
       operationId: saveAskingSettings
       description: >-
         Sets where the language models are, each by the address of a chat completions and
-        embeddings API. An empty address turns that one off. An empty key keeps the saved one
+        embeddings API, and the server for speech, by that of a transcriptions API. An empty address turns that one off. An empty key keeps the saved one
         for the server it was saved with. With a model on another computer, everyone's
         notebooks are off until they turn them on again. Needs a sign-in from the last ten
         minutes (403 sign_in_again).
@@ -3502,6 +3522,7 @@ paths:
                 properties:
                   answers: { $ref: "#/components/schemas/AskingTried" }
                   meaning: { $ref: "#/components/schemas/AskingTried" }
+                  speech: { $ref: "#/components/schemas/AskingTried" }
         default: { $ref: "#/components/responses/Error" }
 
   /admin/status:
@@ -5830,10 +5851,11 @@ components:
   schemas:
     Asking:
       type: object
-      required: [answers, meaning, to, own, notebooks]
+      required: [answers, meaning, speech, to, own, notebooks]
       properties:
         answers: { type: boolean, description: Whether questions are answered and notes summed up. }
         meaning: { type: boolean, description: Whether notes are found by what they mean. }
+        speech: { type: boolean, description: Whether recordings are turned into text. }
         to: { type: string, description: "Where what is sent goes: the names of the computers. Empty when there is no language model." }
         own: { type: boolean, description: "Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own." }
         notebooks:
@@ -5904,10 +5926,11 @@ components:
         key: { type: string, description: "A key, if it needs one. Kept sealed." }
     AskingSettings:
       type: object
-      required: [answers, meaning]
+      required: [answers, meaning, speech]
       properties:
         answers: { $ref: "#/components/schemas/AskingModel" }
         meaning: { $ref: "#/components/schemas/AskingModel" }
+        speech: { $ref: "#/components/schemas/AskingModel" }
     AskingModelState:
       type: object
       required: [address, model, keySaved, fixed]
@@ -5919,10 +5942,11 @@ components:
         fixed: { type: boolean, description: "Whether it was set where the server is started, and can't be changed here." }
     AskingState:
       type: object
-      required: [answers, meaning, read]
+      required: [answers, meaning, speech, read]
       properties:
         answers: { $ref: "#/components/schemas/AskingModelState" }
         meaning: { $ref: "#/components/schemas/AskingModelState" }
+        speech: { $ref: "#/components/schemas/AskingModelState" }
         read: { type: integer, description: How many notes have been read for what they mean. }
         trouble: { type: string, description: What went wrong when they were last read. }
     AskingTried:
@@ -6005,7 +6029,7 @@ components:
       required:
         [theme, scheme, accentHue, density, fontSize, weekStart, dateFormat, clock,
          singleKeyShortcuts, shortcuts, customTheme, themeAnswers, noteToolbar, hideRead,
-         linkTitles, dailyTemplates]
+         linkTitles, voiceText, dailyTemplates]
       properties: &preferenceFields
         theme: { type: string, enum: [standard, calm, playful, contrast] }
         scheme: { type: string, enum: [system, light, dark] }
@@ -6038,6 +6062,9 @@ components:
         linkTitles:
           type: boolean
           description: Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default.
+        voiceText:
+          type: boolean
+          description: Whether a voice note one records is turned into text without asking, where this Preston can and its notebook is turned on. Off by default.
         dailyTemplates:
           type: object
           maxProperties: 200

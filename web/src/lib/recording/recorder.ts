@@ -17,6 +17,7 @@ import {
 	plainKind,
 	soundName
 } from './sound';
+import { toWrite } from './toWrite';
 import { add, begin, drop, finish, lockOf, whole } from './store';
 
 /** Why nothing can be recorded, in words for people. */
@@ -91,6 +92,7 @@ async function record(stream: MediaStream, ws: string, note: string): Promise<Re
 	const of = { id, ws, note, mime, user: engine.user ?? '', name: soundName(mime, new Date()) };
 	const free = await holdLock(id);
 	makeNote(note);
+	toWrite.begun(id);
 	try {
 		await begin(of);
 	} catch (err) {
@@ -176,8 +178,10 @@ async function close(mine: Running): Promise<void> {
 	const { of } = mine;
 	try {
 		await mine.writing;
-		if (mine.thrown) await drop(of.id);
-		else await finish(of, mine.pieces);
+		if (mine.thrown) {
+			toWrite.done(of.id);
+			await drop(of.id);
+		} else await finish(of, mine.pieces);
 	} catch (err) {
 		console.warn('Preston: a voice note could not be kept:', err);
 		const file = whole(of, mine.pieces);

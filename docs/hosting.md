@@ -194,6 +194,7 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_UPDATE_CHECK` | `off` | `on` asks GitHub once a day whether a newer Preston is out, sending nothing else. There is no release for it to find yet. |
 | `PRESTON_ASK_URL`, `PRESTON_ASK_MODEL`, `PRESTON_ASK_KEY` | none | A language model that answers questions about notes. See [Language model](#language-model). |
 | `PRESTON_MEANING_URL`, `PRESTON_MEANING_MODEL`, `PRESTON_MEANING_KEY` | none | One that finds notes by what they mean. |
+| `PRESTON_SPEECH_URL`, `PRESTON_SPEECH_MODEL`, `PRESTON_SPEECH_KEY` | none | A server that turns voice notes into text. |
 | `PRESTON_FORGET_SEALED` | `off` | `on`, for one start, gives up secrets that a lost `secret.key` can't open. See [Backups](#backups). |
 | `PRESTON_LOG_FORMAT` | `json` | `json` or `text`. |
 | `PRESTON_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
@@ -234,6 +235,8 @@ There are two, and either works without the other. One writes: it answers questi
 - **Each person turns it on** for the notebooks they own, in Settings, Ask your notes, and is told the name of the computer their notes go to. If you set a model on another computer, it is off for everyone until they turn it on again.
 - **What is sent** is the pieces of notes that a question is answered from, a note that is summed up, and, to find by meaning, each note once and again after it changes. The model gets it in plain text over `http://`, so for one outside your network use an `https://` address.
 - **What notes mean is kept** in the database, about a kilobyte for each half page. It is made again from the notes if it is lost.
+
+A third, for speech, turns voice notes into text. It is a server with the common transcriptions API (`/audio/transcriptions`), as servers for Whisper have, set in the same place and turned on by the same choice. Its address begins the same way, such as `http://192.168.1.20:8000/v1`. A recording is sent when someone presses Turn into text on its player, or, if they chose that, when they have recorded it: the sound alone, without its name or anything of the note. An hour of speech can take a small computer an hour, and is given up after 75 minutes. A proxy in front of Preston has to let an answer take that long; Preston writes an empty line every 20 seconds meanwhile.
 
 Nothing in Preston waits for the model. When it doesn't answer, asking says so, and the rest goes on.
 

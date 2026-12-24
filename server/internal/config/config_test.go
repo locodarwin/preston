@@ -294,12 +294,13 @@ func TestLanguageModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if answers, meaning := cfg.Models(); answers.Address != "http://nas:11434/v1" || meaning.Set() {
-		t.Errorf("models %+v and %+v", answers, meaning)
+	if answers, meaning, speech := cfg.Models(); answers.Address != "http://nas:11434/v1" || meaning.Set() || speech.Set() {
+		t.Errorf("models %+v, %+v and %+v", answers, meaning, speech)
 	}
 	for _, bad := range []map[string]string{
 		{"PRESTON_ASK_URL": "http://nas/v1"},
 		{"PRESTON_MEANING_MODEL": "small"},
+		{"PRESTON_SPEECH_URL": "http://nas/v1"},
 		{"PRESTON_MEANING_URL": "ftp://nas", "PRESTON_MEANING_MODEL": "small"},
 	} {
 		if _, err := Load("serve", nil, env(bad)); err == nil {

@@ -5,6 +5,7 @@ package llmtest
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -24,6 +25,8 @@ type Server struct {
 	keys  []string
 	reply func([]Message) string
 	fails int
+	// heard is each sound that came, as its file name, a space and its bytes.
+	heard []string
 }
 
 // New starts one, which ends with the test. It answers "ready" until Reply says otherwise.
@@ -68,7 +71,40 @@ func (s *Server) Keys() []string {
 	return append([]string(nil), s.keys...)
 }
 
+// Heard is every sound it was sent since the last time this was asked.
+func (s *Server) Heard() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.heard
+	s.heard = nil
+	return out
+}
+
+// hear answers a sound with what Reply says, as for a message with its bytes.
+func (s *Server) hear(w http.ResponseWriter, r *http.Request) {
+	f, h, err := r.FormFile("file")
+	if err != nil || r.ContentLength <= 0 || r.FormValue("model") == "" {
+		http.Error(w, "{}", http.StatusBadRequest)
+		return
+	}
+	raw, _ := io.ReadAll(f)
+	s.mu.Lock()
+	s.heard = append(s.heard, h.Filename+" "+string(raw))
+	s.keys = append(s.keys, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+	reply, fails := s.reply, s.fails
+	s.mu.Unlock()
+	if fails != 0 {
+		w.WriteHeader(fails)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]string{"text": reply([]Message{{Content: string(raw)}})})
+}
+
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/v1/audio/transcriptions" {
+		s.hear(w, r)
+		return
+	}
 	var body struct {
 		Messages []Message
 		Input    []string

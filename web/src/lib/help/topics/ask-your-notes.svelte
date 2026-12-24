@@ -57,11 +57,26 @@
 	and needs a connection.
 </p>
 
+<h2 id="speech" tabindex="-1">Voice notes as text</h2>
+<p>
+	Where your Preston has a server for speech, and the notebook is turned on, the player of a voice
+	note or an audio file has a button, Turn into text. The recording goes to that server, and what
+	was said comes under the player, in a closed section that says a machine wrote it. Check names and
+	numbers: it mishears. The text is yours to change, and search finds it.
+</p>
+<p>
+	It can take as long as the recording is, with the note open. To have each voice note you record
+	turned into text without pressing, tick Turn my voice notes into text by themselves in Settings,
+	Ask your notes. One whose note you close first is done when you open that note again on the same
+	device.
+</p>
+
 <h2 id="sent" tabindex="-1">What leaves Preston</h2>
 <p>
-	What you ask, and the pieces of your notes that are read for it, go to the language model's
-	address. What happens to them there is up to whoever runs it. A program on your own network keeps
-	them there. A service on the internet gets them as it would anything you type into it.
+	What you ask, the pieces of your notes that are read for it, and the recordings you have turned
+	into text go to the address of the model for it. What happens to them there is up to whoever runs
+	it. A program on your own network keeps them there. A service on the internet gets them as it
+	would anything you type into it.
 </p>
 <p>
 	From a notebook that is not turned on, nothing is sent, whoever asks. Nor is anything of a note in

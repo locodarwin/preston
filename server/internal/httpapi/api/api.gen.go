@@ -3142,6 +3142,9 @@ type Asking struct {
 	// Own Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own.
 	Own bool `json:"own"`
 
+	// Speech Whether recordings are turned into text.
+	Speech bool `json:"speech"`
+
 	// To Where what is sent goes: the names of the computers. Empty when there is no language model.
 	To string `json:"to"`
 }
@@ -3214,6 +3217,7 @@ type AskingPiece struct {
 type AskingSettings struct {
 	Answers AskingModel `json:"answers"`
 	Meaning AskingModel `json:"meaning"`
+	Speech  AskingModel `json:"speech"`
 }
 
 // AskingState defines model for AskingState.
@@ -3222,7 +3226,8 @@ type AskingState struct {
 	Meaning AskingModelState `json:"meaning"`
 
 	// Read How many notes have been read for what they mean.
-	Read int `json:"read"`
+	Read   int              `json:"read"`
+	Speech AskingModelState `json:"speech"`
 
 	// Trouble What went wrong when they were last read.
 	Trouble *string `json:"trouble,omitempty"`
@@ -5377,6 +5382,9 @@ type Preferences struct {
 	// ThemeAnswers The notebook themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100.
 	ThemeAnswers []openapi_types.UUID `json:"themeAnswers"`
 
+	// VoiceText Whether a voice note one records is turned into text without asking, where this Preston can and its notebook is turned on. Off by default.
+	VoiceText bool `json:"voiceText"`
+
 	// WeekStart The first day of the week; auto follows the device's region.
 	WeekStart PreferencesWeekStart `json:"weekStart"`
 }
@@ -5440,6 +5448,9 @@ type PreferencesPatch struct {
 
 	// ThemeAnswers The notebook themes suggested to you that you have answered (used it, or said no thanks), by id, oldest first: the app asks about each one once. It keeps the last 100.
 	ThemeAnswers *[]openapi_types.UUID `json:"themeAnswers,omitempty"`
+
+	// VoiceText Whether a voice note one records is turned into text without asking, where this Preston can and its notebook is turned on. Off by default.
+	VoiceText *bool `json:"voiceText,omitempty"`
 
 	// WeekStart The first day of the week; auto follows the device's region.
 	WeekStart *PreferencesPatchWeekStart `json:"weekStart,omitempty"`
@@ -8555,6 +8566,9 @@ type ServerInterface interface {
 	// (GET /notebooks/{notebookId}/attachments/{attachmentId}/file)
 	DownloadAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, attachmentId AttachmentId)
 
+	// (POST /notebooks/{notebookId}/attachments/{attachmentId}/words)
+	HearAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, attachmentId AttachmentId)
+
 	// (PUT /notebooks/{notebookId}/daily-notes/{day})
 	DailyNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, day string)
 	// ListDictionaryWords List dictionary words
@@ -11274,6 +11288,41 @@ func (siw *ServerInterfaceWrapper) DownloadAttachment(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DownloadAttachment(w, r, notebookId, attachmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HearAttachment operation middleware
+func (siw *ServerInterfaceWrapper) HearAttachment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attachmentId" -------------
+	var attachmentId AttachmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attachmentId", r.PathValue("attachmentId"), &attachmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attachmentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HearAttachment(w, r, notebookId, attachmentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19181,6 +19230,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/asking/close", wrapper.FindClose)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/asking/questions", wrapper.AskNotes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/summary", wrapper.SummarizeNote)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/attachments/{attachmentId}/words", wrapper.HearAttachment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/asking", wrapper.GetAskingSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/asking", wrapper.SaveAskingSettings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/asking/try", wrapper.TryAskingSettings)

@@ -2447,6 +2447,26 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/attachments/{attachmentId}/words': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				attachmentId: components['parameters']['AttachmentId'];
+			};
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Turns a recording that is a file of a note the caller sees into text. The recording goes to the server for speech that this Preston's admin set. The text comes in lines as an answer does (askNotes), all of it in one. It is kept nowhere and the note is not changed. Ending the request stops it. 403 where the notebook is not turned on. */
+		post: operations['hearAttachment'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/admin/asking': {
 		parameters: {
 			query?: never;
@@ -2456,7 +2476,7 @@ export interface paths {
 		};
 		/** @description The language models' addresses and names. A key is never given back. */
 		get: operations['getAskingSettings'];
-		/** @description Sets where the language models are, each by the address of a chat completions and embeddings API. An empty address turns that one off. An empty key keeps the saved one for the server it was saved with. With a model on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		/** @description Sets where the language models are, each by the address of a chat completions and embeddings API, and the server for speech, by that of a transcriptions API. An empty address turns that one off. An empty key keeps the saved one for the server it was saved with. With a model on another computer, everyone's notebooks are off until they turn them on again. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		put: operations['saveAskingSettings'];
 		post?: never;
 		delete?: never;
@@ -3683,6 +3703,8 @@ export interface components {
 			answers: boolean;
 			/** @description Whether notes are found by what they mean. */
 			meaning: boolean;
+			/** @description Whether recordings are turned into text. */
+			speech: boolean;
 			/** @description Where what is sent goes: the names of the computers. Empty when there is no language model. */
 			to: string;
 			/** @description Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own. */
@@ -3748,6 +3770,7 @@ export interface components {
 		AskingSettings: {
 			answers: components['schemas']['AskingModel'];
 			meaning: components['schemas']['AskingModel'];
+			speech: components['schemas']['AskingModel'];
 		};
 		AskingModelState: {
 			address: string;
@@ -3761,6 +3784,7 @@ export interface components {
 		AskingState: {
 			answers: components['schemas']['AskingModelState'];
 			meaning: components['schemas']['AskingModelState'];
+			speech: components['schemas']['AskingModelState'];
 			/** @description How many notes have been read for what they mean. */
 			read: number;
 			/** @description What went wrong when they were last read. */
@@ -3851,6 +3875,8 @@ export interface components {
 			hideRead: boolean;
 			/** @description Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default. */
 			linkTitles: boolean;
+			/** @description Whether a voice note one records is turned into text without asking, where this Preston can and its notebook is turned on. Off by default. */
+			voiceText: boolean;
 			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
 			dailyTemplates: {
 				[key: string]: string;
@@ -3908,6 +3934,8 @@ export interface components {
 			hideRead?: boolean;
 			/** @description Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default. */
 			linkTitles?: boolean;
+			/** @description Whether a voice note one records is turned into text without asking, where this Preston can and its notebook is turned on. Off by default. */
+			voiceText?: boolean;
 			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
 			dailyTemplates?: {
 				[key: string]: string;
@@ -10695,6 +10723,30 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	hearAttachment: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				attachmentId: components['parameters']['AttachmentId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The text. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/x-ndjson': components['schemas']['AskingPiece'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	getAskingSettings: {
 		parameters: {
 			query?: never;
@@ -10763,6 +10815,7 @@ export interface operations {
 					'application/json': {
 						answers?: components['schemas']['AskingTried'];
 						meaning?: components['schemas']['AskingTried'];
+						speech?: components['schemas']['AskingTried'];
 					};
 				};
 			};

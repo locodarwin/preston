@@ -176,6 +176,11 @@ export const HELP: Topic[] = [
 				keywords: ['similar', 'like', 'find', 'search', 'other words']
 			},
 			{
+				id: 'speech',
+				title: 'Voice notes as text',
+				keywords: ['voice', 'recording', 'transcribe', 'transcript', 'speech', 'audio', 'dictate']
+			},
+			{
 				id: 'sent',
 				title: 'What leaves Preston',
 				keywords: ['privacy', 'sent', 'address', 'service', 'secret']

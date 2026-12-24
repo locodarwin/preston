@@ -261,8 +261,8 @@ func serve(args []string) error {
 	syncSvc.SetHandOverNotice(notify.SubnotebookHandedOver)
 	acc.SetNotices(notifier)
 	acc.SetContent(syncSvc)
-	answers, meaning := cfg.Models()
-	asker := asking.New(st, syncSvc, log, asking.Config{Answers: answers, Meaning: meaning, Local: cfg.Local == "on", Secrets: keyfile.At(cfg.DataDir)})
+	answers, meaning, speech := cfg.Models()
+	asker := asking.New(st, syncSvc, log, asking.Config{Answers: answers, Meaning: meaning, Speech: speech, Files: attachments, Local: cfg.Local == "on", Secrets: keyfile.At(cfg.DataDir)})
 	exportHour, exportKeep := cfg.Exports()
 	exports := exchange.NewSchedule(st, syncSvc, attachments, log, runner, exchange.ScheduleConfig{
 		Dir: cfg.ExportDir, Hour: exportHour, Keep: exportKeep, Mail: queueMail(st, runner)})

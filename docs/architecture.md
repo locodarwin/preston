@@ -385,6 +385,8 @@ Each time, three things decide what is sent, and `sendable` and `asked` in `sync
 
 **Asking.** `ask.go` ranks passages by words (BM25) and by meaning, and takes up to 12 of the best of both. Their texts are read last, as whoever asks sees the notes at that moment. `POST /asking/questions` answers in lines of JSON as the model writes. What it writes passes `clean.go`: words get through, and `[n]` as a link to passage n where that was sent. Pictures, links, other numbers and addresses that no passage has are left out. The model has no tools, so a note that tells it to do something can at most make the answer worse. Neither questions, notes nor what the model's server answers are logged.
 
+**Speech.** `hear.go` sends a recording that is a file of a note to the server for speech, by the same three rules, and answers with the text. It writes nothing. The page that asked puts the text under the player, as an ordinary foldable section with plain words in it (`docs/spoken.ts`), so it syncs, exports and is found like the rest of the note. Those that are to be turned into text without asking are listed on the device that recorded them (`recording/toWrite.ts`), and it is done once their player is on the page and the file is on the server.
+
 **Export and import.** An export has the rows that sync knows, and nothing of asking is one: not the passages and vectors, not who turned what on, not the model's address or key. A note that is imported is read for its meaning like one that was written, where that is on.
 
 ## Saving what is typed

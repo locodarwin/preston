@@ -104,6 +104,10 @@ type Config struct {
 	MeaningURL   string `toml:"meaning_url"`
 	MeaningModel string `toml:"meaning_model"`
 	MeaningKey   string `toml:"meaning_key"`
+	// SpeechURL, SpeechModel and SpeechKey are the server that turns speech into text.
+	SpeechURL   string `toml:"speech_url"`
+	SpeechModel string `toml:"speech_model"`
+	SpeechKey   string `toml:"speech_key"`
 }
 
 // setting ties one field to its flag, environment variable and help text.
@@ -151,6 +155,9 @@ var settings = []setting{
 	{"meaning-url", "PRESTON_MEANING_URL", "where the model is that finds notes by meaning (embeddings); empty leaves it to Settings, Admin", func(c *Config) *string { return &c.MeaningURL }},
 	{"meaning-model", "PRESTON_MEANING_MODEL", "the name of that model", func(c *Config) *string { return &c.MeaningModel }},
 	{"meaning-key", "PRESTON_MEANING_KEY", "a key for it, if it needs one", func(c *Config) *string { return &c.MeaningKey }},
+	{"speech-url", "PRESTON_SPEECH_URL", "where the server is that turns voice notes into text, such as http://192.168.1.20:8000/v1; empty leaves it to Settings, Admin", func(c *Config) *string { return &c.SpeechURL }},
+	{"speech-model", "PRESTON_SPEECH_MODEL", "the name of its model, such as whisper-1", func(c *Config) *string { return &c.SpeechModel }},
+	{"speech-key", "PRESTON_SPEECH_KEY", "a key for it, if it needs one", func(c *Config) *string { return &c.SpeechKey }},
 	{"trusted-proxies", "PRESTON_TRUSTED_PROXIES", "comma-separated addresses or CIDRs of reverse proxies whose X-Forwarded-For is trusted", func(c *Config) *string { return &c.TrustedProxies }},
 }
 
@@ -444,7 +451,7 @@ func (c Config) Validate() error {
 	if _, err := c.ImageLinkAddresses(); err != nil {
 		return err
 	}
-	for _, m := range []struct{ name, url, model string }{{"ask", c.AskURL, c.AskModel}, {"meaning", c.MeaningURL, c.MeaningModel}} {
+	for _, m := range []struct{ name, url, model string }{{"ask", c.AskURL, c.AskModel}, {"meaning", c.MeaningURL, c.MeaningModel}, {"speech", c.SpeechURL, c.SpeechModel}} {
 		if (m.url == "") != (m.model == "") {
 			return fmt.Errorf("%s_url and %s_model: set both or neither", m.name, m.name)
 		}
@@ -564,7 +571,7 @@ func (c Config) Redacted() Config {
 	if c.LocalKey != "" {
 		c.LocalKey = "redacted"
 	}
-	for _, key := range []*string{&c.AskKey, &c.MeaningKey} {
+	for _, key := range []*string{&c.AskKey, &c.MeaningKey, &c.SpeechKey} {
 		if *key != "" {
 			*key = "redacted"
 		}
@@ -603,10 +610,13 @@ func (c Config) ImageLinkAddresses() ([]netip.AddrPort, error) {
 	return out, nil
 }
 
-// Models are the language models set here, for answers and for what texts mean.
-func (c Config) Models() (answers, meaning llm.Place) {
+// Models are the language models set here, for answers and for what texts mean, and the
+// server that turns speech into text.
+func (c Config) Models() (answers, meaning, speech llm.Place) {
 	// Checked when the settings were read.
 	ask, _ := llm.CleanAddress(c.AskURL)
 	mean, _ := llm.CleanAddress(c.MeaningURL)
-	return llm.Place{Address: ask, Model: c.AskModel, Key: c.AskKey}, llm.Place{Address: mean, Model: c.MeaningModel, Key: c.MeaningKey}
+	hear, _ := llm.CleanAddress(c.SpeechURL)
+	return llm.Place{Address: ask, Model: c.AskModel, Key: c.AskKey}, llm.Place{Address: mean, Model: c.MeaningModel, Key: c.MeaningKey},
+		llm.Place{Address: hear, Model: c.SpeechModel, Key: c.SpeechKey}
 }

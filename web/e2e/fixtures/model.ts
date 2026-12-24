@@ -1,6 +1,6 @@
 // A stand-in language model on a port of this computer, with the common chat completions and
 // embeddings API. What a text means, to it, is which of a few groups of words it has words
-// of. It answers what the test says, a few letters at a time.
+// of. It answers what the test says, a few letters at a time, and hears that in any sound.
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -35,6 +35,18 @@ export async function standInModel(): Promise<Model> {
 		close: () => new Promise((done) => (server.closeAllConnections(), server.close(() => done())))
 	};
 	const server = createServer(async (req, res) => {
+		if (req.url?.endsWith('/audio/transcriptions')) {
+			const chunks: Buffer[] = [];
+			for await (const chunk of req) chunks.push(chunk as Buffer);
+			const form = await new Response(Buffer.concat(chunks), {
+				headers: { 'Content-Type': req.headers['content-type']! }
+			}).formData();
+			const file = form.get('file') as File;
+			model.sent.push(`${file.name} ${file.size > 1000 ? 'with sound' : 'short'}`);
+			await new Promise((ok) => setTimeout(ok, model.pause));
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			return void res.end(JSON.stringify({ text: model.reply(file.name) }));
+		}
 		let raw = '';
 		for await (const chunk of req) raw += chunk;
 		const body = JSON.parse(raw) as { input?: string[]; messages?: { content: string }[] };

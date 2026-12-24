@@ -17,6 +17,8 @@ import { engine } from '../sync/engine.svelte';
 import { saveTyping } from '../sync/openTexts';
 import { AUDIO, audioIn } from './audioLine';
 import { ownUndoStep } from './imageView';
+import { writing } from '../recording/writing.svelte';
+import { isSpoken, spokenBlock } from './spoken';
 import type { Place } from './place';
 
 const key = new PluginKey<boolean>('audioLines');
@@ -32,10 +34,11 @@ function isSound(src: string): boolean {
 function draw(state: EditorState, isEditing: boolean): DecorationSet {
 	const marks: Decoration[] = [];
 	const { from, to } = state.selection;
-	state.doc.descendants((node, pos) => {
+	state.doc.descendants((node, pos, parent, index) => {
 		if (!node.isTextblock) return true;
 		const sound = audioIn(node, isSound);
 		if (!sound) return false;
+		writing.saw(sound.src, isSpoken(parent?.maybeChild(index + 1) ?? null));
 		const end = pos + node.nodeSize;
 		// Selected with more around it, it stays as it is: only the cursor in it opens it.
 		if (!(isEditing && from > pos && to < end))
@@ -69,6 +72,7 @@ function player(
 			src,
 			name,
 			editable: view.editable,
+			onwords: (text: string) => putWords(view, src, text),
 			onremove: () => {
 				const pos = at();
 				const node = pos === undefined ? null : view.state.doc.nodeAt(pos);
@@ -117,6 +121,32 @@ export function putSounds(place: Place, sounds: { src: string; name: string }[])
 	// Its place is in the text from now on, whatever becomes of this page.
 	saveTyping();
 	return true;
+}
+
+/** Puts what was said in a sound under it, wherever that is by now. */
+function putWords(view: EditorView, src: string, text: string): boolean {
+	if (view.isDestroyed || !view.editable) return false;
+	const { doc, schema, tr } = view.state;
+	let under = -1;
+	doc.descendants((node, pos) => {
+		if (under >= 0) return false;
+		if (!node.isTextblock) return true;
+		if (audioIn(node, isSound)?.src === src) under = pos + node.nodeSize;
+		return false;
+	});
+	if (under < 0) return false;
+	const block = schema.nodeFromJSON(spokenBlock(text));
+	// Where no section can go, as in a table, after what the sound is in.
+	const $at = doc.resolve(under);
+	for (let depth = $at.depth; depth >= 0; depth--) {
+		const [inside, at] =
+			depth === $at.depth ? [$at.index(), under] : [$at.indexAfter(depth), $at.after(depth + 1)];
+		if (!$at.node(depth).canReplaceWith(inside, inside, block.type)) continue;
+		view.dispatch(ownUndoStep(view.state, tr.insert(at, block)));
+		saveTyping();
+		return true;
+	}
+	return false;
 }
 
 /** Takes a sound that was thrown away out of a note's text, as if it had never been put in. */
