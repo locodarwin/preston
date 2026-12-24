@@ -614,3 +614,65 @@ describe('edits made in two windows', () => {
 		expect(clockOf(b)).not.toBe(clockOf(a));
 	});
 });
+
+describe('a day whose ID is used up, written in two windows', () => {
+	const day = '2026-11-07';
+	async function ids() {
+		const { dayNoteId } = await import('../daily/ids');
+		return [1, 2].map((n) => dayNoteId(ws, 'ada', day, n));
+	}
+	const refuse = (one: string) => (op: Op) =>
+		op.id === one && 'day' in op.fields
+			? { code: 'id_used_up', message: 'Used up.' }
+			: op.id === one || op.fields.note_id === one
+				? { code: 'not_allowed', message: 'Gone.' }
+				: null;
+	const make = (w: Window, id: string) =>
+		edit(w, 'note', id, { day, created_by: 'ada', title: '', sort_key: 'a5', deleted_at: null });
+	/** What the server was sent for a note, but for what it refused. */
+	const sentTo = (id: string) => {
+		const doc = new Y.Doc();
+		for (const op of pushed)
+			if (op.entity === 'note_update' && op.fields.note_id === id)
+				Y.applyUpdate(
+					doc,
+					Uint8Array.from(atob(String(op.fields.data)), (c) => c.charCodeAt(0))
+				);
+		return doc
+			.getXmlFragment('default')
+			.toArray()
+			.map((p) => (p as Y.XmlElement).toArray().join(''))
+			.sort();
+	};
+
+	it('has the words of both in the next, once', async () => {
+		const [one, two] = await ids();
+		answer = refuse(one);
+		await make(a, one);
+		await type(a, 'From one window.', one);
+		await type(b, 'From the other.', one);
+		await a.engine.flush();
+		await vi.waitFor(() => expect(b.engine.replica(ws)!.get('note', one)).toBeUndefined());
+		await b.engine.unsent();
+		await a.engine.flush();
+		expect(sentTo(two)).toEqual(['From one window.', 'From the other.']);
+		expect(await a.recovered()).toEqual([]);
+		expect(await a.local.outbox.count()).toBe(0);
+	});
+
+	it('has what the other wrote before it heard, sent after the first was refused', async () => {
+		const [one, two] = await ids();
+		answer = refuse(one);
+		await asleep(b);
+		await make(a, one);
+		await make(b, one);
+		await a.engine.flush();
+		await type(b, 'Written late.', one);
+		await a.engine.flush();
+		await a.engine.flush();
+		expect(sentTo(two)).toEqual(['Written late.']);
+		expect(pushed.some((op) => op.id === two && op.fields.day === day)).toBe(true);
+		expect(await a.recovered()).toEqual([]);
+		expect(await a.local.outbox.count()).toBe(0);
+	});
+});

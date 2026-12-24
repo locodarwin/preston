@@ -86,6 +86,7 @@ const { fromBase64, LiveDoc, toBase64 } = await import('./docs');
 const { openText } = await import('./openTexts');
 const { createSubnotebook } = await import('./data');
 const { createNote, moveNote, setFieldValue, setNoteTitle } = await import('./notes');
+const { replyToThread, startThread } = await import('./noteComments');
 const { DaySession } = await import('../daily/session.svelte');
 const { dailySubnotebookId, dayNoteId } = await import('../daily/ids');
 const { noteOfDay } = await import('../daily/where');
@@ -267,6 +268,35 @@ describe('a day whose ID is used up', () => {
 		expect(toasts.items.map((t) => t.message).join()).toContain('what you wrote is in a new one');
 		// Nobody shows it as gone: the page goes on with the other.
 		expect(told).toEqual([]);
+	});
+
+	it('takes its comments, its pictures and the notes under it along', async () => {
+		const day = '2026-11-06';
+		const [one, two] = [1, 2].map((n) => dayNoteId(ws, 'ada', day, n));
+		answer = refuse(one);
+		offline = true;
+		await writes(day, 'Ice on the pond.');
+		const thread = await startThread(ws, one, 'ada', { anchor: 'x', quote: 'pond' }, 'How thick?');
+		await replyToThread(ws, one, thread, 'ada', 'Two inches.');
+		const under = await createNote(ws, {
+			parentId: one,
+			subnotebookId: lib().note(one)!.subnotebookId!
+		});
+		await local.pictures.put({ id: 'pic', user: 'ada', ws, note: one, name: 'ice.png' } as never);
+		offline = false;
+		await engine.flush();
+		await engine.flush();
+		const comments = [...lib().rows.values()].filter((r) => r.entity === 'note_comment');
+		expect(comments.map((r) => r.values.body).sort()).toEqual(['How thick?', 'Two inches.']);
+		const [its] = [...lib().rows.values()].filter((r) => r.entity === 'note_thread');
+		expect(its.values).toMatchObject({ note_id: two, quote: 'pond' });
+		for (const { values } of comments)
+			expect(values).toMatchObject({ note_id: two, thread_id: its.id });
+		expect(lib().note(under)?.parentId).toBe(two);
+		await vi.waitFor(async () => expect((await local.pictures.get('pic'))?.note).toBe(two));
+		expect(await kept()).toEqual([]);
+		expect(await local.outbox.count()).toBe(0);
+		await local.pictures.clear();
 	});
 
 	it('goes on in the one after that when the next is used up too', async () => {

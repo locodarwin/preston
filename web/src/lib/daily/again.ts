@@ -1,16 +1,18 @@
 // What was written in a day whose ID turns out to be used up (usedUp.svelte.ts). It was
 // never sent, so all of it is in the edits, and it goes into the day under its next ID.
-// The engine loads this when that happens, which is seldom.
+// The engine loads this when that happens, which is seldom. Two windows may each have some of
+// it, and both do this: the new IDs are worked out from the old, so that nothing is there twice.
+import { hashId } from '../hashid';
 import type { Entity, Values } from '../sync/entities';
 import { dayName } from '../noteName';
 import { noteOf } from '../recovered/keep';
-import { once } from '../sync/db';
+import { local, once } from '../sync/db';
 import { SYNC_SCHEMA } from '../sync/entities';
 import { engine } from '../sync/engine.svelte';
 import type { Op, Replica, Row } from '../sync/replica.svelte';
 import { noteFieldId } from '../sync/workedids';
-import { uuid } from '../uuid';
 import { dailySubnotebookId, dayNoteId, TRIES } from './ids';
+import { DaySession } from './session.svelte';
 import { isUsedUp } from './usedUp.svelte';
 
 type Rows = Pick<Replica, 'get'>;
@@ -33,9 +35,10 @@ export function nextId(ws: string, user: string, op: Op, rows: Rows): string | n
 	return there ?? (free && !row(free) ? free : null);
 }
 
-/** Whether an edit can go along: the note itself, its text and its fields. `note` is the one it is to or on. */
+const ALONG = ['note', 'note_update', 'note_field', 'note_thread', 'note_comment'];
+/** Whether an edit can go along: the note itself, its text, its fields and its comments. `note` is the one it is to or on. */
 export const goesAlong = (op: Op, note: string | null, ids: ReadonlyMap<string, string>): boolean =>
-	['note', 'note_update', 'note_field'].includes(op.entity) && !!note && ids.has(note);
+	ALONG.includes(op.entity) && !!note && ids.has(note);
 
 export interface Again {
 	entity: Entity;
@@ -44,9 +47,11 @@ export interface Again {
 	starts: boolean;
 }
 
+/** The ID that something on such a day has on the note it goes on in. */
+const idOn = (note: unknown, id: unknown): string => hashId(`again\n${note}\n${id}`);
+
 /** Edits as they are under the new IDs, in the order made. */
 export function again(edits: Op[], ids: ReadonlyMap<string, string>, rows: Rows): Again[] {
-	const fresh = new Map<string, string>();
 	const out: Again[] = [];
 	const to = (id: unknown) => (typeof id === 'string' && ids.get(id)) || id;
 	for (const op of edits) {
@@ -61,10 +66,11 @@ export function again(edits: Op[], ids: ReadonlyMap<string, string>, rows: Rows)
 			if (starts && rows.get(entity, id)) continue;
 		} else {
 			const had = rows.get(entity, op.id)?.values;
-			const [note, field] = [to(had?.note_id), had?.field_id];
+			const note = to(had?.note_id ?? op.fields.note_id);
+			const field = had?.field_id ?? op.fields.field_id;
 			const isWorkedOut = entity === 'note_field' && typeof field === 'string' && field;
-			id = isWorkedOut ? noteFieldId(String(note), field) : (fresh.get(op.id) ?? uuid());
-			fresh.set(op.id, id);
+			id = isWorkedOut ? noteFieldId(String(note), field) : idOn(note, op.id);
+			if (fields.thread_id) fields.thread_id = idOn(note, fields.thread_id);
 		}
 		out.push({ entity, id, fields, starts });
 	}
@@ -93,7 +99,8 @@ export function goingOn(ws: string, user: string, usedUp: Op[], replica: Replica
 		},
 		/**
 		 * Makes them again under their next ID, with what was written in them, and puts the
-		 * notes made in a subnotebook that is gone in the one that takes its place.
+		 * notes made in a subnotebook that is gone in the one that takes its place, and those
+		 * made under such a day under the new one.
 		 */
 		goOn(edits: Op[]) {
 			if (!ids.size) return;
@@ -101,16 +108,42 @@ export function goingOn(ws: string, user: string, usedUp: Op[], replica: Replica
 			void engine.together(
 				ws,
 				() => {
+					// Where another window makes it, it may not be here yet: two makings are one.
+					for (const [was, id] of ids) {
+						const { day } = usedUp.find((op) => op.id === was)!.fields;
+						const its = those.filter((op) => op.id === was || op.fields.note_id === was);
+						if (typeof day !== 'string' || !its.length || replica.get('note', id)) continue;
+						if (its.some((op) => op.id === was && 'day' in op.fields)) continue;
+						const session = new DaySession(ws, day, id);
+						session.follow();
+						session.make();
+						session.leaveBe();
+					}
 					for (const { entity, id, fields, starts } of again(those, ids, replica))
 						void engine.mutate(ws, entity, id, fields, { starts });
 					for (const r of [...replica.rows.values()]) {
-						const to = r.entity === 'note' && ids.get(String(r.values.subnotebook_id));
-						if (to && !ids.has(r.id))
-							void engine.mutate(ws, 'note', r.id, { subnotebook_id: to, unfiled_by: null });
+						if (r.entity !== 'note' || ids.has(r.id)) continue;
+						const to = ids.get(String(r.values.subnotebook_id));
+						const over = ids.get(String(r.values.parent_id));
+						if (to || over)
+							void engine.mutate(ws, 'note', r.id, {
+								...(to ? { subnotebook_id: to, unfiled_by: null } : {}),
+								...(over ? { parent_id: over } : {})
+							});
 					}
 				},
 				{ undoable: false }
 			);
+			// Those that wait to be sent are looked at after this, whoever asks.
+			void local
+				.transaction('rw', local.pictures, async () => {
+					for (const [was, id] of ids)
+						await local.pictures
+							.where('[user+ws+note]')
+							.equals([user, ws, was])
+							.modify({ note: id });
+				})
+				.catch((err) => console.warn('Preston: a picture of a day stays behind:', err));
 		}
 	};
 }
