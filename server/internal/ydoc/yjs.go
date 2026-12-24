@@ -274,49 +274,33 @@ func shared(old, next []string) []pair {
 }
 
 // Replace writes the update that turns the document the updates come to
-// into next. Only the top-level blocks that differ are replaced, so an
-// edit another device has not yet sent survives unless it was inside a
-// block that changed. client must be an ID no device uses: each write
+// into next, changing as little of it as it can (within.go), so that what
+// another device has written and not yet sent stays: only what differs is
+// taken out or put in. client must be an ID no device uses: each write
 // the server makes takes a fresh one. It returns nil when nothing differs.
 func Replace(updates [][]byte, next *Node, client uint64) ([]byte, error) {
-	d, err := load(client, false, updates...)
-	if err != nil {
-		return nil, err
-	}
-	frag := d.GetXmlFragment(Fragment)
-	old := fromFragment(frag).Content
-	nw := Normalize(next).Content
-	// The longest run of blocks the two share, in order, stays.
-	ok := make([]string, len(old))
-	for i, b := range old {
-		ok[i] = Canonical(b)
-	}
-	nk := make([]string, len(nw))
-	for j, b := range nw {
-		nk[j] = Canonical(b)
-	}
-	pairs := shared(ok, nk)
-	n, m := len(old), len(nw)
-	if n == m && len(pairs) == n+1 {
-		return nil, nil
-	}
-	var out []byte
-	stop := d.OnUpdate(func(u []byte, _ any) { out = u })
-	defer stop()
-	d.Transact(func(txn *crdt.Transaction) {
-		// From the end, so earlier indexes stay where they are.
-		for k := len(pairs) - 1; k >= 0; k-- {
-			os, ns := 0, 0
-			if k > 0 {
-				os, ns = pairs[k-1].i+1, pairs[k-1].j+1
-			}
-			if pairs[k].i > os {
-				frag.Delete(txn, os, pairs[k].i-os)
-			}
-			if pairs[k].j > ns {
-				build(txn, frag, os, nw[ns:pairs[k].j])
-			}
+	next = Normalize(next)
+	for _, fine := range []bool{true, false} {
+		d, err := load(client, false, updates...)
+		if err != nil {
+			return nil, err
 		}
-	})
-	return out, nil
+		frag := d.GetXmlFragment(Fragment)
+		old := Normalize(fromFragment(frag))
+		if Equal(old, next) {
+			return nil, nil
+		}
+		var out []byte
+		stop := d.OnUpdate(func(u []byte, _ any) { out = u })
+		d.Transact(func(txn *crdt.Transaction) {
+			c := changer{txn, fine}
+			c.children(frag, frag, old.Content, next.Content)
+		})
+		stop()
+		// Changed inside its blocks, it must say exactly what whole ones would.
+		if !fine || Equal(fromFragment(frag), next) {
+			return out, nil
+		}
+	}
+	return nil, nil // the loop returns
 }

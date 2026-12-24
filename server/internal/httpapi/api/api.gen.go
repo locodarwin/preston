@@ -4387,6 +4387,21 @@ type NoteTemplatePatchColor string
 // NoteTemplatePatchFieldsKind What it holds: one line, any text, a number, a date as it was typed, one of its choices, a note, or one of the note's own pictures. It never changes for an id.
 type NoteTemplatePatchFieldsKind string
 
+// NoteTextEdit defines model for NoteTextEdit.
+type NoteTextEdit struct {
+	// All Replace every place that has the words. Without, there must be one.
+	All *bool `json:"all,omitempty"`
+
+	// Append Markdown to add at the end, as a paragraph of its own. By itself, without find.
+	Append *string `json:"append,omitempty"`
+
+	// Find Words of the note's Markdown, exactly as they are there.
+	Find *string `json:"find,omitempty"`
+
+	// Replace What takes their place. Nothing, when left out.
+	Replace *string `json:"replace,omitempty"`
+}
+
 // NoteThread Comments pinned to some words of a note, or to the whole note. Commenters, editors and owners can comment and can resolve or reopen a thread; readers see them. Only the subnotebook's owner can delete one that holds other people's comments.
 type NoteThread struct {
 	// Anchor Where the thread is pinned: positions in the note's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes.
@@ -6420,6 +6435,12 @@ type UpdateNoteTemplateParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// CreateNoteFromTemplateParams defines parameters for CreateNoteFromTemplate.
+type CreateNoteFromTemplateParams struct {
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListNoteThreadsParams defines parameters for ListNoteThreads.
 type ListNoteThreadsParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
@@ -6601,6 +6622,12 @@ type UploadNoteAttachmentParams struct {
 type DuplicateNoteJSONBody struct {
 	// SortKey Where it goes among the notes beside it. Last, when left out.
 	SortKey *string `json:"sort_key,omitempty"`
+}
+
+// EditNoteTextParams defines parameters for EditNoteText.
+type EditNoteTextParams struct {
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ListSavedSearchesParams defines parameters for ListSavedSearches.
@@ -6976,6 +7003,9 @@ type CreateNoteTemplateJSONRequestBody = NoteTemplateCreate
 // UpdateNoteTemplateJSONRequestBody defines body for UpdateNoteTemplate for application/json ContentType.
 type UpdateNoteTemplateJSONRequestBody = NoteTemplatePatch
 
+// CreateNoteFromTemplateJSONRequestBody defines body for CreateNoteFromTemplate for application/json ContentType.
+type CreateNoteFromTemplateJSONRequestBody = NoteCreate
+
 // CreateNoteThreadJSONRequestBody defines body for CreateNoteThread for application/json ContentType.
 type CreateNoteThreadJSONRequestBody = NoteThreadCreate
 
@@ -7002,6 +7032,9 @@ type DuplicateNoteJSONRequestBody DuplicateNoteJSONBody
 
 // FetchNoteLinkedImageJSONRequestBody defines body for FetchNoteLinkedImage for application/json ContentType.
 type FetchNoteLinkedImageJSONRequestBody = LinkedImage
+
+// EditNoteTextJSONRequestBody defines body for EditNoteText for application/json ContentType.
+type EditNoteTextJSONRequestBody = NoteTextEdit
 
 // CreateSavedSearchJSONRequestBody defines body for CreateSavedSearch for application/json ContentType.
 type CreateSavedSearchJSONRequestBody = SavedSearchCreate
@@ -7581,6 +7614,9 @@ type ServerInterface interface {
 
 	// (GET /notebooks/{notebookId}/attachments/{attachmentId}/file)
 	DownloadAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, attachmentId AttachmentId)
+
+	// (PUT /notebooks/{notebookId}/daily-notes/{day})
+	DailyNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, day string)
 	// ListDictionaryWords List dictionary words
 	// (GET /notebooks/{notebookId}/dictionary-words)
 	ListDictionaryWords(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListDictionaryWordsParams)
@@ -7797,6 +7833,9 @@ type ServerInterface interface {
 	// UpdateNoteTemplate Change a note template
 	// (PATCH /notebooks/{notebookId}/note-templates/{noteTemplateId})
 	UpdateNoteTemplate(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteTemplateId NoteTemplateId, params UpdateNoteTemplateParams)
+
+	// (POST /notebooks/{notebookId}/note-templates/{noteTemplateId}/notes)
+	CreateNoteFromTemplate(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteTemplateId NoteTemplateId, params CreateNoteFromTemplateParams)
 	// ListNoteThreads List note threads
 	// (GET /notebooks/{notebookId}/note-threads)
 	ListNoteThreads(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListNoteThreadsParams)
@@ -7851,6 +7890,9 @@ type ServerInterface interface {
 
 	// (POST /notebooks/{notebookId}/notes/{noteId}/linked-images)
 	FetchNoteLinkedImage(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+
+	// (POST /notebooks/{notebookId}/notes/{noteId}/text)
+	EditNoteText(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, params EditNoteTextParams)
 
 	// (GET /notebooks/{notebookId}/notes/{noteId}/versions)
 	ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
@@ -9639,6 +9681,41 @@ func (siw *ServerInterfaceWrapper) DownloadAttachment(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DownloadAttachment(w, r, notebookId, attachmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DailyNote operation middleware
+func (siw *ServerInterfaceWrapper) DailyNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "day" -------------
+	var day string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "day", r.PathValue("day"), &day, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "day", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DailyNote(w, r, notebookId, day)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13916,6 +13993,65 @@ func (siw *ServerInterfaceWrapper) UpdateNoteTemplate(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// CreateNoteFromTemplate operation middleware
+func (siw *ServerInterfaceWrapper) CreateNoteFromTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteTemplateId" -------------
+	var noteTemplateId NoteTemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteTemplateId", r.PathValue("noteTemplateId"), &noteTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteTemplateId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateNoteFromTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateNoteFromTemplate(w, r, notebookId, noteTemplateId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListNoteThreads operation middleware
 func (siw *ServerInterfaceWrapper) ListNoteThreads(w http.ResponseWriter, r *http.Request) {
 
@@ -15147,6 +15283,65 @@ func (siw *ServerInterfaceWrapper) FetchNoteLinkedImage(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FetchNoteLinkedImage(w, r, notebookId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EditNoteText operation middleware
+func (siw *ServerInterfaceWrapper) EditNoteText(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params EditNoteTextParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EditNoteText(w, r, notebookId, noteId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16900,6 +17095,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/trash", wrapper.ListTrash)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/versions", wrapper.ListNoteVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/duplicate", wrapper.DuplicateNote)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/text", wrapper.EditNoteText)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/note-templates/{noteTemplateId}/notes", wrapper.CreateNoteFromTemplate)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/daily-notes/{day}", wrapper.DailyNote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/attachments", wrapper.UploadNoteAttachment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/linked-images", wrapper.FetchNoteLinkedImage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/attachments/{attachmentId}/file", wrapper.DownloadAttachment)

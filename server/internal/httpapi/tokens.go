@@ -97,6 +97,14 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 			return readOnly
 		}
 		return ""
+	case collection == "daily-notes":
+		if read || len(parts) != 4 {
+			return closed
+		}
+		if !t.CanWrite {
+			return readOnly
+		}
+		return ""
 	case !restCollections()[collection]:
 		return closed
 	}
@@ -112,7 +120,7 @@ func tokenRefuses(method, path string, a *accounts.Authenticated) string {
 }
 
 var tokenSubpaths = map[string]bool{
-	"notes/versions": true, "notes/attachments": true,
+	"notes/versions": true, "notes/attachments": true, "notes/text": true, "note-templates/notes": true,
 	"attachments/file": true, "files/versions": true, "file-versions/file": true,
 	"files/check-out": true, "files/check-in": true,
 }

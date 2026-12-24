@@ -1619,6 +1619,57 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/notes/{noteId}/text': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Changes part of a note's text: adds to its end, or finds words and replaces them. It starts from the text as it is at that moment, and touches only what differs in the live document, so nothing someone writes at the same time is lost. Words that are not there, or are in more than one place without all, answer 409 with the code text_not_found or text_not_unique, and a locked note 409 with note_locked. To write the whole text, PATCH the note's body with If-Match. */
+		post: operations['editNoteText'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/note-templates/{noteTemplateId}/notes': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Makes a note from a template, as the app does: with its text, its tags and its fields, still empty. The body has the note's own fields, such as title, subnotebook_id and parent_id; a body or tags given there take the place of the template's. */
+		post: operations['createNoteFromTemplate'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/daily-notes/{day}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Your daily note for a day, such as 2026-12-22, made if there is none: in your daily notes, from the template you chose for them. One that is there comes back as it is. */
+		put: operations['dailyNote'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/notebooks/{notebookId}/notes/{noteId}/attachments': {
 		parameters: {
 			query?: never;
@@ -3666,6 +3717,16 @@ export interface components {
 			left: number;
 			/** @description How many templates were changed, which changed does not count. */
 			templates: number;
+		};
+		NoteTextEdit: {
+			/** @description Markdown to add at the end, as a paragraph of its own. By itself, without find. */
+			append?: string;
+			/** @description Words of the note's Markdown, exactly as they are there. */
+			find?: string;
+			/** @description What takes their place. Nothing, when left out. */
+			replace?: string;
+			/** @description Replace every place that has the words. Without, there must be one. */
+			all?: boolean;
 		};
 		NoteMove: {
 			/** @description The notes to move, in the order they are to have there. They go after what is there already. */
@@ -8105,6 +8166,110 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['MadeNote'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	editNoteText: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
+				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['NoteTextEdit'];
+			};
+		};
+		responses: {
+			/** @description The note as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Note'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createNoteFromTemplate: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
+				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteTemplateId: components['parameters']['NoteTemplateId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['NoteCreate'];
+			};
+		};
+		responses: {
+			/** @description The note was there already (a retry, or a day that has its note). */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Note'];
+				};
+			};
+			/** @description Made. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Note'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	dailyNote: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				day: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description It was there. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Note'];
+				};
+			};
+			/** @description Made. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Note'];
 				};
 			};
 			default: components['responses']['Error'];

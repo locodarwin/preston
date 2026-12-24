@@ -28,7 +28,7 @@ info:
     in Settings, API tokens, and sent as Authorization: Bearer <token>. It
     acts as its owner, read only or read and write, in one notebook or
     all of theirs. It reaches the rows below with a note's versions and
-    attachments, note-moves, tags, tag-changes, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,
+    attachments, parts of its text, note-moves, daily-notes, notes from a template, tags, tag-changes, and files' bytes; and, to read only, GET /me, GET /notebooks, a notebook and its people,
     members and trash. Anything else (the rest of /me among it) answers
     403 token_not_allowed, and a token that is not valid answers 401
     invalid_token.
@@ -2107,6 +2107,87 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/MadeNote" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/notes/{noteId}/text:
+    post:
+      tags: [sync]
+      operationId: editNoteText
+      description: >-
+        Changes part of a note's text: adds to its end, or finds words and replaces them. It starts
+        from the text as it is at that moment, and touches only what differs in the live document,
+        so nothing someone writes at the same time is lost. Words that are not there, or are in more
+        than one place without all, answer 409 with the code text_not_found or text_not_unique, and
+        a locked note 409 with note_locked. To write the whole text, PATCH the note's body with
+        If-Match.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/NoteId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteTextEdit" }
+      responses:
+        "200":
+          description: The note as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/note-templates/{noteTemplateId}/notes:
+    post:
+      tags: [sync]
+      operationId: createNoteFromTemplate
+      description: >-
+        Makes a note from a template, as the app does: with its text, its tags and its fields, still
+        empty. The body has the note's own fields, such as title, subnotebook_id and parent_id; a
+        body or tags given there take the place of the template's.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/NoteTemplateId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteCreate" }
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "200":
+          description: The note was there already (a retry, or a day that has its note).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /notebooks/{notebookId}/daily-notes/{day}:
+    put:
+      tags: [sync]
+      operationId: dailyNote
+      description: >-
+        Your daily note for a day, such as 2026-12-22, made if there is none: in your daily notes,
+        from the template you chose for them. One that is there comes back as it is.
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { name: day, in: path, required: true, schema: { type: string } }
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "200":
+          description: It was there.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
         default: { $ref: "#/components/responses/Error" }
 
   /notebooks/{notebookId}/notes/{noteId}/attachments:
@@ -5525,6 +5606,14 @@ components:
         left: { type: integer, description: How many are still to be changed by sending the same again. }
         templates: { type: integer, description: "How many templates were changed, which changed does not count." }
 
+    NoteTextEdit:
+      type: object
+      additionalProperties: false
+      properties:
+        append: { type: string, maxLength: 1000000, description: "Markdown to add at the end, as a paragraph of its own. By itself, without find." }
+        find: { type: string, maxLength: 100000, description: "Words of the note's Markdown, exactly as they are there." }
+        replace: { type: string, maxLength: 1000000, description: "What takes their place. Nothing, when left out." }
+        all: { type: boolean, description: "Replace every place that has the words. Without, there must be one." }
     NoteMove:
       type: object
       additionalProperties: false

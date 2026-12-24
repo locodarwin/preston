@@ -209,7 +209,7 @@ func TestNoEndpointTellsOfWhatIsHidden(t *testing.T) {
 		bodies := map[string]any{
 			"PUT people/{userId}": map[string]string{"role": "reader"}, "PUT owner": map[string]string{"userId": mo}, "PUT private": map[string]any{"private": false},
 			"POST invites": map[string]string{"email": "new@example.com", "role": "reader"}, "POST attachments": aFile, "POST versions": aFile,
-			"POST linked-images": map[string]string{"url": "https://example.com/a.png"}, "POST check-in": map[string]any{},
+			"POST linked-images": map[string]string{"url": "https://example.com/a.png"}, "POST check-in": map[string]any{}, "POST text": map[string]string{"append": "Hi"},
 			"PUT notebook": map[string]string{"notebookId": b.ws},
 		}
 		asked := 0
@@ -220,7 +220,7 @@ func TestNoEndpointTellsOfWhatIsHidden(t *testing.T) {
 			}
 			entity := byParam[names[1][1]]
 			if entity == "" || b.subnotebook[entity] == "" {
-				if !slices.Contains([]string{"userId", "inviteId", "noteTemplateId", "notebookThemeId"}, names[1][1]) {
+				if !slices.Contains([]string{"userId", "inviteId", "noteTemplateId", "notebookThemeId", "day"}, names[1][1]) {
 					t.Errorf("%s is not tried: nothing hidden for {%s}", path, names[1][1])
 				}
 				continue
