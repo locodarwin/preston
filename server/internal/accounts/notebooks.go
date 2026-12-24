@@ -12,6 +12,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/notetemplates"
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 // NotebookSummary is a notebook as one member sees it.
@@ -23,6 +24,17 @@ type Member = sqlitedb.ListMembersRow
 // Notebooks lists the notebooks a user belongs to, personal first. One where
 // they are a guest goes by who shares with them.
 func (s *Service) Notebooks(ctx context.Context, userID string) ([]NotebookSummary, error) {
+	return s.notebooks(ctx, userID, func(string) ([]places.Place, bool) { return nil, true })
+}
+
+// NotebooksWithin are the notebooks that a request reaches, as far as its token goes: one
+// where its person is a guest goes by who shares what the token reaches.
+func (s *Service) NotebooksWithin(ctx context.Context, a *Authenticated) ([]NotebookSummary, error) {
+	list, err := s.notebooks(ctx, a.User.ID, a.Within)
+	return slices.DeleteFunc(list, func(ws NotebookSummary) bool { return !a.Reaches(ws.ID) }), err
+}
+
+func (s *Service) notebooks(ctx context.Context, userID string, within func(notebookID string) ([]places.Place, bool)) ([]NotebookSummary, error) {
 	list, err := s.st.ListNotebooksForUser(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -32,7 +44,7 @@ func (s *Service) Notebooks(ctx context.Context, userID string) ([]NotebookSumma
 			continue
 		}
 		// What a notebook is called, and its address, are for its members.
-		if list[i].Name, err = s.sharedBy(ctx, ws.ID, userID); err != nil {
+		if list[i].Name, err = s.sharedBy(ctx, ws.ID, userID, within); err != nil {
 			return nil, err
 		}
 		list[i].Slug = ws.ID

@@ -16,6 +16,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/authz"
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 // SubnotebookGuest is one of a notebook's guests, and whether a subnotebook is
@@ -261,7 +262,9 @@ func (s *Service) PeopleWithin(ctx context.Context, a *Authenticated, notebookID
 	}
 	only := map[string]bool{}
 	for _, p := range given {
-		only[p] = true
+		if p.Kind == places.Subnotebook {
+			only[p.Subnotebook] = true
+		}
 	}
 	return s.people(ctx, a.User.ID, notebookID, only)
 }
@@ -307,14 +310,18 @@ func (s *Service) people(ctx context.Context, userID, notebookID string, only ma
 }
 
 // sharedBy is what a guest's notebook is called: its own name says what else
-// is in it.
-func (s *Service) sharedBy(ctx context.Context, notebookID, userID string) (string, error) {
+// is in it. Only the subnotebooks within reach count.
+func (s *Service) sharedBy(ctx context.Context, notebookID, userID string, within func(notebookID string) ([]places.Place, bool)) (string, error) {
 	seen, err := access.Meet(ctx, s.st, notebookID, userID)
 	if err != nil {
 		return "", err
 	}
+	given, whole := within(notebookID)
 	var names []string
 	for _, subnotebook := range seen.Subnotebooks {
+		if !whole && !slices.Contains(given, places.Place{Kind: places.Subnotebook, Subnotebook: subnotebook}) {
+			continue
+		}
 		owner := seen.Owners[subnotebook]
 		if owner == "" || owner == userID {
 			continue

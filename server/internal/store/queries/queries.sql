@@ -1202,8 +1202,8 @@ WHERE notebook_id = sqlc.arg(notebook_id)
     AND token_id IN (SELECT id FROM api_tokens WHERE user_id = sqlc.arg(user_id));
 
 -- name: InsertAgentPlace :exec
-INSERT INTO agent_places (token_id, bot_id, notebook_id, place)
-VALUES (sqlc.narg(token_id), sqlc.narg(bot_id), sqlc.arg(notebook_id), sqlc.arg(place));
+INSERT INTO agent_places (token_id, bot_id, notebook_id, kind, subnotebook_id)
+VALUES (sqlc.narg(token_id), sqlc.narg(bot_id), sqlc.arg(notebook_id), sqlc.arg(kind), sqlc.arg(subnotebook_id));
 
 -- name: DeleteAgentPlaces :exec
 -- Those of one token or one bot.
@@ -1211,15 +1211,15 @@ DELETE FROM agent_places WHERE token_id = sqlc.narg(token_id) OR bot_id = sqlc.n
 
 -- name: ListAgentPlaces :many
 -- What one token or one bot reaches in places.
-SELECT notebook_id, place FROM agent_places WHERE token_id = sqlc.narg(token_id) OR bot_id = sqlc.narg(bot_id)
-ORDER BY notebook_id, place;
+SELECT notebook_id, kind, subnotebook_id FROM agent_places WHERE token_id = sqlc.narg(token_id) OR bot_id = sqlc.narg(bot_id)
+ORDER BY notebook_id, kind, subnotebook_id;
 
 -- name: ListUserAgentPlaces :many
 -- What each of someone's tokens and bots reaches in places.
-SELECT token_id, bot_id, notebook_id, place FROM agent_places
+SELECT token_id, bot_id, notebook_id, kind, subnotebook_id FROM agent_places
 WHERE token_id IN (SELECT t.id FROM api_tokens t WHERE t.user_id = sqlc.arg(user_id) AND t.revoked_at IS NULL)
     OR bot_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST(sqlc.arg(user_id) AS TEXT))
-ORDER BY notebook_id, place;
+ORDER BY notebook_id, kind, subnotebook_id;
 
 -- name: DeleteMemberAgentPlaces :exec
 -- As DeleteMemberApiTokenNotebooks, for the places in it that their tokens and bots reach.

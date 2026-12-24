@@ -13,7 +13,7 @@ func ruleJSON(r syncer.Rule) api.Rule {
 }
 
 func ruleSaid(b api.RuleSaid) syncer.Rule {
-	return syncer.Rule{NotebookID: b.NotebookId, Event: string(b.Event), EventValue: b.EventValue, Action: string(b.Action), ActionValue: value(b.ActionValue)}
+	return syncer.Rule{NotebookID: b.NotebookId, Event: string(b.Event), EventValue: value(b.EventValue), Action: string(b.Action), ActionValue: value(b.ActionValue)}
 }
 
 func (h *handlers) ListRules(w http.ResponseWriter, r *http.Request) {

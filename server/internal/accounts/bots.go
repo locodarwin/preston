@@ -13,6 +13,7 @@ import (
 
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 const (
@@ -39,7 +40,7 @@ func bots(ctx context.Context, q store.Queries, userID string) ([]Bot, error) {
 	if err != nil {
 		return nil, err
 	}
-	places, err := q.ListUserAgentPlaces(ctx, userID)
+	parts, err := q.ListUserAgentPlaces(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -50,9 +51,9 @@ func bots(ctx context.Context, q store.Queries, userID string) ([]Bot, error) {
 	out := make([]Bot, len(users))
 	for i, u := range users {
 		out[i] = Bot{User: u}
-		for _, p := range places {
+		for _, p := range parts {
 			if p.BotID.String == u.ID {
-				out[i].Add(p.NotebookID, p.Place)
+				out[i].Add(p.NotebookID, places.Place{Kind: p.Kind, Subnotebook: p.SubnotebookID})
 			}
 		}
 		for _, t := range tokens {

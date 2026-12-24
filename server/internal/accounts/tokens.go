@@ -11,6 +11,7 @@ import (
 	mailer "github.com/locodarwin/preston/server/internal/mail"
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 // API tokens: a person's way in for a script or
@@ -48,6 +49,9 @@ func (s *Service) CreateToken(ctx context.Context, userID string, in TokenInput,
 	var user store.User
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		var err error
+		if err = in.Reach.forToken(); err != nil {
+			return err
+		}
 		t, secret, user, err = s.makeToken(ctx, q, userID, in, c)
 		return err
 	})
@@ -96,7 +100,7 @@ func (s *Service) makeTokenRow(ctx context.Context, q store.Queries, userID stri
 	if err != nil {
 		return none(err)
 	}
-	t.AllNotebooks, t.Reach = reach.all(), reach
+	t.AllNotebooks, t.Reach = reach.Everything, reach
 	n, err := q.CountApiTokens(ctx, userID)
 	if err != nil {
 		return none(err)
@@ -118,7 +122,7 @@ func (s *Service) makeTokenRow(ctx context.Context, q store.Queries, userID stri
 
 // setReach writes what a token reaches.
 func setReach(ctx context.Context, q store.Queries, tokenID string, reach Reach) error {
-	if err := q.SetApiTokenAllNotebooks(ctx, sqlitedb.SetApiTokenAllNotebooksParams{ID: tokenID, AllNotebooks: reach.all()}); err != nil {
+	if err := q.SetApiTokenAllNotebooks(ctx, sqlitedb.SetApiTokenAllNotebooksParams{ID: tokenID, AllNotebooks: reach.Everything}); err != nil {
 		return err
 	}
 	if err := q.DeleteApiTokenNotebooks(ctx, tokenID); err != nil {
@@ -170,22 +174,22 @@ func tokens(ctx context.Context, q store.Queries, userID string) ([]Token, error
 		b.Notebooks = append(b.Notebooks, r.NotebookID)
 		by[r.TokenID] = b
 	}
-	places, err := q.ListUserAgentPlaces(ctx, userID)
+	parts, err := q.ListUserAgentPlaces(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	for _, p := range places {
+	for _, p := range parts {
 		if p.TokenID.Valid {
 			b := by[p.TokenID.String]
-			b.Places = append(b.Places, Place{p.NotebookID, p.Place})
+			b.Places = append(b.Places, Place{p.NotebookID, places.Place{Kind: p.Kind, Subnotebook: p.SubnotebookID}})
 			by[p.TokenID.String] = b
 		}
 	}
 	out := make([]Token, len(list))
 	for i, t := range list {
-		out[i] = Token{ApiToken: t}
-		if !t.AllNotebooks {
-			out[i].Reach = by[t.ID]
+		out[i] = Token{ApiToken: t, Reach: by[t.ID]}
+		if t.AllNotebooks {
+			out[i].Reach = Reach{Everything: true}
 		}
 	}
 	return out, nil
@@ -255,9 +259,6 @@ func (s *Service) grows(ctx context.Context, q store.Queries, t sqlitedb.ApiToke
 	if t.AllNotebooks {
 		return false, nil
 	}
-	if reach.all() {
-		return true, nil
-	}
 	now, err := tokenReach(ctx, q, t.ID)
 	return !now.holds(reach), err
 }
@@ -286,6 +287,9 @@ func (s *Service) setTokenReach(ctx context.Context, q store.Queries, userID, to
 	if err != nil {
 		return Token{}, false, err
 	}
+	if err := reach.forToken(); err != nil {
+		return Token{}, false, err
+	}
 	reach, err = s.checkReach(ctx, q, userID, reach)
 	if err != nil {
 		return Token{}, false, err
@@ -297,7 +301,7 @@ func (s *Service) setTokenReach(ctx context.Context, q store.Queries, userID, to
 	if err := setReach(ctx, q, tokenID, reach); err != nil {
 		return Token{}, false, err
 	}
-	row.AllNotebooks = reach.all()
+	row.AllNotebooks = reach.Everything
 	return Token{ApiToken: row, Reach: reach}, grew, nil
 }
 

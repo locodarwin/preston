@@ -2211,15 +2211,16 @@ func (q *Queries) InsertActivity(ctx context.Context, arg InsertActivityParams) 
 }
 
 const insertAgentPlace = `-- name: InsertAgentPlace :exec
-INSERT INTO agent_places (token_id, bot_id, notebook_id, place)
-VALUES ($1, $2, $3, $4)
+INSERT INTO agent_places (token_id, bot_id, notebook_id, kind, subnotebook_id)
+VALUES ($1, $2, $3, $4, $5)
 `
 
 type InsertAgentPlaceParams struct {
-	TokenID    sql.NullString
-	BotID      sql.NullString
-	NotebookID string
-	Place      string
+	TokenID       sql.NullString
+	BotID         sql.NullString
+	NotebookID    string
+	Kind          string
+	SubnotebookID string
 }
 
 func (q *Queries) InsertAgentPlace(ctx context.Context, arg InsertAgentPlaceParams) error {
@@ -2227,7 +2228,8 @@ func (q *Queries) InsertAgentPlace(ctx context.Context, arg InsertAgentPlacePara
 		arg.TokenID,
 		arg.BotID,
 		arg.NotebookID,
-		arg.Place,
+		arg.Kind,
+		arg.SubnotebookID,
 	)
 	return err
 }
@@ -2758,8 +2760,8 @@ func (q *Queries) ListActorNotifications(ctx context.Context, actorID sql.NullSt
 }
 
 const listAgentPlaces = `-- name: ListAgentPlaces :many
-SELECT notebook_id, place FROM agent_places WHERE token_id = $1 OR bot_id = $2
-ORDER BY notebook_id, place
+SELECT notebook_id, kind, subnotebook_id FROM agent_places WHERE token_id = $1 OR bot_id = $2
+ORDER BY notebook_id, kind, subnotebook_id
 `
 
 type ListAgentPlacesParams struct {
@@ -2768,8 +2770,9 @@ type ListAgentPlacesParams struct {
 }
 
 type ListAgentPlacesRow struct {
-	NotebookID string
-	Place      string
+	NotebookID    string
+	Kind          string
+	SubnotebookID string
 }
 
 // What one token or one bot reaches in places.
@@ -2782,7 +2785,7 @@ func (q *Queries) ListAgentPlaces(ctx context.Context, arg ListAgentPlacesParams
 	var items []ListAgentPlacesRow
 	for rows.Next() {
 		var i ListAgentPlacesRow
-		if err := rows.Scan(&i.NotebookID, &i.Place); err != nil {
+		if err := rows.Scan(&i.NotebookID, &i.Kind, &i.SubnotebookID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -4575,10 +4578,10 @@ func (q *Queries) ListUnusedRecoveryCodes(ctx context.Context, userID string) ([
 }
 
 const listUserAgentPlaces = `-- name: ListUserAgentPlaces :many
-SELECT token_id, bot_id, notebook_id, place FROM agent_places
+SELECT token_id, bot_id, notebook_id, kind, subnotebook_id FROM agent_places
 WHERE token_id IN (SELECT t.id FROM api_tokens t WHERE t.user_id = $1 AND t.revoked_at IS NULL)
     OR bot_id IN (SELECT b.id FROM users b WHERE b.bot_of = CAST($1 AS TEXT))
-ORDER BY notebook_id, place
+ORDER BY notebook_id, kind, subnotebook_id
 `
 
 // What each of someone's tokens and bots reaches in places.
@@ -4595,7 +4598,8 @@ func (q *Queries) ListUserAgentPlaces(ctx context.Context, userID string) ([]Age
 			&i.TokenID,
 			&i.BotID,
 			&i.NotebookID,
-			&i.Place,
+			&i.Kind,
+			&i.SubnotebookID,
 		); err != nil {
 			return nil, err
 		}

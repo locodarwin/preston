@@ -2,7 +2,17 @@
 	// The places in someone's notebooks that a token or a bot reaches: a whole notebook, or
 	// some of its subnotebooks, their Unfiled there and what is the notebook's own.
 	import { api, call, type Schemas } from '../../api/client';
-	import { ALL, SHARED, UNFILED, has, toggled, type Place } from '../../agentPlaces';
+	import {
+		ALL,
+		SHARED,
+		UNFILED,
+		has,
+		same,
+		subnotebook,
+		toggled,
+		type Part,
+		type Place
+	} from '../../agentPlaces';
 	import { showFailure } from '../../signInAgain';
 	import Button from '../Button.svelte';
 
@@ -15,13 +25,13 @@
 
 	let { notebooks, value = $bindable(), disabled = false, onchange }: Props = $props();
 
-	let parts = $state<Record<string, { place: string; name: string }[]>>({});
+	let parts = $state<Record<string, { part: Part; name: string }[]>>({});
 	let opened = $state<Record<string, boolean>>({});
 	const isOpen = (id: string) =>
-		opened[id] ?? value.some((p) => p.notebookId === id && p.place !== ALL);
+		opened[id] ?? value.some((p) => p.notebookId === id && !same(p, ALL));
 
 	async function load(w: Schemas['Notebook']) {
-		const list: { place: string; name: string }[] = [];
+		const list: { part: Part; name: string }[] = [];
 		let after: string | undefined;
 		do {
 			const page = await call(
@@ -29,12 +39,12 @@
 					params: { path: { notebookId: w.id }, query: { limit: 200, ...(after ? { after } : {}) } }
 				})
 			);
-			for (const s of page.items) list.push({ place: s.id, name: s.name });
+			for (const s of page.items) list.push({ part: subnotebook(s.id), name: s.name });
 			after = page.next ?? undefined;
 		} while (after);
 		list.sort((a, b) => a.name.localeCompare(b.name));
-		if (w.role !== 'guest') list.push({ place: SHARED, name: 'Templates and Notebook Files' });
-		parts[w.id] = [{ place: UNFILED, name: 'Unfiled' }, ...list];
+		if (w.role !== 'guest') list.push({ part: SHARED, name: 'Templates and Notebook Files' });
+		parts[w.id] = [{ part: UNFILED, name: 'Unfiled' }, ...list];
 	}
 
 	$effect(() => {
@@ -42,8 +52,8 @@
 			if (isOpen(w.id) && !parts[w.id]) load(w).catch((err) => showFailure(err));
 	});
 
-	function toggle(notebookId: string, place: string, on: boolean) {
-		value = toggled(value, notebookId, place, on);
+	function toggle(notebookId: string, part: Part, on: boolean) {
+		value = toggled(value, notebookId, part, on);
 		onchange?.(value);
 	}
 </script>
@@ -77,13 +87,13 @@
 			</div>
 			{#if !whole && isOpen(w.id)}
 				<div class="places" role="group" aria-label={`Places in ${w.name}`}>
-					{#each parts[w.id] ?? [] as p (p.place)}
+					{#each parts[w.id] ?? [] as p (p.part.subnotebookId ?? p.part.place)}
 						<label class="choice">
 							<input
 								type="checkbox"
-								checked={has(value, w.id, p.place)}
+								checked={has(value, w.id, p.part)}
 								{disabled}
-								onchange={(e) => toggle(w.id, p.place, e.currentTarget.checked)}
+								onchange={(e) => toggle(w.id, p.part, e.currentTarget.checked)}
 							/>
 							{p.name}
 						</label>

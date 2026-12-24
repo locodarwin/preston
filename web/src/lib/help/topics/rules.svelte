@@ -5,9 +5,10 @@
 
 <h2 id="make" tabindex="-1">Making a rule</h2>
 <p>
-	Choose the notebook and what the rule waits for: a note gets a tag, comes to a place, or is made
-	from a template. Then choose what it does: move the note, tag it, or pin it. A rule for a tag also
-	acts on the tags inside it, so one for <code>recipe</code> acts on <code>recipe/soup</code>.
+	Choose the notebook and what the rule waits for: a note gets a tag, comes to a subnotebook or to
+	Unfiled, or is made from a template. Then choose what it does: move the note, tag it, or pin it. A
+	rule for a tag also acts on the tags inside it, so one for <code>recipe</code> acts on
+	<code>recipe/soup</code>.
 </p>
 <p>
 	See which notes shows what it would change among the notes you have. The rule leaves those as they

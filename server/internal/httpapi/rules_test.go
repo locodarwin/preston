@@ -75,6 +75,18 @@ func TestRulesDoTheirPart(t *testing.T) {
 		if at := read(loop)["subnotebook_id"]; at != inbox && at != attic {
 			t.Errorf("going round: %v", at)
 		}
+		// Unfiled is an event and an action of its own.
+		stray := rule("unfiled", "", "tag", "stray")
+		if id := note(w.owner, "Loose", map[string]any{"subnotebook_id": nil}); fmt.Sprint(read(id)["tags"]) != "[stray]" {
+			t.Errorf("came to Unfiled: %v", read(id)["tags"])
+		}
+		out1 := rule("tag", "loose", "unfile", "")
+		if id := note(w.owner, "Freed", map[string]any{"tags": []string{"loose"}, "subnotebook_id": recipes}); read(id)["subnotebook_id"] != nil {
+			t.Error("a rule moved nothing to Unfiled")
+		}
+		for _, id := range []string{stray, out1} {
+			w.owner.do("DELETE", "/me/rules/"+id, nil)
+		}
 		// Someone else's changes set nothing off.
 		if id := note(mo, "Mo's", map[string]any{"tags": []string{"recipe"}, "subnotebook_id": attic}); read(id)["subnotebook_id"] != attic {
 			t.Error("a rule ran on what someone else did")
@@ -148,6 +160,12 @@ func TestARuleWithLessAccess(t *testing.T) {
 	for _, path := range []string{"/me/rules", "/me/rules/preview"} {
 		if resp, out := person.do("POST", path, said); resp.StatusCode != 400 || strings.Contains(strings.ToLower(fmt.Sprint(out)), "quillfish") {
 			t.Errorf("%s = %d %v", path, resp.StatusCode, out)
+		}
+	}
+	// A word is no subnotebook, and Unfiled has no value.
+	for _, c := range [][4]string{{"tag", "x", "move", "unfiled"}, {"place", "unfiled", "pin", ""}, {"unfiled", "x", "pin", ""}, {"tag", "x", "unfile", "x"}, {"unfiled", "", "unfile", ""}} {
+		if resp, out := person.do("POST", "/me/rules", map[string]any{"notebookId": b.ws, "event": c[0], "eventValue": c[1], "action": c[2], "actionValue": c[3]}); resp.StatusCode != 400 {
+			t.Errorf("%v = %d %v", c, resp.StatusCode, out)
 		}
 	}
 }

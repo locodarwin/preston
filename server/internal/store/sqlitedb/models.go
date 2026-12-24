@@ -32,10 +32,11 @@ type AgentChange struct {
 }
 
 type AgentPlace struct {
-	TokenID    sql.NullString
-	BotID      sql.NullString
-	NotebookID string
-	Place      string
+	TokenID       sql.NullString
+	BotID         sql.NullString
+	NotebookID    string
+	Kind          string
+	SubnotebookID string
 }
 
 type AgentRun struct {

@@ -4425,7 +4425,11 @@
                       "type": "string"
                     },
                     "maxItems": 500,
-                    "description": "The notebooks it reaches whole. Left out (with notebookId and places), every notebook the person is in, now and later. They can be changed later without a new secret."
+                    "description": "The notebooks it reaches whole. What it reaches can be changed later without a new secret."
+                  },
+                  "allNotebooks": {
+                    "type": "boolean",
+                    "description": "Every notebook the person is in, now and later. Without it, name at least one notebook or place; with it, none."
                   },
                   "places": {
                     "$ref": "#/components/schemas/AgentPlaces"
@@ -12482,6 +12486,7 @@
           "id",
           "name",
           "canWrite",
+          "allNotebooks",
           "createdAt"
         ],
         "properties": {
@@ -12504,10 +12509,14 @@
             "items": {
               "type": "string"
             },
-            "description": "The notebooks it reaches whole. Left out, all its person's, now and later."
+            "description": "The notebooks it reaches whole. Left out with allNotebooks."
           },
           "places": {
             "$ref": "#/components/schemas/AgentPlaces"
+          },
+          "allNotebooks": {
+            "type": "boolean",
+            "description": "Whether it reaches all its person's, now and later."
           },
           "createdAt": {
             "type": "string",
@@ -12684,7 +12693,6 @@
         "required": [
           "notebookId",
           "event",
-          "eventValue",
           "action"
         ],
         "properties": {
@@ -12696,28 +12704,30 @@
             "enum": [
               "tag",
               "place",
+              "unfiled",
               "template"
             ],
-            "description": "What it waits for: a note gets a tag (or one inside it), comes to a place, or is made from a template."
+            "description": "What it waits for: a note gets a tag (or one inside it), comes to a subnotebook, comes to your Unfiled, or is made from a template."
           },
           "eventValue": {
             "type": "string",
             "maxLength": 200,
-            "description": "The tag, a subnotebook's ID or unfiled, or the template's ID."
+            "description": "The tag, the subnotebook's ID, or the template's ID. Left out for unfiled."
           },
           "action": {
             "type": "string",
             "enum": [
               "move",
+              "unfile",
               "tag",
               "pin"
             ],
-            "description": "What it then does to the note."
+            "description": "What it then does to the note: moves it to a subnotebook or to your Unfiled, tags it, or pins it."
           },
           "actionValue": {
             "type": "string",
             "maxLength": 200,
-            "description": "A subnotebook's ID or unfiled, or a tag. Left out for pin."
+            "description": "The subnotebook's ID, or the tag. Left out for unfile and pin."
           }
         }
       },
@@ -12773,17 +12783,19 @@
       },
       "TokenReach": {
         "type": "object",
-        "required": [
-          "notebookIds"
-        ],
+        "description": "Either allNotebooks, or at least one notebook or place.",
         "properties": {
+          "allNotebooks": {
+            "type": "boolean",
+            "description": "Every notebook its person is in, now and later."
+          },
           "notebookIds": {
             "type": "array",
             "items": {
               "type": "string"
             },
             "maxItems": 500,
-            "description": "The notebooks it is to reach whole, each one its person is in. Empty, and with no places, all of them, now and later."
+            "description": "The notebooks it is to reach whole, each one its person is in."
           },
           "places": {
             "$ref": "#/components/schemas/AgentPlaces"
@@ -12810,7 +12822,17 @@
           },
           "place": {
             "type": "string",
-            "description": "A subnotebook's ID, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later."
+            "enum": [
+              "subnotebook",
+              "unfiled",
+              "shared",
+              "all"
+            ],
+            "description": "A subnotebook, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later."
+          },
+          "subnotebookId": {
+            "type": "string",
+            "description": "Which subnotebook, for one, and left out for the others."
           }
         }
       },

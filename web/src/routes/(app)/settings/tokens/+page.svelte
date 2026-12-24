@@ -22,7 +22,7 @@
 	let access = $state<'read' | 'write'>('read');
 	// The notebook in view, to begin with; null for all of them.
 	let reach = $derived<Place[] | null>(
-		session.notebook ? [{ notebookId: session.notebook.id, place: ALL }] : null
+		session.notebook ? [{ notebookId: session.notebook.id, ...ALL }] : null
 	);
 	let days = $state('90');
 	let changing = $state<Schemas['ApiToken'] | null>(null);
@@ -60,7 +60,7 @@
 					body: {
 						name,
 						canWrite: access === 'write',
-						...(reach === null ? {} : reachBody(reach)),
+						...reachBody(reach),
 						...(days === 'never' ? {} : { expiresInDays: Number(days) })
 					}
 				})

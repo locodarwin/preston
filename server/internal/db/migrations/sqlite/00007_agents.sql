@@ -7,15 +7,16 @@ ALTER TABLE users ADD COLUMN bot_of TEXT;
 ALTER TABLE users ADD COLUMN bot_off_at TIMESTAMP;
 CREATE INDEX users_bot_of ON users (bot_of);
 
--- What an API token or a bot reaches of a notebook. place is a subnotebook's ID, 'unfiled'
--- for the person's own Unfiled, 'shared' for what belongs to the notebook itself (templates
--- and Notebook Files), or 'all' for the whole notebook, later subnotebooks too. A token's
--- whole notebooks are in api_token_notebooks.
+-- What an API token or a bot reaches of a notebook. kind is subnotebook, for the one
+-- subnotebook_id names, 'unfiled' for the person's own Unfiled, 'shared' for what belongs to
+-- the notebook itself (templates and Notebook Files), or 'all' for the whole notebook, later
+-- subnotebooks too. A token's whole notebooks are in api_token_notebooks.
 CREATE TABLE agent_places (
-	token_id    TEXT REFERENCES api_tokens (id) ON DELETE CASCADE,
-	bot_id      TEXT REFERENCES users (id) ON DELETE CASCADE,
-	notebook_id TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
-	place       TEXT NOT NULL
+	token_id       TEXT REFERENCES api_tokens (id) ON DELETE CASCADE,
+	bot_id         TEXT REFERENCES users (id) ON DELETE CASCADE,
+	notebook_id    TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,
+	kind           TEXT NOT NULL,
+	subnotebook_id TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX agent_places_token ON agent_places (token_id);
 CREATE INDEX agent_places_bot ON agent_places (bot_id);
@@ -58,8 +59,9 @@ CREATE INDEX agent_changes_row ON agent_changes (run_id, entity_id);
 CREATE INDEX agent_changes_notebook ON agent_changes (notebook_id);
 
 -- What happens by itself to a person's notes, such as "a note tagged recipe goes to
--- Recipes". event is tag, place or template, action is move, tag or pin, and the values
--- are what each is about: a tag, a subnotebook's ID or 'unfiled', a template's ID.
+-- Recipes". event is tag, place, unfiled or template, action is move, unfile, tag or pin,
+-- and the values are what each is about: a tag, a subnotebook's ID, a template's ID, or
+-- nothing for the others.
 CREATE TABLE rules (
 	id           TEXT PRIMARY KEY,
 	notebook_id  TEXT NOT NULL REFERENCES notebooks (id) ON DELETE CASCADE,

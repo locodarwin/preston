@@ -4,32 +4,41 @@ import type { Schemas } from './api/client';
 
 export type Place = Schemas['AgentPlace'];
 
+/** A place within one notebook: its kind, and for a subnotebook which one. */
+export type Part = Omit<Place, 'notebookId'>;
+
 /** The whole notebook, the person's Unfiled there, and what belongs to the notebook itself. */
-export const ALL = 'all';
-export const UNFILED = 'unfiled';
-export const SHARED = 'shared';
+export const ALL: Part = { place: 'all' };
+export const UNFILED: Part = { place: 'unfiled' };
+export const SHARED: Part = { place: 'shared' };
+export const subnotebook = (id: string): Part => ({ place: 'subnotebook', subnotebookId: id });
+
+export const same = (a: Part, b: Part) =>
+	a.place === b.place && a.subnotebookId === b.subnotebookId;
+const isWhole = (p: Part) => p.place === ALL.place;
 
 export const placesOfToken = (t: Schemas['ApiToken']): Place[] | null =>
-	t.notebookIds
-		? [...t.notebookIds.map((notebookId) => ({ notebookId, place: ALL })), ...(t.places ?? [])]
-		: null;
+	t.allNotebooks
+		? null
+		: [...(t.notebookIds ?? []).map((notebookId) => ({ notebookId, ...ALL })), ...(t.places ?? [])];
 
-export const has = (value: Place[], notebookId: string, place: string) =>
-	value.some((p) => p.notebookId === notebookId && p.place === place);
+export const has = (value: Place[], notebookId: string, part: Part) =>
+	value.some((p) => p.notebookId === notebookId && same(p, part));
 
 /** The places with one put in or taken out. The whole of a notebook takes the place of its parts. */
-export function toggled(value: Place[], notebookId: string, place: string, on: boolean): Place[] {
+export function toggled(value: Place[], notebookId: string, part: Part, on: boolean): Place[] {
 	const rest = value.filter(
-		(p) => p.notebookId !== notebookId || (p.place !== place && (place !== ALL || !on))
+		(p) => p.notebookId !== notebookId || (!same(p, part) && !(on && isWhole(part)))
 	);
-	return on ? [...rest, { notebookId, place }] : rest;
+	return on ? [...rest, { notebookId, ...part }] : rest;
 }
 
-/** How a token's places are sent: neither field with anything in it is all of them. */
-export function reachBody(value: Place[] | null): { notebookIds: string[]; places: Place[] } {
+/** How a token's places are sent. */
+export function reachBody(value: Place[] | null): Schemas['TokenReach'] {
+	if (!value) return { allNotebooks: true };
 	return {
-		notebookIds: (value ?? []).filter((p) => p.place === ALL).map((p) => p.notebookId),
-		places: (value ?? []).filter((p) => p.place !== ALL)
+		notebookIds: value.filter(isWhole).map((p) => p.notebookId),
+		places: value.filter((p) => !isWhole(p))
 	};
 }
 
@@ -48,8 +57,8 @@ export function reachOf(value: Place[] | null, nameOf: (id: string) => string): 
 	if (!value.length) return { text: 'Nothing', title: '' };
 	const names = (list: Place[]) =>
 		[...new Set(list.map((p) => nameOf(p.notebookId)))].sort((a, b) => a.localeCompare(b));
-	const whole = value.filter((p) => p.place === ALL);
-	const parts = value.filter((p) => p.place !== ALL);
+	const whole = value.filter(isWhole);
+	const parts = value.filter((p) => !isWhole(p));
 	const said = [];
 	if (whole.length)
 		said.push(whole.length === 1 ? names(whole)[0]! : count(whole.length, 'notebook'));

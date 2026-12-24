@@ -11,8 +11,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"slices"
-
 	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/apperr"
 	"github.com/locodarwin/preston/server/internal/authz"
@@ -829,13 +827,12 @@ func (h *handlers) ListNotebooks(w http.ResponseWriter, r *http.Request) {
 	if a == nil {
 		return
 	}
-	list, err := h.acc.Notebooks(r.Context(), a.User.ID)
+	list, err := h.acc.NotebooksWithin(r.Context(), a)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	// A token for chosen notebooks knows of those.
-	list = slices.DeleteFunc(list, func(ws accounts.NotebookSummary) bool { return !a.Reaches(ws.ID) })
 	// Each says how much it may tell the caller, for the notebook switcher.
 	prefs := notify.PrefsOf(a.User)
 	out := make([]api.Notebook, len(list))

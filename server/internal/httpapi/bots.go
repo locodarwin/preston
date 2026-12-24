@@ -6,12 +6,13 @@ import (
 	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
 	"github.com/locodarwin/preston/server/internal/syncer"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 func botJSON(b accounts.Bot) api.Bot {
 	reach := placesJSON(b.Places)
 	for _, id := range b.Notebooks {
-		reach = append(reach, api.AgentPlace{NotebookId: id, Place: "all"})
+		reach = append(reach, api.AgentPlace{NotebookId: id, Place: places.All})
 	}
 	out := api.Bot{Id: b.ID, Name: b.Name, Avatar: avatarPath(b.Avatar), Off: b.BotOffAt.Valid, CreatedAt: b.CreatedAt, Places: reach, Tokens: []api.ApiToken{}}
 	for _, t := range b.Tokens {
@@ -64,7 +65,7 @@ func (h *handlers) ChangeBot(w http.ResponseWriter, r *http.Request, botID strin
 	}
 	c := accounts.BotChange{Name: body.Name, Off: body.Off}
 	if body.Places != nil {
-		reach := reachOf(nil, body.Places)
+		reach := reachOf(false, nil, body.Places)
 		c.Reach = &reach
 	}
 	if grows, err := h.acc.BotGrows(r.Context(), a.User.ID, botID, c); err != nil {

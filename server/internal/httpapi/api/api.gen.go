@@ -79,6 +79,30 @@ func (e AdminStatusEmailMode) Valid() bool {
 	}
 }
 
+// Defines values for AgentPlacePlace.
+const (
+	AgentPlacePlaceAll         AgentPlacePlace = "all"
+	AgentPlacePlaceShared      AgentPlacePlace = "shared"
+	AgentPlacePlaceSubnotebook AgentPlacePlace = "subnotebook"
+	AgentPlacePlaceUnfiled     AgentPlacePlace = "unfiled"
+)
+
+// Valid indicates whether the value is a known member of the AgentPlacePlace enum.
+func (e AgentPlacePlace) Valid() bool {
+	switch e {
+	case AgentPlacePlaceAll:
+		return true
+	case AgentPlacePlaceShared:
+		return true
+	case AgentPlacePlaceSubnotebook:
+		return true
+	case AgentPlacePlaceUnfiled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupKind.
 const (
 	Manual     BackupKind = "manual"
@@ -1875,9 +1899,10 @@ func (e Role) Valid() bool {
 
 // Defines values for RuleSaidAction.
 const (
-	RuleSaidActionMove RuleSaidAction = "move"
-	RuleSaidActionPin  RuleSaidAction = "pin"
-	RuleSaidActionTag  RuleSaidAction = "tag"
+	RuleSaidActionMove   RuleSaidAction = "move"
+	RuleSaidActionPin    RuleSaidAction = "pin"
+	RuleSaidActionTag    RuleSaidAction = "tag"
+	RuleSaidActionUnfile RuleSaidAction = "unfile"
 )
 
 // Valid indicates whether the value is a known member of the RuleSaidAction enum.
@@ -1889,6 +1914,8 @@ func (e RuleSaidAction) Valid() bool {
 		return true
 	case RuleSaidActionTag:
 		return true
+	case RuleSaidActionUnfile:
+		return true
 	default:
 		return false
 	}
@@ -1899,6 +1926,7 @@ const (
 	RuleSaidEventPlace    RuleSaidEvent = "place"
 	RuleSaidEventTag      RuleSaidEvent = "tag"
 	RuleSaidEventTemplate RuleSaidEvent = "template"
+	RuleSaidEventUnfiled  RuleSaidEvent = "unfiled"
 )
 
 // Valid indicates whether the value is a known member of the RuleSaidEvent enum.
@@ -1909,6 +1937,8 @@ func (e RuleSaidEvent) Valid() bool {
 	case RuleSaidEventTag:
 		return true
 	case RuleSaidEventTemplate:
+		return true
+	case RuleSaidEventUnfiled:
 		return true
 	default:
 		return false
@@ -2890,9 +2920,15 @@ type AdminUser struct {
 type AgentPlace struct {
 	NotebookId string `json:"notebookId"`
 
-	// Place A subnotebook's ID, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later.
-	Place string `json:"place"`
+	// Place A subnotebook, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later.
+	Place AgentPlacePlace `json:"place"`
+
+	// SubnotebookId Which subnotebook, for one, and left out for the others.
+	SubnotebookId *string `json:"subnotebookId,omitempty"`
 }
+
+// AgentPlacePlace A subnotebook, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later.
+type AgentPlacePlace string
 
 // AgentPlaces Places it reaches in other notebooks, and nothing else there.
 type AgentPlaces = []AgentPlace
@@ -2943,6 +2979,9 @@ type AgentRunNote struct {
 
 // ApiToken defines model for ApiToken.
 type ApiToken struct {
+	// AllNotebooks Whether it reaches all its person's, now and later.
+	AllNotebooks bool `json:"allNotebooks"`
+
 	// CanWrite False for read only.
 	CanWrite  bool      `json:"canWrite"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -2958,7 +2997,7 @@ type ApiToken struct {
 	// NotebookId The notebook it reaches, when it reaches exactly one; see notebookIds.
 	NotebookId *string `json:"notebookId,omitempty"`
 
-	// NotebookIds The notebooks it reaches whole. Left out, all its person's, now and later.
+	// NotebookIds The notebooks it reaches whole. Left out with allNotebooks.
 	NotebookIds *[]string `json:"notebookIds,omitempty"`
 
 	// Places Places it reaches in other notebooks, and nothing else there.
@@ -5058,24 +5097,24 @@ type Rule struct {
 
 // RuleSaid defines model for RuleSaid.
 type RuleSaid struct {
-	// Action What it then does to the note.
+	// Action What it then does to the note: moves it to a subnotebook or to your Unfiled, tags it, or pins it.
 	Action RuleSaidAction `json:"action"`
 
-	// ActionValue A subnotebook's ID or unfiled, or a tag. Left out for pin.
+	// ActionValue The subnotebook's ID, or the tag. Left out for unfile and pin.
 	ActionValue *string `json:"actionValue,omitempty"`
 
-	// Event What it waits for: a note gets a tag (or one inside it), comes to a place, or is made from a template.
+	// Event What it waits for: a note gets a tag (or one inside it), comes to a subnotebook, comes to your Unfiled, or is made from a template.
 	Event RuleSaidEvent `json:"event"`
 
-	// EventValue The tag, a subnotebook's ID or unfiled, or the template's ID.
-	EventValue string `json:"eventValue"`
-	NotebookId string `json:"notebookId"`
+	// EventValue The tag, the subnotebook's ID, or the template's ID. Left out for unfiled.
+	EventValue *string `json:"eventValue,omitempty"`
+	NotebookId string  `json:"notebookId"`
 }
 
-// RuleSaidAction What it then does to the note.
+// RuleSaidAction What it then does to the note: moves it to a subnotebook or to your Unfiled, tags it, or pins it.
 type RuleSaidAction string
 
-// RuleSaidEvent What it waits for: a note gets a tag (or one inside it), comes to a place, or is made from a template.
+// RuleSaidEvent What it waits for: a note gets a tag (or one inside it), comes to a subnotebook, comes to your Unfiled, or is made from a template.
 type RuleSaidEvent string
 
 // SavedSearch A search you keep under a name of yours, which the app shows in its left pane. Nobody else sees it. To run it, ask GET .../notes for its query and filters.
@@ -5715,10 +5754,13 @@ type ThemeValue9 struct {
 	} `json:"layers"`
 }
 
-// TokenReach defines model for TokenReach.
+// TokenReach Either allNotebooks, or at least one notebook or place.
 type TokenReach struct {
-	// NotebookIds The notebooks it is to reach whole, each one its person is in. Empty, and with no places, all of them, now and later.
-	NotebookIds []string `json:"notebookIds"`
+	// AllNotebooks Every notebook its person is in, now and later.
+	AllNotebooks *bool `json:"allNotebooks,omitempty"`
+
+	// NotebookIds The notebooks it is to reach whole, each one its person is in.
+	NotebookIds *[]string `json:"notebookIds,omitempty"`
 
 	// Places Places it reaches in other notebooks, and nothing else there.
 	Places *AgentPlaces `json:"places,omitempty"`
@@ -6088,6 +6130,9 @@ type SetTimezoneJSONBodyDateOrder string
 
 // CreateApiTokenJSONBody defines parameters for CreateApiToken.
 type CreateApiTokenJSONBody struct {
+	// AllNotebooks Every notebook the person is in, now and later. Without it, name at least one notebook or place; with it, none.
+	AllNotebooks *bool `json:"allNotebooks,omitempty"`
+
 	// CanWrite False for read only.
 	CanWrite bool `json:"canWrite"`
 
@@ -6098,7 +6143,7 @@ type CreateApiTokenJSONBody struct {
 	// NotebookId One notebook it reaches, as notebookIds with one. Kept for scripts from before notebookIds.
 	NotebookId *string `json:"notebookId,omitempty"`
 
-	// NotebookIds The notebooks it reaches whole. Left out (with notebookId and places), every notebook the person is in, now and later. They can be changed later without a new secret.
+	// NotebookIds The notebooks it reaches whole. What it reaches can be changed later without a new secret.
 	NotebookIds *[]string `json:"notebookIds,omitempty"`
 
 	// Places Places it reaches in other notebooks, and nothing else there.

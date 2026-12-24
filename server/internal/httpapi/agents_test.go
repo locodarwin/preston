@@ -9,6 +9,7 @@ import (
 
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/dbtest"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 // tokenRoutes says of every endpoint what a token may do there: "read" for any token,
@@ -275,6 +276,8 @@ func (s *testServer) token(t *testing.T, c *client, write bool, places ...map[st
 	body := map[string]any{"name": "Script", "canWrite": write}
 	if len(places) > 0 {
 		body["places"] = places
+	} else {
+		body["allNotebooks"] = true
 	}
 	resp, made := c.do("POST", "/me/tokens", body)
 	if resp.StatusCode != 201 {
@@ -284,7 +287,10 @@ func (s *testServer) token(t *testing.T, c *client, write bool, places ...map[st
 }
 
 func at(notebook, place string) map[string]any {
-	return map[string]any{"notebookId": notebook, "place": place}
+	if places.Is(place) {
+		return map[string]any{"notebookId": notebook, "place": place}
+	}
+	return map[string]any{"notebookId": notebook, "place": places.Subnotebook, "subnotebookId": place}
 }
 
 // bot makes one of c's that reaches some places and returns its ID and a client that comes

@@ -20,23 +20,26 @@ import (
 )
 
 const (
-	// What a rule waits for: a note gets a tag, comes to a place, is made from a template.
+	// What a rule waits for: a note gets a tag, comes to a subnotebook or to Unfiled, is
+	// made from a template.
 	OnTag      = "tag"
 	OnPlace    = "place"
+	OnUnfiled  = "unfiled"
 	OnTemplate = "template"
 	// What it does.
-	ThenMove = "move"
-	ThenTag  = "tag"
-	ThenPin  = "pin"
+	ThenMove   = "move"
+	ThenUnfile = "unfile"
+	ThenTag    = "tag"
+	ThenPin    = "pin"
 
 	maxRules = 50
 	// maxRuled bounds what rules do after one change.
 	maxRuled = 10_000
 )
 
-// Rule is one of someone's rules. The values are a tag, a subnotebook's ID or
-// places.Unfiled, or a template's ID; the names are what those are called now, or empty for
-// what is gone, or is the person's no more. Such a rule does nothing.
+// Rule is one of someone's rules. The values are a tag, a subnotebook's ID or a
+// template's ID; the names are what those are called now, or empty for what is gone, or is
+// the person's no more. Such a rule does nothing.
 type Rule struct {
 	ID, NotebookID, Event, EventValue, Action, ActionValue string
 	Enabled                                                bool
@@ -48,9 +51,10 @@ type Rule struct {
 type noteEvent struct {
 	notebookID, noteID string
 	// before and after are its tags. place and template are set when it came to one, or
-	// was made from one.
+	// was made from one, and unfiled when it came there.
 	before, after   []string
 	place, template string
+	unfiled         bool
 }
 
 // eventOf is what an op did to a note, for the rules; ok is whether they could wait for it.
@@ -72,9 +76,9 @@ func eventOf(notebookID string, r *row, previous map[string]any) (noteEvent, boo
 	}
 	ev.place, ev.template = now("subnotebook_id"), now("template_id")
 	if r.values["subnotebook_id"] == nil && now("unfiled_by") != "" {
-		ev.place = places.Unfiled
+		ev.unfiled = true
 	}
-	return ev, ev.place != "" || ev.template != "" || !slices.Equal(ev.before, ev.after)
+	return ev, ev.unfiled || ev.place != "" || ev.template != "" || !slices.Equal(ev.before, ev.after)
 }
 
 func hasTag(tags []string, tag string) bool {
@@ -89,6 +93,8 @@ func (r *Rule) waitsFor(ev noteEvent) bool {
 		return hasTag(ev.after, r.EventValue) && !hasTag(ev.before, r.EventValue)
 	case r.Event == OnPlace:
 		return ev.place == r.EventValue
+	case r.Event == OnUnfiled:
+		return ev.unfiled
 	}
 	return ev.template == r.EventValue
 }
@@ -96,9 +102,9 @@ func (r *Rule) waitsFor(ev noteEvent) bool {
 // does are the fields a rule sets on a note as it is now, or none if there is nothing to do.
 func (r *Rule) does(note *row, now time.Time) map[string]json.RawMessage {
 	switch r.Action {
-	case ThenMove:
+	case ThenMove, ThenUnfile:
 		var to any
-		if r.ActionValue != places.Unfiled {
+		if r.Action == ThenMove {
 			to = r.ActionValue
 		}
 		if note.values["subnotebook_id"] == to {
@@ -204,7 +210,7 @@ func (s *Service) runRule(ctx context.Context, userID string, c *chain, r Rule, 
 	if a := agentOf(ctx); a != nil {
 		by = *a
 	}
-	by.Within = func(string) ([]string, bool) { return nil, true }
+	by.Within = func(string) ([]places.Place, bool) { return nil, true }
 	ctx = WithAgent(ctx, &by)
 	v, err := s.viewer(ctx, s.st, userID, r.NotebookID)
 	if err != nil {
@@ -228,8 +234,8 @@ func (s *Service) runRule(ctx context.Context, userID string, c *chain, r Rule, 
 
 // words is a rule in a few of them, by the names things have.
 func (r *Rule) words() string {
-	return map[string]string{OnTag: "Tagged ", OnPlace: "In ", OnTemplate: "Made from "}[r.Event] + r.EventName + ": " +
-		map[string]string{ThenMove: "move to ", ThenTag: "tag ", ThenPin: "pin"}[r.Action] + r.ActionName
+	return map[string]string{OnTag: "Tagged ", OnPlace: "In ", OnUnfiled: "In ", OnTemplate: "Made from "}[r.Event] + r.EventName + ": " +
+		map[string]string{ThenMove: "move to ", ThenUnfile: "move to ", ThenTag: "tag ", ThenPin: "pin"}[r.Action] + r.ActionName
 }
 
 func (s *Service) readRules(ctx context.Context, where string, args ...any) ([]Rule, error) {
@@ -253,10 +259,10 @@ func (s *Service) readRules(ctx context.Context, where string, args ...any) ([]R
 		if r.Action == ThenTag {
 			r.ActionName = r.ActionValue
 		}
-		if r.Event == OnPlace && r.EventValue == places.Unfiled {
+		if r.Event == OnUnfiled {
 			r.EventName = "Unfiled"
 		}
-		if r.Action == ThenMove && r.ActionValue == places.Unfiled {
+		if r.Action == ThenUnfile {
 			r.ActionName = "Unfiled"
 		}
 		out = append(out, r)
@@ -315,18 +321,20 @@ func (s *Service) checkRule(ctx context.Context, v *viewer, r Rule) error {
 		}
 		return nil
 	}
-	place := func(field, id string) error {
-		if id == places.Unfiled {
-			return nil
+	none := func(field, val string) error {
+		if val != "" {
+			return fieldError(field, "That takes no value.")
 		}
-		return there(field, "subnotebook", id)
+		return nil
 	}
 	var err error
 	switch r.Event {
 	case OnTag:
 		err = tag("eventValue", r.EventValue)
 	case OnPlace:
-		err = place("eventValue", r.EventValue)
+		err = there("eventValue", "subnotebook", r.EventValue)
+	case OnUnfiled:
+		err = none("eventValue", r.EventValue)
 	case OnTemplate:
 		err = there("eventValue", "note_template", r.EventValue)
 	default:
@@ -340,17 +348,19 @@ func (s *Service) checkRule(ctx context.Context, v *viewer, r Rule) error {
 		if r.Event == OnPlace && r.EventValue == r.ActionValue {
 			return fieldError("actionValue", "Those notes are there already.")
 		}
-		return place("actionValue", r.ActionValue)
+		return there("actionValue", "subnotebook", r.ActionValue)
+	case ThenUnfile:
+		if r.Event == OnUnfiled {
+			return fieldError("action", "Those notes are there already.")
+		}
+		return none("actionValue", r.ActionValue)
 	case ThenTag:
 		if r.Event == OnTag && isInside(r.EventValue, r.ActionValue) {
 			return fieldError("actionValue", "Those notes have that tag already.")
 		}
 		return tag("actionValue", r.ActionValue)
 	case ThenPin:
-		if r.ActionValue != "" {
-			return fieldError("actionValue", "Pinning takes no value.")
-		}
-		return nil
+		return none("actionValue", r.ActionValue)
 	}
 	return fieldError("action", "A rule moves, tags or pins.")
 }
@@ -442,7 +452,7 @@ func (s *Service) PreviewRule(ctx context.Context, userID string, r Rule) ([]Run
 		where += " AND tags <> '[]'"
 	case r.Event == OnTemplate:
 		where, args = where+" AND template_id = ?", append(args, r.EventValue)
-	case r.EventValue == places.Unfiled:
+	case r.Event == OnUnfiled:
 		where, args = where+" AND unfiled_by = ?", append(args, userID)
 	default:
 		where, args = where+" AND subnotebook_id = ?", append(args, r.EventValue)

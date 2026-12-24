@@ -9,6 +9,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/httpapi/api"
 	"github.com/locodarwin/preston/server/internal/syncer"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 // bearerToken reads the token from an Authorization header.
@@ -137,11 +138,12 @@ var tokenSubpaths = map[string]bool{
 
 func tokenJSON(t accounts.Token) api.ApiToken {
 	out := api.ApiToken{Id: t.ID, Name: t.Name, CanWrite: t.CanWrite, CreatedAt: t.CreatedAt}
+	out.AllNotebooks = t.AllNotebooks
 	if !t.AllNotebooks {
 		ids := append([]string{}, t.Notebooks...)
 		out.NotebookIds = &ids
-		places := placesJSON(t.Places)
-		out.Places = &places
+		parts := placesJSON(t.Places)
+		out.Places = &parts
 		if len(ids) == 1 {
 			out.NotebookId = &ids[0]
 		}
@@ -176,11 +178,12 @@ func (h *handlers) ListApiTokens(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, tokensJSON(list))
 }
 
-// reachOf is what a token is to reach, from the notebooks and the places asked for.
-func reachOf(notebooks []string, in *api.AgentPlaces) accounts.Reach {
-	out := accounts.Reach{Notebooks: notebooks}
+// reachOf is what a token or a bot is to reach: every notebook, or the notebooks and the
+// places asked for.
+func reachOf(everything bool, notebooks []string, in *api.AgentPlaces) accounts.Reach {
+	out := accounts.Reach{Everything: everything, Notebooks: notebooks}
 	for _, p := range value(in) {
-		out.Add(p.NotebookId, p.Place)
+		out.Add(p.NotebookId, places.Place{Kind: string(p.Place), Subnotebook: value(p.SubnotebookId)})
 	}
 	return out
 }
@@ -188,7 +191,10 @@ func reachOf(notebooks []string, in *api.AgentPlaces) accounts.Reach {
 func placesJSON(list []accounts.Place) api.AgentPlaces {
 	out := make(api.AgentPlaces, len(list))
 	for i, p := range list {
-		out[i] = api.AgentPlace{NotebookId: p.NotebookID, Place: p.Place}
+		out[i] = api.AgentPlace{NotebookId: p.NotebookID, Place: api.AgentPlacePlace(p.Kind)}
+		if p.Subnotebook != "" {
+			out[i].SubnotebookId = &p.Subnotebook
+		}
 	}
 	return out
 }
@@ -203,7 +209,7 @@ func (h *handlers) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 	if one := value(body.NotebookId); one != "" {
 		notebooks = append(notebooks, one)
 	}
-	in := accounts.TokenInput{Name: body.Name, CanWrite: body.CanWrite, Reach: reachOf(notebooks, body.Places)}
+	in := accounts.TokenInput{Name: body.Name, CanWrite: body.CanWrite, Reach: reachOf(value(body.AllNotebooks), notebooks, body.Places)}
 	if body.ExpiresInDays != nil {
 		in.ExpiresInDays = *body.ExpiresInDays
 		if in.ExpiresInDays < 1 {
@@ -225,7 +231,7 @@ func (h *handlers) SetApiTokenReach(w http.ResponseWriter, r *http.Request, toke
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
-	reach := reachOf(body.NotebookIds, body.Places)
+	reach := reachOf(value(body.AllNotebooks), value(body.NotebookIds), body.Places)
 	// Reaching more asks for a recent sign-in, as making a token does.
 	if grows, err := h.acc.ReachGrows(r.Context(), a.User.ID, tokenID, reach); err != nil {
 		h.fail(w, r, err)

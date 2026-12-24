@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { api, call, type Schemas } from '#lib/api/client.js';
-	import { UNFILED } from '#lib/agentPlaces.js';
 	import Button from '#lib/components/Button.svelte';
 	import { part } from '#lib/part.js';
 	import { session } from '#lib/session.svelte.js';
@@ -32,12 +31,20 @@
 	const said = $derived<Said>({
 		notebookId,
 		event,
-		eventValue: event === 'tag' ? tag(eventValue) : eventValue,
+		...(event === 'unfiled' ? {} : { eventValue: event === 'tag' ? tag(eventValue) : eventValue }),
 		action,
-		...(action === 'pin' ? {} : { actionValue: action === 'tag' ? tag(actionValue) : actionValue })
+		...(action === 'tag'
+			? { actionValue: tag(actionValue) }
+			: action === 'move'
+				? { actionValue }
+				: {})
 	});
+	// What takes no value.
+	const bare = ['unfiled', 'unfile', 'pin'];
 	const whole = $derived(
-		!!notebookId && !!said.eventValue && (action === 'pin' || !!said.actionValue)
+		!!notebookId &&
+			(bare.includes(event) || !!said.eventValue) &&
+			(bare.includes(action) || !!said.actionValue)
 	);
 
 	/** All of a kind of thing in a notebook that has a name, by it. */
@@ -73,7 +80,7 @@
 		Promise.all([named('subnotebooks', ws), guest ? [] : named('note-templates', ws)]).then(
 			([p, t]) => {
 				if (!current) return;
-				places = [{ id: UNFILED, name: 'Unfiled' }, ...p];
+				places = p;
 				templates = t;
 			},
 			(err) => showFailure(err)
@@ -146,12 +153,22 @@
 				? `gets the tag ${about}`
 				: r.event === 'place'
 					? `comes to ${about}`
-					: `is made from ${about}`;
+					: r.event === 'unfiled'
+						? 'comes to Unfiled'
+						: `is made from ${about}`;
 		const then =
-			r.action === 'move' ? `move it to ${to}` : r.action === 'tag' ? `tag it ${to}` : 'pin it';
+			r.action === 'move'
+				? `move it to ${to}`
+				: r.action === 'unfile'
+					? 'move it to Unfiled'
+					: r.action === 'tag'
+						? `tag it ${to}`
+						: 'pin it';
 		return `When a note ${when}, ${then}`;
 	}
-	const idle = (r: Rule) => !r.eventName || (r.action !== 'pin' && !r.actionName);
+	const idle = (r: Rule) =>
+		(!r.eventName && r.event !== 'unfiled') ||
+		(!r.actionName && r.action !== 'pin' && r.action !== 'unfile');
 	const notebookName = (id: string) => session.notebooks.find((w) => w.id === id)?.name ?? '';
 	const others = (n: number) => `${n} more`;
 </script>
@@ -186,7 +203,8 @@
 				<span>When a note</span>
 				<select bind:value={() => event, (v) => ((event = v), (eventValue = ''))}>
 					<option value="tag">gets a tag</option>
-					<option value="place">comes to a place</option>
+					<option value="place">comes to a subnotebook</option>
+					<option value="unfiled">comes to Unfiled</option>
 					<option value="template">is made from a template</option>
 				</select>
 			</label>
@@ -200,9 +218,9 @@
 						autocapitalize="off"
 					/>
 				</label>
-			{:else}
+			{:else if event !== 'unfiled'}
 				<label class="field">
-					<span>{event === 'place' ? 'The place' : 'The template'}</span>
+					<span>{event === 'place' ? 'The subnotebook' : 'The template'}</span>
 					<select bind:value={eventValue}>
 						<option value="" disabled>Choose one</option>
 						{#each event === 'place' ? places : templates as p (p.id)}
@@ -216,7 +234,8 @@
 			<label class="field">
 				<span>Then</span>
 				<select bind:value={() => action, (v) => ((action = v), (actionValue = ''))}>
-					<option value="move">move it</option>
+					<option value="move">move it to a subnotebook</option>
+					<option value="unfile">move it to Unfiled</option>
 					<option value="tag">tag it</option>
 					<option value="pin">pin it</option>
 				</select>

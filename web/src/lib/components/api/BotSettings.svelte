@@ -28,7 +28,7 @@
 	let places = $derived<Place[]>(bot.places);
 	const key = (list: Place[]) =>
 		list
-			.map((p) => `${p.notebookId} ${p.place}`)
+			.map((p) => `${p.notebookId} ${p.place} ${p.subnotebookId ?? ''}`)
 			.sort()
 			.join();
 	const moved = $derived(key(places) !== key(bot.places));

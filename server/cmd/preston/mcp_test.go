@@ -26,7 +26,7 @@ func TestAgentInAFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	var made struct{ Secret string }
-	if _, raw, err := k.call(k.client, "POST", "/me/tokens", "application/json", strings.NewReader(`{"name":"Agent","canWrite":true}`), &made); err != nil || made.Secret == "" {
+	if _, raw, err := k.call(k.client, "POST", "/me/tokens", "application/json", strings.NewReader(`{"name":"Agent","canWrite":true, "allNotebooks": true}`), &made); err != nil || made.Secret == "" {
 		t.Fatalf("a token: %s %v", raw, err)
 	}
 	k.kill()

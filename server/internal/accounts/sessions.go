@@ -10,6 +10,7 @@ import (
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 // Authenticated is a request's signed-in user and session.
@@ -35,7 +36,7 @@ func (a *Authenticated) ActorID() string {
 }
 
 // Within are the places the request reaches of a notebook, or whole for all of it.
-func (a *Authenticated) Within(notebookID string) (in []string, whole bool) {
+func (a *Authenticated) Within(notebookID string) (in []places.Place, whole bool) {
 	if a.Token == nil || a.Token.AllNotebooks || slices.Contains(a.Reach.Notebooks, notebookID) {
 		return nil, true
 	}

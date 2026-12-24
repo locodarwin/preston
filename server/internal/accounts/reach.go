@@ -1,6 +1,7 @@
 package accounts
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -14,25 +15,41 @@ import (
 )
 
 // Reach is what a token or a bot reaches: whole notebooks, with the subnotebooks they get
-// later, and places in others. For a token, neither is every notebook of its person, now
-// and later; for a bot it is nothing.
+// later, and places in others. With none of either it is nothing.
 type Reach struct {
-	Notebooks []string
-	Places    []Place
+	// Everything is every notebook of its person, now and later, which only a token has.
+	Everything bool
+	Notebooks  []string
+	Places     []Place
 }
 
-// Place is a part of a notebook: a subnotebook by its ID, or one of the places package's.
+// Place is a part of a notebook.
 type Place struct {
-	NotebookID, Place string
+	NotebookID string
+	places.Place
 }
 
 // maxPlaces bounds the places of one token or bot.
 const maxPlaces = 500
 
-func (r Reach) all() bool { return len(r.Notebooks) == 0 && len(r.Places) == 0 }
+// forToken says what is wrong with a reach for a token: one that says nothing is a
+// mistake, and must not be taken for everything.
+func (r Reach) forToken() error {
+	some := len(r.Notebooks) > 0 || len(r.Places) > 0
+	switch {
+	case r.Everything && some:
+		return fail(Invalid, "Say every notebook, or name notebooks and places, and not both.")
+	case !r.Everything && !some:
+		return fail(Invalid, "Say what it reaches: name at least one notebook or place, or say every notebook.")
+	}
+	return nil
+}
 
 // holds is whether all of another reach is in this one.
 func (r Reach) holds(other Reach) bool {
+	if r.Everything || other.Everything {
+		return r.Everything
+	}
 	for _, ws := range other.Notebooks {
 		if !slices.Contains(r.Notebooks, ws) {
 			return false
@@ -49,7 +66,7 @@ func (r Reach) holds(other Reach) bool {
 // checkReach checks what a token or a bot is to reach: notebooks its person is in, and
 // places they see there. It sorts them, each once, without the places of a whole notebook.
 func (s *Service) checkReach(ctx context.Context, q store.Queries, userID string, r Reach) (Reach, error) {
-	out := Reach{Notebooks: slices.Compact(slices.Sorted(slices.Values(r.Notebooks)))}
+	out := Reach{Everything: r.Everything, Notebooks: slices.Compact(slices.Sorted(slices.Values(r.Notebooks)))}
 	for _, ws := range out.Notebooks {
 		if _, _, err := s.access(ctx, q, userID, ws, authz.ViewNotebook); err != nil {
 			return Reach{}, err
@@ -57,25 +74,30 @@ func (s *Service) checkReach(ctx context.Context, q store.Queries, userID string
 	}
 	list := slices.Clone(r.Places)
 	slices.SortFunc(list, func(a, b Place) int {
-		return strings.Compare(a.NotebookID+"\n"+a.Place, b.NotebookID+"\n"+b.Place)
+		return cmp.Or(strings.Compare(a.NotebookID, b.NotebookID), strings.Compare(a.Kind, b.Kind), strings.Compare(a.Subnotebook, b.Subnotebook))
 	})
 	for _, p := range slices.Compact(list) {
 		if slices.Contains(out.Notebooks, p.NotebookID) {
 			continue
 		}
-		switch p.Place {
+		if (p.Kind == places.Subnotebook) != (p.Subnotebook != "") {
+			return Reach{}, fail(Invalid, "A place has a subnotebook's ID when it is a subnotebook, and only then.")
+		}
+		switch p.Kind {
 		case places.Unfiled, places.Shared:
 			action := authz.ViewNotebook
-			if p.Place == places.Shared {
+			if p.Kind == places.Shared {
 				action = authz.EditContent
 			}
 			if _, _, err := s.access(ctx, q, userID, p.NotebookID, action); err != nil {
 				return Reach{}, err
 			}
-		default:
-			if _, _, err := s.inSubnotebook(ctx, q, userID, p.NotebookID, p.Place); err != nil {
+		case places.Subnotebook:
+			if _, _, err := s.inSubnotebook(ctx, q, userID, p.NotebookID, p.Subnotebook); err != nil {
 				return Reach{}, err
 			}
+		default:
+			return Reach{}, fail(Invalid, "A place is a subnotebook, unfiled, shared or all.")
 		}
 		out.Places = append(out.Places, p)
 	}
@@ -118,7 +140,7 @@ func setPlaces(ctx context.Context, q store.Queries, tokenID, botID sql.NullStri
 		return err
 	}
 	for _, p := range list {
-		if err := q.InsertAgentPlace(ctx, sqlitedb.InsertAgentPlaceParams{TokenID: tokenID, BotID: botID, NotebookID: p.NotebookID, Place: p.Place}); err != nil {
+		if err := q.InsertAgentPlace(ctx, sqlitedb.InsertAgentPlaceParams{TokenID: tokenID, BotID: botID, NotebookID: p.NotebookID, Kind: p.Kind, SubnotebookID: p.Subnotebook}); err != nil {
 			return err
 		}
 	}
@@ -129,7 +151,7 @@ func listPlaces(ctx context.Context, q store.Queries, tokenID, botID sql.NullStr
 	rows, err := q.ListAgentPlaces(ctx, sqlitedb.ListAgentPlacesParams{TokenID: tokenID, BotID: botID})
 	var out Reach
 	for _, r := range rows {
-		out.Add(r.NotebookID, r.Place)
+		out.Add(r.NotebookID, places.Place{Kind: r.Kind, Subnotebook: r.SubnotebookID})
 	}
 	return out, err
 }
@@ -138,14 +160,14 @@ func listPlaces(ctx context.Context, q store.Queries, tokenID, botID sql.NullStr
 func (r Reach) whole() []Place {
 	out := slices.Clone(r.Places)
 	for _, ws := range r.Notebooks {
-		out = append(out, Place{ws, places.All})
+		out = append(out, Place{ws, places.Place{Kind: places.All}})
 	}
 	return out
 }
 
-// Add puts a place as the database has it in a reach.
-func (r *Reach) Add(notebookID, place string) {
-	if place == places.All {
+// Add puts a place in a reach.
+func (r *Reach) Add(notebookID string, place places.Place) {
+	if place == (places.Place{Kind: places.All}) {
 		r.Notebooks = append(r.Notebooks, notebookID)
 	} else {
 		r.Places = append(r.Places, Place{notebookID, place})
@@ -171,7 +193,9 @@ func (s *Service) actsFor(ctx context.Context, t sqlitedb.ApiToken) (*Authentica
 	}
 	if !user.BotOf.Valid {
 		auth := &Authenticated{User: user, Token: &t}
-		if !t.AllNotebooks {
+		if t.AllNotebooks {
+			auth.Reach.Everything = true
+		} else {
 			auth.Reach, err = tokenReach(ctx, s.st, t.ID)
 		}
 		return auth, err

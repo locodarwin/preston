@@ -4186,9 +4186,11 @@ export interface components {
 			canWrite: boolean;
 			/** @description The notebook it reaches, when it reaches exactly one; see notebookIds. */
 			notebookId?: string;
-			/** @description The notebooks it reaches whole. Left out, all its person's, now and later. */
+			/** @description The notebooks it reaches whole. Left out with allNotebooks. */
 			notebookIds?: string[];
 			places?: components['schemas']['AgentPlaces'];
+			/** @description Whether it reaches all its person's, now and later. */
+			allNotebooks: boolean;
 			/** Format: date-time */
 			createdAt: string;
 			/**
@@ -4252,18 +4254,18 @@ export interface components {
 		RuleSaid: {
 			notebookId: string;
 			/**
-			 * @description What it waits for: a note gets a tag (or one inside it), comes to a place, or is made from a template.
+			 * @description What it waits for: a note gets a tag (or one inside it), comes to a subnotebook, comes to your Unfiled, or is made from a template.
 			 * @enum {string}
 			 */
-			event: 'tag' | 'place' | 'template';
-			/** @description The tag, a subnotebook's ID or unfiled, or the template's ID. */
-			eventValue: string;
+			event: 'tag' | 'place' | 'unfiled' | 'template';
+			/** @description The tag, the subnotebook's ID, or the template's ID. Left out for unfiled. */
+			eventValue?: string;
 			/**
-			 * @description What it then does to the note.
+			 * @description What it then does to the note: moves it to a subnotebook or to your Unfiled, tags it, or pins it.
 			 * @enum {string}
 			 */
-			action: 'move' | 'tag' | 'pin';
-			/** @description A subnotebook's ID or unfiled, or a tag. Left out for pin. */
+			action: 'move' | 'unfile' | 'tag' | 'pin';
+			/** @description The subnotebook's ID, or the tag. Left out for unfile and pin. */
 			actionValue?: string;
 		};
 		Rule: {
@@ -4281,17 +4283,25 @@ export interface components {
 			/** Format: date-time */
 			createdAt: string;
 		};
+		/** @description Either allNotebooks, or at least one notebook or place. */
 		TokenReach: {
-			/** @description The notebooks it is to reach whole, each one its person is in. Empty, and with no places, all of them, now and later. */
-			notebookIds: string[];
+			/** @description Every notebook its person is in, now and later. */
+			allNotebooks?: boolean;
+			/** @description The notebooks it is to reach whole, each one its person is in. */
+			notebookIds?: string[];
 			places?: components['schemas']['AgentPlaces'];
 		};
 		/** @description Places it reaches in other notebooks, and nothing else there. */
 		AgentPlaces: components['schemas']['AgentPlace'][];
 		AgentPlace: {
 			notebookId: string;
-			/** @description A subnotebook's ID, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later. */
-			place: string;
+			/**
+			 * @description A subnotebook, unfiled for the person's own Unfiled, shared for what belongs to the notebook itself (its templates and Notebook Files), or all for the whole notebook, with the subnotebooks it gets later.
+			 * @enum {string}
+			 */
+			place: 'subnotebook' | 'unfiled' | 'shared' | 'all';
+			/** @description Which subnotebook, for one, and left out for the others. */
+			subnotebookId?: string;
 		};
 		NewApiToken: {
 			token: components['schemas']['ApiToken'];
@@ -9169,8 +9179,10 @@ export interface operations {
 					canWrite: boolean;
 					/** @description One notebook it reaches, as notebookIds with one. Kept for scripts from before notebookIds. */
 					notebookId?: string;
-					/** @description The notebooks it reaches whole. Left out (with notebookId and places), every notebook the person is in, now and later. They can be changed later without a new secret. */
+					/** @description The notebooks it reaches whole. What it reaches can be changed later without a new secret. */
 					notebookIds?: string[];
+					/** @description Every notebook the person is in, now and later. Without it, name at least one notebook or place; with it, none. */
+					allNotebooks?: boolean;
 					places?: components['schemas']['AgentPlaces'];
 					/** @description Left out, it never expires. */
 					expiresInDays?: number;

@@ -6,7 +6,6 @@ package syncer
 
 import (
 	"context"
-	"slices"
 
 	"github.com/locodarwin/preston/server/internal/authz"
 	"github.com/locodarwin/preston/server/internal/syncer/places"
@@ -21,7 +20,7 @@ type Agent struct {
 	// RuleID is the rule's, when it is one that does this (rules.go).
 	RuleID string
 	// Within are the places it reaches of a notebook, or whole for all of it.
-	Within func(notebookID string) (given []string, whole bool)
+	Within func(notebookID string) (given []places.Place, whole bool)
 }
 
 type agentKey struct{}
@@ -77,10 +76,15 @@ func (v *viewer) narrow(ctx context.Context, notebookID string) {
 	if whole {
 		return
 	}
-	v.only = &reach{subnotebooks: map[string]bool{}, unfiled: slices.Contains(given, places.Unfiled), shared: slices.Contains(given, places.Shared)}
+	v.only = &reach{subnotebooks: map[string]bool{}}
 	for _, p := range given {
-		if p != places.Unfiled && p != places.Shared {
-			v.only.subnotebooks[p] = true
+		switch p.Kind {
+		case places.Unfiled:
+			v.only.unfiled = true
+		case places.Shared:
+			v.only.shared = true
+		case places.Subnotebook:
+			v.only.subnotebooks[p.Subnotebook] = true
 		}
 	}
 	v.subnotebooks.Only(v.only.subnotebooks)

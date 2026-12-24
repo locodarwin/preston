@@ -189,7 +189,7 @@ func TestLocalModeOpensTokens(t *testing.T) {
 	if code, out := tokenCall(t, s, secret, "POST", subnotebooks, `{"name":"Garden"}`, nil); code != 201 {
 		t.Fatalf("the token = %d %v", code, out)
 	}
-	if resp, body := window.do("PATCH", "/me/tokens/"+mine, map[string]any{"notebookIds": nil}); resp.StatusCode != 200 {
+	if resp, body := window.do("PATCH", "/me/tokens/"+mine, map[string]any{"allNotebooks": true}); resp.StatusCode != 200 {
 		t.Fatalf("a token grown = %d %v", resp.StatusCode, body)
 	}
 
@@ -250,7 +250,7 @@ func TestOnlyTheLocalWindowSkipsTheRecentSignIn(t *testing.T) {
 		if _, err := d.ExecContext(t.Context(), q, time.Now().Add(-time.Hour).UTC()); err != nil {
 			t.Fatal(err)
 		}
-		if resp, body := owner.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true}); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
+		if resp, body := owner.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true, "allNotebooks": true}); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
 			t.Fatalf("a token = %d %v", resp.StatusCode, body)
 		}
 	})
@@ -269,7 +269,7 @@ func localWithToken(t *testing.T) (*testServer, *db.DB, *client, string, string)
 	signInLocal(t, window, testLocalKey)
 	_, list := window.doList("GET", "/notebooks")
 	ws := list[0]["id"].(string)
-	resp, made := window.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true})
+	resp, made := window.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true, "allNotebooks": true})
 	if resp.StatusCode != 201 {
 		t.Fatalf("a token = %d %v", resp.StatusCode, made)
 	}
@@ -293,7 +293,7 @@ func TestLocalModeAsksAnyOtherSessionForARecentSignIn(t *testing.T) {
 	if _, err := d.ExecContext(t.Context(), "UPDATE sessions SET created_at = ?, method = 'magic_link'", time.Now().Add(-time.Hour).UTC()); err != nil {
 		t.Fatal(err)
 	}
-	if resp, body := window.do("POST", "/me/tokens", map[string]any{"name": "Another", "canWrite": true}); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
+	if resp, body := window.do("POST", "/me/tokens", map[string]any{"name": "Another", "canWrite": true, "allNotebooks": true}); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
 		t.Fatalf("a token = %d %v", resp.StatusCode, body)
 	}
 }
@@ -304,7 +304,7 @@ func TestOnServersTokensStillEmail(t *testing.T) {
 		s := newServerOn(t, d)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		if resp, _ := owner.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true}); resp.StatusCode != 201 {
+		if resp, _ := owner.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true, "allNotebooks": true}); resp.StatusCode != 201 {
 			t.Fatalf("a token = %d", resp.StatusCode)
 		}
 		if got := s.mail.lastText(); !strings.Contains(got, `An API token named "Script" was just made for your account`) {
