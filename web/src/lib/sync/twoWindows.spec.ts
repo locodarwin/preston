@@ -535,6 +535,23 @@ describe('the copy on the device, made again by a window that knew less', () => 
 		expect(await copied()).toEqual({ seq: 1, title: 'Hose' });
 	});
 
+	it('shows what waits to be sent, though it is not in the rows', async () => {
+		await a.engine.pull(ws);
+		vi.spyOn(a.engine, 'flush').mockResolvedValue();
+		const before = await a.local.rows.toArray();
+		await edit(b, 'note', 's', { title: 'Green hose' });
+		await type(b, 'Ask Sam.');
+		await edit(b, 'note', 'new', { subnotebook_id: 'b', title: 'Rake', sort_key: 'a2' });
+		// The copy was read before these were made, and written after.
+		await a.local.rows.clear();
+		await a.local.rows.bulkPut(before);
+		const c = await quiet();
+		expect(c.title()).toBe('Green hose');
+		expect(c.typed()).toBe(2);
+		expect(c.engine.replica(ws)!.note('new')?.title).toBe('Rake');
+		expect(await a.local.outbox.count()).toBe(3);
+	});
+
 	it('is brought up to date by a window that has heard more, and is not left behind', async () => {
 		const at = `${Date.now() + 10_000}-0000-elsewhere`;
 		const told = (seq: number, id: string, title: string) =>

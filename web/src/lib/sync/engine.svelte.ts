@@ -890,10 +890,24 @@ class SyncEngine {
 
 	async #load(ws: string) {
 		const replica = new Replica(ws, this.#clock);
-		const meta = await local.meta.get(ws);
-		const rows = await local.rows.where('ws').equals(ws).toArray();
+		const [meta, rows, unsent] = await local.transaction(
+			'r',
+			[local.meta, local.rows, local.outbox],
+			async () =>
+				[
+					await local.meta.get(ws),
+					await local.rows.where('ws').equals(ws).toArray(),
+					await local.outbox.where('ws').equals(ws).sortBy('n')
+				] as const
+		);
 		replica.epoch = meta?.epoch ?? meta?.was ?? '';
 		replica.replaceAll(rows);
+		// The rows can lack an edit that waits to be sent: another window may have put the
+		// server's copy in their place just as it was made.
+		for (const p of unsent) {
+			const op = this.#isMine(p.user) && !this.#isDone(p) ? upgrade(p) : null;
+			if (op) replica.remote(op.entity, op.id, op.fields, clocksOf(op));
+		}
 		for (const w of this.#queue) if (w.ws === ws) this.#showQueued(w, replica);
 		// A window that had not heard of a refusal may have put its row back since.
 		await this.#undoRefused(ws, replica);
