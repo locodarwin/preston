@@ -35,6 +35,7 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 - **Tabs.** Off until you turn them on in Settings, Preferences.
 - **Find and replace in many notes.** From the command palette. It shows every change first. Undo takes all of it back while its message is there, and each note's history keeps the text from before.
 - **Two notes side by side.** Show another note beside, in a note's menu, or Ctrl+Alt+S.
+- **History.** Open a note's history and name a version, such as "Before the rewrite". Put one paragraph of an earlier version back, not the whole note. The newest versions of the notes opened last are there with no connection too.
 - **Drawings.** Open one: layers, groups, alignment, more shapes, curves. Save it as SVG or PNG, or open an SVG file from Insert a drawing.
 - **Favorites.** Add a note or a subnotebook from its menu. They are in the left pane, for you alone.
 - **Merge and split.** Pick a few notes and merge them, or split a note at its headings, from its menu.

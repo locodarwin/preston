@@ -1592,14 +1592,32 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description The history of a note's text, newest first: its body after each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most, or until much of the text is taken out at once), and as each body written whole (a restore, a REST write) left it. A version with no actorId is the text the note had before its history began. The history thins with age: every version of the last two days is kept, then the last and the longest of each hour for thirty days, and then of each day. Past 500 versions or 50 MB it thins sooner, but keeps the last version of every day. It holds the note's last 100 locks and unlocks besides. It goes along when the note moves, so it holds what was written before the note was shared. For editors and owners of its subnotebook, and whoever's Unfiled it is in. */
+		/** @description The history of a note's text, newest first: its body after each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most, or until much of the text is taken out at once), and as each body written whole (a restore, a REST write) left it. A version with no actorId is the text the note had before its history began. The history thins with age: every version of the last two days is kept, then the last and the longest of each hour for thirty days, and then of each day. Past 500 versions or 50 MB it thins sooner, but keeps the last version of every day. It holds the note's last 100 locks and unlocks besides. A version with a name is none of those: it stays as it is, for as long as the note does. The history goes along when the note moves, so it holds what was written before the note was shared. For editors and owners of its subnotebook, and whoever's Unfiled it is in. */
 		get: operations['listNoteVersions'];
+		put?: never;
+		/** @description Names a note's text as it is now, such as "Before the rewrite": the newest version of its history, or a new one where that has a name already. For whoever may read the history. */
+		post: operations['nameNoteNow'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/notes/{noteId}/versions/{noteVersionId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
 		put?: never;
 		post?: never;
 		delete?: never;
 		options?: never;
 		head?: never;
-		patch?: never;
+		/** @description Names a version of a note's text, or takes its name off. One with a name is never written over or thinned out, for as long as its note lives. A note can have 200 of them. For whoever may read the history. */
+		patch: operations['nameNoteVersion'];
 		trace?: never;
 	};
 	'/notebooks/{notebookId}/notes/{noteId}/duplicate': {
@@ -3128,7 +3146,7 @@ export interface components {
 			/** @description The desktop app's mode: one person on this computer, with no sign-in and nobody else. */
 			local?: boolean;
 			setupRequired: boolean;
-			/** @description False when the instance is served from an IP address, where browsers refuse passkeys. */
+			/** @description False when the instance is served at an address where browsers have no passkeys, which is any but HTTPS at a domain name and localhost. */
 			passkeys: boolean;
 			user?: components['schemas']['User'];
 			/** @description The words on the organization sign-in's button; missing while signing in with the organization is off. */
@@ -3665,6 +3683,8 @@ export interface components {
 			actorName: string;
 			/** @description The body as Markdown; empty for a lock or unlock and a change of tags. */
 			body: string;
+			/** @description What someone called this version, if anyone did. */
+			name?: string;
 			/**
 			 * @description Set for a lock or unlock of the note, or a change of its tags, by who and when, rather than a version of its body.
 			 * @enum {string}
@@ -3674,6 +3694,8 @@ export interface components {
 			added?: string[];
 			/** @description For tagged, the tags that were taken off. */
 			removed?: string[];
+			/** @description With limit, true on the last one when there are older ones that were left out. */
+			more?: boolean;
 			/**
 			 * Format: date-time
 			 * @description When the editing session ended, or the note was locked, unlocked or tagged.
@@ -8094,7 +8116,10 @@ export interface operations {
 	};
 	listNoteVersions: {
 		parameters: {
-			query?: never;
+			query?: {
+				/** @description Only the newest so many, and fewer where their texts come to more than 1 MB together, though always one. The last of them then has more, if there are older ones. */
+				limit?: number;
+			};
 			header?: never;
 			path: {
 				notebookId: components['parameters']['NotebookId'];
@@ -8111,6 +8136,68 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['NoteVersion'][];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	nameNoteNow: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					name: string;
+				};
+			};
+		};
+		responses: {
+			/** @description The version that has the name. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['NoteVersion'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	nameNoteVersion: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+				noteVersionId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					/** @description Empty to take the name off. */
+					name: string;
+				};
+			};
+		};
+		responses: {
+			/** @description The version as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['NoteVersion'];
 				};
 			};
 			default: components['responses']['Error'];

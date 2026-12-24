@@ -366,7 +366,11 @@ test('a comment being written is there after a reload, a closed tab and another 
 	await showComments(tab);
 	await expect(thread.getByText('Is this right?')).toBeVisible();
 	await expect(edit).toHaveCount(0);
-	expect(await tab.evaluate(() => localStorage.getItem('preston.drafts'))).toBeNull();
+	expect(
+		await tab.evaluate(() =>
+			Object.keys(localStorage).filter((k) => k.startsWith('preston.drafts'))
+		)
+	).toEqual([]);
 });
 
 test('a comment being written outlasts a session that ends, and signing out asks about it', async ({
@@ -395,7 +399,11 @@ test('a comment being written outlasts a session that ends, and signing out asks
 	await expect(commentBox(back)).toHaveText('Not posted yet');
 	await back.getByRole('button', { name: 'Sign out anyway' }).click();
 	await expect(back).toHaveURL(/login/);
-	expect(await back.evaluate(() => localStorage.getItem('preston.drafts'))).toBeNull();
+	expect(
+		await back.evaluate(() =>
+			Object.keys(localStorage).filter((k) => k.startsWith('preston.drafts'))
+		)
+	).toEqual([]);
 });
 
 test('a Quick note keeps its last words when the session ends, and as another window signs out', async ({

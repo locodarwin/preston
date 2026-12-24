@@ -3,6 +3,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Entity, Values } from './entities';
+import { testStorage } from './testStorage';
 
 interface Entry {
 	seq: number;
@@ -62,11 +63,7 @@ const told = () => toasts.items.map((t) => t.message);
 
 beforeEach(async () => {
 	const kept = new Map<string, string>();
-	vi.stubGlobal('localStorage', {
-		getItem: (k: string) => kept.get(k) ?? null,
-		setItem: (k: string, v: string) => void kept.set(k, v),
-		removeItem: (k: string) => void kept.delete(k)
-	});
+	vi.stubGlobal('localStorage', testStorage(kept));
 	vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
 	vi.stubGlobal('document', { addEventListener: () => {}, removeEventListener: () => {} });
 	vi.stubGlobal('location', { protocol: 'http:', host: 'localhost' });

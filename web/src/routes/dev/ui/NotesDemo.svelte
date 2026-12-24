@@ -46,6 +46,7 @@
 			actorId: 'u-pia',
 			actorName: 'Pia',
 			at: new Date(Date.now() - 26 * hour).toISOString(),
+			name: 'Before the frost',
 			body: 'Beds: tomatoes along the fence, squash again.'
 		},
 		{

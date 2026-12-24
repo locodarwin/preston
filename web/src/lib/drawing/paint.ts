@@ -16,7 +16,7 @@ import {
 	type Shape
 } from './model';
 import { cylinderRy, outline, PAD, textRoom } from './outlines';
-import { dOf, partsOf, piecesOf, type PathPart } from './path';
+import { dOf, lengthOf, partsOf, piecesOf, type PathPart } from './path';
 import { lineHeight, wrapText, type Measure } from './text';
 import { treeOf, type Item } from './tree';
 
@@ -90,15 +90,18 @@ const colorOf = (c: string | null, p: Paint) =>
 export const lineWidth = (s: Shape) =>
 	s.style.width ?? (s.kind === 'pen' ? 2.5 : isLine(s.kind) || s.kind === 'path' ? 2 : 1.5);
 
-function dashOf(s: Shape): string {
-	const own = s.style.dashes;
-	if (own?.length) return ` stroke-dasharray="${own.map(fmt).join(' ')}"`;
+/** The most dashes a line is drawn with. A browser stands still over millions of them. */
+const MAX_DASHES = 10_000;
+/** The dashes of an outline about so long. One whose dashes could not be seen is a plain line. */
+function dashOf(s: Shape, length = 2 * (s.box.w + s.box.h)): string {
 	// As thick a line's dashes are longer.
 	const k = Math.max(1, (s.style.width ?? 0) / 3);
-	const list = (...n: number[]) => ` stroke-dasharray="${n.map((x) => fmt(x * k)).join(' ')}"`;
-	if (s.style.dash === 'dashed') return list(8, 6);
-	if (s.style.dash === 'dotted') return list(2, 5);
-	return '';
+	const { dash, dashes: own } = s.style;
+	const usual = dash === 'dashed' ? [8 * k, 6 * k] : dash === 'dotted' ? [2 * k, 5 * k] : [];
+	const list = own?.length ? own : usual;
+	const sum = list.reduce((a, b) => a + b, 0);
+	if (sum < 1 || (length / sum) * list.length > MAX_DASHES) return '';
+	return ` stroke-dasharray="${list.map(fmt).join(' ')}"`;
 }
 
 /** The ends and corners of a line that was given its own. */
@@ -172,7 +175,9 @@ function bare(s: Shape, byId: Map<string, Shape>, p: Paint, hit: boolean): [stri
 	const stroke = colorOf(strokeToken(s), p);
 	const sw = fmt(lineWidth(s));
 	const rule = s.style.rule === 'evenodd' ? ' fill-rule="evenodd"' : '';
-	const paint = `fill="${colorOf(fillToken(s), p)}" stroke="${stroke}" stroke-width="${sw}"${dashOf(s)}${capsOf(s)}`;
+	const painted = (length?: number) =>
+		`fill="${colorOf(fillToken(s), p)}" stroke="${stroke}" stroke-width="${sw}"${dashOf(s, length)}${capsOf(s)}`;
+	const paint = painted();
 	const b = s.box;
 	const words = () => textSvg(s, p, textRoom(s));
 	switch (s.kind) {
@@ -223,7 +228,7 @@ function bare(s: Shape, byId: Map<string, Shape>, p: Paint, hit: boolean): [stri
 			const d = dOf(parts, fmt);
 			return [
 				(hit ? hitPath(d) : '') +
-					`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${dashOf(s)}/>`,
+					`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${dashOf(s, lengthOf(parts))}/>`,
 				''
 			];
 		}
@@ -231,6 +236,7 @@ function bare(s: Shape, byId: Map<string, Shape>, p: Paint, hit: boolean): [stri
 			const parts = partsOf(s);
 			if (!parts.length) return ['', ''];
 			const d = dOf(parts, fmt);
+			const paint = painted(lengthOf(parts));
 			return [
 				(hit ? hitPath(d) : '') + `<path d="${d}" ${paint}${rule}/>` + headsOf(s, parts, stroke),
 				''
@@ -263,7 +269,8 @@ function joinSvg(
 	const start = s.style.start ?? 'none';
 	const end = s.style.end ?? (s.kind === 'arrow' ? 'arrow' : 'none');
 	let out = hit ? hitPath(r.d) : '';
-	out += `<path d="${r.d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"${dashOf(s)}/>`;
+	const long = 2 * (Math.abs(ends.b[0] - ends.a[0]) + Math.abs(ends.b[1] - ends.a[1]));
+	out += `<path d="${r.d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"${dashOf(s, long)}/>`;
 	if (end === 'arrow') out += `<path d="${head(ends.b, r.endDir, headSize(s))}" fill="${stroke}"/>`;
 	if (start === 'arrow')
 		out += `<path d="${head(ends.a, r.startDir, headSize(s))}" fill="${stroke}"/>`;

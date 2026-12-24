@@ -190,6 +190,11 @@ export class DaySession {
 		);
 	}
 
+	/** Has it made by nobody any more, and stay if it is there. */
+	leaveBe() {
+		this.#rest();
+	}
+
 	/** Whether there is anything in it that someone made. */
 	get isTouched(): boolean {
 		saveTyping();

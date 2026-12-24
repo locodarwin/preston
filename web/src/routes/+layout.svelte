@@ -38,7 +38,7 @@
 	$effect(onlyPrestonMenus);
 
 	// A new build deployed while the app is open offers a reload.
-	$effect(() => watchUpdates());
+	$effect(() => watchUpdates(() => updated.check()));
 	beforeNavigate(({ willUnload }) => {
 		if (!willUnload) hurryStyles();
 	});

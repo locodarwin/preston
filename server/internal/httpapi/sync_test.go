@@ -277,6 +277,17 @@ func TestNoteVersionsOverHTTP(t *testing.T) {
 		if resp, versions := w.owner.doList("GET", at+"/versions"); resp.StatusCode != 200 || len(versions) == 0 || versions[0]["actorName"] != "Shawn" {
 			t.Fatalf("versions = %d %v", resp.StatusCode, versions)
 		}
+		code, named := tokenCall(t, w.s, w.changer, "POST", at+"/versions", `{"name":"Before the flood"}`, nil)
+		if code != 201 || named["name"] != "Before the flood" || named["body"] != "It rained." {
+			t.Fatalf("name it now = %d %v", code, named)
+		}
+		one := at + "/versions/" + named["id"].(string)
+		if code, out := tokenCall(t, w.s, w.changer, "PATCH", one, `{}`, nil); code != 400 {
+			t.Errorf("a name left out = %d %v", code, out)
+		}
+		if code, out := tokenCall(t, w.s, w.changer, "PATCH", one, `{"name":""}`, nil); code != 200 || out["name"] != nil {
+			t.Errorf("take its name off = %d %v", code, out)
+		}
 		guest := w.s.join(t, w.owner, w.ws, "gus@example.com", "Gus", "guest")
 		if resp, _ := guest.do("GET", at+"/versions", nil); resp.StatusCode != 404 {
 			t.Errorf("a guest without the subnotebook reads its versions = %d", resp.StatusCode)

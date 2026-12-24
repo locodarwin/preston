@@ -267,17 +267,61 @@ func (h *handlers) SplitNote(w http.ResponseWriter, r *http.Request, notebookID 
 	writeJSON(w, http.StatusCreated, api.MadeNotes{Ids: made})
 }
 
-func (h *handlers) ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
+func (h *handlers) ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId, params api.ListNoteVersionsParams) {
 	a := h.requireUser(w, r)
 	if a == nil {
 		return
 	}
-	versions, err := h.sync.NoteVersions(r.Context(), a.User.ID, notebookID, noteID)
+	limit := 0
+	if params.Limit != nil {
+		if limit = *params.Limit; limit < 1 || limit > 500 {
+			writeFieldError(w, "limit", "limit must be from 1 to 500.")
+			return
+		}
+	}
+	versions, err := h.sync.NewestVersions(r.Context(), a.User.ID, notebookID, noteID, limit)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, versions)
+}
+
+// NameNoteNow names a note's text as it is now.
+func (h *handlers) NameNoteNow(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
+	a := h.apiUser(w, r, true)
+	var body api.NameNoteNowJSONRequestBody
+	if a == nil || !h.decode(w, r, &body) {
+		return
+	}
+	v, err := h.sync.NameNote(r.Context(), a.User.ID, notebookID, noteID, body.Name)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, v)
+}
+
+// NameNoteVersion names a version of a note's text, or takes its name off.
+func (h *handlers) NameNoteVersion(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId, versionID string) {
+	a := h.apiUser(w, r, true)
+	var body struct {
+		Name *string `json:"name"`
+	}
+	if a == nil || !h.decode(w, r, &body) {
+		return
+	}
+	// Left out by mistake is not to take it off.
+	if body.Name == nil {
+		writeFieldError(w, "name", "name must be there, and empty to take it off.")
+		return
+	}
+	v, err := h.sync.NameVersion(r.Context(), a.User.ID, notebookID, noteID, versionID, *body.Name)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
 }
 
 // MaxUpload is the largest attachment accepted.

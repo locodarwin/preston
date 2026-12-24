@@ -330,6 +330,11 @@ async function sendAll(): Promise<boolean> {
 					reached = false;
 					return;
 				} else if (answer.forGood) {
+					// It went on to another note meanwhile (daily/again.ts).
+					if (((await local.pictures.get(id))?.note ?? p.note) !== p.note) {
+						more = true;
+						continue;
+					}
 					if (!(await waits(p))) lost.push({ p, why: answer.refused });
 				} else {
 					refused.set(id, Date.now() + REFUSED);

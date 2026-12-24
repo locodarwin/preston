@@ -187,8 +187,8 @@
 			<div><Button onclick={add} disabled={busy}><KeyRound size={16} />Add a passkey</Button></div>
 		{:else if !session.passkeys}
 			<p class="hint">
-				Passkeys are off because this Preston is reached by an IP address. Serve it from a domain
-				name to use them.
+				Passkeys are off at this address. They need Preston to be reached over HTTPS at a domain
+				name.
 			</p>
 		{/if}
 	</section>

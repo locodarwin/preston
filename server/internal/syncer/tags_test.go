@@ -183,10 +183,10 @@ func TestTagsAreOfTheNotesOneSees(t *testing.T) {
 		must(t, w.private(private))
 		unfiled := w.taggedNote("member", "", "house", "diary")
 		gone := w.taggedNote("owner", home, "binned")
-		w.all("owner", op("note", gone, later(0), deletedNow()))
+		w.all("owner", op("note", gone, later(1), deletedNow()))
 		shut := w.subnotebook("Shut")
 		w.taggedNote("owner", shut, "house", "shut")
-		w.all("owner", op("subnotebook", shut, later(0), deletedNow()))
+		w.all("owner", op("subnotebook", shut, later(1), deletedNow()))
 
 		for role, want := range map[string]string{
 			"owner":     "house 4 3, house/roof 1 1, plan 1 1, read-only 1 1, secret 1 0, secret/plot 1 1",
@@ -454,7 +454,7 @@ func TestTagsOfTemplates(t *testing.T) {
 		note := w.taggedNote("owner", home, "house")
 		repair := w.template("owner", "Repair", "House/roof", "plan")
 		gone := w.template("owner", "Gone", "house", "binned")
-		w.all("owner", op("note_template", gone, later(0), deletedNow()))
+		w.all("owner", op("note_template", gone, later(1), deletedNow()))
 		wantRefused(t, "no tag", w.push("owner", op("note_template", repair, later(0), tagged("to do")))[0], "may hold only")
 
 		for role, want := range map[string]string{

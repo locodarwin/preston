@@ -170,6 +170,18 @@ const HEX = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i;
 /** Whether a color is one of its own rather than a name for one of the theme's. */
 export const isHex = (c: unknown): c is string => typeof c === 'string' && HEX.test(c);
 
+const COLOR = /^(?:[a-z0-9-]{1,40}|#[0-9a-f]{6}(?:[0-9a-f]{2})?)$/i;
+/**
+ * A stored style without what can be no color, which is drawn as if there were none. An old row may
+ * have one, and the server takes no change to the style with it in there.
+ */
+export function withRightColors<T extends object>(style: T): T {
+	const out = { ...style } as Record<string, unknown>;
+	for (const name of ['fill', 'stroke', 'color'])
+		if (name in out && !(typeof out[name] === 'string' && COLOR.test(out[name]))) delete out[name];
+	return out as T;
+}
+
 /** Whether a string is a name shapes can have in the list: something, on one line. */
 export const cleanName = (name: string) =>
 	[...name.replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, MAX_NAME).join('');
@@ -190,14 +202,14 @@ const NUMBERS = {
  */
 export function readStyle(v: unknown): ShapeStyle {
 	if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
-	const style = { ...v } as Record<string, unknown>;
+	const style = withRightColors(v) as Record<string, unknown>;
 	for (const [name, [min, max]] of Object.entries(NUMBERS)) {
 		if (!(name in style)) continue;
 		const n = finite(style[name], min, max);
 		if (n === undefined) delete style[name];
 		else style[name] = n;
 	}
-	for (const name of ['fill', 'stroke', 'color', 'in', 'name', 'font'])
+	for (const name of ['in', 'name', 'font'])
 		if (name in style && typeof style[name] !== 'string') delete style[name];
 	for (const name of ['dashes', 'frame'] as const) {
 		const list = style[name];

@@ -64,8 +64,8 @@
 					why: 'Preston is reached over plain HTTP, so sign-in links and sessions cross the network unencrypted. Put it behind a proxy with HTTPS, or set PRESTON_TLS_DOMAIN for its own certificate.'
 				},
 			!status.passkeys && {
-				what: 'A domain',
-				why: 'Preston is reached by an IP address, so passkeys cannot work. Give it a domain or subdomain in PRESTON_BASE_URL.'
+				what: 'Passkeys',
+				why: 'Browsers allow passkeys only over HTTPS at a domain name. Give Preston such an address in PRESTON_BASE_URL.'
 			},
 			status.backup &&
 				!status.backup.nightly && {
@@ -119,7 +119,7 @@
 	<dd>{EMAIL[status.emailMode]}</dd>
 	<dt>Passkeys</dt>
 	<dd>
-		{status.passkeys ? 'On' : 'Off: Preston is reached by an IP address, so only email links work'}
+		{status.passkeys ? 'On' : 'Off: they need HTTPS and a domain name'}
 	</dd>
 	<dt>Address</dt>
 	<dd class="url">{status.baseUrl}</dd>

@@ -153,8 +153,10 @@ var drawingStyleNumbers = map[string][2]float64{
 }
 
 // drawingColor is a color of the theme by its name, or one of its own. The app
-// writes it into SVG: nothing else may be one, so no address ever is.
-var drawingColor = regexp.MustCompile(`^(?:[a-z0-9-]{1,40}|#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?)$`)
+// writes it into SVG: nothing else may be one, so no address ever is. Rows from
+// before this was checked may name one with a capital, such as "Yellow", and an
+// app sends the whole style back when any of it changes.
+var drawingColor = regexp.MustCompile(`^(?:[A-Za-z0-9-]{1,40}|#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?)$`)
 
 // maxShapeName bounds the name a shape, group or layer has in the list.
 const maxShapeName = 80

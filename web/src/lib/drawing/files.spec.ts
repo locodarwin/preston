@@ -1,5 +1,5 @@
 // Curves on the board, files opened as shapes, and drawings saved as files.
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { keyBetween } from '../sync/sortkey';
 import { inShape } from './arrange';
 import { Board } from './board.svelte';
@@ -7,9 +7,16 @@ import { shapeFrom, type Shape } from './model';
 import { drawingOfFile, groupOfFile, noticeWords, removedFrom } from './open';
 import { partsOf } from './path';
 import { svgOf } from './save';
+import { PictureCleaner, TIME, workers } from './svg/away';
+import { ended, inPage } from './svg/testport';
 import { readXml } from './svg/xml';
 import { plainPaint, TestHost } from './testhost.svelte';
 import { treeOf } from './tree';
+
+beforeEach(() => {
+	workers.start = inPage();
+	ended.length = 0;
+});
 
 function open(...shapes: Shape[]) {
 	const host = new TestHost(shapes);
@@ -146,6 +153,46 @@ describe('an SVG file', () => {
 				host
 			)
 		).toBeNull();
+	});
+	it('that takes too long is let go of, and said to be too much', async () => {
+		vi.useFakeTimers();
+		try {
+			for (const does of ['hangs', 'breaks'] as const) {
+				const host = new TestHost();
+				workers.start = inPage(does);
+				const opening = drawingOfFile(file('<circle r="9"/>'), host);
+				await vi.advanceTimersByTimeAsync(TIME);
+				expect(await opening).toBeNull();
+				expect(host.failed).toEqual(['There is too much in this SVG to open it here.']);
+				expect(ended.at(-1)).toBe(does);
+			}
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+	it('that is a picture in a drawing is left out when it takes too long, and all soon are', async () => {
+		const cleaner = new PictureCleaner();
+		expect(await cleaner.clean(file('<circle r="9" onclick="x()"/>'))).toContain('<circle r="9"/>');
+		expect(await cleaner.clean(new File(['hello'], 'a.svg'))).toBeNull();
+		cleaner.close();
+		expect(ended).toHaveLength(1);
+		vi.useFakeTimers();
+		try {
+			workers.start = inPage('hangs');
+			const slow = new PictureCleaner();
+			const first = slow.clean(file(''));
+			await vi.advanceTimersByTimeAsync(TIME);
+			expect(await first).toBeNull();
+			const second = slow.clean(file(''));
+			await vi.advanceTimersByTimeAsync(TIME);
+			expect(await second).toBeNull();
+			// No more time is given: it is not even tried.
+			const count = ended.length;
+			expect(await slow.clean(file(''))).toBeNull();
+			expect(ended).toHaveLength(count);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 	it('is saved with plain colors, and says which pictures it could not have', async () => {
 		const image = path({ kind: 'image', points: null, imageId: 'gone' });

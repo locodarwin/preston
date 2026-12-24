@@ -44,7 +44,7 @@ import { resetDoc } from './docResets.svelte';
 import { docKey } from './liveBody';
 import { keep, NO_REASON, noteOf, type Refused } from '../recovered/keep';
 import type { Restored } from '../recovered/restored';
-import { setUsedUp, USED_UP } from '../daily/usedUp.svelte';
+import { refusedDay, setRefused, setUsedUp, USED_UP } from '../daily/usedUp.svelte';
 import { shownName } from '../noteName';
 import { makeFirst } from './unmade';
 import type { SubnotebookRole } from '../roles';
@@ -459,8 +459,8 @@ class SyncEngine {
 			await (await import('./pictures')).leaveNotes(ws, 'all', replica);
 		// While the copy can still say what they are on.
 		await this.keepComments();
-		const { meta, rows, outbox, takenBack, written } = local;
-		const tables = [rows, outbox, takenBack, written];
+		const { meta, rows, outbox, takenBack, written, histories } = local;
+		const tables = [rows, outbox, takenBack, written, histories];
 		await local.transaction('rw', [meta, ...tables], async () => {
 			await meta.delete(ws);
 			for (const table of tables) await table.where('ws').equals(ws).delete();
@@ -773,15 +773,19 @@ class SyncEngine {
 			const row = lacking && edit.entity === 'note' ? replica.get('note', edit.id) : undefined;
 			return row && takeBack(row, edit, undefined) !== undefined ? [edit.id] : [];
 		});
-		const kept = await this.#keepFrom(ws, new Set(away), replica);
+		// A day that another window could not make goes on in the next, with what is written here.
+		const days = await this.#daysOn(ws, [], away, replica);
+		const kept = await this.#keepFrom(ws, new Set(away), replica, days?.isAlong);
 		const fresh = all.filter(isFresh).sort((a, b) => a.n! - b.n!);
 		if (!fresh.length) return false;
 		this.#undoneTo.set(ws, fresh.at(-1)!.n!);
+		days?.goOn(kept.along);
 		const left = away.flatMap((id) => this.#letGo(ws, id, replica));
 		this.#putAway(ws, this.#seq.get(ws) ?? 0, kept);
 		const had = this.#undoHere(replica, fresh, false);
 		this.#daysGone(left);
-		this.#closed(ws, left, kept.words);
+		const others = left.filter((r) => !days?.isOf(r));
+		this.#closed(ws, others, kept.words);
 		// What this window wrote before it heard may have them in it again.
 		if (had.length || away.length) {
 			const write = async () => {
@@ -886,10 +890,24 @@ class SyncEngine {
 
 	async #load(ws: string) {
 		const replica = new Replica(ws, this.#clock);
-		const meta = await local.meta.get(ws);
-		const rows = await local.rows.where('ws').equals(ws).toArray();
+		const [meta, rows, unsent] = await local.transaction(
+			'r',
+			[local.meta, local.rows, local.outbox],
+			async () =>
+				[
+					await local.meta.get(ws),
+					await local.rows.where('ws').equals(ws).toArray(),
+					await local.outbox.where('ws').equals(ws).sortBy('n')
+				] as const
+		);
 		replica.epoch = meta?.epoch ?? meta?.was ?? '';
 		replica.replaceAll(rows);
+		// The rows can lack an edit that waits to be sent: another window may have put the
+		// server's copy in their place just as it was made.
+		for (const p of unsent) {
+			const op = this.#isMine(p.user) && !this.#isDone(p) ? upgrade(p) : null;
+			if (op) replica.remote(op.entity, op.id, op.fields, clocksOf(op));
+		}
 		for (const w of this.#queue) if (w.ws === ws) this.#showQueued(w, replica);
 		// A window that had not heard of a refusal may have put its row back since.
 		await this.#undoRefused(ws, replica);
@@ -1843,16 +1861,14 @@ class SyncEngine {
 			results[i]?.status === 'rejected' && results[i].code === USED_UP;
 		// Days that can't be made under their ID: what was written there goes on under the next.
 		const usedUp = sent.filter((_, i) => isUsedUp(i));
-		const days =
-			usedUp.length && replica
-				? (await insist(() => import('../daily/again'))).goingOn(
-						ws,
-						this.user ?? '',
-						usedUp,
-						replica
-					)
-				: undefined;
-		for (const op of usedUp) setUsedUp(op.id);
+		for (const { id, fields } of usedUp)
+			if (typeof fields.day === 'string') setRefused(id, fields.day);
+			else setUsedUp(id);
+		const isMissing = (i: number) =>
+			results[i]?.status === 'rejected' && results[i].code === 'not_allowed' && !results[i].row;
+		// And those that another window heard that of, with something more written in them here.
+		const late = sent.flatMap((op, i) => (isMissing(i) && replica && noteOf(op, replica)) || []);
+		const days = replica && (await this.#daysOn(ws, usedUp, late, replica));
 		const isAlong = (op: Op) => !!days?.isAlong(op);
 		for (const [i, op] of sent.entries()) {
 			const result = results[i] as OpResult;
@@ -1861,7 +1877,7 @@ class SyncEngine {
 			// What of it did not fit. The next pull brings the rest as it is.
 			if (isTaken && result.message) toasts.show(result.message);
 			if (isTaken && !as) continue;
-			const isLacking = isUsedUp(i) || (!isTaken && result.code === 'not_allowed' && !result.row);
+			const isLacking = isUsedUp(i) || isMissing(i);
 			if (isLacking) lacking.add(op);
 			back.push({
 				...asRefused(ws, op, replica),
@@ -1884,7 +1900,12 @@ class SyncEngine {
 		// can't be, this throws, and the edits stay in the outbox.
 		const kept = refused.length ? await keep(this.user ?? '', ws, refused, replica) : 0;
 		// A note that is not there goes whole, as when a pull says so (#take).
-		const away = [...lacking].flatMap((op) => (op.entity === 'note' ? [op.id] : []));
+		const away = [
+			...new Set([
+				...[...lacking].flatMap((op) => (op.entity === 'note' ? [op.id] : [])),
+				...late.filter(refusedDay)
+			])
+		];
 		const rest = replica
 			? await this.#keepFrom(ws, new Set(away), replica, isAlong)
 			: { edits: [], back: [], words: 0, along: [] };
@@ -1921,6 +1942,21 @@ class SyncEngine {
 		await this.#storeOrLater(ws, again);
 		// Those are undone here already.
 		if (back.length) await this.#undoRefused(ws);
+	}
+
+	/**
+	 * How days whose ID is used up go on: those that some edits would have made, and those of
+	 * some notes that another window was refused.
+	 */
+	async #daysOn(ws: string, usedUp: Op[], notes: string[], replica: Replica) {
+		const late = [...new Set(notes)].flatMap((id) => {
+			const day = refusedDay(id);
+			if (!day || usedUp.some((op) => op.id === id)) return [];
+			return [{ opId: '', hlc: '', entity: 'note' as const, id, fields: { day } }];
+		});
+		if (!usedUp.length && !late.length) return undefined;
+		const { goingOn } = await insist(() => import('../daily/again'));
+		return goingOn(ws, this.user ?? '', [...usedUp, ...late], replica);
 	}
 
 	/** This person's days that went for good, or where they can't see them, are not made again under their ID. */
@@ -2171,7 +2207,9 @@ class SyncEngine {
 		const replica = this.replicas.get(ws);
 		const gone = new Map([...notes].filter(([id]) => !replica?.get('note', id)));
 		try {
-			await local.written.bulkDelete([...gone.keys()].map((id) => [ws, id] as [string, string]));
+			const keys = [...gone.keys()].map((id) => [ws, id] as [string, string]);
+			await local.written.bulkDelete(keys);
+			await local.histories.bulkDelete(keys);
 			await forgetNoteFiles(ws, [...gone.values()].flat());
 			// Pictures that waited for them. Cut short, those are found the next time any is sent.
 			const those = new Set(gone.keys());
@@ -2188,6 +2226,11 @@ class SyncEngine {
 			const waiting = new Set((await picturesHere(ws)).map((p) => p.id));
 			const rows = this.replicas.get(ws);
 			if (!rows) return;
+			await local.histories
+				.where('ws')
+				.equals(ws)
+				.filter((h) => !rows.get('note', h.note))
+				.delete();
 			await forgetFilesBut(
 				ws,
 				(id) =>
@@ -2200,6 +2243,9 @@ class SyncEngine {
 
 	/** An edit made to a note that has just gone, as by a field left when it closed. */
 	async #tooLate(ws: string, op: Op, replica: Replica): Promise<void> {
+		// Or to a day that goes on in another.
+		const days = await this.#daysOn(ws, [], [noteOf(op, replica) ?? ''], replica);
+		if (days?.isAlong(op)) return days.goOn([op]);
 		const kept = await keep(this.user ?? '', ws, [{ op, why: MOVED_AWAY }], replica);
 		if (kept) this.#say(MOVED_AWAY, kept);
 	}

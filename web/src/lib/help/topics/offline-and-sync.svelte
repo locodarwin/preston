@@ -25,8 +25,11 @@
 	connected again. If only pictures are left to send, the dot says how many.
 </p>
 <p>
-	The trash, invitations, a note's history, a note's own picture, picture fields, pictures in
-	drawings, images from a link, and most settings pages need a connection.
+	The trash, invitations, a note's own picture, picture fields, pictures in drawings, images from a
+	link, and most settings pages need a connection. So does the older part of a note's <HelpLink
+		topic="history"
+		section="versions">history</HelpLink
+	>.
 </p>
 <p>
 	A file you have opened stays on the device, up to 500 MB of files in all, with the oldest removed

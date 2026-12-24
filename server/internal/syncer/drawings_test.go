@@ -52,7 +52,9 @@ func TestDrawingsKeepToTheirNote(t *testing.T) {
 			})),
 			op("drawing_shape", uuid.NewString(), later(5), shapeRow(note, drawing, "star", map[string]any{
 				"style": map[string]any{"px": 28, "font": "mono", "align": "left", "color": "#ffffff", "radius": 3},
-			}))) {
+			})),
+			// As it may have been written before colors were checked, sent back with a change.
+			op("drawing_shape", box, later(6), map[string]any{"style": map[string]any{"fill": "Yellow", "bold": true}})) {
 			wantStatus(t, r, "applied")
 		}
 		refused := map[string]map[string]any{

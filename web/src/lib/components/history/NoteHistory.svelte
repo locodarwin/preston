@@ -1,23 +1,26 @@
 <script lang="ts">
 	// A note's history: a version for each editing session, by who and when, with
 	// what it changed, or how it differs from the note now, in the note's own
-	// type; Restore, for all of it or for one paragraph; and among them, who
-	// locked and unlocked the note or changed its tags, and when. History lives on the server, so it
-	// needs a connection. Loaded only when opened.
+	// type; Restore, for all of it or for one paragraph; a name for one that matters; and among
+	// them, who locked and unlocked the note or changed its tags, and when. History lives on the server.
+	// With no connection it shows the newest versions, if this device keeps them. Loaded only when opened.
 	import Lock from '@lucide/svelte/icons/lock';
 	import LockOpen from '@lucide/svelte/icons/lock-open';
 	import Tag from '@lucide/svelte/icons/tag';
 	import type { Node as PNode } from '@tiptap/pm/model';
 	import { untrack } from 'svelte';
-	import { api, call, messageOf, type Schemas } from '../../api/client';
+	import { ApiError, api, call, messageOf, type Schemas } from '../../api/client';
 	import { isLocked } from '../../noteLock';
 	import { mayEdit } from '../../subnotebookRole';
 	import { engine } from '../../sync/engine.svelte';
+	import { keepHistory, keptHistory } from '../../sync/keptHistory';
 	import { HISTORY_WAIT, sendTyping } from '../../sync/sendTyping';
 	import { listTags } from '../../tagWords';
 	import { toasts } from '../../toasts.svelte';
 	import Announcer from '../Announcer.svelte';
-	import { compare, type Row } from './compare';
+	import Button from '../Button.svelte';
+	import { compare, findAgain, type Row } from './compare';
+	import NameForm from './NameForm.svelte';
 	import { blocksOfText } from './read';
 	import TextCompare from './TextCompare.svelte';
 	import { moment } from './when';
@@ -36,9 +39,20 @@
 	let dialog = $state<HTMLDialogElement>();
 	let versions = $state.raw<Schemas['NoteVersion'][] | null>(null);
 	let error = $state('');
+	/** When the versions shown were kept on this device, where they are not the server's. */
+	let keptAt = $state<number | null>(null);
+	/** Whether that is for want of a connection, and not only of an answer so far. */
+	let away = $state(false);
+	/** How long the server is waited for before those are shown. */
+	const LATE = 2500;
+	/** Reads the note's text as this device has it, once that is loaded. */
+	let textNow = $state.raw<typeof import('./putBack').textNow>();
 	let chosen = $state(0);
 	/** What the version is set beside: the one before it, or the note now. */
 	let against = $state<'before' | 'now'>('before');
+	/** Which version is being named, or the note as it is now. */
+	let naming = $state<string | null>(null);
+	const NOW = 'now';
 
 	$effect(() => {
 		if (open && dialog && !dialog.open) dialog.showModal();
@@ -53,23 +67,56 @@
 		);
 	$effect(() => {
 		if (!open) return;
-		void noteId;
+		const of = noteId;
 		versions = null;
 		error = '';
+		[keptAt, away] = [null, false];
 		chosen = 0;
 		against = 'before';
+		naming = null;
 		if (sample) {
 			versions = sample;
 			return;
 		}
 		let gone = false;
 		// What was typed a moment ago is part of it.
+		const showKept = async (): Promise<boolean> => {
+			const kept = await keptHistory(ws, of);
+			if (gone || versions || !kept) return false;
+			({ textNow } = await import('./putBack'));
+			if (gone || versions) return false;
+			[versions, keptAt, error] = [kept.versions, kept.at, ''];
+			return true;
+		};
+		// At once where there is known to be no connection.
+		const off = untrack(() => engine.state === 'offline') || navigator.onLine === false;
+		away = off;
+		const late = setTimeout(() => void showKept(), off ? 0 : LATE);
 		untrack(() => sendTyping(HISTORY_WAIT))
 			.then(fetched)
-			.then((v) => !gone && (versions = v))
-			.catch((err) => !gone && (error = messageOf(err)));
-		return () => (gone = true);
+			.then(
+				(v) => !gone && arrived(v),
+				async (err) => {
+					if (gone) return;
+					away = err instanceof ApiError && err.code === 'network';
+					if (versions) return;
+					if ((away && (await showKept())) || gone) return;
+					error = away ? NOT_HERE : messageOf(err);
+				}
+			);
+		return () => {
+			gone = true;
+			clearTimeout(late);
+		};
 	});
+	const NOT_HERE =
+		'No connection. The history of this note is not on this device, so it can’t be shown now.';
+	/** Shows what the server has, and keeps the newest of it here. */
+	function arrived(v: Schemas['NoteVersion'][]) {
+		take(v, shown?.id);
+		[keptAt, error, away] = [null, '', false];
+		void keepHistory(ws, noteId, v);
+	}
 
 	// A server that was away may have been updated, and have written the versions again as it
 	// writes a text now. One of the older ones put back would change what nobody has.
@@ -81,17 +128,20 @@
 		const of = noteId;
 		void untrack(fetched).then(
 			(v) => {
-				if (!open || of !== noteId || !versions) return;
-				const id = shown?.id;
-				versions = v;
-				chosen = Math.max(
-					0,
-					bodies.findIndex((one) => one.id === id)
-				);
+				if (open && of === noteId && (versions || error)) arrived(v);
 			},
 			() => {} // those it has stay
 		);
 	});
+
+	/** Shows other versions than it did, with one of them chosen. */
+	function take(v: Schemas['NoteVersion'][], id: string | undefined) {
+		versions = v;
+		chosen = Math.max(
+			0,
+			bodies.findIndex((one) => one.id === id)
+		);
+	}
 
 	const who = (v: Schemas['NoteVersion']) =>
 		v.actorId ? v.actorName || 'Someone' : 'Before its history began';
@@ -114,15 +164,31 @@
 	const shown = $derived(bodies[chosen]);
 	const note = $derived(engine.replica(ws)?.note(noteId));
 	const current = $derived(note?.body ?? '');
-	const mayRestore = $derived(!!note && !isLocked(note) && mayEdit(ws, note.subnotebookId));
+	/** The note now. The server writes `body`, so with no connection what is typed here is not in it. */
+	const now = $derived((keptAt && textNow?.(ws, noteId)) || blocksOfText(current));
+	const mayEditIt = $derived(!!note && mayEdit(ws, note.subnotebookId));
+	const mayName = $derived(mayEditIt && !keptAt);
+	const mayRestore = $derived(mayEditIt && !isLocked(note!));
+	/** Older ones than the last of these are only on the server, and with them what it changed. */
+	const isCut = $derived(!!versions?.at(-1)?.more);
 	/** What is on the left of the comparison, and on the right. */
 	const pair = $derived.by(() => {
 		if (!shown) return null;
-		const then = blocksOfText(against === 'now' ? shown.body : (bodies[chosen + 1]?.body ?? ''));
-		const now = blocksOfText(against === 'now' ? current : shown.body);
-		return { then, now, comparison: compare(then, now) };
+		const later = against === 'now' ? now : blocksOfText(shown.body);
+		const then =
+			against === 'now'
+				? blocksOfText(shown.body)
+				: chosen === bodies.length - 1 && isCut
+					? later
+					: blocksOfText(bodies[chosen + 1]?.body ?? '');
+		return { then, now: later, comparison: compare(then, later) };
 	});
-	const isNow = $derived(!!shown && shown.body === current);
+	const isNow = $derived(
+		!!shown &&
+			(keptAt
+				? compare(blocksOfText(shown.body), now).rows.every((r) => r.kind === 'same')
+				: shown.body === current)
+	);
 	const nothing = $derived(!!pair && pair.comparison.rows.every((r) => r.kind === 'same'));
 
 	/** Puts a version's text back, or some of it, with a way to take just that back. */
@@ -132,8 +198,12 @@
 		try {
 			const { putText } = await import('./putBack');
 			const undo = await putText(ws, noteId, v.body, only);
-			if (!undo) return false;
-			toasts.show(said ?? `Restored the version from ${moment(v.at)}`, {
+			if (!undo) {
+				if (only) toasts.show('This paragraph was changed a moment ago. Nothing was put back.');
+				return false;
+			}
+			const what = v.name ? `“${v.name}”` : `the version from ${moment(v.at)}`;
+			toasts.show(said ?? `Restored ${what}`, {
 				onundo: () => void undo()
 			});
 			return true;
@@ -142,31 +212,27 @@
 			return false;
 		}
 	}
+	async function name(to: string) {
+		const of = noteId;
+		const { nameVersion } = await import('./name');
+		const named = await nameVersion(ws, of, naming === NOW ? null : naming, to);
+		if (!open || of !== noteId) return;
+		// Its row in the list is there at once. A note named as it is now may have a new one.
+		naming = null;
+		const all = versions ?? [];
+		const at = all.findIndex((v) => v.id === named.id);
+		take(at < 0 ? await fetched().catch(() => [named, ...all]) : all.with(at, named), named.id);
+		void keepHistory(ws, of, versions ?? []);
+		toasts.show(to ? `Named “${to}”` : 'Removed the name');
+	}
 	async function restore() {
 		if (await put()) open = false;
 	}
 	/** Puts one paragraph back, found again in the note as it is this moment. */
 	function restoreRow(row: Row): Promise<boolean> {
 		const was = pair?.now ?? [];
-		const text = (blocks: PNode[], r: Row) =>
-			blocks
-				.slice(...r.now)
-				.map((b) => b.textContent)
-				.join('\n');
-		const wanted = text(was, row);
 		return put(
-			(rows, now) =>
-				rows
-					.filter(
-						(r) =>
-							r.kind === row.kind &&
-							r.then[0] === row.then[0] &&
-							r.then[1] === row.then[1] &&
-							text(now, r) === wanted
-					)
-					// The same words may have been added twice: the one nearest to where it was.
-					.sort((a, b) => Math.abs(a.now[0] - row.now[0]) - Math.abs(b.now[0] - row.now[0]))
-					.slice(0, 1),
+			(rows, now) => findAgain(row, was, rows, now),
 			row.kind === 'added' ? 'Removed the paragraph' : 'Restored the paragraph'
 		);
 	}
@@ -178,7 +244,23 @@
 	aria-labelledby="note-history-title"
 	onclose={() => (open = false)}
 >
-	<h2 id="note-history-title">History of {title}</h2>
+	<div class="top">
+		<h2 id="note-history-title">History of {title}</h2>
+		{#if mayName && bodies.length && naming !== NOW}
+			<Button size="sm" onclick={() => (naming = NOW)}>Name it as it is now…</Button>
+		{/if}
+	</div>
+	{#if keptAt}
+		<p class="hint" role="status">
+			{away ? 'No connection.' : 'The server has not answered yet.'}
+			{isCut ? 'These are the newest versions' : 'This is the history'} as of {moment(
+				new Date(keptAt)
+			)}. {isCut ? 'Older and later ones need' : 'Later versions need'} a connection.
+		</p>
+	{/if}
+	{#if naming === NOW && mayName}
+		<NameForm onname={name} oncancel={() => (naming = null)} />
+	{/if}
 	{#if error}
 		<p class="hint" role="alert">{error}</p>
 	{:else if !versions}
@@ -206,8 +288,12 @@
 							<button
 								type="button"
 								aria-current={v === shown ? 'true' : undefined}
-								onclick={() => (chosen = bodies.indexOf(v))}
+								onclick={() => {
+									chosen = bodies.indexOf(v);
+									if (naming !== NOW) naming = null;
+								}}
 							>
+								{#if v.name}<span class="name">{v.name}</span>{/if}
 								<span class="who">{who(v)}</span>
 								<span class="when">{moment(v.at)}</span>
 							</button>
@@ -216,7 +302,7 @@
 				{/each}
 			</ul>
 			{#if shown}
-				<section class="version" aria-label={`The version from ${moment(shown.at)}`}>
+				<section class="version" aria-label={shown.name || `The version from ${moment(shown.at)}`}>
 					<div class="against" role="group" aria-label="What to show">
 						<button
 							type="button"
@@ -230,8 +316,10 @@
 					<p class="hint">
 						{#if against === 'now'}
 							{#if nothing}This is how the note reads now.{:else}Underlined words were added since.
-								Words struck through are only in this version.{/if}
-						{:else if chosen === bodies.length - 1}The first version.{:else}Added words are
+								Words struck through are only in this version.
+								{#if mayRestore}The arrow beside a paragraph puts back just that one.{/if}{/if}
+						{:else if chosen === bodies.length - 1}{#if isCut}What it changed needs a connection.
+								This is how the note read then.{:else}The first version.{/if}{:else}Added words are
 							underlined, removed ones struck through.{/if}
 					</p>
 					{#if pair}
@@ -244,16 +332,27 @@
 							/>
 						</div>
 					{/if}
-					{#if mayRestore && !isNow}
-						<button type="button" class="restore" onclick={() => void restore()}
-							>Restore this version</button
-						>
+					{#if naming === shown.id && mayName}
+						{#key shown.id}
+							<NameForm name={shown.name} onname={name} oncancel={() => (naming = null)} />
+						{/key}
+					{:else if mayName || (mayRestore && !isNow)}
+						<div class="do">
+							{#if mayRestore && !isNow}
+								<Button onclick={() => void restore()}>Restore this version</Button>
+							{/if}
+							{#if mayName}
+								<Button onclick={() => (naming = shown.id)}
+									>{shown.name ? 'Rename…' : 'Name this version…'}</Button
+								>
+							{/if}
+						</div>
 					{/if}
 				</section>
 			{/if}
 		</div>
 	{/if}
-	<form method="dialog"><button>Close</button></form>
+	<form method="dialog" class="close"><Button type="submit">Close</Button></form>
 	{#if open}<Announcer inDialog />{/if}
 </dialog>
 
@@ -276,6 +375,13 @@
 	.history::backdrop {
 		/* With the value as written, for browsers whose ::backdrop does not inherit custom properties. */
 		background: var(--scrim, oklch(0 0 0 / 0.25));
+	}
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-3);
 	}
 	h2 {
 		font-size: var(--text-xl);
@@ -322,6 +428,18 @@
 	.who {
 		font-size: var(--text-sm);
 		font-weight: 600;
+	}
+	/* What someone called it comes first, over who wrote it and when. */
+	.name {
+		grid-column: 1 / -1;
+		font-size: var(--text-sm);
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+	.name + .who {
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+		font-weight: 400;
 	}
 	.did {
 		min-width: 0;
@@ -385,8 +503,10 @@
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
 	}
-	.restore {
-		align-self: flex-start;
+	.do {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 	@media (max-width: 640px) {
 		.split {
@@ -427,15 +547,14 @@
 			column-gap: var(--space-2);
 			min-height: var(--touch-target);
 		}
-		.who {
+		.who,
+		.name {
 			font-size: var(--text-md);
 		}
-		.restore,
-		form button {
-			min-height: var(--touch-target);
-		}
-		form button {
+		.close :global(button) {
+			justify-content: center;
 			width: 100%;
+			min-height: var(--touch-target);
 		}
 	}
 </style>

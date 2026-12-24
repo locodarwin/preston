@@ -291,6 +291,7 @@ type Querier interface {
 	ListSubnotebookGuests(ctx context.Context, arg ListSubnotebookGuestsParams) ([]ListSubnotebookGuestsRow, error)
 	// Everyone given a role in a subnotebook of a notebook.
 	ListSubnotebookPeople(ctx context.Context, notebookID string) ([]ListSubnotebookPeopleRow, error)
+	// One with no sort key was purged, and stays for a picture (syncer/keptpictures.go).
 	ListSubnotebooks(ctx context.Context, notebookID string) ([]ListSubnotebooksRow, error)
 	// The subnotebooks of a notebook whose owner is not in it any more, or is a guest
 	// there now, who can own a private one only.

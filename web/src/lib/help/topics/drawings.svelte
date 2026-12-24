@@ -104,7 +104,7 @@
 </p>
 <p>
 	An SVG can hold programs and links to other sites. Those are always taken out, and a message at
-	the bottom says what was.
+	the bottom says what was. A file that takes too long to read is not opened.
 </p>
 
 <h2 id="keys" tabindex="-1">Without a mouse</h2>
