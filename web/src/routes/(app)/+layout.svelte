@@ -120,6 +120,20 @@
 		return () => cancelIdleCallback(idle);
 	});
 
+	// Without a service worker, all the other parts too, for when there is no connection.
+	$effect(() => {
+		let stop: (() => void) | undefined;
+		let gone = false;
+		if (!('serviceWorker' in navigator))
+			void insist(() => import('#lib/ahead.js')).then((m) => {
+				if (!gone) stop = m.loadAhead();
+			});
+		return () => {
+			gone = true;
+			stop?.();
+		};
+	});
+
 	// A picture that waits here goes once there is a connection, whatever page is open,
 	// and once its note can take it.
 	$effect(() => waiting.follow(session.user?.id));

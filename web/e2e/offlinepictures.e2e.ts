@@ -4,6 +4,7 @@
 import { expect, test, type Page } from './test';
 import {
 	apiCall,
+	controlled,
 	make,
 	makeNote,
 	noteAt,
@@ -409,6 +410,7 @@ test('many large pictures go one at a time, and what the browser lent for them i
 	});
 	await ada.reload();
 	await expect(noteText(ada)).toContainText('Low tide');
+	await controlled(ada);
 	const lent = () => ada.evaluate(() => (window as unknown as { lent: Set<string> }).lent.size);
 	const before = await lent();
 	let [now, most] = [0, 0];

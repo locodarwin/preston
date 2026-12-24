@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from './test';
 import {
 	addSubnotebook,
 	apiCall,
+	controlled,
 	makeSubnotebook,
 	newMember,
 	newOwner,
@@ -93,6 +94,7 @@ test('an edit the server refuses is taken back, and says so', async ({ browser }
 	const me = (await apiCall(page, 'GET', '/me')).body.id as string;
 	await page.goto(`/?ws=${notebook.id}`);
 	await expect(page.locator('.sync.synced').first()).toBeAttached();
+	await controlled(page);
 	await context.setOffline(true);
 	await addSubnotebook(page, 'Not mine to make');
 	const changed = await apiCall(owner, 'PATCH', `/notebooks/${notebook.id}/members/${me}`, {
