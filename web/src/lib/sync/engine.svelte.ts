@@ -473,6 +473,15 @@ class SyncEngine {
 		const owed = this.#owedOf(ws).rows;
 		for (const { entity, id } of rows) owed.set(rowKey(entity, id), [entity, id]);
 	}
+	/**
+	 * Edits that went to Recovered text with their notes. A window that was asleep may show
+	 * them still when it wakes, and by then the notes may be back. `at` is the change number
+	 * by which they had gone, or the one before that when only a refusal says so.
+	 */
+	#putAway(ws: string, at: number, { edits, back }: { edits: string[]; back: TakenBack[] }) {
+		for (const t of back) this.#owedOf(ws).back.add({ ...t, away: at });
+		this.#finish(ws, edits);
+	}
 	/** Edits that are done with: they are not sent again, and leave the outbox with the next write. */
 	#finish(ws: string, ops: Iterable<string>) {
 		const { edits } = this.#owedOf(ws);
@@ -698,7 +707,7 @@ class SyncEngine {
 		if (!fresh.length) return false;
 		this.#undoneTo.set(ws, fresh.at(-1)!.n!);
 		const left = away.flatMap((id) => this.#letGo(ws, id, replica));
-		this.#finish(ws, kept.edits);
+		this.#putAway(ws, this.#seq.get(ws) ?? 0, kept);
 		const had = this.#undoHere(replica, fresh, false);
 		this.#closed(ws, left, kept.words);
 		// What this window wrote before it heard may have them in it again.
@@ -711,7 +720,14 @@ class SyncEngine {
 				.then(write, write)
 				.catch((err) => console.warn('Preston: refused edits are undone at the next start:', err));
 		}
-		const again = fresh.some((t) => t.unsaid);
+		// Notes that this window has though it knows of what came after they went are back, and
+		// so is all on them. One that does not hears it with the next pull.
+		const seq = this.#seq.get(ws) ?? 0;
+		const again = fresh.some(
+			(t) =>
+				t.unsaid ||
+				(t.away !== undefined && seq > t.away && (had.includes(t) || away.includes(t.edit.id)))
+		);
 		if (again) this.#epoch.delete(ws);
 		return again;
 	}
@@ -1456,16 +1472,10 @@ class SyncEngine {
 			const isTaken = result.status !== 'rejected';
 			const as = redated.get(op.opId);
 			if (isTaken && !as) continue;
-			const { opId, entity, id, hlc } = op;
 			const isLacking = !isTaken && result.code === 'not_allowed' && !result.row;
 			if (isLacking) lacking.add(op);
 			back.push({
-				ws,
-				edit: {
-					...{ opId, entity, id, hlc },
-					fields: Object.fromEntries(Object.keys(op.fields).map((k) => [k, null]))
-				},
-				note: noteOf(op, replica),
+				...asRefused(ws, op, replica),
 				...(isTaken ? { redated: as } : {}),
 				server: result.row && {
 					...result.row,
@@ -1473,8 +1483,7 @@ class SyncEngine {
 					clocks: only(result.row.clocks, op)
 				},
 				lacking: isLacking,
-				unsaid: !!again,
-				at: Date.now()
+				unsaid: !!again
 			});
 			if (isTaken) continue;
 			// What it held is saved in another row, which the next pull brings.
@@ -1489,7 +1498,7 @@ class SyncEngine {
 		const away = [...lacking].flatMap((op) => (op.entity === 'note' ? [op.id] : []));
 		const rest = replica
 			? await this.#keepFrom(ws, new Set(away), replica)
-			: { edits: [], words: 0 };
+			: { edits: [], back: [], words: 0 };
 		// All of this in one turn: nothing is typed between what was kept and what goes.
 		const left = replica ? away.flatMap((id) => this.#letGo(ws, id, replica)) : [];
 		const owed = this.#owedOf(ws);
@@ -1500,7 +1509,11 @@ class SyncEngine {
 		for (const t of back) owed.back.add(t);
 		for (const [i, op] of sent.entries())
 			if (results[i]?.status !== 'rejected' && !redated.has(op.opId)) owed.taken.add(op.opId);
-		this.#finish(ws, [...batch.map((p) => p.op.opId), ...rest.edits]);
+		this.#finish(
+			ws,
+			batch.map((p) => p.op.opId)
+		);
+		this.#putAway(ws, this.#seq.get(ws) ?? 0, rest);
 		this.#closed(ws, left, rest.words, kept > 0);
 		// The edit showed at once and has just been taken back: say so.
 		// Of a note that has gone meanwhile it has been said, and its words are kept.
@@ -1628,7 +1641,7 @@ class SyncEngine {
 			if (c.entity === 'note_update' && row.values.deleted_at != null)
 				replica.forget(c.entity, c.id);
 		}
-		this.#finish(ws, kept.edits);
+		this.#putAway(ws, note.seq - 1, kept);
 		this.#closed(ws, left, kept.words);
 		void this.keepComments();
 		const subnotebooks = $state.snapshot(this.#subnotebooks.get(ws));
@@ -1646,8 +1659,8 @@ class SyncEngine {
 		ws: string,
 		notes: ReadonlySet<string>,
 		replica: Replica
-	): Promise<{ edits: string[]; words: number }> {
-		if (!notes.size) return { edits: [], words: 0 };
+	): Promise<{ edits: string[]; back: TakenBack[]; words: number }> {
+		if (!notes.size) return { edits: [], back: [], words: 0 };
 		let words = 0;
 		for (let round = 1; ; round++) {
 			// Open editors, and fields being written in.
@@ -1667,8 +1680,10 @@ class SyncEngine {
 			// Nothing was written while that went on, or it goes round again; what is
 			// kept already is passed over. Not for ever: the server refuses what is
 			// written after the last round, and it is kept then.
-			if (saved === this.#edits || round === 20)
-				return { edits: edits.map((p) => p.op.opId), words };
+			if (saved === this.#edits || round === 20) {
+				const back = edits.map(({ op }) => asRefused(ws, op, replica));
+				return { edits: edits.map((p) => p.op.opId), back, words };
+			}
 		}
 	}
 
@@ -1836,7 +1851,7 @@ class SyncEngine {
 				}
 				// Those on their way into the outbox too, and any made while it was read.
 				let unsent: Pending[];
-				let kept = { edits: [] as string[], words: 0 };
+				let kept = { edits: [] as string[], back: [] as TakenBack[], words: 0 };
 				let edits: Promise<unknown>;
 				do {
 					if (!found) kept = await this.#keepFrom(ws, new Set(away), replica);
@@ -1852,7 +1867,8 @@ class SyncEngine {
 					saveTyping(true);
 				} while (edits !== this.#edits);
 				const { edits: done } = this.#owedOf(ws);
-				this.#finish(ws, [...kept.edits, ...(found?.takenBack.keys() ?? [])]);
+				this.#putAway(ws, snap.seq - 1, kept);
+				this.#finish(ws, found?.takenBack.keys() ?? []);
 				unsent = unsent.filter((p) => !done.has(p.op.opId));
 				const left = away.flatMap((id) => this.#letGo(ws, id, replica));
 				replica.epoch = snap.epoch;
@@ -2142,6 +2158,21 @@ class SyncEngine {
 /** A row once an edit in it is undone, or has another clock: as takeBack. */
 const settled = (row: Row, t: TakenBack): Row | null | undefined =>
 	t.redated ? redate(row, t.edit, t.redated) : takeBack(row, t.edit, t.server);
+
+/** An edit as every window hears that it is to be undone: by its row, which the server may not have. */
+function asRefused(ws: string, op: Op, replica: Replica | undefined): TakenBack {
+	const { opId, entity, id, hlc } = op;
+	const fields = Object.fromEntries(Object.keys(op.fields).map((k) => [k, null]));
+	return {
+		ws,
+		edit: { opId, entity, id, hlc, fields },
+		note: noteOf(op, replica),
+		server: undefined,
+		lacking: true,
+		unsaid: false,
+		at: Date.now()
+	};
+}
 
 /** The values of the fields an op set. */
 function only<T>(values: Record<string, T>, op: Op): Record<string, T> {

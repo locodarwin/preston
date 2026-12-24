@@ -44,6 +44,11 @@ export interface TakenBack {
 	 * came for its fields meanwhile was held against the wrong one, so the copy is made again.
 	 */
 	redated?: string;
+	/**
+	 * Nor was it: it was not sent before its note went out of sight, and is in Recovered text.
+	 * The note had gone by the change after this one.
+	 */
+	away?: number;
 	at: number;
 }
 

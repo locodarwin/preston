@@ -444,6 +444,47 @@ describe('a window that has not heard yet what is new', () => {
 		expect((await b.engine.unsent()).map((p) => p.op.fields)).toEqual([{ title: 'Green hose' }]);
 	});
 
+	it.each([
+		['before it is back in sight', true],
+		['only after', false]
+	])(
+		'shows no words that went to Recovered text with their note, heard of %s',
+		async (_, first) => {
+			const rows = a.engine
+				.replica(ws)!
+				.rowsOnNote('s')
+				.concat(a.engine.replica(ws)!.get('note', 's')!);
+			await asleep(b);
+			await b.engine.pull(ws);
+			await edit(b, 'note', 's', { title: 'Green hose' });
+			await type(b, 'Ask Sam.');
+			expect(b.typed()).toBe(2);
+			tell('s', null);
+			if (first) await a.engine.pull(ws);
+			// Back again, the server says all of it, and no word of its having been away.
+			log = rows.map(({ values, ...r }, i) => ({ ...r, seq: 2 + i, fields: values }));
+			if (!first) {
+				// The answer to the other window was on its way for longer.
+				await b.engine.pull(ws);
+				const back = log;
+				log = [{ seq: 1, entity: 'note', id: 's', fields: {}, clocks: {}, gone: true }];
+				await a.engine.pull(ws);
+				log = back;
+			}
+			await a.engine.pull(ws);
+			await b.engine.pull(ws);
+			for (const w of [a, b]) {
+				if (w === b && !first) continue;
+				expect([w.title(), w.typed()]).toEqual(['Hose', 1]);
+			}
+			// A window that knew the note was back already has its copy made again.
+			expect(copies).toBe(first ? 0 : 1);
+			await b.engine.unsent();
+			expect(await storedTitle()).toBe(first ? 'Hose' : undefined);
+			expect((await a.recovered()).join()).toMatch(/Green hose[^]*Ask Sam\./);
+		}
+	);
+
 	it('leaves what is written already as it is when it hears of a part of it', async () => {
 		tell('s', { subnotebook_id: 'shed' });
 		tell('s', { subnotebook_id: 'attic' });
