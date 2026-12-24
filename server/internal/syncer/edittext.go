@@ -118,6 +118,9 @@ func (s *Service) NoteFromTemplate(ctx context.Context, userID, notebookID, temp
 	if _, given := fields["body"]; !given {
 		fields["body"], _ = json.Marshal(template.values["body"])
 	}
+	// The rules come when the note has its fields: they may take it out of an agent's places.
+	ctx, rules := s.thenRules(ctx, userID)
+	defer rules()
 	rec, made, err := s.Write(ctx, userID, notebookID, Write{Entity: "note", Fields: fields, Mode: Create, Key: key})
 	if err != nil || !made {
 		return rec, made, err
@@ -136,6 +139,9 @@ func (s *Service) NoteFromTemplate(ctx context.Context, userID, notebookID, temp
 		}
 		return nil
 	})
+	if err == nil && rules() {
+		rec = s.afterRules(ctx, v, notebookID, rec)
+	}
 	return rec, true, err
 }
 

@@ -2054,6 +2054,59 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/me/rules': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The caller's rules, the oldest first, in the notebooks they are in. Not open to a token. */
+		get: operations['listRules'];
+		put?: never;
+		/** @description Makes a rule. It acts on what the caller, or a bot or token of theirs, does from now on, and never on what others do. 50 at most. Not open to a token. */
+		post: operations['createRule'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/rules/preview': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Which of the notes there are now a rule would change, had what it waits for just happened. Changes nothing. Not open to a token. */
+		post: operations['previewRule'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/rules/{ruleId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Deletes a rule. What it did stays. Not open to a token. */
+		delete: operations['deleteRule'];
+		options?: never;
+		head?: never;
+		/** @description Switches a rule on or off. Not open to a token. */
+		patch: operations['turnRule'];
+		trace?: never;
+	};
 	'/invites/preview': {
 		parameters: {
 			query?: never;
@@ -4136,6 +4189,38 @@ export interface components {
 			name: string;
 			entity: string;
 			why: string;
+		};
+		RuleSaid: {
+			notebookId: string;
+			/**
+			 * @description What it waits for: a note gets a tag (or one inside it), comes to a place, or is made from a template.
+			 * @enum {string}
+			 */
+			event: 'tag' | 'place' | 'template';
+			/** @description The tag, a subnotebook's ID or unfiled, or the template's ID. */
+			eventValue: string;
+			/**
+			 * @description What it then does to the note.
+			 * @enum {string}
+			 */
+			action: 'move' | 'tag' | 'pin';
+			/** @description A subnotebook's ID or unfiled, or a tag. Left out for pin. */
+			actionValue?: string;
+		};
+		Rule: {
+			id: string;
+			notebookId: string;
+			event: string;
+			eventValue: string;
+			/** @description What that is called now, or empty when it is gone; the rule then does nothing. */
+			eventName: string;
+			action: string;
+			actionValue: string;
+			/** @description As eventName. Empty for pin. */
+			actionName: string;
+			enabled: boolean;
+			/** Format: date-time */
+			createdAt: string;
 		};
 		TokenReach: {
 			/** @description The notebooks it is to reach whole, each one its person is in. Empty, and with no places, all of them, now and later. */
@@ -9228,6 +9313,130 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['AgentRun'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listRules: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Rule'][];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createRule: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['RuleSaid'];
+			};
+		};
+		responses: {
+			/** @description Made, and on. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Rule'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	previewRule: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['RuleSaid'];
+			};
+		};
+		responses: {
+			/** @description The first ten, and how many more. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						notes: components['schemas']['AgentRunNote'][];
+						more: number;
+					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteRule: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				ruleId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	turnRule: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				ruleId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					enabled: boolean;
+				};
+			};
+		};
+		responses: {
+			/** @description The rule as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Rule'];
 				};
 			};
 			default: components['responses']['Error'];

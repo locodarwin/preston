@@ -260,6 +260,7 @@ func deleteUserRows(ctx context.Context, q store.Queries, user store.User) error
 		q.DeleteUserDesktopCodes, q.DeleteUserPasskeys, q.DeleteUserSessions, q.DeleteUserSecurityEvents,
 		q.DeleteUserKnownDevices, q.DeleteUserThemes, q.DeleteUserEmailChanges,
 		q.DeleteUserSecondSteps, q.DeleteUserRecoveryCodes, q.DeleteUserSignInSteps, q.DeleteUserSecondStepDue, q.DeleteUserSecondStepReset, q.DeleteUserSecondStepFailures, q.DeleteUserAppCodeState,
+		q.DeleteUserRuns, q.DeleteUserRules,
 	} {
 		if err := del(ctx, user.ID); err != nil {
 			return err

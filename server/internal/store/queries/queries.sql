@@ -1008,6 +1008,13 @@ DELETE FROM notes WHERE unfiled_by = sqlc.arg(user_id);
 -- name: DeleteUserWords :exec
 DELETE FROM dictionary_words WHERE user_id = sqlc.arg(user_id);
 
+-- name: DeleteUserRuns :exec
+-- What their agents and rules did, which holds words of theirs.
+DELETE FROM agent_runs WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteUserRules :exec
+DELETE FROM rules WHERE user_id = sqlc.arg(user_id);
+
 -- name: DeleteUserSearches :exec
 DELETE FROM saved_searches WHERE user_id = sqlc.arg(user_id);
 

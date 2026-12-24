@@ -1334,6 +1334,25 @@ func (q *Queries) DeleteUserRecoveryCodes(ctx context.Context, userID string) er
 	return err
 }
 
+const deleteUserRules = `-- name: DeleteUserRules :exec
+DELETE FROM rules WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserRules(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserRules, userID)
+	return err
+}
+
+const deleteUserRuns = `-- name: DeleteUserRuns :exec
+DELETE FROM agent_runs WHERE user_id = $1
+`
+
+// What their agents and rules did, which holds words of theirs.
+func (q *Queries) DeleteUserRuns(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserRuns, userID)
+	return err
+}
+
 const deleteUserSearches = `-- name: DeleteUserSearches :exec
 DELETE FROM saved_searches WHERE user_id = $1
 `

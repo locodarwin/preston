@@ -53,7 +53,8 @@ export function settingsNav({ notebook: w, local, instanceAdmin }: NavFor): NavG
 		// and revoked, for a program working there.
 		{ label: 'Security', icon: 'security', href: resolve('/(app)/settings/security') },
 		{ label: 'API tokens', icon: 'tokens', href: resolve('/(app)/settings/tokens') },
-		{ label: 'Bots', icon: 'bots', href: resolve('/(app)/settings/bots') }
+		{ label: 'Bots', icon: 'bots', href: resolve('/(app)/settings/bots') },
+		{ label: 'Rules', icon: 'rules', href: resolve('/(app)/settings/rules') }
 	];
 	const groups: NavGroup[] = [{ id: 'you', label: 'You', items: you }];
 	if (w) {

@@ -352,6 +352,14 @@ func (p pgQueries) DeleteUserRecoveryCodes(ctx context.Context, userID string) e
 	return p.q.DeleteUserRecoveryCodes(ctx, userID)
 }
 
+func (p pgQueries) DeleteUserRules(ctx context.Context, userID string) error {
+	return p.q.DeleteUserRules(ctx, userID)
+}
+
+func (p pgQueries) DeleteUserRuns(ctx context.Context, userID string) error {
+	return p.q.DeleteUserRuns(ctx, userID)
+}
+
 func (p pgQueries) DeleteUserSearches(ctx context.Context, userID string) error {
 	return p.q.DeleteUserSearches(ctx, userID)
 }

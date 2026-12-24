@@ -4736,6 +4736,191 @@
         }
       }
     },
+    "/me/rules": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "listRules",
+        "description": "The caller's rules, the oldest first, in the notebooks they are in. Not open to a token.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Rule"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "createRule",
+        "description": "Makes a rule. It acts on what the caller, or a bot or token of theirs, does from now on, and never on what others do. 50 at most. Not open to a token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleSaid"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made, and on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rule"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/rules/preview": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "previewRule",
+        "description": "Which of the notes there are now a rule would change, had what it waits for just happened. Changes nothing. Not open to a token.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleSaid"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The first ten, and how many more.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "notes",
+                    "more"
+                  ],
+                  "properties": {
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AgentRunNote"
+                      }
+                    },
+                    "more": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/rules/{ruleId}": {
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "turnRule",
+        "description": "Switches a rule on or off. Not open to a token.",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rule as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rule"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "deleteRule",
+        "description": "Deletes a rule. What it did stays. Not open to a token.",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/invites/preview": {
       "post": {
         "tags": [
@@ -12265,6 +12450,98 @@
           },
           "why": {
             "type": "string"
+          }
+        }
+      },
+      "RuleSaid": {
+        "type": "object",
+        "required": [
+          "notebookId",
+          "event",
+          "eventValue",
+          "action"
+        ],
+        "properties": {
+          "notebookId": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "tag",
+              "place",
+              "template"
+            ],
+            "description": "What it waits for: a note gets a tag (or one inside it), comes to a place, or is made from a template."
+          },
+          "eventValue": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The tag, a subnotebook's ID or unfiled, or the template's ID."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "move",
+              "tag",
+              "pin"
+            ],
+            "description": "What it then does to the note."
+          },
+          "actionValue": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A subnotebook's ID or unfiled, or a tag. Left out for pin."
+          }
+        }
+      },
+      "Rule": {
+        "type": "object",
+        "required": [
+          "id",
+          "notebookId",
+          "event",
+          "eventValue",
+          "eventName",
+          "action",
+          "actionValue",
+          "actionName",
+          "enabled",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "notebookId": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "eventValue": {
+            "type": "string"
+          },
+          "eventName": {
+            "type": "string",
+            "description": "What that is called now, or empty when it is gone; the rule then does nothing."
+          },
+          "action": {
+            "type": "string"
+          },
+          "actionValue": {
+            "type": "string"
+          },
+          "actionName": {
+            "type": "string",
+            "description": "As eventName. Empty for pin."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

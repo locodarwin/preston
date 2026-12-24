@@ -348,7 +348,7 @@ var errNoRun = apperr.New(apperr.NotFound, "There is nothing like that to undo."
 // trash. What someone has changed since stays, and so does what the person may not change
 // any more; the run then says so.
 func (s *Service) UndoRun(ctx context.Context, userID, runID string) (*Run, error) {
-	ctx = asPerson(ctx)
+	ctx = withoutRules(asPerson(ctx))
 	d := s.st.DB()
 	list, err := s.runs(ctx, userID, " WHERE id = ? AND user_id = ?", runID, userID)
 	if err != nil {

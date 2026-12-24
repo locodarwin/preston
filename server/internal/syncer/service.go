@@ -116,7 +116,9 @@ type Result struct {
 	reason  *rejection
 	created bool
 	reset   []string
-	moved   []movedNote
+	// events are what a person's rules may wait for (rules.go).
+	events []noteEvent
+	moved  []movedNote
 }
 
 // Snapshot is a notebook's live rows and the change number they reflect.
@@ -670,6 +672,9 @@ func (s *Service) PushFrom(ctx context.Context, userID, notebookID string, at in
 	if at != NoSeq && at < v.resetSeq {
 		return nil, 0, accessChanged()
 	}
+	// What the rules do comes with the device's next pull, of which it is told.
+	ctx, rules := s.thenRules(ctx, userID)
+	defer rules()
 	since, err := s.st.GetChangeSeq(ctx, notebookID)
 	if err != nil {
 		return nil, 0, err
@@ -809,6 +814,7 @@ func (s *Service) apply(ctx context.Context, v *viewer, notebookID string, op Op
 	if err == nil {
 		s.tellAccessChanged(notebookID, res.reset)
 		s.tellMoved(ctx, notebookID, res.moved)
+		happened(ctx, res.events)
 		if e.name == "note" && op.synced() {
 			err = s.sayWhere(ctx, v, notebookID, op, &res)
 		}
@@ -1236,6 +1242,11 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	}
 	if op.derived {
 		return nil
+	}
+	if e.name == "note" {
+		if ev, ok := eventOf(notebookID, r, previous); ok {
+			res.events = append(res.events, ev)
+		}
 	}
 	return s.remember(ctx, tx, v, e, r, previous, accepted, now)
 }

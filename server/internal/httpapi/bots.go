@@ -144,6 +144,14 @@ func runName(r *http.Request) string {
 	return string(name[:min(len(name), 100)])
 }
 
+func runNotes(list []syncer.RunNote) []api.AgentRunNote {
+	out := make([]api.AgentRunNote, len(list))
+	for i, n := range list {
+		out[i] = api.AgentRunNote{NotebookId: n.NotebookID, Id: n.ID, Name: n.Name, Made: n.Made}
+	}
+	return out
+}
+
 func runJSON(r syncer.Run) api.AgentRun {
 	out := api.AgentRun{Id: r.ID, ActorId: r.Actor, Name: r.Name, StartedAt: r.StartedAt, LastAt: r.LastAt, More: r.More}
 	if r.RuleID != "" {
@@ -152,10 +160,7 @@ func runJSON(r syncer.Run) api.AgentRun {
 	if r.UndoneAt.Valid {
 		out.UndoneAt = &r.UndoneAt.Time
 	}
-	out.Notes, out.Kept = make([]api.AgentRunNote, len(r.Notes)), make([]api.AgentRunKept, len(r.Kept))
-	for i, n := range r.Notes {
-		out.Notes[i] = api.AgentRunNote{NotebookId: n.NotebookID, Id: n.ID, Name: n.Name, Made: n.Made}
-	}
+	out.Notes, out.Kept = runNotes(r.Notes), make([]api.AgentRunKept, len(r.Kept))
 	for i, k := range r.Kept {
 		out.Kept[i] = api.AgentRunKept{NotebookId: k.NotebookID, NoteId: k.NoteID, Name: k.Name, Entity: k.Entity, Why: k.Why}
 	}

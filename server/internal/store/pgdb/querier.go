@@ -141,6 +141,9 @@ type Querier interface {
 	DeleteUserOIDCSignIns(ctx context.Context, userID sql.NullString) error
 	DeleteUserPasskeys(ctx context.Context, userID string) error
 	DeleteUserRecoveryCodes(ctx context.Context, userID string) error
+	DeleteUserRules(ctx context.Context, userID string) error
+	// What their agents and rules did, which holds words of theirs.
+	DeleteUserRuns(ctx context.Context, userID string) error
 	DeleteUserSearches(ctx context.Context, userID string) error
 	DeleteUserSecondStepDue(ctx context.Context, userID string) error
 	DeleteUserSecondStepFailures(ctx context.Context, userID string) error

@@ -582,6 +582,8 @@ func (s *Service) serverOp(entity, id string, fields map[string]any) Op {
 // applyTogether applies the ops build adds, all in one transaction: any
 // refused undoes the rest, and comes back as an error for people.
 func (s *Service) applyTogether(ctx context.Context, v *viewer, notebookID string, build func(q store.Queries, tx *sql.Tx, add func(Op) error) error) error {
+	ctx, rules := s.thenRules(ctx, v.userID)
+	defer rules()
 	now := s.now()
 	since, err := s.st.GetChangeSeq(ctx, notebookID)
 	if err != nil {
@@ -590,8 +592,9 @@ func (s *Service) applyTogether(ctx context.Context, v *viewer, notebookID strin
 	changed := false
 	var reset []string
 	var moved []movedNote
+	var events []noteEvent
 	err = s.inNotebook(ctx, notebookID, func(q store.Queries, tx *sql.Tx) error {
-		changed, reset, moved = false, nil, nil
+		changed, reset, moved, events = false, nil, nil, nil
 		return build(q, tx, func(op Op) error {
 			res := Result{OpID: op.OpID, Status: "applied"}
 			var ch, created bool
@@ -600,6 +603,7 @@ func (s *Service) applyTogether(ctx context.Context, v *viewer, notebookID strin
 			}
 			changed = changed || ch
 			reset, moved = append(reset, res.reset...), append(moved, res.moved...)
+			events = append(events, res.events...)
 			return nil
 		})
 	})
@@ -608,6 +612,7 @@ func (s *Service) applyTogether(ctx context.Context, v *viewer, notebookID strin
 	}
 	s.tellAccessChanged(notebookID, reset)
 	s.tellMoved(ctx, notebookID, moved)
+	happened(ctx, events)
 	if changed {
 		return s.changed(ctx, notebookID, since)
 	}

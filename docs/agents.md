@@ -27,6 +27,8 @@ Settings, Bots lists what each bot did, and Settings, API tokens what was done w
 
 An agent that knows better where one piece of work ends can say so with a header on each request, `Preston-Run`, holding any name up to 100 characters: everything a token sends with the same one is one run. Only a person can undo, in the app.
 
+What a rule of yours (Settings, Rules) does because of an agent's change is part of the agent's run, even where the rule takes a note out of the agent's places.
+
 ## Over HTTP
 
 The server has an MCP endpoint of its own at `/api/v1/mcp`. Settings, API tokens and Settings, Bots show the whole address. Most agents take something like this:

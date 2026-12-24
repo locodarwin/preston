@@ -431,6 +431,8 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 	}
 
 	op := Op{OpID: opID, Entity: e.name, ID: id, Fields: fields, rest: &restCond{mode: w.Mode, ifMatch: w.IfMatch}, serverID: serverID}
+	ctx, rules := s.thenRules(ctx, userID)
+	defer rules()
 	since, err := s.st.GetChangeSeq(ctx, notebookID)
 	if err != nil {
 		return nil, false, err
@@ -457,7 +459,19 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 		return nil, false, &apperr.Error{Kind: res.reason.kind, Message: res.reason.msg, Field: res.reason.field, Code: res.reason.code}
 	}
 	rec, err := s.recordOf(ctx, v, e, notebookID, id)
+	if err == nil && rules() {
+		rec = s.afterRules(ctx, v, notebookID, rec)
+	}
 	return rec, err == nil && res.created, err
+}
+
+// afterRules is a note as someone's rules left it, or as it was for an agent out of whose
+// places they moved it.
+func (s *Service) afterRules(ctx context.Context, v *viewer, notebookID string, rec *Record) *Record {
+	if now, err := s.recordOf(ctx, v, entities["note"], notebookID, rec.ID); err == nil {
+		return now
+	}
+	return rec
 }
 
 // recordOf is a row as it is now, if the viewer sees it. A retry answered from the

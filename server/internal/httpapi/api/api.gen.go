@@ -1873,6 +1873,48 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for RuleSaidAction.
+const (
+	RuleSaidActionMove RuleSaidAction = "move"
+	RuleSaidActionPin  RuleSaidAction = "pin"
+	RuleSaidActionTag  RuleSaidAction = "tag"
+)
+
+// Valid indicates whether the value is a known member of the RuleSaidAction enum.
+func (e RuleSaidAction) Valid() bool {
+	switch e {
+	case RuleSaidActionMove:
+		return true
+	case RuleSaidActionPin:
+		return true
+	case RuleSaidActionTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuleSaidEvent.
+const (
+	RuleSaidEventPlace    RuleSaidEvent = "place"
+	RuleSaidEventTag      RuleSaidEvent = "tag"
+	RuleSaidEventTemplate RuleSaidEvent = "template"
+)
+
+// Valid indicates whether the value is a known member of the RuleSaidEvent enum.
+func (e RuleSaidEvent) Valid() bool {
+	switch e {
+	case RuleSaidEventPlace:
+		return true
+	case RuleSaidEventTag:
+		return true
+	case RuleSaidEventTemplate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SavedSearchFiltersKind.
 const (
 	SavedSearchFiltersKindBy   SavedSearchFiltersKind = "by"
@@ -4985,6 +5027,46 @@ type RecoveryCodes struct {
 // Role defines model for Role.
 type Role string
 
+// Rule defines model for Rule.
+type Rule struct {
+	Action string `json:"action"`
+
+	// ActionName As eventName. Empty for pin.
+	ActionName  string    `json:"actionName"`
+	ActionValue string    `json:"actionValue"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Enabled     bool      `json:"enabled"`
+	Event       string    `json:"event"`
+
+	// EventName What that is called now, or empty when it is gone; the rule then does nothing.
+	EventName  string `json:"eventName"`
+	EventValue string `json:"eventValue"`
+	Id         string `json:"id"`
+	NotebookId string `json:"notebookId"`
+}
+
+// RuleSaid defines model for RuleSaid.
+type RuleSaid struct {
+	// Action What it then does to the note.
+	Action RuleSaidAction `json:"action"`
+
+	// ActionValue A subnotebook's ID or unfiled, or a tag. Left out for pin.
+	ActionValue *string `json:"actionValue,omitempty"`
+
+	// Event What it waits for: a note gets a tag (or one inside it), comes to a place, or is made from a template.
+	Event RuleSaidEvent `json:"event"`
+
+	// EventValue The tag, a subnotebook's ID or unfiled, or the template's ID.
+	EventValue string `json:"eventValue"`
+	NotebookId string `json:"notebookId"`
+}
+
+// RuleSaidAction What it then does to the note.
+type RuleSaidAction string
+
+// RuleSaidEvent What it waits for: a note gets a tag (or one inside it), comes to a place, or is made from a template.
+type RuleSaidEvent string
+
 // SavedSearch A search you keep under a name of yours, which the app shows in its left pane. Nobody else sees it. To run it, ask GET .../notes for its query and filters.
 type SavedSearch struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
@@ -5939,6 +6021,11 @@ type FinishPasskeyRegistrationJSONBody struct {
 	// Credential The browser's PublicKeyCredential, as JSON.
 	Credential map[string]interface{} `json:"credential"`
 	Name       *string                `json:"name,omitempty"`
+}
+
+// TurnRuleJSONBody defines parameters for TurnRule.
+type TurnRuleJSONBody struct {
+	Enabled bool `json:"enabled"`
 }
 
 // FinishAuthenticatorSetupJSONBody defines parameters for FinishAuthenticatorSetup.
@@ -7037,6 +7124,15 @@ type FinishPasskeyRegistrationJSONRequestBody FinishPasskeyRegistrationJSONBody
 // RenamePasskeyJSONRequestBody defines body for RenamePasskey for application/json ContentType.
 type RenamePasskeyJSONRequestBody = NameRequest
 
+// CreateRuleJSONRequestBody defines body for CreateRule for application/json ContentType.
+type CreateRuleJSONRequestBody = RuleSaid
+
+// PreviewRuleJSONRequestBody defines body for PreviewRule for application/json ContentType.
+type PreviewRuleJSONRequestBody = RuleSaid
+
+// TurnRuleJSONRequestBody defines body for TurnRule for application/json ContentType.
+type TurnRuleJSONRequestBody TurnRuleJSONBody
+
 // FinishAuthenticatorSetupJSONRequestBody defines body for FinishAuthenticatorSetup for application/json ContentType.
 type FinishAuthenticatorSetupJSONRequestBody FinishAuthenticatorSetupJSONBody
 
@@ -7708,6 +7804,21 @@ type ServerInterface interface {
 
 	// (PATCH /me/passkeys/{passkeyId})
 	RenamePasskey(w http.ResponseWriter, r *http.Request, passkeyId PasskeyId)
+
+	// (GET /me/rules)
+	ListRules(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/rules)
+	CreateRule(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/rules/preview)
+	PreviewRule(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /me/rules/{ruleId})
+	DeleteRule(w http.ResponseWriter, r *http.Request, ruleId string)
+
+	// (PATCH /me/rules/{ruleId})
+	TurnRule(w http.ResponseWriter, r *http.Request, ruleId string)
 
 	// (GET /me/second-step)
 	GetSecondStep(w http.ResponseWriter, r *http.Request)
@@ -9550,6 +9661,100 @@ func (siw *ServerInterfaceWrapper) RenamePasskey(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RenamePasskey(w, r, passkeyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRules operation middleware
+func (siw *ServerInterfaceWrapper) ListRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewRule operation middleware
+func (siw *ServerInterfaceWrapper) PreviewRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", r.PathValue("ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TurnRule operation middleware
+func (siw *ServerInterfaceWrapper) TurnRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", r.PathValue("ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TurnRule(w, r, ruleId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17585,6 +17790,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/bots/{botId}/tokens/{tokenId}", wrapper.RevokeBotToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/agent-runs", wrapper.ListAgentRuns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/agent-runs/{runId}/undo", wrapper.UndoAgentRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/rules", wrapper.ListRules)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/rules", wrapper.CreateRule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/rules/preview", wrapper.PreviewRule)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/rules/{ruleId}", wrapper.DeleteRule)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/rules/{ruleId}", wrapper.TurnRule)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/preview", wrapper.PreviewInvite)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/accept", wrapper.AcceptInvite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/status", wrapper.GetAdminStatus)

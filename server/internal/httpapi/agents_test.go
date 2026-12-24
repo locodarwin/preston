@@ -244,8 +244,13 @@ var tokenRoutes = map[string]string{
 	"DELETE /me/bots/{botId}/avatar":                                              "none",
 	"POST /me/bots/{botId}/tokens":                                                "none",
 	"DELETE /me/bots/{botId}/tokens/{tokenId}":                                    "none",
-	"POST /mcp":         "read", // each tool is asked for again, as a request of its own
-	"GET /openapi.json": "none",
+	"GET /me/rules":             "none",
+	"POST /me/rules":            "none",
+	"POST /me/rules/preview":    "none",
+	"PATCH /me/rules/{ruleId}":  "none",
+	"DELETE /me/rules/{ruleId}": "none",
+	"POST /mcp":                 "read", // each tool is asked for again, as a request of its own
+	"GET /openapi.json":         "none",
 }
 
 type bearer struct{ secret string }

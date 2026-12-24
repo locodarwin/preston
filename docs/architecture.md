@@ -460,6 +460,24 @@ An SVG can carry scripts, and ask for other files. The app only ever shows one a
 
 **Its place in the text.** A picture goes in once it is read and kept, where it was asked for: where the caret was at the paste or when Insert an image opened, or where it was dropped. `docs/place.ts` keeps that place while everybody writes on. It goes by the letter before it in the Yjs document, since the editor is handed whole lines anew when somebody else writes in them. Several asked for at one place go in in that order, whichever is here first. The text is saved as it goes in. A picture that comes when the note is closed stays among the note's images, and the person is told. Closing the dialog doesn't stop one on its way: each opening keeps its own place until nothing more can come.
 
+## Agents, bots and rules
+
+An API token is its person's, and reaches what they do at that moment, narrowed to the places it was given (`agent_places`, `api_token_notebooks`). A bot is a row in `users` with `bot_of` set to its person, so that its name stays with what it did; it has no memberships, and its places are its own rows in `agent_places`. `accounts.tokenReach` puts the two in an `Agent`, which goes with the request's context, and `viewer.narrow` holds the viewer to it. As everything reads and writes through a viewer, there is no second place that has to know. A request with a token reaches only the endpoints that `tokenRefuses` lets through, and `tokenRoutes` in the tests has a line for every endpoint: a new one without a line fails.
+
+**A run** is what an agent did in one go: what one token does with less than ten minutes between, or under one `Preston-Run` header. `applyIn` ends in `remember`, which keeps, for each row, the fields as they were and as the run left them (`agent_changes`). If someone else writes in a text in the middle of a run, what it was before is worked out as it would be without the run.
+
+**Undoing one** goes through the same merge as every other write, as the person, from the last change to the first:
+
+- A field that is as the run left it gets what it was before.
+- A list (tags, other names) and words (a text, a title) lose what the run put in and get back what it took out, and keep what others did.
+- What the run made goes to the trash, unless someone has changed it or put something in it.
+- The place of a note is one thing: all of it goes back, or none.
+- What can't go back is listed with the run as kept, and why. So is what the person may no longer change.
+
+Runs are kept as long as the trash, 30 days, and hold the words of notes for that time.
+
+**A rule** waits for an event that `eventOf` reads from a saved op on a note: a tag it didn't have, a place it wasn't in, a template it wasn't of. After the transaction, `runRules` does what the person's rules say, each in a write of its own as the person, with a run of its own to undo. What an agent sets off goes in the agent's run instead, so that undoing it takes back both. Each rule acts once on a note in a chain, so no two go round. Undoing sets off no rule.
+
 ## History
 
 A note's history has a version for each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most) and one for each body written whole. It thins with age. `web/src/lib/components/history` compares two of them (`compare.ts`): paragraphs first, then words within a pair of paragraphs.

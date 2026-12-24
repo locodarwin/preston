@@ -866,6 +866,18 @@ export const HELP: Topic[] = [
 		related: ['desktop-app', 'signing-in']
 	},
 	{
+		slug: 'rules',
+		title: 'Rules',
+		summary: 'Have notes moved, tagged or pinned by themselves.',
+		keywords: ['rule', 'automatic', 'automation', 'by itself'],
+		sections: [
+			{ id: 'make', title: 'Making a rule', keywords: ['tag', 'template', 'move', 'pin'] },
+			{ id: 'works', title: 'How rules work', keywords: ['offline', 'loop', 'others', 'bots'] },
+			{ id: 'undo', title: 'Undoing what a rule did', keywords: ['undo', 'back', 'switch off'] }
+		],
+		related: ['tags', 'api']
+	},
+	{
 		slug: 'signing-in',
 		title: 'Signing in and your second step',
 		summary:
@@ -995,7 +1007,7 @@ export const HELP_GROUPS: HelpGroup[] = [
 	{
 		id: 'notes',
 		title: 'Your notes',
-		topics: ['notes', 'unfiled', 'daily-notes', 'tags', 'search', 'subnotebooks', 'files']
+		topics: ['notes', 'unfiled', 'daily-notes', 'tags', 'rules', 'search', 'subnotebooks', 'files']
 	},
 	{
 		id: 'writing',
