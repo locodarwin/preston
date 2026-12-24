@@ -21,7 +21,7 @@ const HUES: Record<string, [soft: string, full: string]> = {
 	pink: ['#fce7f3', '#db2777'],
 	red: ['#fee2e2', '#dc2626']
 };
-const SERIES = ['#2563eb', '#d97706', '#16a34a', '#7c3aed', '#db2777', '#0d9488'];
+const CHART = ['#2563eb', '#d97706', '#16a34a', '#7c3aed', '#db2777', '#0d9488'];
 
 const COLORS: Record<string, string> = {
 	'--diagram-text': '#1f2328',
@@ -47,7 +47,7 @@ const COLORS: Record<string, string> = {
 			[`--palette-${name}`, full]
 		])
 	),
-	...Object.fromEntries(SERIES.map((c, i) => [`--chart-series-${i + 1}`, c]))
+	...Object.fromEntries(CHART.map((c, i) => [`--chart-series-${i + 1}`, c]))
 };
 
 /** A diagram with these colors in it, in place of the names of the app's. */

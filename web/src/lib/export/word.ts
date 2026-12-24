@@ -128,7 +128,7 @@ const styles = () => {
 
 const LEVELS = 9;
 
-class Writer {
+class Body {
 	body = '';
 	rels = '';
 	media: [name: string, bytes: Uint8Array][] = [];
@@ -533,7 +533,7 @@ const span = (c: JSONContent, name: string, most: number) => {
 /** A place's name in Word: letters and digits, forty at most. */
 const mark = (id: string) => `n${id.replace(/[^\w]/g, '').slice(0, 32)}`;
 
-function numbering(lists: Writer['lists']): string {
+function numbering(lists: Body['lists']): string {
 	const level = (i: number, format: string, text: string, font = '') =>
 		`<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${LIST_STEP * (i + 1)}" w:hanging="360"/></w:pPr>${font}</w:lvl>`;
 	const levels = Array.from({ length: LEVELS }, (_, i) => i);
@@ -564,7 +564,7 @@ function numbering(lists: Writer['lists']): string {
 }
 
 export async function writeWord(from: Exported, job: Job): Promise<Uint8Array> {
-	const w = new Writer(from, job);
+	const w = new Body(from, job);
 	for (const [i, note] of from.notes.entries()) {
 		job.step((0.9 * i) / from.notes.length);
 		await w.whole(note, !i);

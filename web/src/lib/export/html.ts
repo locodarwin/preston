@@ -57,7 +57,7 @@ export function formula(source: string, isBlock: boolean): string {
 	}
 }
 
-class Writer {
+class NoteText {
 	constructor(
 		private from: Exported,
 		private note: ExportedNote,
@@ -249,7 +249,7 @@ export async function writeNote(
 ): Promise<string> {
 	const doc = await from.text(note, (md) => job.markdown(md));
 	const shown = new Set<string>();
-	const w = new Writer(from, note, at, job, shown);
+	const w = new NoteText(from, note, at, job, shown);
 	const style = doc.content?.find((n) => n.type === 'noteStyle')?.attrs;
 	const looks = [
 		Object.hasOwn(FONT_STACKS, String(style?.font))
