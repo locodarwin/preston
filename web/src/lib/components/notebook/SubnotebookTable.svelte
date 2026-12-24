@@ -9,6 +9,7 @@
 	import { subnotebookColor } from '../../subnotebookColor';
 	import type { Subnotebook } from '../../sync/entities';
 	import LockChip from '../LockChip.svelte';
+	import NameIcon from '../NameIcon.svelte';
 
 	interface Props {
 		ws: string;
@@ -43,8 +44,12 @@
 				href={resolve('/(app)/subnotebooks/[id]', { id: p.id })}
 				aria-keyshortcuts={onmove ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
 				onkeydown={(e) => void keys(e, p, at)}
-				><Notebook size={18} color={`var(--palette-${subnotebookColor(p.color)})`} /><span
-					class="name"
+				><NameIcon
+					icon={p.icon}
+					usual={Notebook}
+					size={18}
+					color={`var(--palette-${subnotebookColor(p.color)})`}
+				/><span class="name"
 					>{p.name}{#if p.description}<span class="about">{p.description}</span>{/if}</span
 				></a
 			>

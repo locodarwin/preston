@@ -1168,6 +1168,15 @@ func (q *Queries) DeleteUserEmailChanges(ctx context.Context, userID string) err
 	return err
 }
 
+const deleteUserFavorites = `-- name: DeleteUserFavorites :exec
+DELETE FROM favorites WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteUserFavorites(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserFavorites, userID)
+	return err
+}
+
 const deleteUserKnownDevices = `-- name: DeleteUserKnownDevices :exec
 DELETE FROM known_devices WHERE user_id = ?1
 `

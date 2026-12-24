@@ -92,6 +92,8 @@
 		ontemplate?: (id: string) => void;
 		/** The list of notes, for the panel beside the note. */
 		tree: Snippet;
+		/** What else its menu has, as its row's has (Notes.svelte). */
+		more?: (note: Note) => MenuItem[];
 		/** For a day that is not written in yet: what it starts with, and why some things can't be done. */
 		unmade?: Unmade;
 		/** Shown over the title, and at the end of the note. */
@@ -114,6 +116,7 @@
 		ontag,
 		ontemplate,
 		tree,
+		more,
 		unmade,
 		over,
 		end
@@ -137,7 +140,19 @@
 		void currentId;
 		if (!wanted) return;
 		let left = 40;
-		const look = setInterval(() => {
+		// One paragraph of it (docs/paragraphLink.ts).
+		const isOne = /^p=[\w.]+$/.test(wanted);
+		const look = setInterval(async () => {
+			if (isOne) {
+				// Not while the text is not there yet, nor as Markdown.
+				if (!noteEditor?.open()) return;
+				if (await noteEditor?.showParagraph(wanted)) clearInterval(look);
+				else if (--left === 0) {
+					clearInterval(look);
+					toasts.show('The paragraph this link leads to is no longer in the note.');
+				}
+				return;
+			}
 			const found = [
 				...document.querySelectorAll<HTMLElement>('.notes .doc-body :is(h1, h2, h3, h4, h5, h6)')
 			].find((h) => slugOf(h.textContent ?? '') === decodeURIComponent(wanted));
@@ -270,6 +285,16 @@
 		if (on) commentsOver = false;
 		announce(on ? 'Focus mode. Escape leaves it.' : 'Left focus mode');
 	}
+	// The notes that are open, as tabs, for who has turned that on. A phone has no room for them.
+	const tabbed = $derived(noteDevice.inTabs && !phone && !unmade);
+	let noteTabs = $state<{ step(way: 1 | -1): void; closeCurrent(): void }>();
+	let tabBefore: string | undefined;
+	$effect(() => {
+		if (!tabbed) return;
+		const [place, id] = [ws, currentId];
+		untrack(() => noteDevice.openTab(place, id, tabBefore));
+		tabBefore = id;
+	});
 	// Find, in a row under the bar.
 	let finding = $state(false);
 	let findAsked = $state(0);
@@ -391,6 +416,8 @@
 		currentMarkdown(): string | null;
 		showWords(words: string[], place?: ShownPlace): Promise<boolean>;
 		open(): Editor | undefined;
+		paragraph(): Promise<string | null>;
+		showParagraph(hash: string): Promise<boolean>;
 		fold(): Promise<boolean>;
 		fill(markdown: string): boolean;
 		focusAt(at: number | TextPlace[]): void;
@@ -449,7 +476,10 @@
 		'doc.find': find,
 		'doc.focus': () => setAlone(!alone),
 		'doc.read': toggleReading,
-		'doc.fold': () => noteEditor?.fold()
+		'doc.fold': () => noteEditor?.fold(),
+		'tab.next': () => noteTabs?.step(1),
+		'tab.before': () => noteTabs?.step(-1),
+		'tab.close': () => noteTabs?.closeCurrent()
 	};
 
 	const open = (id: string) => onopen(id);
@@ -686,7 +716,17 @@
 				: []),
 			...remark,
 			...change,
-			{ id: 'link', label: 'Copy link', run: copyLink, unavailable: unmade?.why },
+			{ id: 'link', label: 'Copy link', run: () => copyLink(), unavailable: unmade?.why },
+			...(source
+				? []
+				: [
+						{
+							id: 'link-paragraph',
+							label: 'Copy link to this paragraph',
+							run: () => copyLink(true),
+							unavailable: unmade?.why
+						}
+					]),
 			'separator',
 			{ id: 'find', label: fixed ? 'Find in the note' : 'Find and replace', run: find },
 			...(editable && !locked
@@ -760,6 +800,7 @@
 							unavailable: moreWhy(moveReason)
 						},
 						{ id: 'lock', label: locked ? 'Unlock note' : 'Lock note', run: toggleLock },
+						...(more?.(note) ?? []),
 						'separator' as const,
 						{
 							id: 'delete',
@@ -790,9 +831,12 @@
 		void path;
 		if (phone && crumbsEl) crumbsEl.scrollLeft = crumbsEl.scrollWidth;
 	});
-	async function copyLink() {
-		await copyText(location.origin + noteHref(note));
-		toasts.show('Link copied');
+	/** The note's address, or that of the paragraph the cursor is in. */
+	async function copyLink(isParagraph = false) {
+		const hash = isParagraph ? await noteEditor?.paragraph() : null;
+		if (isParagraph && !hash) return toasts.show('Put the cursor in a paragraph first.');
+		await copyText(location.origin + noteHref(note) + (hash ? `#${hash}` : ''));
+		toasts.show(hash ? 'Link to the paragraph copied' : 'Link copied');
 	}
 </script>
 
@@ -813,6 +857,11 @@
 	bind:clientHeight={leafHeight}
 >
 	<div class="bar" bind:offsetHeight={barHeight}>
+		{#if tabbed}
+			{#await part(() => import('./NoteTabs.svelte')) then { default: NoteTabs }}
+				<NoteTabs {ws} current={currentId} bind:this={noteTabs} />
+			{/await}
+		{/if}
 		{#if !treeOpen || phone}
 			<button
 				class="icon"

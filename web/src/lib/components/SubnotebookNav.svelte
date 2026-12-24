@@ -11,6 +11,7 @@
 	import { moveSubnotebook } from '../sync/data';
 	import { engine } from '../sync/engine.svelte';
 	import { ui } from '../ui.svelte';
+	import NameIcon from './NameIcon.svelte';
 	import NavSection from './NavSection.svelte';
 	import { carrying } from './notes/carrying.svelte';
 
@@ -39,9 +40,11 @@
 			{...carrying.place(p.id)}
 			use:menu={subnotebookActions(ws, p.id)}
 			aria-current={page.url.pathname === href ? 'page' : undefined}
-			><Notebook size={16} color={`var(--palette-${subnotebookColor(p.color)})`} /><span
-				class="name">{p.name}</span
-			></a
+			><NameIcon
+				icon={p.icon}
+				usual={Notebook}
+				color={`var(--palette-${subnotebookColor(p.color)})`}
+			/><span class="name">{p.name}</span></a
 		>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{/snippet}

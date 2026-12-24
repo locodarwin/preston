@@ -189,7 +189,7 @@ func (s *Service) emptyNote(ctx context.Context, q store.Queries, tx *sql.Tx, no
 	if err != nil {
 		return false, err
 	}
-	blank := map[string]any{"title": "", "body": "", "aliases": jsonText("[]"), "tags": jsonText("[]"), "template_id": nil, "picture_id": nil, "parent_id": nil, "locked_by": nil, "locked_at": nil, "sort_key": ""}
+	blank := map[string]any{"title": "", "body": "", "aliases": jsonText("[]"), "tags": jsonText("[]"), "template_id": nil, "icon": "", "picture_id": nil, "parent_id": nil, "pinned_at": nil, "archived_at": nil, "locked_by": nil, "locked_at": nil, "sort_key": ""}
 	maps.DeleteFunc(blank, func(name string, nothing any) bool { return r.values[name] == nothing })
 	if r.values["deleted_at"] == nil {
 		// It was live in a subnotebook that is deleted, and is not to show again by itself.
@@ -219,7 +219,7 @@ func (s *Service) emptySubnotebook(ctx context.Context, q store.Queries, tx *sql
 	if err != nil {
 		return false, err
 	}
-	blank := map[string]any{"name": "", "description": "", "sort_key": ""}
+	blank := map[string]any{"name": "", "description": "", "icon": "", "sort_key": ""}
 	maps.DeleteFunc(blank, func(name string, nothing any) bool { return r.values[name] == nothing })
 	return s.leaveEmpty(ctx, q, tx, notebookID, e, r, blank, now)
 }

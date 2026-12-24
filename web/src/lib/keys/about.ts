@@ -9,6 +9,7 @@ export const ABOUT: Partial<Record<CommandId, string>> = {
 		'Opens a small window to write a note in, wherever you are. It goes in Unfiled unless you pick a subnotebook.',
 	'note.tag':
 		'To the note that is open, the one the keyboard is on in the list, or all those selected.',
+	'note.back': 'Through the notes you had open in this window, wherever they are.',
 	'note.tree': 'In a subnotebook and in Unfiled.',
 	'write.misspelling-next': 'While writing: goes to it and selects it.',
 	'doc.find':
@@ -16,6 +17,10 @@ export const ABOUT: Partial<Record<CommandId, string>> = {
 	'doc.focus': 'In a note that is open: the note alone fills the window. Escape leaves it too.',
 	'doc.read': 'In a note that is open: nothing in it can be changed until you leave it.',
 	'doc.fold': 'In a note: the heading the cursor is at, or the one it is under.',
+	'tab.next': 'With notes in tabs, which Settings, Preferences turns on.',
+	'tab.before': 'With notes in tabs.',
+	'tab.close': 'With notes in tabs. The note itself stays.',
+	'go.replace': 'Shows each change first.',
 	'note.fold':
 		'Left folds a note with others under it, or goes to the one it is under. Right unfolds it, or goes into it.',
 	'note.pick':

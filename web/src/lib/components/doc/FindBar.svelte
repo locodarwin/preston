@@ -7,6 +7,7 @@
 	import type { Editor } from '@tiptap/core';
 	import { TextSelection } from '@tiptap/pm/state';
 	import { tick, untrack } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { announce } from '../../announce.svelte';
 	import { findIn, markFound, replaceIn, type Match } from '../../docs/found';
 	import { goTo } from '../../docs/wordsAt';
@@ -196,6 +197,9 @@
 			aria-label="Whole words only"
 			onclick={() => (query.wholeWord = !query.wholeWord)}><u>ab</u></button
 		>
+		{#if !readOnly}
+			<a href={resolve('/(app)/replace')} title="Find and replace in many notes">Many notes</a>
+		{/if}
 		<button type="button" class="close" aria-label="Close find" title="Close find" onclick={onclose}
 			><X size={16} /></button
 		>
@@ -268,6 +272,12 @@
 		padding: 0 var(--space-2);
 		border: var(--border-width) solid var(--border-control);
 		color: var(--text-primary);
+	}
+	a {
+		padding: 0 var(--space-2);
+		color: var(--accent-text);
+		line-height: max(var(--tap-min), 30px);
+		white-space: nowrap;
 	}
 	.status {
 		min-width: 7.5em;

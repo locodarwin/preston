@@ -147,8 +147,8 @@
 					<button
 						type="button"
 						class="sign-out"
-						onclick={() =>
-							void import('#lib/leave.js').then((m) => m.leave())}><LogOut size={16} />Sign out</button
+						onclick={() => void import('#lib/leave.js').then((m) => m.leave())}
+						><LogOut size={16} />Sign out</button
 					>
 				</div>
 			{/if}

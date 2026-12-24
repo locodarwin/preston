@@ -60,6 +60,8 @@
 		begin?: string | null;
 		/** Only shown inside something else: with nothing that a note open by itself has around it. */
 		framed?: boolean;
+		/** The notes this one is shown in, from the outermost. */
+		inside?: string[];
 		/** Hears that the document has drawn and takes what is typed. */
 		onready?: () => void;
 		/** Hears Escape in the text, once no menu, list or bar there is open to take it. */
@@ -83,6 +85,7 @@
 		commentable = !locked,
 		begin = null,
 		framed = false,
+		inside = [],
 		onready,
 		onescape
 	}: Props = $props();
@@ -292,6 +295,29 @@
 		peek = t && t.id !== noteId && !noteFor(href) ? { by: link, id: t.id } : null;
 	}
 
+	/** The part of a link's address, after the #, that names the paragraph the cursor is in. */
+	export async function paragraph(): Promise<string | null> {
+		const { paragraphHash } = await import('../../docs/paragraphLink');
+		const editor = open();
+		if (!editor || editor.isDestroyed) return null;
+		// In a note that is only read the editor doesn't follow what is picked in it.
+		const at = getSelection()?.anchorNode;
+		const { view, state } = editor;
+		const pos = at && view.dom.contains(at) ? view.posAtDOM(at, 0) : state.selection.from;
+		return paragraphHash(editor, pos);
+	}
+	/** Goes to the paragraph that a link names. False while there is no text, or when it is gone. */
+	export async function showParagraph(hash: string): Promise<boolean> {
+		const [{ findParagraph }, { showSpan }] = await Promise.all([
+			import('../../docs/paragraphLink'),
+			import('../../docs/wordsAt')
+		]);
+		const editor = open();
+		const at = editor && !editor.isDestroyed && findParagraph(editor, hash);
+		if (at) showSpan(editor, at);
+		return !!at;
+	}
+
 	/** Folds the text under the heading the cursor is at, or shows it. */
 	export async function fold(): Promise<boolean> {
 		const { foldHere } = await import('../../docs/headingFolds');
@@ -391,6 +417,8 @@
 				import('../../docs/readCursor'),
 				import('../../docs/found'),
 				import('../../docs/headingFolds'),
+				import('../../docs/math'),
+				import('../../docs/shownNotes.svelte'),
 				import('../../noteDevice.svelte'),
 				import('../../sync/lostInNotes.svelte'),
 				import('@tiptap/pm/state'),
@@ -418,6 +446,8 @@
 				{ FreshCursor },
 				{ FoundMarks },
 				{ HeadingFolds },
+				{ InlineMath },
+				{ ShownNotes },
 				{ foldsOf, keepFolds },
 				{ watchNote },
 				{ TextSelection },
@@ -460,6 +490,8 @@
 						}),
 						FoldReveal,
 						FoundMarks,
+						InlineMath,
+						ShownNotes.configure({ ws, inside: [...untrack(() => inside), id] }),
 						...(note && !framed
 							? [
 									HeadingFolds.configure({
@@ -1360,6 +1392,24 @@
 	.doc :global(.diagram-block.ProseMirror-selectednode) {
 		outline: var(--focus-ring-width) solid var(--focus-ring-color);
 		border-radius: var(--radius-md);
+	}
+	/* The link that a note shown here stands in place of (docs/shownNotes.svelte.ts). */
+	.doc :global(.shown-note-link) {
+		display: none;
+	}
+	/* Math in a line (docs/math.ts): drawn, and as it is written while the cursor is in its
+	   paragraph. */
+	.doc :global(.math) {
+		display: inline-block;
+		cursor: default;
+	}
+	.doc :global(.math.wrong) {
+		color: var(--danger);
+		font-family: var(--font-mono);
+		font-size: 0.9em;
+	}
+	.doc :global(:is(.math-hidden, code:has(> .math-hidden))) {
+		display: none;
 	}
 	/* Boxes: GitHub's note, tip, important, warning and caution. */
 	.doc :global(aside.callout) {

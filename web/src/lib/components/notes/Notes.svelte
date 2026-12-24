@@ -2,6 +2,7 @@
 	// The notes of a subnotebook in a tree, or a person's unfiled ones in a list,
 	// which folds away, beside the note shown. On a phone the list and the note
 	// take the screen in turn.
+	import ArrowDownUp from '@lucide/svelte/icons/arrow-down-up';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
@@ -11,23 +12,27 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { announce } from '../../announce.svelte';
-	import type { MenuSource } from '../../contextMenu.svelte';
+	import { messageOf } from '../../api/client';
+	import type { MenuItem, MenuSource } from '../../contextMenu.svelte';
 	import type { CommandId } from '../../keys/commands';
 	import { here } from '../../keys/here.svelte';
 	import { keymap } from '../../keys/keymap.svelte';
 	import { layout, NOTE_TREE } from '../../layout.svelte';
 	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../noteLock';
 	import { noteHref, noteTitle, placeHref, placeName, whereIs } from '../../notes';
+	import { listedNotes, SORT_NAMES } from '../../noteOrder';
 	import { mayEdit } from '../../subnotebookRole';
 	import { canOrganize } from '../../roles';
 	import { session } from '../../session.svelte';
-	import { createSubnotebook } from '../../sync/data';
+	import { createSubnotebook, updateSubnotebook } from '../../sync/data';
 	import { engine } from '../../sync/engine.svelte';
-	import type { Note } from '../../sync/entities';
+	import { SORTS, type Note } from '../../sync/entities';
 	import {
+		archiveNotes,
 		createNote,
 		deleteNotes,
 		moveNotes,
+		pinNotes,
 		restoreNote,
 		setNoteLock,
 		whatGoes
@@ -38,9 +43,12 @@
 	import { typing } from '../../ui.svelte';
 	import Button from '../Button.svelte';
 	import EmptyState from '../EmptyState.svelte';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import NameIcon from '../NameIcon.svelte';
 	import SheetButton from '../SheetButton.svelte';
 	import Splitter from '../Splitter.svelte';
 	import type { Days } from './days';
+	import { way } from '../../opened.svelte';
 	import { freshNote } from './fresh.svelte';
 	import { lastNote, rememberNote } from './lastNote';
 	import { leavesOthers } from './leaving';
@@ -94,9 +102,22 @@
 	const organize = $derived(!session.notebook || canOrganize(session.notebook.role));
 	const editable = $derived(!!days || mayEdit(ws, subnotebookId));
 	const unfiled = $derived(!days && subnotebookId === null);
-	const notes = $derived(days?.list ?? replica?.notes(subnotebookId) ?? []);
 	/** In the order they are listed. */
-	const listed = $derived(unfiled ? (replica?.unfiled() ?? []) : notes);
+	const notes = $derived(days?.list ?? (replica ? listedNotes(replica, subnotebookId) : []));
+	const sortBy = $derived(replica?.anySubnotebook(subnotebookId ?? '')?.sortBy ?? 'hand');
+	const sortMenu = () => ({
+		name: 'Sort the notes',
+		kind: 'for everyone who sees this subnotebook',
+		items: SORTS.map((by) => ({
+			id: by,
+			label: SORT_NAMES[by],
+			checked: by === sortBy,
+			run: async () => {
+				await updateSubnotebook(ws, subnotebookId!, { sort_by: by });
+				announce(`Sorted: ${SORT_NAMES[by]}`);
+			}
+		}))
+	});
 	const place = $derived(days ? 'Daily notes' : replica ? placeName(replica, subnotebookId) : '');
 	const emptyHint = $derived(
 		unfiled
@@ -115,17 +136,29 @@
 		const at = untrack(() => shown);
 		const moved = at && (noteId ? noteId === at : !phone) ? replica?.note(at) : undefined;
 		if (moved && !moved.deletedAt && moved.subnotebookId !== subnotebookId) return moved;
-		if (noteId) return notes.find((p) => p.id === noteId);
+		if (noteId) return notes.find((p) => p.id === noteId) ?? putAway(noteId);
 		if (phone) return undefined;
 		const last = untrack(() => lastNote(where));
 		return (
 			notes.find((p) => p.id === last) ??
-			(unfiled ? undefined : listed.find((p) => !p.parentId)) ??
-			listed[0]
+			(unfiled ? undefined : notes.find((p) => !p.parentId)) ??
+			notes[0]
 		);
 	});
+	/** One in the archive is in no list, and opens from there, from search and by a link. */
+	function putAway(id: string): Note | undefined {
+		const p = replica?.note(id);
+		return p?.archivedAt && !p.deletedAt && p.subnotebookId === subnotebookId ? p : undefined;
+	}
 	$effect(() => {
+		if (note?.archivedAt) return;
 		if (note && !days && note.subnotebookId === subnotebookId) rememberNote(where, note.id);
+	});
+	/** The note shown, once it is one: a day not written in yet is none. */
+	const visited = $derived(note && replica?.isLive(note.id) ? note.id : null);
+	$effect(() => {
+		const [notebook, id] = [ws, visited];
+		if (id) return untrack(() => way.show(notebook, id));
 	});
 	/** The note on the screen, unless it is this person who takes it elsewhere. */
 	let shown: string | null = null;
@@ -141,7 +174,13 @@
 	});
 	/** The notes beside one: those here, or those where it was moved to. */
 	const beside = (p: Note): Note[] =>
-		!days && p.subnotebookId === subnotebookId ? notes : (replica?.notes(p.subnotebookId) ?? []);
+		p.archivedAt
+			? (replica?.withArchived(p.subnotebookId) ?? [])
+			: !days && p.subnotebookId === subnotebookId
+				? notes
+				: replica
+					? listedNotes(replica, p.subnotebookId)
+					: [];
 	// Words of this person's that lose their place on a note are kept, the note open or not.
 	$effect(() => {
 		const notebook = ws;
@@ -215,7 +254,7 @@
 	$effect(() => here.set('tree', () => void toggleTree()));
 
 	let words = $state('');
-	const found = $derived(words.trim() ? findNotes(listed, words) : null);
+	const found = $derived(words.trim() ? findNotes(notes, words) : null);
 	$effect(() => {
 		if (found) announce(`${found.length} ${found.length === 1 ? 'note' : 'notes'} found`, 500);
 	});
@@ -256,7 +295,7 @@
 
 	// Picking several, to move or delete them together.
 	const picking = new Picking(
-		() => (!editable ? [] : unfiled || days ? listed : treeOrder(notes)),
+		() => (!editable ? [] : unfiled || days ? notes : treeOrder(notes)),
 		(n) => announce(n ? `${n} selected` : 'None selected')
 	);
 	const pick = $derived(editable ? picking : null);
@@ -509,6 +548,78 @@
 		if (why) toasts.show(why);
 		else moving = p;
 	}
+	/** Pins notes to the top of their list, or unpins them if all are. */
+	async function pin(what: Note[]) {
+		const on = what.some((p) => !p.pinnedAt);
+		await pinNotes(
+			ws,
+			what.filter((p) => !p.pinnedAt === on).map((p) => p.id),
+			on
+		);
+		const said = what.length === 1 ? noteTitle(what[0]) : plural(what.length);
+		announce(on ? `Pinned ${said} to the top` : `Unpinned ${said}`);
+	}
+	/** Puts notes in the archive, with what is under each. */
+	async function archive(what: Note[]) {
+		const ids = new Set(what.flatMap((p) => [p, ...under(beside(p), p.id)]).map((p) => p.id));
+		const were = what.some((p) => picking.has(p.id));
+		const next = rowAfter(ids);
+		const at = note && ids.has(note.id) ? note : undefined;
+		if (at) await view?.flush();
+		const top = what.length === 1 ? what[0] : null;
+		const { done, undo } = engine.track(() =>
+			archiveNotes(
+				ws,
+				what.map((p) => p.id)
+			)
+		);
+		await done;
+		settle(were, []);
+		if (at) await go({ note: top?.parentId ?? null, template: null, thread: null }, true);
+		await refocus(next);
+		toasts.show(`Archived ${top ? `"${noteTitle(top)}"` : plural(what.length)}`, {
+			onundo: () => void undo().then((ok) => (ok && at ? open(at.id) : undefined))
+		});
+	}
+	const takeOut = (p: Note) => void import('../../menus').then((m) => m.takeOutNote(ws, p));
+	/** The note whose icon is being chosen. */
+	let marking = $state.raw<Note | null>(null);
+	/** Makes a copy of a note, with what is under it, and opens that. */
+	async function duplicate(p: Note) {
+		try {
+			if (p.id === note?.id) await view?.flush();
+			const { duplicateNote } = await import('../../sync/onServer');
+			const id = await duplicateNote(ws, p);
+			await open(id);
+			toasts.show(`Made a copy of "${noteTitle(p)}"`, {
+				onundo: () => void remove([replica!.note(id)!])
+			});
+		} catch (err) {
+			toasts.error(messageOf(err));
+		}
+	}
+	/** What else is done to a note, the same in its row's menu and in its own. */
+	function more(p: Note): MenuItem[] {
+		if (days || !mayEdit(ws, p.subnotebookId)) return [];
+		return [
+			{
+				id: 'pin',
+				label: p.pinnedAt ? 'Unpin' : 'Pin to the top',
+				command: 'note.pin',
+				run: () => pin([p])
+			},
+			{
+				id: 'icon',
+				label: 'Icon…',
+				unavailable: isLocked(p) ? 'This note is locked. Unlock it to change its icon.' : undefined,
+				run: () => (marking = p)
+			},
+			...(p.day ? [] : [{ id: 'duplicate', label: 'Duplicate', run: () => duplicate(p) }]),
+			p.archivedAt
+				? { id: 'archive', label: 'Take out of the archive', run: () => takeOut(p) }
+				: { id: 'archive', label: 'Archive', run: () => archive([p]) }
+		];
+	}
 	/** What a key pressed on a row does (keys/commands.ts, "note"). */
 	function command(id: CommandId, on: string) {
 		const p = notes.find((x) => x.id === on);
@@ -526,6 +637,8 @@
 				return picking.picked.length ? void (movingPicked = true) : askMove(p);
 			case 'note.lock':
 				return void toggleLock(p);
+			case 'note.pin':
+				return days ? undefined : void pin([p]);
 			case 'note.delete':
 				return void remove(picking.picked.length ? picking.picked : [p]);
 		}
@@ -543,6 +656,9 @@
 						count: picking.picked.length,
 						move: () => (movingPicked = true),
 						tag: tagPicked,
+						pinned: picking.picked.every((p) => p.pinnedAt),
+						pin: () => pin(picking.picked),
+						archive: () => archive(picking.picked),
 						remove: () => remove(picking.picked),
 						clear: picking.clear
 					})
@@ -564,6 +680,7 @@
 					pick: () => picking.set(id, !picking.has(id), []),
 					locked: isLocked(p),
 					lock: () => toggleLock(p),
+					more: more(p),
 					why: {
 						rename: lockReason(notes, id, 'rename'),
 						move: lockReason(notes, id, 'move'),
@@ -580,7 +697,7 @@
 {#snippet list(pick: Picking | null = null)}
 	{#if unfiled || days}
 		<NoteList
-			notes={listed}
+			{notes}
 			current={note?.id ?? null}
 			label={days ? 'Days' : 'Unfiled notes'}
 			under={days?.under}
@@ -606,8 +723,23 @@
 			oncommand={command}
 			{carry}
 			touch={phone}
+			byHand={sortBy === 'hand'}
 		/>
 	{/if}
+{/snippet}
+
+{#snippet overTitle()}
+	{#if note?.archivedAt}{@render archivedNotice()}{/if}
+	{@render days?.over?.()}
+	{#if note?.icon}<p class="mark"><NameIcon icon={note.icon} usual={FileText} size={28} /></p>{/if}
+{/snippet}
+{#snippet archivedNotice()}
+	<p class="notice" role="status">
+		This note is archived.
+		{#if note && mayEdit(ws, note.subnotebookId)}
+			<Button size="sm" onclick={() => note && takeOut(note)}>Take it out</Button>
+		{/if}
+	</p>
 {/snippet}
 
 <div
@@ -646,6 +778,13 @@
 					>
 				{/if}
 				{#if editable && !unfiled && !days && notes.length}
+					<SheetButton
+						class="tool"
+						label="Sort the notes"
+						title={`Sort the notes. Now: ${SORT_NAMES[sortBy]}`}
+						sheet={phone}
+						menu={sortMenu}><ArrowDownUp size={phone ? 20 : 15} /></SheetButton
+					>
 					<button
 						class="tool"
 						type="button"
@@ -787,8 +926,9 @@
 			ontag={tagOne}
 			ontemplate={organize ? (id) => void openTemplates(id) : undefined}
 			tree={list}
+			{more}
 			unmade={days?.unmade}
-			over={days?.over}
+			over={note.archivedAt || note.icon ? overTitle : days?.over}
 			end={days?.end}
 		/>
 	{:else if !listShown || !phone}
@@ -858,6 +998,12 @@
 		/>
 	{/await}
 {/if}
+{#if marking}
+	{@const what = marking}
+	{#await part( () => import('./NoteIcon.svelte'), () => (marking = null) ) then { default: NoteIcon }}
+		<NoteIcon {ws} note={what} onclose={() => (marking = null)} />
+	{/await}
+{/if}
 {#if moving}
 	{@const what = moving}
 	<NotePicker
@@ -901,6 +1047,17 @@
 {/if}
 
 <style>
+	.mark {
+		margin: 0 0 var(--space-2);
+	}
+	.notice {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		margin: 0 0 var(--space-3);
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
+	}
 	.notes {
 		display: grid;
 		grid-template-columns: 240px minmax(0, 1fr);

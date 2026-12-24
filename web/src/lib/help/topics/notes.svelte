@@ -54,6 +54,55 @@
 	notes goes back to it from a note.
 </p>
 
+<h2 id="sorting" tabindex="-1">Sorting and pinning</h2>
+<p>
+	Sort the notes, above the list, lists a subnotebook's notes by hand, by name, by when they were
+	last changed or by when they were made. It is the same for everyone in the subnotebook. By hand is
+	the order you dragged them into: it is kept while another is chosen, and comes back when you
+	choose By hand again. Unfiled always starts with the newest.
+</p>
+<p>
+	Pin to the top, in a note's menu, keeps a note above the rest however they are sorted<Keys
+		id="note.pin"
+		lead=", and "
+		trail=" does it with the note focused in the list"
+	/>. A note under another one goes to the top of those beside it. Unpin lets it go.
+</p>
+
+<h2 id="recent" tabindex="-1">The notes you had open</h2>
+<p>
+	The command palette starts with the notes you opened last on this device<Keys
+		id="palette"
+		lead=": press "
+		trail=" and choose one"
+	/>.<Keys id="note.back" lead=" " trail=" goes back to the note you had open before" /><Keys
+		id="note.forward"
+		lead=", and "
+		trail=" goes forward again"
+	/>, wherever they are. The palette has both too.
+</p>
+
+<h2 id="icons" tabindex="-1">An icon for a note</h2>
+<p>
+	Icon, in a note's menu, gives a note an icon or an emoji of its own. It shows beside the note's
+	name in lists and over its title. Choose the first one to have the usual icon again.
+</p>
+
+<h2 id="duplicating" tabindex="-1">Duplicating a note</h2>
+<p>
+	Duplicate, in a note's menu, makes a copy right after it: its text, tags, fields, pictures and
+	drawings, and the notes under it. Links between the notes copied lead to the copies. Comments and
+	history stay with the first one. It needs a connection.
+</p>
+
+<h2 id="archiving" tabindex="-1">Archiving a note</h2>
+<p>
+	Archive, in a note's menu, takes a note out of its list, with the notes under it, and deletes
+	nothing. Search and links still find it, and it says at its top that it is archived. Take it out,
+	there or under Archive in the left pane, puts it back where it was. To put a whole subnotebook
+	away, see <HelpLink topic="subnotebooks" section="archiving">Archiving a subnotebook</HelpLink>.
+</p>
+
 <h2 id="several" tabindex="-1">Several notes at once</h2>
 <p>
 	Tick the boxes beside notes in the list to move them, or put them in the trash, together. In a
@@ -83,6 +132,18 @@
 		lead=", and "
 		trail=" moves them"
 	/>. On a phone, choose Select in a note's menu, or Select notes above the list.
+</p>
+
+<h2 id="tabs" tabindex="-1">Notes in tabs</h2>
+<p>
+	Settings, Preferences has a switch to open notes in tabs, for the device you are on. It is off
+	until you turn it on. Each note you open then gets a tab over it, twelve at most. The x on a tab,
+	or the middle mouse button, closes the tab and leaves the note<Keys
+		id="tab.next"
+		lead=". "
+		trail=" goes to the next tab"
+		otherwise=""
+	/>. A phone's screen shows no tabs.
 </p>
 
 <h2 id="templates" tabindex="-1">Templates</h2>

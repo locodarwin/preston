@@ -247,6 +247,18 @@ describe('styles that did not load', () => {
 		expect(links).toHaveLength(3);
 	});
 
+	it('of the pages signed out of are not asked for along with the sign-in page', async () => {
+		fail('/a.css');
+		await vi.advanceTimersByTimeAsync(0);
+		letGoOfStyles();
+		links[0].onerror?.();
+		fail('/sign-in.css');
+		await vi.advanceTimersByTimeAsync(1500);
+		links[1].onload?.();
+		await vi.advanceTimersByTimeAsync(120_000);
+		expect(links.map((l) => l.href)).toEqual(['/a.css', '/sign-in.css']);
+	});
+
 	it('are asked for until they are there, for a part that shows already', async () => {
 		fail('/b.css');
 		await vi.advanceTimersByTimeAsync(0);

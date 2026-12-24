@@ -151,8 +151,10 @@ func TestCheckSchema(t *testing.T) {
 // Then who last changed a note, which only the server sets, and saved searches, which such
 // an app passes over. Then the day of a daily note, which such an app neither sends nor
 // changes: it shows the note as one without a title (TestADayOnAnOlderDevice).
+// Then icons, how a subnotebook is sorted, pinned and archived notes, and favorites: such an
+// app sends none of them, lists every note by hand, and passes over favorites.
 var fingerprints = map[int]string{
-	1: "bbeda53da65649a5",
+	1: "15289fd165a77f08",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

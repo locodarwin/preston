@@ -89,7 +89,7 @@ function isOpen(row: Row, replica: Replica, held: Held, user: string): boolean {
 	if (held.notebook === 'closed' || held.closed.has(row.id)) return false;
 	const v = row.values;
 	// What is on a note is where the note is.
-	if ('note_id' in v) {
+	if ('note_id' in v && row.entity !== 'favorite') {
 		const note = replica.get('note', str(v.note_id));
 		return !!note && isOpen(note, replica, held, user);
 	}

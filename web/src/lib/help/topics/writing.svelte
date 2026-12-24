@@ -75,8 +75,10 @@
 <p>
 	Type <code>/</code> at the start of a line for a menu of what can go there: a heading, a bulleted
 	or numbered list, a checklist, a table, two or three columns, a foldable section, a diagram, a
-	drawing, a code block, a quote, a note, tip or warning box, an image or a divider. Keep typing to
-	narrow it, choose with the arrow keys and Enter, or press Escape to keep the <code>/</code> as it is.
+	drawing, a code block, math, another note, a quote, a note, tip or warning box, an image or a
+	divider. Keep typing to narrow it, choose with the arrow keys and Enter, or press Escape to keep
+	the
+	<code>/</code> as it is.
 </p>
 <p>A checklist's boxes tick as you click them.</p>
 <p>
@@ -92,6 +94,12 @@
 		otherwise=""
 	/>. Code blocks are highlighted in the language named after the opening backticks, such as
 	<code>```python</code>.
+</p>
+<p>
+	The bar also sorts a table by the column the cursor is in, from the first or from the last, and
+	adds the column up. Numbers sort by their size, also with a currency or a unit, and empty cells go
+	last. The sum goes into a last row named Total, which stays last when you sort. It doesn't follow
+	the numbers by itself: add the column up again after a change. Undo takes back either in one step.
 </p>
 
 <h2 id="columns" tabindex="-1">Columns and foldable sections</h2>
@@ -144,6 +152,18 @@
 	can't change, it only finds. While a note shows as Markdown, your browser's own find looks in it.
 </p>
 
+<h2 id="replace" tabindex="-1">Find and replace in many notes</h2>
+<p>
+	Choose Many notes in the find bar, or Find and replace in many notes from the command palette.
+	Every place shows as it is and as it would be. Clear the box of a place, or of a whole note, to
+	leave it as it is, then press Replace.
+</p>
+<p>
+	It changes the notes' text, and not their titles or fields. Undo in the message brings all of it
+	back, and each note's history keeps the text it had before. Locked notes, and notes you can only
+	read, stay as they are, and so does a note that somebody changed while you were looking.
+</p>
+
 <h2 id="views" tabindex="-1">Reading view, focus mode and word count</h2>
 <p>
 	The note's More menu has three ways to look at a note. They are for you alone, on this device.
@@ -169,6 +189,19 @@
 <p>
 	Show the word count puts a line under the note with its words and its letters, and those you have
 	selected. Letters are counted without spaces.
+</p>
+
+<h2 id="math" tabindex="-1">Math</h2>
+<p>
+	Type a formula in LaTeX between two dollar signs, as in <code>$x^2$</code>, and go on with a space
+	or a period: it is math, drawn once the cursor leaves the paragraph. Undo right after that leaves
+	what you typed. For a formula on a line of its own, choose Math from the <code>/</code> menu. Put the
+	cursor in a formula, or click it, to change it.
+</p>
+<p>
+	In Markdown a formula in a line is code between dollar signs, <code>$`x^2`$</code>, and one on its
+	own is a code block in the language <code>math</code>. GitHub and GitLab draw both. A formula
+	can't hold links, pictures or HTML.
 </p>
 
 <h2 id="diagrams" tabindex="-1">Diagrams</h2>
@@ -326,6 +359,11 @@
 	phone a tap opens it at once.
 </p>
 <p>
+	To link to one paragraph of a note, put the cursor in it and choose Copy link to this paragraph
+	from the note's More menu. The link still finds the paragraph after its words have changed or it
+	has moved down. In your text, select some words and paste the link as theirs.
+</p>
+<p>
 	A link to something in the trash says so. When a note is renamed, links that showed its old name
 	show the new one. If someone can read the link but not what it leads to, the link keeps its old
 	name.
@@ -340,6 +378,18 @@
 <p>
 	Many links take a moment. It says how far it is and goes on if you leave the note, and Stop leaves
 	the rest as they are. If you close Preston before it is done, the ones linked by then stay linked.
+</p>
+
+<h2 id="shown" tabindex="-1">A note inside another note</h2>
+<p>
+	To show a whole note in the one you are writing, choose Another note from the <code>/</code> menu
+	or type <code>![[</code>, then pick the note. It shows in a frame, always as it is now, and is
+	only read there: its name opens it, to change it. The frame's buttons leave only the link, or take
+	the note out.
+</p>
+<p>
+	A note can't show itself, not through another note either. In Markdown it is a link with the title
+	<code>Shown here</code>, alone in its paragraph, so other apps show a link.
 </p>
 
 <h2 id="markdown" tabindex="-1">Markdown</h2>

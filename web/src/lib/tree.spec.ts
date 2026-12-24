@@ -32,7 +32,7 @@ describe('a tree in a flat list', () => {
 		const at = (time: string, list: typeof TREE, ...of: string[]) =>
 			list.map((x) => (of.includes(x.id) ? { ...x, deletedAt: time } : x));
 		const all = at('2', at('1', TREE, 'c'), 'a', 'b', 'd');
-		expect(ids(comeBack(all, all[1]))).toEqual(['a', 'b']);
-		expect(ids(comeBack(all, all[2]))).toEqual(['a', 'b', 'c']);
+		expect(ids(comeBack(all, all[1], (x) => x.deletedAt))).toEqual(['a', 'b']);
+		expect(ids(comeBack(all, all[2], (x) => x.deletedAt))).toEqual(['a', 'b', 'c']);
 	});
 });

@@ -28,6 +28,8 @@ import {
 	type NoteField,
 	type NoteTemplate,
 	type NoteThread,
+	SORTS,
+	type Favorite,
 	type SavedSearch,
 	type Subnotebook,
 	type StoredFile,
@@ -52,6 +54,8 @@ function toSubnotebook(r: Row): Subnotebook {
 		name: text(v.name),
 		description: text(v.description),
 		color: text(v.color, 'blue'),
+		icon: text(v.icon),
+		sortBy: oneOf(SORTS, v.sort_by, 'hand'),
 		language: text(v.language, 'en-US'),
 		sortKey: text(v.sort_key),
 		archivedAt: textOrNull(v.archived_at),
@@ -76,8 +80,11 @@ function toPage(r: Row): Note {
 		body: text(v.body),
 		aliases: texts(v.aliases),
 		tags: texts(v.tags),
+		icon: text(v.icon),
 		pictureId: textOrNull(v.picture_id),
 		sortKey: text(v.sort_key),
+		pinnedAt: textOrNull(v.pinned_at),
+		archivedAt: textOrNull(v.archived_at),
 		deletedAt: textOrNull(v.deleted_at),
 		lockedBy: textOrNull(v.locked_by),
 		lockedAt: textOrNull(v.locked_at)
@@ -138,6 +145,16 @@ function toWord(r: Row): DictionaryWord {
 		ignored: v.ignored === true
 	};
 }
+
+/** What a note says, of its own fields: not where it is, whether it is locked, nor what the server put down. */
+const SAID = ['title', 'aliases', 'tags', 'template_id', 'icon', 'picture_id', 'created_by'];
+
+const toFavorite = ({ id, values: v }: Row): Favorite => ({
+	id,
+	noteId: textOrNull(v.note_id),
+	subnotebookId: textOrNull(v.subnotebook_id),
+	sortKey: text(v.sort_key)
+});
 
 const toSearch = ({ id, values: v }: Row): SavedSearch => ({
 	id,
@@ -252,7 +269,8 @@ export const rowKey = (entity: string, id: string) => `${entity}/${id}`;
 
 /** The entities whose rows hang off a note, by their note_id. */
 export const NOTE_ROWS = (Object.keys(DEFAULTS) as Entity[]).filter(
-	(e) => 'note_id' in DEFAULTS[e]
+	// A favorite names a note, and stays when that goes.
+	(e) => 'note_id' in DEFAULTS[e] && e !== 'favorite'
 );
 
 /** Rows grouped under a key, for the indexes below. */
@@ -552,11 +570,26 @@ export class Replica {
 		return this.#liveIn(this.#byNote, `note_update/${noteId}`).sort(byId);
 	}
 
-	/** The live notes of a subnotebook, or, null, of this person's Unfiled, in order. */
+	/**
+	 * The notes of a subnotebook, or, null, of this person's Unfiled, by hand: without
+	 * those put away, which withArchived has too.
+	 */
 	notes(subnotebookId: string | null): Note[] {
+		return this.withArchived(subnotebookId).filter((n) => !n.archivedAt);
+	}
+
+	/** All the live notes of a place, those put away among them. */
+	withArchived(subnotebookId: string | null): Note[] {
 		return this.#liveIn(this.#byPlace, subnotebookId ?? '')
 			.map(toPage)
 			.sort(bySortKey);
+	}
+
+	/** The notes put away, but for those of a subnotebook in the trash. */
+	archivedNotes(): Note[] {
+		return this.liveNotes()
+			.filter((r) => r.values.archived_at != null)
+			.map(toPage);
 	}
 
 	/** Every note of a place, deleted ones too: for bringing one back and for moving. */
@@ -587,9 +620,11 @@ export class Replica {
 			.map(toPage);
 	}
 
-	/** How many live notes a place has. */
+	/** How many notes a place shows. */
 	noteCount(subnotebookId: string | null): number {
-		return this.#liveIn(this.#byPlace, subnotebookId ?? '').length;
+		return this.#liveIn(this.#byPlace, subnotebookId ?? '').filter(
+			(r) => r.values.archived_at == null
+		).length;
 	}
 
 	/** Every row that hangs off a note, deleted ones too. */
@@ -602,6 +637,14 @@ export class Replica {
 		return hlcTime(this.noteClock(noteId));
 	}
 
+	/** When what a note says was last changed: its words, tags and fields, wherever it was put since. */
+	noteSaid(noteId: string): string {
+		const r = this.get('note', noteId);
+		let newest = '';
+		for (const k of SAID) if ((r?.clocks[k] ?? '') > newest) newest = r!.clocks[k];
+		return hlcTime(this.#newestOn(noteId, newest));
+	}
+
 	/** The clock of a note's last change. */
 	noteClock(noteId: string): string {
 		let newest = '';
@@ -609,8 +652,14 @@ export class Replica {
 			for (const c of Object.values(r?.clocks ?? {})) if (c > newest) newest = c;
 		};
 		take(this.get('note', noteId));
+		return this.#newestOn(noteId, newest);
+	}
+
+	/** The newest clock of a note's text and fields, or this one. */
+	#newestOn(noteId: string, newest: string): string {
 		for (const entity of ['note_update', 'note_field'])
-			for (const r of this.#liveIn(this.#byNote, `${entity}/${noteId}`)) take(r);
+			for (const r of this.#liveIn(this.#byNote, `${entity}/${noteId}`))
+				for (const c of Object.values(r.clocks)) if (c > newest) newest = c;
 		return newest;
 	}
 
@@ -864,6 +913,11 @@ export class Replica {
 	/** The words the spell checker accepts, in every list this person has. */
 	words(): DictionaryWord[] {
 		return this.#live('dictionary_word').map(toWord);
+	}
+
+	/** What this person keeps at hand, in their order: some of it may be gone. */
+	favorites(): Favorite[] {
+		return this.#live('favorite').map(toFavorite).sort(bySortKey);
 	}
 
 	/** This person's saved searches, in their order. */

@@ -1010,6 +1010,9 @@ DELETE FROM dictionary_words WHERE user_id = sqlc.arg(user_id);
 -- name: DeleteUserSearches :exec
 DELETE FROM saved_searches WHERE user_id = sqlc.arg(user_id);
 
+-- name: DeleteUserFavorites :exec
+DELETE FROM favorites WHERE user_id = sqlc.arg(user_id);
+
 -- name: DeletePrivateChanges :exec
 -- What the log says of rows one person alone could see (store.PrivateScope).
 DELETE FROM change_log WHERE scope = sqlc.arg(scope);

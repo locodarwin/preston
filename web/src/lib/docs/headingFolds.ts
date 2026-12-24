@@ -22,7 +22,7 @@ interface Heading {
 }
 
 /** A number for some words, which doesn't give them away (FNV-1a). */
-function numberOf(text: string): string {
+export function numberOf(text: string): string {
 	let h = 0x811c9dc5;
 	for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
 	return (h >>> 0).toString(36);

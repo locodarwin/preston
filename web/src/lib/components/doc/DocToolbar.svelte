@@ -24,10 +24,12 @@
 	import ListOrdered from '@lucide/svelte/icons/list-ordered';
 	import ListTodo from '@lucide/svelte/icons/list-todo';
 	import Minus from '@lucide/svelte/icons/minus';
+	import NotebookText from '@lucide/svelte/icons/notebook-text';
 	import Network from '@lucide/svelte/icons/network';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Quote from '@lucide/svelte/icons/quote';
 	import Shapes from '@lucide/svelte/icons/shapes';
+	import Sigma from '@lucide/svelte/icons/sigma';
 	import SquareCode from '@lucide/svelte/icons/square-code';
 	import Strikethrough from '@lucide/svelte/icons/strikethrough';
 	import Table from '@lucide/svelte/icons/table';
@@ -258,6 +260,7 @@
 		checklist: ListTodo,
 		quote: Quote,
 		code: SquareCode,
+		math: Sigma,
 		table: Table,
 		rule: Minus,
 		'columns-2': Columns2,
@@ -268,7 +271,8 @@
 		warning: TriangleAlert,
 		image: ImageIcon,
 		diagram: Network,
-		drawing: Shapes
+		drawing: Shapes,
+		'shown-note': NotebookText
 	};
 	const NAMES: Record<string, string> = { image: 'Image or SVG file' };
 	const insertGroups = INSERT_GROUPS.map((g) => ({

@@ -300,6 +300,10 @@ func (p pgQueries) DeleteUserEmailChanges(ctx context.Context, userID string) er
 	return p.q.DeleteUserEmailChanges(ctx, userID)
 }
 
+func (p pgQueries) DeleteUserFavorites(ctx context.Context, userID string) error {
+	return p.q.DeleteUserFavorites(ctx, userID)
+}
+
 func (p pgQueries) DeleteUserKnownDevices(ctx context.Context, userID string) error {
 	return p.q.DeleteUserKnownDevices(ctx, userID)
 }

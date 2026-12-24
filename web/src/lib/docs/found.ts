@@ -2,11 +2,10 @@
 // putting others in their place. Loaded with the editor.
 import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { yUndoPluginKey } from '@tiptap/y-tiptap';
-import type { UndoManager } from 'yjs';
 import { compile, matches, type Query } from '../find/inText';
+import { asOneStep } from './oneStep';
 
 export interface Match {
 	from: number;
@@ -47,14 +46,10 @@ export function findIn(doc: PMNode, query: Query): Match[] {
  * would be written anew: a comment on them would lose its place, and so would what somebody
  * else is typing there.
  */
-export function replaceIn(editor: Editor, found: Match[], text: string): number {
-	const undo = undoOf(editor.state);
-	const wait = undo?.captureTimeout ?? 0;
-	undo?.stopCapturing();
-	let left = found;
-	let count = 0;
-	try {
-		if (undo) undo.captureTimeout = Infinity;
+export const replaceIn = (editor: Editor, found: Match[], text: string): number =>
+	asOneStep(editor, () => {
+		let left = found;
+		let count = 0;
 		while (left.length) {
 			const { tr } = editor.state;
 			const later: Match[] = [];
@@ -86,15 +81,8 @@ export function replaceIn(editor: Editor, found: Match[], text: string): number 
 				line: at(m.line, -1)
 			}));
 		}
-	} finally {
-		if (undo) undo.captureTimeout = wait;
-		undo?.stopCapturing();
-	}
-	return count;
-}
-
-const undoOf = (state: EditorState) =>
-	(yUndoPluginKey.getState(state) as { undoManager?: UndoManager } | undefined)?.undoManager;
+		return count;
+	});
 
 interface Marked {
 	found: Match[];

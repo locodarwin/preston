@@ -62,12 +62,27 @@ export const COMMANDS = [
 		scope: 'anywhere',
 		keys: ['t']
 	},
+	{
+		id: 'note.back',
+		name: 'Back to the note before',
+		scope: 'anywhere',
+		keys: ['Mod+['],
+		inFields: true
+	},
+	{
+		id: 'note.forward',
+		name: 'Forward to the note after',
+		scope: 'anywhere',
+		keys: ['Mod+]'],
+		inFields: true
+	},
 	{ id: 'subnotebook.new', name: 'New subnotebook', scope: 'anywhere', keys: [] },
 	{ id: 'help', name: 'Show keyboard shortcuts', scope: 'anywhere', keys: ['?', 'Mod+/'] },
 	{ id: 'go.notebook', name: 'Go to the subnotebooks', scope: 'anywhere', keys: ['g s'] },
 	{ id: 'go.unfiled', name: 'Go to Unfiled', scope: 'anywhere', keys: ['g u'] },
 	{ id: 'go.files', name: 'Go to files', scope: 'anywhere', keys: ['g f'] },
 	{ id: 'go.space', name: 'See what takes up room in files', scope: 'anywhere', keys: [] },
+	{ id: 'go.replace', name: 'Find and replace in many notes', scope: 'anywhere', keys: [] },
 	{ id: 'go.tidy', name: 'Tidy: lost links and empty notes', scope: 'anywhere', keys: [] },
 	{ id: 'go.tags', name: 'Go to tags', scope: 'anywhere', keys: [] },
 	{ id: 'go.archive', name: 'Go to the archive', scope: 'anywhere', keys: ['g a'] },
@@ -124,6 +139,21 @@ export const COMMANDS = [
 		keys: ['Mod+Alt+f'],
 		inFields: true
 	},
+	{
+		id: 'tab.next',
+		name: 'Go to the next note tab',
+		scope: 'elsewhere',
+		keys: ['Alt+PageDown'],
+		inFields: true
+	},
+	{
+		id: 'tab.before',
+		name: 'Go to the note tab before',
+		scope: 'elsewhere',
+		keys: ['Alt+PageUp'],
+		inFields: true
+	},
+	{ id: 'tab.close', name: 'Close the note tab', scope: 'elsewhere', keys: [], inFields: true },
 	{ id: 'go.settings', name: 'Open settings', scope: 'anywhere', keys: [] },
 	{ id: 'go.preferences', name: 'Open preferences', scope: 'anywhere', keys: [] },
 	{ id: 'go.keyboard', name: 'Open keyboard settings', scope: 'anywhere', keys: [] },
@@ -202,6 +232,7 @@ export const COMMANDS = [
 		keys: ['m']
 	},
 	{ id: 'note.lock', name: 'Lock or unlock', scope: 'note', keys: ['x'] },
+	{ id: 'note.pin', name: 'Pin to the top, or unpin', scope: 'note', keys: ['p'] },
 	{ id: 'note.move-up', name: 'Move up', scope: 'note', keys: ['Alt+ArrowUp'], repeat: true },
 	{
 		id: 'note.move-down',

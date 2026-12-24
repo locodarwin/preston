@@ -58,7 +58,7 @@ describe('conflicts', () => {
 	});
 
 	it('asks for a modifier where the command works while typing', () => {
-		expect(kinds('palette', 'p')).toEqual(['field']);
+		expect(kinds('palette', 'y')).toEqual(['field']);
 		expect(kinds('palette', 'Mod+Alt+p')).toEqual([]);
 		expect(kinds('palette', 'F8')).toEqual([]);
 	});

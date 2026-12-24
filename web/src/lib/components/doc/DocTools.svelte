@@ -9,6 +9,8 @@
 	// the lists and code blocks a comment may hold instead of fonts and sizes, `@`
 	// mentions someone, and `/note` refers to a note.
 	import ALargeSmall from '@lucide/svelte/icons/a-large-small';
+	import ArrowDownAZ from '@lucide/svelte/icons/arrow-down-a-z';
+	import ArrowDownZA from '@lucide/svelte/icons/arrow-down-z-a';
 	import Bold from '@lucide/svelte/icons/bold';
 	import Captions from '@lucide/svelte/icons/captions';
 	import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
@@ -18,10 +20,11 @@
 	import ListCollapse from '@lucide/svelte/icons/list-collapse';
 	import Scaling from '@lucide/svelte/icons/scaling';
 	import TextAlignCenter from '@lucide/svelte/icons/text-align-center';
+	import Sigma from '@lucide/svelte/icons/sigma';
 	import Type from '@lucide/svelte/icons/type';
 	import Ungroup from '@lucide/svelte/icons/ungroup';
 	import { Fragment } from '@tiptap/pm/model';
-	import { NodeSelection } from '@tiptap/pm/state';
+	import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 	import BetweenHorizontalEnd from '@lucide/svelte/icons/between-horizontal-end';
 	import BetweenVerticalEnd from '@lucide/svelte/icons/between-vertical-end';
 	import Code from '@lucide/svelte/icons/code';
@@ -49,6 +52,7 @@
 	import { placeMenu, visibleArea } from '../../docs/placement';
 	import type { Starter } from '../../docs/diagrams';
 	import { linkAt, linkChoices } from '../../docs/mentions';
+	import { SHOWN } from '../../docs/shownIn';
 	import { emojiAt } from '../../docs/emojiAt';
 	import {
 		activeQuery,
@@ -443,6 +447,7 @@
 	}
 
 	function insertLink(title: string, href: string) {
+		if (mention?.isShown && !comment) return showNote(title, href);
 		clearTyped();
 		editor
 			.chain()
@@ -453,6 +458,29 @@
 			])
 			.run();
 		announce(`Linked to ${title}`);
+	}
+	/** Shows a note where the `![[` was: in its own paragraph, with a line after it to go on in. */
+	function showNote(title: string, href: string) {
+		clearTyped();
+		const { schema } = editor.state;
+		const link = schema.marks.link.create({ href, title: SHOWN });
+		const { paragraph } = schema.nodes;
+		editor
+			.chain()
+			.focus()
+			.command(({ tr }) => {
+				const here = tr.selection.$from;
+				const shown = paragraph.create(null, schema.text(title, [link]));
+				const isAlone = !here.parent.content.size && here.parent.type === paragraph;
+				const at = isAlone ? here.before() : here.after();
+				const next = here.after();
+				const isLast = !tr.doc.resolve(next).nodeAfter?.isTextblock;
+				tr.replaceWith(at, next, isLast ? [shown, paragraph.create()] : [shown]);
+				tr.setSelection(TextSelection.create(tr.doc, at + shown.nodeSize + 1));
+				return true;
+			})
+			.run();
+		announce(`${title} shows here`);
 	}
 	/** Makes a note under this one and links to it. */
 	async function linkNewNote(title: string) {
@@ -684,6 +712,23 @@
 			pressed: () => editor.isActive('heading')
 		}
 	];
+	async function column(what: 'up' | 'down' | 'total') {
+		const { sortTable, totalColumn } = await import('../../docs/tableColumns');
+		const merged = () => toasts.show('A table with merged cells can’t do this.');
+		if (what === 'total') {
+			const total = totalColumn(editor);
+			if (total === 'merged') return merged();
+			if (!total) return toasts.show('No cell in this column is only a number.');
+			const { sum, left } = total;
+			if (!left) return announce(`The column adds up to ${sum}`);
+			return toasts.show(
+				`The column adds up to ${sum}, without ${left === 1 ? 'a cell' : `${left} cells`} that ${left === 1 ? 'is' : 'are'} not only a number.`
+			);
+		}
+		const done = sortTable(editor, what === 'down');
+		if (done === 'merged') merged();
+		else if (done) announce(done === 'sorted' ? 'Sorted the table' : 'The table is in that order');
+	}
 	const TABLE: Tool[] = [
 		{
 			id: 'row',
@@ -696,6 +741,24 @@
 			label: 'Add a column',
 			icon: BetweenVerticalEnd,
 			run: () => run().addColumnAfter().run()
+		},
+		{
+			id: 'sort-up',
+			label: 'Sort by this column',
+			icon: ArrowDownAZ,
+			run: () => void column('up')
+		},
+		{
+			id: 'sort-down',
+			label: 'Sort by this column, last first',
+			icon: ArrowDownZA,
+			run: () => void column('down')
+		},
+		{
+			id: 'total',
+			label: 'Add up this column',
+			icon: Sigma,
+			run: () => void column('total')
 		},
 		{
 			id: 'delete-row',
