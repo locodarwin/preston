@@ -2,9 +2,13 @@ package httpapi
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
+	"io"
+	"log/slog"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -12,8 +16,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/dbtest"
+	"github.com/locodarwin/preston/server/internal/mcptools"
+	"github.com/locodarwin/preston/server/internal/ratelimit"
+	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
 )
 
 // tooled is an agent that uses the tools, over the network.
@@ -256,5 +264,88 @@ func TestToolsNeedAToken(t *testing.T) {
 	}
 	if resp, raw := w.s.agent(t, w.changer).request("GET", "/mcp", nil); resp.StatusCode != http.StatusMethodNotAllowed {
 		t.Errorf("GET: %d %s", resp.StatusCode, raw)
+	}
+}
+
+// post sends one body to the endpoint as it is.
+func (c *client) post(t *testing.T, body string) (int, string) {
+	t.Helper()
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, c.base+"/mcp", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(raw)
+}
+
+const listTools = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+
+// One message at a time, each counted.
+func TestAnAgentIsHeldToTheLimits(t *testing.T) {
+	w := newTokenWorld(t, dbtest.Open(t))
+	a := w.s.agent(t, w.reader)
+	if code, got := a.post(t, " \n"+listTools); code != 200 || !strings.Contains(got, "find_notes") {
+		t.Fatalf("one message = %d %.200s", code, got)
+	}
+	for _, body := range []string{"[" + listTools + "]", "\n\t [" + strings.Repeat(listTools+",", 4999) + listTools + "]", "[]", "", "  "} {
+		if code, got := a.post(t, body); code != 400 || len(got) > 300 {
+			t.Errorf("%.20q = %d, %d bytes", body, code, len(got))
+		}
+	}
+	tight := newServerWith(t, dbtest.Open(t), func(d *Deps) { d.APIReadsPerMinute = 1 })
+	owner := tight.browser(t)
+	tight.setup(t, owner)
+	a = tight.token(t, owner, false)
+	for i := range 3 {
+		if code, got := a.post(t, listTools); code != 200 && i < 2 || code != 429 && i == 2 {
+			t.Errorf("message %d with room for 2 = %d %.200s", i+1, code, got)
+		}
+	}
+}
+
+// A bug in what a tool asks for, or in the tool, is an answer and not the end of the server.
+func TestAPanicUnderAToolIsAnAnswer(t *testing.T) {
+	h := &handlers{log: slog.New(slog.DiscardHandler), apiReads: ratelimit.New(100, 100),
+		inside: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte("half an answer"))
+			panic("a bug in a handler")
+		})}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.Mcp(w, r.WithContext(context.WithValue(r.Context(), authKey{}, &accounts.Authenticated{Token: &sqlitedb.ApiToken{}})))
+	}))
+	t.Cleanup(s.Close)
+	c := &client{t: t, http: &http.Client{Transport: bearer{"x"}}, base: s.URL}
+	if code, got := c.post(t, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_places","arguments":{}}}`); code != 200 || !strings.Contains(got, `"isError":true`) || strings.Contains(got, "bug") {
+		t.Errorf("= %d %s", code, got)
+	}
+	resp, err := within{h.inside, h.log}.RoundTrip(httptest.NewRequest(http.MethodGet, "/api/v1/me", nil))
+	if err != nil || resp.StatusCode != 500 {
+		t.Errorf("a request that panics = %v %v", resp, err)
+	}
+}
+
+type panics struct{}
+
+func (panics) RoundTrip(*http.Request) (*http.Response, error) { panic("a bug in a tool") }
+
+func TestAPanicInAToolIsAnAnswer(t *testing.T) {
+	here, there := mcp.NewInMemoryTransports()
+	if _, err := mcptools.Server(mcptools.Options{Server: "http://x.invalid", HTTP: &http.Client{Transport: panics{}}}).Connect(t.Context(), there, nil); err != nil {
+		t.Fatal(err)
+	}
+	c, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(), here, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	if _, err := c.CallTool(t.Context(), &mcp.CallToolParams{Name: "list_places"}); err == nil || strings.Contains(err.Error(), "bug") {
+		t.Errorf("= %v", err)
+	}
+	if _, err := c.ListTools(t.Context(), nil); err != nil {
+		t.Errorf("after it: %v", err)
 	}
 }

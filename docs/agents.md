@@ -45,7 +45,7 @@ The server has an MCP endpoint of its own at `/api/v1/mcp`. Settings, API tokens
 }
 ```
 
-It is the streamable HTTP transport, with no session and nothing sent unasked. An agent that only knows sign-in windows (OAuth) can't use it: Preston has tokens alone.
+It is the streamable HTTP transport, with no session and nothing sent unasked. It takes one message at a time and no batches, and each counts as a read against your limit. An agent that only knows sign-in windows (OAuth) can't use it: Preston has tokens alone.
 
 ## As a command
 

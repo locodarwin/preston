@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -46,6 +47,19 @@ func Server(o Options) *mcp.Server {
 	}
 	t := &tools{&client{Options: o, where: map[string]string{}}}
 	s := mcp.NewServer(&mcp.Implementation{Name: "preston", Title: "Preston", Version: version.Version}, &mcp.ServerOptions{Instructions: instructions})
+	// The library runs what is asked for in goroutines of its own, where a panic would end
+	// the program.
+	s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, r mcp.Request) (out mcp.Result, err error) {
+			defer func() {
+				if v := recover(); v != nil {
+					slog.Error("panic in a tool", "panic", v, "method", method)
+					out, err = nil, errors.New("something went wrong in Preston")
+				}
+			}()
+			return next(ctx, method, r)
+		}
+	})
 	no := false
 	read := func(name, title, desc string) *mcp.Tool {
 		return &mcp.Tool{Name: name, Description: desc, Annotations: &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &no}}
