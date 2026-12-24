@@ -42,6 +42,7 @@ var released = map[string]string{
 	"postgres/00006_history.sql": "9b661991088887ff542e5b68bcd79a627d2ef9336c090c8f136f553babf8cb7e",
 	"postgres/00007_agents.sql":  "78aaa7eae84f64007fdc1c6bf893cd958d60d8c4e369cc0bc18e98ddaf8e42c1",
 	"postgres/00008_asking.sql":  "b5f764ba936ce184ea41cf4b269035b5fc9070725e16761fa4680522384d3716",
+	"postgres/00009_capture.sql": "3911804be67783fbb196236a1861cd467ecd561505325336bb03ebe3a5dd7431",
 	"sqlite/00001_first.sql":     "bb455c2d33b17ecb7781a5e987e809aa2d1e0217ae63055e7a386bab9eaf3ad8",
 	"sqlite/00002_tags.sql":      "0949f56d0066322c8a762a66859843ed9e16c24024cd7f1d5f9d240aeedcf730",
 	"sqlite/00003_search.sql":    "82be5c20dd008126702d65318e3349e48f84a992060602add92421e3118e318a",
@@ -50,6 +51,7 @@ var released = map[string]string{
 	"sqlite/00006_history.sql":   "9b661991088887ff542e5b68bcd79a627d2ef9336c090c8f136f553babf8cb7e",
 	"sqlite/00007_agents.sql":    "1339f3f2a7943c8a58df630ad1c8901f0c4e5177e405ae3d1e14157083a628cc",
 	"sqlite/00008_asking.sql":    "695d520cbd2d8fe07bc252e013ee9e592b8b23d39fbb5ce1de3b4a3595bba73d",
+	"sqlite/00009_capture.sql":   "4a61f16c2edecaf666a0f1a56c8545cdb22bf1a93661f436191ca41dc6cd5c95",
 }
 
 func TestReleasedMigrationsNeverChange(t *testing.T) {
