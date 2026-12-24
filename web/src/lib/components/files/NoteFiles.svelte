@@ -4,7 +4,7 @@
 	// taken off the note unless the note is locked.
 	import { resolve } from '$app/paths';
 	import X from '@lucide/svelte/icons/x';
-	import { sizeWords } from '../../files';
+	import { sizeWords } from '../../sizes';
 	import { engine } from '../../sync/engine.svelte';
 	import type { StoredFile } from '../../sync/entities';
 	import { unlinkFile } from '../../sync/files';

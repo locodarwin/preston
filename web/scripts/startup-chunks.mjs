@@ -12,6 +12,7 @@
 //   app         the app's frame (sync, the sidebar, preferences), and what the
 //               notebook and a subnotebook's page share with others, such as buttons
 //   first       the rest of those two: from one, people go to the other
+//   fields      what the sign-in page shares with some of the app's, such as text boxes
 //   sign-in     what only the sign-in page needs
 //
 // Which modules these are is read from the build's own graph.
@@ -46,6 +47,8 @@ const FIRST = [
 /** Every other page of Preston; those under dev/ are nobody's first visit. */
 const PAGE = /\/src\/routes\/(?!dev\/).*\+(page|layout)\.svelte$/;
 const LIBRARY = /\/node_modules\//;
+/** What asks the browser for a passkey. */
+const PASSKEYS = /\/node_modules\/@simplewebauthn\//;
 /** The bundler's own helpers, which read nothing. */
 const RUNTIME = '\0rolldown/runtime.js';
 
@@ -80,6 +83,8 @@ export function startupChunks() {
 	let opening = new Set();
 	/** @type {Set<string>} */
 	let signIn = new Set();
+	/** @type {Set<string>} */
+	let fields = new Set();
 	// A file takes along what its modules import, unless a group before it has
 	// it: so each comes after the ones it is built on.
 	/** @type {{ name: string, test: (id: string) => boolean }[]} */
@@ -90,6 +95,7 @@ export function startupChunks() {
 		{ name: 'app-vendor', test: (id) => app.has(id) && LIBRARY.test(id) },
 		{ name: 'app', test: (id) => app.has(id) },
 		{ name: 'first', test: (id) => opening.has(id) },
+		{ name: 'fields', test: (id) => fields.has(id) },
 		{ name: 'sign-in', test: (id) => signIn.has(id) }
 	];
 	const groups = sets.map((set, i) => ({ ...set, priority: sets.length - i }));
@@ -126,7 +132,18 @@ export function startupChunks() {
 				importsOf
 			);
 			for (const id of opening) if (elsewhere.has(id)) app.add(id);
+			const shared = [...signIn].filter((id) => elsewhere.has(id));
 			for (const id of signIn) if (elsewhere.has(id)) signIn.delete(id);
+			// Left in no file, they would be taken along with the sign-in page, and it with them
+			// by each page that has a text box. Passkeys are for few of them, and stay apart.
+			fields = new Set(
+				[...shared].filter(
+					(id) =>
+						!base.has(id) &&
+						!app.has(id) &&
+						![...reached([id], importsOf)].some((on) => PASSKEYS.test(on))
+				)
+			);
 			// These stay files of their own: SvelteKit looks for them.
 			for (const id of root) base.delete(id);
 		},

@@ -10,7 +10,8 @@
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { menu, type MenuSource } from '../../contextMenu.svelte';
-	import { pathTo, sizeWords } from '../../files';
+	import { pathTo } from '../../files';
+	import { sizeWords } from '../../sizes';
 	import { engine } from '../../sync/engine.svelte';
 	import type { Usage } from '../../sync/files';
 	import FolderIcon from './FolderIcon.svelte';

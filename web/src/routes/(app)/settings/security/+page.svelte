@@ -4,10 +4,10 @@
 	import { page } from '$app/state';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import { api, call, messageOf, type Schemas } from '#lib/api/client.js';
-	import { browserSupportsWebAuthn, registerPasskey } from '#lib/api/passkeys.js';
+	import { browserSupportsPasskeys } from '#lib/api/passkeySupport.js';
 	import Button from '#lib/components/Button.svelte';
 	import SecurityLog from '#lib/components/SecurityLog.svelte';
-	import SecondStep from '#lib/components/security/SecondStep.svelte';
+	import { pagePart } from '#lib/pagePart.js';
 	import { deviceName } from '#lib/device.js';
 	import { session } from '#lib/session.svelte.js';
 	import { signOutHere, warnOfUnsent, type Agreed } from '#lib/signout.js';
@@ -22,7 +22,7 @@
 	let older = $state(false);
 	let confirming = $state<string | null>(null);
 	let busy = $state(false);
-	const canAdd = $derived(session.passkeys && browserSupportsWebAuthn());
+	const canAdd = $derived(session.passkeys && browserSupportsPasskeys());
 
 	async function load() {
 		let page: Schemas['SecurityEventPage'];
@@ -63,6 +63,7 @@
 	async function add() {
 		busy = true;
 		try {
+			const { registerPasskey } = await import('#lib/api/passkeys.js');
 			await registerPasskey(deviceName(navigator.userAgent));
 			toasts.show('Passkey added');
 			await load();
@@ -137,10 +138,12 @@
 		<SecurityLog {events} {more} busy={older} onmore={showOlder} />
 	</section>
 {:else}
-	<SecondStep
-		adding={page.url.searchParams.get('add') === 'app'}
-		onchange={() => load().catch((err) => toasts.error(messageOf(err)))}
-	/>
+	{#await pagePart(() => import('#lib/components/security/SecondStep.svelte')) then { default: SecondStep }}
+		<SecondStep
+			adding={page.url.searchParams.get('add') === 'app'}
+			onchange={() => load().catch((err) => toasts.error(messageOf(err)))}
+		/>
+	{/await}
 
 	<section class="half">
 		<h2>Passkeys</h2>

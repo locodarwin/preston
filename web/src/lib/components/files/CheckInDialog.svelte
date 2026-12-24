@@ -4,7 +4,8 @@
 	// checks the file in with it, or check in without changes. Loaded when
 	// Check in is chosen.
 	import { announce } from '../../announce.svelte';
-	import { checkedOutSince, sizeWords } from '../../files';
+	import { checkedOutSince } from '../../files';
+	import { sizeWords } from '../../sizes';
 	import { engine } from '../../sync/engine.svelte';
 	import type { StoredFile } from '../../sync/entities';
 	import { checkIn, checkInWith, CheckoutError } from '../../sync/checkout';

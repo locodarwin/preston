@@ -46,10 +46,10 @@
 		pathTo,
 		pickedFolder,
 		readDropped,
-		sizeWords,
 		splitName,
 		type Picked
 	} from '../../files';
+	import { sizeWords } from '../../sizes';
 	import { uploads } from '../../fileUploads.svelte';
 	import { Growing } from '../../growing.svelte';
 	import { immersive } from '../../ui.svelte';

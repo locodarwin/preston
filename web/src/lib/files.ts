@@ -135,17 +135,6 @@ export function badgeOf(name: string, mime = ''): { text: string; color: Palette
 	return { text: text.slice(0, 6).toUpperCase(), color: BADGE_COLORS[kind] };
 }
 
-/** A number of bytes as people read it. */
-export function sizeWords(n: number): string {
-	if (n < 1024) return `${n} B`;
-	if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-	if (n < 1024 * 1024 * 1024) {
-		const mb = n / 1024 / 1024;
-		return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
-	}
-	return `${(n / 1024 / 1024 / 1024).toFixed(1)} GB`;
-}
-
 /** The name and the extension (with its dot), as "Plan" and ".docx". */
 export function splitName(name: string): [string, string] {
 	const lower = name.toLowerCase();

@@ -28,10 +28,10 @@
 		heldBy,
 		KIND_NAMES,
 		kindOf,
-		sizeWords,
 		versionUrl,
 		type FileKind
 	} from '../../files';
+	import { sizeWords } from '../../sizes';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { StoredFile } from '../../sync/entities';

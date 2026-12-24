@@ -73,6 +73,29 @@ test('topics open offline once the app has loaded', async ({ page, context }) =>
 	await context.setOffline(false);
 });
 
+test('pages whose parts load after them open offline as well', async ({ page, context }) => {
+	await page.goto('/help');
+	await page.waitForFunction(() => navigator.serviceWorker?.controller !== null);
+	await context.setOffline(true);
+	await page.goto('/files');
+	await expect(page.getByRole('heading', { level: 1, name: 'Files' })).toBeVisible();
+	await expect(
+		page
+			.locator('#main')
+			.getByRole('button', { name: /^Subnotebooks/ })
+			.first()
+	).toBeVisible();
+	await page.goto('/today');
+	await expect(page.locator('.doc-body[contenteditable="true"]:visible')).toBeVisible();
+	await page.goto('/settings/security');
+	await expect(page.getByRole('heading', { name: 'Second step' })).toBeVisible();
+	await page.goto('/settings/keyboard');
+	await expect(page.getByLabel(/Find a (command|shortcut)/).first()).toBeVisible();
+	await page.goto('/settings/tokens');
+	await expect(page.getByRole('heading', { name: 'API tokens' }).first()).toBeVisible();
+	await context.setOffline(false);
+});
+
 test('the shortcut reference shows keys, and finds them by name', async ({ page }) => {
 	await page.goto('/help/shortcuts');
 	await expect(page.getByRole('row', { name: /^Quick note/ })).toContainText('N');
