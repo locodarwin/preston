@@ -1,7 +1,8 @@
 // The commands the keyboard can run, with their default keys: the one
 // list every key handler, hint, empty state, the ? sheet, the help pages
 // and Settings, Keyboard read. A new shortcut is an entry here, matched
-// with keymap.match(scope, e). Plain data, so node tests can import it.
+// with keymap.match(scope, e). Plain data, so node tests can import it. What the
+// help pages say more of one is in about.ts, which no other page loads.
 import type { Binding } from './chord';
 
 /** Where a key works: anywhere, or while one kind of thing has focus. */
@@ -21,8 +22,6 @@ export interface Command {
 	inFields?: true;
 	/** Acts on key repeat (moves); everything else ignores a held key. */
 	repeat?: true;
-	/** One longer sentence for the help pages. */
-	help?: string;
 }
 
 /**
@@ -42,23 +41,25 @@ export const COMMANDS = [
 		name: 'Command palette',
 		scope: 'anywhere',
 		keys: ['Mod+k'],
-		inFields: true,
-		help: 'Go anywhere and do anything by typing: notes, subnotebooks and commands.'
+		inFields: true
 	},
-	{ id: 'search', name: 'Search the notebook', scope: 'anywhere', keys: ['/'] },
+	{
+		id: 'search',
+		name: 'Search the notes',
+		scope: 'anywhere',
+		keys: ['/']
+	},
 	{
 		id: 'note.quick',
 		name: 'Quick note',
 		scope: 'anywhere',
-		keys: ['n'],
-		help: 'Opens a small window to write a note in, wherever you are. It goes in Unfiled unless you pick a subnotebook.'
+		keys: ['n']
 	},
 	{
 		id: 'note.tag',
 		name: 'Add a tag',
 		scope: 'anywhere',
-		keys: ['t'],
-		help: 'To the note that is open, the one the keyboard is on in the list, or all those selected.'
+		keys: ['t']
 	},
 	{ id: 'subnotebook.new', name: 'New subnotebook', scope: 'anywhere', keys: [] },
 	{ id: 'help', name: 'Show keyboard shortcuts', scope: 'anywhere', keys: ['?', 'Mod+/'] },
@@ -74,8 +75,7 @@ export const COMMANDS = [
 		name: 'Show or hide the list of notes',
 		scope: 'anywhere',
 		keys: ['Mod+.'],
-		inFields: true,
-		help: 'In a subnotebook and in Unfiled.'
+		inFields: true
 	},
 	{
 		id: 'write.misspelling-next',
@@ -83,8 +83,7 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: ['F7'],
 		inFields: true,
-		repeat: true,
-		help: 'While writing: goes to it and selects it.'
+		repeat: true
 	},
 	{
 		id: 'write.misspelling-prev',
@@ -124,8 +123,7 @@ export const COMMANDS = [
 		scope: 'note',
 		keys: [],
 		fixed: ['ArrowLeft', 'ArrowRight'],
-		remappable: false,
-		help: 'Left folds a note with others under it, or goes to the one it is under. Right unfolds it, or goes into it.'
+		remappable: false
 	},
 	{ id: 'note.open', name: 'Open the note', scope: 'note', keys: [], fixed: ['Enter'] },
 	{ id: 'note.new', name: 'Add a note under it', scope: 'note', keys: ['a'] },
@@ -134,8 +132,7 @@ export const COMMANDS = [
 		id: 'note.pick',
 		name: 'Select or unselect',
 		scope: 'note',
-		keys: ['Space'],
-		help: 'Moving, or moving to the trash, then takes all the notes selected, in one step to undo.'
+		keys: ['Space']
 	},
 	{
 		id: 'note.pick-next',
@@ -171,8 +168,7 @@ export const COMMANDS = [
 		id: 'note.move',
 		name: 'Move somewhere else',
 		scope: 'note',
-		keys: ['m'],
-		help: 'The note, or all those selected.'
+		keys: ['m']
 	},
 	{ id: 'note.lock', name: 'Lock or unlock', scope: 'note', keys: ['x'] },
 	{ id: 'note.move-up', name: 'Move up', scope: 'note', keys: ['Alt+ArrowUp'], repeat: true },
@@ -194,8 +190,7 @@ export const COMMANDS = [
 		id: 'note.delete',
 		name: 'Move to the trash',
 		scope: 'note',
-		keys: ['Delete', 'Backspace'],
-		help: 'The note, or all those selected. The message that follows has Undo, and the trash keeps them for 30 days.'
+		keys: ['Delete', 'Backspace']
 	},
 
 	{
@@ -212,16 +207,14 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['Alt+F10'],
-		remappable: false,
-		help: "The bar over selected words, or a note's toolbar when none are selected; Escape goes back to the text."
+		remappable: false
 	},
 	{
 		id: 'doc.comment',
 		name: 'Comment on the selected words, or on the note',
 		scope: 'elsewhere',
 		keys: ['Mod+Shift+m', 'Mod+Alt+m'],
-		inFields: true,
-		help: 'In a note: on the words selected, or with none selected, on the note as a whole.'
+		inFields: true
 	},
 	{
 		id: 'doc.image-grow',
@@ -229,8 +222,7 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: ['Mod+>'],
 		inFields: true,
-		repeat: true,
-		help: 'In notes and comments: 5 points of the width it sits in at a time.'
+		repeat: true
 	},
 	{
 		id: 'doc.image-shrink',
@@ -294,8 +286,7 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['ArrowLeft', 'ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowRight', 'Home', 'End'],
-		remappable: false,
-		help: 'On the edge beside them; Shift takes bigger steps, Home and End go narrowest and widest.'
+		remappable: false
 	},
 	{
 		id: 'avatar.move',
@@ -312,8 +303,7 @@ export const COMMANDS = [
 			'Shift+ArrowUp',
 			'Shift+ArrowDown'
 		],
-		remappable: false,
-		help: 'On the picture in the cropper; Shift takes bigger steps.'
+		remappable: false
 	},
 	{
 		id: 'avatar.zoom',
@@ -321,8 +311,7 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['+', '-'],
-		remappable: false,
-		help: 'On the picture in the cropper: plus zooms in and minus zooms out, about the middle.'
+		remappable: false
 	},
 	{
 		id: 'diagram.move',
@@ -339,8 +328,7 @@ export const COMMANDS = [
 			'Shift+ArrowUp',
 			'Shift+ArrowDown'
 		],
-		remappable: false,
-		help: 'On a diagram shown full screen; Shift takes bigger steps.'
+		remappable: false
 	},
 	{
 		id: 'diagram.zoom',
@@ -348,8 +336,7 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['+', '-', '0'],
-		remappable: false,
-		help: 'On a diagram shown full screen: plus zooms in, minus zooms out, and zero fits it to the window.'
+		remappable: false
 	},
 	{
 		id: 'diagram.leave',
@@ -357,8 +344,7 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['Escape'],
-		remappable: false,
-		help: "In a diagram's source, in a note: the diagram stays picked, and Enter goes back into its source."
+		remappable: false
 	},
 	{
 		id: 'drawing.move',
@@ -375,8 +361,7 @@ export const COMMANDS = [
 			'Shift+ArrowUp',
 			'Shift+ArrowDown'
 		],
-		remappable: false,
-		help: 'In the drawing editor, by a step of the grid; Shift moves a single pixel.'
+		remappable: false
 	},
 	{
 		id: 'drawing.edit',
@@ -384,8 +369,7 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['Enter'],
-		remappable: false,
-		help: 'In the drawing editor. Enter again, or Escape, finishes.'
+		remappable: false
 	},
 	{
 		id: 'drawing.delete',
@@ -393,8 +377,7 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['Delete', 'Backspace'],
-		remappable: false,
-		help: 'In the drawing editor; lines joined to them go too.'
+		remappable: false
 	},
 	{
 		id: 'drawing.undo',
@@ -402,8 +385,7 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['Mod+z', 'Mod+Shift+z', 'Mod+y'],
-		remappable: false,
-		help: 'In the drawing editor: its own changes, back to when it opened.'
+		remappable: false
 	},
 	{
 		id: 'drawing.duplicate',
@@ -411,8 +393,7 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['Mod+d', 'Mod+a'],
-		remappable: false,
-		help: 'In the drawing editor.'
+		remappable: false
 	},
 	{
 		id: 'theme.undo',
