@@ -87,6 +87,8 @@
 		ontemplate?: (id: string) => void;
 		/** The list of notes, for the panel beside the note. */
 		tree: Snippet;
+		/** What else its menu has, as its row's has (Notes.svelte). */
+		more?: (note: Note) => MenuItem[];
 		/** For a day that is not written in yet: what it starts with, and why some things can't be done. */
 		unmade?: Unmade;
 		/** Shown over the title, and at the end of the note. */
@@ -109,6 +111,7 @@
 		ontag,
 		ontemplate,
 		tree,
+		more,
 		unmade,
 		over,
 		end
@@ -669,6 +672,7 @@
 							unavailable: moreWhy(moveReason)
 						},
 						{ id: 'lock', label: locked ? 'Unlock note' : 'Lock note', run: toggleLock },
+						...(more?.(note) ?? []),
 						'separator' as const,
 						{
 							id: 'delete',

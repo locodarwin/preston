@@ -2,6 +2,7 @@
 	// The notes of a subnotebook in a tree, or a person's unfiled ones in a list,
 	// which folds away, beside the note shown. On a phone the list and the note
 	// take the screen in turn.
+	import ArrowDownUp from '@lucide/svelte/icons/arrow-down-up';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
@@ -11,23 +12,25 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { announce } from '../../announce.svelte';
-	import type { MenuSource } from '../../contextMenu.svelte';
+	import type { MenuItem, MenuSource } from '../../contextMenu.svelte';
 	import type { CommandId } from '../../keys/commands';
 	import { here } from '../../keys/here.svelte';
 	import { keymap } from '../../keys/keymap.svelte';
 	import { layout, NOTE_TREE } from '../../layout.svelte';
 	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../noteLock';
 	import { noteHref, noteTitle, placeHref, placeName, whereIs } from '../../notes';
+	import { listedNotes, SORT_NAMES } from '../../noteOrder';
 	import { mayEdit } from '../../subnotebookRole';
 	import { canOrganize } from '../../roles';
 	import { session } from '../../session.svelte';
-	import { createSubnotebook } from '../../sync/data';
+	import { createSubnotebook, updateSubnotebook } from '../../sync/data';
 	import { engine } from '../../sync/engine.svelte';
-	import type { Note } from '../../sync/entities';
+	import { SORTS, type Note } from '../../sync/entities';
 	import {
 		createNote,
 		deleteNotes,
 		moveNotes,
+		pinNotes,
 		restoreNote,
 		setNoteLock,
 		whatGoes
@@ -94,9 +97,22 @@
 	const organize = $derived(!session.notebook || canOrganize(session.notebook.role));
 	const editable = $derived(!!days || mayEdit(ws, subnotebookId));
 	const unfiled = $derived(!days && subnotebookId === null);
-	const notes = $derived(days?.list ?? replica?.notes(subnotebookId) ?? []);
 	/** In the order they are listed. */
-	const listed = $derived(unfiled ? (replica?.unfiled() ?? []) : notes);
+	const notes = $derived(days?.list ?? (replica ? listedNotes(replica, subnotebookId) : []));
+	const sortBy = $derived(replica?.anySubnotebook(subnotebookId ?? '')?.sortBy ?? 'hand');
+	const sortMenu = () => ({
+		name: 'Sort the notes',
+		kind: 'for everyone who sees this subnotebook',
+		items: SORTS.map((by) => ({
+			id: by,
+			label: SORT_NAMES[by],
+			checked: by === sortBy,
+			run: async () => {
+				await updateSubnotebook(ws, subnotebookId!, { sort_by: by });
+				announce(`Sorted: ${SORT_NAMES[by]}`);
+			}
+		}))
+	});
 	const place = $derived(days ? 'Daily notes' : replica ? placeName(replica, subnotebookId) : '');
 	const emptyHint = $derived(
 		unfiled
@@ -120,8 +136,8 @@
 		const last = untrack(() => lastNote(where));
 		return (
 			notes.find((p) => p.id === last) ??
-			(unfiled ? undefined : listed.find((p) => !p.parentId)) ??
-			listed[0]
+			(unfiled ? undefined : notes.find((p) => !p.parentId)) ??
+			notes[0]
 		);
 	});
 	$effect(() => {
@@ -141,7 +157,11 @@
 	});
 	/** The notes beside one: those here, or those where it was moved to. */
 	const beside = (p: Note): Note[] =>
-		!days && p.subnotebookId === subnotebookId ? notes : (replica?.notes(p.subnotebookId) ?? []);
+		!days && p.subnotebookId === subnotebookId
+			? notes
+			: replica
+				? listedNotes(replica, p.subnotebookId)
+				: [];
 	// Words of this person's that lose their place on a note are kept, the note open or not.
 	$effect(() => {
 		const notebook = ws;
@@ -215,7 +235,7 @@
 	$effect(() => here.set('tree', () => void toggleTree()));
 
 	let words = $state('');
-	const found = $derived(words.trim() ? findNotes(listed, words) : null);
+	const found = $derived(words.trim() ? findNotes(notes, words) : null);
 	$effect(() => {
 		if (found) announce(`${found.length} ${found.length === 1 ? 'note' : 'notes'} found`, 500);
 	});
@@ -256,7 +276,7 @@
 
 	// Picking several, to move or delete them together.
 	const picking = new Picking(
-		() => (!editable ? [] : unfiled || days ? listed : treeOrder(notes)),
+		() => (!editable ? [] : unfiled || days ? notes : treeOrder(notes)),
 		(n) => announce(n ? `${n} selected` : 'None selected')
 	);
 	const pick = $derived(editable ? picking : null);
@@ -509,6 +529,29 @@
 		if (why) toasts.show(why);
 		else moving = p;
 	}
+	/** Pins notes to the top of their list, or unpins them if all are. */
+	async function pin(what: Note[]) {
+		const on = what.some((p) => !p.pinnedAt);
+		await pinNotes(
+			ws,
+			what.filter((p) => !p.pinnedAt === on).map((p) => p.id),
+			on
+		);
+		const said = what.length === 1 ? noteTitle(what[0]) : plural(what.length);
+		announce(on ? `Pinned ${said} to the top` : `Unpinned ${said}`);
+	}
+	/** What else is done to a note, the same in its row's menu and in its own. */
+	function more(p: Note): MenuItem[] {
+		if (days || !mayEdit(ws, p.subnotebookId)) return [];
+		return [
+			{
+				id: 'pin',
+				label: p.pinnedAt ? 'Unpin' : 'Pin to the top',
+				command: 'note.pin',
+				run: () => pin([p])
+			}
+		];
+	}
 	/** What a key pressed on a row does (keys/commands.ts, "note"). */
 	function command(id: CommandId, on: string) {
 		const p = notes.find((x) => x.id === on);
@@ -526,6 +569,8 @@
 				return picking.picked.length ? void (movingPicked = true) : askMove(p);
 			case 'note.lock':
 				return void toggleLock(p);
+			case 'note.pin':
+				return days ? undefined : void pin([p]);
 			case 'note.delete':
 				return void remove(picking.picked.length ? picking.picked : [p]);
 		}
@@ -543,6 +588,8 @@
 						count: picking.picked.length,
 						move: () => (movingPicked = true),
 						tag: tagPicked,
+						pinned: picking.picked.every((p) => p.pinnedAt),
+						pin: () => pin(picking.picked),
 						remove: () => remove(picking.picked),
 						clear: picking.clear
 					})
@@ -564,6 +611,7 @@
 					pick: () => picking.set(id, !picking.has(id), []),
 					locked: isLocked(p),
 					lock: () => toggleLock(p),
+					more: more(p),
 					why: {
 						rename: lockReason(notes, id, 'rename'),
 						move: lockReason(notes, id, 'move'),
@@ -580,7 +628,7 @@
 {#snippet list(pick: Picking | null = null)}
 	{#if unfiled || days}
 		<NoteList
-			notes={listed}
+			{notes}
 			current={note?.id ?? null}
 			label={days ? 'Days' : 'Unfiled notes'}
 			under={days?.under}
@@ -606,6 +654,7 @@
 			oncommand={command}
 			{carry}
 			touch={phone}
+			byHand={sortBy === 'hand'}
 		/>
 	{/if}
 {/snippet}
@@ -646,6 +695,13 @@
 					>
 				{/if}
 				{#if editable && !unfiled && !days && notes.length}
+					<SheetButton
+						class="tool"
+						label="Sort the notes"
+						title={`Sort the notes. Now: ${SORT_NAMES[sortBy]}`}
+						sheet={phone}
+						menu={sortMenu}><ArrowDownUp size={phone ? 20 : 15} /></SheetButton
+					>
 					<button
 						class="tool"
 						type="button"
@@ -787,6 +843,7 @@
 			ontag={tagOne}
 			ontemplate={organize ? (id) => void openTemplates(id) : undefined}
 			tree={list}
+			{more}
 			unmade={days?.unmade}
 			over={days?.over}
 			end={days?.end}

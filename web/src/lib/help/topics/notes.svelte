@@ -54,6 +54,21 @@
 	notes goes back to it from a note.
 </p>
 
+<h2 id="sorting" tabindex="-1">Sorting and pinning</h2>
+<p>
+	Sort the notes, above the list, lists a subnotebook's notes by hand, by name, by when they were
+	last changed or by when they were made. It is the same for everyone in the subnotebook. By hand is
+	the order you dragged them into: it is kept while another is chosen, and comes back when you
+	choose By hand again. Unfiled always starts with the newest.
+</p>
+<p>
+	Pin to the top, in a note's menu, keeps a note above the rest however they are sorted<Keys
+		id="note.pin"
+		lead=", and "
+		trail=" does it with the note focused in the list"
+	/>. A note under another one goes to the top of those beside it. Unpin lets it go.
+</p>
+
 <h2 id="several" tabindex="-1">Several notes at once</h2>
 <p>
 	Tick the boxes beside notes in the list to move them, or put them in the trash, together. In a

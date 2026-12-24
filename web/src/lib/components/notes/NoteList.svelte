@@ -4,6 +4,7 @@
 	// so it opens in a new tab as any does. Picking several goes at a row's start.
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Lock from '@lucide/svelte/icons/lock';
+	import Pin from '@lucide/svelte/icons/pin';
 	import { ago } from '../../ago';
 	import { menu, type MenuSource } from '../../contextMenu.svelte';
 	import type { CommandId } from '../../keys/commands';
@@ -192,6 +193,9 @@
 						: null}><FileText size={touch ? 18 : 14} /></span
 				>
 				<span class="title">{title}</span>
+				{#if note.pinnedAt && !under}<span class="icon" title="Pinned to the top"
+						><Pin size={12} /><span class="visually-hidden">Pinned</span></span
+					>{/if}
 				{#if note.lockedBy}<span class="icon"
 						><Lock size={12} /><span class="visually-hidden">Locked</span></span
 					>{/if}

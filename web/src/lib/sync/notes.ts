@@ -69,7 +69,9 @@ export async function createNote(
 				title: note.title?.trim() ?? '',
 				body: note.body ?? '',
 				...(tags.length ? { tags } : {}),
-				sort_key: keyAfter(replica.withArchived(subnotebookId).filter((p) => p.parentId === parentId)),
+				sort_key: keyAfter(
+					replica.withArchived(subnotebookId).filter((p) => p.parentId === parentId)
+				),
 				deleted_at: null
 			}));
 			if (template) addFields(ws, id, template.fields);

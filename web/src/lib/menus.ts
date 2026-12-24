@@ -173,6 +173,9 @@ export function pickedMenu(p: {
 	count: number;
 	move: () => unknown;
 	tag: () => unknown;
+	/** Whether all of them are pinned, and pinning those that aren't, or unpinning them. */
+	pinned: boolean;
+	pin: () => unknown;
 	remove: () => unknown;
 	clear: () => unknown;
 }): MenuSpec {
@@ -182,6 +185,12 @@ export function pickedMenu(p: {
 		items: [
 			{ id: 'move', label: 'Move to…', command: 'note.move', run: p.move },
 			{ id: 'tags', label: 'Tags…', command: 'note.tag', run: p.tag },
+			{
+				id: 'pin',
+				label: p.pinned ? 'Unpin' : 'Pin to the top',
+				command: 'note.pin',
+				run: p.pin
+			},
 			{ id: 'none', label: 'Select none', command: 'note.pick-none', run: p.clear },
 			sep,
 			{
@@ -217,6 +226,8 @@ export function noteMenu(p: {
 	/** Whether the note is locked (noteLock.ts), and locking or unlocking it. */
 	locked: boolean;
 	lock: () => unknown;
+	/** What else is done to it, the same here and in its own menu (Notes.svelte). */
+	more: MenuItem[];
 	/** Why it can't be renamed, moved or deleted just now, or null. */
 	why: { rename: string | null; move: string | null; delete: string | null };
 }): MenuSpec {
@@ -259,6 +270,7 @@ export function noteMenu(p: {
 			unavailable: p.locked ? 'This note is locked. Unlock it to change its tags.' : undefined
 		},
 		{ id: 'lock', label: p.locked ? 'Unlock' : 'Lock', command: 'note.lock', run: p.lock },
+		...p.more,
 		sep,
 		{
 			id: 'delete',

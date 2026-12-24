@@ -174,6 +174,7 @@ export const COMMANDS = [
 		keys: ['m']
 	},
 	{ id: 'note.lock', name: 'Lock or unlock', scope: 'note', keys: ['x'] },
+	{ id: 'note.pin', name: 'Pin to the top, or unpin', scope: 'note', keys: ['p'] },
 	{ id: 'note.move-up', name: 'Move up', scope: 'note', keys: ['Alt+ArrowUp'], repeat: true },
 	{
 		id: 'note.move-down',

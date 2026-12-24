@@ -61,11 +61,7 @@ export function outermost<T extends InTree>(all: T[], ids: Iterable<string>): T[
  * it that are there too, then it, then what went with it, each after the one it is in. `at`
  * says when one went, or null for one that did not.
  */
-export function comeBack<T extends InTree>(
-	all: T[],
-	row: T,
-	at: (row: T) => string | null
-): T[] {
+export function comeBack<T extends InTree>(all: T[], row: T, at: (row: T) => string | null): T[] {
 	const above: T[] = [];
 	for (
 		let up = all.find((x) => x.id === row.parentId);

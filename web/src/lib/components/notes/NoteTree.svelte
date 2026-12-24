@@ -37,15 +37,18 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Lock from '@lucide/svelte/icons/lock';
+	import Pin from '@lucide/svelte/icons/pin';
 	import { tick, untrack } from 'svelte';
 	import { announce } from '../../announce.svelte';
 	import { menu, type MenuSource } from '../../contextMenu.svelte';
 	import type { CommandId } from '../../keys/commands';
 	import { keymap } from '../../keys/keymap.svelte';
 	import { lockReason } from '../../noteLock';
+	import { keysBeside, SORTED_MESSAGE } from '../../noteOrder';
 	import { noteTitle } from '../../notes';
 	import type { Note } from '../../sync/entities';
 	import { moveNote } from '../../sync/notes';
+	import { bySortKey } from '../../sync/sortkey';
 	import { toasts } from '../../toasts.svelte';
 	import { carrying, type Load } from './carrying.svelte';
 	import { childrenOf, treeItems } from './noteList';
@@ -53,7 +56,7 @@
 
 	interface Props {
 		ws: string;
-		/** The subnotebook's live notes, in order. */
+		/** The subnotebook's live notes, in the order they are shown. */
 		notes: Note[];
 		/** The note shown, if it is one of these. */
 		current: string | null;
@@ -74,6 +77,8 @@
 		pick?: Pick | null;
 		/** What dragging a note takes to a place in the left pane. */
 		carry?: (noteId: string) => Load | null;
+		/** Whether their order is the one they were put in. Another decides it by itself. */
+		byHand?: boolean;
 	}
 
 	let {
@@ -88,7 +93,8 @@
 		fixed = false,
 		touch = false,
 		pick = null,
-		carry
+		carry,
+		byHand = true
 	}: Props = $props();
 
 	const byId = $derived(new Map(notes.map((p) => [p.id, p])));
@@ -200,13 +206,13 @@
 		const i = sibs.findIndex((p) => p.id === id);
 		const name = noteTitle(note);
 		if (how === 'up' || how === 'down') {
+			if (!byHand) return void toasts.show(SORTED_MESSAGE);
 			const to = how === 'up' ? i - 1 : i + 1;
-			if (to < 0 || to >= sibs.length) return;
-			const others = sibs.filter((p) => p.id !== id);
+			// Pinned notes stay above the rest.
+			if (!sibs[to] || !sibs[to].pinnedAt !== !note.pinnedAt) return;
 			await moveNote(ws, id, {
 				parentId: note.parentId,
-				before: others[to - 1]?.sortKey ?? null,
-				after: others[to]?.sortKey ?? null
+				...keysBeside(sibs, note, sibs[to], how === 'up' ? 'before' : 'after')
 			});
 			announce(`Moved ${name} to ${to + 1} of ${sibs.length}`);
 		} else if (how === 'in') {
@@ -216,12 +222,9 @@
 		} else {
 			const parent = byId.get(note.parentId ?? '');
 			if (!parent) return announce(`${name} is already at the top level.`);
-			const theirs = siblingsOf(parent);
-			const at = theirs.findIndex((p) => p.id === parent.id);
 			await moveNote(ws, id, {
 				parentId: parent.parentId,
-				before: parent.sortKey,
-				after: theirs[at + 1]?.sortKey ?? null
+				...keysBeside(siblingsOf(parent), note, parent, 'after')
 			});
 			announce(`Moved ${name} out, after ${noteTitle(parent)}`);
 		}
@@ -229,7 +232,7 @@
 	}
 	/** Puts a note last under another. */
 	async function into(note: Note, over: Note) {
-		const kids = (children.get(over.id) ?? []).filter((p) => p.id !== note.id);
+		const kids = (children.get(over.id) ?? []).filter((p) => p.id !== note.id).sort(bySortKey);
 		unfold([over.id]);
 		await moveNote(ws, note.id, {
 			parentId: over.id,
@@ -388,13 +391,10 @@
 		const why = lockReason(notes, d.id, 'move');
 		if (why) return void toasts.show(why);
 		if (target.where === 'into') return into(note, onto);
-		const sibs = siblingsOf(onto).filter((p) => p.id !== d.id);
-		const at = sibs.findIndex((p) => p.id === onto.id);
-		const first = target.where === 'before';
+		if (!byHand && note.parentId === onto.parentId) return void toasts.show(SORTED_MESSAGE);
 		await moveNote(ws, d.id, {
 			parentId: onto.parentId,
-			before: first ? (sibs[at - 1]?.sortKey ?? null) : onto.sortKey,
-			after: first ? onto.sortKey : (sibs[at + 1]?.sortKey ?? null)
+			...keysBeside(siblingsOf(onto), note, onto, target.where)
 		});
 		announce(`Moved ${noteTitle(note)} ${target.where} ${noteTitle(onto)}`);
 	}
@@ -424,7 +424,7 @@
 			aria-selected={note.id === current}
 			aria-current={note.id === current ? 'page' : undefined}
 			aria-checked={pick ? pick.has(note.id) : undefined}
-			aria-label={note.lockedBy ? `${title}, locked` : title}
+			aria-label={`${title}${note.pinnedAt ? ', pinned' : ''}${note.lockedBy ? ', locked' : ''}`}
 			data-note-row={note.id}
 			use:menu={menuOf?.(note.id) ?? (() => null)}
 			tabindex={note.id === active ? 0 : -1}
@@ -484,6 +484,8 @@
 					: null}><FileText size={touch ? 18 : 14} /></span
 			>
 			<span class="title">{title}</span>
+			{#if note.pinnedAt}<span class="locked" title="Pinned to the top"><Pin size={12} /></span
+				>{/if}
 			{#if note.lockedBy}<span class="locked" title="Locked"><Lock size={12} /></span>{/if}
 			{#if item.kids && !open.has(note.id)}<span class="count tabular" aria-hidden="true"
 					>{item.under}</span

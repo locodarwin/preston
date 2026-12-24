@@ -34,6 +34,11 @@ export const HELP: Topic[] = [
 				keywords: ['drag', 'reorder', 'order', 'tree', 'list', 'fold', 'move to', 'under', 'menu']
 			},
 			{
+				id: 'sorting',
+				title: 'Sorting and pinning',
+				keywords: ['sort', 'order', 'by name', 'by date', 'newest', 'pin', 'unpin', 'top', 'first']
+			},
+			{
 				id: 'several',
 				title: 'Several notes at once',
 				keywords: [
