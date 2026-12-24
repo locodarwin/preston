@@ -21,6 +21,8 @@ export interface Entry {
 	schema: number;
 	/** Whoever made them. */
 	user?: string;
+	/** An edit it takes the place of (engine.svelte.ts). */
+	over?: string;
 }
 
 function read(): Entry[] {

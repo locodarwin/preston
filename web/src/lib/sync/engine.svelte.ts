@@ -99,11 +99,20 @@ interface Writing {
 	rows: Part[];
 	schema: number;
 	user?: string;
+	/** An edit that this one goes on from, not to be sent any more: the typing before it in one field. */
+	over?: string;
 }
 
 /** How long until what could not be written is tried again, in milliseconds: twice as late each time. */
 const WRITE_AGAIN = 500;
 const WRITE_LATEST = 30_000;
+
+/**
+ * When typing in a field is sent, in milliseconds: this long after its last save, and this
+ * long after the first that was not sent, if whoever types it does not pause.
+ */
+const TYPED_PAUSE = 1000;
+const TYPED_LATEST = 5000;
 
 /** How long an edit that is only in the page may take to reach the server before that is said, in milliseconds. */
 const SENT_WITHIN = 2000;
@@ -220,12 +229,17 @@ class SyncEngine {
 		return this.#subnotebooks.get(ws)?.[subnotebookId];
 	}
 	#onlineListener = () => this.#reconnect(0);
+	/** A phone may stop an app put aside, so what was typed goes at once (openTexts.ts saves it first). */
+	#asideListener = () => {
+		if (this.#typing && document.visibilityState === 'hidden') this.#scheduleFlush();
+	};
 
 	/** Loads and syncs the given notebooks, and stays connected. */
 	async start(notebookIds: string[]) {
 		this.#running = true;
 		this.#isAsked = false;
 		window.addEventListener('online', this.#onlineListener);
+		globalThis.document?.addEventListener('visibilitychange', this.#asideListener);
 		await this.#recover();
 		await this.setNotebooks(notebookIds);
 		await this.#recount();
@@ -238,8 +252,12 @@ class SyncEngine {
 	stop() {
 		this.#running = false;
 		window.removeEventListener('online', this.#onlineListener);
+		globalThis.document?.removeEventListener('visibilitychange', this.#asideListener);
 		clearTimeout(this.#retryTimer);
 		clearTimeout(this.#flushTimer);
+		clearTimeout(this.#typedTimer);
+		this.#typedSince = 0;
+		this.#typing = null;
 		this.#flushTimer = undefined;
 		clearTimeout(this.#leaveTimer);
 		clearTimeout(this.#commentsTimer);
@@ -870,6 +888,9 @@ class SyncEngine {
 	/** The field being typed in was left: what is typed there next is another step. */
 	typed() {
 		delete this.#undo.at(-1)?.typed;
+		// Nothing more is coming, so it goes now.
+		if (this.#typing) this.#edits.then(() => this.#scheduleFlush());
+		this.#typing = null;
 	}
 
 	/** Forgets steps about what this device no longer has. */
@@ -1007,18 +1028,21 @@ class SyncEngine {
 	}
 
 	/** Keeps edits: in the journal at once, before they show, then in IndexedDB, in one write. */
-	#save(ws: string, staged: Staged[], show = () => {}): Promise<void> {
+	#save(ws: string, staged: Staged[], show = () => {}, over?: string): Promise<void> {
 		if (!staged.length) return Promise.resolve();
 		const entry = {
 			key: staged[0].op.opId,
 			ws,
 			ops: staged.map((s) => s.op),
 			rows: staged.map((s) => s.part),
-			...this.#by
+			...this.#by,
+			...(over ? { over } : {})
 		};
 		const kept = journal.keep(entry);
 		show();
 		this.#queue.push(entry);
+		// With no room for this one, the one before is what a page that dies would leave.
+		if (over && kept) this.#unqueue(ws, [over]);
 		const written = this.#writeQueue();
 		if (staged.some(({ op }) => op.fields.deleted_at)) void this.keepComments();
 		return kept ? Promise.resolve() : written;
@@ -1087,10 +1111,48 @@ class SyncEngine {
 				together.staged.push(staged);
 				return Promise.resolve();
 			}
-			return this.#save(ws, [staged], () => replica.apply(staged.row));
+			const show = () => replica.apply(staged.row);
+			return this.#save(
+				ws,
+				[staged],
+				show,
+				opts.typing ? this.#goesOver(ws, staged, old) : undefined
+			);
 		} catch (err) {
 			return Promise.reject(err);
 		}
+	}
+
+	/** The last save of a field being typed in. */
+	#typing: { field: string; opId: string; hlc: string } | null = null;
+
+	/**
+	 * The save that this one takes the place of, while someone types: a field is saved whole
+	 * each half second, and only the last of it need be sent. Not once anything else was
+	 * done to the field, nor for a list, which says what each edit changed in it.
+	 */
+	#goesOver(ws: string, { op }: Staged, old: Row | undefined): string | undefined {
+		const names = Object.keys(op.fields);
+		if (op.was || names.some((k) => typeof op.fields[k] !== 'string')) return undefined;
+		const field = [ws, op.entity, op.id, ...names].join('/');
+		const last = this.#typing;
+		this.#typing = { field, opId: op.opId, hlc: op.hlc };
+		const isLast = last?.field === field && names.every((k) => old?.clocks[k] === last.hlc);
+		return isLast ? last.opId : undefined;
+	}
+
+	/** Since when typing in a field waits to be sent. */
+	#typedSince = 0;
+	#typedTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Sends what is typed in a field once whoever types it pauses, and now and then if they don't. */
+	#sendTyped() {
+		this.#typedSince ||= Date.now();
+		clearTimeout(this.#typedTimer);
+		const latest = this.#typedSince + TYPED_LATEST - Date.now();
+		this.#typedTimer = setTimeout(
+			() => void this.flush(),
+			Math.max(0, Math.min(TYPED_PAUSE, latest))
+		);
 	}
 
 	/**
@@ -1162,10 +1224,15 @@ class SyncEngine {
 		const edits = writing.flatMap((w) =>
 			w.ops.map((op) => ({ ws: w.ws, op: $state.snapshot(op), schema: w.schema, user: w.user }))
 		);
+		let gone = 0;
 		try {
 			await local.transaction('rw', local.rows, local.outbox, async () => {
 				await this.#putParts(parts);
 				await local.outbox.bulkAdd(edits);
+				// Of one that is being sent just now the server hears first, and of this one after.
+				const over = new Set(writing.map((w) => w.over));
+				if (writing.some((w) => w.over))
+					gone = await local.outbox.filter((p) => over.has(p.op.opId)).delete();
 			});
 		} catch (err) {
 			console.warn('Preston: edits could not be written yet:', err);
@@ -1182,10 +1249,13 @@ class SyncEngine {
 		those.splice(0, writing.length);
 		// Those that waited for this write are counted already.
 		if (!this.#unwritten) this.pending += edits.length;
+		this.pending = Math.max(0, this.pending - gone);
 		this.#isRoomless = false;
 		this.#written();
 		this.#tally();
-		this.#scheduleFlush();
+		const typed = this.#typing?.opId;
+		if (typed && edits.every((p) => p.op.opId === typed)) this.#sendTyped();
+		else this.#scheduleFlush();
 	}
 
 	/**
@@ -1299,6 +1369,8 @@ class SyncEngine {
 
 	/** Sends unsent edits, oldest first. One tab at a time does this. */
 	async flush() {
+		clearTimeout(this.#typedTimer);
+		this.#typedSince = 0;
 		if (!this.#running || this.updateRequired) return;
 		// Edits on their way into IndexedDB go too.
 		await this.#edits;
