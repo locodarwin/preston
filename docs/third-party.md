@@ -47,7 +47,7 @@ The licenses below are those named by the packages of [wooorm/dictionaries](http
 
 ## The desktop app
 
-The Rust packages it is made from are in `desktop/src-tauri/Cargo.toml`, and are not in this repository. Tauri and its plugins are under the MIT and Apache-2.0 licenses. So is `global-hotkey`, which takes the keys for a quick note from the system, and comes with the plugin of that name.
+The Rust packages it is made from are in `desktop/src-tauri/Cargo.toml`, and are not in this repository. Tauri and its plugins are under the MIT and Apache-2.0 licenses. So is `global-hotkey`, which takes the keys for a quick note from the system, and comes with the plugin of that name. `zip` (MIT) and `crc32fast` (MIT or Apache-2.0) make the readable copy of the notes from an export.
 
 ## Math
 

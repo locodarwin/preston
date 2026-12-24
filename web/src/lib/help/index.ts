@@ -819,6 +819,11 @@ export const HELP: Topic[] = [
 				keywords: ['tray', 'icon', 'background', 'quit', 'close', 'running']
 			},
 			{
+				id: 'copy',
+				title: 'A copy to read without Preston',
+				keywords: ['markdown', 'folder', 'files', 'documents', 'copy', 'export']
+			},
+			{
 				id: 'this-computer',
 				title: 'Keeping it on this computer',
 				keywords: ['local', 'backup', 'folder', 'delete', 'remove']

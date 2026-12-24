@@ -3,6 +3,7 @@
 	// no other device hears of it.
 	import Checkbox from '#lib/components/Checkbox.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import NotesCopy from '#lib/components/desktop/NotesCopy.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import Kbd from '#lib/components/Kbd.svelte';
 	import KeyRecorder from '#lib/components/keys/KeyRecorder.svelte';
@@ -95,6 +96,7 @@
 			Preston's icon in the tray, and in the Preston menu at the top of the window.
 		</p>
 	</section>
+	<NotesCopy />
 {/if}
 
 <style>

@@ -72,6 +72,21 @@ export const setQuickKeys = (keys: string) => call('desktop_set_quick_keys', { k
 
 export const setKeepRunning = (on: boolean) => call('desktop_set_keep_running', { on });
 
+/** A readable copy of this place's notes on this computer (desktop/src-tauri/src/folder_copy.rs). */
+export interface NotesCopy {
+	on: boolean;
+	/** The folder it is in, or would be. */
+	folder: string;
+	running: boolean;
+	/** When it was last brought up to date, in seconds since 1970. */
+	at: number | null;
+	problem: string | null;
+}
+
+/** How that copy goes, once it is turned on or off, made now, or shown. Fails with why not. */
+export const notesCopy = (what?: 'on' | 'off' | 'now' | 'show') =>
+	call('desktop_copy', { what: what ?? null }) as Promise<NotesCopy>;
+
 /** Whether this window is the app's for one note (desktop/src-tauri/src/note_windows.rs). */
 export const isNoteWindow = () =>
 	!!internals()?.metadata?.currentWindow?.label?.startsWith('note-');

@@ -371,7 +371,7 @@ test("the app's settings change the keys for a quick note from any program", asy
 		w.keeps = () => keeps;
 		w.asked = false;
 		w.__TAURI_INTERNALS__ = {
-			invoke: async (command: string, args?: { keys: string; on: boolean }) => {
+			invoke: async (command: string, args?: { keys: string; on: boolean; what: string }) => {
 				if (command === 'desktop_settings')
 					return {
 						keys,
@@ -386,6 +386,21 @@ test("the app's settings change the keys for a quick note from any program", asy
 				}
 				if (command === 'desktop_set_keep_running') keeps = args!.on;
 				if (command === 'desktop_take_quick') return w.asked;
+				if (command === 'desktop_copy') {
+					// The person says no in the system's dialog, once.
+					if (args!.what === 'on' && !w.refused) {
+						w.refused = true;
+						throw 'You said no, so nothing is copied.';
+					}
+					if (args!.what === 'on') w.copies = true;
+					return {
+						on: !!w.copies,
+						folder: '/home/ida/Documents/Preston/notes',
+						running: false,
+						at: w.copies ? Date.now() / 1000 : null,
+						problem: null
+					};
+				}
 				return undefined;
 			}
 		};
@@ -418,6 +433,15 @@ test("the app's settings change the keys for a quick note from any program", asy
 	await expect
 		.poll(() => page.evaluate(() => (window as unknown as { keeps(): boolean }).keeps()))
 		.toBe(true);
+
+	// A copy in a folder, which the person refuses at first.
+	const copy = main.getByRole('checkbox', { name: 'Keep a copy of these notes' });
+	await main.getByText('Keep a copy of these notes').click();
+	await expect(page.getByText('You said no')).toBeVisible();
+	await expect(copy).not.toBeChecked();
+	await main.getByText('Keep a copy of these notes').click();
+	await expect(main.getByText('Last brought up to date')).toBeVisible();
+	await expect(copy).toBeChecked();
 	await context.close();
 });
 

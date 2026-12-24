@@ -25,6 +25,7 @@ fn main() {
             "desktop_set_keep_running",
             "desktop_open_note",
             "desktop_on_top",
+            "desktop_copy",
             "smoke_report",
         ])),
     )

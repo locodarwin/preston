@@ -118,6 +118,27 @@
 	yet to a server stay on this computer, and are sent when Preston next opens.
 </p>
 
+<h2 id="copy" tabindex="-1">A copy to read without Preston</h2>
+<p>
+	Preston can keep your notes as Markdown files too, in <code>Documents/Preston</code> on this computer,
+	with their pictures and files. Turn it on in Settings, Desktop app. Each place has its own copy, and
+	it is off at first.
+</p>
+<p>
+	The copy is brought up to date while the app is open: every five minutes for a place on this
+	computer, every half hour for a server, and less often when there is a lot to copy. Copy now does
+	it at once. It has the notes you can see, without the trash and earlier versions.
+</p>
+<p>
+	Preston writes these files and doesn't read them. If you change one, your version stays beside
+	Preston's with "changed outside Preston" in its name. Other files you put in the folder stay too.
+	A note you delete in Preston goes from the copy, so it is no backup.
+</p>
+<p>
+	The files aren't encrypted: whoever can use your account on this computer can read them. They stay
+	when you turn the copy off, sign out, or remove the place from the app.
+</p>
+
 <h2 id="this-computer" tabindex="-1">Keeping it on this computer</h2>
 <p>
 	With this, there is no server and no account, and nothing leaves your computer. The app runs

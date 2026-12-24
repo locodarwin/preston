@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod confirm;
+mod folder_copy;
 mod local;
 mod note_windows;
 mod places;
@@ -103,6 +104,8 @@ struct App {
     quick_problem: Mutex<Option<String>>,
     /// The newer version of this app, once there is one (src/updates.rs).
     updates: updates::Updates,
+    /// The readable copies of places' notes (src/folder_copy.rs).
+    copies: folder_copy::Copies,
 }
 
 /// A place whose window storage (its copy of the notebooks, files kept offline, held
@@ -281,6 +284,7 @@ fn allow_place(app: &AppHandle, origin: &str) {
         "allow-desktop-set-keep-running",
         "allow-desktop-open-note",
         "allow-desktop-on-top",
+        "allow-desktop-copy",
     ];
     if app.state::<App>().smoke.is_some() {
         permissions.push("allow-smoke-report");
@@ -534,7 +538,7 @@ fn show_local(app: &AppHandle, id: &str) -> Result<(), String> {
             if id != LOCAL {
                 return Err("The app doesn't know that place.".into());
             }
-            places.list.push(Place { id: LOCAL.into(), name: None, port: None, opened: None });
+            places.list.push(Place { id: LOCAL.into(), name: None, port: None, opened: None, copy_to: None });
         }
     }
     let (origin, first_key) = ensure_local(app, id)?;
@@ -765,7 +769,7 @@ async fn add_local(handle: AppHandle, name: Option<String>) -> Result<(), String
         let mut places = state.places.lock().unwrap();
         let id = places::new_local_id(&places);
         let name = name.as_deref().and_then(places::tidy_name);
-        places.list.push(Place { id: id.clone(), name, port: None, opened: None });
+        places.list.push(Place { id: id.clone(), name, port: None, opened: None, copy_to: None });
         id
     };
     save_places(&handle);
@@ -1329,6 +1333,7 @@ fn main() {
             quick: Mutex::new(None),
             quick_problem: Mutex::new(None),
             updates: Default::default(),
+            copies: Default::default(),
         })
         .invoke_handler(tauri::generate_handler![
             places_list,
@@ -1352,6 +1357,7 @@ fn main() {
             tray::desktop_set_keep_running,
             note_windows::desktop_open_note,
             note_windows::desktop_on_top,
+            folder_copy::desktop_copy,
             smoke_report
         ])
         .setup(move |tauri_app| {
@@ -1476,6 +1482,7 @@ fn main() {
                 updates::start(&app);
                 quick::start(&app);
                 tray::follow(&app);
+                folder_copy::start(&app);
                 if std::env::args().skip(1).any(|a| a == quick::ARGUMENT) {
                     quick::open(&app);
                 } else if let Some(id) = last {
@@ -1645,7 +1652,7 @@ mod tests {
     #[test]
     fn a_places_origin_is_its_address_or_its_port_here() {
         assert_eq!(origin_of(&Place::server("https://preston.example.com")).as_deref(), Some("https://preston.example.com"));
-        let here = Place { id: "local-ab12".into(), name: None, port: Some(41000), opened: None };
+        let here = Place { id: "local-ab12".into(), name: None, port: Some(41000), opened: None, copy_to: None };
         assert_eq!(origin_of(&here).as_deref(), Some("http://127.0.0.1:41000"));
         assert_eq!(origin_of(&Place { port: None, ..here }), None, "never started");
     }

@@ -48,11 +48,15 @@ pub struct Place {
     /// When it was last opened, in seconds since 1970.
     #[serde(default)]
     pub opened: Option<u64>,
+    /// The folder in Documents/Preston with a readable copy of its notes, if there is to be
+    /// one (src/folder_copy.rs).
+    #[serde(default)]
+    pub copy_to: Option<String>,
 }
 
 impl Place {
     pub fn server(origin: &str) -> Place {
-        Place { id: origin.to_string(), name: None, port: None, opened: None }
+        Place { id: origin.to_string(), name: None, port: None, opened: None, copy_to: None }
     }
 
     pub fn is_local(&self) -> bool {
@@ -145,6 +149,7 @@ fn checked(mut places: Places) -> Places {
             place.id = id;
             place.name = place.name.as_deref().and_then(tidy_name);
             place.port = place.port.filter(|p| *p != 0);
+            place.copy_to = place.copy_to.filter(|f| crate::folder_copy::is_folder(f));
             Some(place)
         })
         .collect();
@@ -350,7 +355,7 @@ mod tests {
     fn places_survive_a_save() {
         let home = std::env::temp_dir().join(format!("preston-places-{}", std::process::id()));
         let places = Places {
-            list: vec![Place::server("https://a.example"), Place { id: LOCAL.into(), name: Some("Mine".into()), port: Some(9000), opened: Some(5) }],
+            list: vec![Place::server("https://a.example"), Place { id: LOCAL.into(), name: Some("Mine".into()), port: Some(9000), opened: Some(5), copy_to: None }],
             last: Some(LOCAL.into()),
             open_last: true,
             updates: crate::updates::When::Ask,
@@ -421,8 +426,8 @@ mod tests {
     #[test]
     fn places_are_named_by_the_person_or_their_address() {
         assert_eq!(Place::server("https://preston.example.com").title(), "preston.example.com");
-        assert_eq!(Place { id: LOCAL.into(), name: None, port: None, opened: None }.title(), "On this computer");
-        assert_eq!(Place { id: "local-ab".into(), name: Some("  Side notes ".into()), port: None, opened: None }.title(), "Side notes");
+        assert_eq!(Place { id: LOCAL.into(), name: None, port: None, opened: None, copy_to: None }.title(), "On this computer");
+        assert_eq!(Place { id: "local-ab".into(), name: Some("  Side notes ".into()), port: None, opened: None, copy_to: None }.title(), "Side notes");
         assert_eq!(tidy_name("  Work\n "), Some("Work".into()));
         assert_eq!(tidy_name("   "), None);
         assert_eq!(tidy_name(&"x".repeat(100)).unwrap().len(), 60);
@@ -435,7 +440,7 @@ mod tests {
         assert_eq!(local_dir(home, "local-ab12"), home.join("places").join("local-ab12"));
         let mut places = Places::default();
         assert_eq!(new_local_id(&places), LOCAL);
-        places.list.push(Place { id: LOCAL.into(), name: None, port: None, opened: None });
+        places.list.push(Place { id: LOCAL.into(), name: None, port: None, opened: None, copy_to: None });
         let next = new_local_id(&places);
         assert!(next.starts_with("local-") && next.len() > 6 && !next.contains(['/', '.']), "{next}");
     }
