@@ -219,3 +219,29 @@ func TestUndoingWithLessAccess(t *testing.T) {
 		t.Errorf("places = %d %v", resp.StatusCode, out)
 	}
 }
+
+// With someone's account go their bots' tokens and names, their rules, and the words that
+// their agents' runs hold.
+func TestDeletingAnAccountWithBots(t *testing.T) {
+	d := dbtest.Open(t)
+	w := newTokenWorld(t, d)
+	mo := w.s.join(t, w.owner, w.ws, "mo@example.com", "Mo", "member")
+	_, bot := w.s.bot(t, mo, "Robin", at(w.ws, "all"))
+	bot.make(w.ws, "notes", map[string]any{"title": "By a bot", "subnotebook_id": w.owner.subnotebook(w.ws, "Kitchen")})
+	mo.do("POST", "/me/rules", map[string]any{"notebookId": w.ws, "event": "tag", "eventValue": "x", "action": "pin"})
+	if resp, out := mo.do("POST", "/me/delete", map[string]any{"email": "mo@example.com"}); resp.StatusCode >= 300 {
+		t.Fatalf("delete = %d %v", resp.StatusCode, out)
+	}
+	if resp, _ := bot.do("GET", "/me", nil); resp.StatusCode != 401 {
+		t.Errorf("its token: %d", resp.StatusCode)
+	}
+	if got := w.owner.say("/notebooks/" + w.ws + "/former-members"); strings.Contains(got, "Robin") {
+		t.Errorf("its name: %s", got)
+	}
+	for _, table := range []string{"rules", "agent_runs", "agent_changes"} {
+		n := 0
+		if err := d.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM "+table).Scan(&n); err != nil || n != 0 {
+			t.Errorf("%s: %d left, %v", table, n, err)
+		}
+	}
+}
