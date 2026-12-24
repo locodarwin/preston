@@ -4,21 +4,39 @@
 // more text after it, and lift an item out of a list that begins after the line.
 import { Extension, type Editor } from '@tiptap/core';
 import { joinTextblockBackward, joinTextblockForward } from '@tiptap/pm/commands';
-import { Fragment, type Node } from '@tiptap/pm/model';
+import { Fragment, type Node, type ResolvedPos } from '@tiptap/pm/model';
 import { TextSelection, type Transaction } from '@tiptap/pm/state';
 
 const LISTS = ['bulletList', 'orderedList', 'taskList'];
 const isList = (node: Node | null): node is Node => !!node && LISTS.includes(node.type.name);
 
+/** Whether a line is the first of a list that comes right after another. */
+function startsListAfterList($from: ResolvedPos): boolean {
+	if ($from.depth < 3 || !isList($from.node(-2))) return false;
+	if ($from.index(-1) || $from.index(-2)) return false;
+	return isList($from.doc.resolve($from.before(-2)).nodeBefore);
+}
+
 function backspace(editor: Editor): boolean {
 	const { $from, empty } = editor.state.selection;
 	if (!empty || !$from.parent.isTextblock || $from.parentOffset > 0) return false;
-	if (!isList(editor.state.doc.resolve($from.before()).nodeBefore)) return false;
-	// What a few letters have just been made into goes first, as ever.
-	if (editor.commands.undoInputRule()) return true;
-	return editor.commands.command(
-		({ state, tr, dispatch }) => joinTextblockBackward(state, dispatch) || moveIn(tr)
-	);
+	const lift = startsListAfterList($from);
+	if (!lift && !isList(editor.state.doc.resolve($from.before()).nodeBefore)) return false;
+	// In one change, or none. A phone's keyboard changes the page itself and says nothing of a
+	// key, and the editor makes one of it: whatever it is sent first, even with nothing in it,
+	// has it take the cursor from the changed page.
+	return editor.commands.command(({ state, tr, dispatch, commands }) => {
+		const done =
+			// What a few letters have just been made into goes first, as ever.
+			commands.undoInputRule() ||
+			// The list keys would go on from here: they lift the item out, and then take its line
+			// for one after a checklist, and join it to that as well.
+			(lift
+				? commands.liftListItem($from.node(-1).type)
+				: joinTextblockBackward(state, dispatch) || moveIn(tr));
+		if (!done) tr.setMeta('preventDispatch', true);
+		return done;
+	});
 }
 
 /** Puts the line after a list below what the list ends with: a divider or a drawing has no line to join. */
@@ -60,7 +78,10 @@ function del(editor: Editor): boolean {
 			tr.replaceWith(start, start + list.nodeSize, withoutFirst(list));
 		// Only once it is asked for its transaction does the state show what was just done.
 		void state.tr;
-		return joinTextblockForward(state, dispatch);
+		if (joinTextblockForward(state, dispatch)) return true;
+		// The two can't be one. Nothing has been done then, to the list either.
+		tr.setMeta('preventDispatch', true);
+		return false;
 	});
 }
 

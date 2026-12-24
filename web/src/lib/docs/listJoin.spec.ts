@@ -108,6 +108,12 @@ describe('Backspace at the start of the line after a list', () => {
 	});
 });
 
+it('Backspace in the first item of a list right after another takes it out, and no more', () => {
+	const now = { doc: 'tasks[(Harbor)] Nets ul[(Fish)]', caret: '|Nets' };
+	const after = ul(li(p('Nets')), li(p('Fish')));
+	expect(press('Backspace', 'Nets', tasks(task(p('Harbor'))), after)).toEqual(now);
+});
+
 describe('Delete at the end of a line before a list', () => {
 	it.each([
 		['one item', [ul(li(p('Boats')))], 'TideBoats'],
@@ -134,6 +140,18 @@ describe('Delete at the end of a line before a list', () => {
 		expect(press('Delete', 'Tide', p('Tide'), ...after)).toEqual({ doc, caret });
 	});
 
+	it('leaves a list that begins with a picture as it is after code, which holds none', () => {
+		const e = headless(new Y.Doc());
+		const picture = make('paragraph')({ type: 'image', attrs: { src: '/x.png' } });
+		const list = ul(li(picture, ul(li(p('Boats')))), li(p('Nets')));
+		e.editor.commands.setContent({ type: 'doc', content: [code('Tide'), list, p('end')] });
+		const was = e.editor.getJSON();
+		e.editor.commands.setTextSelection(5);
+		e.press('Delete');
+		expect(e.editor.getJSON()).toEqual(was);
+		e.close();
+	});
+
 	it('takes an empty line away, and the list stays as it is', () => {
 		const now = { doc: 'ul[(Boats) (Nets)]', caret: '|Boats' };
 		expect(press('Delete', '', p(''), ul(li(p('Boats')), li(p('Nets'))))).toEqual(now);
@@ -154,6 +172,31 @@ it('Backspace still takes back what letters were just made into', () => {
 	expect(show(e.editor.state.doc)).toMatch(/^ul\[\(Boats\)\] h:/);
 	e.press('Backspace');
 	expect(show(e.editor.state.doc)).toBe('ul[(Boats)] ##  end');
+	e.close();
+});
+
+it.each([
+	['after a list', [ul(harbor), p('Fish')], 'Backspace', 'Fish'],
+	[
+		'in a list right after another',
+		[tasks(task(p('Nets'))), ul(li(p('Fish')))],
+		'Backspace',
+		'Fish'
+	],
+	['before a list', [p('Tide'), ul(harbor)], 'Delete', 'Tide']
+] as const)('a key %s is one change', (_, content, key, at) => {
+	// A phone's keyboard changes the page itself and says nothing of a key. The editor makes
+	// a key of it, and takes the cursor from the changed page with the first thing it is sent.
+	const e = headless(new Y.Doc());
+	e.editor.commands.setContent({ type: 'doc', content: [...content, p('end')] });
+	e.editor.state.doc.descendants((n, pos) => {
+		if (n.isTextblock && n.textContent === at)
+			e.editor.commands.setTextSelection(pos + 1 + (key === 'Delete' ? n.content.size : 0));
+	});
+	const changes: boolean[] = [];
+	e.editor.on('transaction', ({ transaction }) => changes.push(transaction.docChanged));
+	e.press(key);
+	expect(changes).toEqual([true]);
 	e.close();
 });
 
