@@ -180,6 +180,45 @@ routed('what someone wrote is shown when the browser has let go of its styles', 
 	})
 );
 
+routed('nothing is asked for any more once what asked is gone, nor after signing out', () =>
+	overPlainHttp(async ({ page }) => {
+		await page.route('**/_app/parts.json', (r) => r.abort());
+		await openNote(page);
+		// What the app itself loads once it is idle is wanted for as long as it is open.
+		await page.waitForLoadState('networkidle');
+		await page.waitForTimeout(1500);
+		let asked: string[] = [];
+		await page.route('**/_app/immutable/**', (r) => {
+			asked.push(new URL(r.request().url()).pathname);
+			return r.abort();
+		});
+		await press(page, 'Comments on this note');
+		await expect(said(page)).toBeVisible();
+		await expect.poll(() => asked.length, { timeout: 10_000 }).toBeGreaterThan(3);
+		await press(page, 'Comments on this note');
+		// It would be asked for again within eight seconds.
+		await page.waitForTimeout(500);
+		asked = [];
+		await page.waitForTimeout(8500);
+		expect(asked).toEqual([]);
+
+		// Styles, which no one part asks for.
+		await page.unroute('**/_app/immutable/**');
+		await page.route('**/*.css', (r) => {
+			asked.push(new URL(r.request().url()).pathname);
+			return r.abort();
+		});
+		await press(page, 'Comments on this note');
+		await expect.poll(() => asked.length, { timeout: 10_000 }).toBeGreaterThan(2);
+		const those = new Set(asked);
+		await press(page, 'Sign out');
+		await expect(page).toHaveURL(/\/login/);
+		asked = [];
+		await page.waitForTimeout(8500);
+		expect(asked.filter((path) => those.has(path))).toEqual([]);
+	})
+);
+
 routed('a page that is not here says so, and is tried again where it is', () =>
 	overPlainHttp(async ({ page, context }) => {
 		await page.route('**/_app/parts.json', (r) => r.abort());

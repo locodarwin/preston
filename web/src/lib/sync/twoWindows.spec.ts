@@ -6,6 +6,7 @@ import * as Y from 'yjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Values } from './entities';
 import type { Op, OpResult } from './replica.svelte';
+import { testStorage } from './testStorage';
 
 let answer: (op: Op) => Partial<OpResult> | null = () => null;
 /** Refuses a push whole, by throwing. */
@@ -142,11 +143,7 @@ let a: Window;
 let b: Window;
 beforeEach(async () => {
 	const kept = new Map<string, string>();
-	vi.stubGlobal('localStorage', {
-		getItem: (k: string) => kept.get(k) ?? null,
-		setItem: (k: string, v: string) => void kept.set(k, v),
-		removeItem: (k: string) => void kept.delete(k)
-	});
+	vi.stubGlobal('localStorage', testStorage(kept));
 	vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {} });
 	vi.stubGlobal('document', { addEventListener: () => {}, removeEventListener: () => {} });
 	vi.stubGlobal('location', { protocol: 'http:', host: 'localhost' });

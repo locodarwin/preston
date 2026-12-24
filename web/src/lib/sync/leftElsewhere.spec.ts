@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SYNC_SCHEMA } from './entities';
 import type { Entry } from './journal';
 import type { Op } from './replica.svelte';
+import { journalIn, testStorage } from './testStorage';
 
 let offline = false;
 let pushed: Op[] = [];
@@ -56,11 +57,7 @@ beforeEach(async () => {
 		}
 	);
 	kept = new Map();
-	vi.stubGlobal('localStorage', {
-		getItem: (k: string) => kept.get(k) ?? null,
-		setItem: (k: string, v: string) => void kept.set(k, v),
-		removeItem: (k: string) => void kept.delete(k)
-	});
+	vi.stubGlobal('localStorage', testStorage(kept));
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
 	[offline, pushed, seq] = [false, [], 0];
 	engine.user = 'ada';
@@ -91,11 +88,12 @@ const entry = (id: string, by?: string, user = 'ada'): Entry => {
 const says = (key: string, newValue: string) =>
 	page.dispatchEvent(Object.assign(new Event('storage'), { key, newValue }));
 const write = (...list: Entry[]) => {
-	kept.set('preston.journal', JSON.stringify(list));
-	says('preston.journal', kept.get('preston.journal')!);
+	for (const e of list) {
+		kept.set(`preston.journal/${e.key}`, JSON.stringify(e));
+		says(`preston.journal/${e.key}`, JSON.stringify(e));
+	}
 };
-const inJournal = () =>
-	(JSON.parse(kept.get('preston.journal') ?? '[]') as Entry[]).map((e) => e.key);
+const inJournal = () => journalIn(kept).map((e) => e.key);
 /** Plain HTTP on a network address, where the browser has no locks. */
 const noLocks = () => vi.stubGlobal('navigator', { onLine: true });
 
@@ -132,7 +130,7 @@ it('takes nothing out of the hands of a window that is only slow, until it has c
 	expect(inJournal()).toEqual(['one', 'two']);
 	expect(sent()).toEqual([]);
 	// It gets to write the first.
-	write(entry('two', 'slow'));
+	kept.delete('preston.journal/one');
 	crash();
 	await vi.waitFor(() => expect(sent()).toEqual(['two']), 2000);
 	expect(inJournal()).toEqual([]);
@@ -149,6 +147,16 @@ it('takes nothing out of the hands of a window when it can not tell whether that
 	await engine.start([ws]);
 	await vi.waitFor(() => expect(sent()).toEqual(['one']), 2000);
 }, 15_000);
+
+it('takes what a window of a version before leaves in the one list that had, and none of the rest', async () => {
+	const list = [entry('one', 'old'), entry('two', '')];
+	kept.set('preston.journal', JSON.stringify(list));
+	says('preston.journal', JSON.stringify(list));
+	await vi.waitFor(() => expect(sent()).toEqual(['two']), 2000);
+	const left = () => JSON.parse(kept.get('preston.journal') ?? '[]') as Entry[];
+	await vi.waitFor(() => expect(left().map((e) => e.key)).toEqual(['one']));
+	expect(inJournal()).toEqual([]);
+});
 
 it('sends it when the connection is back, and does not try all the time meanwhile', async () => {
 	offline = true;
@@ -173,8 +181,7 @@ it('hands on what it has not sent as its page goes, with what is typed last', as
 		if (k === 'preston.left') said.push(v);
 		setItem(k, v);
 	});
-	const bys = () =>
-		(JSON.parse(kept.get('preston.journal') ?? '[]') as Entry[]).map((e) => [e.key, e.by]);
+	const bys = () => journalIn(kept).map((e) => [e.key, e.by]);
 	void engine.mutate(ws, 'note', 'n1', { title: 'One', sort_key: 'a0' });
 	const [[key, me]] = bys();
 	expect(me).toBeTruthy();

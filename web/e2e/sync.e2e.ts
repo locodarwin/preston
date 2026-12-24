@@ -9,6 +9,7 @@ import {
 	addSubnotebook,
 	apiCall,
 	controlled,
+	inJournal,
 	makeSubnotebook,
 	newMember,
 	newPerson,
@@ -270,7 +271,7 @@ test('an edit the page left before saving comes back from the journal', async ({
 	await expect
 		.poll(async () => (await serverNote(page, ws, id)).title)
 		.toBe('Kept through a reload');
-	expect(await page.evaluate(() => localStorage.getItem('preston.journal'))).toBeNull();
+	expect(await inJournal(page)).toBe(0);
 });
 
 test('signing out deletes everything this device held', async ({ browser }) => {

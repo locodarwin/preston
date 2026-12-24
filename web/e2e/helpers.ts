@@ -368,6 +368,12 @@ export async function anotherDevice(context: BrowserContext) {
 	return { other, page: await other.newPage() };
 }
 
+/** How many edits the journal has in this browser (web/src/lib/sync/journal.ts). */
+export const inJournal = (page: Page) =>
+	page.evaluate(
+		() => Object.keys(localStorage).filter((k) => k.startsWith('preston.journal')).length
+	);
+
 /** How much of the copy the device holds: rows and edits not sent yet. */
 export const held = (page: Page) =>
 	page.evaluate(

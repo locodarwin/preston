@@ -1,3 +1,4 @@
+import { axe } from './axe';
 import { expect, routed, test, unstarted, type Page } from './test';
 import {
 	atHome,
@@ -27,6 +28,35 @@ test('the shell loads under the strict CSP with no errors', async ({ page }) => 
 	expect(response?.headers()['content-security-policy']).toContain("script-src 'self' 'sha256-");
 	await atHome(page);
 	expect(errors).toEqual([]);
+});
+
+routed('a page whose scripts can not be had says so, and opens once they can', async ({ page }) => {
+	await page.route('**/_app/immutable/**', (r) => r.abort());
+	await page.goto('/');
+	const says = page.getByRole('heading', { name: 'This needs a connection.', exact: true });
+	await expect(says).toBeVisible();
+	await axe(page);
+	// Asked again for nothing, it stays, and the browser's own page does not take its place.
+	await page.context().setOffline(true);
+	const failed = page.waitForEvent('requestfailed', (r) => new URL(r.url()).pathname === '/');
+	const again = page.getByRole('button', { name: 'Try again', exact: true });
+	await again.click();
+	await failed;
+	await expect(says).toBeVisible();
+	await page.unroute('**/_app/immutable/**');
+	await page.context().setOffline(false);
+	await atHome(page);
+	await expect(says).toHaveCount(0);
+});
+
+routed('and with a press, where the browser can not tell that it is back', async ({ page }) => {
+	await page.route('**/_app/immutable/**', (r) => r.abort());
+	await page.goto('/');
+	const again = page.getByRole('button', { name: 'Try again', exact: true });
+	await expect(again).toBeVisible();
+	await page.unroute('**/_app/immutable/**');
+	await again.click();
+	await atHome(page);
 });
 
 test('a first visit asks for each of the app’s files once, and uses what it asks for early', async ({
