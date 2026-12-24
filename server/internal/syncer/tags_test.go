@@ -517,6 +517,19 @@ func TestANoteStartsWithItsTemplatesTags(t *testing.T) {
 		if id, err := create("guest", nil); err == nil && w.tagsOn(id) != "[]" {
 			t.Errorf("a guest learns of a template's tags: %s", w.tagsOn(id))
 		}
+		// One in the trash is taken for a note as any other is, so it gives its tags too.
+		w.all("owner", op("note_template", template, later(2), deletedNow()))
+		binned, err := create("member", nil)
+		must(t, err)
+		if w.tagsOn(binned) != `["other"]` || w.rowFields("note", binned)["template_id"] != template {
+			t.Errorf("of a template in the trash the note has %s", w.tagsOn(binned))
+		}
+		if id, err := create("guest", nil); err == nil && w.tagsOn(id) != "[]" {
+			t.Errorf("a guest learns of the tags of a template in the trash: %s", w.tagsOn(id))
+		}
+		if _, err := create("member", map[string]any{"template_id": uuid.NewString()}); err == nil {
+			t.Error("a note is made from a template there is none of")
+		}
 	})
 }
 
