@@ -448,6 +448,11 @@ export const HELP: Topic[] = [
 					'paragraph'
 				]
 			},
+			{
+				id: 'shown',
+				title: 'A note inside another note',
+				keywords: ['embed', 'include', 'show a note', 'inside', 'frame']
+			},
 			{ id: 'markdown', title: 'Markdown', keywords: ['source', 'api', 'html'] }
 		],
 		related: ['notes', 'spelling']

@@ -24,7 +24,7 @@
 	import Type from '@lucide/svelte/icons/type';
 	import Ungroup from '@lucide/svelte/icons/ungroup';
 	import { Fragment } from '@tiptap/pm/model';
-	import { NodeSelection } from '@tiptap/pm/state';
+	import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 	import BetweenHorizontalEnd from '@lucide/svelte/icons/between-horizontal-end';
 	import BetweenVerticalEnd from '@lucide/svelte/icons/between-vertical-end';
 	import Code from '@lucide/svelte/icons/code';
@@ -52,6 +52,7 @@
 	import { placeMenu, visibleArea } from '../../docs/placement';
 	import type { Starter } from '../../docs/diagrams';
 	import { linkAt, linkChoices } from '../../docs/mentions';
+	import { SHOWN } from '../../docs/shownIn';
 	import { emojiAt } from '../../docs/emojiAt';
 	import {
 		activeQuery,
@@ -446,6 +447,7 @@
 	}
 
 	function insertLink(title: string, href: string) {
+		if (mention?.isShown && !comment) return showNote(title, href);
 		clearTyped();
 		editor
 			.chain()
@@ -456,6 +458,29 @@
 			])
 			.run();
 		announce(`Linked to ${title}`);
+	}
+	/** Shows a note where the `![[` was: in its own paragraph, with a line after it to go on in. */
+	function showNote(title: string, href: string) {
+		clearTyped();
+		const { schema } = editor.state;
+		const link = schema.marks.link.create({ href, title: SHOWN });
+		const { paragraph } = schema.nodes;
+		editor
+			.chain()
+			.focus()
+			.command(({ tr }) => {
+				const here = tr.selection.$from;
+				const shown = paragraph.create(null, schema.text(title, [link]));
+				const isAlone = !here.parent.content.size && here.parent.type === paragraph;
+				const at = isAlone ? here.before() : here.after();
+				const next = here.after();
+				const isLast = !tr.doc.resolve(next).nodeAfter?.isTextblock;
+				tr.replaceWith(at, next, isLast ? [shown, paragraph.create()] : [shown]);
+				tr.setSelection(TextSelection.create(tr.doc, at + shown.nodeSize + 1));
+				return true;
+			})
+			.run();
+		announce(`${title} shows here`);
 	}
 	/** Makes a note under this one and links to it. */
 	async function linkNewNote(title: string) {

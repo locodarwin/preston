@@ -85,7 +85,7 @@ export const INSERT_GROUPS: { name: string; ids: string[] }[] = [
 	},
 	{ name: 'Layout', ids: ['columns-2', 'columns-3', 'fold'] },
 	{ name: 'Boxes', ids: ['note', 'tip', 'warning'] },
-	{ name: 'Pictures', ids: ['image', 'diagram', 'drawing'] }
+	{ name: 'Pictures and notes', ids: ['image', 'diagram', 'drawing', 'shown-note'] }
 ];
 
 /** A block by its ID in the `/` menu. */

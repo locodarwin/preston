@@ -60,6 +60,8 @@
 		begin?: string | null;
 		/** Only shown inside something else: with nothing that a note open by itself has around it. */
 		framed?: boolean;
+		/** The notes this one is shown in, from the outermost. */
+		inside?: string[];
 		/** Hears that the document has drawn and takes what is typed. */
 		onready?: () => void;
 		/** Hears Escape in the text, once no menu, list or bar there is open to take it. */
@@ -83,6 +85,7 @@
 		commentable = !locked,
 		begin = null,
 		framed = false,
+		inside = [],
 		onready,
 		onescape
 	}: Props = $props();
@@ -292,9 +295,6 @@
 		peek = t && t.id !== noteId && !noteFor(href) ? { by: link, id: t.id } : null;
 	}
 
-	/** Folds the text under the heading the cursor is at, or shows it. */
-	export async function fold(): Promise<boolean> {
-		const { foldHere } = await import('../../docs/headingFolds');
 	/** The part of a link's address, after the #, that names the paragraph the cursor is in. */
 	export async function paragraph(): Promise<string | null> {
 		const { paragraphHash } = await import('../../docs/paragraphLink');
@@ -318,6 +318,9 @@
 		return !!at;
 	}
 
+	/** Folds the text under the heading the cursor is at, or shows it. */
+	export async function fold(): Promise<boolean> {
+		const { foldHere } = await import('../../docs/headingFolds');
 		return !!shownEditor && !source && foldHere(shownEditor);
 	}
 
@@ -415,6 +418,7 @@
 				import('../../docs/found'),
 				import('../../docs/headingFolds'),
 				import('../../docs/math'),
+				import('../../docs/shownNotes.svelte'),
 				import('../../noteDevice.svelte'),
 				import('../../sync/lostInNotes.svelte'),
 				import('@tiptap/pm/state'),
@@ -443,6 +447,7 @@
 				{ FoundMarks },
 				{ HeadingFolds },
 				{ InlineMath },
+				{ ShownNotes },
 				{ foldsOf, keepFolds },
 				{ watchNote },
 				{ TextSelection },
@@ -486,6 +491,7 @@
 						FoldReveal,
 						FoundMarks,
 						InlineMath,
+						ShownNotes.configure({ ws, inside: [...untrack(() => inside), id] }),
 						...(note && !framed
 							? [
 									HeadingFolds.configure({
@@ -1394,6 +1400,7 @@
 	/* Math in a line (docs/math.ts): drawn, and as it is written while the cursor is in its
 	   paragraph. */
 	.doc :global(.math) {
+		display: inline-block;
 		cursor: default;
 	}
 	.doc :global(.math.wrong) {
