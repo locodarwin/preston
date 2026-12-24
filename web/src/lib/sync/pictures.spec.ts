@@ -630,6 +630,23 @@ describe('pictures put in a note', () => {
 		expect(engine.replica(ws)!.get('note_attachment', map)?.values.note_id).toBe('note-2');
 	});
 
+	it('are said to go there once, also when a try to send them comes on it at the same time', async () => {
+		await put('note-1', 'boat.png');
+		changes.push({ entity: 'note', id: 'note-1', fields: {}, clocks: {}, gone: true } as never);
+		// The pull lets go of the note, and of its pictures; so does each of these.
+		await Promise.all([
+			engine.pull(ws),
+			sendPictures(),
+			leaveNotes(ws, new Set(['note-1'])),
+			leaveNotes(ws, new Set(['note-1']))
+		]);
+		await vi.waitFor(() => expect(said()).toHaveLength(1));
+		await new Promise((ok) => setTimeout(ok, 50));
+		expect(said()).toHaveLength(1);
+		expect(await recovered()).toHaveLength(1);
+		expect(await waiting()).toEqual([]);
+	});
+
 	it('the server does not take for good go to Recovered text, and what is in between is not it', async () => {
 		await put('note-1', 'boat.png');
 		// A sign-in page of the network's, say.
