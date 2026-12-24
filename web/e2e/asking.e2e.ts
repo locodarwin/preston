@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { axe } from './axe';
 import { standInModel, type Model } from './fixtures/model';
-import { apiCall, controlled, make, synced } from './helpers';
+import { apiCall, commandPalette, controlled, make, noteText, synced } from './helpers';
 import { OwnServer } from './ownServer';
 import { expect, test, type Page } from './test';
 
@@ -35,7 +35,7 @@ async function lookFor(page: Page, words: string, phone: boolean) {
 	await search(page).getByRole('combobox').fill(words);
 }
 
-test('a model is set up and turned on, and finds notes by what they mean', async ({
+test('a model is set up and turned on, finds notes by what they mean and answers', async ({
 	browser,
 	isMobile
 }, info) => {
@@ -98,6 +98,50 @@ test('a model is set up and turned on, and finds notes by what they mean', async
 		await search(page).getByRole('combobox').fill('dinner');
 		await search(page).getByRole('button', { name: 'Sunday' }).click();
 		await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Sunday');
+
+		// A question from search, answered with a link to the paragraph.
+		const ask = page.getByRole('dialog', { name: 'Ask your notes' });
+		model.reply = (sent) => {
+			const n = /Passage (\d+), from the note "Tuesday"/.exec(sent)![1];
+			return `New brakes and tires, for 300 [${n}]. ![x](https://evil.test/x.png) [99]`;
+		};
+		await lookFor(page, 'What did the car cost?', isMobile);
+		await search(page).getByRole('button', { name: 'Ask your notes' }).click();
+		await expect(ask.getByRole('textbox', { name: 'Your question' })).toHaveValue(
+			'What did the car cost?'
+		);
+		await ask.getByRole('button', { name: 'Ask', exact: true }).click();
+		await expect(ask.getByRole('region', { name: 'Answer' })).toContainText(
+			/New brakes and tires, for 300\s*1\s*\./
+		);
+		await expect(ask.getByRole('list', { name: 'Where it is from' })).toContainText('Tuesday');
+		await expect(ask.locator('img')).toHaveCount(0);
+		await axe(page);
+		await ask.getByRole('link', { name: 'From Tuesday' }).click();
+		await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Tuesday');
+		await expect(page).toHaveURL(/#p=0\.0\./);
+
+		// It is still there, and becomes a note with the link in it.
+		const palette = await commandPalette(page, isMobile);
+		await palette.getByRole('combobox').fill('Ask your');
+		await palette.getByRole('option', { name: 'Ask your notes' }).first().click();
+		await ask.getByRole('button', { name: 'Keep as a note' }).click();
+		await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue(
+			'What did the car cost?'
+		);
+		await expect(noteText(page).getByRole('link', { name: 'Tuesday' })).toBeVisible();
+
+		// A long answer is stopped.
+		model.pause = 200;
+		model.reply = () => 'On and on it goes. '.repeat(200);
+		await commandPalette(page, isMobile);
+		await palette.getByRole('combobox').fill('Ask your');
+		await palette.getByRole('option', { name: 'Ask your notes' }).first().click();
+		await ask.getByRole('textbox', { name: 'Your question' }).fill('Which tires?');
+		await ask.getByRole('button', { name: 'Ask', exact: true }).click();
+		await expect(ask.getByText('On and on')).toBeVisible();
+		await ask.getByRole('button', { name: 'Stop' }).click();
+		await expect(ask.getByText('Stopped.')).toBeVisible();
 	} finally {
 		await model.close();
 		await server.end();

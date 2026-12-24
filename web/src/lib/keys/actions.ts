@@ -19,6 +19,8 @@ import { here } from './here.svelte';
 export const ACTIONS: Partial<Record<CommandId, () => unknown>> = {
 	palette: () => ui.open('palette'),
 	search: () => ui.search(),
+	// Nothing leaves this computer.
+	ask: () => !session.local && ui.ask(),
 	'note.quick': quickNote,
 	'note.today': () => {
 		today.look();

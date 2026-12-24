@@ -8,7 +8,7 @@ export type SubnotebookForm = { id: string } | Record<string, never>;
 // help, the Quick note, or the dialog for a subnotebook or for who it is shared with. One at a time.
 class UI {
 	overlay = $state<
-		null | 'palette' | 'search' | 'help' | 'subnotebook' | 'share' | 'save' | 'quick'
+		null | 'palette' | 'search' | 'ask' | 'help' | 'subnotebook' | 'share' | 'save' | 'quick'
 	>(null);
 	subnotebook = $state.raw<SubnotebookForm>({});
 	/** The subnotebook the share dialog is about. */
@@ -17,6 +17,8 @@ class UI {
 	saving = $state.raw<{ id: string } | { query: string; filters: Filter[] }>({ id: '' });
 	/** What search opens with, where that is not what it was last asked. */
 	asked = $state.raw<string | null>(null);
+	/** What Ask your notes opens with, where that is not what it was last asked. */
+	question = $state.raw<string | null>(null);
 
 	open(which: 'palette' | 'help' | 'quick') {
 		this.overlay = which;
@@ -26,6 +28,12 @@ class UI {
 	search(words: string | null = null) {
 		this.asked = words;
 		this.overlay = 'search';
+	}
+
+	/** Opens Ask your notes, with a question in it if one is given. */
+	ask(question: string | null = null) {
+		this.question = question;
+		this.overlay = 'ask';
 	}
 
 	/** Asks for the name of a search to save, or another for a saved one. */

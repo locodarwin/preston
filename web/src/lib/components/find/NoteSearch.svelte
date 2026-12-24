@@ -3,6 +3,7 @@
 	// Commands are the palette's, a key or, on a phone, a button away.
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import FileText from '@lucide/svelte/icons/file-text';
+	import MessageSquareText from '@lucide/svelte/icons/message-square-text';
 	import Notebook from '@lucide/svelte/icons/notebook';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import Tag from '@lucide/svelte/icons/tag';
@@ -296,6 +297,11 @@
 					/>
 				{/await}
 			{/if}
+			{#if !sample && about.now.answers}
+				<button class="ask" type="button" onclick={() => ui.ask(asking.words.trim())}
+					><MessageSquareText size={16} />Ask your notes</button
+				>
+			{/if}
 		</div>
 		<footer>
 			<span class="count"
@@ -470,6 +476,27 @@
 	li[aria-selected='true'] {
 		box-shadow: inset 3px 0 0 var(--accent);
 		background: var(--accent-soft);
+		color: var(--text-primary);
+	}
+	.ask {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		width: calc(100% - 2 * var(--space-2));
+		min-height: max(var(--tap-min), 36px);
+		margin: 0 var(--space-2) var(--space-2);
+		padding: var(--space-2) var(--space-3);
+		border: none;
+		border-radius: var(--radius-md);
+		background: none;
+		color: var(--accent-text);
+		font: inherit;
+		font-size: var(--text-sm);
+		text-align: left;
+		cursor: pointer;
+	}
+	.ask:hover {
+		background: var(--surface-2);
 		color: var(--text-primary);
 	}
 	.end {

@@ -12,6 +12,7 @@
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import Keyboard from '@lucide/svelte/icons/keyboard';
 	import Notebook from '@lucide/svelte/icons/notebook';
+	import MessageSquareText from '@lucide/svelte/icons/message-square-text';
 	import Moon from '@lucide/svelte/icons/moon';
 	import Palette from '@lucide/svelte/icons/palette';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -27,6 +28,7 @@
 	import Type from '@lucide/svelte/icons/type';
 	import X from '@lucide/svelte/icons/x';
 	import type { Component } from 'svelte';
+	import { about } from '../ask/about.svelte';
 	import { canOrganize } from '../roles';
 	import { session } from '../session.svelte';
 	import { engine } from '../sync/engine.svelte';
@@ -83,6 +85,7 @@
 	});
 
 	const commands: Item[] = [
+		registry('ask', MessageSquareText),
 		registry('note.quick', Plus),
 		registry('note.today', CalendarDays),
 		registry('note.tag', Tag),
@@ -240,6 +243,8 @@
 		const out: (Item & { s: number })[] = [];
 		for (const c of [...commands, ...themeCommands]) {
 			if (!organizes && c.id === MAKES) continue;
+			// Only where a language model answers.
+			if (c.id === 'ask' && !about.now.answers) continue;
 			// Only where there is a note to put it on.
 			if (c.id === 'note.tag' && !here.tag) continue;
 			if (c.id === 'note.back' && !way.can(-1)) continue;
@@ -376,6 +381,7 @@
 		if (ui.overlay === 'palette' && dialog && !dialog.open) {
 			query = '';
 			// The person's themes and Omarchy's, for their commands, if not fetched yet this visit.
+			if (!sample) void about.look();
 			void themes.ensure();
 			void presets.ensure().catch(() => {});
 			dialog.showModal();

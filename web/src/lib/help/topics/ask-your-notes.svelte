@@ -19,6 +19,22 @@
 	</li>
 </ul>
 
+<h2 id="asking" tabindex="-1">Asking a question</h2>
+<p>
+	Choose Ask your notes in the command palette, or under what search found. Type a question, pick
+	what to ask (all your notebooks, this one, or one subnotebook) and press Ask. The answer comes as
+	it is written. Stop ends it.
+</p>
+<p>
+	The numbers in it are links to the paragraphs it is from, and those are listed under it. Follow
+	them: a language model can get things wrong. If your notes don't say, it says that.
+</p>
+<p>
+	An answer is kept nowhere. Keep as a note puts it in your Unfiled, under your question and with
+	its links, where only you see it. Until you ask something else or close Preston, you find the last
+	one when you open Ask your notes again.
+</p>
+
 <h2 id="close" tabindex="-1">Close in meaning</h2>
 <p>
 	Search finds the notes that have your words. Under those, choose Close in meaning, and it lists
