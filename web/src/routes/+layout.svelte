@@ -6,6 +6,7 @@
 	import '#lib/styles/tokens.css';
 	import '#lib/styles/base.css';
 	import { afterNavigate } from '$app/navigation';
+	import { updated } from '$app/state';
 	import Announcer from '#lib/components/Announcer.svelte';
 	import Toaster from '#lib/components/Toaster.svelte';
 	import { onlyPrestonMenus } from '#lib/desktop.js';
@@ -13,9 +14,10 @@
 	import { leaving } from '#lib/leaving.svelte.js';
 	import LeftOnPage from '#lib/recovered/LeftOnPage.svelte';
 	import { leftOnPage } from '#lib/recovered/leftOnPage.svelte.js';
+	import { watchParts } from '#lib/part.js';
 	import { markReady } from '#lib/perf.js';
 	import { appearance } from '#lib/theme/appearance.svelte.js';
-	import { watchUpdates } from '#lib/update.svelte.js';
+	import { updates, watchUpdates } from '#lib/update.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -37,6 +39,12 @@
 
 	// A new build deployed while the app is open offers a reload.
 	$effect(() => watchUpdates());
+	$effect(() =>
+		watchParts(
+			() => updated.check(),
+			() => updates.offer('deployed', true)
+		)
+	);
 
 	// Children mount first, so the first page is in the document here,
 	// in place of the frame index.html painted while the scripts loaded.

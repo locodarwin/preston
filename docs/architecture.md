@@ -458,6 +458,8 @@ The build gathers what the app starts with into a few files (`web/scripts/startu
 
 A server that is updated no longer has the files of the build before. An app left open says that a new version is ready. Going to another page, or to a tab of a subnotebook (`web/src/lib/pagePart.ts`), starts it again there in the new build.
 
+A part that can't load says "This needs a connection.", in one place for all of them (`web/src/lib/part.ts`). What asked for it is put back, so pressing again asks again. One that belongs to what is on the page comes by itself once it can. If the server has a new build by then, the person is offered that instead, and the part is not asked for again.
+
 ## Limits
 
 A key press takes 50 ms at most on a slow machine, in a note of any size a person would write. The server stays under 100 MB while idle.

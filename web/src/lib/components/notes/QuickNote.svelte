@@ -22,6 +22,7 @@
 	import { freshNote, type TextPlace } from './fresh.svelte';
 	import { leavesOthers } from './leaving';
 	import type { QuickSession } from './quickSession.svelte';
+	import { part } from '../../part';
 
 	interface Props {
 		session: QuickSession;
@@ -50,7 +51,7 @@
 	let drawn = $state(false);
 	let taken = $state(false);
 	let composing = false;
-	const loading = import('../doc/DocEditor.svelte');
+	const loading = part(() => import('../doc/DocEditor.svelte'));
 
 	// Before the page draws, so that the next key is the note's.
 	$effect(() => {
@@ -272,7 +273,7 @@
 		{/await}
 	</div>
 	<div class="tags">
-		{#await import('./QuickTags.svelte') then { default: QuickTags }}
+		{#await part(() => import('./QuickTags.svelte')) then { default: QuickTags }}
 			<QuickTags {session} {title} {fixed} />
 		{/await}
 	</div>
@@ -293,14 +294,14 @@
 	<Announcer inDialog />
 	{#if open && contextMenu.open}
 		<!-- The page's own is out of reach behind the dialog: a misspelled word's menu. -->
-		{#await import('../ContextMenu.svelte') then { default: ContextMenu }}
+		{#await part( () => import('../ContextMenu.svelte'), () => contextMenu.close() ) then { default: ContextMenu }}
 			<ContextMenu open={contextMenu.open} />
 		{/await}
 	{/if}
 </dialog>
 {#if asking && note}
 	{@const { to } = asking}
-	{#await import('./ToUnfiled.svelte') then { default: ToUnfiled }}
+	{#await part( () => import('./ToUnfiled.svelte'), () => (asking = null) ) then { default: ToUnfiled }}
 		<ToUnfiled
 			{ws}
 			notes={[note]}

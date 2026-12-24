@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { part } from '#lib/part.js';
 	import { resolve } from '$app/paths';
 	import Copy from '@lucide/svelte/icons/copy';
 	import { copyText } from '#lib/clipboard.js';
@@ -26,7 +27,12 @@
 	let days = $state('90');
 	let changing = $state<Schemas['ApiToken'] | null>(null);
 	const ChangeReach = $derived(
-		changing ? import('#lib/components/api/ChangeReach.svelte').then((m) => m.default) : null
+		changing
+			? part(
+					() => import('#lib/components/api/ChangeReach.svelte'),
+					() => (changing = null)
+				).then((m) => m.default)
+			: null
 	);
 
 	const notebookName = (id: string) =>

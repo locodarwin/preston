@@ -371,8 +371,10 @@ export async function warnOfUnsent(
 /** Sends the pictures that wait, as far as that goes in a moment. */
 async function lastPictures() {
 	if (!engine.running || !(await picturesOf(session.user?.id ?? null)).length) return;
-	const { sendPictures } = await import('./sync/pictures');
-	await Promise.race([sendPictures(), new Promise((done) => setTimeout(done, 5000))]);
+	// With no connection there may be nothing here to send them with. They are counted all the same.
+	const pictures = await import('./sync/pictures').catch(() => null);
+	if (pictures)
+		await Promise.race([pictures.sendPictures(), new Promise((done) => setTimeout(done, 5000))]);
 }
 
 /** How long a copy waits for its person after the server was restored. */

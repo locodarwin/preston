@@ -83,6 +83,7 @@
 	import { uuid } from '../../uuid';
 	import Announcer from '../Announcer.svelte';
 	import { Draft } from '../notes/draft.svelte';
+	import { part } from '../../part';
 
 	interface Props {
 		ws: string;
@@ -895,7 +896,10 @@
 	let Picker = $state.raw<typeof import('../doc/ImagePicker.svelte').default>();
 	$effect(() => {
 		if (choosingPicture && !Picker)
-			void import('../doc/ImagePicker.svelte').then((m) => (Picker = m.default));
+			void part(
+				() => import('../doc/ImagePicker.svelte'),
+				() => (choosingPicture = false)
+			).then((m) => (Picker = m.default));
 	});
 	function placePicture(src: string) {
 		const file = attachmentOf(src);

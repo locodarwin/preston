@@ -1,5 +1,6 @@
 <script lang="ts">
 	import AppearanceControls from '#lib/components/AppearanceControls.svelte';
+	import { part } from '#lib/part.js';
 	// The theme manager loads apart, so Settings stays small for everyone else.
 </script>
 
@@ -10,6 +11,6 @@
 	<AppearanceControls />
 </section>
 
-{#await import('#lib/components/themes/ThemeManager.svelte') then { default: ThemeManager }}
+{#await part(() => import('#lib/components/themes/ThemeManager.svelte')) then { default: ThemeManager }}
 	<ThemeManager />
 {/await}

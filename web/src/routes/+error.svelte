@@ -1,11 +1,15 @@
 <script lang="ts">
 	// An address nothing answers to, or a page that could not be shown.
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import { NEEDS_CONNECTION } from '#lib/part.js';
 
 	const missing = $derived(page.status === 404);
+	/** Its part of the app is not on this device: loading all of it again would need a connection too. */
+	const isAway = $derived(page.error?.message === NEEDS_CONNECTION);
 	const title = $derived(missing ? 'Page not found' : 'This page could not be opened');
 </script>
 
@@ -17,10 +21,17 @@
 		{title}
 		hint={missing
 			? 'Nothing in Preston has this address.'
-			: 'Your writing is safe. Reload to try again.'}
+			: isAway
+				? `${NEEDS_CONNECTION} Your writing is safe.`
+				: 'Your writing is safe. Reload to try again.'}
 	/>
 	<p>
-		{#if !missing}
+		{#if isAway}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the address it is at -->
+			<Button variant="primary" onclick={() => goto(page.url.href, { replaceState: true })}
+				>Try again</Button
+			>
+		{:else if !missing}
 			<Button variant="primary" onclick={() => location.reload()}>Reload</Button>
 		{/if}
 		<a href={resolve('/(app)')}>Go to your notebook</a>

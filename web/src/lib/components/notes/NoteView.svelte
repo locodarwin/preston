@@ -61,6 +61,7 @@
 	import { above } from './noteList';
 	import NotePicture from './NotePicture.svelte';
 	import NoteTags from './NoteTags.svelte';
+	import { part } from '../../part';
 
 	interface Props {
 		ws: string;
@@ -998,7 +999,7 @@
 				/>
 			{/key}
 			{#if noteFiles.length}
-				{#await import('../files/NoteFiles.svelte') then { default: NoteFiles }}
+				{#await part(() => import('../files/NoteFiles.svelte')) then { default: NoteFiles }}
 					<NoteFiles {ws} noteId={currentId} files={noteFiles} locked={fixed} />
 				{/await}
 			{/if}
@@ -1047,7 +1048,7 @@
 					{#if layout.noteSide === 'contents'}
 						<NoteContents root={doc} scroller={leaf} {barHeight} {source} />
 					{:else if layout.noteSide === 'comments'}
-						{#await import('./NoteComments.svelte') then { default: NoteComments }}
+						{#await part(() => import('./NoteComments.svelte')) then { default: NoteComments }}
 							<NoteComments {ws} noteId={currentId} {subnotebookId} {pins} {locked} {commentable} />
 						{/await}
 					{:else}
@@ -1075,7 +1076,7 @@
 					>
 				</div>
 				<div class="sidebody">
-					{#await import('./NoteComments.svelte') then { default: NoteComments }}
+					{#await part(() => import('./NoteComments.svelte')) then { default: NoteComments }}
 						<NoteComments {ws} noteId={currentId} {subnotebookId} {pins} {locked} {commentable} />
 					{/await}
 				</div>
@@ -1135,7 +1136,7 @@
 {/if}
 
 {#if typeOpen}
-	{#await import('./NoteType.svelte') then { default: NoteType }}
+	{#await part( () => import('./NoteType.svelte'), () => (typeOpen = false) ) then { default: NoteType }}
 		<NoteType
 			bind:open={typeOpen}
 			font={typeNow.font}
@@ -1149,18 +1150,18 @@
 {/if}
 
 {#if historyOpen}
-	{#await import('../history/NoteHistory.svelte') then { default: NoteHistory }}
+	{#await part( () => import('../history/NoteHistory.svelte'), () => (historyOpen = false) ) then { default: NoteHistory }}
 		<NoteHistory {ws} noteId={currentId} {title} bind:open={historyOpen} />
 	{/await}
 {/if}
 {#if attachingFiles}
-	{#await import('../files/FilePicker.svelte') then { default: FilePicker }}
+	{#await part( () => import('../files/FilePicker.svelte'), () => (attachingFiles = false) ) then { default: FilePicker }}
 		<FilePicker {ws} noteId={currentId} onclose={() => (attachingFiles = false)} />
 	{/await}
 {/if}
 
 {#if picturing}
-	{#await import('../doc/ImagePicker.svelte') then { default: ImagePicker }}
+	{#await part( () => import('../doc/ImagePicker.svelte'), () => (picturing = false) ) then { default: ImagePicker }}
 		<ImagePicker
 			{ws}
 			noteId={currentId}
@@ -1174,7 +1175,7 @@
 	{/await}
 {/if}
 {#if addingField}
-	{#await import('./AddField.svelte') then { default: AddField }}
+	{#await part( () => import('./AddField.svelte'), () => (addingField = false) ) then { default: AddField }}
 		<AddField onclose={() => (addingField = false)} onadd={(f) => void addField(f)} />
 	{/await}
 {/if}
@@ -1196,7 +1197,7 @@
 			>
 		</div>
 		<div class="sheetbody">
-			{#await import('./NoteComments.svelte') then { default: NoteComments }}
+			{#await part(() => import('./NoteComments.svelte')) then { default: NoteComments }}
 				<NoteComments {ws} noteId={currentId} {subnotebookId} {pins} {locked} {commentable} />
 			{/await}
 		</div>

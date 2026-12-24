@@ -45,6 +45,7 @@ import { keep, NO_REASON, noteOf, type Refused } from '../recovered/keep';
 import type { Restored } from '../recovered/restored';
 import { shownName } from '../noteName';
 import type { SubnotebookRole } from '../roles';
+import { insist } from '../part';
 
 /** Why what was written on a note that has gone is in Recovered text. */
 const MOVED_AWAY = 'This note was moved to a place you can’t see, or deleted for good.';
@@ -1442,7 +1443,7 @@ class SyncEngine {
 		window.addEventListener('pageshow', this.#back);
 		let isOver = false;
 		let stop = () => {};
-		import('./left')
+		insist(() => import('./left'))
 			.then(({ watchLeft }) => {
 				if (isOver) return;
 				stop = watchLeft({

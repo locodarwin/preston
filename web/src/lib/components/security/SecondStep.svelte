@@ -12,6 +12,7 @@
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 	import KeyFob from './KeyFob.svelte';
+	import { part } from '../../part';
 
 	interface Props {
 		/** Open the authenticator app's setup at once (from ?add=app). */
@@ -197,7 +198,7 @@
 </section>
 
 {#if setup}
-	{#await import('./AuthenticatorSetup.svelte') then { default: AuthenticatorSetup }}
+	{#await part( () => import('./AuthenticatorSetup.svelte'), () => (setup = false) ) then { default: AuthenticatorSetup }}
 		<AuthenticatorSetup
 			{email}
 			onfail={setupFailed}
@@ -207,12 +208,12 @@
 	{/await}
 {/if}
 {#if keySetup}
-	{#await import('./SecurityKeySetup.svelte') then { default: SecurityKeySetup }}
+	{#await part( () => import('./SecurityKeySetup.svelte'), () => (keySetup = false) ) then { default: SecurityKeySetup }}
 		<SecurityKeySetup onfail={setupFailed} onadded={added} oncancel={() => (keySetup = false)} />
 	{/await}
 {/if}
 {#if codes}
-	{#await import('./RecoveryCodes.svelte') then { default: RecoveryCodes }}
+	{#await part(() => import('./RecoveryCodes.svelte')) then { default: RecoveryCodes }}
 		<RecoveryCodes {codes} {email} ondone={() => (codes = null)} />
 	{/await}
 {/if}

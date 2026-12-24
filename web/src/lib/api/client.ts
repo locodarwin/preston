@@ -3,6 +3,7 @@
 import createClient from 'openapi-fetch';
 import { deviceClock } from '../sync/deviceClock';
 import type { components, paths } from './schema';
+import { isPartError, NEEDS_CONNECTION } from '../part';
 
 export type Schemas = components['schemas'];
 export type User = Schemas['User'];
@@ -56,7 +57,7 @@ export async function call<T>(
 
 /** The message to show for anything thrown by a call. */
 export function messageOf(err: unknown): string {
-	if (err instanceof ApiError) return err.message;
+	if (isPartError(err)) return NEEDS_CONNECTION;
 	if (err instanceof Error) return err.message;
 	return 'Something went wrong.';
 }

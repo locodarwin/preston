@@ -49,6 +49,7 @@
 	import { toasts } from '#lib/toasts.svelte.js';
 	import { announce } from '#lib/announce.svelte.js';
 	import type { LayoutProps } from './$types';
+	import { insist, part } from '#lib/part.js';
 
 	let { children }: LayoutProps = $props();
 
@@ -59,39 +60,38 @@
 	// moment, so opening it is still immediate, or at once if asked for first.
 	let CommandPalette = $state.raw<Component | null>(null);
 	const loadPalette = () =>
-		void import('#lib/components/CommandPalette.svelte').then((m) => (CommandPalette = m.default));
-	$effect(() => {
-		if (ui.overlay === 'palette') untrack(loadPalette);
-	});
+		import('#lib/components/CommandPalette.svelte').then((m) => (CommandPalette = m.default));
 	// Search the same way.
 	let NoteSearch = $state.raw<Component | null>(null);
 	const loadSearch = () =>
-		void import('#lib/components/find/NoteSearch.svelte').then((m) => (NoteSearch = m.default));
-	$effect(() => {
-		if (ui.overlay === 'search') untrack(loadSearch);
-	});
+		import('#lib/components/find/NoteSearch.svelte').then((m) => (NoteSearch = m.default));
 	// The shortcut sheet and the dialogs for a subnotebook the same way.
 	let ShortcutHelp = $state.raw<Component | null>(null);
 	let SubnotebookDialog = $state.raw<Component | null>(null);
 	let ShareDialog = $state.raw<Component | null>(null);
 	let SaveSearch = $state.raw<Component | null>(null);
 	const loadHelp = () =>
-		void import('#lib/components/ShortcutHelp.svelte').then((m) => (ShortcutHelp = m.default));
+		import('#lib/components/ShortcutHelp.svelte').then((m) => (ShortcutHelp = m.default));
 	const loadDialog = () =>
-		void import('#lib/components/notebook/SubnotebookDialog.svelte').then(
+		import('#lib/components/notebook/SubnotebookDialog.svelte').then(
 			(m) => (SubnotebookDialog = m.default)
 		);
 	const loadShare = () =>
-		void import('#lib/components/notebook/ShareDialog.svelte').then(
-			(m) => (ShareDialog = m.default)
-		);
+		import('#lib/components/notebook/ShareDialog.svelte').then((m) => (ShareDialog = m.default));
 	const loadSave = () =>
-		void import('#lib/components/find/SaveSearch.svelte').then((m) => (SaveSearch = m.default));
+		import('#lib/components/find/SaveSearch.svelte').then((m) => (SaveSearch = m.default));
+	const loads: Partial<Record<NonNullable<typeof ui.overlay>, () => Promise<unknown>>> = {
+		palette: loadPalette,
+		search: loadSearch,
+		help: loadHelp,
+		subnotebook: loadDialog,
+		share: loadShare,
+		save: loadSave
+	};
 	$effect(() => {
-		if (ui.overlay === 'help') untrack(loadHelp);
-		else if (ui.overlay === 'subnotebook') untrack(loadDialog);
-		else if (ui.overlay === 'share') untrack(loadShare);
-		else if (ui.overlay === 'save') untrack(loadSave);
+		const asked = ui.overlay;
+		const load = asked && loads[asked];
+		if (load) untrack(() => void part(load, () => ui.overlay === asked && ui.close()));
 	});
 	// The notification panel the same way: when the browser has a moment, or
 	// at once if a bell is pressed first, which then opens it.
@@ -111,11 +111,9 @@
 	// opening any of them is still immediate.
 	$effect(() => {
 		const all = () => {
-			loadPalette();
-			loadSearch();
-			loadHelp();
-			loadDialog();
-			void loadPanel();
+			// One that doesn't come is asked for again when it is opened.
+			for (const load of [loadPalette, loadSearch, loadHelp, loadDialog, loadPanel])
+				load().catch(() => {});
 		};
 		if (typeof requestIdleCallback !== 'function') return void setTimeout(all, 1000);
 		const idle = requestIdleCallback(all);
@@ -474,7 +472,7 @@
 					</div>
 				{/if}
 				{#if notice}
-					{#await import('#lib/components/themes/ThemeNotice.svelte') then { default: ThemeNotice }}
+					{#await insist(() => import('#lib/components/themes/ThemeNotice.svelte')) then { default: ThemeNotice }}
 						<ThemeNotice {notice} />
 					{/await}
 				{/if}
@@ -485,7 +483,7 @@
 
 	{#if contextMenu.open && ui.overlay !== 'quick'}
 		<!-- Right-click menus: drawn the first time one opens. The Quick note draws its own. -->
-		{#await import('#lib/components/ContextMenu.svelte') then { default: ContextMenu }}
+		{#await part( () => import('#lib/components/ContextMenu.svelte'), () => contextMenu.close() ) then { default: ContextMenu }}
 			<ContextMenu open={contextMenu.open} />
 		{/await}
 	{/if}

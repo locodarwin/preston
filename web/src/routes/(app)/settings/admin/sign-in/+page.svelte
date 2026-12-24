@@ -4,6 +4,7 @@
 	// sign-in.
 	import SecondStepAdmin from '#lib/components/admin/SecondStepAdmin.svelte';
 	import { session } from '#lib/session.svelte.js';
+	import { part } from '#lib/part.js';
 </script>
 
 <svelte:head><title>Sign-in · Admin · Preston</title></svelte:head>
@@ -16,7 +17,7 @@
 {:else}
 	<SecondStepAdmin />
 	<!-- Loaded only here: the admin pages are near nobody's first load. -->
-	{#await import('#lib/components/admin/OrgSignIn.svelte') then { default: OrgSignIn }}
+	{#await part(() => import('#lib/components/admin/OrgSignIn.svelte')) then { default: OrgSignIn }}
 		<OrgSignIn />
 	{/await}
 {/if}

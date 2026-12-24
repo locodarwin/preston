@@ -71,7 +71,7 @@ class PresetState {
 		this.#loading ??= import('./presets/omarchy.json').then(
 			(m) => (this.list = (m.default.themes as unknown[]).filter(looksLikePreset)),
 			(err) => {
-				// A new build is out and this one's file is gone: update.svelte.ts offers a reload.
+				// A new build is out and this one's file is gone, or there is no connection.
 				this.#loading = null;
 				throw err;
 			}
