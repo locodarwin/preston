@@ -3,8 +3,10 @@
 	// the sidebar's rows above them.
 	import Archive from '@lucide/svelte/icons/archive';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import FileText from '@lucide/svelte/icons/file-text';
 	import Folder from '@lucide/svelte/icons/folder';
 	import Inbox from '@lucide/svelte/icons/inbox';
+	import Notebook from '@lucide/svelte/icons/notebook';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -12,14 +14,17 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import NameIcon from '#lib/components/NameIcon.svelte';
 	import SubnotebookTable from '#lib/components/notebook/SubnotebookTable.svelte';
-	import { menu, searchActions } from '#lib/contextMenu.svelte.js';
+	import { favoriteActions, menu, searchActions } from '#lib/contextMenu.svelte.js';
 	import { isDailyHome } from '#lib/daily/where.js';
-	import { searchHref, UNFILED } from '#lib/notes.js';
+	import { noteHref, searchHref, subnotebookHref, UNFILED } from '#lib/notes.js';
 	import { canOrganize } from '#lib/roles.js';
 	import { session } from '#lib/session.svelte.js';
+	import { subnotebookColor } from '#lib/subnotebookColor.js';
 	import { moveSubnotebook } from '#lib/sync/data.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
+	import { atHand } from '#lib/sync/favorites.js';
 	import { ui } from '#lib/ui.svelte.js';
 
 	const phone = new MediaQuery('max-width: 720px');
@@ -29,6 +34,7 @@
 	const subnotebooks = $derived(
 		(replica?.subnotebooks() ?? []).filter((p) => !isDailyHome(ws, p.id))
 	);
+	const favorites = $derived(atHand(ws));
 	const searches = $derived(replica?.searches() ?? []);
 	const organize = $derived(!session.notebook || canOrganize(session.notebook.role));
 	const places = $derived([
@@ -66,6 +72,27 @@
 		{/each}
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</nav>
+	{#if favorites.length}
+		<div class="head"><h2 id="favorites">Favorites</h2></div>
+		<nav class="places" aria-labelledby="favorites">
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- they resolve it -->
+			{#each favorites as f (f.id)}
+				<a
+					href={f.note ? noteHref(f.note) : subnotebookHref(f.id)}
+					use:menu={favoriteActions(ws, f.id)}
+					><NameIcon
+						icon={(f.note ?? f.subnotebook)?.icon ?? ''}
+						usual={f.note ? FileText : Notebook}
+						size={20}
+						color={f.subnotebook
+							? `var(--palette-${subnotebookColor(f.subnotebook.color)})`
+							: undefined}
+					/><span class="name">{f.name}</span></a
+				>
+			{/each}
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</nav>
+	{/if}
 	{#if searches.length}
 		<div class="head"><h2 id="saved">Saved searches</h2></div>
 		<nav class="places" aria-labelledby="saved">

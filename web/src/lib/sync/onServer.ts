@@ -38,3 +38,26 @@ export async function duplicateNote(ws: string, note: Note): Promise<string> {
 	);
 	return made.id;
 }
+
+/** Puts the text of other notes at the end of one, with what is on them; they go to the trash. */
+export const mergeNotes = (ws: string, into: string, others: string[]): Promise<void> =>
+	onServer(ws, async () => {
+		await call(
+			api.POST('/notebooks/{notebookId}/notes/{noteId}/merge', {
+				params: { path: { notebookId: ws, noteId: into } },
+				body: { note_ids: others }
+			})
+		);
+	});
+
+/** Makes a note of each part that a note's highest headings begin, under it. Returns their IDs. */
+export async function splitNote(ws: string, id: string): Promise<string[]> {
+	const made = await onServer(ws, () =>
+		call(
+			api.POST('/notebooks/{notebookId}/notes/{noteId}/split', {
+				params: { path: { notebookId: ws, noteId: id } }
+			})
+		)
+	);
+	return made.ids;
+}

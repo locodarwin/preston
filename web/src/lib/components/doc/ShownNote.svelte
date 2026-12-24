@@ -123,6 +123,7 @@
 	}
 	a,
 	span {
+		align-content: center;
 		flex: 1;
 		min-width: 0;
 		overflow: hidden;
@@ -161,7 +162,8 @@
 	.text {
 		padding: 0 var(--space-3);
 	}
-	.text :global(.doc-body) {
+	/* Stronger than what the note around it says of its own text. */
+	.shown .text :global(.doc .doc-body) {
 		min-height: 0;
 	}
 </style>

@@ -1,7 +1,9 @@
 // Searching help: topic and section titles, their keywords and summaries,
 // and the names of the keyboard commands, which lead to the shortcut
 // reference. The palette loads this only once something is typed in it.
+import type { Binding } from '../keys/chord';
 import { COMMANDS, type CommandId } from '../keys/commands';
+import type { FixedKeys } from '../keys/drawing';
 import { score } from '../search';
 import { HELP } from './index';
 
@@ -14,6 +16,8 @@ export interface HelpHit {
 	context: string;
 	/** For a command: its id, so its current keys can be shown. */
 	command?: CommandId;
+	/** For keys that are the same for everyone. */
+	keys?: readonly Binding[];
 	s: number;
 }
 
@@ -40,8 +44,11 @@ const REFERENCE = {
 	summary: 'Every shortcut, with your keys; change them in Settings, Keyboard.'
 };
 
-/** What matches a query, best first and in index order on ties, at most 20. */
-export function searchHelp(query: string): HelpHit[] {
+/**
+ * What matches a query, best first and in index order on ties, at most 20. The keys of the
+ * drawing editor are among them for a page that has them (keys/drawing.ts).
+ */
+export function searchHelp(query: string, drawing: readonly FixedKeys[] = []): HelpHit[] {
 	const q = query.trim().toLowerCase();
 	if (!q) return [];
 	const hits: HelpHit[] = [];
@@ -72,6 +79,18 @@ export function searchHelp(query: string): HelpHit[] {
 				title: c.name,
 				context: 'Keyboard shortcuts',
 				command: c.id,
+				s
+			});
+	}
+	for (const r of drawing) {
+		const s = score(r.name, q);
+		if (s)
+			hits.push({
+				topic: SHORTCUTS,
+				section: 'keys-drawing',
+				title: r.name,
+				context: 'Keyboard shortcuts',
+				keys: r.keys,
 				s
 			});
 	}

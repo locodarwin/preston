@@ -239,6 +239,34 @@ func (h *handlers) DuplicateNote(w http.ResponseWriter, r *http.Request, noteboo
 	writeJSON(w, http.StatusCreated, api.MadeNote{Id: id})
 }
 
+// MergeNotes merges other notes into one.
+func (h *handlers) MergeNotes(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
+	a := h.requireUser(w, r)
+	var body api.MergeNotesJSONBody
+	if a == nil || !h.decode(w, r, &body) {
+		return
+	}
+	if err := h.sync.MergeNotes(r.Context(), a.User.ID, notebookID, noteID, body.NoteIds); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// SplitNote splits a note at its headings.
+func (h *handlers) SplitNote(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	made, err := h.sync.SplitNote(r.Context(), a.User.ID, notebookID, noteID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, api.MadeNotes{Ids: made})
+}
+
 func (h *handlers) ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
 	a := h.requireUser(w, r)
 	if a == nil {

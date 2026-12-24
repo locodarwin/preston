@@ -103,6 +103,19 @@
 	away, see <HelpLink topic="subnotebooks" section="archiving">Archiving a subnotebook</HelpLink>.
 </p>
 
+<h2 id="merging" tabindex="-1">Merging and splitting notes</h2>
+<p>
+	To make one note of several, select them, right-click one of them (hold it on a phone) and choose
+	Merge. The text of the others goes at the end of the one you choose, each under its title, with
+	their pictures, fields, tags and comments. Links to them lead to that note from then on. The
+	others go to the trash as they were, so nothing is lost.
+</p>
+<p>
+	Split at its headings, in a note's menu, does the opposite: each main heading becomes a note under
+	this one. What comes before the first heading stays, and the note's history keeps the whole text.
+	Both need a connection.
+</p>
+
 <h2 id="several" tabindex="-1">Several notes at once</h2>
 <p>
 	Tick the boxes beside notes in the list to move them, or put them in the trash, together. In a
@@ -144,6 +157,22 @@
 		trail=" goes to the next tab"
 		otherwise=""
 	/>. A phone's screen shows no tabs.
+</p>
+
+<h2 id="beside" tabindex="-1">Two notes side by side</h2>
+<p>
+	Choose Show another note beside from a note's More menu<Keys
+		id="note.beside"
+		lead=", or press "
+		trail=""
+		otherwise=""
+	/>, then choose the note. You can write in both. A link in the note beside opens there, and Open
+	shows that note by itself. The same note can be on both sides, to see two parts of it at once.
+	Undo takes back what you did on the side you are writing in.
+</p>
+<p>
+	The note beside takes the place of the contents panel, and needs a window with room for two. This
+	device remembers it.
 </p>
 
 <h2 id="templates" tabindex="-1">Templates</h2>

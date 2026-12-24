@@ -16,6 +16,7 @@ Preston is one Go program with the web app inside it. The web app keeps a copy o
 | Field on a note (Date, Serves) | `note_field`                                                                         |
 | Dictionary                     | `dictionary_word`: a word the spell checker accepts                                  |
 | Saved search                   | `saved_search`: words and filters to search by, under a name                         |
+| Favorite                       | `favorite`: a note or a subnotebook that someone keeps at hand                       |
 
 ## Synced rows
 
@@ -23,9 +24,9 @@ Every synced row is described in `server/internal/syncer/entities.go`, in the mi
 
 A migration that has been in a build never changes: a database that ran it doesn't run it again. Every change after that is a new migration, for SQLite and for Postgres. `internal/db/released_test.go` holds the released ones to what they said, and opens a database of each earlier build to see that every row of it is kept.
 
-`subnotebook`: `name`, `description`, `color`, `language` (for the spell checker), `sort_key`, `archived_at`, `owner_id`, `private`, `deleted_at`. The server alone sets `owner_id` and `private` (`syncer/ownership.go`).
+`subnotebook`: `name`, `description`, `color`, `icon`, `language` (for the spell checker), `sort_by`, `sort_key`, `archived_at`, `owner_id`, `private`, `deleted_at`. The server alone sets `owner_id` and `private` (`syncer/ownership.go`).
 
-`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `tags`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `locked_by`, `locked_at`, `changed_by`. `body` is Markdown the server writes from the live document.
+`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `tags`, `icon`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `pinned_at`, `archived_at`, `locked_by`, `locked_at`, `changed_by`. `body` is Markdown the server writes from the live document.
 
 - `subnotebook_id` and `unfiled_by` say where the note is. Exactly one of them is set, and the database holds them to it. `unfiled_by` is whose Unfiled it is in.
 - A note with a `parent_id` is always in the same place as that note.
@@ -326,6 +327,22 @@ A quick note keeps its tags in its session until it is made (`QuickSession`). Ta
 
 A device whose copy is from before there were tags reads a note or template without the field as one with none. An edit names only the fields it sets, so an older app, which knows no tags, never takes them off.
 
+## Lists of notes
+
+How a list is shown is in the rows, so it is the same for everyone: a subnotebook's `sort_by` (by hand, unless it says otherwise) and a note's `pinned_at` and `archived_at`. `sort_key` stays as it is under any of them, so By hand always comes back as it was (`noteOrder.ts`). A note goes to the archive with those under it, all with one `archived_at`, and that time says which come back with it.
+
+A favorite (`favorite`) is a row of one person's, like a saved search. It names its note or subnotebook by ID and is no reference, so it stays while that is in the trash, and is passed over meanwhile (`lib/sync/favorites.ts`).
+
+The notes opened last and the way through them (`opened.svelte.ts`), and how a table is sorted (`NoteTable.svelte`), are only on the device.
+
+## Copying, merging and splitting notes
+
+The server does these, each in one transaction, on what it has: the app sends what is waiting first, and none of them can be done without a connection (`onServer.ts`). What hangs off a note goes to another as new rows (`copying` in `duplicate.go`), written without telling anyone, and the texts name the new ones.
+
+- **A copy** has the text, tags, fields, pictures, drawings and files of the note and of those under it. The history, comments, pins and locks stay behind.
+- **Merging** (`merge.go`) works on the live document, so the comments in the note that stays keep their places. The others' text comes at its end. Their comments go along with an empty `anchor` and find their words by the quote. A field that both have keeps its value, and the other one is written into the text. Links to them in texts, fields and comments are changed to lead to the note that stays. They go to the trash as they were.
+- **Splitting** is at the highest headings, but for one alone at the very top. A comment goes with the part that has its words, unless what stays has them too. The history keeps the whole text.
+
 ## Search
 
 Search in the app looks through the device's own copy, so it works offline and can find nothing that the copy no longer has: what was moved out of a person's sight is out of search with the same pull (`Replica.liveNotes`). Nothing about search is stored on the device or sent anywhere.
@@ -429,6 +446,10 @@ While someone types in the Markdown view, what others change shows in it soon af
 
 Undo is each person's own and lives with the open note: it takes back and brings back only what they did there, still works when the note is moved while it is open, and starts anew after a reload. `docs/undo.ts` is Yjs's undo with its faults put right, and every live text uses it.
 
+Two notes side by side may be the same note. Its two editors then share one live document (`sync/openDoc.ts`), so what is typed in one is in the other at once, and words deleted in one are not taken for words lost by the other. Others see one cursor, that of the side being written in. Each editor has an undo of its own, and `writingBy` in `docs/undo.ts` tells whose a change is. A note shown inside another is only read, and has a copy to itself.
+
+Math, a link to one paragraph and a note shown inside another add no kinds of nodes. A formula is code between two dollars or a code block named `math` (`docs/math.ts`), a paragraph is named by its place in the live document and its words (`docs/paragraphLink.ts`), and a shown note is a link alone in its paragraph with the title "Shown here" (`docs/shownIn.ts`). So the server and an app that does not know them keep them as they are.
+
 When nobody else has taken away, moved or written in what a step changed, the step goes back exactly. Otherwise it is looked at first (`docs/undoLook.ts`). What it brings back goes beside the words it stood by, wherever those are now. A step that would put words there twice, take away what somebody else wrote, or leave a list or table the editor would clear away is passed over, and undo goes on to the one before.
 
 ### Pictures on their way
@@ -487,6 +508,12 @@ They are anyone's, so nothing in one runs, fetches anything or holds the page up
 - Word (`word.ts`, `drawWord.ts`, `WordView.svelte`): docx-preview draws it, in the page, where it can't be interrupted. It never sees the file. The worker writes a new one of only the parts that are drawn, once their elements, letters, depth, styles, lists and pictures are within limits. Every element docx-preview asks for is made by us from a list of allowed ones, and drawing ends past 60,000 of them or 1.5 seconds. Its CSS is read by the browser and only rules for the document's own classes that name no address are kept. The frame it is drawn in runs no scripts, and its own content policy allows only the file's pictures and the app's fonts.
 
 `e2e/office.e2e.ts` opens a file that points at another server in every way we know and expects no request, and files made to be slow, which must not hold the page up for 2 seconds.
+
+### Drawings, and SVG files
+
+The drawing editor is in `web/src/lib/drawing/`, and its README says how it works and how another app can have it. It reaches the app through one object, which `components/drawing/DrawingEditor.svelte` makes. Groups and layers are rows of `drawing_shape` like any shape, and what is in one names it in its style, so an app that does not know them draws the shapes where they are and keeps the rest.
+
+An SVG file that someone opens as a drawing is anyone's. It is read as text by a reader of our own, never by the browser, within limits (10 million letters, 50,000 elements, 100 deep). Shapes are made of what can be one. Parts with gradients, filters or masks are written anew as pictures, from lists of allowed elements and attributes, and may name nothing outside themselves. The pictures in a drawing that is saved as a file go through the same. The server checks each shape's kind, numbers and colors.
 
 ### What takes up room, and Tidy
 

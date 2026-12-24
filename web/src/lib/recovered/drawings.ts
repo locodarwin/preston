@@ -28,12 +28,14 @@ export async function pictureFile(
 ): Promise<RecoveredFile | undefined> {
 	const known = shapes.filter((r) => r.values.kind);
 	if (!known.length) return undefined;
-	const [{ pictureOf }, { inOrder, shapeOf }] = await Promise.all([
+	const [{ pictureOf }, { shapeOf }] = await Promise.all([
 		import('../drawingPaint'),
-		import('../drawing')
+		import('../drawingRows')
 	]);
 	try {
-		const all = inOrder(known.map((r) => shapeOf(r.id, r.values)));
+		const all = known
+			.map((r) => shapeOf(r.id, r.values))
+			.sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1));
 		const bytes = await pictureOf(ws, all, name);
 		return { name: `${name || 'Drawing'}.svg`, mime: 'image/svg+xml', bytes };
 	} catch (err) {

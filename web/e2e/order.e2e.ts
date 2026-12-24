@@ -165,3 +165,107 @@ test('the palette starts with the notes opened last, and keys go back and forwar
 	await page.keyboard.press('ControlOrMeta+]');
 	await expect(noteTitle(page)).toHaveValue('Boiler');
 });
+
+test('favorites are kept at hand, and lead to the note', async ({ browser }) => {
+	const { page, notebook } = await newOwner(browser);
+	const { id } = await withNotes(page, notebook.id, ['Boiler', 'Roof']);
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	await fromRow(page, 'Roof', 'Add to favorites');
+	await expect(page.getByText('Added to favorites')).toBeVisible();
+	await page.goto(`/?ws=${notebook.id}`);
+	const favorites = onPhone(page)
+		? page.getByRole('navigation', { name: 'Favorites' })
+		: page.getByRole('region', { name: 'Favorites' });
+	await favorites.getByRole('link', { name: 'Roof' }).click();
+	await expect(noteTitle(page)).toHaveValue('Roof');
+});
+
+test('notes are merged into one, and split again at its headings', async ({ browser }) => {
+	const { page, notebook } = await newOwner(browser);
+	const { id, ids } = await withNotes(page, notebook.id, ['House', 'Boiler', 'Roof']);
+	for (const [name, body] of [
+		['House', 'Built in 1932.'],
+		['Boiler', 'Serviced in May.'],
+		['Roof', 'New tiles.']
+	])
+		await apiCall(page, 'PATCH', `/notebooks/${notebook.id}/notes/${ids[name!]}`, { body });
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	for (const name of ['House', 'Boiler', 'Roof']) await fromRow(page, name, 'Select');
+	await fromRow(page, 'Boiler', 'Merge');
+	const dialog = page.getByRole('dialog', { name: 'Merge 3 notes' });
+	await expect(dialog.getByLabel('Into')).toHaveValue(ids.House!);
+	await dialog.getByRole('button', { name: 'Merge' }).click();
+	await expect(page.getByText('Merged 2 notes into "House"')).toBeVisible();
+	await expect(noteText(page)).toContainText('Built in 1932.');
+	await expect(noteText(page)).toContainText('Serviced in May.');
+	await expect(noteText(page).getByRole('heading')).toHaveText(['Boiler', 'Roof']);
+
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	await expect(rows(page)).toHaveCount(1);
+	await fromRow(page, 'House', 'Split at its headings');
+	await page.getByRole('button', { name: 'Split', exact: true }).click();
+	await expect(page.getByText('Made 2 notes under "House"')).toBeVisible();
+	await expect(noteText(page)).toHaveText('Built in 1932.');
+	await expect
+		.poll(async () => {
+			const { body } = await apiCall(
+				page,
+				'GET',
+				`/notebooks/${notebook.id}/notes?parent_id=${ids.House}`
+			);
+			return body.items.map((n: { title: string; body: string }) => [n.title, n.body]).sort();
+		})
+		.toEqual([
+			['Boiler', 'Serviced in May.'],
+			['Roof', 'New tiles.']
+		]);
+});
+
+test('a table shows the fields of a template, to sort and filter', async ({ browser }) => {
+	const { page, notebook } = await newOwner(browser);
+	const { id, ids } = await withNotes(page, notebook.id, ['Apple', 'Walnut', 'Plum', 'Shears']);
+	const template = await make(page, notebook.id, 'note-templates', {
+		name: 'Tree',
+		color: 'green',
+		sort_key: sortKey(9),
+		fields: [
+			{ id: 'height', name: 'Height', kind: 'number' },
+			{ id: 'kind', name: 'Kind', kind: 'choice', choices: ['Fruit', 'Nut'] }
+		]
+	});
+	for (const [name, height, kind] of [
+		['Apple', '9', 'Fruit'],
+		['Walnut', '20', 'Nut'],
+		['Plum', '4', 'Fruit']
+	]) {
+		const note_id = ids[name!]!;
+		await apiCall(page, 'PATCH', `/notebooks/${notebook.id}/notes/${note_id}`, {
+			template_id: template
+		});
+		for (const [field_id, field, type, value] of [
+			['height', 'Height', 'number', height],
+			['kind', 'Kind', 'choice', kind]
+		])
+			await make(page, notebook.id, 'note-fields', {
+				note_id,
+				field_id,
+				name: field,
+				kind: type,
+				value,
+				sort_key: 'a0'
+			});
+	}
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	await page.getByRole('link', { name: 'Table' }).click();
+	const names = page.getByRole('region', { name: 'Notes as a table' }).getByRole('rowheader');
+	await expect(names).toHaveText(['Apple', 'Plum', 'Walnut']);
+	await page.getByRole('button', { name: 'Height' }).click();
+	await expect(names).toHaveText(['Plum', 'Apple', 'Walnut']);
+	await page.getByRole('button', { name: 'Height' }).click();
+	await expect(names).toHaveText(['Walnut', 'Apple', 'Plum']);
+	await page.getByLabel('Filter by Kind').selectOption('Fruit');
+	await expect(names).toHaveText(['Apple', 'Plum']);
+	await axe(page);
+	await names.first().getByRole('link').click();
+	await expect(noteTitle(page)).toHaveValue('Apple');
+});

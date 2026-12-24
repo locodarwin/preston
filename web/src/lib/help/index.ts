@@ -59,6 +59,11 @@ export const HELP: Topic[] = [
 				keywords: ['archive', 'put away', 'hide', 'take out']
 			},
 			{
+				id: 'merging',
+				title: 'Merging and splitting notes',
+				keywords: ['merge', 'combine', 'join', 'split', 'divide', 'headings']
+			},
+			{
 				id: 'several',
 				title: 'Several notes at once',
 				keywords: [
@@ -77,6 +82,11 @@ export const HELP: Topic[] = [
 				id: 'tabs',
 				title: 'Notes in tabs',
 				keywords: ['tab', 'tabs', 'open several', 'switch']
+			},
+			{
+				id: 'beside',
+				title: 'Two notes side by side',
+				keywords: ['beside', 'split', 'two notes', 'compare', 'pane']
 			},
 			{
 				id: 'templates',
@@ -231,7 +241,17 @@ export const HELP: Topic[] = [
 		sections: [
 			{ id: 'making', title: 'Making a subnotebook', keywords: ['new', 'add', 'start'] },
 			{ id: 'notebook', title: 'The notebook page', keywords: ['home', 'list', 'order', 'count'] },
+			{
+				id: 'favorites',
+				title: 'Favorites',
+				keywords: ['favorite', 'star', 'bookmark', 'at hand', 'shortcut']
+			},
 			{ id: 'inside', title: 'Notes and Files', keywords: ['tab', 'tabs', 'files'] },
+			{
+				id: 'table',
+				title: 'Notes as a table',
+				keywords: ['table', 'columns', 'sort', 'filter', 'fields', 'spreadsheet', 'database']
+			},
 			{
 				id: 'details',
 				title: 'Name, color, icon and language',
@@ -315,6 +335,53 @@ export const HELP: Topic[] = [
 			{ id: 'empty', title: 'Empty notes', keywords: ['blank', 'untitled', 'trash', 'undo'] }
 		],
 		related: ['trash', 'files', 'notes']
+	},
+	{
+		slug: 'drawings',
+		title: 'Drawings',
+		summary: 'Draw shapes, arrows and curves in a note, with layers and groups.',
+		keywords: ['drawing', 'draw', 'sketch', 'whiteboard', 'shapes', 'svg', 'picture'],
+		sections: [
+			{ id: 'making', title: 'Making a drawing', keywords: ['new', 'insert', 'start'] },
+			{
+				id: 'shapes',
+				title: 'Shapes and lines',
+				keywords: ['box', 'arrow', 'arrows', 'connect', 'join', 'pen', 'flowchart', 'star']
+			},
+			{
+				id: 'curves',
+				title: 'Curves and their points',
+				keywords: ['curve', 'path', 'point', 'points', 'handle', 'bezier', 'smooth', 'corner']
+			},
+			{
+				id: 'placing',
+				title: 'Placing, sizing and turning',
+				keywords: ['rotate', 'align', 'line up', 'space', 'snap', 'grid', 'resize', 'exact']
+			},
+			{
+				id: 'looks',
+				title: 'Colors and text',
+				keywords: ['fill', 'line', 'dashes', 'see-through', 'transparent', 'font', 'bold']
+			},
+			{ id: 'groups', title: 'Groups', keywords: ['group', 'ungroup', 'together'] },
+			{
+				id: 'layers',
+				title: 'Layers',
+				keywords: ['layer', 'hide', 'lock', 'order', 'front', 'back']
+			},
+			{
+				id: 'saving',
+				title: 'Saving as SVG or PNG',
+				keywords: ['export', 'download', 'save as', 'png', 'svg', 'file']
+			},
+			{
+				id: 'opening',
+				title: 'Opening an SVG file',
+				keywords: ['import', 'open', 'svg', 'inkscape', 'illustrator', 'script', 'removed']
+			},
+			{ id: 'keys', title: 'Without a mouse', keywords: ['keyboard', 'keys', 'screen reader'] }
+		],
+		related: ['writing', 'themes', 'offline-and-sync']
 	},
 	{
 		slug: 'writing',
@@ -423,21 +490,7 @@ export const HELP: Topic[] = [
 					'pie'
 				]
 			},
-			{
-				id: 'drawings',
-				title: 'Drawings',
-				keywords: [
-					'drawing',
-					'draw',
-					'sketch',
-					'whiteboard',
-					'shapes',
-					'arrows',
-					'flowchart',
-					'org chart',
-					'pen'
-				]
-			},
+			{ id: 'drawings', title: 'Drawings', keywords: ['drawing', 'draw', 'whiteboard'] },
 			{
 				id: 'images',
 				title: 'Images',
@@ -933,7 +986,11 @@ export const HELP_GROUPS: HelpGroup[] = [
 		title: 'Your notes',
 		topics: ['notes', 'unfiled', 'daily-notes', 'tags', 'search', 'subnotebooks', 'files']
 	},
-	{ id: 'writing', title: 'Writing', topics: ['writing', 'spelling', 'history', 'trash', 'tidy'] },
+	{
+		id: 'writing',
+		title: 'Writing',
+		topics: ['writing', 'drawings', 'spelling', 'history', 'trash', 'tidy']
+	},
 	{ id: 'step', title: 'Staying in step', topics: ['offline-and-sync', 'notifications'] },
 	{
 		id: 'yours',

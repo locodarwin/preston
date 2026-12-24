@@ -6,7 +6,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import DrawingPicker from '#lib/components/drawing/DrawingPicker.svelte';
 	import DrawingView from '#lib/components/drawing/DrawingView.svelte';
-	import { DRAWING_STARTERS } from '#lib/drawing.js';
+	import { DRAWING_STARTERS } from '#lib/drawing/index.js';
 	import { makeDrawing } from '#lib/sync/drawings.svelte.js';
 	import { onMount } from 'svelte';
 	import { PLANTING, SAMPLE_ME, SAMPLE_WS } from './sample';
@@ -52,7 +52,7 @@
 		<Button onclick={() => (picking = true)}>Insert a drawing</Button>
 	</div>
 	{#if picking}
-		<DrawingPicker bind:open={picking} onpick={() => {}} />
+		<DrawingPicker ws="" noteId="" bind:open={picking} onpick={() => {}} />
 	{/if}
 </section>
 

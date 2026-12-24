@@ -10,6 +10,7 @@
 
 	let { ws, note, onclose }: { ws: string; note: Note; onclose: () => void } = $props();
 	// Read once, as it opens.
+	// svelte-ignore state_referenced_locally
 	const had = $state.snapshot(note);
 	let icon = $state(had.icon);
 

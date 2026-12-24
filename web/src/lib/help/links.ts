@@ -7,12 +7,15 @@ export interface HelpPlace {
 	section?: string;
 	/** Set for a keyboard command, whose place is the shortcut reference. */
 	command?: string;
+	/** Set for keys that are no command, listed there too. */
+	keys?: readonly unknown[];
 }
 
 /** A topic, a section of one, or the shortcut reference's table for a command. */
 export function helpHref(p: HelpPlace): string {
-	const path = p.command
-		? resolve('/(app)/help/shortcuts')
-		: resolve('/(app)/help/[topic]', { topic: p.topic });
+	const path =
+		p.command || p.keys
+			? resolve('/(app)/help/shortcuts')
+			: resolve('/(app)/help/[topic]', { topic: p.topic });
 	return p.section ? `${path}#${p.section}` : path;
 }
