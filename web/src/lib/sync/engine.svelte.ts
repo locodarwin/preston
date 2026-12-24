@@ -18,7 +18,8 @@ import * as journal from './journal';
 import { draftsOf, type CommentDraft } from './commentDrafts';
 import { saveTyping } from './openTexts';
 import { DEFAULTS, SYNC_SCHEMA, type Entity, type Values } from './entities';
-import { deviceClock, rightNow } from './deviceClock';
+import { deviceClock, instead, rightNow } from './deviceClock';
+import type { Made } from './hlc';
 import { sayNoRoom } from './noRoom';
 import { onePush, PUSH_BATCH, upgrade } from './outbox';
 import { follow } from './follow';
@@ -702,8 +703,10 @@ class SyncEngine {
 			const next = settled(row, t);
 			const isIn = next !== undefined;
 			if (t.redated) {
+				this.#clock.wasSent(t.edit.hlc, t.redated);
 				if (next) replica.apply(next);
-				for (const s of this.#undo) if (s.hlc === t.edit.hlc) s.hlc = t.redated;
+				for (const s of this.#undo)
+					if (s.hlc === t.edit.hlc) [s.hlc, s.made] = [t.redated, undefined];
 				return isIn;
 			}
 			if (!isIn && !(sure && t.lacking)) return false;
@@ -985,7 +988,10 @@ class SyncEngine {
 	async undo(): Promise<boolean> {
 		const last = this.#undo.at(-1);
 		if (!last) return false;
-		const steps = this.#undo.filter((s) => s.group === last.group);
+		// What was written since a clock that was ahead was set right is dated before them.
+		const steps = this.#undo
+			.filter((s) => s.group === last.group)
+			.map((s) => ({ ...s, hlc: this.#clock.meant(s.hlc, s.made) }));
 		if (writtenSince(steps, (ws) => this.replicas.get(ws))) return false;
 		return this.#undoGroup(last.group);
 	}
@@ -1121,7 +1127,8 @@ class SyncEngine {
 				const { row, op } = staged;
 				const now = Date.now();
 				const last = this.#undo.at(-1);
-				const made = { after: row.values, hlc: op.hlc, ...(opts.typing ? { typed: now } : {}) };
+				const typed = opts.typing ? { typed: now } : {};
+				const made = { after: row.values, hlc: op.hlc, made: op.made, ...typed };
 				if (opts.typing && goesOn(last, { ws, entity, id }, values, now)) Object.assign(last, made);
 				else this.#undo.push({ ws, entity, id, before, group, ...made });
 				this.#trimUndo();
@@ -1129,7 +1136,7 @@ class SyncEngine {
 			} else {
 				// Not undone itself, but part of the step, as the text of an import is.
 				const last = this.#undo.at(-1);
-				if (last?.group === group) last.hlc = staged.op.hlc;
+				if (last?.group === group) [last.hlc, last.made] = [staged.op.hlc, staged.op.made];
 			}
 			if (this.#samples.has(ws)) {
 				replica.apply(staged.row);
@@ -1153,7 +1160,7 @@ class SyncEngine {
 	}
 
 	/** The last save of a field being typed in. */
-	#typing: { field: string; opId: string; hlc: string } | null = null;
+	#typing: { field: string; opId: string; hlc: string; made?: Made } | null = null;
 
 	/**
 	 * The save that this one takes the place of, while someone types: a field is saved whole
@@ -1165,8 +1172,9 @@ class SyncEngine {
 		if (op.was || names.some((k) => typeof op.fields[k] !== 'string')) return undefined;
 		const field = [ws, op.entity, op.id, ...names].join('/');
 		const last = this.#typing;
-		this.#typing = { field, opId: op.opId, hlc: op.hlc };
 		const isLast = last?.field === field && names.every((k) => old?.clocks[k] === last.hlc);
+		if (isLast) op.made = instead(op.made, last.made);
+		this.#typing = { field, opId: op.opId, hlc: op.hlc, made: op.made };
 		return isLast ? last.opId : undefined;
 	}
 

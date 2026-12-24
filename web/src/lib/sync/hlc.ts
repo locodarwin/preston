@@ -12,6 +12,10 @@ export interface Made {
 	unsure?: string;
 	/** The clock of what it replaced. */
 	after?: string;
+	/** When it was made, where its clock is further ahead than that, to be after what it replaced. */
+	at?: number;
+	/** The same of the edit that this one is sent in place of, if that was not sent. */
+	instead?: Made;
 }
 
 export class Clock {

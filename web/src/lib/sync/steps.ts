@@ -1,6 +1,7 @@
 // The steps the app's undo goes back over, and which of them it must not take
 // back by a key alone. The undo itself is the engine's.
 import type { Entity, Values } from './entities';
+import type { Made } from './hlc';
 import type { Replica, Row } from './replica.svelte';
 
 /** One edit, as undo keeps it. */
@@ -14,6 +15,8 @@ export interface Step {
 	/** The row as it left it, and when. */
 	after: Values;
 	hlc: string;
+	/** What is known of that clock (deviceClock.ts). */
+	made?: Made;
 	/** When it was made, for one of a field being typed in: what is typed next belongs to it. */
 	typed?: number;
 }
