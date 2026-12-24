@@ -128,7 +128,7 @@ const changedBy = (replica: Replica, row: Row): string =>
 		? (engine.user ?? '')
 		: words(row.values.changed_by) || words(row.values.created_by);
 
-const timeOf = (clock: string | undefined) => Number(clock?.slice(0, 13) ?? 0);
+export const timeOf = (clock: string | undefined) => Number(clock?.slice(0, 13) ?? 0);
 
 /** What a note is filtered by, worked out as it is asked. */
 const aboutNote = (replica: Replica, row: Row): About => ({

@@ -17,6 +17,8 @@ describe('settingsNav', () => {
 		const here = labels(true);
 		for (const label of ['Security', 'API tokens', 'Bots', 'Rules']) expect(here).toContain(label);
 		expect(here).not.toContain('Admin');
+		expect(here).not.toContain('Ask your notes');
+		expect(labels(false)).toContain('Ask your notes');
 	});
 
 	it('offers Admin on a server, to its admins only', () => {

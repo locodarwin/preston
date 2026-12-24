@@ -25,6 +25,7 @@ import (
 	"golang.org/x/crypto/acme/autocert"
 
 	"github.com/locodarwin/preston/server/internal/accounts"
+	"github.com/locodarwin/preston/server/internal/asking"
 	"github.com/locodarwin/preston/server/internal/backup"
 	"github.com/locodarwin/preston/server/internal/config"
 	"github.com/locodarwin/preston/server/internal/db"
@@ -259,6 +260,8 @@ func serve(args []string) error {
 	syncSvc.SetHandOverNotice(notify.SubnotebookHandedOver)
 	acc.SetNotices(notifier)
 	acc.SetContent(syncSvc)
+	answers, meaning := cfg.Models()
+	asker := asking.New(st, syncSvc, log, asking.Config{Answers: answers, Meaning: meaning, Local: cfg.Local == "on", Secrets: keyfile.At(cfg.DataDir)})
 	exportHour, exportKeep := cfg.Exports()
 	exports := exchange.NewSchedule(st, syncSvc, attachments, log, runner, exchange.ScheduleConfig{
 		Dir: cfg.ExportDir, Hour: exportHour, Keep: exportKeep, Mail: queueMail(st, runner)})
@@ -284,7 +287,14 @@ func serve(args []string) error {
 		defer close(jobsDone)
 		rewriteBodies(ctx, log, syncSvc)
 		close(rewritten)
+		// Apart from the jobs, which a slow language model must not hold up.
+		reading := make(chan struct{})
+		go func() {
+			defer close(reading)
+			asker.Run(ctx)
+		}()
 		runner.Run(ctx)
+		<-reading
 	}()
 
 	// Nobody is answered before that is done, so that no device keeps something from the
@@ -308,6 +318,7 @@ func serve(args []string) error {
 		Hub:             hub,
 		Files:           attachments,
 		Notify:          notifier,
+		Asking:          asker,
 		Imports:         imports,
 		Exports:         exports,
 		Backup:          backups,

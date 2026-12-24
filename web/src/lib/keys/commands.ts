@@ -49,6 +49,7 @@ export const COMMANDS = [
 		scope: 'anywhere',
 		keys: ['/']
 	},
+	{ id: 'ask', name: 'Ask your notes', scope: 'anywhere', keys: [] },
 	{
 		id: 'note.quick',
 		name: 'Quick note',

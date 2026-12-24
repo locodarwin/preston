@@ -566,6 +566,10 @@ func (p pgQueries) GetUserTheme(ctx context.Context, arg sqlitedb.GetUserThemePa
 	return sqlitedb.UserTheme(v), err
 }
 
+func (p pgQueries) GiveAskingConsent(ctx context.Context, arg sqlitedb.GiveAskingConsentParams) error {
+	return p.q.GiveAskingConsent(ctx, pgdb.GiveAskingConsentParams(arg))
+}
+
 func (p pgQueries) GivenInSubnotebook(ctx context.Context, arg sqlitedb.GivenInSubnotebookParams) (string, error) {
 	return p.q.GivenInSubnotebook(ctx, pgdb.GivenInSubnotebookParams(arg))
 }
@@ -701,6 +705,15 @@ func (p pgQueries) ListApiTokens(ctx context.Context, userID string) ([]sqlitedb
 	out := make([]sqlitedb.ApiToken, len(v))
 	for i := range v {
 		out[i] = sqlitedb.ApiToken(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListAskingConsents(ctx context.Context, userID sql.NullString) ([]sqlitedb.ListAskingConsentsRow, error) {
+	v, err := p.q.ListAskingConsents(ctx, userID)
+	out := make([]sqlitedb.ListAskingConsentsRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListAskingConsentsRow(v[i])
 	}
 	return out, err
 }
@@ -1254,6 +1267,10 @@ func (p pgQueries) TakeAppCodeState(ctx context.Context, userID string) ([]int64
 
 func (p pgQueries) TakeAppStep(ctx context.Context, arg sqlitedb.TakeAppStepParams) (int64, error) {
 	return p.q.TakeAppStep(ctx, pgdb.TakeAppStepParams(arg))
+}
+
+func (p pgQueries) TakeAskingConsent(ctx context.Context, id string) error {
+	return p.q.TakeAskingConsent(ctx, id)
 }
 
 func (p pgQueries) TakeChallenge(ctx context.Context, arg sqlitedb.TakeChallengeParams) (sqlitedb.WebauthnChallenge, error) {

@@ -90,6 +90,15 @@ func (g *gzipWriter) start(compress bool) {
 	g.ResponseWriter.WriteHeader(g.status)
 }
 
+// FlushError sends what there is on its way, for an answer that is written bit by bit
+// (http.ResponseController asks for it by this name).
+func (g *gzipWriter) FlushError() error {
+	if !g.decided || g.gz != nil {
+		return nil // held back, or compressed: sent when it ends
+	}
+	return http.NewResponseController(g.ResponseWriter).Flush()
+}
+
 // finish sends what is held back, or ends the compressed stream.
 func (g *gzipWriter) finish() {
 	if !g.decided {

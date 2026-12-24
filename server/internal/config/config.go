@@ -16,6 +16,8 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/locodarwin/preston/server/internal/llm"
 )
 
 // Config is every setting the server reads at startup.
@@ -84,6 +86,15 @@ type Config struct {
 	// Admin can say when a newer Preston is out: on or off. Off unless turned on:
 	// by default Preston asks nothing of any outside service.
 	UpdateCheck string `toml:"update_check"`
+	// AskURL, AskModel and AskKey are the language model that answers questions, and
+	// MeaningURL, MeaningModel and MeaningKey the one that says what a text means. Set
+	// here, they can't be changed in Settings, Admin.
+	AskURL       string `toml:"ask_url"`
+	AskModel     string `toml:"ask_model"`
+	AskKey       string `toml:"ask_key"`
+	MeaningURL   string `toml:"meaning_url"`
+	MeaningModel string `toml:"meaning_model"`
+	MeaningKey   string `toml:"meaning_key"`
 }
 
 // setting ties one field to its flag, environment variable and help text.
@@ -121,6 +132,12 @@ var settings = []setting{
 	{"tls-listen", "PRESTON_TLS_LISTEN", "where HTTPS is served, with tls_domain set", func(c *Config) *string { return &c.TLSListen }},
 	{"tls-http-listen", "PRESTON_TLS_HTTP_LISTEN", "where plain HTTP answers the certificate's checks and sends people to HTTPS, with tls_domain set", func(c *Config) *string { return &c.TLSHTTPListen }},
 	{"update-check", "PRESTON_UPDATE_CHECK", "ask GitHub once a day whether a newer Preston is out, sending nothing else: on or off", func(c *Config) *string { return &c.UpdateCheck }},
+	{"ask-url", "PRESTON_ASK_URL", "where the language model is that answers questions about notes, such as http://192.168.1.20:11434/v1; empty leaves it to Settings, Admin", func(c *Config) *string { return &c.AskURL }},
+	{"ask-model", "PRESTON_ASK_MODEL", "the name of that model", func(c *Config) *string { return &c.AskModel }},
+	{"ask-key", "PRESTON_ASK_KEY", "a key for it, if it needs one", func(c *Config) *string { return &c.AskKey }},
+	{"meaning-url", "PRESTON_MEANING_URL", "where the model is that finds notes by meaning (embeddings); empty leaves it to Settings, Admin", func(c *Config) *string { return &c.MeaningURL }},
+	{"meaning-model", "PRESTON_MEANING_MODEL", "the name of that model", func(c *Config) *string { return &c.MeaningModel }},
+	{"meaning-key", "PRESTON_MEANING_KEY", "a key for it, if it needs one", func(c *Config) *string { return &c.MeaningKey }},
 	{"trusted-proxies", "PRESTON_TRUSTED_PROXIES", "comma-separated addresses or CIDRs of reverse proxies whose X-Forwarded-For is trusted", func(c *Config) *string { return &c.TrustedProxies }},
 }
 
@@ -267,6 +284,9 @@ func (c Config) validateLocal() error {
 	if c.TLSDomain != "" {
 		return errors.New("local: nothing leaves this computer, so tls_domain must be empty")
 	}
+	if c.AskURL != "" || c.MeaningURL != "" {
+		return errors.New("local: nothing leaves this computer, so ask_url and meaning_url must be empty")
+	}
 	if c.OIDCAllowPrivate == "on" {
 		return errors.New("local: nobody signs in with an organization on this computer, so oidc_allow_private must be off")
 	}
@@ -357,6 +377,14 @@ func (c Config) Validate() error {
 	}
 	if _, err := c.ImageLinkAddresses(); err != nil {
 		return err
+	}
+	for _, m := range []struct{ name, url, model string }{{"ask", c.AskURL, c.AskModel}, {"meaning", c.MeaningURL, c.MeaningModel}} {
+		if (m.url == "") != (m.model == "") {
+			return fmt.Errorf("%s_url and %s_model: set both or neither", m.name, m.name)
+		}
+		if _, err := llm.CleanAddress(m.url); err != nil {
+			return fmt.Errorf("%s_url: %w", m.name, err)
+		}
 	}
 	switch c.UpdateCheck {
 	case "on", "off":
@@ -469,6 +497,11 @@ func (c Config) Redacted() Config {
 	if c.LocalKey != "" {
 		c.LocalKey = "redacted"
 	}
+	for _, key := range []*string{&c.AskKey, &c.MeaningKey} {
+		if *key != "" {
+			*key = "redacted"
+		}
+	}
 	return c
 }
 
@@ -501,4 +534,12 @@ func (c Config) ImageLinkAddresses() ([]netip.AddrPort, error) {
 		out = append(out, ap)
 	}
 	return out, nil
+}
+
+// Models are the language models set here, for answers and for what texts mean.
+func (c Config) Models() (answers, meaning llm.Place) {
+	// Checked when the settings were read.
+	ask, _ := llm.CleanAddress(c.AskURL)
+	mean, _ := llm.CleanAddress(c.MeaningURL)
+	return llm.Place{Address: ask, Model: c.AskModel, Key: c.AskKey}, llm.Place{Address: mean, Model: c.MeaningModel, Key: c.MeaningKey}
 }

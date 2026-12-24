@@ -17,7 +17,16 @@ import (
 // person's token that reaches the whole notebook. A new endpoint is put here by whoever
 // makes it, who then has thought about it.
 var tokenRoutes = map[string]string{
-	"POST /link-titles":                                           "none",
+	"POST /link-titles":                  "none",
+	"GET /admin/asking":                  "none",
+	"PUT /admin/asking":                  "none",
+	"POST /admin/asking/try":             "none",
+	"GET /asking":                        "none",
+	"PUT /asking/own":                    "none",
+	"POST /asking/questions":             "none",
+	"POST /asking/close":                 "none",
+	"PUT /notebooks/{notebookId}/asking": "none",
+	"POST /notebooks/{notebookId}/notes/{noteId}/summary": "none",
 	"POST /admin/backups":                                         "none",
 	"GET /admin/files":                                            "none",
 	"PUT /admin/files":                                            "none",

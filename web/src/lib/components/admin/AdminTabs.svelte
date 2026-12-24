@@ -1,12 +1,12 @@
 <script lang="ts">
 	// Settings, Admin's tabs, each a page of its own, so a tab's address can be
 	// shared and its parts load only when it is opened: General (this Preston,
-	// Files, accounts and invitations) and Sign-in (how people sign in). The
+	// Files, accounts and invitations), Sign-in (how people sign in) and Language model. The
 	// admin layout shows them above every Admin page.
 	import { resolve } from '$app/paths';
 
 	interface Props {
-		current: 'general' | 'sign-in' | undefined;
+		current: 'general' | 'sign-in' | 'model' | undefined;
 	}
 
 	let { current }: Props = $props();
@@ -20,6 +20,10 @@
 	<a
 		href={resolve('/(app)/settings/admin/sign-in')}
 		aria-current={current === 'sign-in' ? 'page' : undefined}>Sign-in</a
+	>
+	<a
+		href={resolve('/(app)/settings/admin/model')}
+		aria-current={current === 'model' ? 'page' : undefined}>Language model</a
 	>
 </nav>
 

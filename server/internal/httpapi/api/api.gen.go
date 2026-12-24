@@ -3076,6 +3076,124 @@ type ApiToken struct {
 	Places *AgentPlaces `json:"places,omitempty"`
 }
 
+// Asking defines model for Asking.
+type Asking struct {
+	// Answers Whether questions are answered and notes summed up.
+	Answers bool `json:"answers"`
+
+	// Meaning Whether notes are found by what they mean.
+	Meaning   bool `json:"meaning"`
+	Notebooks []struct {
+		Id string `json:"id"`
+
+		// Mine Whether the caller may turn it on and off.
+		Mine bool `json:"mine"`
+		On   bool `json:"on"`
+	} `json:"notebooks"`
+
+	// Own Whether what only the caller sees may be sent: their Unfiled, and private subnotebooks they own.
+	Own bool `json:"own"`
+
+	// To Where what is sent goes: the names of the computers. Empty when there is no language model.
+	To string `json:"to"`
+}
+
+// AskingModel defines model for AskingModel.
+type AskingModel struct {
+	// Address Where its API begins, such as http://192.168.1.20:11434/v1.
+	Address string `json:"address"`
+
+	// Key A key, if it needs one. Kept sealed.
+	Key   *string `json:"key,omitempty"`
+	Model string  `json:"model"`
+}
+
+// AskingModelState defines model for AskingModelState.
+type AskingModelState struct {
+	Address string `json:"address"`
+
+	// Fixed Whether it was set where the server is started, and can't be changed here.
+	Fixed    bool   `json:"fixed"`
+	KeySaved bool   `json:"keySaved"`
+	Model    string `json:"model"`
+
+	// Problem Why the saved key can't be used.
+	Problem *string `json:"problem,omitempty"`
+}
+
+// AskingPiece One of these.
+type AskingPiece struct {
+	// End That was all.
+	End *struct {
+		// Linked Something in it is linked to a note.
+		Linked bool `json:"linked"`
+
+		// Nothing The notes don't say.
+		Nothing bool `json:"nothing"`
+	} `json:"end,omitempty"`
+
+	// Error What went wrong on the way.
+	Error *string `json:"error,omitempty"`
+
+	// Reading Which part of a long note is being read, before there are any words.
+	Reading *struct {
+		Of   int `json:"of"`
+		Part int `json:"part"`
+	} `json:"reading,omitempty"`
+
+	// Source Where the words before it are from.
+	Source *struct {
+		// Name What the note is called.
+		Name       string `json:"name"`
+		NoteId     string `json:"noteId"`
+		NotebookId string `json:"notebookId"`
+
+		// Number The same for the same passage.
+		Number int `json:"number"`
+
+		// Paragraph Names it in a link to the note
+		Paragraph string `json:"paragraph"`
+
+		// Words The paragraph.
+		Words string `json:"words"`
+	} `json:"source,omitempty"`
+
+	// Text More words of the answer. Plain text, with lists as lines that start with "- ".
+	Text *string `json:"text,omitempty"`
+}
+
+// AskingSettings defines model for AskingSettings.
+type AskingSettings struct {
+	Answers AskingModel `json:"answers"`
+	Meaning AskingModel `json:"meaning"`
+}
+
+// AskingState defines model for AskingState.
+type AskingState struct {
+	Answers AskingModelState `json:"answers"`
+	Meaning AskingModelState `json:"meaning"`
+
+	// Read How many notes have been read for what they mean.
+	Read int `json:"read"`
+
+	// Trouble What went wrong when they were last read.
+	Trouble *string `json:"trouble,omitempty"`
+}
+
+// AskingTried defines model for AskingTried.
+type AskingTried struct {
+	Message string `json:"message"`
+	Ok      bool   `json:"ok"`
+}
+
+// AskingTurn defines model for AskingTurn.
+type AskingTurn struct {
+	On bool `json:"on"`
+
+	// To Where the caller was told their notes go (to in GET /asking).
+	To string `json:"to"`
+}
+
 // AuthState defines model for AuthState.
 type AuthState struct {
 	// Epoch The sync epoch, as a snapshot gives it. Another one means the server was restored from a backup.
@@ -3170,6 +3288,17 @@ type CeremonyResponse struct {
 
 	// Credential The browser's PublicKeyCredential, as JSON.
 	Credential map[string]interface{} `json:"credential"`
+}
+
+// CloseNote defines model for CloseNote.
+type CloseNote struct {
+	NoteId string `json:"noteId"`
+
+	// Paragraph Names that paragraph in a link to it, after "#p=". Empty when it has no place of its own.
+	Paragraph string `json:"paragraph"`
+
+	// Words Its paragraph that is closest, or empty when only its name is.
+	Words string `json:"words"`
 }
 
 // CodeRequest defines model for CodeRequest.
@@ -6132,6 +6261,27 @@ type ResetSecondStepJSONBody struct {
 	RemovePasskeys *bool `json:"removePasskeys,omitempty"`
 }
 
+// FindCloseJSONBody defines parameters for FindClose.
+type FindCloseJSONBody struct {
+	NotebookId string `json:"notebookId"`
+
+	// SubnotebookId Only notes in this subnotebook.
+	SubnotebookId *string `json:"subnotebookId,omitempty"`
+	Words         string  `json:"words"`
+}
+
+// AskNotesJSONBody defines parameters for AskNotes.
+type AskNotesJSONBody struct {
+	// NotebookId Without one, all of the caller's notebooks that are turned on.
+	NotebookId *string `json:"notebookId,omitempty"`
+
+	// Question 1000 characters at most.
+	Question string `json:"question"`
+
+	// SubnotebookId Only the notes in this subnotebook of the notebook.
+	SubnotebookId *string `json:"subnotebookId,omitempty"`
+}
+
 // SignInWithAppCodeJSONBody defines parameters for SignInWithAppCode.
 type SignInWithAppCodeJSONBody struct {
 	Code  string `json:"code"`
@@ -7321,6 +7471,12 @@ type SyncPushJSONBody struct {
 	User *string `json:"user,omitempty"`
 }
 
+// SaveAskingSettingsJSONRequestBody defines body for SaveAskingSettings for application/json ContentType.
+type SaveAskingSettingsJSONRequestBody = AskingSettings
+
+// TryAskingSettingsJSONRequestBody defines body for TryAskingSettings for application/json ContentType.
+type TryAskingSettingsJSONRequestBody = AskingSettings
+
 // SetFileLimitsJSONRequestBody defines body for SetFileLimits for application/json ContentType.
 type SetFileLimitsJSONRequestBody = FileLimits
 
@@ -7338,6 +7494,15 @@ type UpdateAdminUserJSONRequestBody UpdateAdminUserJSONBody
 
 // ResetSecondStepJSONRequestBody defines body for ResetSecondStep for application/json ContentType.
 type ResetSecondStepJSONRequestBody ResetSecondStepJSONBody
+
+// FindCloseJSONRequestBody defines body for FindClose for application/json ContentType.
+type FindCloseJSONRequestBody FindCloseJSONBody
+
+// TurnOwnAskingJSONRequestBody defines body for TurnOwnAsking for application/json ContentType.
+type TurnOwnAskingJSONRequestBody = AskingTurn
+
+// AskNotesJSONRequestBody defines body for AskNotes for application/json ContentType.
+type AskNotesJSONRequestBody AskNotesJSONBody
 
 // SignInWithAppCodeJSONRequestBody defines body for SignInWithAppCode for application/json ContentType.
 type SignInWithAppCodeJSONRequestBody SignInWithAppCodeJSONBody
@@ -7473,6 +7638,9 @@ type CreateNotebookJSONRequestBody = NameRequest
 
 // RenameNotebookJSONRequestBody defines body for RenameNotebook for application/json ContentType.
 type RenameNotebookJSONRequestBody = NameRequest
+
+// TurnNotebookAskingJSONRequestBody defines body for TurnNotebookAsking for application/json ContentType.
+type TurnNotebookAskingJSONRequestBody = AskingTurn
 
 // CreateDictionaryWordJSONRequestBody defines body for CreateDictionaryWord for application/json ContentType.
 type CreateDictionaryWordJSONRequestBody = DictionaryWordCreate
@@ -7915,6 +8083,15 @@ func (t *ThemeValue) UnmarshalJSON(b []byte) error {
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
+	// (GET /admin/asking)
+	GetAskingSettings(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /admin/asking)
+	SaveAskingSettings(w http.ResponseWriter, r *http.Request)
+
+	// (POST /admin/asking/try)
+	TryAskingSettings(w http.ResponseWriter, r *http.Request)
+
 	// (POST /admin/backups)
 	RequestBackup(w http.ResponseWriter, r *http.Request)
 
@@ -7974,6 +8151,18 @@ type ServerInterface interface {
 
 	// (POST /admin/users/{userId}/sign-out)
 	SignOutUser(w http.ResponseWriter, r *http.Request, userId UserId)
+
+	// (GET /asking)
+	GetAsking(w http.ResponseWriter, r *http.Request)
+
+	// (POST /asking/close)
+	FindClose(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /asking/own)
+	TurnOwnAsking(w http.ResponseWriter, r *http.Request)
+
+	// (POST /asking/questions)
+	AskNotes(w http.ResponseWriter, r *http.Request)
 
 	// (POST /auth/app-code)
 	SignInWithAppCode(w http.ResponseWriter, r *http.Request)
@@ -8238,6 +8427,9 @@ type ServerInterface interface {
 
 	// (PATCH /notebooks/{notebookId})
 	RenameNotebook(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (PUT /notebooks/{notebookId}/asking)
+	TurnNotebookAsking(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
 
 	// (GET /notebooks/{notebookId}/attachments/{attachmentId}/file)
 	DownloadAttachment(w http.ResponseWriter, r *http.Request, notebookId NotebookId, attachmentId AttachmentId)
@@ -8542,6 +8734,9 @@ type ServerInterface interface {
 	// (POST /notebooks/{notebookId}/notes/{noteId}/split)
 	SplitNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
 
+	// (POST /notebooks/{notebookId}/notes/{noteId}/summary)
+	SummarizeNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+
 	// (POST /notebooks/{notebookId}/notes/{noteId}/text)
 	EditNoteText(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId, params EditNoteTextParams)
 
@@ -8668,6 +8863,48 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetAskingSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetAskingSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAskingSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveAskingSettings operation middleware
+func (siw *ServerInterfaceWrapper) SaveAskingSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveAskingSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TryAskingSettings operation middleware
+func (siw *ServerInterfaceWrapper) TryAskingSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TryAskingSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // RequestBackup operation middleware
 func (siw *ServerInterfaceWrapper) RequestBackup(w http.ResponseWriter, r *http.Request) {
@@ -9024,6 +9261,62 @@ func (siw *ServerInterfaceWrapper) SignOutUser(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignOutUser(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAsking operation middleware
+func (siw *ServerInterfaceWrapper) GetAsking(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAsking(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindClose operation middleware
+func (siw *ServerInterfaceWrapper) FindClose(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindClose(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TurnOwnAsking operation middleware
+func (siw *ServerInterfaceWrapper) TurnOwnAsking(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TurnOwnAsking(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskNotes operation middleware
+func (siw *ServerInterfaceWrapper) AskNotes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskNotes(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10743,6 +11036,32 @@ func (siw *ServerInterfaceWrapper) RenameNotebook(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RenameNotebook(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TurnNotebookAsking operation middleware
+func (siw *ServerInterfaceWrapper) TurnNotebookAsking(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TurnNotebookAsking(w, r, notebookId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16693,6 +17012,41 @@ func (siw *ServerInterfaceWrapper) SplitNote(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// SummarizeNote operation middleware
+func (siw *ServerInterfaceWrapper) SummarizeNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SummarizeNote(w, r, notebookId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // EditNoteText operation middleware
 func (siw *ServerInterfaceWrapper) EditNoteText(w http.ResponseWriter, r *http.Request) {
 
@@ -18640,6 +18994,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/rules/{ruleId}", wrapper.TurnRule)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/preview", wrapper.PreviewInvite)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/accept", wrapper.AcceptInvite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/asking", wrapper.GetAsking)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/asking/own", wrapper.TurnOwnAsking)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/asking", wrapper.TurnNotebookAsking)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/asking/close", wrapper.FindClose)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/asking/questions", wrapper.AskNotes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/summary", wrapper.SummarizeNote)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/asking", wrapper.GetAskingSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/asking", wrapper.SaveAskingSettings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/asking/try", wrapper.TryAskingSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/status", wrapper.GetAdminStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/files", wrapper.GetFileLimits)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/files", wrapper.SetFileLimits)

@@ -1336,3 +1336,17 @@ SELECT user_id FROM oidc_links WHERE issuer = sqlc.arg(issuer) AND client_id = s
 
 -- name: DeleteUserOIDCLinks :execrows
 DELETE FROM oidc_links WHERE user_id = sqlc.arg(user_id);
+
+-- name: ListAskingConsents :many
+-- What someone has turned on for themselves, and what is on for the notebooks they are in.
+SELECT c.id, c.address FROM asking_consents c
+WHERE c.user_id = sqlc.arg(user_id)
+   OR c.notebook_id IN (SELECT m.notebook_id FROM memberships m WHERE m.user_id = sqlc.arg(user_id));
+
+-- name: GiveAskingConsent :exec
+INSERT INTO asking_consents (id, notebook_id, user_id, address, given_by, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(notebook_id), sqlc.arg(user_id), sqlc.arg(address), sqlc.arg(given_by), sqlc.arg(now))
+ON CONFLICT (id) DO UPDATE SET address = excluded.address, given_by = excluded.given_by, created_at = excluded.created_at;
+
+-- name: TakeAskingConsent :exec
+DELETE FROM asking_consents WHERE id = sqlc.arg(id);

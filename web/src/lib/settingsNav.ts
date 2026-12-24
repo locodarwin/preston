@@ -57,6 +57,16 @@ export function settingsNav({ notebook: w, local, instanceAdmin, desktop }: NavF
 		{ label: 'API tokens', icon: 'tokens', href: resolve('/(app)/settings/tokens') },
 		{ label: 'Bots', icon: 'bots', href: resolve('/(app)/settings/bots') },
 		{ label: 'Rules', icon: 'rules', href: resolve('/(app)/settings/rules') },
+		// Nothing leaves this computer.
+		...(local
+			? []
+			: [
+					{
+						label: 'Ask your notes',
+						icon: 'asking' as const,
+						href: resolve('/(app)/settings/asking')
+					}
+				]),
 		...(desktop
 			? [{ label: 'Desktop app', icon: 'app' as const, href: resolve('/(app)/settings/app') }]
 			: [])

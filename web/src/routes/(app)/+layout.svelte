@@ -18,6 +18,7 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { messageOf } from '#lib/api/client.js';
+	import { about } from '#lib/ask/about.svelte.js';
 	import NotificationBell from '#lib/components/NotificationBell.svelte';
 	import { notifications, placeOf } from '#lib/notifications.svelte.js';
 	import SidebarLink from '#lib/components/SidebarLink.svelte';
@@ -87,6 +88,9 @@
 		import('#lib/components/notebook/ShareDialog.svelte').then((m) => (ShareDialog = m.default));
 	const loadSave = () =>
 		import('#lib/components/find/SaveSearch.svelte').then((m) => (SaveSearch = m.default));
+	let AskNotes = $state.raw<Component | null>(null);
+	const loadAsk = () =>
+		import('#lib/components/ask/AskNotes.svelte').then((m) => (AskNotes = m.default));
 	const loads: Partial<Record<NonNullable<typeof ui.overlay>, () => Promise<unknown>>> = {
 		palette: loadPalette,
 		search: loadSearch,
@@ -94,6 +98,7 @@
 		subnotebook: loadDialog,
 		share: loadShare,
 		save: loadSave,
+		ask: loadAsk,
 		export: () =>
 			import('#lib/components/exchange/ExportDialog.svelte').then(
 				(m) => (ExportDialog = m.default)
@@ -129,6 +134,8 @@
 			// One that doesn't come is asked for again when it is opened.
 			for (const load of [loadPalette, loadSearch, loadHelp, loadDialog, loadPanel, loadLeave])
 				load().catch(() => {});
+			// Whether there is a language model, for the menus that offer what it does.
+			void about.look();
 			// The session may end with the server out of reach.
 			void loadSignout();
 		};
@@ -339,6 +346,7 @@
 {/each}
 {#if CommandPalette}<CommandPalette />{/if}
 {#if NoteSearch}<NoteSearch />{/if}
+{#if AskNotes && ui.overlay === 'ask'}<AskNotes />{/if}
 
 <!-- The first stop for Tab: past the sidebar, straight to the page. -->
 <a

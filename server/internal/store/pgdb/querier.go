@@ -206,6 +206,7 @@ type Querier interface {
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserSession(ctx context.Context, arg GetUserSessionParams) (Session, error)
 	GetUserTheme(ctx context.Context, arg GetUserThemeParams) (UserTheme, error)
+	GiveAskingConsent(ctx context.Context, arg GiveAskingConsentParams) error
 	GivenInSubnotebook(ctx context.Context, arg GivenInSubnotebookParams) (string, error)
 	// Activity: what happened to a subnotebook itself, kept as long as it is.
 	InsertActivity(ctx context.Context, arg InsertActivityParams) error
@@ -258,6 +259,8 @@ type Querier interface {
 	ListApiTokenNotebooks(ctx context.Context, tokenID string) ([]string, error)
 	// Someone's tokens not revoked, newest first; those expired stay until revoked.
 	ListApiTokens(ctx context.Context, userID string) ([]ApiToken, error)
+	// What someone has turned on for themselves, and what is on for the notebooks they are in.
+	ListAskingConsents(ctx context.Context, userID sql.NullString) ([]ListAskingConsentsRow, error)
 	// The tokens of someone's bots that are not revoked, newest first.
 	ListBotTokens(ctx context.Context, ownerID string) ([]ApiToken, error)
 	ListBots(ctx context.Context, ownerID sql.NullString) ([]User, error)
@@ -449,6 +452,7 @@ type Querier interface {
 	// TakeAppStep notes the 30-second step a code was taken for, and says
 	// whether it was newer than the last one: no code works twice.
 	TakeAppStep(ctx context.Context, arg TakeAppStepParams) (int64, error)
+	TakeAskingConsent(ctx context.Context, id string) error
 	TakeChallenge(ctx context.Context, arg TakeChallengeParams) (WebauthnChallenge, error)
 	// A code is spent by trying it, right or wrong, so it can't be guessed at.
 	TakeDesktopCode(ctx context.Context, arg TakeDesktopCodeParams) (TakeDesktopCodeRow, error)

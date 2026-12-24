@@ -36,7 +36,7 @@ func checkSecretKey(ctx context.Context, st *store.Store, secrets *keyfile.Key, 
 		_, err := secrets.Open(stored, keyCheckPurpose)
 		switch {
 		case errors.Is(err, keyfile.ErrUnreadable) && !forget:
-			return fmt.Errorf("%s doesn't open the secrets this Preston sealed in its database (authenticator apps and the organization sign-in's client secret), as when the data directory isn't the one this database was used with. Preston won't start, so as not to lose them or seal more with another key. Put this database's %s back in the data directory; or, to give those secrets up and make new ones as they are used, start once with PRESTON_FORGET_SEALED=on", secrets.Path(), keyfile.Name)
+			return fmt.Errorf("%s doesn't open the secrets this Preston sealed in its database (authenticator apps, the organization sign-in's client secret and the language model's key), as when the data directory isn't the one this database was used with. Preston won't start, so as not to lose them or seal more with another key. Put this database's %s back in the data directory; or, to give those secrets up and make new ones as they are used, start once with PRESTON_FORGET_SEALED=on", secrets.Path(), keyfile.Name)
 		case errors.Is(err, keyfile.ErrUnreadable):
 			log.Warn("PRESTON_FORGET_SEALED is on: starting with a secret.key that doesn't open the secrets sealed in the database, which are given up; turn the setting off again", "key", secrets.Path())
 		case err != nil:
