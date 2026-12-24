@@ -27,7 +27,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	customTheme: null,
 	themeAnswers: [],
 	noteToolbar: true,
-	hideRead: false
+	hideRead: false,
+	dailyTemplates: {}
 };
 
 // The choices of each preference that has a list of them, as the server
@@ -62,6 +63,13 @@ function valid(key: Key, v: unknown): boolean {
 		case 'noteToolbar':
 		case 'hideRead':
 			return typeof v === 'boolean';
+		case 'dailyTemplates':
+			return (
+				!!v &&
+				typeof v === 'object' &&
+				!Array.isArray(v) &&
+				Object.entries(v).every(([ws, id]) => THEME_ID.test(ws) && THEME_ID.test(String(id)))
+			);
 		case 'shortcuts':
 			// Only the shape: parsePreferences cleans it entry by entry.
 			return !!v && typeof v === 'object' && !Array.isArray(v);

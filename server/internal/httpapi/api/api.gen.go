@@ -3135,7 +3135,10 @@ type Note struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 
 	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	CreatedBy string     `json:"created_by"`
+	CreatedBy string `json:"created_by"`
+
+	// Day The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes.
+	Day       *string    `json:"day"`
 	DeletedAt *time.Time `json:"deleted_at"`
 	Id        *string    `json:"id,omitempty"`
 
@@ -3145,7 +3148,7 @@ type Note struct {
 	// LockedBy Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null).
 	LockedBy *string `json:"locked_by"`
 
-	// Name What the note is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either.
+	// Name What the note is called: its title, or while it has none the day it is the daily note of (Tuesday, December 22, 2026), the first line of its text, or Untitled note while there is no text either.
 	Name *string `json:"name,omitempty"`
 
 	// ParentId The note it is under, in the same place, or null at the top. Notes go 64 deep at most.
@@ -3271,10 +3274,13 @@ type NoteCreate struct {
 	Body *string `json:"body,omitempty"`
 
 	// CreatedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	CreatedBy *string    `json:"created_by,omitempty"`
+	CreatedBy *string `json:"created_by,omitempty"`
+
+	// Day The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes.
+	Day       *string    `json:"day,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 
-	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
+	// Id Made from the notebook, created_by and day, for a daily note; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
 	Id *string `json:"id,omitempty"`
 
 	// LockedAt When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
@@ -4036,6 +4042,9 @@ type Preferences struct {
 	// CustomTheme One of your own themes (GET /me/themes), or a theme one of your notebooks offers (its notebook_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
 	CustomTheme *openapi_types.UUID `json:"customTheme"`
 
+	// DailyTemplates The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none.
+	DailyTemplates map[string]string `json:"dailyTemplates"`
+
 	// DateFormat "Nov 3", "3 Nov" or "2026-11-03"; auto follows the device.
 	DateFormat PreferencesDateFormat `json:"dateFormat"`
 	Density    PreferencesDensity    `json:"density"`
@@ -4093,6 +4102,9 @@ type PreferencesPatch struct {
 
 	// CustomTheme One of your own themes (GET /me/themes), or a theme one of your notebooks offers (its notebook_theme rows), by its id, in lowercase, or null for the built-in theme alone. Set theme to the custom theme's base with it, so an app that cannot show the custom one shows the nearest built-in. It may name a theme not saved yet, or one since deleted or unpublished; the app then shows theme.
 	CustomTheme *openapi_types.UUID `json:"customTheme,omitempty"`
+
+	// DailyTemplates The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none.
+	DailyTemplates *map[string]string `json:"dailyTemplates,omitempty"`
 
 	// DateFormat "Nov 3", "3 Nov" or "2026-11-03"; auto follows the device.
 	DateFormat *PreferencesPatchDateFormat `json:"dateFormat,omitempty"`
@@ -5712,6 +5724,9 @@ type ListNotesParams struct {
 
 	// CreatedBy Only rows whose created_by is this.
 	CreatedBy *string `form:"created_by,omitempty" json:"created_by,omitempty"`
+
+	// Day Only rows whose day is this; empty for none.
+	Day *string `form:"day,omitempty" json:"day,omitempty"`
 
 	// TemplateId Only rows whose template_id is this; empty for none.
 	TemplateId *string `form:"template_id,omitempty" json:"template_id,omitempty"`
@@ -13460,6 +13475,19 @@ func (siw *ServerInterfaceWrapper) ListNotes(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created_by"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created_by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "day" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "day", r.URL.Query(), &params.Day, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "day"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "day", Err: err})
 		}
 		return
 	}

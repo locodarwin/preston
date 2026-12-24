@@ -162,18 +162,18 @@ func fillHeldAt(r *row, previous map[string]any, atClock string, op Op, accepted
 // lockedUnder finds a locked note anywhere under a note, among those not
 // in the trash, and gives what it is called.
 func lockedUnder(ctx context.Context, q querier, dialect db.Dialect, noteID string) (string, bool, error) {
-	var title, body string
+	var title, day, body string
 	err := q.QueryRowContext(ctx, rebind(dialect, `WITH RECURSIVE under(id) AS (
 			SELECT id FROM notes WHERE parent_id = ? AND deleted_at IS NULL
 			UNION
 			SELECT p.id FROM notes p JOIN under u ON p.parent_id = u.id WHERE p.deleted_at IS NULL
 		)
-		SELECT p.title, p.body FROM notes p JOIN under u ON p.id = u.id
-		WHERE p.locked_by IS NOT NULL ORDER BY p.sort_key, p.id LIMIT 1`), noteID).Scan(&title, &body)
+		SELECT p.title, COALESCE(p.day, ''), p.body FROM notes p JOIN under u ON p.id = u.id
+		WHERE p.locked_by IS NOT NULL ORDER BY p.sort_key, p.id LIMIT 1`), noteID).Scan(&title, &day, &body)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}
-	return notename.Shown(title, body), err == nil, err
+	return notename.Shown(notename.Titled(title, day), body), err == nil, err
 }
 
 // Checked-out files. A file in Files can be checked out by one person at a

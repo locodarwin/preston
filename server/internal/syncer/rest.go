@@ -218,13 +218,13 @@ func (s *Service) Get(ctx context.Context, userID, notebookID, entity, id string
 }
 
 // filterable says whether a list can be filtered on a field: references,
-// people, choices and flags.
+// people, choices, flags and days.
 func filterable(f *field) bool {
 	switch f.kind {
 	case kRef, kSelf, kEnum, kBool:
 		return true
 	}
-	return false
+	return f.name == "day"
 }
 
 // marks is n placeholders, "?, ?, ?".
@@ -386,7 +386,12 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 	serverID := false
 	workedOut := ""
 	if creating {
-		if workedOut, err = workedIDFor(e, notebookID, fields); err != nil {
+		if e.name == "note" {
+			workedOut, err = s.dayFor(ctx, v, notebookID, fields)
+		} else {
+			workedOut, err = workedIDFor(e, notebookID, fields)
+		}
+		if err != nil {
 			return nil, false, err
 		}
 		if workedOut != "" {

@@ -185,7 +185,7 @@ func checkUploadIDs(fileID, versionID, notebookID string) error {
 		return apperr.New(apperr.Invalid, "Give file_id and version_id together, each an ID of letters, digits and dashes.")
 	}
 	for entity, id := range map[string]string{"file": fileID, "file_version": versionID} {
-		if err := checkNewID(entities[entity], &row{id: id}, notebookID, true); err != nil {
+		if err := checkNewID(entities[entity], &row{id: id}, notebookID, "", true); err != nil {
 			return rejectionError(err)
 		}
 	}

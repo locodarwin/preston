@@ -857,8 +857,14 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if r.exists && r.notebookID == notebookID && isEmptied(e, r) {
 		// Gone for good, but for a picture: what is written in it is refused as for
 		// any other that is gone, and the device keeps it.
+		if op.synced() && makesDaily(e, op, notebookID, v.userID) {
+			return usedUp()
+		}
 		taken, before = true, members
 		r = &row{id: op.ID, values: map[string]any{}, clocks: map[string]string{}}
+	}
+	if r.exists && r.notebookID != notebookID && op.synced() && makesDaily(e, op, notebookID, v.userID) {
+		return usedUp()
 	}
 	if r.exists && (e.privateTo != "" || r.notebookID == notebookID) && !v.sees(before) {
 		// Nobody is to learn what is in a list of someone else's, or a
@@ -1014,6 +1020,9 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	}
 	if e.name == "subnotebook" {
 		v.ownNew(r, op, &accepted, &news)
+		if err := s.keepDailyPrivate(ctx, tx, v, r, op, notebookID, &accepted, &news); err != nil {
+			return err
+		}
 	}
 	// Who may write it comes first: a refusal after looking at what the
 	// row names (does that note exist, what is it called) would tell
@@ -1040,7 +1049,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		if err := checkOneList(e, r); err != nil {
 			return err
 		}
-		return checkNewID(e, r, notebookID, !op.trusted && !op.derived && !op.serverID)
+		return checkNewID(e, r, notebookID, v.userID, !op.trusted && !op.derived && !op.serverID)
 	}
 	if hidden != nil && v.inNotebook() {
 		if err := wellMade(); err != nil {

@@ -5208,6 +5208,14 @@
             }
           },
           {
+            "name": "day",
+            "in": "query",
+            "description": "Only rows whose day is this; empty for none.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "template_id",
             "in": "query",
             "description": "Only rows whose template_id is this; empty for none.",
@@ -5310,7 +5318,7 @@
         ],
         "operationId": "createNote",
         "summary": "Make a note",
-        "description": "Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.",
+        "description": "Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it. One whose ID is made from the notebook, created_by and day, for a daily note answers 200 with the row it has when it is made again, changed as given and brought back if it was deleted.",
         "parameters": [
           {
             "$ref": "#/components/parameters/NotebookId"
@@ -9018,7 +9026,8 @@
           "customTheme",
           "themeAnswers",
           "noteToolbar",
-          "hideRead"
+          "hideRead",
+          "dailyTemplates"
         ],
         "properties": {
           "theme": {
@@ -9098,6 +9107,15 @@
           "hideRead": {
             "type": "boolean",
             "description": "Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again."
+          },
+          "dailyTemplates": {
+            "type": "object",
+            "maxProperties": 200,
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none."
           },
           "singleKeyShortcuts": {
             "type": "boolean",
@@ -9233,6 +9251,15 @@
           "hideRead": {
             "type": "boolean",
             "description": "Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again."
+          },
+          "dailyTemplates": {
+            "type": "object",
+            "maxProperties": 200,
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none."
           },
           "singleKeyShortcuts": {
             "type": "boolean",
@@ -12185,6 +12212,7 @@
           "parent_id",
           "created_by",
           "changed_by",
+          "day",
           "template_id",
           "title",
           "body",
@@ -12228,6 +12256,12 @@
             "nullable": true,
             "readOnly": true,
             "description": "Who last changed it: its title, text, tags, fields or place. Null once their account is gone."
+          },
+          "day": {
+            "type": "string",
+            "maxLength": 10,
+            "nullable": true,
+            "description": "The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes."
           },
           "template_id": {
             "type": "string",
@@ -12294,7 +12328,7 @@
           "name": {
             "type": "string",
             "readOnly": true,
-            "description": "What the note is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either."
+            "description": "What the note is called: its title, or while it has none the day it is the daily note of (Tuesday, December 22, 2026), the first line of its text, or Untitled note while there is no text either."
           },
           "created_at": {
             "type": "string",
@@ -12333,7 +12367,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row."
+            "description": "Made from the notebook, created_by and day, for a daily note; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row."
           },
           "subnotebook_id": {
             "type": "string",
@@ -12355,6 +12389,13 @@
           "created_by": {
             "type": "string",
             "description": "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+          },
+          "day": {
+            "type": "string",
+            "maxLength": 10,
+            "nullable": true,
+            "default": null,
+            "description": "The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes."
           },
           "template_id": {
             "type": "string",

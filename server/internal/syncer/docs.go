@@ -220,8 +220,10 @@ func (s *Service) afterApply(ctx context.Context, q store.Queries, tx *sql.Tx, v
 			}
 		}
 		if !created && (slices.Contains(news, "title") || slices.Contains(news, "body")) {
-			if err := s.renamed(ctx, q, tx, v, notebookID, r, nameOf(previous), nameOf(r.values), now); err != nil {
-				return err
+			for _, was := range namesOf(previous) {
+				if err := s.renamed(ctx, q, tx, v, notebookID, r, was, nameOf(r.values), now); err != nil {
+					return err
+				}
 			}
 		}
 		if op.derived || !slices.Contains(accepted, "body") {
@@ -245,7 +247,18 @@ func (s *Service) afterApply(ctx context.Context, q store.Queries, tx *sql.Tx, v
 func nameOf(values map[string]any) string {
 	title, _ := values["title"].(string)
 	body, _ := values["body"].(string)
-	return notename.Shown(title, body)
+	day, _ := values["day"].(string)
+	return notename.Shown(notename.Titled(title, day), body)
+}
+
+// namesOf is what links to a note may show as its name: a day as each order of dates has it.
+func namesOf(values map[string]any) []string {
+	name := nameOf(values)
+	day, _ := values["day"].(string)
+	if all := notename.OfDay(day); slices.Contains(all, name) {
+		return all
+	}
+	return []string{name}
 }
 
 // docRow is one of a document's rows.

@@ -113,6 +113,8 @@ func sample(t *testing.T, e syncer.EntityInfo, f syncer.FieldInfo, made map[stri
 			return uuid.NewString(), true
 		case "language":
 			return "fr-CA", true
+		case "day": // a daily note's
+			return "2026-12-22", true
 		}
 		return "Sample", true
 	case "text":
@@ -714,7 +716,7 @@ func TestRowsReachDevices(t *testing.T) {
 		c := got[len(got)-1].(map[string]any)
 		fields, clocks := c["fields"].(map[string]any), c["clocks"].(map[string]any)
 		// Every field, the ones left out as well.
-		if c["id"] != note || len(fields) != 15 {
+		if c["id"] != note || len(fields) != 16 {
 			t.Fatalf("the change = %v", c)
 		}
 		for name, clock := range clocks {

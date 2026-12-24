@@ -36,12 +36,14 @@ const maxBlankBody = 2000
 
 // isBlank is whether a note has nothing in it at all: no title, other name, picture,
 // words or lock, nothing on it, and no note under it, in the trash or not. Tags say what
-// a note is about, and with nothing in it they are about nothing.
+// a note is about, and with nothing in it they are about nothing. On a daily note they
+// are something, and what its template gave it is not (daily.go).
 func isBlank(ctx context.Context, q querier, dialect db.Dialect, r *row) (bool, error) {
 	title, _ := r.values["title"].(string)
 	body, _ := r.values["body"].(string)
 	names, _ := r.values["aliases"].(jsonText)
-	if strings.TrimSpace(title) != "" || (names != "" && names != "[]") || r.values["picture_id"] != nil || r.values["locked_by"] != nil || len(body) > maxBlankBody {
+	daily := r.values["day"] != nil
+	if strings.TrimSpace(title) != "" || (names != "" && names != "[]") || r.values["picture_id"] != nil || r.values["locked_by"] != nil || len(body) > maxBlankBody && !daily {
 		return false, nil
 	}
 	on := []string{"SELECT 1 FROM notes WHERE parent_id = ?"}
@@ -50,7 +52,11 @@ func isBlank(ctx context.Context, q querier, dialect db.Dialect, r *row) (bool, 
 		if e.name == updateRows {
 			continue
 		}
-		on = append(on, "SELECT 1 FROM "+e.table+" WHERE note_id = ? AND deleted_at IS NULL")
+		own := ""
+		if e.name == "note_field" && daily {
+			own = " AND (field_id IS NULL OR value <> '')"
+		}
+		on = append(on, "SELECT 1 FROM "+e.table+" WHERE note_id = ? AND deleted_at IS NULL"+own)
 		args = append(args, r.id)
 	}
 	found, err := anyRow(ctx, q, dialect, strings.Join(on, " UNION ALL "), args...)
@@ -61,8 +67,14 @@ func isBlank(ctx context.Context, q querier, dialect db.Dialect, r *row) (bool, 
 	if err != nil {
 		return false, err
 	}
+	if len(rows) == 0 && strings.TrimSpace(body) != "" {
+		return false, nil
+	}
+	if daily {
+		return untouchedDay(ctx, q, dialect, r, rows)
+	}
 	if len(rows) == 0 {
-		return strings.TrimSpace(body) == "", nil
+		return true, nil
 	}
 	doc, err := ydoc.Read(updatesOf(rows)...)
 	if err != nil {

@@ -315,6 +315,9 @@ func (s *Service) handOver(ctx context.Context, notebookID, subnotebookID, toID,
 		if p.values["owner_id"] == toID {
 			return nil
 		}
+		if owner, _ := p.values["owner_id"].(string); by != "" && isDaily(subnotebookID, notebookID, owner) {
+			return apperr.New(apperr.Invalid, "Daily notes are one person's own. Move the notes to a subnotebook and hand that over.")
+		}
 		done = true
 		reset, err = s.give(ctx, q, tx, p, HandedOver{NotebookID: notebookID, To: toID, By: by}, true)
 		return err

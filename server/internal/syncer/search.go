@@ -111,7 +111,7 @@ func (s *Service) findNotes(ctx context.Context, v *viewer, notebookID string, q
 	if err != nil {
 		return Page{}, err
 	}
-	rows, err := d.QueryContext(ctx, rebind(d.Dialect, "SELECT id, title, body, aliases, tags, COALESCE(subnotebook_id, ''), COALESCE(unfiled_by, ''), created_by, COALESCE(changed_by, created_by), clocks FROM notes"+where), args...)
+	rows, err := d.QueryContext(ctx, rebind(d.Dialect, "SELECT id, title, COALESCE(day, ''), body, aliases, tags, COALESCE(subnotebook_id, ''), COALESCE(unfiled_by, ''), created_by, COALESCE(changed_by, created_by), clocks FROM notes"+where), args...)
 	if err != nil {
 		return Page{}, err
 	}
@@ -120,7 +120,7 @@ func (s *Service) findNotes(ctx context.Context, v *viewer, notebookID string, q
 	for rows.Next() {
 		var n find.Note
 		var aliases, tags, unfiledBy, raw string
-		if err := rows.Scan(&n.ID, &n.Title, &n.Body, &aliases, &tags, &n.Subnotebook, &unfiledBy, &n.CreatedBy, &n.ChangedBy, &raw); err != nil {
+		if err := rows.Scan(&n.ID, &n.Title, &n.Day, &n.Body, &aliases, &tags, &n.Subnotebook, &unfiledBy, &n.CreatedBy, &n.ChangedBy, &raw); err != nil {
 			return Page{}, err
 		}
 		if !v.sees(scopeFor(n.Subnotebook, unfiledBy)) {

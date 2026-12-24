@@ -3081,6 +3081,10 @@ paths:
           in: query
           description: "Only rows whose created_by is this."
           schema: { type: string }
+        - name: day
+          in: query
+          description: "Only rows whose day is this; empty for none."
+          schema: { type: string }
         - name: template_id
           in: query
           description: "Only rows whose template_id is this; empty for none."
@@ -3132,7 +3136,7 @@ paths:
       tags: [notes]
       operationId: createNote
       summary: "Make a note"
-      description: "Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it."
+      description: "Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it. One whose ID is made from the notebook, created_by and day, for a daily note answers 200 with the row it has when it is made again, changed as given and brought back if it was deleted."
       parameters:
         - { $ref: "#/components/parameters/NotebookId" }
         - { $ref: "#/components/parameters/IdempotencyKey" }
@@ -4760,7 +4764,8 @@ components:
       type: object
       required:
         [theme, scheme, accentHue, density, fontSize, weekStart, dateFormat, clock,
-         singleKeyShortcuts, shortcuts, customTheme, themeAnswers, noteToolbar, hideRead]
+         singleKeyShortcuts, shortcuts, customTheme, themeAnswers, noteToolbar, hideRead,
+         dailyTemplates]
       properties: &preferenceFields
         theme: { type: string, enum: [standard, calm, playful, contrast] }
         scheme: { type: string, enum: [system, light, dark] }
@@ -4790,6 +4795,11 @@ components:
         hideRead:
           type: boolean
           description: Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again.
+        dailyTemplates:
+          type: object
+          maxProperties: 200
+          additionalProperties: { type: string, maxLength: 64 }
+          description: The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none.
         singleKeyShortcuts:
           type: boolean
           description: Whether shortcuts of one key without a modifier work.
@@ -6150,7 +6160,7 @@ components:
     Note:
       description: "A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.\n\nbody is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the note's history (GET .../notes/{noteId}/versions). A link whose address in the app has ?note=<id> refers to that note; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the note is ![name](/api/v1/notebooks/<notebookId>/attachments/<attachmentId>/file)."
       type: object
-      required: [id, subnotebook_id, unfiled_by, parent_id, created_by, changed_by, template_id, title, body, aliases, tags, picture_id, sort_key, deleted_at, locked_by, locked_at, name, created_at, updated_at]
+      required: [id, subnotebook_id, unfiled_by, parent_id, created_by, changed_by, day, template_id, title, body, aliases, tags, picture_id, sort_key, deleted_at, locked_by, locked_at, name, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         subnotebook_id:
@@ -6173,6 +6183,11 @@ components:
           nullable: true
           readOnly: true
           description: "Who last changed it: its title, text, tags, fields or place. Null once their account is gone."
+        day:
+          type: string
+          maxLength: 10
+          nullable: true
+          description: "The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes."
         template_id:
           type: string
           nullable: true
@@ -6220,7 +6235,7 @@ components:
         name:
           type: string
           readOnly: true
-          description: "What the note is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either."
+          description: "What the note is called: its title, or while it has none the day it is the daily note of (Tuesday, December 22, 2026), the first line of its text, or Untitled note while there is no text either."
         created_at: { type: string, format: date-time, readOnly: true }
         updated_at: { type: string, format: date-time, readOnly: true }
     NotePage:
@@ -6240,7 +6255,7 @@ components:
       properties:
         id:
           type: string
-          description: "A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row."
+          description: "Made from the notebook, created_by and day, for a daily note; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row."
         subnotebook_id:
           type: string
           nullable: true
@@ -6258,6 +6273,12 @@ components:
         created_by:
           type: string
           description: "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+        day:
+          type: string
+          maxLength: 10
+          nullable: true
+          default: null
+          description: "The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes."
         template_id:
           type: string
           nullable: true

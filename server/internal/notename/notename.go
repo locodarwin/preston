@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -58,6 +59,27 @@ func Of(title, body string) string {
 		return name == ""
 	})
 	return cut(name)
+}
+
+// Titled is a note's title, or for a daily note without one its day.
+func Titled(title, day string) string {
+	if day == "" || Squeeze(title) != "" {
+		return title
+	}
+	if names := OfDay(day); len(names) > 0 {
+		return names[0]
+	}
+	return ""
+}
+
+// OfDay is a day such as 2026-12-22 as the app writes it with its year, with the month
+// first, with the day first and as it is.
+func OfDay(day string) []string {
+	t, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return nil
+	}
+	return []string{t.Format("Monday, January 2, 2006"), t.Format("Monday 2 January 2006"), t.Format("Monday, 2006-01-02")}
 }
 
 // Lines hands over the lines of a Markdown text one by one as they read

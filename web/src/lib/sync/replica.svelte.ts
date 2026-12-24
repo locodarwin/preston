@@ -70,6 +70,7 @@ function toPage(r: Row): Note {
 		createdBy: text(v.created_by),
 		createdAt: hlcTime(r.clocks.created_by),
 		templateId: textOrNull(v.template_id),
+		day: textOrNull(v.day),
 		title: text(v.title),
 		body: text(v.body),
 		aliases: texts(v.aliases),

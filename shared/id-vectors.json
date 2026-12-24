@@ -2,6 +2,15 @@
 	"_comment": "Rows whose ID is worked out from their fields, so that devices apart make one row, and the ID each gets: a version 8 UUID over the first 16 bytes of a SHA-256. A word with neither user_id nor subnotebook_id is in the notebook's list. Checked by server/internal/syncer/workedids_test.go, and by the web app's own derivation. templates are the IDs of the built-in note templates in the notebook.",
 	"rows": [
 		{
+			"entity": "note",
+			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
+			"fields": {
+				"created_by": "0193a000-0000-7000-8000-00000000000d",
+				"day": "2026-12-22"
+			},
+			"id": "d3e0e77f-4915-8f4a-b968-1fbaffdeb8b1"
+		},
+		{
 			"entity": "note_file",
 			"notebook_id": "0193a000-0000-7000-8000-00000000000a",
 			"fields": {

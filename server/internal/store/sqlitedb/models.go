@@ -247,6 +247,7 @@ type Note struct {
 	UpdatedAt     time.Time
 	Tags          string
 	ChangedBy     sql.NullString
+	Day           sql.NullString
 }
 
 type NoteAttachment struct {

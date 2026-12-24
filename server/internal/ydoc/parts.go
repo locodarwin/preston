@@ -289,3 +289,32 @@ func linkAttrs(raw []byte) bool {
 	}
 	return true
 }
+
+// SeedClients is where the client IDs of a template's text begin. The app puts that text
+// in a daily note as one fixed update, whose client ID is worked out from its bytes and is
+// above any that a window or the server types under, which have 32 bits.
+const SeedClients = 1 << 32
+
+// IsSeed is whether an update is only a template's text, as it was put in.
+func IsSeed(update []byte) bool {
+	r := &partReader{b: update}
+	groups := r.count()
+	for range groups {
+		structs := r.count()
+		if r.uint() < SeedClients {
+			return false
+		}
+		r.uint() // clock
+		for range structs {
+			info := r.byte()
+			if kind := info & 0x1f; kind == 0 || kind == 10 {
+				return false // something is gone from it
+			}
+			r.item(info)
+			if r.bad {
+				return false
+			}
+		}
+	}
+	return groups > 0 && r.count() == 0 && !r.bad
+}

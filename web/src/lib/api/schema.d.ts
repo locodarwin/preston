@@ -2275,7 +2275,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Make a note
-		 * @description Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
+		 * @description Makes a note through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other note. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it. One whose ID is made from the notebook, created_by and day, for a daily note answers 200 with the row it has when it is made again, changed as given and brought back if it was deleted.
 		 */
 		post: operations['createNote'];
 		delete?: never;
@@ -3050,6 +3050,10 @@ export interface components {
 			noteToolbar: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead: boolean;
+			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
+			dailyTemplates: {
+				[key: string]: string;
+			};
 			/** @description Whether shortcuts of one key without a modifier work. */
 			singleKeyShortcuts: boolean;
 			/** @description The keys the person changed, by command id ("quick-note": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i". */
@@ -3101,6 +3105,10 @@ export interface components {
 			noteToolbar?: boolean;
 			/** @description Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again. */
 			hideRead?: boolean;
+			/** @description The note template that new daily notes start with, by the ID of the notebook. A notebook left out has none. */
+			dailyTemplates?: {
+				[key: string]: string;
+			};
 			/** @description Whether shortcuts of one key without a modifier work. */
 			singleKeyShortcuts?: boolean;
 			/** @description The keys the person changed, by command id ("quick-note": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i". */
@@ -4234,6 +4242,8 @@ export interface components {
 			created_by: string;
 			/** @description Who last changed it: its title, text, tags, fields or place. Null once their account is gone. */
 			readonly changed_by: string | null;
+			/** @description The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes. */
+			day: string | null;
 			/** @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note. */
 			template_id: string | null;
 			/** @description The title it was given, or empty. name says what it is called without one. */
@@ -4257,7 +4267,7 @@ export interface components {
 			 * @description When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 			 */
 			locked_at: string | null;
-			/** @description What the note is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either. */
+			/** @description What the note is called: its title, or while it has none the day it is the daily note of (Tuesday, December 22, 2026), the first line of its text, or Untitled note while there is no text either. */
 			readonly name: string;
 			/** Format: date-time */
 			readonly created_at: string;
@@ -4270,7 +4280,7 @@ export interface components {
 			next?: string;
 		};
 		NoteCreate: {
-			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
+			/** @description Made from the notebook, created_by and day, for a daily note; leave it out. For any other row: a new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
 			id?: string;
 			/**
 			 * @description The subnotebook it is in, or null while it is unfiled. A note under another is always in the same place as that note: to move a note under another set parent_id, and to the top of a subnotebook set subnotebook_id with parent_id null. Everything under it and on it goes along. To take a note out of a subnotebook you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /notebooks/{notebookId}/note-moves.
@@ -4286,6 +4296,11 @@ export interface components {
 			parent_id: string | null;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by?: string;
+			/**
+			 * @description The day it is someone's daily note of, as 2026-12-22, or null for any other note. Each person has one a day in a notebook, so a new note given a day is that one: it is opened if it is there, and otherwise it is made in your Daily notes, unless you say where. It never changes. Set when the row is made; it never changes.
+			 * @default null
+			 */
+			day: string | null;
 			/**
 			 * @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note.
 			 * @default null
@@ -8957,6 +8972,8 @@ export interface operations {
 				parent_id?: string;
 				/** @description Only rows whose created_by is this. */
 				created_by?: string;
+				/** @description Only rows whose day is this; empty for none. */
+				day?: string;
 				/** @description Only rows whose template_id is this; empty for none. */
 				template_id?: string;
 				/** @description Only rows whose picture_id is this; empty for none. */

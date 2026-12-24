@@ -1,9 +1,10 @@
 // The IDs of rows that are worked out from what the rows are, so that two
 // devices making the same one offline make one: a file a note links to, a
-// template's field on a note, a word in a list. The server works them out the
+// template's field on a note, a word in a list, a day's note. The server works them out the
 // same way (server/internal/syncer/workedids.go) and refuses a row given
 // another; shared/id-vectors.json holds both to the same answers.
 
+import { dayNoteId } from '../daily/ids';
 import { hashId } from '../hashid';
 import { pairId, type Entity, type Values } from './entities';
 
@@ -29,6 +30,7 @@ export function builtInTemplateId(notebookId: string, key: string): string {
 type Text = (field: string) => string;
 
 const WORKED_OUT: Partial<Record<Entity, (notebookId: string, v: Text) => string>> = {
+	note: (notebookId, v) => (v('day') ? dayNoteId(notebookId, v('created_by'), v('day')) : ''),
 	note_file: (_, v) => pairId(v('note_id'), v('file_id')),
 	note_field: (_, v) => noteFieldId(v('note_id'), v('field_id')),
 	dictionary_word: (notebookId, v) =>
