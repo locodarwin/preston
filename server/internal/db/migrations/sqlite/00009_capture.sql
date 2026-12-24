@@ -12,7 +12,8 @@ CREATE TABLE inbound_addresses (
 );
 
 -- What became of the mail to it in the last month: for the person to see, for how much one
--- address takes in a day, and so that the same message makes one note.
+-- address takes in a day, and so that the same message makes one note. partial says that
+-- something of the message is not in its note, so the mail is not deleted.
 CREATE TABLE inbound_mail (
 	id           TEXT PRIMARY KEY,
 	user_id      TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -21,6 +22,7 @@ CREATE TABLE inbound_mail (
 	subject      TEXT NOT NULL,
 	outcome      TEXT NOT NULL,
 	size         BIGINT NOT NULL,
+	partial      BOOLEAN NOT NULL DEFAULT FALSE,
 	received_at  TIMESTAMP NOT NULL
 );
 CREATE INDEX inbound_mail_by_user ON inbound_mail (user_id, received_at);

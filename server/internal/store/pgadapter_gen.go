@@ -70,10 +70,6 @@ func (p pgQueries) CountApiTokens(ctx context.Context, userID string) (int64, er
 	return p.q.CountApiTokens(ctx, userID)
 }
 
-func (p pgQueries) CountInboundMailOfNote(ctx context.Context, arg sqlitedb.CountInboundMailOfNoteParams) (int64, error) {
-	return p.q.CountInboundMailOfNote(ctx, pgdb.CountInboundMailOfNoteParams(arg))
-}
-
 func (p pgQueries) CountInstanceAdmins(ctx context.Context) (int64, error) {
 	return p.q.CountInstanceAdmins(ctx)
 }
@@ -598,6 +594,11 @@ func (p pgQueries) GiveAskingConsent(ctx context.Context, arg sqlitedb.GiveAskin
 
 func (p pgQueries) GivenInSubnotebook(ctx context.Context, arg sqlitedb.GivenInSubnotebookParams) (string, error) {
 	return p.q.GivenInSubnotebook(ctx, pgdb.GivenInSubnotebookParams(arg))
+}
+
+func (p pgQueries) InboundMailOfNote(ctx context.Context, arg sqlitedb.InboundMailOfNoteParams) (sqlitedb.InboundMail, error) {
+	v, err := p.q.InboundMailOfNote(ctx, pgdb.InboundMailOfNoteParams(arg))
+	return sqlitedb.InboundMail(v), err
 }
 
 func (p pgQueries) InboundMailSince(ctx context.Context, arg sqlitedb.InboundMailSinceParams) (sqlitedb.InboundMailSinceRow, error) {

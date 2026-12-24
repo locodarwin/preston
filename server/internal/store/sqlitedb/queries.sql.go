@@ -219,22 +219,6 @@ func (q *Queries) CountApiTokens(ctx context.Context, userID string) (int64, err
 	return count, err
 }
 
-const countInboundMailOfNote = `-- name: CountInboundMailOfNote :one
-SELECT COUNT(*) FROM inbound_mail WHERE user_id = ?1 AND note_id = ?2
-`
-
-type CountInboundMailOfNoteParams struct {
-	UserID string
-	NoteID sql.NullString
-}
-
-func (q *Queries) CountInboundMailOfNote(ctx context.Context, arg CountInboundMailOfNoteParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countInboundMailOfNote, arg.UserID, arg.NoteID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countInstanceAdmins = `-- name: CountInstanceAdmins :one
 SELECT COUNT(*) FROM users WHERE is_instance_admin AND deleted_at IS NULL
 `
@@ -2288,6 +2272,32 @@ func (q *Queries) GivenInSubnotebook(ctx context.Context, arg GivenInSubnotebook
 	return role, err
 }
 
+const inboundMailOfNote = `-- name: InboundMailOfNote :one
+SELECT id, user_id, note_id, from_address, subject, outcome, size, partial, received_at FROM inbound_mail WHERE user_id = ?1 AND note_id = ?2 ORDER BY received_at LIMIT 1
+`
+
+type InboundMailOfNoteParams struct {
+	UserID string
+	NoteID sql.NullString
+}
+
+func (q *Queries) InboundMailOfNote(ctx context.Context, arg InboundMailOfNoteParams) (InboundMail, error) {
+	row := q.db.QueryRowContext(ctx, inboundMailOfNote, arg.UserID, arg.NoteID)
+	var i InboundMail
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.NoteID,
+		&i.FromAddress,
+		&i.Subject,
+		&i.Outcome,
+		&i.Size,
+		&i.Partial,
+		&i.ReceivedAt,
+	)
+	return i, err
+}
+
 const inboundMailSince = `-- name: InboundMailSince :one
 SELECT COUNT(note_id) AS made, CAST(COUNT(*) - COUNT(note_id) AS BIGINT) AS refused,
 	CAST(COALESCE(SUM(CASE WHEN note_id IS NULL THEN 0 ELSE size END), 0) AS BIGINT) AS bytes
@@ -2478,8 +2488,8 @@ func (q *Queries) InsertDesktopCode(ctx context.Context, arg InsertDesktopCodePa
 }
 
 const insertInboundMail = `-- name: InsertInboundMail :exec
-INSERT INTO inbound_mail (id, user_id, note_id, from_address, subject, outcome, size, received_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+INSERT INTO inbound_mail (id, user_id, note_id, from_address, subject, outcome, size, partial, received_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
 `
 
 type InsertInboundMailParams struct {
@@ -2490,6 +2500,7 @@ type InsertInboundMailParams struct {
 	Subject     string
 	Outcome     string
 	Size        int64
+	Partial     bool
 	Now         time.Time
 }
 
@@ -2502,6 +2513,7 @@ func (q *Queries) InsertInboundMail(ctx context.Context, arg InsertInboundMailPa
 		arg.Subject,
 		arg.Outcome,
 		arg.Size,
+		arg.Partial,
 		arg.Now,
 	)
 	return err
@@ -3575,7 +3587,7 @@ func (q *Queries) ListFormerMembers(ctx context.Context, arg ListFormerMembersPa
 }
 
 const listInboundMail = `-- name: ListInboundMail :many
-SELECT id, user_id, note_id, from_address, subject, outcome, size, received_at FROM inbound_mail WHERE user_id = ?1 ORDER BY received_at DESC, id DESC LIMIT 30
+SELECT id, user_id, note_id, from_address, subject, outcome, size, partial, received_at FROM inbound_mail WHERE user_id = ?1 ORDER BY received_at DESC, id DESC LIMIT 30
 `
 
 func (q *Queries) ListInboundMail(ctx context.Context, userID string) ([]InboundMail, error) {
@@ -3595,6 +3607,7 @@ func (q *Queries) ListInboundMail(ctx context.Context, userID string) ([]Inbound
 			&i.Subject,
 			&i.Outcome,
 			&i.Size,
+			&i.Partial,
 			&i.ReceivedAt,
 		); err != nil {
 			return nil, err

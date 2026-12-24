@@ -22,6 +22,9 @@ const (
 	// A table past these is its lines.
 	maxTableRows, maxTableColumns = 300, 20
 	maxHref                       = 2000
+	// maxDeep is how many elements in each other are read as what they mean. Of what is
+	// deeper only the words and the pictures are taken, since every level costs a pass through all in it.
+	maxDeep = 100
 )
 
 func set(words string) map[string]bool {
@@ -100,15 +103,109 @@ type reader struct {
 	away int
 	// spaced says the words so far end in a space, or that none have come in this line.
 	spaced bool
+	// deep is how many elements the one being read is in.
+	deep int
+	// taken counts the pieces read so far, and full says there were more than a note holds.
+	// Counting while reading keeps the work in proportion, however much was sent.
+	taken int
+	full  bool
 }
 
-// readHTML is the blocks of an email's HTML; none where it can't be read.
+// take counts one more piece, and says whether there is room for it.
+func (r *reader) take() bool {
+	if r.taken++; r.taken > maxNodes {
+		r.full = true
+	}
+	return !r.full
+}
+
+// readHTML is the blocks of an email's HTML.
 func (r *reader) readHTML(source string) []*ydoc.Node {
 	doc, err := html.Parse(strings.NewReader(source))
 	if err != nil {
-		return nil
+		// More than 512 elements in each other, which is all that the parser refuses.
+		return r.wordsOf(source)
 	}
 	return r.blocks(doc, 0)
+}
+
+// skippedTags are the hidden ones whose end is always marked, for reading without a tree.
+var skippedTags = set(`script style template noscript title svg math canvas object select textarea button datalist iframe video audio`)
+
+// wordsOf is only the words of HTML, read without a tree, in a line for each block.
+func (r *reader) wordsOf(source string) []*ydoc.Node {
+	r.spaced = true
+	var out []*ydoc.Node
+	in := html.NewTokenizer(strings.NewReader(source))
+	// The hidden element being passed over, and how many of its kind are open.
+	skip, open := "", 0
+	for !r.full {
+		kind := in.Next()
+		if kind == html.ErrorToken {
+			break
+		}
+		token := in.Token()
+		switch {
+		case skip != "":
+			if token.Data == skip && kind == html.StartTagToken {
+				open++
+			} else if token.Data == skip && kind == html.EndTagToken {
+				if open--; open == 0 {
+					skip = ""
+				}
+			}
+		case kind == html.StartTagToken && skippedTags[token.Data]:
+			skip, open = token.Data, 1
+		case kind == html.TextToken:
+			out = r.addWords(out, token.Data)
+		case kind != html.CommentToken && kind != html.DoctypeToken && (token.Data == "br" || blockTags[token.Data]):
+			out = r.addBreak(out)
+		}
+	}
+	return toBlocks(out)
+}
+
+// addWords adds text to a run of words.
+func (r *reader) addWords(out []*ydoc.Node, source string) []*ydoc.Node {
+	if s := r.words(source); s != "" && r.take() {
+		out = append(out, text(s))
+	}
+	return out
+}
+
+// addBreak ends the line of a run of words, if there is one. Two ends make a paragraph.
+func (r *reader) addBreak(out []*ydoc.Node) []*ydoc.Node {
+	r.spaced = true
+	n := len(out)
+	if n == 0 || n > 1 && out[n-1].Type == "hardBreak" && out[n-2].Type == "hardBreak" || !r.take() {
+		return out
+	}
+	return append(out, &ydoc.Node{Type: "hardBreak"})
+}
+
+// deepWords adds the words and pictures of what is too deep to read as what it means.
+func (r *reader) deepWords(out []*ydoc.Node, n *html.Node) []*ydoc.Node {
+	for c := n.FirstChild; c != nil && !r.full; c = c.NextSibling {
+		switch {
+		case c.Type == html.TextNode:
+			out = r.addWords(out, c.Data)
+		case c.Type != html.ElementNode || r.hides(c):
+		case c.Data == "img":
+			out = append(out, r.image(c)...)
+		case c.Data == "br":
+			out = r.addBreak(out)
+		case blockTags[c.Data]:
+			out = r.addBreak(r.deepWords(r.addBreak(out), c))
+		default:
+			out = r.deepWords(out, c)
+		}
+	}
+	return out
+}
+
+// hides says an element and all in it is not to be seen.
+func (r *reader) hides(n *html.Node) bool {
+	return hiddenTags[n.Data] || has(n, "hidden") || unseen.MatchString(attr(n, "style"))
 }
 
 func attr(n *html.Node, key string) string {
@@ -134,13 +231,16 @@ func (r *reader) blocks(n *html.Node, deep int) []*ydoc.Node {
 
 // flow is what an element holds, words and blocks in one run.
 func (r *reader) flow(n *html.Node, deep int) []*ydoc.Node {
+	if r.deep == maxDeep {
+		return r.deepWords(nil, n)
+	}
+	r.deep++
+	defer func() { r.deep-- }()
 	var out []*ydoc.Node
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := n.FirstChild; c != nil && !r.full; c = c.NextSibling {
 		switch c.Type {
 		case html.TextNode:
-			if s := r.words(c.Data); s != "" {
-				out = append(out, text(s))
-			}
+			out = r.addWords(out, c.Data)
 		case html.ElementNode:
 			out = append(out, r.element(c, deep)...)
 		}
@@ -167,16 +267,20 @@ func (r *reader) words(s string) string {
 
 func (r *reader) element(n *html.Node, deep int) []*ydoc.Node {
 	style := attr(n, "style")
-	if hiddenTags[n.Data] || has(n, "hidden") || unseen.MatchString(style) {
+	if r.hides(n) {
 		return nil
 	}
 	nested := deep < maxNested
 	switch n.Data {
 	case "br":
-		r.spaced = true
+		if r.spaced = true; !r.take() {
+			return nil
+		}
 		return []*ydoc.Node{{Type: "hardBreak"}}
 	case "hr":
-		r.spaced = true
+		if r.spaced = true; !r.take() {
+			return nil
+		}
 		return []*ydoc.Node{{Type: "horizontalRule"}}
 	case "img":
 		return r.image(n)
@@ -211,7 +315,7 @@ func (r *reader) element(n *html.Node, deep int) []*ydoc.Node {
 		rawWords(n, &b)
 		r.spaced = true
 		code := strings.Trim(plainly(strings.ReplaceAll(b.String(), "\r\n", "\n")), "\n")
-		if strings.TrimSpace(code) == "" {
+		if strings.TrimSpace(code) == "" || !r.take() {
 			return nil
 		}
 		return []*ydoc.Node{{Type: "codeBlock", Content: []*ydoc.Node{text(code)}}}
@@ -269,6 +373,9 @@ func (r *reader) image(n *html.Node) []*ydoc.Node {
 	if utf8.RuneCountInString(alt) > 300 {
 		alt = string([]rune(alt)[:300])
 	}
+	if !r.take() {
+		return nil
+	}
 	if at := r.picture(src); at != "" {
 		r.spaced = false
 		attrs := map[string]any{"src": at}
@@ -310,11 +417,11 @@ func (r *reader) list(n *html.Node, deep int) []*ydoc.Node {
 		}
 		out.Content = append(out.Content, &ydoc.Node{Type: "listItem", Content: blocks})
 	}
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	for c := n.FirstChild; c != nil && !r.full; c = c.NextSibling {
 		r.spaced = true
 		switch {
 		case c.Type == html.TextNode:
-			if s := strings.TrimSpace(r.words(c.Data)); s != "" {
+			if s := strings.TrimSpace(r.words(c.Data)); s != "" && r.take() {
 				add([]*ydoc.Node{para(text(s))})
 			}
 		case c.Type != html.ElementNode:
@@ -379,6 +486,9 @@ func (r *reader) table(n *html.Node, deep int) []*ydoc.Node {
 	out := &ydoc.Node{Type: "table"}
 	said := false
 	for _, row := range rows {
+		if r.full {
+			break
+		}
 		tr := &ydoc.Node{Type: "tableRow"}
 		for _, td := range row {
 			cell := &ydoc.Node{Type: "tableCell", Content: r.blocks(td, maxNested)}
@@ -466,7 +576,7 @@ var blankLines = regexp.MustCompile(`\n[ \t]*(\n[ \t]*)+`)
 
 // readPlain is the blocks of plain text: paragraphs at blank lines, with the line breaks in
 // each kept.
-func readPlain(source string) []*ydoc.Node {
+func (r *reader) readPlain(source string) []*ydoc.Node {
 	source = plainly(strings.ReplaceAll(strings.ReplaceAll(source, "\r\n", "\n"), "\r", "\n"))
 	var out []*ydoc.Node
 	for _, part := range blankLines.Split(source, -1) {
@@ -475,6 +585,9 @@ func readPlain(source string) []*ydoc.Node {
 			if s = strings.TrimSpace(s); s == "" {
 				continue
 			}
+			if !r.take() {
+				break
+			}
 			if len(line) > 0 {
 				line = append(line, &ydoc.Node{Type: "hardBreak"})
 			}
@@ -482,6 +595,9 @@ func readPlain(source string) []*ydoc.Node {
 		}
 		if len(line) > 0 {
 			out = append(out, para(line...))
+		}
+		if r.full {
+			break
 		}
 	}
 	return out

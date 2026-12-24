@@ -124,8 +124,9 @@ func TestSenderChecksWantAnAlignedPass(t *testing.T) {
 		{"spf's domain in a quoted address", `mx; spf=pass smtp.mailfrom="a@example.com"@evil.example`, true},
 		{"spf's domain in a comment", "mx; spf=pass (smtp.mailfrom=example.com) smtp.mailfrom=evil.example", true},
 		{"the first spf result counts", "mx; spf=pass smtp.mailfrom=evil.example; spf=pass smtp.mailfrom=example.com", true},
-		// A server that checked nothing gives nothing to go on.
-		{"no checks named", "mx.example; none", false},
+		// A server that checked nothing proves nothing.
+		{"no checks named", "mx.example; none", true},
+		{"no check of the sender", "mx.example; iprev=pass; arc=none", true},
 	}
 	for _, c := range cases {
 		if got := parse(t, "From: a@example.com\nAuthentication-Results: "+c.results+"\n\nHi\n").Forged(); got != c.want {
@@ -252,7 +253,7 @@ func TestSenderChecksReadTheHeaderWhole(t *testing.T) {
 		{"a quoted reason", `mx; dkim=pass reason="good signature" header.d=example.com`, false},
 		{"a quoted pair in a comment", `mx; dkim=pass (a \) inside) header.d=example.com`, false},
 		{"a comment between property parts", "mx; dkim=pass header.d (the signer) = example.com", false},
-		{"no checks, said so", "mx; none", false},
+		{"no checks, said so", "mx; none", true},
 		{"365, ending in a semicolon", "spf=pass (sender IP is 209.85.128.41) smtp.mailfrom=example.com; dkim=pass (signature was verified) header.d=example.com;dmarc=pass action=none header.from=example.com;compauth=pass reason=100;", false},
 		{"gmail, with arc and dara", "mx.google.com;\n       dkim=pass header.i=@example.com header.s=20230601 header.b=Xq3+aB/c;\n       arc=pass (i=1 spf=pass spfdomain=example.com dkim=pass dkdomain=example.com dmarc=pass fromdomain=example.com);\n       spf=pass (google.com: domain of a@example.com designates 198.51.100.7 as permitted sender) smtp.mailfrom=a@example.com;\n       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=example.com;\n       dara=pass header.i=@example.com", false},
 		{"rspamd", "mx.example;\n\tdkim=pass header.d=example.com header.s=sel header.b=AbCdEfGh;\n\tdmarc=pass (policy=none) header.from=example.com;\n\tspf=pass (mx.example: domain of a@example.com designates 198.51.100.7 as permitted sender) smtp.mailfrom=a@example.com", false},

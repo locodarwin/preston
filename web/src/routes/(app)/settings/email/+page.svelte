@@ -81,7 +81,7 @@
 		automatic: 'Turned away: an automatic answer',
 		spam: 'Turned away: marked as spam',
 		forged: 'Turned away: the mail server could not tell that it is from who it says',
-		limit: 'Turned away: more than one address takes in a day',
+		limit: 'Tried again later: more than one address takes in a day',
 		too_large: 'Turned away: too large',
 		failed: 'Could not be made a note'
 	};

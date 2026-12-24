@@ -80,7 +80,7 @@ func TestNothingInAnEmailRunsOrIsFetched(t *testing.T) {
 }
 
 func TestPlainTextIsOnlyText(t *testing.T) {
-	got := ydoc.Markdown(ydoc.Doc(readPlain("  # Not a heading\r\n\r\n- not a list\r\nnext line\r\n\r\n> not a quote\r\n\r\n<b>x</b> ![x](https://example.net/t.png)\r\n\r\nSee https://example.com/a_b.\r\n")...))
+	got := ydoc.Markdown(ydoc.Doc((&reader{}).readPlain("  # Not a heading\r\n\r\n- not a list\r\nnext line\r\n\r\n> not a quote\r\n\r\n<b>x</b> ![x](https://example.net/t.png)\r\n\r\nSee https://example.com/a_b.\r\n")...))
 	doc := ydoc.Parse(got)
 	if len(doc.Content) != 5 {
 		t.Fatalf("%q", got)
@@ -107,18 +107,38 @@ func TestCostlyHTMLIsCut(t *testing.T) {
 		"deep tables":  strings.Repeat("<table><tr><td>x", 150),
 		"many marks":   strings.Repeat("<b>a</b><i>b</i>", 100_000),
 		"many lines":   strings.Repeat("<p>a", 400_000),
+		"deep lines":   strings.Repeat("<div>", 500) + strings.Repeat("x<hr>", 400_000),
+		"deep marks":   strings.Repeat("<div>", 500) + strings.Repeat("<b>x</b>", 250_000),
+		"too deep":     strings.Repeat("<div>", 600) + strings.Repeat("x<hr>", 400_000),
 		"one long one": strings.Repeat("a*", 900_000),
 	} {
 		started := time.Now()
 		r := &reader{picture: func(string) string { return "" }}
-		body, _ := (&room{nodes: maxNodes, chars: maxChars}).cut(r.readHTML(source))
+		body, all := (&room{nodes: maxNodes, chars: maxChars}).cut(r.readHTML(source))
+		if strings.HasPrefix(name, "deep l") && name != "deep lists" && (all && !r.full) {
+			t.Errorf("%s: nothing said to be left out", name)
+		}
 		md := ydoc.Markdown(ydoc.Doc(body...))
 		ydoc.Parse(md)
 		if len(md) > 1_000_000 {
 			t.Errorf("%s: %d characters", name, len(md))
 		}
-		if took := time.Since(started); took > 8*time.Second {
+		if took := time.Since(started); took > 5*time.Second {
 			t.Errorf("%s took %v", name, took)
+		}
+	}
+}
+
+// What is nested deeper than anyone writes loses its looks and not its words.
+func TestDeepHTMLKeepsItsWords(t *testing.T) {
+	for _, deep := range []int{20, 150, 600} {
+		in := strings.Repeat("<div>", deep) + `<p>Hello <b>there</b>.</p><p style="color:red">Second<br>line</p><script>no()</script><p><img src="cid:here" alt="x"></p>` + strings.Repeat("</div>", deep) + "<p>After</p>"
+		got, _ := asNote(in)
+		if words := strings.NewReplacer("**", "", "\\\n", "\n").Replace(got); !strings.Contains(words, "Hello there.\n\nSecond\nline\n\n") || !strings.Contains(words, "\n\nAfter") || strings.Contains(words, "no()") {
+			t.Errorf("%d deep: %q", deep, got)
+		}
+		if deep == 150 && !strings.Contains(got, "/attachments/a/file") {
+			t.Errorf("%d deep: no picture in %q", deep, got)
 		}
 	}
 }
