@@ -1131,7 +1131,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if e.name == "note" && len(news) > 0 && !touched.IsZero() {
 		nowChangedBy(v.userID, r, clock, op.derived, &accepted)
 	}
-	nothing, err := wasNothing(ctx, tx, d.Dialect, e, r)
+	nothing, err := wereNothing(ctx, tx, d.Dialect, e, r)
 	if err != nil {
 		return err
 	}
@@ -1191,10 +1191,15 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			return err
 		}
 	}
-	if err := s.afterApply(ctx, q, tx, v, notebookID, e, r, accepted, news, previous, !r.exists, op, now); err != nil || nothing == "" {
+	if err := s.afterApply(ctx, q, tx, v, notebookID, e, r, accepted, news, previous, !r.exists, op, now); err != nil {
 		return err
 	}
-	return s.wake(ctx, q, tx, v.userID, notebookID, nothing, op.HLC, after, now)
+	for _, id := range nothing {
+		if err := s.wake(ctx, q, tx, v.userID, notebookID, id, op.HLC, after, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // follow sets fields on a row as part of what an op of hlc did to another,

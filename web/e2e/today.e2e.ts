@@ -350,3 +350,41 @@ test('a day whose note went out of sight is written in again, in a new one', asy
 	await page.goto('/recovered');
 	await expect(page.getByText('No recovered text')).toBeVisible();
 });
+
+test('a note put under an untouched day, which another device let go of, is under it', async ({
+	browser
+}) => {
+	const { page, ws, context } = await someone(browser);
+	await page.goto('/today?day=2026-03-02');
+	await text(page).click();
+	await page.keyboard.type('x');
+	await expect.poll(async () => (await kept(page, ws)).map((n) => n.body.trim())).toEqual(['x']);
+	const [{ id }] = await kept(page, ws);
+	const { page: away, other } = await anotherDevice(context);
+	await away.goto('/today?day=2026-03-02');
+	await expect(text(away)).toHaveText('x');
+	await synced(away);
+	await away.getByRole('button', { name: 'More for this note' }).click();
+	await away
+		.getByRole('button', { name: 'New note under this one' })
+		.or(away.getByRole('menuitem', { name: 'New note under this one' }))
+		.click();
+	const making = away.getByRole('dialog', { name: 'New note' });
+	await expect(making.getByLabel('Title')).toBeVisible();
+	await offline(other, true);
+	// Emptied and left, there is nothing on it: it goes.
+	await page.keyboard.press('Backspace');
+	await expect(text(page)).toHaveText('');
+	await turn(page, 'Earlier').click();
+	await expect.poll(async () => (await kept(page, ws)).length).toBe(0);
+	await making.getByLabel('Title').fill('What came of it');
+	await making.getByRole('button', { name: 'Create note' }).click();
+	await expect(making).toHaveCount(0);
+	await offline(other, false);
+	await expect
+		.poll(async () => (await kept(page, ws)).map((n) => n.id === id || n.title).sort())
+		.toEqual(['What came of it', true].sort());
+	await page.goto('/today?day=2026-03-02');
+	await synced(page);
+	await expect(page.getByText('is in the trash')).toHaveCount(0);
+});

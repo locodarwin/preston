@@ -137,33 +137,43 @@ func leftNothing(ctx context.Context, q querier, dialect db.Dialect, r *row) (bo
 	return isBlank(ctx, q, dialect, r)
 }
 
-// wasNothing is the note a row is or hangs off when that note is in the trash with
-// nothing in it to bring back, or "" for any other. It is asked before the row is saved.
-func wasNothing(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *row) (string, error) {
-	if e.name != "note" && e.parentEntity != "note" {
-		return "", nil
+// wereNothing are the notes a row is, hangs off or is under that are in the trash with
+// nothing in them to bring back. It is asked before the row is saved.
+func wereNothing(ctx context.Context, q querier, dialect db.Dialect, e *entity, r *row) ([]string, error) {
+	var out []string
+	ids := []string{}
+	if id := noteOf(e, r); id.Valid {
+		ids = append(ids, id.String)
 	}
-	id := noteOf(e, r)
-	if !id.Valid {
-		return "", nil
+	if over, _ := r.values["parent_id"].(string); e.name == "note" && over != "" && r.values["deleted_at"] == nil {
+		ids = append(ids, over)
 	}
-	gone, err := anyRow(ctx, q, dialect, "SELECT 1 FROM notes WHERE id = ? AND deleted_at IS NOT NULL", id.String)
-	if err != nil || !gone {
-		return "", err
+	for _, id := range ids {
+		gone, err := anyRow(ctx, q, dialect, "SELECT 1 FROM notes WHERE id = ? AND deleted_at IS NOT NULL", id)
+		if err != nil {
+			return nil, err
+		}
+		if !gone {
+			continue
+		}
+		note, err := loadRow(ctx, q, dialect, entities["note"], id)
+		if err != nil {
+			return nil, err
+		}
+		nothing, err := leftNothing(ctx, q, dialect, note)
+		if err != nil {
+			return nil, err
+		}
+		if nothing {
+			out = append(out, id)
+		}
 	}
-	note, err := loadRow(ctx, q, dialect, entities["note"], id.String)
-	if err != nil {
-		return "", err
-	}
-	nothing, err := leftNothing(ctx, q, dialect, note)
-	if err != nil || !nothing {
-		return "", err
-	}
-	return id.String, nil
+	return out, nil
 }
 
 // wake brings back a note that went with nothing in it once there is something in it:
-// words written on another device before it heard that the note had gone. While there
+// words written, or a note put under it, on another device before it heard that the note
+// had gone. While there
 // still is nothing, it has no history either.
 func (s *Service) wake(ctx context.Context, q store.Queries, tx *sql.Tx, actor, notebookID, id, hlc string, in scope, now time.Time) error {
 	d := s.st.DB()

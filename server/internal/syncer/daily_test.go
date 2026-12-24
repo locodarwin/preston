@@ -590,3 +590,38 @@ func TestADayOnAnOlderDevice(t *testing.T) {
 		}
 	})
 }
+
+// A day let go of with nothing in it comes back when a note was put under it meanwhile, on
+// a device that had not heard, so that the note is where it was made.
+func TestADayWithANoteUnderItComesBack(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		at := func(s int) string { return hlcAt(time.Now().Add(time.Duration(s-30)*time.Second), "a") }
+		early := at(2)
+		letGo := func(on string, first bool) daily {
+			t.Helper()
+			day := w.daily("owner", on)
+			w.all("owner", day.makes(at(1), on, first, nil)...)
+			gone := op("note", day.note, at(3), deletedNow())
+			gone.IfBlank = true
+			w.all("owner", gone)
+			if w.rowsHave(day.note) {
+				t.Error("the day did not go")
+			}
+			return day
+		}
+		day := letGo(aDay, true)
+		w.all("owner", op("note", uuid.NewString(), early, newNote(day.sub, day.note, "Under")))
+		if !w.rowsHave(day.note) {
+			t.Error("the note is under a day in the trash")
+		}
+		// One that is in the trash itself brings nothing back.
+		day = letGo("2026-12-23", false)
+		binned := newNote(day.sub, day.note, "Not kept")
+		binned["deleted_at"] = time.Now().UTC().Format(time.RFC3339)
+		w.push("owner", op("note", uuid.NewString(), early, binned))
+		if w.rowsHave(day.note) {
+			t.Error("a note in the trash brought the day back")
+		}
+	})
+}
