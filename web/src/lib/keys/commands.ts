@@ -62,6 +62,20 @@ export const COMMANDS = [
 		scope: 'anywhere',
 		keys: ['t']
 	},
+	{
+		id: 'note.back',
+		name: 'Back to the note before',
+		scope: 'anywhere',
+		keys: ['Mod+['],
+		inFields: true
+	},
+	{
+		id: 'note.forward',
+		name: 'Forward to the note after',
+		scope: 'anywhere',
+		keys: ['Mod+]'],
+		inFields: true
+	},
 	{ id: 'subnotebook.new', name: 'New subnotebook', scope: 'anywhere', keys: [] },
 	{ id: 'help', name: 'Show keyboard shortcuts', scope: 'anywhere', keys: ['?', 'Mod+/'] },
 	{ id: 'go.notebook', name: 'Go to the subnotebooks', scope: 'anywhere', keys: ['g s'] },
@@ -218,6 +232,7 @@ export const COMMANDS = [
 		keys: ['m']
 	},
 	{ id: 'note.lock', name: 'Lock or unlock', scope: 'note', keys: ['x'] },
+	{ id: 'note.pin', name: 'Pin to the top, or unpin', scope: 'note', keys: ['p'] },
 	{ id: 'note.move-up', name: 'Move up', scope: 'note', keys: ['Alt+ArrowUp'], repeat: true },
 	{
 		id: 'note.move-down',

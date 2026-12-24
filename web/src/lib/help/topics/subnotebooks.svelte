@@ -15,7 +15,7 @@
 		id="palette"
 		lead=", which "
 		trail=" opens"
-	/>. Give it a name, and a color and a description if you like.
+	/>. Give it a name, and a color and an icon if you like.
 </p>
 
 <h2 id="notebook" tabindex="-1">The notebook page</h2>
@@ -40,10 +40,11 @@
 	<HelpLink topic="files">Files</HelpLink>.
 </p>
 
-<h2 id="details" tabindex="-1">Name, color and language</h2>
+<h2 id="details" tabindex="-1">Name, color, icon and language</h2>
 <p>
 	Right-click a subnotebook for its menu, or use the More button at its top. Edit details changes
-	its name, color and description, and the language its spelling is checked in.
+	its name, color, icon and description, and the language its spelling is checked in. The icon can
+	be one of those shown or any emoji: type or paste it under Another emoji.
 </p>
 
 <h2 id="sharing" tabindex="-1">Who can see a subnotebook</h2>

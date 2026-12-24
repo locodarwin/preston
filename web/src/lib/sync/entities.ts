@@ -34,6 +34,7 @@ export type Entity =
 	| 'note_file'
 	| 'dictionary_word'
 	| 'saved_search'
+	| 'favorite'
 	| 'notebook_theme';
 export type Values = Record<string, unknown>;
 
@@ -60,6 +61,10 @@ export const DEFAULTS: Record<Entity, Values> = {
 		name: '',
 		description: '',
 		color: 'blue',
+		// An emoji or the name of an icon (icons.ts), or empty for the usual one.
+		icon: '',
+		// How its notes are listed (noteOrder.ts).
+		sort_by: 'hand',
 		language: 'en-US',
 		sort_key: '',
 		archived_at: null,
@@ -98,9 +103,13 @@ export const DEFAULTS: Record<Entity, Values> = {
 		aliases: [],
 		// A device's copy from before there were tags has notes without them (engine.mutate).
 		tags: [],
+		icon: '',
 		picture_id: null,
 		sort_key: '',
 		deleted_at: null,
+		// At the top of its list, and out of all of them.
+		pinned_at: null,
+		archived_at: null,
 		// A lock against accidents (noteLock.ts): who locked it, and when.
 		locked_by: null,
 		locked_at: null
@@ -209,6 +218,14 @@ export const DEFAULTS: Record<Entity, Values> = {
 		sort_key: '',
 		deleted_at: null
 	},
+	// A note or a subnotebook someone keeps at hand (lib/sync/favorites.ts), which only they receive.
+	favorite: {
+		user_id: '',
+		note_id: null,
+		subnotebook_id: null,
+		sort_key: '',
+		deleted_at: null
+	},
 	// A theme the notebook offers (lib/theme/notebookThemes.svelte.ts).
 	notebook_theme: {
 		name: '',
@@ -222,12 +239,20 @@ export const DEFAULTS: Record<Entity, Values> = {
 	}
 };
 
+/** How a subnotebook's notes can be listed; server/internal/syncer/entities.go has the same. */
+export const SORTS = ['hand', 'name', 'changed', 'made'] as const;
+export type SortBy = (typeof SORTS)[number];
+
 /** What notes and files are filed in. */
 export interface Subnotebook {
 	id: string;
 	name: string;
 	description: string;
 	color: string;
+	/** An emoji or the name of an icon, or empty for the usual one. */
+	icon: string;
+	/** How its notes are listed. */
+	sortBy: SortBy;
 	/** A BCP 47 tag, such as "en-US", or empty. */
 	language: string;
 	sortKey: string;
@@ -305,6 +330,14 @@ export interface SavedSearch {
 	sortKey: string;
 }
 
+/** Something this person keeps at hand: a note or a subnotebook, which may be gone by now. */
+export interface Favorite {
+	id: string;
+	noteId: string | null;
+	subnotebookId: string | null;
+	sortKey: string;
+}
+
 /**
  * A note of a subnotebook, or of its owner's Unfiled while subnotebookId is null, at
  * the top there or under another note of the same place.
@@ -329,10 +362,16 @@ export interface Note {
 	aliases: string[];
 	/** Its tags, each once whatever its capitals (tags.ts). */
 	tags: string[];
+	/** An emoji or the name of an icon, or empty for the usual one. */
+	icon: string;
 	/** Its picture, one of its own attachments. */
 	pictureId: string | null;
 	sortKey: string;
 	deletedAt: string | null;
+	/** When it was pinned to the top of its list, or null. */
+	pinnedAt: string | null;
+	/** When it was put away, or null while it is in its list. */
+	archivedAt: string | null;
 	/** Who locked the note against changes, or null while it is not locked. */
 	lockedBy: string | null;
 	/** When it was locked. */

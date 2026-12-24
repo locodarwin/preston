@@ -3,6 +3,8 @@
 	import { resolve } from '$app/paths';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Archive from '@lucide/svelte/icons/archive';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
 	import FileText from '@lucide/svelte/icons/file-text';
@@ -38,6 +40,7 @@
 	import { ui } from '../ui.svelte';
 	import { announce } from '../announce.svelte';
 	import Announcer from './Announcer.svelte';
+	import NameIcon from './NameIcon.svelte';
 	import { ACTIONS } from '../keys/actions';
 	import { command, type CommandId } from '../keys/commands';
 	import { keymap } from '../keys/keymap.svelte';
@@ -46,6 +49,7 @@
 	import { noteHref, noteTitle, searchHref, tagHref, whereIs } from '../notes';
 	import { score } from '../search';
 	import { findNotes } from './notes/noteList';
+	import { recentNotes, way } from '../opened.svelte';
 	import { asker, insist } from '../part';
 
 	interface Item {
@@ -54,7 +58,9 @@
 		hint?: string;
 		/** The registry command it runs, whose key is shown while one works. */
 		command?: CommandId;
-		icon: Component;
+		icon: Component<{ size?: number | string; color?: string }>;
+		/** The icon or emoji a note or a subnotebook was given, instead. */
+		mark?: string;
 		run: () => unknown;
 	}
 
@@ -65,9 +71,10 @@
 	let { ws: sample }: { ws?: string } = $props();
 	const ws = $derived(sample ?? session.notebook?.id ?? '');
 	const replica = $derived(engine.replica(ws));
+	const open = $derived(ui.overlay === 'palette');
 
 	/** An item for a registry command: its name, its key, and what it does. */
-	const registry = (id: CommandId, icon: Component): Item => ({
+	const registry = (id: CommandId, icon: Item['icon']): Item => ({
 		id,
 		title: command(id).name,
 		command: id,
@@ -79,6 +86,8 @@
 		registry('note.quick', Plus),
 		registry('note.today', CalendarDays),
 		registry('note.tag', Tag),
+		registry('note.back', ArrowLeft),
+		registry('note.forward', ArrowRight),
 		registry('subnotebook.new', Notebook),
 		registry('go.notebook', Notebook),
 		registry('go.unfiled', Inbox),
@@ -233,6 +242,8 @@
 			if (!organizes && c.id === MAKES) continue;
 			// Only where there is a note to put it on.
 			if (c.id === 'note.tag' && !here.tag) continue;
+			if (c.id === 'note.back' && !way.can(-1)) continue;
+			if (c.id === 'note.forward' && !way.can(1)) continue;
 			const s = score(c.title, q);
 			if (s) out.push({ ...c, s: s + 5 });
 		}
@@ -261,6 +272,7 @@
 					title: p.name,
 					hint: p.archivedAt ? 'Subnotebook, archived' : 'Subnotebook',
 					icon: Notebook,
+					mark: p.icon,
 					s: s - (p.archivedAt ? 5 : 0),
 					run: () => goto(resolve('/(app)/subnotebooks/[id]', { id: p.id }))
 				});
@@ -292,14 +304,31 @@
 				out.push({
 					id: 'g:' + note.id,
 					title: noteTitle(note),
-					hint: whereIs(replica, note),
+					hint: whereIs(replica, note) + (note.archivedAt ? ', archived' : ''),
 					icon: FileText,
+					mark: note.icon,
 					s,
 					// eslint-disable-next-line svelte/no-navigation-without-resolve -- noteHref resolves it
 					run: () => goto(noteHref(note))
 				});
 		// A stable sort keeps commands in their order when scores tie.
 		const best: Item[] = out.sort((a, b) => b.s - a.s).slice(0, 30);
+		// Before anything is typed, the notes opened last come first.
+		if (!q && replica && open)
+			best.unshift(
+				...recentNotes(ws, 6)
+					.filter((n) => n.id !== way.shown)
+					.slice(0, 5)
+					.map((n) => ({
+						id: 'r:' + n.id,
+						title: noteTitle(n),
+						hint: `Recent, ${whereIs(replica, n)}`,
+						icon: FileText,
+						mark: n.icon,
+						// eslint-disable-next-line svelte/no-navigation-without-resolve -- noteHref resolves it
+						run: () => goto(noteHref(n))
+					}))
+			);
 		// What is in the notes is search's, which shows where: last, so that Enter goes
 		// there by itself when nothing here is called that.
 		const words = query.trim();
@@ -422,7 +451,7 @@
 				onmousemove={() => (active = i)}
 				onkeydown={() => {}}
 			>
-				<item.icon size={16} />
+				<NameIcon icon={item.mark ?? ''} usual={item.icon} />
 				<span class="title">{item.title}</span>
 				{#if item.hint}<span class="hint">{item.hint}</span>{/if}
 				{#if item.command && keymap.label(item.command)}<span class="hint keys" aria-hidden="true"

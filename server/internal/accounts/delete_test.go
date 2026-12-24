@@ -278,6 +278,7 @@ func TestPrivateRowsGoWithTheAccount(t *testing.T) {
 				`INSERT INTO notes (id, notebook_id, unfiled_by, created_by, title, sort_key, clocks, created_at, updated_at) VALUES ('n` + who + `', ?, '` + who + `', '` + who + `', 'A secret', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
 				`INSERT INTO dictionary_words (id, notebook_id, user_id, word, clocks, created_at, updated_at) VALUES ('w` + who + `', ?, '` + who + `', 'Voss', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
 				`INSERT INTO saved_searches (id, notebook_id, user_id, name, sort_key, clocks, created_at, updated_at) VALUES ('s` + who + `', ?, '` + who + `', 'Voss', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
+				`INSERT INTO favorites (id, notebook_id, user_id, note_id, sort_key, clocks, created_at, updated_at) VALUES ('f` + who + `', ?, '` + who + `', 'n` + who + `', 'a0', '{}', '2026-10-28T09:00:00Z', '2026-10-28T09:00:00Z')`,
 				fmt.Sprintf(`INSERT INTO change_log (notebook_id, seq, entity, entity_id, scope, data, actor_id, created_at) VALUES (?, %d, 'note', 'n%s', '%s', '{}', '%s', '2026-10-28T09:00:00Z')`, seq, who, store.PrivateScope(who), who),
 			} {
 				if _, err := d.ExecContext(ctx, rebind(d, q), team.ID); err != nil {
@@ -289,19 +290,19 @@ func TestPrivateRowsGoWithTheAccount(t *testing.T) {
 		left := func() string {
 			t.Helper()
 			var notes, words, searches, changes int
-			if err := d.QueryRowContext(ctx, "SELECT (SELECT COUNT(*) FROM notes), (SELECT COUNT(*) FROM dictionary_words), (SELECT COUNT(*) FROM saved_searches), (SELECT COUNT(*) FROM change_log)").Scan(&notes, &words, &searches, &changes); err != nil {
+			if err := d.QueryRowContext(ctx, "SELECT (SELECT COUNT(*) FROM notes), (SELECT COUNT(*) FROM dictionary_words), (SELECT COUNT(*) FROM saved_searches) + (SELECT COUNT(*) FROM favorites), (SELECT COUNT(*) FROM change_log)").Scan(&notes, &words, &searches, &changes); err != nil {
 				t.Fatal(err)
 			}
-			return fmt.Sprintf("%d notes, %d words, %d searches, %d changes", notes, words, searches, changes)
+			return fmt.Sprintf("%d notes, %d words, %d searches and favorites, %d changes", notes, words, searches, changes)
 		}
 		wantKind(t, f.svc.DeleteAccount(ctx, owner.User.ID, owner.User.Email), accounts.Conflict)
-		if got := left(); got != "2 notes, 2 words, 2 searches, 2 changes" {
+		if got := left(); got != "2 notes, 2 words, 4 searches and favorites, 2 changes" {
 			t.Fatalf("after a refused deletion: %s", got)
 		}
 		if err := f.svc.DeleteAccount(ctx, dana.User.ID, "dana@example.com"); err != nil {
 			t.Fatal(err)
 		}
-		if got := left(); got != "1 notes, 1 words, 1 searches, 1 changes" {
+		if got := left(); got != "1 notes, 1 words, 2 searches and favorites, 1 changes" {
 			t.Fatalf("after deleting the account: %s", got)
 		}
 	})

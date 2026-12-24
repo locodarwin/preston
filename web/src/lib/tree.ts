@@ -57,16 +57,17 @@ export function outermost<T extends InTree>(all: T[], ids: Iterable<string>): T[
 }
 
 /**
- * What comes back from the trash with a row of a tree: the deleted ones above
- * it, then it, then what was deleted with it, each after the one it is in.
+ * What comes back with a row of a tree from the trash, or from the archive: the ones above
+ * it that are there too, then it, then what went with it, each after the one it is in. `at`
+ * says when one went, or null for one that did not.
  */
-export function comeBack<T extends InTree & { deletedAt: string | null }>(all: T[], row: T): T[] {
+export function comeBack<T extends InTree>(all: T[], row: T, at: (row: T) => string | null): T[] {
 	const above: T[] = [];
 	for (
 		let up = all.find((x) => x.id === row.parentId);
-		up?.deletedAt && !above.includes(up);
+		up && at(up) && !above.includes(up);
 		up = all.find((x) => x.id === up!.parentId)
 	)
 		above.unshift(up);
-	return [...above, row, ...under(all, row.id).filter((x) => x.deletedAt === row.deletedAt)];
+	return [...above, row, ...under(all, row.id).filter((x) => at(x) === at(row))];
 }

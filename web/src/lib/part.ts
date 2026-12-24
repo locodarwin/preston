@@ -28,8 +28,10 @@ export async function sayPart() {
 
 /** Stylesheets that did not load. The browser, and the bundler's loader, would not ask for them again. */
 const unstyled = new Set<string>();
+/** Those of them that nothing on the page wants now. The next part that is loaded may. */
+const letGo = new Set<string>();
 let styling: Promise<unknown> | undefined;
-/** Those being asked for again. Whoever asked hears of it, and may have let go since. */
+/** Links that ask for one again. Whoever asked hears how it went, and may have let go since. */
 const again = new WeakSet<Element>();
 
 /** Loads the styles that did not load with their part. Fails if they still don't. */
@@ -89,6 +91,8 @@ export function asker(): AbortSignal | undefined {
 /** Loads a part and tries for its styles, once: what someone wrote never waits for how it looks. */
 export async function shown<T>(load: () => Promise<T>, gone = asker()): Promise<T> {
 	loading++;
+	for (const href of letGo) unstyled.add(href);
+	letGo.clear();
 	let callOff = () => {};
 	const late = new Promise<void>((ok) => (callOff = hurryStyles(ok)));
 	try {
@@ -155,6 +159,8 @@ export function letGoOfStyles() {
 	restyling?.abort();
 	restyling = undefined;
 	wanting.clear();
+	for (const href of unstyled) letGo.add(href);
+	unstyled.clear();
 }
 
 /**
@@ -201,8 +207,9 @@ export function watchParts(hasNew: () => Promise<boolean>, offer: () => void): (
 		const link = e.target;
 		if (!(link instanceof HTMLLinkElement) || link.rel !== 'stylesheet') return;
 		link.remove();
+		if (again.has(link)) return;
 		unstyled.add(link.href);
-		if (!loading && !again.has(link)) restyle();
+		if (!loading) restyle();
 	};
 	// The loader's own word for it, before it gives up: let it go on, to the module.
 	const preload = (e: Event) => {

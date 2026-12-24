@@ -35,6 +35,10 @@ const LockedCode = "note_locked"
 // lockFields are a note's lock, written together.
 var lockFields = []string{"locked_by", "locked_at"}
 
+// besideFields are where a note is shown, which is no change to what it says: a locked note
+// is pinned or put away as any other.
+var besideFields = []string{"pinned_at", "archived_at"}
+
 // Note history events for a lock, and for a change of its tags
 // (note_versions.event).
 const (
@@ -90,7 +94,9 @@ func noteLock(ctx context.Context, q querier, dialect db.Dialect, noteID string)
 }
 
 func checkNoteLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, r *row, previous map[string]any, accepted []string, op Op) error {
-	others := slices.DeleteFunc(slices.Clone(accepted), func(name string) bool { return slices.Contains(lockFields, name) })
+	others := slices.DeleteFunc(slices.Clone(accepted), func(name string) bool {
+		return slices.Contains(lockFields, name) || slices.Contains(besideFields, name)
+	})
 	if len(others) == 0 || !r.exists {
 		return nil
 	}

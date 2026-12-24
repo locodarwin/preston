@@ -34,6 +34,31 @@ export const HELP: Topic[] = [
 				keywords: ['drag', 'reorder', 'order', 'tree', 'list', 'fold', 'move to', 'under', 'menu']
 			},
 			{
+				id: 'sorting',
+				title: 'Sorting and pinning',
+				keywords: ['sort', 'order', 'by name', 'by date', 'newest', 'pin', 'unpin', 'top', 'first']
+			},
+			{
+				id: 'recent',
+				title: 'The notes you had open',
+				keywords: ['recent', 'last opened', 'back', 'forward', 'previous', 'visited']
+			},
+			{
+				id: 'icons',
+				title: 'An icon for a note',
+				keywords: ['icon', 'emoji', 'symbol', 'mark']
+			},
+			{
+				id: 'duplicating',
+				title: 'Duplicating a note',
+				keywords: ['duplicate', 'copy', 'copy a note', 'clone', 'again']
+			},
+			{
+				id: 'archiving',
+				title: 'Archiving a note',
+				keywords: ['archive', 'put away', 'hide', 'take out']
+			},
+			{
 				id: 'several',
 				title: 'Several notes at once',
 				keywords: [
@@ -209,7 +234,7 @@ export const HELP: Topic[] = [
 			{ id: 'inside', title: 'Notes and Files', keywords: ['tab', 'tabs', 'files'] },
 			{
 				id: 'details',
-				title: 'Name, color and language',
+				title: 'Name, color, icon and language',
 				keywords: ['rename', 'edit', 'color', 'description', 'language']
 			},
 			{

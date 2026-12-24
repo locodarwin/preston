@@ -9,6 +9,7 @@ export const ABOUT: Partial<Record<CommandId, string>> = {
 		'Opens a small window to write a note in, wherever you are. It goes in Unfiled unless you pick a subnotebook.',
 	'note.tag':
 		'To the note that is open, the one the keyboard is on in the list, or all those selected.',
+	'note.back': 'Through the notes you had open in this window, wherever they are.',
 	'note.tree': 'In a subnotebook and in Unfiled.',
 	'write.misspelling-next': 'While writing: goes to it and selects it.',
 	'doc.find':

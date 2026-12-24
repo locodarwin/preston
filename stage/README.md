@@ -29,6 +29,11 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 - **Files.** Open a picture, a PDF, a Word or an Excel file in a note or in Files to look at it without downloading. They can be read there, not changed.
 - **Find and replace in a note.** Press Ctrl+F in a note. Replace all is undone with one Ctrl+Z.
 - **More in a note's menu.** Focus mode, a reading view with nothing to edit by accident, and a word count. Rest the pointer beside a heading to fold what is under it, on a link to a note to see its start, and type `:smile` for an emoji.
+- **Order.** In a subnotebook's menu, sort its notes by name or date. In a note's menu, pin it, duplicate it, archive it or give it an icon. Ctrl+[ and Ctrl+] go back and forward through the notes you visited.
+- **Tables and math.** Sort a table by a column from the table's menu, or add one up. Type `$x^2$` and a space for math.
+- **Notes in notes.** Show a note inside another, or link to one paragraph of it.
+- **Tabs.** Off until you turn them on in Settings, Preferences.
+- **Find and replace in many notes.** From the command palette. It shows every change first, and Undo takes all of it back.
 - **Search.** Press `/` and type. Narrow it with the buttons, or type `tag:roof`, `in:garden`, `"exact words"` or `-not`. Enter opens the note at the match. Save this search keeps it in the left pane.
 - **Named without a link.** Name one note in the text of another. At the bottom of the first, the place is listed with a Link button.
 - **Notes inside notes.** In a subnotebook, make a note under another, start one from a template, and type `[[` to link to another note.

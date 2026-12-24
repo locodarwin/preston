@@ -220,6 +220,25 @@ func (h *handlers) ListTrash(w http.ResponseWriter, r *http.Request, notebookID 
 	writeJSON(w, http.StatusOK, rows)
 }
 
+// DuplicateNote copies a note, and those under it, beside it.
+func (h *handlers) DuplicateNote(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
+	a := h.requireUser(w, r)
+	var body api.DuplicateNoteJSONBody
+	if a == nil || r.ContentLength != 0 && !h.decode(w, r, &body) {
+		return
+	}
+	at := ""
+	if body.SortKey != nil {
+		at = *body.SortKey
+	}
+	id, err := h.sync.DuplicateNote(r.Context(), a.User.ID, notebookID, noteID, at)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, api.MadeNote{Id: id})
+}
+
 func (h *handlers) ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
 	a := h.requireUser(w, r)
 	if a == nil {
