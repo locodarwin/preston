@@ -10,6 +10,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -660,6 +661,9 @@ func (c *runChange) without(e *entity, f *field, r *row) (json.RawMessage, bool,
 	}
 	text, _ := now.(string)
 	out, clash := mergeWords(c.became.text(f.name), c.was.text(f.name), text)
+	if !strings.HasSuffix(text, "\n") {
+		out = strings.TrimRight(out, "\n") // the gap before a last paragraph that went
+	}
 	return rawOf(out), !clash, nil
 }
 

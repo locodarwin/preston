@@ -47,7 +47,7 @@ func Server(o Options) *mcp.Server {
 	}
 	t := &tools{&client{Options: o, where: map[string]string{}}}
 	s := mcp.NewServer(&mcp.Implementation{Name: "preston", Title: "Preston", Version: version.Version}, &mcp.ServerOptions{Instructions: instructions})
-	// The library runs what is asked for in goroutines of its own, where a panic would end
+	// What is asked for runs in goroutines of its own, where a panic would end
 	// the program.
 	s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, r mcp.Request) (out mcp.Result, err error) {

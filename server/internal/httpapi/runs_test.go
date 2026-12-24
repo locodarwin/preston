@@ -117,6 +117,27 @@ func TestARunCannotBeHidden(t *testing.T) {
 	})
 }
 
+// Two runs that took turns in one note go back whole, whichever goes first.
+func TestUndoingRunsThatTookTurns(t *testing.T) {
+	w := newTokenWorld(t, dbtest.Open(t))
+	sub := w.owner.subnotebook(w.ws, "Here")
+	id, bot := w.s.bot(t, w.owner, "Robin", at(w.ws, sub))
+	for _, last := range []string{"a", "b"} {
+		note := w.owner.make(w.ws, "notes", map[string]any{"title": "Soup", "subnotebook_id": sub, "body": "Leeks"})
+		path := "/notebooks/" + w.ws + "/notes/" + note
+		bot.under("a"+note, "POST", path+"/text", map[string]any{"append": "Salt"})
+		bot.under("b"+note, "POST", path+"/text", map[string]any{"append": "Pepper"})
+		bot.under(last+note, "PATCH", path, map[string]any{"icon": "🐟"})
+		runs := w.owner.runs("/me/agent-runs?botId=" + id)
+		if _, out := w.owner.do("POST", "/me/agent-runs/"+runs[1]["id"].(string)+"/undo-since", nil); out["runs"] != 2.0 || out["kept"] != 0.0 {
+			t.Errorf("undone = %v", out)
+		}
+		if _, r := w.owner.do("GET", path, nil); r["body"] != "Leeks" || r["icon"] != nil && r["icon"] != "" {
+			t.Errorf("with %s last: %q %v", last, r["body"], r["icon"])
+		}
+	}
+}
+
 // What is kept for undoing counts as written, so small writes under many names can't fill
 // the disk.
 func TestWhatIsKeptForUndoingIsBudgeted(t *testing.T) {

@@ -81,7 +81,7 @@ type within struct {
 }
 
 func (t within) RoundTrip(r *http.Request) (resp *http.Response, err error) {
-	// The library runs the tools in goroutines of its own, out of reach of recoverPanics.
+	// The tools run in goroutines of their own, out of reach of recoverPanics.
 	defer func() {
 		if v := recover(); v != nil {
 			t.log.Error("handler panic", "panic", v, "path", r.URL.Path, "stack", string(debug.Stack()))
