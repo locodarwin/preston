@@ -271,7 +271,14 @@ func serve(args []string) error {
 		defer close(jobsDone)
 		rewriteBodies(ctx, log, syncSvc)
 		close(rewritten)
+		// Apart from the jobs, which a slow language model must not hold up.
+		reading := make(chan struct{})
+		go func() {
+			defer close(reading)
+			asker.Run(ctx)
+		}()
 		runner.Run(ctx)
+		<-reading
 	}()
 
 	// Nobody is answered before that is done, so that no device keeps something from the

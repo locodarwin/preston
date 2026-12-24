@@ -3022,6 +3022,17 @@ type CeremonyResponse struct {
 	Credential map[string]interface{} `json:"credential"`
 }
 
+// CloseNote defines model for CloseNote.
+type CloseNote struct {
+	NoteId string `json:"noteId"`
+
+	// Paragraph Names that paragraph in a link to it, after "#p=". Empty when it has no place of its own.
+	Paragraph string `json:"paragraph"`
+
+	// Words Its paragraph that is closest, or empty when only its name is.
+	Words string `json:"words"`
+}
+
 // CodeRequest defines model for CodeRequest.
 type CodeRequest struct {
 	Code string `json:"code"`
@@ -5778,6 +5789,15 @@ type ResetSecondStepJSONBody struct {
 	RemovePasskeys *bool `json:"removePasskeys,omitempty"`
 }
 
+// FindCloseJSONBody defines parameters for FindClose.
+type FindCloseJSONBody struct {
+	NotebookId string `json:"notebookId"`
+
+	// SubnotebookId Only notes in this subnotebook.
+	SubnotebookId *string `json:"subnotebookId,omitempty"`
+	Words         string  `json:"words"`
+}
+
 // SignInWithAppCodeJSONBody defines parameters for SignInWithAppCode.
 type SignInWithAppCodeJSONBody struct {
 	Code  string `json:"code"`
@@ -6904,6 +6924,9 @@ type UpdateAdminUserJSONRequestBody UpdateAdminUserJSONBody
 // ResetSecondStepJSONRequestBody defines body for ResetSecondStep for application/json ContentType.
 type ResetSecondStepJSONRequestBody ResetSecondStepJSONBody
 
+// FindCloseJSONRequestBody defines body for FindClose for application/json ContentType.
+type FindCloseJSONRequestBody FindCloseJSONBody
+
 // TurnOwnAskingJSONRequestBody defines body for TurnOwnAsking for application/json ContentType.
 type TurnOwnAskingJSONRequestBody = AskingTurn
 
@@ -7512,6 +7535,9 @@ type ServerInterface interface {
 
 	// (GET /asking)
 	GetAsking(w http.ResponseWriter, r *http.Request)
+
+	// (POST /asking/close)
+	FindClose(w http.ResponseWriter, r *http.Request)
 
 	// (PUT /asking/own)
 	TurnOwnAsking(w http.ResponseWriter, r *http.Request)
@@ -8529,6 +8555,20 @@ func (siw *ServerInterfaceWrapper) GetAsking(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAsking(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindClose operation middleware
+func (siw *ServerInterfaceWrapper) FindClose(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindClose(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17348,6 +17388,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/asking", wrapper.GetAsking)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/asking/own", wrapper.TurnOwnAsking)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/notebooks/{notebookId}/asking", wrapper.TurnNotebookAsking)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/asking/close", wrapper.FindClose)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/asking", wrapper.GetAskingSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/asking", wrapper.SaveAskingSettings)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/asking/try", wrapper.TryAskingSettings)

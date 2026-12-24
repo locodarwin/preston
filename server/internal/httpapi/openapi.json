@@ -4532,6 +4532,67 @@
         }
       }
     },
+    "/asking/close": {
+      "post": {
+        "tags": [
+          "asking"
+        ],
+        "operationId": "findClose",
+        "description": "The notes of a notebook that are close in meaning to some words, the closest first, among those the caller sees. The words go to the language model. A POST, so that they are in no address. 403 where the notebook is not turned on, 503 when the language model does not answer.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "words",
+                  "notebookId"
+                ],
+                "properties": {
+                  "words": {
+                    "type": "string"
+                  },
+                  "notebookId": {
+                    "type": "string"
+                  },
+                  "subnotebookId": {
+                    "type": "string",
+                    "description": "Only notes in this subnotebook."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CloseNote"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/admin/asking": {
       "get": {
         "tags": [
@@ -9675,6 +9736,27 @@
                 }
               }
             }
+          }
+        }
+      },
+      "CloseNote": {
+        "type": "object",
+        "required": [
+          "noteId",
+          "words",
+          "paragraph"
+        ],
+        "properties": {
+          "noteId": {
+            "type": "string"
+          },
+          "words": {
+            "type": "string",
+            "description": "Its paragraph that is closest, or empty when only its name is."
+          },
+          "paragraph": {
+            "type": "string",
+            "description": "Names that paragraph in a link to it, after \"#p=\". Empty when it has no place of its own."
           }
         }
       },

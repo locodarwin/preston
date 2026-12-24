@@ -2005,6 +2005,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/asking/close': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description The notes of a notebook that are close in meaning to some words, the closest first, among those the caller sees. The words go to the language model. A POST, so that they are in no address. 403 where the notebook is not turned on, 503 when the language model does not answer. */
+		post: operations['findClose'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/admin/asking': {
 		parameters: {
 			query?: never;
@@ -3234,6 +3251,13 @@ export interface components {
 				/** @description Whether the caller may turn it on and off. */
 				mine: boolean;
 			}[];
+		};
+		CloseNote: {
+			noteId: string;
+			/** @description Its paragraph that is closest, or empty when only its name is. */
+			words: string;
+			/** @description Names that paragraph in a link to it, after "#p=". Empty when it has no place of its own. */
+			paragraph: string;
 		};
 		AskingTurn: {
 			on: boolean;
@@ -9025,6 +9049,38 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	findClose: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					words: string;
+					notebookId: string;
+					/** @description Only notes in this subnotebook. */
+					subnotebookId?: string;
+				};
+			};
+		};
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						items: components['schemas']['CloseNote'][];
+					};
+				};
 			};
 			default: components['responses']['Error'];
 		};

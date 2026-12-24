@@ -155,3 +155,32 @@ func (h *handlers) TryAskingSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, out)
 }
+
+func (h *handlers) FindClose(w http.ResponseWriter, r *http.Request) {
+	who := h.asks(w, r)
+	var body api.FindCloseJSONRequestBody
+	if who == "" || !h.decode(w, r, &body) {
+		return
+	}
+	in := ""
+	if body.SubnotebookId != nil {
+		in = *body.SubnotebookId
+	}
+	if body.NotebookId == "" {
+		h.fail(w, r, apperr.New(apperr.Invalid, "Say which notebook."))
+		return
+	}
+	found, err := h.asking.Close(r.Context(), who, body.NotebookId, in, body.Words)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	var out struct {
+		Items []api.CloseNote `json:"items"`
+	}
+	out.Items = make([]api.CloseNote, len(found))
+	for i, f := range found {
+		out.Items[i] = api.CloseNote{NoteId: f.NoteID, Words: f.Words, Paragraph: f.Link}
+	}
+	writeJSON(w, http.StatusOK, out)
+}

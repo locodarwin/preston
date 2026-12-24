@@ -44,6 +44,8 @@ type Service struct {
 	cfg   Config
 	// often is how often a person may ask.
 	often *ratelimit.Limiter
+	// looks is how often they may look for what is close in meaning, as they type.
+	looks *ratelimit.Limiter
 	busy  turns
 	// wake has the notes read now (reading.go).
 	wake chan struct{}
@@ -59,7 +61,7 @@ type Service struct {
 func New(st *store.Store, sync *syncer.Service, log *slog.Logger, cfg Config) *Service {
 	return &Service{
 		st: st, sync: sync, log: log, cfg: cfg, model: llm.New(),
-		often: ratelimit.New(6, 20), busy: turns{of: map[string]int{}},
+		often: ratelimit.New(6, 20), looks: ratelimit.New(30, 30), busy: turns{of: map[string]int{}},
 		wake: make(chan struct{}, 1), rest: noteRests,
 	}
 }
