@@ -12,6 +12,7 @@
 	import { formatDate } from '../../dates';
 	import { dayHref, noteTitle, placeHref } from '../../notes';
 	import type { Note } from '../../sync/entities';
+	import NameIcon from '../NameIcon.svelte';
 	import { carrying, type Load } from './carrying.svelte';
 	import type { Pick } from './picking.svelte';
 
@@ -190,7 +191,7 @@
 					class="icon kind"
 					style:color={colors.has(note.templateId ?? '')
 						? `var(--palette-${colors.get(note.templateId!)})`
-						: null}><FileText size={touch ? 18 : 14} /></span
+						: null}><NameIcon icon={note.icon} usual={FileText} size={touch ? 18 : 14} /></span
 				>
 				<span class="title">{title}</span>
 				{#if note.pinnedAt && !under}<span class="icon" title="Pinned to the top"

@@ -37,6 +37,7 @@
 	import { ui } from '../ui.svelte';
 	import { announce } from '../announce.svelte';
 	import Announcer from './Announcer.svelte';
+	import NameIcon from './NameIcon.svelte';
 	import { ACTIONS } from '../keys/actions';
 	import { command, type CommandId } from '../keys/commands';
 	import { keymap } from '../keys/keymap.svelte';
@@ -53,7 +54,9 @@
 		hint?: string;
 		/** The registry command it runs, whose key is shown while one works. */
 		command?: CommandId;
-		icon: Component;
+		icon: Component<{ size?: number | string; color?: string }>;
+		/** The icon or emoji a note or a subnotebook was given, instead. */
+		mark?: string;
 		run: () => unknown;
 	}
 
@@ -66,7 +69,7 @@
 	const replica = $derived(engine.replica(ws));
 
 	/** An item for a registry command: its name, its key, and what it does. */
-	const registry = (id: CommandId, icon: Component): Item => ({
+	const registry = (id: CommandId, icon: Item['icon']): Item => ({
 		id,
 		title: command(id).name,
 		command: id,
@@ -259,6 +262,7 @@
 					title: p.name,
 					hint: p.archivedAt ? 'Subnotebook, archived' : 'Subnotebook',
 					icon: Notebook,
+					mark: p.icon,
 					s: s - (p.archivedAt ? 5 : 0),
 					run: () => goto(resolve('/(app)/subnotebooks/[id]', { id: p.id }))
 				});
@@ -292,6 +296,7 @@
 					title: noteTitle(note),
 					hint: whereIs(replica, note) + (note.archivedAt ? ', archived' : ''),
 					icon: FileText,
+					mark: note.icon,
 					s,
 					// eslint-disable-next-line svelte/no-navigation-without-resolve -- noteHref resolves it
 					run: () => goto(noteHref(note))
@@ -420,7 +425,7 @@
 				onmousemove={() => (active = i)}
 				onkeydown={() => {}}
 			>
-				<item.icon size={16} />
+				<NameIcon icon={item.mark ?? ''} usual={item.icon} />
 				<span class="title">{item.title}</span>
 				{#if item.hint}<span class="hint">{item.hint}</span>{/if}
 				{#if item.command && keymap.label(item.command)}<span class="hint keys" aria-hidden="true"

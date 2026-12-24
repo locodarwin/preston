@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './test';
+import { axe } from './axe';
 import { apiCall, make, makeSubnotebook, newOwner, noteText, noteTitle, sortKey } from './helpers';
 
 // How notes are kept in order: sorted, pinned, copied, put away, marked and found again.
@@ -105,4 +106,28 @@ test('a note is archived with what is under it, found, and taken out', async ({ 
 	await expect(page.getByText('This note is archived.')).toHaveCount(0);
 	if (onPhone(page)) await page.getByRole('button', { name: 'Show the list of notes' }).click();
 	await expect(rows(page)).toHaveText([/Boiler/, 'Roof']);
+});
+
+test('a subnotebook has an icon, and a note an emoji', async ({ browser }) => {
+	const { page, notebook } = await newOwner(browser);
+	const { id } = await withNotes(page, notebook.id, ['Boiler', 'Roof']);
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	await fromRow(page, 'Roof', 'Icon…');
+	const dialog = page.getByRole('dialog', { name: 'Icon of "Roof"' });
+	await dialog.getByLabel('Another emoji').fill('up here 🛖');
+	await expect(dialog.getByRole('radio', { name: '🛖' })).toBeChecked();
+	await axe(page);
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(row(page, 'Roof')).toContainText('🛖');
+
+	await page.getByRole('button', { name: 'More for this subnotebook' }).click();
+	await page.getByRole('menuitem', { name: 'Edit details' }).click();
+	const details = page.getByRole('dialog', { name: 'Subnotebook details' });
+	await details.getByRole('radio', { name: 'house' }).check({ force: true });
+	await details.getByRole('button', { name: 'Save' }).click();
+	await expect(details).toBeHidden();
+	const { body } = await apiCall(page, 'GET', `/notebooks/${notebook.id}/subnotebooks/${id}`);
+	expect(body.icon).toBe('house');
+	await page.goto(`/?ws=${notebook.id}`);
+	await expect(page.getByRole('main').locator('.lucide-house')).toBeVisible();
 });

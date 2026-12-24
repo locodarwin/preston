@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import NameIcon from '#lib/components/NameIcon.svelte';
 	import { menu, subnotebookActions } from '#lib/contextMenu.svelte.js';
 	import { noteHref, noteTitle, whereIs } from '#lib/notes.js';
 	import { mayEdit } from '#lib/subnotebookRole.js';
@@ -32,7 +33,7 @@
 		{#each subnotebooks as p (p.id)}
 			<li use:menu={subnotebookActions(ws, p.id)}>
 				<a href={resolve('/(app)/subnotebooks/[id]', { id: p.id })}
-					><Notebook size={16} /><span class="name">{p.name}</span></a
+					><NameIcon icon={p.icon} usual={Notebook} /><span class="name">{p.name}</span></a
 				>
 				<span class="when">Archived {relative(p.archivedAt ?? '')}</span>
 				{#if mayEdit(ws, p.id)}
@@ -53,7 +54,9 @@
 		{#each notes as n (n.id)}
 			<li>
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- noteHref resolves it -->
-				<a href={noteHref(n)}><FileText size={16} /><span class="name">{noteTitle(n)}</span></a>
+				<a href={noteHref(n)}
+					><NameIcon icon={n.icon} usual={FileText} /><span class="name">{noteTitle(n)}</span></a
+				>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				<span class="when">{whereIs(replica!, n)}, archived {relative(n.archivedAt ?? '')}</span>
 				{#if mayEdit(ws, n.subnotebookId)}

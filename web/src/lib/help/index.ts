@@ -39,6 +39,11 @@ export const HELP: Topic[] = [
 				keywords: ['sort', 'order', 'by name', 'by date', 'newest', 'pin', 'unpin', 'top', 'first']
 			},
 			{
+				id: 'icons',
+				title: 'An icon for a note',
+				keywords: ['icon', 'emoji', 'symbol', 'mark']
+			},
+			{
 				id: 'duplicating',
 				title: 'Duplicating a note',
 				keywords: ['duplicate', 'copy', 'copy a note', 'clone', 'again']
@@ -219,7 +224,7 @@ export const HELP: Topic[] = [
 			{ id: 'inside', title: 'Notes and Files', keywords: ['tab', 'tabs', 'files'] },
 			{
 				id: 'details',
-				title: 'Name, color and language',
+				title: 'Name, color, icon and language',
 				keywords: ['rename', 'edit', 'color', 'description', 'language']
 			},
 			{

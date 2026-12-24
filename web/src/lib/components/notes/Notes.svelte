@@ -43,6 +43,8 @@
 	import { typing } from '../../ui.svelte';
 	import Button from '../Button.svelte';
 	import EmptyState from '../EmptyState.svelte';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import NameIcon from '../NameIcon.svelte';
 	import SheetButton from '../SheetButton.svelte';
 	import Splitter from '../Splitter.svelte';
 	import type { Days } from './days';
@@ -573,6 +575,8 @@
 		});
 	}
 	const takeOut = (p: Note) => void import('../../menus').then((m) => m.takeOutNote(ws, p));
+	/** The note whose icon is being chosen. */
+	let marking = $state.raw<Note | null>(null);
 	/** Makes a copy of a note, with what is under it, and opens that. */
 	async function duplicate(p: Note) {
 		try {
@@ -596,6 +600,12 @@
 				label: p.pinnedAt ? 'Unpin' : 'Pin to the top',
 				command: 'note.pin',
 				run: () => pin([p])
+			},
+			{
+				id: 'icon',
+				label: 'Icon…',
+				unavailable: isLocked(p) ? 'This note is locked. Unlock it to change its icon.' : undefined,
+				run: () => (marking = p)
 			},
 			...(p.day ? [] : [{ id: 'duplicate', label: 'Duplicate', run: () => duplicate(p) }]),
 			p.archivedAt
@@ -711,6 +721,11 @@
 	{/if}
 {/snippet}
 
+{#snippet overTitle()}
+	{#if note?.archivedAt}{@render archivedNotice()}{/if}
+	{@render days?.over?.()}
+	{#if note?.icon}<p class="mark"><NameIcon icon={note.icon} usual={FileText} size={28} /></p>{/if}
+{/snippet}
 {#snippet archivedNotice()}
 	<p class="notice" role="status">
 		This note is archived.
@@ -906,7 +921,7 @@
 			tree={list}
 			{more}
 			unmade={days?.unmade}
-			over={note.archivedAt ? archivedNotice : days?.over}
+			over={note.archivedAt || note.icon ? overTitle : days?.over}
 			end={days?.end}
 		/>
 	{:else if !listShown || !phone}
@@ -976,6 +991,12 @@
 		/>
 	{/await}
 {/if}
+{#if marking}
+	{@const what = marking}
+	{#await part( () => import('./NoteIcon.svelte'), () => (marking = null) ) then { default: NoteIcon }}
+		<NoteIcon {ws} note={what} onclose={() => (marking = null)} />
+	{/await}
+{/if}
 {#if moving}
 	{@const what = moving}
 	<NotePicker
@@ -1019,6 +1040,9 @@
 {/if}
 
 <style>
+	.mark {
+		margin: 0 0 var(--space-2);
+	}
 	.notice {
 		display: flex;
 		align-items: center;

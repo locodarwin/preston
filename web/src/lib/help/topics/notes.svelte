@@ -69,6 +69,12 @@
 	/>. A note under another one goes to the top of those beside it. Unpin lets it go.
 </p>
 
+<h2 id="icons" tabindex="-1">An icon for a note</h2>
+<p>
+	Icon, in a note's menu, gives a note an icon or an emoji of its own. It shows beside the note's
+	name in lists and over its title. Choose the first one to have the usual icon again.
+</p>
+
 <h2 id="duplicating" tabindex="-1">Duplicating a note</h2>
 <p>
 	Duplicate, in a note's menu, makes a copy right after it: its text, tags, fields, pictures and

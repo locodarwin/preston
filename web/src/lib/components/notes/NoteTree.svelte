@@ -50,6 +50,7 @@
 	import { moveNote } from '../../sync/notes';
 	import { bySortKey } from '../../sync/sortkey';
 	import { toasts } from '../../toasts.svelte';
+	import NameIcon from '../NameIcon.svelte';
 	import { carrying, type Load } from './carrying.svelte';
 	import { childrenOf, treeItems } from './noteList';
 	import type { Pick } from './picking.svelte';
@@ -481,7 +482,7 @@
 				class="icon"
 				style:color={colors.has(note.templateId ?? '')
 					? `var(--palette-${colors.get(note.templateId!)})`
-					: null}><FileText size={touch ? 18 : 14} /></span
+					: null}><NameIcon icon={note.icon} usual={FileText} size={touch ? 18 : 14} /></span
 			>
 			<span class="title">{title}</span>
 			{#if note.pinnedAt}<span class="locked" title="Pinned to the top"><Pin size={12} /></span
