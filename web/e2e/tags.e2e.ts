@@ -1,6 +1,6 @@
 // Tags: put on a note and on several, taken off, looked up, renamed and merged everywhere,
 // by one person on two devices and by people who don't see the same notes.
-import { expect, test, type Browser, type Page } from './test';
+import { expect, test, type Browser, type Locator, type Page } from './test';
 import { axe } from './axe';
 import {
 	anotherDevice,
@@ -86,7 +86,10 @@ test('a tag goes on a note under its title, and comes off', async ({ browser }) 
 	await page.keyboard.type('garden,');
 	await expect(on(page)).toHaveCount(2);
 	await expect(field(page)).toHaveValue('');
+	// One like what is typed is taken by going to it.
 	await page.keyboard.type('pl');
+	await expect(options(page)).toHaveText(['New tag “pl”', 'plan']);
+	await page.keyboard.press('ArrowDown');
 	await page.keyboard.press('Enter');
 	await expect(on(page)).toHaveCount(3);
 	// One it has is not offered again, nor put on twice.
@@ -419,6 +422,463 @@ test('a tag is renamed, merged and taken off everywhere, offline too, each with 
 	await expect
 		.poll(async () => (await all()).map((t) => t.sort()))
 		.toEqual(before.map((t) => [...t].sort()));
+});
+
+const quick = (page: Page) => page.getByRole('dialog', { name: 'Quick note' });
+/** The tags shown in something, in order. */
+const tagsIn = (inside: Locator) =>
+	inside.getByRole('list', { name: 'Tags', exact: true }).getByRole('listitem');
+async function openQuick(page: Page, isMobile: boolean) {
+	if (isMobile) await page.locator('nav.tabs').getByRole('button', { name: 'Quick note' }).tap();
+	else await page.keyboard.press('n');
+	await expect(quick(page)).toBeVisible();
+	await expect(quick(page).locator('.doc-body[contenteditable="true"]:visible')).toBeFocused();
+}
+/** Every note of this person's, in the trash too. */
+const everyNote = async (page: Page, ws: string) =>
+	(await apiCall(page, 'GET', `/notebooks/${ws}/notes?include_deleted=true`)).body.items as {
+		id: string;
+		title: string;
+		body: string;
+		tags: string[];
+		subnotebook_id: string | null;
+		deleted_at: string | null;
+	}[];
+
+test('a quick note is given tags, which stay as it is moved and opened in full', async ({
+	browser,
+	isMobile
+}) => {
+	const { page, ws, place } = await house(browser, { Gutter: ['house/roof'] });
+	await page.goto(`/unfiled?ws=${ws}`);
+	await synced(page);
+	await openQuick(page, isMobile);
+	// A t is a t here, and the box is one Tab away.
+	await page.keyboard.type('that tile');
+	const add = quick(page).getByRole('button', { name: 'Add a tag', exact: true });
+	if (isMobile) await add.tap();
+	else {
+		await page.keyboard.press('Tab');
+		await expect(add).toBeFocused();
+		await page.keyboard.press('Enter');
+	}
+	await expect(field(page)).toBeFocused();
+	await expect(options(page)).toHaveText(['house/roof', 'house']);
+	await axe(page);
+	await page.keyboard.type('HOUSE/roof,to do,half');
+	await expect(on(page)).toHaveCount(2);
+	// Escape is the box's, and what was half typed is no tag.
+	await page.keyboard.press('Escape');
+	await expect(box(page)).toHaveCount(0);
+	await expect(quick(page)).toBeVisible();
+	await expect(add).toBeFocused();
+	await expect(tagsIn(quick(page))).toHaveText(['#house/roof', '#to-do']);
+	await expect(quick(page).getByRole('link')).toHaveCount(0);
+	await axe(page);
+	// All of the dialog is on the screen.
+	const [whole, last] = await Promise.all([
+		quick(page).boundingBox(),
+		quick(page).getByRole('button', { name: 'Done' }).boundingBox()
+	]);
+	expect(last!.y + last!.height).toBeLessThanOrEqual(whole!.y + whole!.height);
+	expect(last!.y + last!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+
+	const there = async () =>
+		(await everyNote(page, ws))
+			.filter((n) => n.body.trim() === 'that tile')
+			.map((n) => [n.subnotebook_id, ...n.tags]);
+	await expect.poll(there).toEqual([[null, 'house/roof', 'to-do']]);
+	await quick(page).getByLabel('Subnotebook').selectOption('House');
+	await expect.poll(there).toEqual([[place, 'house/roof', 'to-do']]);
+	await quick(page).getByRole('button', { name: 'Open in full' }).click();
+	await expect(quick(page)).toHaveCount(0);
+	await expect(chips(page)).toHaveText(['#house/roof', '#to-do']);
+	await expect.poll(there).toEqual([[place, 'house/roof', 'to-do']]);
+});
+
+test('a quick note with tags and no words leaves nothing', async ({ browser, isMobile }) => {
+	const { page, ws } = await house(browser, { Gutter: ['house'] });
+	await page.goto(`/unfiled?ws=${ws}`);
+	await synced(page);
+	const add = async () => {
+		await quick(page).getByRole('button', { name: 'Add a tag', exact: true }).click();
+		await page.keyboard.type('house,');
+		await page.keyboard.press('Escape');
+		await expect(tagsIn(quick(page))).toHaveText(['#house']);
+	};
+	const only = async () => (await everyNote(page, ws)).map((n) => n.title);
+	await openQuick(page, isMobile);
+	await add();
+	await quick(page).getByRole('button', { name: 'Done' }).click();
+	await expect(quick(page)).toHaveCount(0);
+	// The next one starts with none of them.
+	await openQuick(page, isMobile);
+	await expect(tagsIn(quick(page))).toHaveCount(0);
+	// And so when it had words, which were taken out again.
+	await page.keyboard.type('x');
+	await expect.poll(async () => (await only()).length).toBe(2);
+	await add();
+	await expect
+		.poll(async () => (await everyNote(page, ws)).flatMap((n) => n.tags))
+		.toEqual(['house', 'house']);
+	await quick(page).locator('.doc-body').click();
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.press('Backspace');
+	await page.keyboard.press('Escape');
+	await expect(quick(page)).toHaveCount(0);
+	await synced(page);
+	await expect
+		.poll(async () => (await everyNote(page, ws)).filter((n) => !n.deleted_at).map((n) => n.title))
+		.toEqual(['Gutter']);
+	const { body } = await apiCall(page, 'GET', `/notebooks/${ws}/trash`);
+	expect(body).toEqual([]);
+});
+
+test('a template gives its tags to the notes made from it, and to one that comes to use it', async ({
+	browser,
+	isMobile
+}) => {
+	const { page, context, ws, place, ids } = await house(browser, { Gutter: ['mine', 'Plan'] });
+	const template = await make(page, ws, 'note-templates', { name: 'Repair', sort_key: 'Zz' });
+	const templateTags = async () =>
+		(await apiCall(page, 'GET', `/notebooks/${ws}/note-templates/${template}`)).body.tags;
+	await page.goto(`/subnotebooks/${place}?ws=${ws}&template=${template}`);
+	const editor = page.locator('.template');
+	const add = editor.getByRole('button', { name: 'Add a tag', exact: true });
+	await add.click();
+	await expect(options(page)).toHaveText(['mine', 'Plan']);
+	await axe(page);
+	await page.keyboard.type('plan,jobs/to do,');
+	await expect(on(page)).toHaveCount(2);
+	await page.keyboard.press('Escape');
+	await expect(tagsIn(editor)).toHaveText(['#Plan', '#jobs/to-do']);
+	await axe(page);
+	await expect.poll(templateTags).toEqual(['Plan', 'jobs/to-do']);
+	expect(await tagsOf(page, ws, ids.Gutter!)).toEqual(['mine', 'Plan']);
+	// Taken off, with Undo.
+	await add.click();
+	await box(page).getByRole('button', { name: 'Take off #Plan' }).click();
+	await page.keyboard.press('Escape');
+	await expect.poll(templateTags).toEqual(['jobs/to-do']);
+	await undo(page, 'Took off #Plan');
+	await expect.poll(async () => (await templateTags()).sort()).toEqual(['Plan', 'jobs/to-do']);
+
+	// A note made from it, with no connection.
+	await synced(page);
+	await controlled(page);
+	await page.goto(`/subnotebooks/${place}?ws=${ws}`);
+	await synced(page);
+	await context.setOffline(true);
+	if (isMobile) await expect(row(page, 'Gutter')).toBeVisible();
+	await page
+		.getByRole('navigation', { name: /^Notes in / })
+		.getByRole('button', { name: 'New note', exact: true })
+		.click();
+	const ask = page.getByRole('dialog', { name: 'New note' });
+	await ask.getByLabel('Title').fill('Shelf');
+	await ask.getByText('Repair', { exact: true }).click();
+	await expect(ask).toContainText(/Tags:\s*#(Plan, #jobs\/to-do|jobs\/to-do, #Plan)/);
+	await axe(page);
+	await ask.getByRole('button', { name: 'Create note' }).click();
+	await expect(chips(page)).toHaveCount(2);
+	await context.setOffline(false);
+	const shelf = async () => (await everyNote(page, ws)).find((n) => n.title === 'Shelf')?.tags;
+	await expect.poll(async () => (await shelf())?.sort()).toEqual(['Plan', 'jobs/to-do']);
+	// What the template has later is not the note's.
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/note-templates/${template}`, {
+		tags: ['Plan', 'later']
+	});
+	expect((await shelf())?.sort()).toEqual(['Plan', 'jobs/to-do']);
+
+	// One that is there already gets those it lacks, and keeps its own.
+	await page.goto(noteAt(ws, ids.Gutter!));
+	await expect(chips(page)).toHaveText(['#mine', '#Plan']);
+	await synced(page);
+	await page.getByRole('button', { name: 'More for this note' }).click();
+	if (isMobile) await page.getByRole('menuitem', { name: 'Template', exact: true }).click();
+	else
+		await page
+			.locator('.menu:popover-open')
+			.getByRole('button', { name: /^Template/ })
+			.click();
+	await page.getByRole('menuitemcheckbox', { name: 'Repair', exact: true }).click();
+	await expect(chips(page)).toHaveText(['#mine', '#Plan', '#later']);
+	await undo(page, 'This note uses the Repair template');
+	await expect(chips(page)).toHaveText(['#mine', '#Plan']);
+});
+
+test('a tag changed everywhere changes on the templates too, in one Undo', async ({ browser }) => {
+	const { page, ws, ids } = await house(browser, { Gutter: ['house'] });
+	const template = await make(page, ws, 'note-templates', {
+		name: 'Repair',
+		sort_key: 'Zz',
+		tags: ['house', 'only-here']
+	});
+	const both = async () => [
+		await tagsOf(page, ws, ids.Gutter!),
+		(await apiCall(page, 'GET', `/notebooks/${ws}/note-templates/${template}`)).body.tags
+	];
+	await page.goto(`/tags?ws=${ws}`);
+	const list = main(page).getByRole('list', { name: 'Tags' }).getByRole('link');
+	// Counted by notes alone, and there though only a template has it.
+	await expect(list.first()).toHaveAccessibleName('house, 1 note');
+	await expect(list.last()).toHaveAccessibleName('only-here, 0 notes');
+	await list.first().click();
+	await expect(main(page)).toContainText('New notes start with it from the template Repair.');
+	await axe(page);
+	await main(page).getByRole('button', { name: 'Rename…' }).click();
+	const ask = page.getByRole('dialog');
+	await ask.getByLabel('New name').fill('home');
+	await expect(ask).toContainText('1 note and 1 template will change.');
+	await axe(page);
+	await ask.getByRole('button', { name: 'Rename' }).click();
+	await expect.poll(both).toEqual([['home'], ['home', 'only-here']]);
+	await undo(page, 'Renamed #house to #home on 1 note and 1 template');
+	await expect.poll(both).toEqual([['house'], ['house', 'only-here']]);
+	// One that only a template has comes off that.
+	await page.goto('/tags/only-here');
+	await expect(main(page)).toContainText('No note has #only-here');
+	await main(page).getByRole('button', { name: 'Take off all notes…' }).click();
+	await expect(ask).toContainText('It comes off 1 template.');
+	await ask.getByRole('button', { name: 'Take off' }).click();
+	await expect.poll(both).toEqual([['house'], ['house']]);
+	await undo(page, 'Took #only-here off 1 template');
+	await expect.poll(both).toEqual([['house'], ['house', 'only-here']]);
+});
+
+test('a guest learns of no tag that only a template has', async ({ browser }) => {
+	const { page } = await newOwner(browser, 'Ada');
+	const joined = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Gus', 'guest');
+	const [guest, ws] = [joined.page, joined.notebook.id];
+	const place = (await makeSubnotebook(page, ws, { name: 'House' })).id;
+	const me = (await apiCall(guest, 'GET', '/me')).body.id;
+	await apiCall(page, 'PUT', `/notebooks/${ws}/subnotebooks/${place}/guests/${me}`, {
+		role: 'editor'
+	});
+	const gutter = await makeNote(page, ws, { title: 'Gutter', subnotebook_id: place });
+	await tag(page, ws, gutter, ['house']);
+	await make(page, ws, 'note-templates', {
+		name: 'Repair',
+		sort_key: 'Zz',
+		tags: ['house', 'only-here']
+	});
+	await guest.goto(`/tags?ws=${ws}`);
+	const theirs = main(guest).getByRole('list', { name: 'Tags' }).getByRole('link');
+	await expect(theirs).toHaveCount(1);
+	await expect(theirs).toHaveAccessibleName('house, 1 note');
+	expect(JSON.stringify((await apiCall(guest, 'GET', `/notebooks/${ws}/tags`)).body)).not.toContain(
+		'only-here'
+	);
+	await guest.goto('/tags/house');
+	await expect(main(guest)).not.toContainText('Repair');
+	await main(guest).getByRole('button', { name: 'Rename…' }).click();
+	await guest.getByRole('dialog').getByLabel('New name').fill('home');
+	await expect(guest.getByRole('dialog')).toContainText('1 note will change.');
+	await expect(guest.getByRole('dialog')).not.toContainText('template');
+});
+
+test('Enter puts on what is typed, whatever is like it, and a tag may be called new', async ({
+	browser
+}) => {
+	const { page, ws, ids } = await house(browser, {
+		Gutter: [],
+		Fence: ['cards', 'new', 'scarf'],
+		Boat: ['cards'],
+		Shelf: []
+	});
+	await page.goto(noteAt(ws, ids.Gutter!));
+	await addTag(page).click();
+	for (const key of 'car') await page.keyboard.press(key);
+	await expect(options(page)).toHaveText(['New tag “car”', 'cards', 'scarf']);
+	await expect(options(page).first()).toHaveAttribute('aria-selected', 'true');
+	// The pointer over another chooses nothing until it is pressed.
+	await options(page).nth(1).hover();
+	await page.keyboard.press('Enter');
+	await expect(on(page)).toHaveAccessibleName('Take off #car');
+	// The row for a new tag, and the tag called new, are two.
+	for (const key of 'ne') await page.keyboard.press(key);
+	await expect(options(page)).toHaveText(['New tag “ne”', 'new']);
+	for (const key of 'w') await page.keyboard.press(key);
+	await expect(options(page)).toHaveText(['new']);
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('scar');
+	await options(page).filter({ hasText: 'scarf' }).click();
+	await expect(on(page)).toHaveCount(3);
+	// What it has already is not another, though there are some like it.
+	await page.keyboard.type('CAR');
+	await expect(box(page)).toContainText('It has that tag already.');
+	await expect(options(page)).toHaveText(['cards']);
+	await page.keyboard.press('Enter');
+	await expect(field(page)).toHaveValue('');
+	await page.keyboard.press('Escape');
+	await expect(chips(page)).toHaveText(['#car', '#new', '#scarf']);
+	await expect.poll(() => tagsOf(page, ws, ids.Gutter!)).toEqual(['car', 'new', 'scarf']);
+});
+
+test('a tag is found whatever its letters', async ({ browser }) => {
+	const words = ['οδός', 'ışık', 'İstanbul', 'Café'];
+	const { page, ws, ids } = await house(browser, {
+		Fence: words,
+		Gutter: [],
+		Shelf: []
+	});
+	await page.goto(noteAt(ws, ids.Gutter!));
+	await addTag(page).click();
+	for (const [i, word] of words.entries()) {
+		await page.keyboard.insertText(word);
+		await expect(options(page)).toHaveText([word]);
+		await page.keyboard.press('Enter');
+		await expect(on(page)).toHaveCount(i + 1);
+	}
+	await page.keyboard.press('Escape');
+	// And by its first letters, on a note that has none of them.
+	await page.goto(noteAt(ws, ids.Shelf!));
+	await addTag(page).click();
+	for (const word of words) {
+		await field(page).fill(word.slice(0, 3));
+		await expect(options(page)).toHaveText([/New tag/, word]);
+	}
+	await page.keyboard.press('Escape');
+	await expect.poll(() => tagsOf(page, ws, ids.Gutter!)).toEqual(words);
+	await page.goto('/tags');
+	const list = main(page).getByRole('list', { name: 'Tags' }).getByRole('link');
+	for (const word of words) {
+		await page.getByRole('searchbox', { name: 'Find a tag' }).fill(word);
+		await expect(list).toHaveCount(1);
+		await expect(list).toHaveAccessibleName(`${word}, 2 notes`);
+	}
+	await page.keyboard.press('ControlOrMeta+k');
+	const palette = page.getByRole('dialog', { name: 'Command palette' });
+	for (const word of words) {
+		await palette.getByRole('combobox').fill(word);
+		await expect(page.getByRole('option', { name: `#${word}` })).toHaveCount(1);
+	}
+});
+
+test('the focus is on the page after a change of a tag, and what is typed for one stays', async ({
+	browser,
+	isMobile
+}) => {
+	const { page, ws, ids } = await house(browser, { Gutter: ['house'], Fence: ['home'] });
+	await page.goto(`/tags/house?ws=${ws}`);
+	const heading = (name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+	const ask = page.getByRole('dialog');
+	await main(page).getByRole('button', { name: 'Rename…' }).click();
+	await ask.getByLabel('New name').fill('cottage');
+	// Its capitals change on another device meanwhile.
+	await tag(page, ws, ids.Gutter!, ['HOUSE']);
+	await expect(ask).toHaveAccessibleName('Rename #HOUSE');
+	await expect(ask.getByLabel('New name')).toHaveValue('cottage');
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/\/tags\/cottage$/);
+	await expect(heading('#cottage')).toBeFocused();
+	await undo(page, 'Renamed #HOUSE');
+	await expect(heading('#HOUSE')).toBeFocused();
+	await main(page).getByRole('button', { name: 'Merge into…' }).click();
+	await ask.getByLabel('Merge it into').selectOption('home');
+	await ask.getByRole('button', { name: 'Merge' }).click();
+	await expect(heading('#home')).toBeFocused();
+	await main(page).getByRole('button', { name: 'Take off all notes…' }).click();
+	await ask.getByRole('button', { name: 'Take off' }).click();
+	await expect(main(page)).toContainText('No note has #home');
+	await expect(heading('#home')).toBeFocused();
+	await undo(page, 'Took #home off 2 notes');
+	await expect(main(page).getByRole('button', { name: 'Rename…' })).toBeVisible();
+	await expect(heading('#home')).toBeFocused();
+
+	if (isMobile) return;
+	// T with the focus nowhere: Escape leaves it on + Tag.
+	await page.goto(noteAt(ws, ids.Gutter!));
+	await expect(chips(page)).toHaveText(['#home']);
+	await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+	await page.keyboard.press('t');
+	await expect(field(page)).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(box(page)).toHaveCount(0);
+	await expect(addTag(page)).toBeFocused();
+});
+
+test('a reader and a commenter are not offered to change a tag', async ({ browser }) => {
+	const { page } = await newOwner(browser, 'Ada');
+	const joined = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Gus', 'guest');
+	const [guest, ws] = [joined.page, joined.notebook.id];
+	const shed = (await makeSubnotebook(page, ws, { name: 'Shed' })).id;
+	const me = (await apiCall(guest, 'GET', '/me')).body.id;
+	const rake = await makeNote(page, ws, { title: 'Rake', subnotebook_id: shed });
+	await tag(page, ws, rake, ['tools']);
+	for (const role of ['reader', 'commenter', 'editor']) {
+		const given = await apiCall(page, 'PUT', `/notebooks/${ws}/subnotebooks/${shed}/people/${me}`, {
+			role
+		});
+		expect(given.status, JSON.stringify(given.body)).toBeLessThan(300);
+		await guest.goto(`/tags/tools?ws=${ws}`);
+		await expect(main(guest).getByRole('link', { name: /Rake/ })).toBeVisible();
+		await expect(main(guest).getByRole('button', { name: /^(Rename|Take off)/ })).toHaveCount(
+			role === 'editor' ? 2 : 0
+		);
+	}
+});
+
+test('a tag renamed on a note locked elsewhere meanwhile leaves nothing in Recovered text', async ({
+	browser
+}) => {
+	const { page, context, ws, ids } = await house(browser, { Gutter: ['house'], Fence: ['house'] });
+	const { page: phone } = await anotherDevice(context);
+	await phone.goto('/');
+	const me = (await apiCall(phone, 'GET', '/me')).body.id;
+	await page.goto(`/tags/house?ws=${ws}`);
+	await synced(page);
+	await controlled(page);
+	await page.reload();
+	await main(page).getByRole('button', { name: 'Rename…' }).click();
+	await context.setOffline(true);
+	await apiCall(phone, 'PATCH', `/notebooks/${ws}/notes/${ids.Fence}`, { locked_by: me });
+	await page.getByRole('dialog').getByLabel('New name').fill('home');
+	await expect(page.getByRole('dialog')).toContainText('2 notes will change.');
+	await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click();
+	await context.setOffline(false);
+	await expect.poll(() => tagsOf(phone, ws, ids.Gutter!)).toEqual(['home']);
+	// It says so, and the note has the name it had.
+	await expect(toast(page, /locked/)).toBeVisible();
+	expect(await tagsOf(phone, ws, ids.Fence!)).toEqual(['house']);
+	await page.goto(noteAt(ws, ids.Fence!));
+	await expect(chips(page)).toHaveText(['#house']);
+	await page.goto('/recovered');
+	await expect(main(page).getByRole('heading', { level: 1 })).toBeVisible();
+	await expect(main(page)).not.toContainText('Fence');
+	await expect(main(page)).not.toContainText('home');
+});
+
+test('an earlier text put back leaves the tags, and so does undoing that', async ({
+	browser,
+	isMobile
+}) => {
+	const { page, ws, ids } = await house(browser, { Gutter: ['house'] });
+	const id = ids.Gutter!;
+	const say = (body: string) => apiCall(page, 'PATCH', `/notebooks/${ws}/notes/${id}`, { body });
+	await say('First words.');
+	await tag(page, ws, id, ['house', 'plan']);
+	await say('Second words.');
+	await tag(page, ws, id, ['plan', 'later']);
+	await page.goto(noteAt(ws, id));
+	await expect(noteText(page)).toContainText('Second words.');
+	await synced(page);
+	await page.getByRole('button', { name: 'More for this note' }).click();
+	if (isMobile) await page.getByRole('menuitem', { name: 'History' }).click();
+	else await page.locator('.menu:popover-open').getByRole('button', { name: 'History' }).click();
+	const history = page.getByRole('dialog', { name: 'History of Gutter' });
+	const versions = history.getByRole('list', { name: 'Versions' }).getByRole('button');
+	await expect(versions).toHaveCount(2);
+	await versions.nth(1).click();
+	await history.getByRole('button', { name: 'Restore this version' }).click();
+	await expect(noteText(page)).toContainText('First words.');
+	await expect(chips(page)).toHaveText(['#plan', '#later']);
+	await expect.poll(async () => (await serverNote(page, ws, id)).body.trim()).toBe('First words.');
+	expect(await tagsOf(page, ws, id)).toEqual(['plan', 'later']);
+	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+	await expect(noteText(page)).toContainText('Second words.');
+	await expect(chips(page)).toHaveText(['#plan', '#later']);
+	expect(await tagsOf(page, ws, id)).toEqual(['plan', 'later']);
 });
 
 test('two devices each add a tag while apart, and both are there', async ({ browser }) => {
