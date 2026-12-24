@@ -115,7 +115,7 @@
 	$effect(() => {
 		const all = () => {
 			// One that doesn't come is asked for again when it is opened.
-			for (const load of [loadPalette, loadSearch, loadHelp, loadDialog, loadPanel])
+			for (const load of [loadPalette, loadSearch, loadHelp, loadDialog, loadPanel, loadLeave])
 				load().catch(() => {});
 			// The session may end with the server out of reach.
 			void loadSignout();

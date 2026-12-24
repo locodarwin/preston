@@ -326,3 +326,16 @@ it('ends a run of typing after its last words are saved, whichever of two fields
 	expect(ends).toHaveBeenCalledTimes(1);
 	ends.mockRestore();
 });
+
+it('shows what it begins with, also where the field was emptied a moment ago', () => {
+	const { draft } = field();
+	const box = { value: '', ownerDocument: {}, addEventListener() {}, removeEventListener() {} };
+	draft.begin('A title ty');
+	box.value = 'A title ty';
+	draft.field(box as unknown as HTMLInputElement);
+	// A day that goes on under another ID is empty first, and all at once has its title again.
+	draft.follow('');
+	expect(box.value).toBe('');
+	draft.begin('A title ty');
+	expect(box.value).toBe('A title ty');
+});
