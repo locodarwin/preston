@@ -3778,6 +3778,585 @@
 			}
 		},
 		{
+			"name": "tabs in lists",
+			"md": "- a\tb\n  c\td\n\n  e\tf\n  - g\th\n\n1. a\tb\n   c\td\n2.\te\tf\n\n> - a\tb\n\n- [ ] a\tb\n  - c\td",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb\nc\td"
+											}
+										]
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e\tf"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "g\th"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb\nc\td"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e\tf"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "blockquote",
+						"content": [
+							{
+								"type": "bulletList",
+								"content": [
+									{
+										"type": "listItem",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "a\tb"
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "c\td"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "tabs in code in a list",
+			"md": "- a\n\n  ```\n  x:\n  \ty\tz\n  ```\n- `a\tb`",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a"
+											}
+										]
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "x:\n\ty\tz"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb",
+												"marks": [
+													{
+														"type": "code"
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "tabs in code in a list in a list",
+			"md": "- a\n  1. b\n\n     ```\n     \ty\n     \t\tz\n     ```",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a"
+											}
+										]
+									},
+									{
+										"type": "orderedList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "b"
+															}
+														]
+													},
+													{
+														"type": "codeBlock",
+														"attrs": {
+															"language": null
+														},
+														"content": [
+															{
+																"type": "text",
+																"text": "\ty\n\t\tz"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "tabs in code in a checklist",
+			"md": "- [ ] a\n\n  ```\n  x:\n  \ty\tz\n  ```\n- [x] b",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a"
+											}
+										]
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "x:\n\ty\tz"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": true
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "b"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "tabs in code in a checklist in a list",
+			"md": "- [ ] a\n  - [x] b\n\n    ```\n    \ty\n    \t\tz\n    ```\n- [ ] c",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a"
+											}
+										]
+									},
+									{
+										"type": "taskList",
+										"content": [
+											{
+												"type": "taskItem",
+												"attrs": {
+													"checked": true
+												},
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "b"
+															}
+														]
+													},
+													{
+														"type": "codeBlock",
+														"attrs": {
+															"language": null
+														},
+														"content": [
+															{
+																"type": "text",
+																"text": "\ty\n\t\tz"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "c"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "a numbered checkbox and a tab",
+			"md": "1. [ ]\tnot a task",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "[ ]\tnot a task"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "words that spell an empty line in a checklist",
+			"md": "- [ ] &amp;nbsp;\n- [x] &nbsp;",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "&nbsp;"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": true
+								},
+								"content": [
+									{
+										"type": "paragraph"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "words that spell an empty line in a table",
+			"md": "| &amp;nbsp; | b |\n| --- | --- |\n| x<br><br>&amp;nbsp;<br><br>&nbsp;<br><br>y | &nbsp; |",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "table",
+						"content": [
+							{
+								"type": "tableRow",
+								"content": [
+									{
+										"type": "tableHeader",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "&nbsp;"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "tableHeader",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "b"
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "tableRow",
+								"content": [
+									{
+										"type": "tableCell",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "x"
+													}
+												]
+											},
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "&nbsp;"
+													}
+												]
+											},
+											{
+												"type": "paragraph"
+											},
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "y"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "tableCell",
+										"content": [
+											{
+												"type": "paragraph"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
 			"name": "checklist",
 			"md": "- [ ] buy milk\n- [x] call Dana",
 			"json": {
@@ -8513,6 +9092,408 @@
 							{
 								"type": "text",
 								"text": "a\tb"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "written by the editor: tabs in lists and their code",
+			"md": "- a\tb\n  c\td\n\n  ```\n  x:\n  \ty\n  \t\tz\tq\n  ```\n\n  - c\td\n\n    ```\n    x:\n    \ty\n    \t\tz\tq\n    ```\n- e\tf\n\n1. a\tb\n   c\td\n\n   ```\n   x:\n   \ty\n   \t\tz\tq\n   ```\n\n   1. c\td\n\n      ```\n      x:\n      \ty\n      \t\tz\tq\n      ```\n2. e\tf\n\n- [ ] a\tb\n  c\td\n\n  ```\n  x:\n  \ty\n  \t\tz\tq\n  ```\n\n  - [ ] c\td\n\n    ```\n    x:\n    \ty\n    \t\tz\tq\n    ```\n- [ ] e\tf",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb\nc\td"
+											}
+										]
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "x:\n\ty\n\t\tz\tq"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "c\td"
+															}
+														]
+													},
+													{
+														"type": "codeBlock",
+														"attrs": {
+															"language": null
+														},
+														"content": [
+															{
+																"type": "text",
+																"text": "x:\n\ty\n\t\tz\tq"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e\tf"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb\nc\td"
+											}
+										]
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "x:\n\ty\n\t\tz\tq"
+											}
+										]
+									},
+									{
+										"type": "orderedList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "c\td"
+															}
+														]
+													},
+													{
+														"type": "codeBlock",
+														"attrs": {
+															"language": null
+														},
+														"content": [
+															{
+																"type": "text",
+																"text": "x:\n\ty\n\t\tz\tq"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e\tf"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb\nc\td"
+											}
+										]
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "x:\n\ty\n\t\tz\tq"
+											}
+										]
+									},
+									{
+										"type": "taskList",
+										"content": [
+											{
+												"type": "taskItem",
+												"attrs": {
+													"checked": false
+												},
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "c\td"
+															}
+														]
+													},
+													{
+														"type": "codeBlock",
+														"attrs": {
+															"language": null
+														},
+														"content": [
+															{
+																"type": "text",
+																"text": "x:\n\ty\n\t\tz\tq"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e\tf"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "written by the editor: words that spell an empty line",
+			"md": "&amp;nbsp;\n\n- &amp;nbsp;\n\n* [ ] &amp;nbsp;\n* [x] &nbsp;\n\n| &amp;nbsp; |  |\n| --- | --- |\n| x<br><br>&amp;nbsp;<br><br>&nbsp;<br><br>y | &amp;nbsp; |",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "&nbsp;"
+							}
+						]
+					},
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "&nbsp;"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "&nbsp;"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": true
+								},
+								"content": [
+									{
+										"type": "paragraph"
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "table",
+						"content": [
+							{
+								"type": "tableRow",
+								"content": [
+									{
+										"type": "tableHeader",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "&nbsp;"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "tableHeader",
+										"content": [
+											{
+												"type": "paragraph"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "tableRow",
+								"content": [
+									{
+										"type": "tableCell",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "x"
+													}
+												]
+											},
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "&nbsp;"
+													}
+												]
+											},
+											{
+												"type": "paragraph"
+											},
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "y"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "tableCell",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "&nbsp;"
+													}
+												]
+											}
+										]
+									}
+								]
 							}
 						]
 					}
@@ -14816,6 +15797,408 @@
 				]
 			},
 			"md": "a\tb"
+		},
+		{
+			"name": "tabs in lists and their code",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb\nc\td"
+											}
+										]
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "x:\n\ty\n\t\tz\tq"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "c\td"
+															}
+														]
+													},
+													{
+														"type": "codeBlock",
+														"attrs": {
+															"language": null
+														},
+														"content": [
+															{
+																"type": "text",
+																"text": "x:\n\ty\n\t\tz\tq"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e\tf"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb\nc\td"
+											}
+										]
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "x:\n\ty\n\t\tz\tq"
+											}
+										]
+									},
+									{
+										"type": "orderedList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "c\td"
+															}
+														]
+													},
+													{
+														"type": "codeBlock",
+														"attrs": {
+															"language": null
+														},
+														"content": [
+															{
+																"type": "text",
+																"text": "x:\n\ty\n\t\tz\tq"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e\tf"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb\nc\td"
+											}
+										]
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "x:\n\ty\n\t\tz\tq"
+											}
+										]
+									},
+									{
+										"type": "taskList",
+										"content": [
+											{
+												"type": "taskItem",
+												"attrs": {
+													"checked": false
+												},
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "c\td"
+															}
+														]
+													},
+													{
+														"type": "codeBlock",
+														"attrs": {
+															"language": null
+														},
+														"content": [
+															{
+																"type": "text",
+																"text": "x:\n\ty\n\t\tz\tq"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e\tf"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- a\tb\n  c\td\n\n  ```\n  x:\n  \ty\n  \t\tz\tq\n  ```\n\n  - c\td\n\n    ```\n    x:\n    \ty\n    \t\tz\tq\n    ```\n- e\tf\n\n1. a\tb\n   c\td\n\n   ```\n   x:\n   \ty\n   \t\tz\tq\n   ```\n\n   1. c\td\n\n      ```\n      x:\n      \ty\n      \t\tz\tq\n      ```\n2. e\tf\n\n- [ ] a\tb\n  c\td\n\n  ```\n  x:\n  \ty\n  \t\tz\tq\n  ```\n\n  - [ ] c\td\n\n    ```\n    x:\n    \ty\n    \t\tz\tq\n    ```\n- [ ] e\tf"
+		},
+		{
+			"name": "words that spell an empty line",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "&nbsp;"
+							}
+						]
+					},
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "&nbsp;"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "&nbsp;"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": true
+								},
+								"content": [
+									{
+										"type": "paragraph"
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "table",
+						"content": [
+							{
+								"type": "tableRow",
+								"content": [
+									{
+										"type": "tableHeader",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "&nbsp;"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "tableHeader",
+										"content": [
+											{
+												"type": "paragraph"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "tableRow",
+								"content": [
+									{
+										"type": "tableCell",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "x"
+													}
+												]
+											},
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "&nbsp;"
+													}
+												]
+											},
+											{
+												"type": "paragraph"
+											},
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "y"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "tableCell",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "&nbsp;"
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "&amp;nbsp;\n\n- &amp;nbsp;\n\n* [ ] &amp;nbsp;\n* [x] &nbsp;\n\n| &amp;nbsp; |  |\n| --- | --- |\n| x<br><br>&amp;nbsp;<br><br>&nbsp;<br><br>y | &amp;nbsp; |"
 		},
 		{
 			"name": "html-looking text",
@@ -22971,6 +24354,585 @@
 				]
 			},
 			"md": "- Harbor\n\n  > [!TIP]\n  > Mind the tide\n\n  Nets\n- Fish"
+		},
+		{
+			"name": "read from tabs in lists",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb\nc\td"
+											}
+										]
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e\tf"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "g\th"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb\nc\td"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e\tf"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "blockquote",
+						"content": [
+							{
+								"type": "bulletList",
+								"content": [
+									{
+										"type": "listItem",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "a\tb"
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "c\td"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- a\tb\n  c\td\n\n  e\tf\n  - g\th\n\n1. a\tb\n   c\td\n2. e\tf\n\n> - a\tb\n\n- [ ] a\tb\n  - c\td"
+		},
+		{
+			"name": "read from tabs in code in a list",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a"
+											}
+										]
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "x:\n\ty\tz"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a\tb",
+												"marks": [
+													{
+														"type": "code"
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- a\n\n  ```\n  x:\n  \ty\tz\n  ```\n- `a\tb`"
+		},
+		{
+			"name": "read from tabs in code in a list in a list",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a"
+											}
+										]
+									},
+									{
+										"type": "orderedList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "b"
+															}
+														]
+													},
+													{
+														"type": "codeBlock",
+														"attrs": {
+															"language": null
+														},
+														"content": [
+															{
+																"type": "text",
+																"text": "\ty\n\t\tz"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- a\n  1. b\n\n     ```\n     \ty\n     \t\tz\n     ```"
+		},
+		{
+			"name": "read from tabs in code in a checklist",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a"
+											}
+										]
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "x:\n\ty\tz"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": true
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "b"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- [ ] a\n\n  ```\n  x:\n  \ty\tz\n  ```\n- [x] b"
+		},
+		{
+			"name": "read from tabs in code in a checklist in a list",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a"
+											}
+										]
+									},
+									{
+										"type": "taskList",
+										"content": [
+											{
+												"type": "taskItem",
+												"attrs": {
+													"checked": true
+												},
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "b"
+															}
+														]
+													},
+													{
+														"type": "codeBlock",
+														"attrs": {
+															"language": null
+														},
+														"content": [
+															{
+																"type": "text",
+																"text": "\ty\n\t\tz"
+															}
+														]
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "c"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- [ ] a\n  - [x] b\n\n    ```\n    \ty\n    \t\tz\n    ```\n- [ ] c"
+		},
+		{
+			"name": "read from a numbered checkbox and a tab",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "[ ]\tnot a task"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "1. \\[ \\]\tnot a task"
+		},
+		{
+			"name": "read from words that spell an empty line in a checklist",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "&nbsp;"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": true
+								},
+								"content": [
+									{
+										"type": "paragraph"
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- [ ] &amp;nbsp;\n- [x] &nbsp;"
+		},
+		{
+			"name": "read from words that spell an empty line in a table",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "table",
+						"content": [
+							{
+								"type": "tableRow",
+								"content": [
+									{
+										"type": "tableHeader",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "&nbsp;"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "tableHeader",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "b"
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "tableRow",
+								"content": [
+									{
+										"type": "tableCell",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "x"
+													}
+												]
+											},
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "&nbsp;"
+													}
+												]
+											},
+											{
+												"type": "paragraph"
+											},
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "y"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "tableCell",
+										"content": [
+											{
+												"type": "paragraph"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "| &amp;nbsp; | b |\n| --- | --- |\n| x<br><br>&amp;nbsp;<br><br>&nbsp;<br><br>y |  |"
 		},
 		{
 			"name": "read from checklist",

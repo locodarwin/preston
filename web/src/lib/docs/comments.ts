@@ -19,7 +19,7 @@ import {
 	type NodeViewRenderer
 } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { TaskItem } from '@tiptap/extension-list';
 import { DOMSerializer, Node as PMNode, type Schema } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import { Marked, Tokenizer, type marked, type Tokens } from 'marked';
@@ -28,6 +28,7 @@ import { SECTION_MARK, type Person } from '../mentions';
 import { attachmentOf } from '../attachmentUrl';
 import { Paragraph, SafeCodeBlock, SafeLink } from './extensions';
 import { ListJoin } from './listJoin';
+import { TaskList } from './listTabs';
 import { markdownReader, type MarkdownManager } from './ownMarkdown';
 import { IMAGE_MARKER, imageExtras, imageSize } from './formatting';
 import { OrderedList } from './orderedList';
