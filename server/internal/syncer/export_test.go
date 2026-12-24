@@ -146,13 +146,13 @@ func SetMaxPull(t interface{ Cleanup(func()) }, n int) {
 	t.Cleanup(func() { maxPullBytes = was })
 }
 
-// SetWriter puts another writer of bodies in the place of the server's for a test, and
+// SetRenderer puts another renderer of bodies in the place of the server's for a test, and
 // returns what puts it back.
-func SetWriter(write func(*ydoc.Node) string) func() {
+func SetRenderer(write func(*ydoc.Node) string) func() {
 	was := writeBody
 	writeBody = write
 	return func() { writeBody = was }
 }
 
-// WriterSetting is where the server notes that the bodies were written again.
-const WriterSetting = writerSetting
+// RendererSetting is where the server notes that the bodies were written again.
+const RendererSetting = rendererSetting

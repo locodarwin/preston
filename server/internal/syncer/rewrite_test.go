@@ -17,9 +17,9 @@ import (
 	"github.com/locodarwin/preston/server/internal/ydoc"
 )
 
-// olderWriter leaves out what the server's writer once did, the folds in list items, and
+// olderRenderer leaves out what the server's renderer once did, the folds in list items, and
 // writes a code for a letter that it no longer does.
-func olderWriter(doc *ydoc.Node) string {
+func olderRenderer(doc *ydoc.Node) string {
 	var without func(n *ydoc.Node, inItem bool)
 	without = func(n *ydoc.Node, inItem bool) {
 		inItem = inItem || n.Type == "listItem"
@@ -65,7 +65,7 @@ func (w *world) table(query string, args ...any) string {
 func TestBodiesAreWrittenAgain(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
-		back := syncer.SetWriter(olderWriter)
+		back := syncer.SetRenderer(olderRenderer)
 		defer func() { back() }()
 		w := newWriting(t, d, time.Now().Add(-100*time.Hour))
 		plan := uuid.NewString()
@@ -99,7 +99,7 @@ func TestBodiesAreWrittenAgain(t *testing.T) {
 		}
 		was := body(w.id)
 		if strings.Contains(was, "Nets") || !strings.Contains(was, "&#8221;") {
-			t.Fatalf("the older writer wrote %q", was)
+			t.Fatalf("the older renderer wrote %q", was)
 		}
 		documents := func() string { return w.table("SELECT * FROM note_updates ORDER BY id") }
 		times := func() string {
@@ -158,16 +158,16 @@ func TestBodiesAreWrittenAgain(t *testing.T) {
 			t.Errorf("devices are told of %d changes, want 2", told)
 		}
 
-		// Only once for each writer, and again after a backup from before is put back.
+		// Only once for each renderer, and again after a backup from before is put back.
 		seq = w.seq()
-		back = syncer.SetWriter(olderWriter)
+		back = syncer.SetRenderer(olderRenderer)
 		if n, err := w.svc.RewriteBodies(ctx); err != nil || n.Bodies != 0 || w.seq() != seq {
 			t.Errorf("the second time it wrote %+v, %v", n, err)
 		}
 		back()
 		_, err = dd.Exec(rebind(dd, "UPDATE notes SET body = 'old' WHERE id = ?"), same)
 		must(t, err)
-		must(t, w.st.SetInstanceSetting(ctx, syncer.WriterSetting, ""))
+		must(t, w.st.SetInstanceSetting(ctx, syncer.RendererSetting, ""))
 		if n, err := w.svc.RewriteBodies(ctx); err != nil || n.Bodies != 1 || body(same) != "Plain words." {
 			t.Errorf("after a backup it wrote %+v, %v, and the body is %q", n, err, body(same))
 		}
@@ -181,14 +181,14 @@ func TestBodiesAreWrittenAgain(t *testing.T) {
 	})
 }
 
-// A text that can't be read or that the writer fails on stays as it is, and holds up
+// A text that can't be read or that the renderer fails on stays as it is, and holds up
 // neither the others nor the next start. Stopped halfway, the rest is done the next time.
 func TestWritingBodiesAgainGoesOn(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
 		now := time.Now()
 		subnotebook := w.subnotebook("House")
-		back := syncer.SetWriter(olderWriter)
+		back := syncer.SetRenderer(olderRenderer)
 		defer back()
 		var ids []string
 		for i := range 6 {
@@ -206,7 +206,7 @@ func TestWritingBodiesAgainGoesOn(t *testing.T) {
 		// Stopped at the fourth note.
 		ctx, stop := context.WithCancel(context.Background())
 		defer stop()
-		syncer.SetWriter(func(doc *ydoc.Node) string {
+		syncer.SetRenderer(func(doc *ydoc.Node) string {
 			md := ydoc.Markdown(doc)
 			if strings.Contains(md, "Text 3") {
 				stop()
@@ -219,7 +219,7 @@ func TestWritingBodiesAgainGoesOn(t *testing.T) {
 		if !strings.Contains(body(2), "Text 2”") || !strings.Contains(body(4), "Text 4&#8221;") {
 			t.Errorf("stopped halfway, the notes are %s and %s", body(2), body(4))
 		}
-		syncer.SetWriter(func(doc *ydoc.Node) string {
+		syncer.SetRenderer(func(doc *ydoc.Node) string {
 			md := ydoc.Markdown(doc)
 			if strings.Contains(md, "Text 4") {
 				panic("no such block")

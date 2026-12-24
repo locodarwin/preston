@@ -1,10 +1,10 @@
 package syncer
 
 // A note's body is its document written as Markdown, and is written again only when
-// the document changes. When the writer learns to write something that it left out
+// the document changes. When the renderer learns to write something that it left out
 // before, or writes it in other words, what is stored stays as it was until then: in
 // search, in the history, and for whoever reads it over the API. So it is written again
-// once for each such writer.
+// once for each such renderer.
 
 import (
 	"context"
@@ -18,12 +18,12 @@ import (
 )
 
 const (
-	// writerSetting is the instance setting that says which writer the bodies were last
+	// rendererSetting is the instance setting that says which renderer the bodies were last
 	// looked over with. A backup from before that doesn't have it, so they are looked
 	// over again once it is put back.
-	writerSetting = "body_writer"
-	// bodyWriter goes up when the writer writes a document otherwise than before.
-	bodyWriter = "1"
+	rendererSetting = "body_renderer"
+	// bodyRenderer goes up when the renderer writes a document otherwise than before.
+	bodyRenderer = "1"
 )
 
 // writeBody writes a document as a note's body. Tests put another in its place.
@@ -37,11 +37,11 @@ type Rewritten struct {
 }
 
 // RewriteBodies writes the bodies again that the server would write otherwise now, once
-// for each bodyWriter. Stopped halfway, it begins again the next time, and finds those
+// for each bodyRenderer. Stopped halfway, it begins again the next time, and finds those
 // it did as they should be.
 func (s *Service) RewriteBodies(ctx context.Context) (Rewritten, error) {
 	var n Rewritten
-	if v, _, err := s.st.InstanceSetting(ctx, writerSetting); err != nil || v == bodyWriter {
+	if v, _, err := s.st.InstanceSetting(ctx, rendererSetting); err != nil || v == bodyRenderer {
 		return n, err
 	}
 	ids, err := queryIDs(ctx, s.st.DB(), "SELECT id FROM notes ORDER BY id")
@@ -62,7 +62,7 @@ func (s *Service) RewriteBodies(ctx context.Context) (Rewritten, error) {
 			n.Bodies++
 		}
 	}
-	return n, s.st.SetInstanceSetting(ctx, writerSetting, bodyWriter)
+	return n, s.st.SetInstanceSetting(ctx, rendererSetting, bodyRenderer)
 }
 
 // bodyNow is a note's row, its body as the server writes it now, and what is to be done:
@@ -76,7 +76,7 @@ type bodyNow struct {
 func (s *Service) bodyNow(ctx context.Context, q querier, id string) (b *bodyNow, err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			b, err = nil, fmt.Errorf("the writer failed on it: %v", p)
+			b, err = nil, fmt.Errorf("the renderer failed on it: %v", p)
 		}
 	}()
 	dialect := s.st.DB().Dialect

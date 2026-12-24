@@ -63,7 +63,7 @@ test('texts written again reach every device, with what was typed meanwhile, and
 	await apiCall(first, 'PATCH', `/notebooks/${ws}/notes/${arrival}`, { body: NEW });
 	await first.context().close();
 
-	// As a Preston before the last writer left them.
+	// As a Preston before the last renderer left them.
 	await server.stop();
 	change((db) => {
 		db.prepare('UPDATE notes SET body = ? WHERE body = ?').run(OLD, written);
@@ -95,7 +95,7 @@ test('texts written again reach every device, with what was typed meanwhile, and
 	// The server is away for its update, and the first types on.
 	await server.stop();
 	await typeInFirst(one, ' Low tide.');
-	change((db) => db.prepare("DELETE FROM instance_setting WHERE key = 'body_writer'").run());
+	change((db) => db.prepare("DELETE FROM instance_setting WHERE key = 'body_renderer'").run());
 	await expect.poll(async () => (await held(one)).outbox).toBe(1);
 	await server.start();
 	expect(log()).toMatch(/texts again.*written=2/);
