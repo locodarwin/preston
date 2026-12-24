@@ -72,9 +72,12 @@ export class DaySession {
 		return id && replica?.anySubnotebook(id)?.deletedAt ? id : null;
 	}
 
-	/** What it starts from, until it is made. */
+	/**
+	 * What it starts from, until it is made. One that was let go has started already: it comes
+	 * back as it was, and not with what another template says too.
+	 */
 	get template(): NoteTemplate | undefined {
-		return dayTemplate(this.ws);
+		return this.#row ? undefined : dayTemplate(this.ws);
 	}
 	/** The template's text, which shows and is not in the note yet. */
 	get begin(): string | null {
@@ -82,6 +85,7 @@ export class DaySession {
 	}
 	/** The template's fields, which show and are not on the note yet. */
 	get fields(): NoteField[] {
+		if (this.#row) return engine.replica(this.ws)?.noteFields(this.id) ?? [];
 		return (this.template?.fields ?? []).map((f, i) => ({
 			...{ id: noteFieldId(this.id, f.id), noteId: this.id, fieldId: f.id },
 			...{ name: f.name, kind: f.kind, value: '', sortKey: String(i).padStart(4, '0') }
@@ -91,6 +95,7 @@ export class DaySession {
 	/** The note, or how it would be. */
 	get note(): Note {
 		if (this.made) return this.made;
+		if (this.#row) return { ...this.#row, deletedAt: null };
 		const { home } = dailyHome(this.ws);
 		const inHome = hasHome();
 		return {

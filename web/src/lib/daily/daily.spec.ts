@@ -283,6 +283,46 @@ describe('a day', () => {
 		expect(lib(ws).get('subnotebook', home)?.values.deleted_at).toBe(at);
 	});
 
+	it('that was begun with one template goes on with it, and has nothing of one chosen since', async () => {
+		const ws = device();
+		const first = await template(ws, TEXT, [['Weather', 'short_text']]);
+		const s = session(ws);
+		s.make();
+		s.leave();
+		await template(ws, '## Plans', [['Mood', 'short_text']]);
+		const again = session(ws);
+		const doc = shown(again);
+		expect(says(doc.ydoc)).toEqual(['Done', 'Next']);
+		expect(again.fields.map((f) => f.name)).toEqual(['Weather']);
+		write(doc, 'mine');
+		await doc.close();
+		expect(said(ws, s.id)).toEqual(['Done', 'Next', 'mine']);
+		expect(again.made).toMatchObject({ templateId: first });
+		expect(
+			lib(ws)
+				.noteFields(s.id)
+				.map((f) => f.name)
+		).toEqual(['Weather']);
+	});
+
+	it('that was emptied stays so when it is written in again', async () => {
+		const ws = device();
+		await template(ws);
+		const s = session(ws);
+		s.make();
+		const doc = shown(s);
+		doc.fragment.delete(0, doc.fragment.length);
+		await doc.close();
+		s.leave();
+		expect(s.made).toBeUndefined();
+		const again = session(ws);
+		const one = shown(again);
+		expect(says(one.ydoc)).toEqual([]);
+		write(one, 'own');
+		await one.close();
+		expect(said(ws, s.id)).toEqual(['own']);
+	});
+
 	it('has another template once it is given one, without the empty fields of the first', async () => {
 		const ws = device();
 		await template(ws, TEXT, [['Weather', 'short_text']]);
