@@ -180,6 +180,34 @@ describe.each(ATOMS)('as one puts %s in a line', (_, content) => {
 			}
 	});
 
+	// Known, until the editor has another writer: an emptied line keeps its text, with nothing
+	// in it, and that text is deleted when something is put in the line. What the other
+	// types in it at that moment leaves the note, and goes to their Recovered text.
+	it.skip('all that another types in it is kept: someone emptied it', () => {
+		const { a, b, pass } = two(100);
+		a.editor.commands.setContent({ type: 'doc', content: [p('Top'), p('x')] });
+		a.editor.view.dispatch(a.editor.state.tr.delete(6, 7));
+		pass(1000);
+		for (const h of [a, b]) h.editor.commands.setTextSelection(6);
+		a.editor.commands.insertContent(content);
+		b.type(TWO);
+		pass(1000);
+		expect(of(a.text(), TWO)).toBe(TWO);
+		expect(b.text()).toBe(a.text());
+	});
+	it('all that another types in it is kept or told: someone emptied it', () => {
+		const { a, b, pass, told } = two(100);
+		a.editor.commands.setContent({ type: 'doc', content: [p('Top'), p('x')] });
+		a.editor.view.dispatch(a.editor.state.tr.delete(6, 7));
+		pass(1000);
+		for (const h of [a, b]) h.editor.commands.setTextSelection(6);
+		a.editor.commands.insertContent(content);
+		b.type(TWO);
+		pass(1000);
+		expect(each(of(a.text(), TWO) + of(told.get(b)!, TWO))).toBe(TWO);
+		expect(b.text()).toBe(a.text());
+	});
+
 	it.each([
 		['above it', 2],
 		['in it', 7],

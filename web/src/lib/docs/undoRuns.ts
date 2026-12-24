@@ -6,6 +6,7 @@ import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 import { headless, type Headless } from './headless';
+import { AGAIN, ATOMS, placesIn } from './listRuns';
 
 export interface Dice {
 	/** A whole number from 0 up to n, and never n. */
@@ -61,7 +62,7 @@ function places(doc: PMNode): number[] {
 	const out: number[] = [];
 	doc.descendants((node, pos) => {
 		if (!node.isTextblock) return true;
-		for (let i = 0; i <= node.content.size; i++) out.push(pos + 1 + i);
+		out.push(...placesIn(doc, { from: pos + 1, to: pos + 1 + node.content.size }));
 		return false;
 	});
 	return out;
@@ -97,9 +98,28 @@ function pasted(h: Headless, d: Dice, letters: Letters): Slice {
 	return new Slice(Fragment.from(blocks), open, open);
 }
 
-/** One thing somebody does. Returns what it was, for the story of a run that fails. */
-export function act(h: Headless, d: Dice, letters: Letters): string {
+/** A line break or a picture, mostly in a line with nothing in it, or words that are there already. */
+function more(h: Headless, d: Dice): string {
 	const { editor } = h;
+	pickPlace(h, d, false);
+	if (d.chance(40)) {
+		const words = d.pick(AGAIN);
+		h.type(words);
+		return `type "${words}"`;
+	}
+	const empty: number[] = [];
+	editor.state.doc.descendants((node, pos) => {
+		if (node.isTextblock && !node.content.size) empty.push(pos + 1);
+	});
+	if (empty.length && d.chance(75)) editor.commands.setTextSelection(d.pick(empty));
+	const atom = d.pick(ATOMS);
+	return `${atom.type} ${editor.commands.insertContent(atom)}`;
+}
+
+/** One thing somebody does. Returns what it was, for the story of a run that fails. */
+export function act(h: Headless, d: Dice, letters: Letters, withMore = false): string {
+	const { editor } = h;
+	if (withMore && d.chance(25)) return more(h, d);
 	const what = d.upTo(100);
 	if (what < 42) {
 		pickPlace(h, d, d.chance(8));
@@ -122,8 +142,13 @@ export function act(h: Headless, d: Dice, letters: Letters): string {
 		if (h.press(key)) return key;
 		const { $from, from } = editor.state.selection;
 		const back = key === 'Backspace';
+		const all = places(editor.state.doc);
+		const last = (pos: number) => all.findLast((x) => x < pos)!;
+		const after = (pos: number) => all.find((x) => x > pos)!;
 		if (back ? $from.parentOffset > 0 : $from.parentOffset < $from.parent.content.size)
-			editor.view.dispatch(editor.state.tr.delete(back ? from - 1 : from, back ? from : from + 1));
+			editor.view.dispatch(
+				editor.state.tr.delete(back ? last(from) : from, back ? from : after(from))
+			);
 		return `${key} one`;
 	}
 	if (what < 76) {
@@ -160,10 +185,10 @@ export function act(h: Headless, d: Dice, letters: Letters): string {
 /** A note's lines and words. Bold the other put on somebody's words does not come back with those. */
 const plain = (note: string) => note.replace(/<\/?(bold|italic|strike|code)( [^>]*)?>/g, '');
 
-/** The note as it is shown. Bold on a line break is left out: the live document has no place for it. */
+/** The note as it is shown. Bold on a line break or a picture is left out: the live document has no place for it. */
 export const json = (h: Headless) =>
 	JSON.stringify(h.editor.getJSON(), (_, v) =>
-		v?.type === 'hardBreak' ? { type: 'hardBreak' } : v
+		v?.type === 'hardBreak' || v?.type === 'image' ? { type: v.type } : v
 	);
 
 /** A run that went wrong: its seed, and all that was done. */
@@ -181,7 +206,9 @@ export function alone(
 	seed: number,
 	steps: number,
 	/** Somebody else types a letter now and then, and takes it out again. */
-	visited = false
+	visited = false,
+	/** With line breaks and pictures too, and words that come again and again. */
+	withMore = false
 ): number {
 	const d = dice(seed);
 	const letters = new Letters();
@@ -202,7 +229,10 @@ export function alone(
 			if (node instanceof Y.XmlText) texts.push(node);
 		if (!texts.length) return;
 		const text = d.pick(texts);
-		const place = d.upTo(text.length + 1);
+		let place = d.upTo(text.length + 1);
+		// No keyboard types inside an emoji.
+		const all = (text.toDelta() as { insert: string }[]).map((x) => x.insert).join('');
+		if (/[\udc00-\udfff]/.test(all[place] ?? '')) place--;
 		text.insert(place, 'x');
 		text.delete(place, 1);
 		Y.applyUpdate(doc, Y.encodeStateAsUpdate(visitor, Y.encodeStateVector(doc)), 'heard');
@@ -240,7 +270,7 @@ export function alone(
 			// Some things are done so soon after the last that they are one step with it.
 			if (!d.chance(15)) h.undo.stopCapturing();
 			const before = at();
-			story.push(act(h, d, letters));
+			story.push(act(h, d, letters, withMore));
 			// Nothing came of it: what was undone can still be done again.
 			if (h.undo.redoStack.length) {
 				same('nothing was done, and it is not as it was');
@@ -291,7 +321,8 @@ export function together(
 	seed: number,
 	steps: number,
 	/** Which of the things done to leave out, to find the least that goes wrong. */
-	without: ReadonlySet<number> = new Set()
+	without: ReadonlySet<number> = new Set(),
+	withMore = false
 ): number {
 	let d = dice(seed);
 	const letters = new Letters();
@@ -323,6 +354,8 @@ export function together(
 		// An empty heading may show as an empty line on one side: the words are what counts.
 		if (a.text() !== b.text() || said(a) !== said(b))
 			throw broken(`they see two notes:\n${json(a)}\n${json(b)}`);
+		if (!a.editor.state.doc.textContent.isWellFormed() || said(a).includes('\ufffd'))
+			throw broken('an emoji is broken');
 		if (Letters.in(said(a)) !== text) throw broken(`shown is not what is written: ${text}`);
 		const stay = [...text].filter((x) => stayed.has(x)).join('');
 		const were = [...before].filter((x) => there.has(x)).join('');
@@ -373,7 +406,7 @@ export function together(
 		} else {
 			p.h.undo.stopCapturing();
 			const before = check();
-			story.push(`${who} ${act(p.h, d, letters)}`);
+			story.push(`${who} ${act(p.h, d, letters, withMore)}`);
 			const now = check();
 			if (p.h.undo.redoStack.length) continue;
 			p.redo = [];
@@ -444,7 +477,7 @@ export function least(run: (without: ReadonlySet<number>) => unknown, steps: num
  * undo, so what is asked is less: that they end up with the same note, and that all of a
  * person's steps undone and done again, with nothing arriving in between, change nothing.
  */
-export function apart(seed: number, steps: number): number {
+export function apart(seed: number, steps: number, withMore = false): number {
 	const d = dice(seed);
 	const letters = new Letters();
 	const story: string[] = [];
@@ -489,7 +522,7 @@ export function apart(seed: number, steps: number): number {
 		else if (what < 22) story.push(`${who} redo ${h.press('Mod-y')}`);
 		else {
 			if (!d.chance(15)) h.undo.stopCapturing();
-			story.push(`${who} ${act(h, d, letters)}`);
+			story.push(`${who} ${act(h, d, letters, withMore)}`);
 		}
 		if (d.chance(5)) meet();
 	}
