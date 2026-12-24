@@ -213,6 +213,11 @@ export const HELP: Topic[] = [
 				title: 'Writing something down',
 				keywords: ['quick note', 'new note', 'fast', 'title', 'window', 'open in full', 'save']
 			},
+			{
+				id: 'share',
+				title: 'Sharing to Preston from a phone',
+				keywords: ['share', 'android', 'iphone', 'phone', 'install', 'link', 'capture', 'https']
+			},
 			{ id: 'what', title: 'What Unfiled is', keywords: ['inbox', 'count', 'newest'] },
 			{ id: 'filing', title: 'Filing a note', keywords: ['file', 'move to', 'sort'] },
 			{
@@ -498,6 +503,11 @@ export const HELP: Topic[] = [
 					'as it is',
 					'comment'
 				]
+			},
+			{
+				id: 'web-links',
+				title: 'Links to web pages',
+				keywords: ['link', 'address', 'url', 'website', 'page title', 'paste']
 			},
 			{
 				id: 'type',

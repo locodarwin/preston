@@ -75,6 +75,16 @@ self.addEventListener('fetch', (event) => {
 	)
 		return;
 
+	if (event.request.mode === 'navigate' && url.pathname === '/share') {
+		// What a phone shares is in the address (lib/shared.ts): it stays on the phone.
+		event.respondWith(
+			caches
+				.open(CACHE)
+				.then((cache) => cache.match(SHELL))
+				.then((shell) => shell ?? fetch(event.request))
+		);
+		return;
+	}
 	if (event.request.mode === 'navigate') {
 		event.respondWith(
 			fetch(event.request).catch(async () => (await caches.match(SHELL)) ?? Response.error())

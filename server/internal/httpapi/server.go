@@ -121,6 +121,8 @@ func New(d Deps) (http.Handler, error) {
 	if writes == 0 {
 		writes = 300
 	}
+	titles := linkimage.New(nil)
+	titles.Timeout = 8 * time.Second
 	h := &handlers{
 		acc:         d.Accounts,
 		sync:        d.Sync,
@@ -151,6 +153,9 @@ func New(d Deps) (http.Handler, error) {
 		// Images fetched by their link: ten at once, then sixty an hour.
 		linkImages:     linkimage.New(d.ImageLinkAllow),
 		linkImageLimit: ratelimit.NewPerHour(60, 10),
+		// Titles of links pasted: twenty at once, then two hundred an hour.
+		linkTitles:     titles,
+		linkTitleLimit: ratelimit.NewPerHour(200, 20),
 		// Eight under way at once for each person, attachments and Files
 		// together. The app sends Files two at a time and an attachment
 		// one at a time from each tab, so a few tabs or devices, or a

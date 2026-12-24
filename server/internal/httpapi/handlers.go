@@ -74,6 +74,10 @@ type handlers struct {
 	// bounds how many each person has it fetch.
 	linkImages     *linkimage.Fetcher
 	linkImageLimit *ratelimit.Limiter
+	// linkTitles reads the titles of pages that links lead to, and never one
+	// inside the network; linkTitleLimit bounds how many each person asks for.
+	linkTitles     *linkimage.Fetcher
+	linkTitleLimit *ratelimit.Limiter
 	// uploading is attachments and uploads to Files under way at once, per
 	// person (uploading.go).
 	uploading *uploading
@@ -334,7 +338,7 @@ func preferencesJSON(p accounts.Preferences) api.Preferences {
 		Shortcuts: shortcuts, CustomTheme: customThemeJSON(p.CustomTheme),
 		ThemeAnswers: themeAnswersJSON(p.ThemeAnswers),
 		NoteToolbar:  p.NoteToolbar,
-		HideRead:     p.HideRead, DailyTemplates: p.DailyTemplates,
+		HideRead:     p.HideRead, LinkTitles: p.LinkTitles, DailyTemplates: p.DailyTemplates,
 	}
 }
 

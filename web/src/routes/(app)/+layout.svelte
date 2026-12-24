@@ -299,18 +299,18 @@
 		if (byItself) return immersive();
 	});
 	// A quick note asked for while it is locked opens once it no longer is: over the lock it
-	// would be in the way of the PIN.
-	let quickWaits = $state(false);
+	// would be in the way of the PIN. One with what a phone shared waits for the notebook too.
 	$effect(() =>
 		followQuickNote(
-			() => (untrack(() => locked) ? (quickWaits = true) : quickNote()),
+			() => (untrack(() => locked) ? (quickNotes.asked = { title: '', text: '' }) : quickNote()),
 			() => ui.overlay === 'quick' && ui.close()
 		)
 	);
 	$effect(() => {
-		if (locked || !quickWaits) return;
-		quickWaits = false;
-		untrack(quickNote);
+		const { asked } = quickNotes;
+		if (locked || !asked || !session.notebook || !engine.hasCopy(session.notebook.id)) return;
+		quickNotes.asked = null;
+		untrack(() => quickNote(asked));
 	});
 </script>
 
@@ -376,7 +376,7 @@
 				type="button"
 				title={collapsed ? 'Quick note' : undefined}
 				aria-keyshortcuts={keymap.aria('note.quick')}
-				onclick={quickNote}
+				onclick={() => quickNote()}
 			>
 				<Plus size={16} /><span class="name">Quick note</span>
 				{#if keymap.label('note.quick') && !collapsed}<kbd aria-hidden="true"

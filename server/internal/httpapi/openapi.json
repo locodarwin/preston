@@ -3555,6 +3555,40 @@
         }
       }
     },
+    "/link-titles": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "getLinkTitle",
+        "description": "Reads the title of the web page at an address, for a link pasted on its own (the linkTitles preference). The page is asked for with its address and nothing else. Only web servers on the public internet are reached, as for linked-images, and no address inside the server's network, whatever its settings allow for images. At most a megabyte is read, within 8 seconds. Refused with 422 (no_title) when there is no title to give, whatever the reason. Limited per person.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkToRead"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The title, as one line of plain text of 200 letters at most.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkTitle"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/notebooks/{notebookId}/attachments/{attachmentId}/file": {
       "get": {
         "tags": [
@@ -9393,6 +9427,7 @@
           "themeAnswers",
           "noteToolbar",
           "hideRead",
+          "linkTitles",
           "dailyTemplates"
         ],
         "properties": {
@@ -9473,6 +9508,10 @@
           "hideRead": {
             "type": "boolean",
             "description": "Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again."
+          },
+          "linkTitles": {
+            "type": "boolean",
+            "description": "Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default."
           },
           "dailyTemplates": {
             "type": "object",
@@ -9617,6 +9656,10 @@
           "hideRead": {
             "type": "boolean",
             "description": "Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again."
+          },
+          "linkTitles": {
+            "type": "boolean",
+            "description": "Whether a link pasted on its own gets the title of its page, which the server then opens. Off by default."
           },
           "dailyTemplates": {
             "type": "object",
@@ -10633,6 +10676,31 @@
         ],
         "properties": {
           "id": {
+            "type": "string"
+          }
+        }
+      },
+      "LinkToRead": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "The page's address, starting with http:// or https://."
+          }
+        }
+      },
+      "LinkTitle": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
             "type": "string"
           }
         }

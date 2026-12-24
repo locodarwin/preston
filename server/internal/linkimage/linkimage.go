@@ -13,6 +13,8 @@
 // names it, never by a redirect. A failure says no more than that the image
 // could not be fetched, so the answers map nothing. Only images are kept,
 // known by their bytes, never by the name or the type the site claims.
+//
+// A page's title is read the same way, with shorter limits (title.go).
 package linkimage
 
 import (
@@ -299,35 +301,9 @@ type Image struct {
 // Fetch opens the image at raw. The bytes are the caller's to read within
 // ctx, which bounds the whole fetch; Fetch itself gives up after f.Timeout.
 func (f *Fetcher) Fetch(ctx context.Context, raw string) (*Image, context.CancelFunc, error) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" || len(raw) > maxURL {
-		return nil, nil, fail("invalid", "That is not a web address.")
-	}
-	parsed, err := url.Parse(raw)
-	if err != nil {
-		return nil, nil, fail("invalid", "That is not a web address.")
-	}
-	u, err := f.check(parsed, true)
+	res, cancel, err := f.open(ctx, raw, "image/png,image/jpeg,image/gif,image/webp,image/svg+xml;q=0.9,*/*;q=0.1", "Preston (image fetch)")
 	if err != nil {
 		return nil, nil, err
-	}
-	ctx, cancel := context.WithTimeout(context.WithValue(ctx, hopsKey{}, &hops{}), f.Timeout)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		cancel()
-		return nil, nil, fail("invalid", "That is not a web address.")
-	}
-	req.Header.Set("Accept", "image/png,image/jpeg,image/gif,image/webp,image/svg+xml;q=0.9,*/*;q=0.1")
-	req.Header.Set("User-Agent", "Preston (image fetch)")
-	res, err := f.client.Do(req)
-	if err != nil {
-		cancel()
-		return nil, nil, unfetchable
-	}
-	if res.StatusCode < 200 || res.StatusCode > 299 {
-		_ = res.Body.Close()
-		cancel()
-		return nil, nil, unfetchable
 	}
 	head := make([]byte, 512)
 	n, err := io.ReadFull(res.Body, head)
@@ -348,6 +324,41 @@ func (f *Fetcher) Fetch(ctx context.Context, raw string) (*Image, context.Cancel
 		io.Closer
 	}{io.MultiReader(bytes.NewReader(head), res.Body), res.Body}
 	return &Image{Body: body, Mime: kind, Name: nameOf(res.Request.URL, kind)}, cancel, nil
+}
+
+// open asks for the address and gives the answer, once it says all is well.
+func (f *Fetcher) open(ctx context.Context, raw, accept, agent string) (*http.Response, context.CancelFunc, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || len(raw) > maxURL {
+		return nil, nil, fail("invalid", "That is not a web address.")
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return nil, nil, fail("invalid", "That is not a web address.")
+	}
+	u, err := f.check(parsed, true)
+	if err != nil {
+		return nil, nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.WithValue(ctx, hopsKey{}, &hops{}), f.Timeout)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		cancel()
+		return nil, nil, fail("invalid", "That is not a web address.")
+	}
+	req.Header.Set("Accept", accept)
+	req.Header.Set("User-Agent", agent)
+	res, err := f.client.Do(req)
+	if err != nil {
+		cancel()
+		return nil, nil, unfetchable
+	}
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		_ = res.Body.Close()
+		cancel()
+		return nil, nil, unfetchable
+	}
+	return res, cancel, nil
 }
 
 // Sniff is an image's type from its first bytes, or "" for anything that

@@ -242,6 +242,7 @@
 			<textarea
 				aria-label="Note"
 				placeholder={PLACEHOLDER}
+				value={untrack(() => session.plain.text)}
 				bind:this={plain}
 				oninput={(e) => session.typed(e.currentTarget.value)}
 				oncompositionstart={() => (composing = true)}

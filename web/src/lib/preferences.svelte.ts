@@ -28,6 +28,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	themeAnswers: [],
 	noteToolbar: true,
 	hideRead: false,
+	linkTitles: false,
 	dailyTemplates: {}
 };
 
@@ -62,6 +63,7 @@ function valid(key: Key, v: unknown): boolean {
 		case 'singleKeyShortcuts':
 		case 'noteToolbar':
 		case 'hideRead':
+		case 'linkTitles':
 			return typeof v === 'boolean';
 		case 'dailyTemplates':
 			return (
