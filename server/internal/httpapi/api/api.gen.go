@@ -4101,6 +4101,9 @@ type HeldFile struct {
 
 // ImportInto defines model for ImportInto.
 type ImportInto struct {
+	// Mine Whether whoever made the export is who imports it, as when notes move from another Preston: their comments are then theirs here, whatever they are called.
+	Mine *bool `json:"mine,omitempty"`
+
 	// Subnotebook The subnotebook that takes all of it. Without one its subnotebooks come beside those of the notebook, and what is in none comes to your Unfiled.
 	Subnotebook *string `json:"subnotebook,omitempty"`
 
@@ -4242,6 +4245,9 @@ type MadeImport struct {
 	// First The ID of one of them.
 	First *string `json:"first,omitempty"`
 
+	// Here How many of the export's things there are in the notebook now, by the names sync has for them, made by this or there before. note_version is the earlier versions of the notes.
+	Here map[string]int `json:"here"`
+
 	// Notes How many notes it made or changed.
 	Notes int `json:"notes"`
 }
@@ -4277,6 +4283,13 @@ type NewApiToken struct {
 	// Secret The token to send as Authorization: Bearer; shown only once.
 	Secret string   `json:"secret"`
 	Token  ApiToken `json:"token"`
+}
+
+// NewNotebook defines model for NewNotebook.
+type NewNotebook struct {
+	// MovedFrom The ID, in another Preston, of the notebook that is to move into this one. Asked for again by the same person it is the notebook made the first time, as long as they own it. It starts with no templates.
+	MovedFrom *string `json:"movedFrom,omitempty"`
+	Name      string  `json:"name"`
 }
 
 // Note A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.
@@ -7634,7 +7647,7 @@ type CreateApiTokenJSONRequestBody CreateApiTokenJSONBody
 type SetApiTokenReachJSONRequestBody = TokenReach
 
 // CreateNotebookJSONRequestBody defines body for CreateNotebook for application/json ContentType.
-type CreateNotebookJSONRequestBody = NameRequest
+type CreateNotebookJSONRequestBody = NewNotebook
 
 // RenameNotebookJSONRequestBody defines body for RenameNotebook for application/json ContentType.
 type RenameNotebookJSONRequestBody = NameRequest

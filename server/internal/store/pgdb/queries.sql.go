@@ -241,6 +241,17 @@ func (q *Queries) CountKnownDevices(ctx context.Context, userID string) (int64, 
 	return count, err
 }
 
+const countNotebooksByID = `-- name: CountNotebooksByID :one
+SELECT COUNT(*) FROM notebooks WHERE id = $1
+`
+
+func (q *Queries) CountNotebooksByID(ctx context.Context, id string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countNotebooksByID, id)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countOwners = `-- name: CountOwners :one
 SELECT COUNT(*) FROM memberships WHERE notebook_id = $1 AND role = 'owner'
 `

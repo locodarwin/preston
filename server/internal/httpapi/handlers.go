@@ -868,7 +868,13 @@ func (h *handlers) CreateNotebook(w http.ResponseWriter, r *http.Request) {
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
-	ws, err := h.acc.CreateNotebook(r.Context(), a.User.ID, body.Name)
+	var ws accounts.NotebookSummary
+	var err error
+	if body.MovedFrom != nil {
+		ws, err = h.acc.MovedNotebook(r.Context(), a.User.ID, body.Name, *body.MovedFrom)
+	} else {
+		ws, err = h.acc.CreateNotebook(r.Context(), a.User.ID, body.Name)
+	}
 	if err != nil {
 		h.fail(w, r, err)
 		return

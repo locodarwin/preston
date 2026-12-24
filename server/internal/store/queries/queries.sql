@@ -416,6 +416,9 @@ VALUES (sqlc.arg(id), sqlc.arg(name), sqlc.arg(slug), sqlc.arg(is_personal), sql
 -- name: GetNotebook :one
 SELECT * FROM notebooks WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
 
+-- name: CountNotebooksByID :one
+SELECT COUNT(*) FROM notebooks WHERE id = sqlc.arg(id);
+
 -- name: ListNotebooksForUser :many
 SELECT w.id, w.name, w.slug, w.is_personal, m.role
 FROM notebooks w JOIN memberships m ON m.notebook_id = w.id

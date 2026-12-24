@@ -1273,7 +1273,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/NameRequest" }
+            schema: { $ref: "#/components/schemas/NewNotebook" }
       responses:
         "201":
           description: Created.
@@ -6190,6 +6190,18 @@ components:
       properties:
         token: { type: string }
 
+    NewNotebook:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        movedFrom:
+          type: string
+          maxLength: 64
+          description: >-
+            The ID, in another Preston, of the notebook that is to move into this one. Asked for again
+            by the same person it is the notebook made the first time, as long as they own it. It starts
+            with no templates.
     NameRequest:
       type: object
       required: [name]
@@ -6445,6 +6457,7 @@ components:
       properties:
         subnotebook: { type: string, description: "The subnotebook that takes all of it. Without one its subnotebooks come beside those of the notebook, and what is in none comes to your Unfiled." }
         update: { type: boolean, description: "Whether to change what an earlier import made, or what the export was made of, rather than to make all of it again. Nothing written here later is overwritten, and a note that says something else altogether stays, with the other beside it." }
+        mine: { type: boolean, description: "Whether whoever made the export is who imports it, as when notes move from another Preston: their comments are then theirs here, whatever they are called." }
     StartedImport:
       type: object
       required: [id, look]
@@ -6453,9 +6466,13 @@ components:
         look: { $ref: "#/components/schemas/ImportLook" }
     MadeImport:
       type: object
-      required: [notes]
+      required: [notes, here]
       properties:
         notes: { type: integer, description: How many notes it made or changed. }
+        here:
+          type: object
+          description: "How many of the export's things there are in the notebook now, by the names sync has for them, made by this or there before. note_version is the earlier versions of the notes."
+          additionalProperties: { type: integer }
         first: { type: string, description: The ID of one of them. }
     ImportLook:
       type: object
