@@ -24,7 +24,7 @@ A migration that has been in a build never changes: a database that ran it doesn
 
 `subnotebook`: `name`, `description`, `color`, `language` (for the spell checker), `sort_key`, `archived_at`, `owner_id`, `private`, `deleted_at`. The server alone sets `owner_id` and `private` (`syncer/ownership.go`).
 
-`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `locked_by`, `locked_at`. `body` is Markdown the server writes from the live document.
+`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `tags`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `locked_by`, `locked_at`. `body` is Markdown the server writes from the live document.
 
 - `subnotebook_id` and `unfiled_by` say where the note is. Exactly one of them is set, and the database holds them to it. `unfiled_by` is whose Unfiled it is in.
 - A note with a `parent_id` is always in the same place as that note.
@@ -185,10 +185,11 @@ What the server says when it refuses an edit is shown to a person. A message tha
 
 ### Lists that two people change
 
-A note's other names (`aliases`) and a template's `fields` are each one field that holds a list. If the newest edit simply won, one of two people who each add a name while apart would lose theirs. So an edit of a list also says what the list was before it (`was` in the edit), and the server does to the list it has what the edit did to that (`syncer/lists.go`):
+A note's other names (`aliases`), its `tags` and a template's `fields` are each one field that holds a list. If the newest edit simply won, one of two people who each add a name while apart would lose theirs. So an edit of a list also says what the list was before it (`was` in the edit), and the server does to the list it has what the edit did to that (`syncer/lists.go`):
 
 - What the edit put in is put in, and what it took out is taken out, also when the list has a newer clock.
 - A template's fields are known by `id`. Of one that both changed, each part (its name, its choices) is changed by whoever changed it, and the choices are a list too. If one takes a field out and the other changes it, it stays, as changed: what someone wrote is not thrown away.
+- Tags are the same whatever their capitals. If two people each put one on and write it otherwise, the one that is there stays.
 - The order is the one the server has, unless the edit changed it. What is new goes to the end, or after what it was put after.
 - If what comes of it is not what the edit said, it gets a newer clock than both, so every device takes it with its next pull, the one that sent the edit too.
 - A list that would be too long is refused, and what was added goes to Recovered text.
@@ -269,6 +270,16 @@ One that is emptied again is deleted with an op that says `ifBlank`. The server 
 ## Moving several notes
 
 What is picked in a list is kept by `components/notes/picking.svelte.ts`, on this device and for this visit only. Moves and deletions all go through `moveNotes` and `deleteNotes` (`sync/notes.ts`), whether they come from the bar, a key, a menu or a drag. They take the outermost of the notes given, with all that is under them, leave out locked ones and say which, and write in one step, so one Undo takes it all back. A drag to the left pane (`carrying.svelte.ts`) only chooses the place.
+
+## Tags
+
+A tag is only its name, in the list `tags` of the notes that have it. It is there while a note has it, and there is no table of tags. `house/roof` is inside `house`. The rules for what a tag may hold, which are the same and what renaming one makes of a note's list are in `syncer/tags.go` and again in `web/src/lib/tags.ts`; `shared/tag-vectors.json` holds the two to each other. A note's text is never read for tags, and no change of a tag writes to it.
+
+Which tags there are, and how many notes have each, is always worked out from notes that the person sees: on the device from its own copy (`Replica.tags`, once for each change of a note's tags), on the server by `GET /notebooks/{id}/tags` from the rows a viewer sees. So a tag that is only in someone's Unfiled or in a private subnotebook is in no list, count or answer of anyone else's. Notes in the trash don't count, nor those of a subnotebook in it. Where notes write a tag otherwise, it is shown as the oldest has it, and a note that gets it takes it so.
+
+Renaming a tag, merging it into another and taking it off all notes are one thing: the list of each note with it is changed (`tagsChangedTo`), those inside it along. The app does it as ordinary edits of the notes on the device, in one step (`sync/tags.ts`), so it works offline and one Undo takes it back. It leaves out notes that the person may only read and locked ones, and says so before. Scripts have `POST /notebooks/{id}/tag-changes`, which does the same in one write.
+
+A device whose copy is from before there were tags reads a note without the field as one with none. An edit names only the fields it sets, so an older app, which knows no tags, never takes them off.
 
 ## Saving what is typed
 
@@ -384,6 +395,8 @@ A note's history has a version for each editing session (one person's edits with
 
 What is put back is an edit on the device that writes only the paragraphs that differ. The others keep their place in the document, so what someone else types in them meanwhile stays, and undo has the restore as one step. It is saved apart from the typing before it, as an edit marked `restore`, and the server ends the typing's version for it: what the restore replaced is in the history, even when it was typed a minute earlier. A text is only put back when all of its words were read from its Markdown (`readsWhole` in `read.ts`). Otherwise nothing is written, and the person is told. A version is drawn by `draw.ts`, which loads no picture from elsewhere and makes no link that can be followed.
 
+A note's locks and unlocks, and tags put on it or taken off, are rows of `note_versions` with an `event` and no text, the newest 100 of each of the two kept.
+
 A subnotebook has a short history of its own: that it was handed over, made private or opened, or came from another notebook.
 
 ## Files in and out
@@ -400,4 +413,4 @@ A server that is updated no longer has the files of the build before. An app lef
 
 A key press takes 50 ms at most on a slow machine, in a note of any size a person would write. The server stays under 100 MB while idle.
 
-Notes go 64 deep. A note has at most 1,000,000 characters of text, 200 fields, 50 other names and 50 drawings. A notebook has at most 200 templates and 10 themes. A push has at most 500 changes, and `note-moves` moves at most 200 notes, with any number under them.
+Notes go 64 deep. A note has at most 1,000,000 characters of text, 200 fields, 50 other names, 50 tags of 100 characters and 50 drawings. A notebook has at most 200 templates and 10 themes. A push has at most 500 changes, and `note-moves` moves at most 200 notes, with any number under them. `tag-changes` changes at most 200 notes, and says how many are left.

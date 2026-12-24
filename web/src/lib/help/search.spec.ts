@@ -23,6 +23,8 @@ describe('searchHelp', () => {
 
 	it('finds what people call things, not only the titles', () => {
 		expect(first('quick note')).toMatchObject({ topic: 'unfiled' });
+		expect(first('tag')).toMatchObject({ topic: 'tags' });
+		expect(first('merge')).toMatchObject({ topic: 'tags', section: 'changing' });
 		expect(first('leave')).toMatchObject({ topic: 'unfiled', section: 'leaving' });
 		expect(first('invite')).toMatchObject({ topic: 'subnotebooks', section: 'sharing' });
 		expect(first('new notebook')).toMatchObject({

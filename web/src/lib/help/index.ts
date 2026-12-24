@@ -80,7 +80,34 @@ export const HELP: Topic[] = [
 				keywords: ['search', 'palette', 'link', 'copy', '[[']
 			}
 		],
-		related: ['unfiled', 'writing', 'subnotebooks', 'history']
+		related: ['tags', 'unfiled', 'writing', 'subnotebooks', 'history']
+	},
+	{
+		slug: 'tags',
+		title: 'Tags',
+		summary: 'Gather notes on one thing from all over the notebook, and rename or merge tags.',
+		keywords: ['tag', 'tags', 'label', 'hashtag', 'category'],
+		sections: [
+			{
+				id: 'adding',
+				title: 'Adding a tag',
+				keywords: ['new', 'add', 'remove', 'take off', 'hashtag', '#', 'capitals']
+			},
+			{ id: 'inside', title: 'Tags inside tags', keywords: ['nested', 'slash', 'tree', 'under'] },
+			{
+				id: 'several',
+				title: 'Tags for several notes',
+				keywords: ['select', 'multiple', 'bulk', 'all']
+			},
+			{ id: 'page', title: 'The tags page', keywords: ['list', 'count', 'find', 'every tag'] },
+			{
+				id: 'changing',
+				title: 'Renaming and merging a tag',
+				keywords: ['rename', 'merge', 'delete', 'take off', 'undo']
+			},
+			{ id: 'seeing', title: 'Who can see a tag', keywords: ['private', 'share', 'hidden'] }
+		],
+		related: ['notes', 'unfiled', 'subnotebooks']
 	},
 	{
 		slug: 'unfiled',
@@ -739,7 +766,11 @@ export interface HelpGroup {
 
 /** How Help lays out its topics; going through them in order is its reading order. */
 export const HELP_GROUPS: HelpGroup[] = [
-	{ id: 'notes', title: 'Your notes', topics: ['notes', 'unfiled', 'subnotebooks', 'files'] },
+	{
+		id: 'notes',
+		title: 'Your notes',
+		topics: ['notes', 'unfiled', 'tags', 'subnotebooks', 'files']
+	},
 	{ id: 'writing', title: 'Writing', topics: ['writing', 'spelling', 'history', 'trash'] },
 	{ id: 'step', title: 'Staying in step', topics: ['offline-and-sync', 'notifications'] },
 	{

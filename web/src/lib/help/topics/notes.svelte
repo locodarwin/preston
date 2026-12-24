@@ -63,10 +63,11 @@
 </p>
 <p>
 	The bar under the list says how many are selected. Move to lists the subnotebooks you can write
-	in, and Unfiled: type to find one, or make a new one for them. Select all takes every note in the
-	list, those folded away too, and Clear or Escape lets go of them. One Undo brings back all that
-	went. Dragging one of them to the left pane takes them all; dropped inside the list, only the one
-	you drag moves.
+	in, and Unfiled: type to find one, or make a new one for them. Tags puts a tag on all of them, or
+	takes one off: see <HelpLink topic="tags" section="several">Tags for several notes</HelpLink>.
+	Select all takes every note in the list, those folded away too, and Clear or Escape lets go of
+	them. One Undo brings back all that went. Dragging one of them to the left pane takes them all;
+	dropped inside the list, only the one you drag moves.
 </p>
 <p>
 	What is under a note goes with it, selected or not. Locked notes stay where they are, still
@@ -228,10 +229,8 @@
 <h2 id="finding" tabindex="-1">Finding and linking</h2>
 <p>
 	Once there are more than a few notes, a field above the list finds them by title, by other name
-	and by what they say. Search finds the notes of every subnotebook, and yours in Unfiled<Keys
-		id="palette"
-		lead=": press "
-	/>.
+	and by what they say. <HelpLink topic="tags">Tags</HelpLink> gather notes from all over. Search finds
+	the notes of every subnotebook, and yours in Unfiled<Keys id="palette" lead=": press " />.
 </p>
 <p>
 	Type <code>[[</code> in a note to link to another note, or to a heading in one. See

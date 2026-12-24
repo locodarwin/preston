@@ -58,7 +58,8 @@
 <p>
 	Changes made in two places are merged. If you rename a note on one device and move it on another,
 	both changes stay. If both devices change the same thing, such as a title, the later change is
-	kept. Other names added to a note, or fields added to a template, on two devices are all kept.
+	kept. Tags or other names added to a note, or fields added to a template, on two devices are all
+	kept.
 </p>
 <p>
 	Text merges as you type. When two people write in the same note, or you write in it on two
