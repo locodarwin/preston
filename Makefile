@@ -108,13 +108,13 @@ test-local: web/node_modules
 	cd web && npx playwright test -c playwright.local.config.ts
 
 test-pg:
-	$(CONTAINER) rm -f $(PG_NAME) >/dev/null 2>&1 || true
+	$(CONTAINER) rm -fv $(PG_NAME) >/dev/null 2>&1 || true
 	$(CONTAINER) run -d --rm --name $(PG_NAME) -p 127.0.0.1:$(PG_PORT):5432 \
 		-e POSTGRES_USER=preston -e POSTGRES_PASSWORD=preston -e POSTGRES_DB=preston \
 		docker.io/library/postgres:17-alpine -c max_locks_per_transaction=256 >/dev/null
 	@until $(CONTAINER) exec $(PG_NAME) pg_isready -U preston >/dev/null 2>&1; do sleep 0.5; done
 	cd server && PRESTON_TEST_REQUIRE_POSTGRES=1 PRESTON_TEST_POSTGRES_URL='$(PG_URL)' go test -count=1 ./...; \
-		status=$$?; $(CONTAINER) rm -f $(PG_NAME) >/dev/null; exit $$status
+		status=$$?; $(CONTAINER) rm -fv $(PG_NAME) >/dev/null; exit $$status
 
 test-web: web/node_modules
 	cd web && npx vitest --run
@@ -153,7 +153,7 @@ budgets-size:
 # 200 ms, which the budgets would count as Preston's. It listens only on
 # 127.0.0.1, at PG_PORT.
 budgets-go:
-	$(CONTAINER) rm -f $(PG_NAME) >/dev/null 2>&1 || true
+	$(CONTAINER) rm -fv $(PG_NAME) >/dev/null 2>&1 || true
 	$(CONTAINER) run -d --rm --name $(PG_NAME) --network host \
 		-e POSTGRES_USER=preston -e POSTGRES_PASSWORD=preston -e POSTGRES_DB=preston \
 		docker.io/library/postgres:17-alpine -c max_locks_per_transaction=256 \
@@ -161,7 +161,7 @@ budgets-go:
 	@until $(CONTAINER) exec $(PG_NAME) pg_isready -U preston -h 127.0.0.1 -p $(PG_PORT) >/dev/null 2>&1; do sleep 0.5; done
 	cd server && PRESTON_BUDGETS=1 PRESTON_TEST_REQUIRE_POSTGRES=1 PRESTON_TEST_POSTGRES_URL='$(PG_URL)' \
 		go test -count=1 -run TestBudgets -v ./internal/httpapi/; \
-		status=$$?; $(CONTAINER) rm -f $(PG_NAME) >/dev/null; exit $$status
+		status=$$?; $(CONTAINER) rm -fv $(PG_NAME) >/dev/null; exit $$status
 
 budgets-memory:
 	scripts/budget-memory.sh
