@@ -10,7 +10,15 @@ const at = (address: string) => new URL(address, 'https://preston.example.com');
 
 describe('places', () => {
 	it('counts a notebook’s content as a place, and Settings and Help as none', () => {
-		for (const path of ['/', '/unfiled', '/files', '/archive', '/trash'])
+		for (const path of [
+			'/',
+			'/unfiled',
+			'/files',
+			'/archive',
+			'/trash',
+			'/tags',
+			'/tags/house/roof'
+		])
 			expect(placeOf(path), path).toEqual({ kind: 'list' });
 		expect(placeOf('/subnotebooks/p1')).toEqual({ kind: 'subnotebook', id: 'p1' });
 		for (const path of ['/settings', '/settings/profile', '/help', '/help/trash', '/api/docs'])

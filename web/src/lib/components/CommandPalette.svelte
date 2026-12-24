@@ -14,6 +14,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Rows3 from '@lucide/svelte/icons/rows-3';
 	import Settings from '@lucide/svelte/icons/settings';
+	import Tag from '@lucide/svelte/icons/tag';
 	import Sun from '@lucide/svelte/icons/sun';
 	import SunMoon from '@lucide/svelte/icons/sun-moon';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -37,7 +38,8 @@
 	import { command, type CommandId } from '../keys/commands';
 	import { keymap } from '../keys/keymap.svelte';
 	import { helpHref } from '../help/links';
-	import { noteHref, noteTitle, whereIs } from '../notes';
+	import { here } from '../keys/here.svelte';
+	import { noteHref, noteTitle, tagHref, whereIs } from '../notes';
 	import { score } from '../search';
 	import { findNotes } from './notes/noteList';
 
@@ -70,10 +72,12 @@
 
 	const commands: Item[] = [
 		registry('note.quick', Plus),
+		registry('note.tag', Tag),
 		registry('subnotebook.new', Notebook),
 		registry('go.notebook', Notebook),
 		registry('go.unfiled', Inbox),
 		registry('go.files', Folder),
+		registry('go.tags', Tag),
 		registry('go.archive', Archive),
 		registry('go.trash', Trash2),
 		registry('go.settings', Settings),
@@ -209,6 +213,8 @@
 		const out: (Item & { s: number })[] = [];
 		for (const c of [...commands, ...themeCommands]) {
 			if (!organizes && c.id === MAKES) continue;
+			// Only where there is a note to put it on.
+			if (c.id === 'note.tag' && !here.tag) continue;
 			const s = score(c.title, q);
 			if (s) out.push({ ...c, s: s + 5 });
 		}
@@ -241,6 +247,23 @@
 					run: () => goto(resolve('/(app)/subnotebooks/[id]', { id: p.id }))
 				});
 		}
+		// Tags, with or without the #.
+		const tag = q.replace(/^#/, '');
+		if (tag)
+			for (const t of [...(replica?.tags().values() ?? [])]
+				.map((t) => ({ ...t, s: score(t.tag, tag) }))
+				.filter((t) => t.s > 0)
+				.sort((a, b) => b.s - a.s || b.notes - a.notes)
+				.slice(0, 10))
+				out.push({
+					id: 't:' + t.key,
+					title: `#${t.tag}`,
+					hint: `Tag, ${t.notes.toLocaleString('en-US')} ${t.notes === 1 ? 'note' : 'notes'}`,
+					icon: Tag,
+					s: t.s,
+					// eslint-disable-next-line svelte/no-navigation-without-resolve -- tagHref resolves it
+					run: () => goto(tagHref(t.tag))
+				});
 		// Notes by title and their other names, and by what they say.
 		if (q && replica)
 			for (const { note, s } of findNotes(replica.allNotes(), q, 20))

@@ -142,6 +142,7 @@ async function newNoteIn(ws: string, subnotebookId: string) {
 export function pickedMenu(p: {
 	count: number;
 	move: () => unknown;
+	tag: () => unknown;
 	remove: () => unknown;
 	clear: () => unknown;
 }): MenuSpec {
@@ -150,6 +151,7 @@ export function pickedMenu(p: {
 		kind: 'selection actions',
 		items: [
 			{ id: 'move', label: 'Move to…', command: 'note.move', run: p.move },
+			{ id: 'tags', label: 'Tags…', command: 'note.tag', run: p.tag },
 			{ id: 'none', label: 'Select none', command: 'note.pick-none', run: p.clear },
 			sep,
 			{
@@ -176,6 +178,8 @@ export function noteMenu(p: {
 	history: () => unknown;
 	/** Asks where it goes: another note, or another place. */
 	move: () => unknown;
+	/** Asks which tags it has. */
+	tag: () => unknown;
 	remove: () => unknown;
 	/** Whether it is among those picked in the list, and picking or unpicking it. */
 	picked: boolean;
@@ -216,6 +220,13 @@ export function noteMenu(p: {
 			command: 'note.move',
 			run: p.move,
 			unavailable: p.why.move ?? undefined
+		},
+		{
+			id: 'tags',
+			label: 'Tags…',
+			command: 'note.tag',
+			run: p.tag,
+			unavailable: p.locked ? 'This note is locked. Unlock it to change its tags.' : undefined
 		},
 		{ id: 'lock', label: p.locked ? 'Unlock' : 'Lock', command: 'note.lock', run: p.lock },
 		sep,

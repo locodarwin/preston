@@ -12,6 +12,7 @@
 	import { announce } from '../../announce.svelte';
 	import type { MenuSource } from '../../contextMenu.svelte';
 	import type { CommandId } from '../../keys/commands';
+	import { here } from '../../keys/here.svelte';
 	import { keymap } from '../../keys/keymap.svelte';
 	import { layout, NOTE_TREE } from '../../layout.svelte';
 	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../noteLock';
@@ -43,7 +44,7 @@
 	import { findNotes } from './noteList';
 	import NoteList from './NoteList.svelte';
 	import NoteTree, { unfold } from './NoteTree.svelte';
-	// Not loaded when asked for: what is typed right after M is for their fields, and
+	// Not loaded when asked for: what is typed right after M or T is for their fields, and
 	// until they had the keyboard it would be keys pressed on the list.
 	import MoveTo from './MoveTo.svelte';
 	import NotePicker from './NotePicker.svelte';
@@ -51,6 +52,7 @@
 	import { carrying, type Load } from './carrying.svelte';
 	import NoteView from './NoteView.svelte';
 	import PickBar from './PickBar.svelte';
+	import TagBox from './TagBox.svelte';
 	import { Picking, treeOrder } from './picking.svelte';
 
 	interface Props {
@@ -189,11 +191,8 @@
 			e.preventDefault();
 			return clearPicked();
 		}
-		const field = typing(e) || !!(e.target as Element | null)?.closest?.('dialog[open]');
-		if (keymap.match('anywhere', e, { field, handled: e.defaultPrevented }) !== 'note.tree') return;
-		e.preventDefault();
-		void toggleTree();
 	}
+	$effect(() => here.set('tree', () => void toggleTree()));
 
 	let words = $state('');
 	const found = $derived(words.trim() ? findNotes(listed, words) : null);
@@ -235,6 +234,38 @@
 	);
 	const pick = $derived(editable ? picking : null);
 	const plural = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'note' : 'notes'}`;
+
+	/** The notes whose tags are asked about, by their IDs, and what it is asked beside. */
+	let tagging = $state.raw<{ ids: string[]; by: Element | null } | null>(null);
+	const askTags = (ids: string[], by: Element | null) => (tagging = { ids, by });
+	const tagPicked = () =>
+		askTags(
+			picking.picked.map((p) => p.id),
+			pickBar()
+		);
+	function tagOne(p: Note, by: Element | null) {
+		if (isLocked(p)) toasts.show(LOCKED_MESSAGE);
+		else askTags([p.id], by);
+	}
+	/** Those picked, else the note the keyboard is on in the list, else the one shown. */
+	function tagHere() {
+		if (picking.picked.length) return tagPicked();
+		const row = document.activeElement?.closest<HTMLElement>('[data-note-row]');
+		const on = notes.find((p) => p.id === row?.dataset.noteRow);
+		if (on) return tagOne(on, row!);
+		if (note && mayEdit(ws, note.subnotebookId))
+			tagOne(note, document.querySelector('[data-add-tag]'));
+	}
+	$effect(() => {
+		if (editable) return here.set('tag', tagHere);
+	});
+	// Another note shown, or none: what was being typed for the last one goes with it.
+	const shownId = $derived(note?.id);
+	$effect(() => {
+		void shownId;
+		void subnotebookId;
+		untrack(() => (tagging = null));
+	});
 
 	let moving = $state.raw<Note | null>(null);
 	/** Asking where the notes picked go. */
@@ -482,6 +513,7 @@
 					m.pickedMenu({
 						count: picking.picked.length,
 						move: () => (movingPicked = true),
+						tag: tagPicked,
 						remove: () => remove(picking.picked),
 						clear: picking.clear
 					})
@@ -497,6 +529,7 @@
 					rename: () => show(id, () => view?.rename()),
 					history: () => show(id, () => view?.showHistory()),
 					move: () => askMove(p),
+					tag: () => tagOne(p, rowOf(id)),
 					remove: () => remove([p]),
 					picked: picking.has(id),
 					pick: () => picking.set(id, !picking.has(id), []),
@@ -667,6 +700,7 @@
 					touch={phone}
 					onkeys={barKeys}
 					onmove={() => (movingPicked = true)}
+					ontag={tagPicked}
 					ondelete={() => void remove(picking.picked)}
 					onall={picking.all}
 					onclear={clearPicked}
@@ -713,6 +747,7 @@
 			onnew={(p) => void newNote(p)}
 			onmove={askMove}
 			onremove={(p) => void remove([p])}
+			ontag={tagOne}
 			ontemplate={organize ? (id) => void openTemplates(id) : undefined}
 			tree={list}
 		/>
@@ -803,6 +838,9 @@
 		onpick={movePicked}
 		onclose={() => (movingPicked = false)}
 	/>
+{/if}
+{#if tagging}
+	<TagBox {ws} ids={tagging.ids} by={tagging.by} onclose={() => (tagging = null)} />
 {/if}
 {#if asking}
 	{@const { what, moved, to } = asking}

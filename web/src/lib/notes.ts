@@ -29,6 +29,9 @@ export function noteAddress(replica: Replica, noteId: string): string | null {
 	return note ? placeHref(note.subnotebookId, noteId) : null;
 }
 
+/** The address of a tag's page, or without one of the page for all of them. */
+export const tagHref = (tag = ''): string => resolve('/(app)/tags/[...tag]', { tag });
+
 /** What a note is called: its title, or the first line of its text. */
 export const noteTitle = (note: Pick<Note, 'title' | 'body'>): string => shownName(note);
 
