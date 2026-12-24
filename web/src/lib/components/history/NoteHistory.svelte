@@ -89,8 +89,9 @@
 			return true;
 		};
 		// At once where there is known to be no connection.
-		away = untrack(() => engine.state === 'offline') || navigator.onLine === false;
-		const late = setTimeout(() => void showKept(), away ? 0 : LATE);
+		const off = untrack(() => engine.state === 'offline') || navigator.onLine === false;
+		away = off;
+		const late = setTimeout(() => void showKept(), off ? 0 : LATE);
 		untrack(() => sendTyping(HISTORY_WAIT))
 			.then(fetched)
 			.then(

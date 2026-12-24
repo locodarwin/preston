@@ -223,7 +223,9 @@ test('with no connection there are the newest versions, to compare and to put ba
 	await page.keyboard.press('End');
 	await page.keyboard.type(' Typed offline.');
 	await openHistory(page);
-	await expect(history(page).getByText(/^No connection\. This is the history as of/)).toBeVisible();
+	await expect(
+		history(page).getByText(/^No connection\.\s+This is the history as of/)
+	).toBeVisible();
 	await expect(versions(page)).toHaveCount(2);
 	await expect(history(page).getByRole('button', { name: /^Name / })).toHaveCount(0);
 	await versions(page).last().click();
