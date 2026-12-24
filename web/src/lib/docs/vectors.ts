@@ -404,6 +404,14 @@ const EDITOR: [string, JSONContent[]][] = [
 		'link with title',
 		[p(t('x', [{ type: 'link', attrs: { href: 'https://e.com', title: 'T' } }]))]
 	],
+	[
+		'quotes and dashes beside marks',
+		[
+			p(t('“'), t('Stop!', ['italic']), t('” she said, ‘'), t('now.', ['bold']), t('’')),
+			p(t('Well—'), t('no…', ['bold']), t('—and '), t('so.', ['strike']), t('…')),
+			p(t('«'), t('Oui !', ['italic']), t('»'), t('。'), t('(so)', ['bold']), t('、'))
+		]
+	],
 	['bold into italic', [p(t('a', ['bold']), t('b', ['bold', 'italic']), t('c', ['italic']))]],
 	['spaces in bold', [p(t('x '), t(' bold ', ['bold']), t(' y'))]],
 	[
