@@ -40,12 +40,16 @@ var released = map[string]string{
 	"postgres/00004_daily.sql":   "8e14ee883901b00cb95bbb9f488c946460bb592faaa3bdd8b42f4fff2e627a58",
 	"postgres/00005_order.sql":   "7710a5d2f2e2de09fca0a5d0a77056f650d97c00d087b67cd74a988408d31b0d",
 	"postgres/00006_history.sql": "9b661991088887ff542e5b68bcd79a627d2ef9336c090c8f136f553babf8cb7e",
+	"postgres/00007_agents.sql":  "78aaa7eae84f64007fdc1c6bf893cd958d60d8c4e369cc0bc18e98ddaf8e42c1",
+	"postgres/00008_asking.sql":  "b5f764ba936ce184ea41cf4b269035b5fc9070725e16761fa4680522384d3716",
 	"sqlite/00001_first.sql":     "bb455c2d33b17ecb7781a5e987e809aa2d1e0217ae63055e7a386bab9eaf3ad8",
 	"sqlite/00002_tags.sql":      "0949f56d0066322c8a762a66859843ed9e16c24024cd7f1d5f9d240aeedcf730",
 	"sqlite/00003_search.sql":    "82be5c20dd008126702d65318e3349e48f84a992060602add92421e3118e318a",
 	"sqlite/00004_daily.sql":     "489035edc92216b4f95eaca0308c893bd4d3bbc94092a070811b91a197c1a819",
 	"sqlite/00005_order.sql":     "cded60a8328dcb3e74dfc04c5207fff72eaa14a25c5a5b95fd67b91c0b8d1d4f",
 	"sqlite/00006_history.sql":   "9b661991088887ff542e5b68bcd79a627d2ef9336c090c8f136f553babf8cb7e",
+	"sqlite/00007_agents.sql":    "1339f3f2a7943c8a58df630ad1c8901f0c4e5177e405ae3d1e14157083a628cc",
+	"sqlite/00008_asking.sql":    "695d520cbd2d8fe07bc252e013ee9e592b8b23d39fbb5ce1de3b4a3595bba73d",
 }
 
 func TestReleasedMigrationsNeverChange(t *testing.T) {
