@@ -2,9 +2,9 @@
 // Its pictures, and the parts that can't be taken apart, go with the drawing's pictures first.
 import { union } from './geometry';
 import type { DrawingHost } from './host';
-import { measurer } from './measure';
 import { cleanName, shapeFrom, type Point, type Shape } from './model';
-import { openSvg, whyNot, type Opened } from './svg/read';
+import { openAway } from './svg/away';
+import { whyNot, type Opened } from './svg/read';
 import { WHITE } from './svg/color';
 import type { Removed } from './svg/file';
 import { MAX_LETTERS } from './svg/xml';
@@ -28,7 +28,7 @@ async function read(file: File, host: Files): Promise<Opened | null> {
 			host.fail('This SVG is too large to open here.');
 			return null;
 		}
-		opened = openSvg(await file.text(), { ...host, measure: measurer('sans-serif') });
+		opened = await openAway(file);
 	} catch (err) {
 		host.fail(whyNot(err));
 		return null;
@@ -44,9 +44,15 @@ async function read(file: File, host: Files): Promise<Opened | null> {
 	});
 	const ids = files.length ? await host.addPictures(files) : [];
 	if (!ids) return null;
-	const shapes = opened.shapes.map((s) =>
-		s.imageId ? { ...s, imageId: ids[Number(s.imageId.slice('picture:'.length))] ?? null } : s
-	);
+	const own = new Map(opened.shapes.map((s) => [s.id, host.newId()]));
+	let key: string | null = null;
+	const shapes = opened.shapes.map((s): Shape => ({
+		...s,
+		id: own.get(s.id)!,
+		sortKey: (key = host.keyBetween(key, null)),
+		imageId: s.imageId && (ids[Number(s.imageId.slice('picture:'.length))] ?? null),
+		style: { ...s.style, ...(s.style.in && { in: own.get(s.style.in) }) }
+	}));
 	return { ...opened, shapes };
 }
 

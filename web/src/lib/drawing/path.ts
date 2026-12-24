@@ -146,7 +146,8 @@ export function boundsOfParts(parts: PathPart[]): Box {
 /** What a path's points are stretched by to fill its box. */
 export function stretch(s: Shape): Point {
 	const [w, h] = s.style.frame ?? [0, 0];
-	return [w > 0 ? s.box.w / w : 1, h > 0 ? s.box.h / h : 1];
+	// One of next to nothing is none: what is stretched from it would be past all numbers.
+	return [w >= 0.01 ? s.box.w / w : 1, h >= 0.01 ? s.box.h / h : 1];
 }
 
 /** A path's parts where they are in the drawing, before it is turned. */
@@ -159,6 +160,28 @@ export function partsOf(s: Shape): PathPart[] {
 				: []
 			: unpack(s.points);
 	return mapParts(parts, ([x, y]) => [s.box.x + x * kx, s.box.y + y * ky]);
+}
+
+/** About how long lines are, along the handles of their curves. */
+export function lengthOf(parts: PathPart[]): number {
+	let sum = 0;
+	for (const { nodes, closed } of parts) {
+		let at = nodes[0]?.at;
+		const go = (to?: Point) => {
+			if (!to) return;
+			sum += Math.hypot(to[0] - at[0], to[1] - at[1]);
+			at = to;
+		};
+		nodes.forEach((n, i) => {
+			if (i) {
+				go(nodes[i - 1].after);
+				go(n.before);
+			}
+			go(n.at);
+		});
+		if (closed) go(nodes[0]?.at);
+	}
+	return sum;
 }
 
 /** A path's box, points and frame, for parts that are where they are in the drawing. */

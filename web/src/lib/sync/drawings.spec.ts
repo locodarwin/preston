@@ -69,6 +69,15 @@ describe('changes to a drawing', () => {
 		await writeShapes(ws, 'n1', id, [{ id: a.id, set: { style: { bold: null, turn: 45 } } }]);
 		expect(valuesOf(a.id).style).toEqual({ fill: 'blue', turn: 45, later: { x: 1 } });
 	});
+	it('leave out an old color that is none, which the server would refuse the change for', async () => {
+		const id = await makeDrawing(ws, 'n1', 'ada', starter);
+		const [a] = shapesOf(ws, 'n1', id);
+		await engine.mutate(ws, 'drawing_shape', a.id, {
+			style: { fill: 'Yellow', stroke: 'light blue', later: 1 }
+		});
+		await writeShapes(ws, 'n1', id, [{ id: a.id, set: { style: { bold: true } } }]);
+		expect(valuesOf(a.id).style).toEqual({ fill: 'Yellow', bold: true, later: 1 });
+	});
 	it('bring back a shape that was deleted, as it was', async () => {
 		const id = await makeDrawing(ws, 'n1', 'ada', starter);
 		const now = () => shapesOf(ws, 'n1', id).sort((x, y) => (x.sortKey < y.sortKey ? -1 : 1));

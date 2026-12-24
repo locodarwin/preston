@@ -2,12 +2,16 @@
 import type { Font } from './model';
 import type { Measure } from './text';
 
-let canvas: CanvasRenderingContext2D | null | undefined;
+let canvas: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null | undefined;
 
 /** Measures text in a font, or in one of the others it is given. */
 export function measurer(font: string, fonts: Partial<Record<Font, string>> = {}): Measure {
 	canvas ??=
-		typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+		typeof document !== 'undefined'
+			? document.createElement('canvas').getContext('2d')
+			: typeof OffscreenCanvas !== 'undefined'
+				? new OffscreenCanvas(1, 1).getContext('2d')
+				: null;
 	const cache = new Map<string, number>();
 	return (text, size, bold, own) => {
 		const key = `${size}|${bold ? 1 : 0}|${own ?? ''}|${text}`;
