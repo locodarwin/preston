@@ -118,15 +118,6 @@ const WRITE_LATEST = 30_000;
 const TYPED_PAUSE = 1000;
 const TYPED_LATEST = 5000;
 
-/**
- * How long the edits of another window may wait before this one sends them, in milliseconds:
- * longer than typing waits (TYPED_LATEST). If that window said it was closing, at most the other.
- */
-const LEFT_AFTER = TYPED_LATEST + 3000;
-const LEFT_SOON = 400;
-/** The lock a window holds while it has edits in its hands. */
-const lockOf = (id: string) => `preston-window/${id}`;
-
 /** How long an edit that is only in the page may take to reach the server before that is said, in milliseconds. */
 const SENT_WITHIN = 2000;
 
@@ -1440,76 +1431,31 @@ class SyncEngine {
 		this.#letGoOf = undefined;
 		if (!this.#queue.length) return;
 		const held = new Promise<void>((done) => (this.#letGoOf = done));
-		navigator.locks.request(lockOf(this.#window), () => held).catch(() => {});
+		navigator.locks.request(journal.lockOf(this.#window), () => held).catch(() => {});
 	}
 
 	#leftElsewhere: (() => void) | undefined;
-	/**
-	 * Sends what other windows made and did not get to send before they closed. A window says
-	 * so as it goes. One that crashed can't: its edits in the outbox go once they have waited
-	 * longer than any window that is there would let them. What is only in the journal is
-	 * still in its maker's hands, and is taken over once that has let go of it, or its lock
-	 * is free. Without locks (plain HTTP) nothing tells a window that crashed from a slow one:
-	 * then the next window that opens has it (#recover).
-	 */
+	/** Takes over what other windows leave as they close (left.ts), and leaves what this one does. */
 	#watchLeft() {
 		this.#leftElsewhere?.();
-		const stopped = new AbortController();
-		const { signal } = stopped;
-		let oldest: number | undefined;
-		let late: ReturnType<typeof setTimeout> | undefined;
-		const stop = follow(
-			async () => local.outbox.orderBy('n').filter(this.#goes).first(),
-			(first) => {
-				if (first?.n === oldest) return;
-				oldest = first?.n;
-				clearTimeout(late);
-				if (first) late = setTimeout(() => void this.#sendLeft(), LEFT_AFTER);
-			},
-			(err) => console.warn('Preston: what other windows left is not followed:', err)
-		);
-		let soon: ReturnType<typeof setTimeout> | undefined;
-		const takeSoon = () => {
-			// Not all windows at once: the first has it, and the others find nothing.
-			soon ??= setTimeout(() => {
-				soon = undefined;
-				this.#takeOver(this.#journalOf(''));
-				void this.#sendLeft();
-			}, LEFT_SOON * Math.random());
-		};
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
-		const asked = new Set<string>();
-		const ask = (by: string) => {
-			if (!navigator.locks || asked.has(by)) return;
-			asked.add(by);
-			setTimeout(async () => {
-				const keys = new Set(signal.aborted ? [] : this.#journalOf(by).map((e) => e.key));
-				const take = () => this.#takeOver(this.#journalOf(by).filter((e) => keys.has(e.key)));
-				if (keys.size) await navigator.locks.request(lockOf(by), { signal }, take).catch(() => {});
-				asked.delete(by);
-				if (!signal.aborted) look();
-			}, LEFT_AFTER);
-		};
-		const look = () => {
-			for (const { by } of this.#journalOf()) {
-				if (by === '') takeSoon();
-				else if (by) ask(by);
-			}
-		};
-		const heard = (e: StorageEvent) => {
-			if (journal.saysLeft(e)) takeSoon();
-			else if (e.key === journal.KEY && e.newValue) look();
-		};
-		window.addEventListener('storage', heard);
 		window.addEventListener('pagehide', this.#pageLeft);
 		window.addEventListener('pageshow', this.#back);
-		look();
+		let isOver = false;
+		let stop = () => {};
+		import('./left')
+			.then(({ watchLeft }) => {
+				if (isOver) return;
+				stop = watchLeft({
+					goes: this.#goes,
+					journalOf: (by) => this.#journalOf(by),
+					take: (entries) => this.#takeOver(entries),
+					send: () => this.#sendLeft()
+				});
+			})
+			.catch((err) => console.warn('Preston: other windows are not followed:', err));
 		this.#leftElsewhere = () => {
+			isOver = true;
 			stop();
-			stopped.abort();
-			clearTimeout(late);
-			clearTimeout(soon);
-			window.removeEventListener('storage', heard);
 			window.removeEventListener('pagehide', this.#pageLeft);
 			window.removeEventListener('pageshow', this.#back);
 		};

@@ -162,7 +162,10 @@ export function hand(from: string, to: string, keys?: ReadonlySet<string>) {
 	}
 }
 
-const LEFT = 'preston.left';
+/** The lock a window holds while it has edits in its hands. */
+export const lockOf = (id: string) => `preston-window/${id}`;
+
+export const LEFT = 'preston.left';
 /** Tells the other windows that this one closes with edits it has not sent. */
 export function sayLeft() {
 	try {
@@ -172,7 +175,6 @@ export function sayLeft() {
 		// They find out in a while.
 	}
 }
-export const saysLeft = (e: StorageEvent) => e.key === LEFT && !!e.newValue;
 
 /** The edits kept and never cleared, one by one, as the outbox has them. */
 export function edits(): { ws: string; op: Op; schema: number; user?: string }[] {

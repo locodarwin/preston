@@ -171,7 +171,7 @@ When the journal has no room either, the edit is in the page and nowhere else. T
 
 Every window has the notes in memory for itself, as far as it has heard. IndexedDB and the outbox are shared. So an edit writes only the fields it changed into the stored row, and only where they are newer (`#putParts`), and what a window hears from the server goes into the stored rows field by field too (`#store`). If the stored copy goes further than what the window has heard, its change number stays, and a row that is not in it is not put back. If another window put an older copy there, the window asks again for what came after that one. If another deleted it, the changes alone would be part of a copy, so it is made again whole.
 
-A window can close, or crash, with edits it has not sent. The windows that are left send them (`#watchLeft` in `sync/engine.svelte.ts`):
+A window can close, or crash, with edits it has not sent. The windows that are left send them (`sync/left.ts`):
 
 - As its page goes, a window with something unsent takes its name off its entries in the journal and says that it is closing (`journal.sayLeft`, which the others hear as a storage event). Within half a second one of them puts those entries in its own queue, shows them, and sends all that waits. A page the browser had only put away takes back the entries that are left when it is shown again.
 - A window that crashed says nothing. Its edits in the outbox go when the oldest has waited eight seconds, longer than typing waits for a pause, so nobody's typing is sent letter by letter by another window.
