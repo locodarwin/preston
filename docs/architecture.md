@@ -276,6 +276,10 @@ Everything typed is saved on the device half a second after the first key that i
 
 A field's saves while someone types without a pause are one step of the app's undo (`goesOn` in `sync/steps.ts`). It ends when they pause, leave the field or do something else. A note's text has an undo of its own, which saving has no part in.
 
+A field goes to the server whole, so while someone types in one, each save takes the place of the one before it in the outbox, unless something else was done to the field between them (`#goesOver`). It is sent after a second's pause, when the field is left or the app is put aside, and every five seconds if they go on. Lists are sent save by save, as each says what it changed.
+
+A note's title that is emptied is saved only when the field is left. Without a title a note goes by its first line, and links worded like that on purpose would change along with those to its title.
+
 ## Leaving a device
 
 A session ends when someone signs out here, in another tab or from another device, or when it gets too old. The device's copy of the notebooks goes then. What the person wrote and never sent does not go with it unless they said so. The code is `web/src/lib/signout.ts`.
