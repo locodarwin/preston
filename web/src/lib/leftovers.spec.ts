@@ -56,6 +56,12 @@ const ALLOWED: { why: string; in?: RegExp; words: RegExp }[] = [
 		words: /wikis?/gi
 	},
 	{
+		why: 'the apps that notes are imported from, and what those call things',
+		in: /^web\/src\/lib\/import\/(?:daphne|mila|kinds|index|sources\.spec)\.ts$|^web\/src\/lib\/components\/exchange\/ImportDialog\.svelte$|^web\/src\/lib\/help\/(?:topics\/import-and-export\.svelte|index\.ts)$/,
+		words:
+			/daphne|\bwikis?\b|\bproject_id\b|\bprojects?\b|\blibrary\b|\bbooks?\b|\bcompendium\b|\bmanuscript\b|kind: "scene"|\bpage[_-](?:attachments?|drawings?|comments?|id)\b/gi
+	},
+	{
 		why: "Playwright's projects",
 		in: /^(?:web\/.+\.config\.ts|web\/e2e\/.+|Makefile|\.github\/workflows\/.+)$/,
 		words: /\bprojects: \[|--project\b|\.project\.(?:use|name)\b|\bThe last project\b/g

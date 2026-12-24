@@ -291,6 +291,9 @@ const DEFINITION =
 const REFERENCE = /\[((?:[^[\]\\\n]|\\.){1,200})\]/g;
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
+/** The editor's schema, which what an import makes has to fit. */
+export const editorSchema = () => parts().schema;
+
 /** Reads Markdown as blocks the editor can hold. */
 export async function readMarkdown(
 	source: string,
@@ -475,7 +478,7 @@ function numbered(block: JSONContent, names: Map<number, string>): MarkdownBlock
 
 function parse(md: string): JSONContent[] {
 	if (!md.trim()) return [];
-	const { manager, schema } = parts();
+	const { manager } = parts();
 	let nodes: JSONContent[];
 	try {
 		nodes = manager.parse(md).content ?? [];
@@ -483,6 +486,12 @@ function parse(md: string): JSONContent[] {
 		// Nested past what can be read: its words are still there.
 		return words(md);
 	}
+	return asHeld(nodes);
+}
+
+/** Nodes as blocks that the editor's schema takes, or as their words where it can't. */
+export function asHeld(nodes: JSONContent[]): JSONContent[] {
+	const { schema } = parts();
 	return flowToBlocks(nodes.flatMap(held)).map((n) => {
 		try {
 			if (depthOf(n) > 60) throw new Error('deep');

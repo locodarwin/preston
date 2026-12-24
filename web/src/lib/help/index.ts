@@ -329,6 +329,15 @@ export const HELP: Topic[] = [
 			'word',
 			'docx',
 			'html',
+			'obsidian',
+			'evernote',
+			'google keep',
+			'notion',
+			'joplin',
+			'dokuwiki',
+			'mila',
+			'daphne',
+			'html',
 			'download'
 		],
 		sections: [
@@ -348,6 +357,11 @@ export const HELP: Topic[] = [
 				keywords: ['folders', 'preston.json', 'read']
 			},
 			{ id: 'importing', title: 'Importing', keywords: ['bring in', 'another notebook', 'undo'] },
+			{
+				id: 'from',
+				title: 'From other apps',
+				keywords: ['obsidian', 'evernote', 'keep', 'notion', 'joplin', 'dokuwiki', 'mila', 'daphne']
+			},
 			{
 				id: 'updating',
 				title: 'Updating notes that are there',

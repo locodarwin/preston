@@ -9,10 +9,9 @@
 	interface Props {
 		/** What it takes, in words. */
 		hint: string;
-		accept: string;
 		onpick: (files: PickedFile[]) => void;
 	}
-	let { hint, accept, onpick }: Props = $props();
+	let { hint, onpick }: Props = $props();
 	let over = $state(false);
 	let files = $state<HTMLInputElement>();
 	let folder = $state<HTMLInputElement>();
@@ -64,7 +63,6 @@
 		bind:this={files}
 		type="file"
 		multiple
-		{accept}
 		hidden
 		onchange={(e) => chosen(e.currentTarget, false)}
 	/>

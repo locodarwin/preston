@@ -1,10 +1,12 @@
 <script lang="ts">
-	// Imports a file into a notebook: reads it, shows what would be made, and makes it, all of it
-	// or nothing. One undo takes it back.
+	// Imports into a notebook: an export of Preston's, or files and exports of other apps, which
+	// are made into one here first. Shows what would be made, and makes it, all of it or nothing.
+	// One undo takes it back.
 	import { onDestroy } from 'svelte';
 	import { announce } from '../../announce.svelte';
 	import { api, call, messageOf } from '../../api/client';
 	import type { PickedFile } from '../../import/run';
+	import type { Notice } from '../../import/types';
 	import { mayEdit } from '../../subnotebookRole';
 	import { engine } from '../../sync/engine.svelte';
 	import {
@@ -37,6 +39,8 @@
 	let working = $state<{ label: string; value: number } | null>(null);
 	/** What was sent and not imported yet, and what importing it would make. */
 	let sent = $state.raw<{ id: string; look: ImportLook } | null>(null);
+	/** Where it came from, and what was left behind on the way, when it is no export of Preston's. */
+	let foreign = $state.raw<{ app: string; notices: Notice[] } | null>(null);
 	let isLooking = $state(false);
 	let job: AbortController | undefined;
 	onDestroy(() => {
@@ -61,13 +65,22 @@
 	async function pick(files: PickedFile[]) {
 		const mine = (job = new AbortController());
 		error = '';
-		if (files.length !== 1) {
-			error = 'Choose one .zip that Preston exported.';
-			return;
-		}
-		working = { label: 'Sending the file…', value: 0 };
+		foreign = null;
+		working = { label: 'Reading the files…', value: 0 };
 		try {
-			const made = await sendImport(ws, files[0].bytes as Blob, into, {
+			let file = files[0]?.bytes as Blob;
+			// The server reads its own export, however large. All else is made into one here.
+			if (files.length !== 1 || !(await isOurs(file))) {
+				const { convertPicked } = await import('../../import/run');
+				const { KINDS } = await import('../../import/kinds');
+				const read = await convertPicked(files, {
+					signal: mine.signal,
+					onProgress: (value) => (working = { label: 'Reading the files…', value })
+				});
+				file = read.zip;
+				if (read.kind !== 'preston') foreign = { app: KINDS[read.kind], notices: read.notices };
+			}
+			const made = await sendImport(ws, file, into, {
 				signal: mine.signal,
 				onProgress: (value) =>
 					(working = { label: value < 1 ? 'Sending the file…' : 'Reading it…', value })
@@ -80,6 +93,21 @@
 		} finally {
 			working = null;
 		}
+	}
+
+	/** Whether a file is an export of Preston's, by the names of what is in it. */
+	async function isOurs(file: Blob): Promise<boolean> {
+		if (!file?.size) return false;
+		const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+		if (head[0] !== 0x50 || head[1] !== 0x4b) return false;
+		// The list of a zip's files is at its end, each after 46 bytes of its own.
+		const end = await file.slice(Math.max(0, file.size - (32 << 20))).arrayBuffer();
+		const list = new TextDecoder('latin1').decode(end);
+		for (let at = 0; (at = list.indexOf('preston.json', at) + 1);) {
+			const from = list.lastIndexOf('PK\x01\x02', at);
+			if (from >= 0 && /^(?:[^/]{1,200}\/)?$/.test(list.slice(from + 46, at - 1))) return true;
+		}
+		return false;
 	}
 
 	let asked = 0;
@@ -160,16 +188,20 @@
 	{#if working}
 		<Progress label={working.label} value={working.value} />
 	{:else if !sent}
-		<FileDrop
-			hint="Drop a .zip that Preston exported here."
-			accept=".zip"
-			onpick={(f) => void pick(f)}
-		/>
+		<FileDrop hint="Drop files or a folder here." onpick={(f) => void pick(f)} />
+		<p>
+			An export from Preston, Obsidian, Evernote, Google Keep, Notion, Joplin, DokuWiki, Mila or
+			Daphne, or Markdown, text, HTML and Word files. You see what will be made before anything is.
+		</p>
 		<p><HelpLink topic="import-and-export">About imports</HelpLink></p>
 	{:else}
 		<p>
-			{sent.look.name}, exported {sent.look.by ? `by ${sent.look.by} ` : ''}on
-			{new Date(sent.look.made).toLocaleDateString('en-US', { dateStyle: 'medium' })}.
+			{#if foreign}
+				{sent.look.name}, from {foreign.app}.
+			{:else}
+				{sent.look.name}, exported {sent.look.by ? `by ${sent.look.by} ` : ''}on
+				{new Date(sent.look.made).toLocaleDateString('en-US', { dateStyle: 'medium' })}.
+			{/if}
 		</p>
 		<label class="field">
 			<span>Goes into</span>
@@ -189,12 +221,15 @@
 			</p>
 		{/if}
 		<NoticeList
-			notices={sent.look.notices.map((message) => ({
-				kind: 'left-out' as const,
-				where: '',
-				message,
-				count: 1
-			}))}
+			notices={[
+				...(foreign?.notices ?? []),
+				...sent.look.notices.map((message) => ({
+					kind: 'left-out' as const,
+					where: '',
+					message,
+					count: 1
+				}))
+			]}
 		/>
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}

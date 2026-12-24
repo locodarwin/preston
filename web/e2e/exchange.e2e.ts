@@ -1,6 +1,7 @@
 // A subnotebook goes out as a file and comes back in: from the menus, with a look at what will
 // be made, and one undo for all of it.
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { zip } from '../src/lib/import/zipFixture';
 import { expect, test, type Page } from './test';
 import { axe } from './axe';
 import { apiCall, hold, makeSubnotebook, OWNER } from './helpers';
@@ -106,4 +107,46 @@ test('a note is exported as a page, as a Word file and to print', async ({ page 
 	const printed = page.frameLocator('iframe[title="What is printed"]').locator('body');
 	await expect(printed).toContainText('Beans and peas');
 	await expect(printed.getByRole('heading', { name: 'Beds' })).toBeAttached();
+});
+
+test('a folder from another app is looked at, imported and undone', async ({ page }) => {
+	await page.goto('/');
+	const ws: string = (await apiCall(page, 'POST', '/notebooks', { name: `From ${Date.now()}` }))
+		.body.id;
+	const packed = test.info().outputPath('Vault.zip');
+	await writeFile(
+		packed,
+		zip({
+			'Vault/Day.md':
+				'---\ntags: [home]\ncost: 41\n---\nSaw [[Roof|the roof]] and [[Nobody]].\n\n![[tile.svg]]\n\n![far](https://example.com/x.png)',
+			'Vault/Jobs/Roof.md': '- [x] ==Tiles==\n',
+			'Vault/tile.svg':
+				'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" onload="alert(1)"><rect width="20" height="20"/></svg>'
+		})
+	);
+	await page.goto(`/settings/w/${ws}/general`);
+	await page.getByRole('button', { name: 'Import' }).click();
+	const dialog = page.getByRole('dialog', { name: /^Import into/ });
+	const choosing = page.waitForEvent('filechooser');
+	await dialog.getByRole('button', { name: 'Choose files' }).click();
+	await (await choosing).setFiles(packed);
+	await expect(dialog.getByRole('region', { name: 'What will be made' })).toContainText(
+		'1 subnotebook, 3 notes'
+	);
+	await expect(dialog).toContainText('Pictures on other sites are now links');
+	await axe(page);
+	await dialog.getByRole('button', { name: 'Import' }).click();
+	await expect(page.getByText('Imported Vault: 3 notes').first()).toBeVisible();
+
+	const list = (await apiCall(page, 'GET', `/notebooks/${ws}/notes`)).body.items;
+	const [day, roof] = ['Day', 'Roof'].map((t) =>
+		list.find((n: { title: string }) => n.title === t)
+	);
+	expect(day.tags).toEqual(['home']);
+	expect(day.body).toContain(`[the roof](/notes?note=${roof.id})`);
+	expect(day.body).toMatch(/!\[\]\(\/api\/v1\/notebooks\/[^)]+\/file\)/);
+	expect(roof.body).toBe('- [x] <mark data-color="yellow">Tiles</mark>');
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByText('The import is undone').first()).toBeVisible();
+	expect(await names(page, ws)).toEqual([]);
 });

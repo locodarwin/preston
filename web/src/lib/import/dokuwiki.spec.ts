@@ -342,12 +342,17 @@ describe("DokuWiki's media", () => {
 			'{{:a:map.png}} {{:b:map.png}} {{:gone.png|A lost map}} {{:bad.svg|A chart}} {{https://example.com/x.png|Far off}} {{:notes.pdf}}',
 			{ 'a:map.png': PNG, 'b:map.png': PNG, 'bad.svg': svg, 'notes.pdf': enc.encode('%PDF') }
 		);
-		expect(out.out.files.map((f) => f.name)).toEqual(['map.png', 'map-2.png', 'notes.pdf']);
-		expect(plain(out.blocks[0])).toContain(
-			'A lost map (gone.png) A chart (bad.svg) Far off notes.pdf'
-		);
+		expect(out.out.files.map((f) => f.name)).toEqual([
+			'map.png',
+			'map-2.png',
+			'bad.svg',
+			'notes.pdf'
+		]);
+		// Only what draws is left of it.
+		expect(new TextDecoder().decode(out.out.files[2].bytes)).not.toMatch(/onload|alert/);
+		expect(plain(out.blocks[0])).toContain('A lost map (gone.png)  Far off notes.pdf');
 		expect(hrefs(out.blocks[0])).toContain('https://example.com/x.png');
-		expect(out.notices.map((n) => n.kind)).toEqual(['missing', 'left-out', 'changed', 'left-out']);
+		expect(out.notices.map((n) => n.kind)).toEqual(['missing', 'changed']);
 	});
 
 	it('can be what a link shows', async () => {

@@ -48,6 +48,43 @@
 	<HelpLink topic="trash">trash</HelpLink>.
 </p>
 
+<h2 id="from" tabindex="-1">From other apps</h2>
+<p>
+	Choose the files, a whole folder, or the .zip as the other app made it. Preston tells what they
+	are by looking inside, and what can't come along before anything is made. Each folder becomes a
+	note with the others under it. Files that no note shows go to Files. Nothing in an imported file
+	runs, and pictures on other sites are links instead of being fetched.
+</p>
+<ul>
+	<li>
+		<strong>Obsidian</strong>, or any folder of Markdown: choose the vault's folder. Links, embedded
+		pictures, tags, other names, properties and dates come along. A note shown inside another
+		becomes a link to it.
+	</li>
+	<li>
+		<strong>Evernote</strong>: export each notebook as an .enex file, and choose them all at once.
+	</li>
+	<li>
+		<strong>Google Keep</strong>: get your notes from Google Takeout, and choose the .zip.
+	</li>
+	<li>
+		<strong>Notion</strong>: export everything as Markdown and CSV. A database is a table.
+	</li>
+	<li>
+		<strong>Joplin</strong>: export everything as a .jex file. Its Markdown folder works too,
+		without its tags.
+	</li>
+	<li><strong>DokuWiki</strong>: choose its data folder, or a .zip with pages and media in it.</li>
+	<li>
+		<strong>Mila</strong>: choose the JSON export of a workspace. Only its wiki pages are imported,
+		without their comments.
+	</li>
+	<li><strong>Daphne</strong>: choose the .daphne.zip of a book or a library.</li>
+	<li>
+		<strong>Word, HTML and text</strong>: choose the files. Save older Word files as .docx first.
+	</li>
+</ul>
+
 <h2 id="updating" tabindex="-1">Updating notes that are there</h2>
 <p>
 	When the notes are there already, Update what is there brings them up to date instead of making

@@ -174,9 +174,9 @@ describe('a folder of files', () => {
 		});
 		expect(out.notes.map((p) => [p.path, p.parent, p.title])).toEqual([
 			['index', null, 'Home'],
-			['people/people', null, 'People'],
-			['people/crew', 'people/people', 'Crew'],
-			['people/crew/tomas', 'people/crew', 'Tomas'],
+			['people/people', null, 'people'],
+			['people/crew', 'people/people', 'crew'],
+			['people/crew/tomas', 'people/crew', 'tomas'],
 			['people/mara vell', 'people/people', 'Mara Vell']
 		]);
 		expect(hrefs(out.notes[0].body)).toEqual([
@@ -258,12 +258,16 @@ describe('files that mean harm', () => {
 		expect(() => given([{ path: '../a.md', bytes: PNG }])).toThrow(ImportError);
 		expect(() => given([{ path: 'C:\\a.md', bytes: PNG }])).toThrow(ImportError);
 		expect(() => openZip(zip({ '/etc/a.md': 'x' }))).toThrow(/outside/);
-		await expect(notes({ 'a.png': PNG })).rejects.toThrow(/no Markdown/);
+		await expect(notes({ 'a.png': PNG })).rejects.toThrow(/no notes there/);
 		await expect(notes({ 'a.md': new Uint8Array(100) })).rejects.toThrow(/no text/);
 		const out = await note(
 			'![x](data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9IngoKSI+PC9zdmc+) ![y](data:image/png;base64,iVBORw0KGgoBAgM=) ![z](../../../etc/passwd)'
 		);
-		expect(out.files.map((f) => [f.name, f.mime])).toEqual([['image-1.png', 'image/png']]);
+		expect(out.files.map((f) => [f.name, f.mime])).toEqual([
+			['image-1.svg', 'image/svg+xml'],
+			['image-2.png', 'image/png']
+		]);
+		expect(new TextDecoder().decode(out.files[0].bytes)).not.toMatch(/onload/);
 	});
 
 	it('of odd front matter lose nothing', () => {
