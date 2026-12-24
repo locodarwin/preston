@@ -329,7 +329,9 @@ export const HELP: Topic[] = [
 					'note',
 					'tip',
 					'warning',
-					'divider'
+					'divider',
+					'emoji',
+					'smiley'
 				]
 			},
 			{

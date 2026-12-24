@@ -80,6 +80,10 @@
 </p>
 <p>A checklist's boxes tick as you click them.</p>
 <p>
+	Type <code>:</code> and the first letters of a word for an emoji, as in <code>:sm</code> for a
+	smile. Choose with the arrow keys and Enter, or type the whole name and another <code>:</code>.
+</p>
+<p>
 	In a table, Tab goes to the next cell, and from the last cell makes a new row. Select words in a
 	table and the bar also adds rows and columns and deletes them, or the whole table<Keys
 		id="doc.toolbar"
