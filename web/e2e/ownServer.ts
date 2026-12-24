@@ -14,6 +14,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { HOST } from '../playwright.config';
 import { apiCall, atHome } from './helpers';
 import { newestLinkIn, newLinkIn } from './mail';
 
@@ -78,7 +79,7 @@ export class OwnServer {
 	}
 
 	/** With a host, the browser has to be told where that is (--host-resolver-rules). */
-	static async start(name: string, host = 'localhost'): Promise<OwnServer> {
+	static async start(name: string, host = HOST): Promise<OwnServer> {
 		const dir = join(OWN, name);
 		rmSync(dir, { recursive: true, force: true });
 		mkdirSync(join(dir, 'mail'), { recursive: true });
@@ -194,8 +195,9 @@ export class OwnServer {
 		await page.getByLabel('Name').fill('Ada');
 		await page.getByLabel('Email').fill(EMAIL);
 		await page.getByRole('button', { name: 'Create account' }).click();
-		// There are passkeys on localhost only.
-		if (this.host === 'localhost') await page.getByRole('button', { name: 'Skip for now' }).click();
+		// No passkeys without HTTPS, but on localhost.
+		if (await page.evaluate(() => isSecureContext))
+			await page.getByRole('button', { name: 'Skip for now' }).click();
 		await atHome(page);
 		return { context, page };
 	}
