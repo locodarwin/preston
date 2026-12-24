@@ -123,3 +123,60 @@ func TestDeletedNotesAreInTheTrash(t *testing.T) {
 		}
 	})
 }
+
+// A note says who last changed it: its title, its text or a field of it. Only a change of
+// that person is told to devices, and nobody else can set it.
+func TestWhoLastChangedANote(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := newTree(t, d)
+		s.gives("member", s.subnotebook, "editor")
+		owner, member := s.users["owner"], s.users["member"]
+		by := func(what, note, want string) {
+			t.Helper()
+			if got := s.rowFields("note", note)["changed_by"]; got != want {
+				t.Errorf("%s: %v, want %v", what, got, want)
+			}
+			// What a device was told comes to the same.
+			var told any
+			for _, c := range s.changes("owner", 0) {
+				if v, ok := c.Fields["changed_by"]; ok && c.ID == note {
+					told = v
+				}
+			}
+			if told != want {
+				t.Errorf("%s: devices were told %v, want %v", what, told, want)
+			}
+		}
+		at := func(note string) any {
+			t.Helper()
+			var at time.Time
+			must(t, d.QueryRow("SELECT updated_at FROM notes WHERE id = '"+note+"'").Scan(&at))
+			return at.UTC()
+		}
+		by("made", s.note, owner)
+		s.all("member", op("note", s.note, s.at(5, "b"), map[string]any{"title": "Korrin Vale"}))
+		by("a title", s.note, member)
+		before := s.seq()
+		s.all("member", op("note", s.note, s.at(6, "b"), map[string]any{"title": "Korrin V."}))
+		for _, c := range s.changes("owner", before) {
+			if _, ok := c.Fields["changed_by"]; ok {
+				t.Error("it was told again, though it is the same person")
+			}
+		}
+		s.all("owner", op("note_update", uuid.NewString(), s.at(7, "a"), typed(t, s.note, 77, "More of it.")))
+		by("text", s.note, owner)
+		was := at(s.note)
+		s.all("member", op("note_field", s.field, s.at(60, "b"), map[string]any{"value": "The rock"}))
+		by("a field", s.note, member)
+		if is := at(s.note); is != was {
+			t.Errorf("a field moved the note's time from %v to %v", was, is)
+		}
+		// An older edit that comes late changes what it is newest on, but is not the last one.
+		s.all("owner", op("note", s.note, s.at(8, "a"), map[string]any{"aliases": list{"Kor"}}))
+		by("an older edit", s.note, member)
+		if res := s.push("member", op("note", s.under, s.at(9, "b"), map[string]any{"changed_by": owner})); res[0].Status != "rejected" {
+			t.Errorf("someone says themselves who changed a note: %+v", res)
+		}
+		by("untouched", s.under, owner)
+	})
+}

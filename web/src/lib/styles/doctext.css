@@ -215,3 +215,9 @@
 		background: Highlight;
 	}
 }
+
+/* The words a note was opened at from search (docs/wordsAt.ts). */
+::highlight(found-words) {
+	background-color: var(--highlight-yellow, #fff176);
+	color: var(--highlight-text, #1c1917);
+}

@@ -92,7 +92,7 @@ func newSecrets(t *testing.T, d *db.DB) *secrets {
 		t.Fatalf("taking a note back = %d %v", resp.StatusCode, out)
 	}
 	// What stays where it was is no secret.
-	for _, entity := range []string{"subnotebook", "folder", "file", "file_version", "dictionary_word"} {
+	for _, entity := range []string{"subnotebook", "folder", "file", "file_version", "dictionary_word", "saved_search"} {
 		delete(taken, entity)
 	}
 	b.list = []secret{
@@ -127,6 +127,7 @@ func (b *secrets) fill(c *client, word, about, subnotebook string) map[string]st
 	r["drawing_shape"] = c.make(b.ws, "drawing-shapes", map[string]any{"note_id": r["note"], "drawing_id": r["note_drawing"], "kind": "rect",
 		"text": word, "box": map[string]any{"x": 1, "y": 1, "w": 9, "h": 9}})
 	r["dictionary_word"] = c.make(b.ws, "dictionary-words", list)
+	r["saved_search"] = c.make(b.ws, "saved-searches", map[string]any{"name": word, "query": word})
 	r["note_attachment"] = b.s.uploadTo(b.t, c, "/notebooks/"+b.ws+"/notes/"+r["note"]+"/attachments")
 	code, up := b.s.uploadFile(b.t, c, "/notebooks/"+b.ws+"/file-uploads", file, label+".txt", label)
 	if code != 201 {

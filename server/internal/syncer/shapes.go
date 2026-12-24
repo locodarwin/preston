@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/locodarwin/preston/server/internal/accounts"
+	"github.com/locodarwin/preston/server/internal/find"
 	"github.com/locodarwin/preston/server/internal/notetemplates"
 )
 
@@ -262,4 +263,67 @@ func templateFields(stored any) []notetemplates.Field {
 	var out []notetemplates.Field
 	_ = json.Unmarshal([]byte(text), &out)
 	return out
+}
+
+var filtersSchema = []string{"type: array", "maxItems: 4", "items:", "  type: object", "  required: [kind]", "  properties:",
+	"    kind: { type: string, enum: [in, tag, date, by], description: \"What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.\" }",
+	"    id: { type: string, nullable: true, description: \"For in, the subnotebook, or null for your Unfiled; for by, the person.\" }",
+	"    tag: { type: string, description: \"For tag: it, or one inside it.\" }",
+	"    on: { type: string, enum: [changed, made], description: \"For date, which one.\" }",
+	"    when: { type: string, enum: [today, week, month], description: \"For date: the day, week or month it is when the search is run. Without it, from and to.\" }",
+	"    from: { type: string, description: \"For date: that day, as 2026-01-31, or later.\" }",
+	"    to: { type: string, description: \"For date: that day or earlier.\" }"}
+
+// filtersShape: what a saved search picks, one of each kind at most.
+func filtersShape(v any) error {
+	list, ok := v.([]any)
+	if !ok {
+		return errors.New("must be a list of filters")
+	}
+	seen := map[string]bool{}
+	for i, item := range list {
+		f, ok := item.(map[string]any)
+		if !ok {
+			return fmt.Errorf(`filter %d must be an object, such as {"kind":"tag","tag":"house"}`, i+1)
+		}
+		kind, _ := f["kind"].(string)
+		if seen[kind] {
+			return fmt.Errorf("two filters are of the kind %q", kind)
+		}
+		seen[kind] = true
+		id, _ := f["id"].(string)
+		wrong := func(what string) error { return fmt.Errorf("filter %d must have %s", i+1, what) }
+		switch kind {
+		case "in":
+			if none, given := f["id"]; !given || none != nil && !idPattern.MatchString(id) {
+				return wrong("the ID of a subnotebook, or null for Unfiled")
+			}
+		case "by":
+			if !idPattern.MatchString(id) {
+				return wrong("the ID of a person")
+			}
+		case "tag":
+			tag, _ := f["tag"].(string)
+			if err := checkTag(tag); err != nil {
+				return fmt.Errorf("the tag of filter %d %w", i+1, err)
+			}
+		case "date":
+			if on, _ := f["on"].(string); on != "changed" && on != "made" {
+				return wrong("changed or made in on")
+			}
+			if when := f["when"]; when != nil && when != "today" && when != "week" && when != "month" {
+				return wrong("today, week or month in when")
+			}
+			for _, k := range []string{"from", "to"} {
+				if day := f[k]; day != nil {
+					if s, _ := day.(string); !find.IsDay(s) {
+						return wrong("a day, such as 2026-01-31, in " + k)
+					}
+				}
+			}
+		default:
+			return fmt.Errorf("the kind of filter %d must be one of in, tag, date, by", i+1)
+		}
+	}
+	return nil
 }

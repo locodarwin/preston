@@ -6,6 +6,7 @@ import (
 
 	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/authz"
+	"github.com/locodarwin/preston/server/internal/find"
 )
 
 // The synced entities and their fields. The table drives validation, the
@@ -140,6 +141,9 @@ const fieldValueDoc = "What it says, or empty. By kind: short_text, date and cho
 // lockedByDoc says what a note's lock is, for the API reference.
 const lockedByDoc = "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
 
+// changedByDoc says who last changed a note.
+const changedByDoc = "Who last changed it: its title, text, tags, fields or place. Null once their account is gone."
+
 // tagsDoc says what a note's tags are.
 const tagsDoc = "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes."
 
@@ -211,6 +215,7 @@ var entities = map[string]*entity{
 			{name: "unfiled_by", kind: kSelf, nullable: true, doc: unfiledByDoc},
 			{name: "parent_id", kind: kRef, ref: "note", nullable: true, doc: "The note it is under, in the same place, or null at the top. Notes go 64 deep at most."},
 			{name: "created_by", kind: kSelf, required: true, immutable: true},
+			{name: "changed_by", kind: kUser, nullable: true, serverSet: true, doc: changedByDoc},
 			{name: "template_id", kind: kRef, ref: "note_template", nullable: true, doc: "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."},
 			{name: "title", kind: kString, max: 200, def: "", doc: "The title it was given, or empty. name says what it is called without one."},
 			{name: "body", kind: kText, max: 1_000_000, def: "", doc: noteBodyDoc},
@@ -388,6 +393,18 @@ var entities = map[string]*entity{
 			{name: "deleted_at", kind: kTime, nullable: true},
 		},
 	},
+	// A search someone keeps under a name of theirs. Nobody else sees it.
+	"saved_search": {
+		name: "saved_search", table: "saved_searches", privateTo: "user_id",
+		fields: []field{
+			{name: "user_id", kind: kSelf, required: true, immutable: true, doc: "You: nobody else sees it."},
+			{name: "name", kind: kString, required: true, min: 1, max: 100, check: oneLine},
+			{name: "query", kind: kString, def: "", max: find.MaxQuery, check: oneLine, doc: "What is typed to search, as it was typed: see q of GET .../notes."},
+			{name: "filters", kind: kJSON, max: 5_000, def: []any{}, shape: filtersShape, schema: filtersSchema, doc: "What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing."},
+			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
+			{name: "deleted_at", kind: kTime, nullable: true},
+		},
+	},
 	"notebook_theme": {
 		name: "notebook_theme", table: "notebook_themes", notebookWide: true, adminsOnly: true,
 		fields: []field{
@@ -409,7 +426,7 @@ var entities = map[string]*entity{
 // syncOrder is the order bootstrap reads entities in: parents first.
 var syncOrder = []string{"subnotebook", "note_template", "note", "note_update",
 	"note_thread", "note_comment", "note_attachment", "note_field", "note_drawing", "drawing_shape", "folder", "file", "file_version", "note_file",
-	"dictionary_word", "notebook_theme"}
+	"dictionary_word", "saved_search", "notebook_theme"}
 
 func validID(s string) error {
 	if !idPattern.MatchString(s) {

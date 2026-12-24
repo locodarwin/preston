@@ -243,6 +243,11 @@ func TestTemplatesChangeNoNote(t *testing.T) {
 		aged := syncer.NoteFieldID(s.note, "age")
 		s.all("member", op("note_field", aged, s.at(2, "b"), fieldOn(s.note, "age", "Age", "number", "34")))
 		after := s.sees("member")
+		// That alone is a change to the note: the member's.
+		if after[s.note]["changed_by"] != s.users["member"] {
+			t.Errorf("last changed by %v", after[s.note]["changed_by"])
+		}
+		after[s.note]["changed_by"] = before[s.note]["changed_by"]
 		for _, id := range []string{s.note, s.field} {
 			if fmt.Sprint(before[id]) != fmt.Sprint(after[id]) {
 				t.Errorf("a note changed with its template:\n %v\n %v", before[id], after[id])

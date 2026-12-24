@@ -10,7 +10,6 @@
 	import PlaceHead from '#lib/components/PlaceHead.svelte';
 	import SubnotebookTabs from '#lib/components/SubnotebookTabs.svelte';
 	import { subnotebookActions } from '#lib/contextMenu.svelte.js';
-	import { archiveSubnotebook } from '#lib/menus.js';
 	import { pagePart } from '#lib/pagePart.js';
 	import { mayEdit, mayRun } from '#lib/subnotebookRole.js';
 	import { session } from '#lib/session.svelte.js';
@@ -78,7 +77,10 @@
 				This subnotebook is archived.
 				{#if mayEdit(ws, subnotebook.id)}<Button
 						size="sm"
-						onclick={() => void archiveSubnotebook(ws, subnotebook, false)}>Take it out</Button
+						onclick={() =>
+							void import('#lib/menus.js').then((m) =>
+								m.archiveSubnotebook(ws, subnotebook, false)
+							)}>Take it out</Button
 					>{/if}
 			</p>
 		{/if}

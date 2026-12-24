@@ -21,6 +21,7 @@ const PUT = Symbol('put back');
 const FROM_ROWS = Symbol('rows');
 
 export const NOT_READY = 'This note can be restored once this device has synced.';
+const LATER = 'This can be done once this device has synced.';
 
 /** Brings a document up to the note's rows. */
 function takeRows(doc: Y.Doc, ws: string, noteId: string) {
@@ -28,10 +29,10 @@ function takeRows(doc: Y.Doc, ws: string, noteId: string) {
 }
 
 /**
- * What a change to a document added to it, saved as a row of the note's. It is
- * no typing, so the note's history has the text as it was until now.
+ * What a change to a document added to it, saved as a row of the note's. With `restore`
+ * the note's history has the text as it was until now.
  */
-async function save(ws: string, noteId: string, doc: Y.Doc, change: () => void) {
+async function save(ws: string, noteId: string, doc: Y.Doc, restore: boolean, change: () => void) {
 	const made: Uint8Array[] = [];
 	const heard = (update: Uint8Array) => void made.push(update);
 	doc.on('update', heard);
@@ -44,7 +45,7 @@ async function save(ws: string, noteId: string, doc: Y.Doc, change: () => void) 
 		'note_update',
 		uuid(),
 		{ note_id: noteId, data, deleted_at: null },
-		{ undoable: false, restore: true }
+		{ undoable: false, ...(restore ? { restore } : {}) }
 	);
 	return true;
 }
@@ -61,30 +62,46 @@ export async function putText(
 	markdown: string,
 	only: (rows: Row[], now: PNode[]) => Row[] = (rows) => rows
 ): Promise<(() => Promise<boolean>) | null> {
+	const then = blocksToPut(markdown, noteSchema());
+	return editText(ws, noteId, true, (now, write) => {
+		const edits = restoring(only(compare(then, now).rows, now), then);
+		const blocks: PNode[] = [...now];
+		// From the last, a run at a time, so that every block between two of
+		// them stays the very same one in the document.
+		for (const { from, to, blocks: put } of [...edits].reverse()) {
+			blocks.splice(from, to - from, ...put);
+			write(blocks);
+		}
+	});
+}
+
+/**
+ * Has `edit` write other blocks than a note's text has now, as often as it likes. Returns
+ * the same as putText. `restore` is for a text of its history.
+ */
+export async function editText(
+	ws: string,
+	noteId: string,
+	restore: boolean,
+	edit: (now: PNode[], write: (blocks: PNode[]) => void) => void
+): Promise<(() => Promise<boolean>) | null> {
 	saveTyping();
 	const schema = noteSchema();
-	const then = blocksToPut(markdown, schema);
 	const replica = replicaOf(ws);
 	const rows = replica.noteUpdates(noteId);
 	if (!editable(replica.note(noteId)?.body ?? '', rows))
-		throw new ApiError('not_ready', NOT_READY, 0);
+		throw new ApiError('not_ready', restore ? NOT_READY : LATER, 0);
 	const doc = new Y.Doc();
 	takeRows(doc, ws, noteId);
 	const frag = doc.getXmlFragment(FRAGMENT);
 	const now = readText(frag, schema);
-	const edits = restoring(only(compare(then, now).rows, now), then);
 	const history = undoOf(frag, { trackedOrigins: new Set([PUT]) });
-	const changed = await save(ws, noteId, doc, () =>
-		doc.transact(() => {
-			const blocks: PNode[] = [...now];
-			// From the last, a run at a time, so that every block between two of
-			// them stays the very same one in the document.
-			for (const { from, to, blocks: put } of [...edits].reverse()) {
-				blocks.splice(from, to - from, ...put);
-				const all = blocks.length ? [...blocks] : [schema.nodes.paragraph.create()];
-				writeText(frag, schema.topNodeType.create(null, all));
-			}
-		}, PUT)
+	const write = (blocks: PNode[]) => {
+		const all = blocks.length ? [...blocks] : [schema.nodes.paragraph.create()];
+		writeText(frag, schema.topNodeType.create(null, all));
+	};
+	const changed = await save(ws, noteId, doc, restore, () =>
+		doc.transact(() => edit(now, write), PUT)
 	);
 	if (!changed) {
 		doc.destroy();
@@ -96,7 +113,7 @@ export async function putText(
 		undone = true;
 		saveTyping();
 		takeRows(doc, ws, noteId);
-		const did = await save(ws, noteId, doc, () => void history.undo());
+		const did = await save(ws, noteId, doc, restore, () => void history.undo());
 		doc.destroy();
 		return did;
 	};

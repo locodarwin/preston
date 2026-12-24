@@ -8,13 +8,14 @@ import { copyText } from './clipboard';
 import { freshNote } from './components/notes/fresh.svelte';
 import type { MenuItem, MenuSpec } from './contextMenu.svelte';
 import { isDesktop } from './desktop';
-import { placeHref } from './notes';
+import { placeHref, searchHref } from './notes';
 import { mayEdit, mayRun } from './subnotebookRole';
 import { canOrganize, canShare } from './roles';
 import { session } from './session.svelte';
 import { createNote } from './sync/notes';
 import { moveSubnotebook, setSubnotebookArchived, setSubnotebookDeleted } from './sync/data';
 import { engine } from './sync/engine.svelte';
+import { deleteSearch, moveSearch } from './sync/searches';
 import { toasts } from './toasts.svelte';
 import { ui } from './ui.svelte';
 
@@ -56,6 +57,35 @@ export const archiveSubnotebook = (
 	tracked(archived ? `Archived "${p.name}"` : `"${p.name}" is back in the notebook`, () =>
 		setSubnotebookArchived(ws, p.id, archived)
 	);
+
+/** Takes a saved search away, with a way back. */
+export const removeSearch = (ws: string, s: { id: string; name: string }) =>
+	tracked(`Removed the saved search "${s.name}"`, () => deleteSearch(ws, s.id));
+
+/** A saved search's menu: in the sidebar, and in the list a phone has. */
+export function searchMenu(ws: string, id: string): MenuSpec | null {
+	const list = engine.replica(ws)?.searches() ?? [];
+	const at = list.findIndex((s) => s.id === id);
+	const search = list[at];
+	if (!search) return null;
+	const href = searchHref(id);
+	const items: MenuItem[] = [
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in searchHref
+		{ id: 'open', label: 'Open', run: () => goto(href) },
+		...newTab(href),
+		{ id: 'rename', label: 'Rename', run: () => ui.saveSearch({ id }) }
+	];
+	if (at > 0) items.push({ id: 'up', label: 'Move up', run: () => moveSearch(ws, id, -1) });
+	if (at < list.length - 1)
+		items.push({ id: 'down', label: 'Move down', run: () => moveSearch(ws, id, 1) });
+	items.push(sep, {
+		id: 'remove',
+		label: 'Remove',
+		danger: true,
+		run: () => removeSearch(ws, search)
+	});
+	return { name: search.name, kind: 'saved search actions', items };
+}
 
 /** A subnotebook's menu: in the sidebar, in the list of them, and at its own title. */
 export function subnotebookMenu(ws: string, subnotebookId: string): MenuSpec | null {

@@ -140,6 +140,7 @@ func (h *house) notes(who, name string) map[string]string {
 	r["note_drawing"] = h.make(who, "note-drawings", map[string]any{"note_id": r["note"], "name": "The tower"})
 	r["drawing_shape"] = h.make(who, "drawing-shapes", map[string]any{"note_id": r["note"], "drawing_id": r["note_drawing"], "kind": "rect", "text": "Lamp", "box": map[string]any{"x": 1, "y": 1, "w": 9, "h": 9}})
 	r["dictionary_word"] = h.make(who, "dictionary-words", map[string]any{"subnotebook_id": r["subnotebook"], "word": "Korrin"})
+	r["saved_search"] = h.make(who, "saved-searches", map[string]any{"name": "Lamps", "query": "lamp -oil", "filters": []any{map[string]any{"kind": "in", "id": r["subnotebook"]}}})
 	r["folder"] = h.make(who, "folders", map[string]any{"subnotebook_id": r["subnotebook"], "name": "Research"})
 	r["note_attachment"] = h.send(who, "/notes/"+r["note"]+"/attachments", "korrin.txt", "A picture of the keeper of "+name, nil)["id"].(string)
 	up := h.send(who, "/file-uploads", "tides.txt", "High at noon in "+name, map[string]string{"subnotebook_id": r["subnotebook"], "folder_id": r["folder"]})

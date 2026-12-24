@@ -39,7 +39,7 @@
 	import { keymap } from '../keys/keymap.svelte';
 	import { helpHref } from '../help/links';
 	import { here } from '../keys/here.svelte';
-	import { noteHref, noteTitle, tagHref, whereIs } from '../notes';
+	import { noteHref, noteTitle, searchHref, tagHref, whereIs } from '../notes';
 	import { score } from '../search';
 	import { findNotes } from './notes/noteList';
 
@@ -207,6 +207,7 @@
 		if (!tags) void import('../tagSearch').then((m) => (tags = m));
 	});
 
+	const SEARCH = 'search-notes';
 	/** The command that makes a subnotebook, which guests can't. */
 	const MAKES = 'subnotebook.new';
 	const organizes = $derived(!session.notebook || canOrganize(session.notebook.role));
@@ -250,6 +251,19 @@
 					run: () => goto(resolve('/(app)/subnotebooks/[id]', { id: p.id }))
 				});
 		}
+		for (const search of replica?.searches() ?? []) {
+			const s = score(search.name, q);
+			if (s)
+				out.push({
+					id: 's:' + search.id,
+					title: search.name,
+					hint: 'Saved search',
+					icon: SearchIcon,
+					s,
+					// eslint-disable-next-line svelte/no-navigation-without-resolve -- searchHref resolves it
+					run: () => goto(searchHref(search.id))
+				});
+		}
 		if (q && replica && tags)
 			for (const t of tags.findTags(replica.tags(), query))
 				out.push({
@@ -271,7 +285,19 @@
 					run: () => goto(noteHref(note))
 				});
 		// A stable sort keeps commands in their order when scores tie.
-		return out.sort((a, b) => b.s - a.s).slice(0, 30);
+		const best: Item[] = out.sort((a, b) => b.s - a.s).slice(0, 30);
+		// What is in the notes is search's, which shows where: last, so that Enter goes
+		// there by itself when nothing here is called that.
+		const words = query.trim();
+		if (words)
+			best.push({
+				id: SEARCH,
+				title: `Search the notes for “${words}”`,
+				command: 'search',
+				icon: SearchIcon,
+				run: () => ui.search(words)
+			});
+		return best;
 	});
 
 	$effect(() => {
@@ -286,7 +312,7 @@
 	// busy notebook.
 	let counted = '';
 	$effect(() => {
-		const n = results.length;
+		const n = results.filter((r) => r.id !== SEARCH).length;
 		if (ui.overlay !== 'palette' || !query) {
 			counted = '';
 			return;

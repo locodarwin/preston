@@ -2,7 +2,7 @@
 // palette; searching it; a topic that is not there; and topics offline.
 import { expect, test } from './test';
 import { axe } from './axe';
-import { atHome, OWNER } from './helpers';
+import { atHome, commandPalette, OWNER } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -46,9 +46,7 @@ test('searching help says how many results, and a result lands on its section', 
 test('the palette finds help', async ({ page, isMobile }) => {
 	await page.goto('/');
 	await atHome(page);
-	if (isMobile) await page.locator('nav.tabs').getByRole('button', { name: 'Search' }).click();
-	else await page.keyboard.press('Control+k');
-	const palette = page.getByRole('dialog', { name: 'Command palette' });
+	const palette = await commandPalette(page, isMobile);
 	await palette.getByRole('combobox').fill('sync dot');
 	await expect(palette.getByRole('option').first()).toContainText('Offline and sync');
 	await palette.getByRole('option').first().click();

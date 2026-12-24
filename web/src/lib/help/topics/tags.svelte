@@ -49,11 +49,10 @@
 
 <h2 id="page" tabindex="-1">The tags page</h2>
 <p>
-	Choose a tag on a note to see every note that has it, or one inside it. Search finds tags too, and
-	has Go to tags for the whole list, with how many notes have each<Keys
-		id="palette"
-		lead=": press "
-	/>.
+	Choose a tag on a note to see every note that has it, or one inside it. In
+	<HelpLink topic="search" section="narrowing">Search</HelpLink> a tag narrows down what is found. The
+	command palette finds tags by name, and has Go to tags for the whole list, with how many notes have
+	each<Keys id="palette" lead=": press " />.
 </p>
 
 <h2 id="changing" tabindex="-1">Renaming and merging a tag</h2>

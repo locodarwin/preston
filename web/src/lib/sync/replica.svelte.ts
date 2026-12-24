@@ -6,6 +6,7 @@ import { uuid } from '../uuid';
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import type { Clock, Made } from './hlc';
+import type { Filter } from '../find/match';
 import { linksIn } from '../links';
 import { countTags, type TagCount } from '../tags';
 import { bySortKey } from './sortkey';
@@ -26,6 +27,7 @@ import {
 	type NoteField,
 	type NoteTemplate,
 	type NoteThread,
+	type SavedSearch,
 	type Subnotebook,
 	type StoredFile,
 	type TemplateField,
@@ -134,6 +136,14 @@ function toWord(r: Row): DictionaryWord {
 		ignored: v.ignored === true
 	};
 }
+
+const toSearch = ({ id, values: v }: Row): SavedSearch => ({
+	id,
+	name: text(v.name),
+	query: text(v.query),
+	filters: Array.isArray(v.filters) ? (v.filters as Filter[]) : [],
+	sortKey: text(v.sort_key)
+});
 
 /** Where notes are: in a subnotebook, or, null, in this person's Unfiled. */
 const placeOf = (v: Values) => (typeof v.subnotebook_id === 'string' ? v.subnotebook_id : '');
@@ -571,6 +581,11 @@ export class Replica {
 
 	/** When a note was last changed, as an ISO time: its own fields, or what was typed in it. */
 	noteEdited(noteId: string): string {
+		return hlcTime(this.noteClock(noteId));
+	}
+
+	/** The clock of a note's last change. */
+	noteClock(noteId: string): string {
 		let newest = '';
 		const take = (r: Row | undefined) => {
 			for (const c of Object.values(r?.clocks ?? {})) if (c > newest) newest = c;
@@ -578,7 +593,15 @@ export class Replica {
 		take(this.get('note', noteId));
 		for (const entity of ['note_update', 'note_field'])
 			for (const r of this.#liveIn(this.#byNote, `${entity}/${noteId}`)) take(r);
-		return hlcTime(newest);
+		return newest;
+	}
+
+	/** The last thing typed in a note's text, as its row. */
+	lastTyped(noteId: string): Row | undefined {
+		let last: Row | undefined;
+		for (const r of this.#liveIn(this.#byNote, `note_update/${noteId}`))
+			if (!last || (r.clocks.data ?? '') > (last.clocks.data ?? '')) last = r;
+		return last;
 	}
 
 	/** The notebook's note templates, in order. Always empty for a guest. */
@@ -592,9 +615,14 @@ export class Replica {
 		return r && r.values.deleted_at == null ? toTemplate(r) : undefined;
 	}
 
+	/** The rows of a note's fields. */
+	fieldRows(noteId: string): Row[] {
+		return this.#liveIn(this.#byNote, `note_field/${noteId}`);
+	}
+
 	/** A note's fields, in order. */
 	noteFields(noteId: string): NoteField[] {
-		return this.#liveIn(this.#byNote, `note_field/${noteId}`).map(toNoteField).sort(bySortKey);
+		return this.fieldRows(noteId).map(toNoteField).sort(bySortKey);
 	}
 
 	/** A note, deleted or not. */
@@ -610,11 +638,28 @@ export class Replica {
 			.map(toPage);
 	}
 
-	/** The live notes that have tags, but for those of a subnotebook in the trash, the oldest first. */
+	/** The rows of the live notes, but for those of a subnotebook in the trash. */
+	liveNotes(): Row[] {
+		return this.#live('note').filter((r) => !this.#inTrash(r.values.subnotebook_id));
+	}
+
+	/** Goes up with every change: reading it is following them all. */
+	get changes(): number {
+		return this.#version;
+	}
+
+	/** Whether a note is one of those. */
+	isLive(noteId: string): boolean {
+		void this.#version;
+		const r = this.get('note', noteId);
+		return !!r && r.values.deleted_at == null && !this.#inTrash(r.values.subnotebook_id);
+	}
+
+	/** Those of them that have tags, the oldest first. */
 	taggedNotes(): Note[] {
 		const made = (r: Row) => r.clocks.created_by ?? '';
-		return this.#live('note')
-			.filter((r) => texts(r.values.tags).length > 0 && !this.#inTrash(r.values.subnotebook_id))
+		return this.liveNotes()
+			.filter((r) => texts(r.values.tags).length > 0)
 			.sort((a, b) => (made(a) < made(b) ? -1 : made(a) > made(b) ? 1 : byId(a, b)))
 			.map(toPage);
 	}
@@ -801,6 +846,11 @@ export class Replica {
 	/** The words the spell checker accepts, in every list this person has. */
 	words(): DictionaryWord[] {
 		return this.#live('dictionary_word').map(toWord);
+	}
+
+	/** This person's saved searches, in their order. */
+	searches(): SavedSearch[] {
+		return this.#live('saved_search').map(toSearch).sort(bySortKey);
 	}
 
 	/** The themes the notebook offers, in their order. */

@@ -11,8 +11,10 @@ export const UNTITLED = 'Untitled note';
 const MAX_NAME = 80;
 /** The shortest a name is cut to for the sake of ending at a word. */
 const MIN_CUT = 40;
-/** How much of a line is read. */
+/** How much of a line is read for a name, and how far off a bracket or a run of backticks is closed. */
 const MAX_LINE = 4000;
+/** How many brackets inside one another are looked through. */
+const MAX_DEEP = 32;
 
 const LINE_BREAK = /\r\n|\r|\n/g;
 const BLANKS =
@@ -25,7 +27,6 @@ const FENCE_END = /^[ \t>]*(`{3,}|~{3,})[ \t]*$/;
 const CHECKBOX = /^[ \t]*\[[ xX]\](?:[ \t]+|$)/;
 const CALLOUT = /^[ \t]*\[![A-Za-z]+\][+-]?/;
 const HEADING = /^[ \t]*#{1,6}(?:[ \t]+|$)/;
-const HEADING_END = /[ \t]+#+[ \t]*$/;
 const TABLE_RULE = /^[ \t|:-]*$/;
 const TAG = /^<\/?([A-Za-z][A-Za-z0-9-]*)(?:[ \t/][^<>]*)?>/;
 const AUTOLINK = /^<([A-Za-z][A-Za-z0-9+.-]*:[^ \t<>]*)>/;
@@ -39,6 +40,15 @@ const ENTITIES: Record<string, string> = {
 	nbsp: ' '
 };
 const PUNCTUATION = /[!-/:-@[-`{-~]/;
+/**
+ * Around what `apart` asks to be told of in a line, links and code, and between two
+ * cells or two paragraphs in one. No text has these: they are for private use.
+ */
+export const APART = { from: '\ue0f0', to: '\ue0f1', edge: '\ue0f2' };
+const apartIf = (yes: boolean, words: string) => (yes ? APART.from + words + APART.to : words);
+
+/** What a line has to hold to read otherwise than it is written. */
+const MARK = /[\\`<&![*_~|]/;
 
 /**
  * What a note is called: its title, or without one the first line of its text
@@ -48,48 +58,12 @@ const PUNCTUATION = /[!-/:-@[-`{-~]/;
 export function noteName(title: string, body: string): string {
 	const given = squeeze(title);
 	if (given) return given;
-	let inFence = '';
-	let inComment = false;
-	let at = 0;
-	while (at < body.length) {
-		LINE_BREAK.lastIndex = at;
-		const end = LINE_BREAK.exec(body);
-		let line = first(body.slice(at, end ? end.index : body.length), MAX_LINE);
-		at = end ? end.index + end[0].length : body.length;
-		if (inFence) {
-			const m = FENCE_END.exec(line);
-			if (m && m[1][0] === inFence[0] && m[1].length >= inFence.length) inFence = '';
-			continue;
-		}
-		if (inComment) {
-			const ended = line.indexOf('-->');
-			if (ended < 0) continue;
-			line = line.slice(ended + 3);
-			inComment = false;
-		}
-		for (;;) {
-			if (RULE.test(line)) {
-				line = '';
-				break;
-			}
-			const m = CONTAINER.exec(line);
-			if (!m) break;
-			line = line.slice(m[0].length);
-		}
-		const fenced = FENCE.exec(line);
-		if (fenced) {
-			inFence = /^(?:`+|~+)/.exec(fenced[1])![0];
-			continue;
-		}
-		line = line.replace(CHECKBOX, '').replace(CALLOUT, '');
-		if (HEADING.test(line)) line = line.replace(HEADING, '').replace(HEADING_END, '');
-		if (TABLE_RULE.test(line) && line.includes('|')) continue;
-		const read = plain(line, /^[ \t]*\|/.test(line));
-		inComment = read.open;
-		const name = squeeze(read.words);
-		if (name) return cut(name);
-	}
-	return '';
+	let name = '';
+	eachLine(body, { most: MAX_LINE }, (words) => {
+		name = squeeze(words);
+		return name !== '';
+	});
+	return cut(name);
 }
 
 /** What a note is shown as: its name, or UNTITLED when there is nothing to call it by. */
@@ -98,11 +72,110 @@ export function shownName(note: { title: string; body: string }): string {
 }
 
 /**
+ * Hands over the lines of a Markdown text one by one as they read (plain), until
+ * it is told to stop. Those of a block of code only for `code`, as they are, and
+ * the first `most` characters of each, where that is given. With `apart` the words of
+ * links and code are between APART's two characters. A line that a backslash breaks is
+ * one with the next, with a space between, for `whole`.
+ */
+export function eachLine(
+	body: string,
+	{
+		most = Infinity,
+		code = false,
+		apart = false,
+		whole = false
+	}: { most?: number; code?: boolean; apart?: boolean; whole?: boolean },
+	see: (words: string) => boolean | void
+): void {
+	let inFence = '';
+	let inComment = false;
+	/** The broken line so far. */
+	let held = '';
+	const tell = (words: string) => {
+		const all = held + words;
+		held = '';
+		return see(all);
+	};
+	let at = 0;
+	while (at < body.length) {
+		LINE_BREAK.lastIndex = at;
+		const end = LINE_BREAK.exec(body);
+		let line = first(body.slice(at, end ? end.index : body.length), most);
+		at = end ? end.index + end[0].length : body.length;
+		if (inFence) {
+			const m = FENCE_END.exec(line);
+			if (m && m[1][0] === inFence[0] && m[1].length >= inFence.length) inFence = '';
+			else if (code && see(line)) return;
+			continue;
+		}
+		if (inComment) {
+			const ended = line.indexOf('-->');
+			if (ended < 0) continue;
+			line = line.slice(ended + 3);
+			inComment = false;
+		}
+		// The marks a line begins with are looked for in the start of a long one only.
+		let start = first(line, MAX_LINE);
+		const rest = line.slice(start.length);
+		for (;;) {
+			if (RULE.test(start)) {
+				start = '';
+				break;
+			}
+			const m = CONTAINER.exec(start);
+			if (!m) break;
+			start = start.slice(m[0].length);
+		}
+		const fenced = FENCE.exec(start);
+		if (fenced) {
+			inFence = /^(?:`+|~+)/.exec(fenced[1])![0];
+			if (held && tell('')) return;
+			continue;
+		}
+		start = start.replace(CHECKBOX, '').replace(CALLOUT, '');
+		const heading = HEADING.exec(start);
+		line = heading ? withoutEnd(start.slice(heading[0].length) + rest) : start + rest;
+		if (TABLE_RULE.test(line) && line.includes('|')) continue;
+		const isBroken = endsBroken(line);
+		if (isBroken) line = line.slice(0, -1);
+		// A fold's title holds no links.
+		const inTitle = apart && /^[ \t]*<summary>/i.test(line);
+		const read = plain(line, /^[ \t]*\|/.test(line), apart && !inTitle);
+		read.words = apartIf(inTitle, read.words);
+		inComment = read.open;
+		if (isBroken && whole && !inComment) held += `${read.words} `;
+		else if (tell(read.words)) return;
+	}
+	if (held) tell('');
+}
+
+/** Whether a line ends in a backslash that breaks it, which is not one of the text's own. */
+function endsBroken(line: string): boolean {
+	let at = line.length;
+	while (at > 0 && line[at - 1] === '\\') at--;
+	return (line.length - at) % 2 === 1;
+}
+
+/** A heading without the signs it may end with. */
+function withoutEnd(line: string): string {
+	let end = line.length;
+	const blank = (i: number) => line[i] === ' ' || line[i] === '\t';
+	while (end > 0 && blank(end - 1)) end--;
+	const signs = end;
+	while (end > 0 && line[end - 1] === '#') end--;
+	if (end === signs || !end || !blank(end - 1)) return line;
+	while (end > 0 && blank(end - 1)) end--;
+	return line.slice(0, end);
+}
+
+/**
  * A line of Markdown as it reads: no marks, links as their words, no images,
  * and in a row of a table a space between cells. open is true when a comment
  * starts in it that does not end in it.
  */
-function plain(line: string, row: boolean): { words: string; open: boolean } {
+function plain(line: string, row: boolean, apart = false): { words: string; open: boolean } {
+	if (!MARK.test(line)) return { words: line, open: false };
 	let words = '';
 	let i = 0;
 	while (i < line.length) {
@@ -115,7 +188,9 @@ function plain(line: string, row: boolean): { words: string; open: boolean } {
 			while (line[run] === '`') run++;
 			const length = run - i;
 			const end = closing(line, run, length);
-			words += end < 0 ? line.slice(i, run) : line.slice(run, end);
+			// In a table that is how the line between two cells is told from one in the code.
+			const code = row ? line.slice(run, end).replaceAll('\\|', '|') : line.slice(run, end);
+			words += end < 0 ? line.slice(i, run) : apartIf(apart, code);
 			i = end < 0 ? run : end + length;
 		} else if (line.startsWith('<!--', i)) {
 			const end = line.indexOf('-->', i + 4);
@@ -125,9 +200,11 @@ function plain(line: string, row: boolean): { words: string; open: boolean } {
 			const rest = line.slice(i);
 			const address = AUTOLINK.exec(rest);
 			const tag = address ? null : TAG.exec(rest);
-			if (address) words += address[1];
+			if (address) words += apartIf(apart, address[1]);
 			else if (!tag) words += '<';
-			else if (tag[1].toLowerCase() === 'br') words += ' ';
+			// Two are between paragraphs.
+			else if (tag[1].toLowerCase() === 'br')
+				words += apart && row && /^<br><br>/i.test(rest) ? APART.edge : ' ';
 			i += (address ?? tag)?.[0].length ?? 1;
 		} else if (c === '&') {
 			const m = ENTITY.exec(line.slice(i, i + 12));
@@ -141,14 +218,14 @@ function plain(line: string, row: boolean): { words: string; open: boolean } {
 			i = image ? image.end : i + 1;
 		} else if (c === '[') {
 			const found = link(line, i);
-			words += found ? plain(found.label, false).words : '[';
+			words += found ? apartIf(apart, plain(found.label, false).words) : '[';
 			i = found ? found.end : i + 1;
 		} else if (c === '*' || c === '_') {
 			i++;
 		} else if (line.startsWith('~~', i)) {
 			i += 2;
 		} else {
-			words += c === '|' && row ? ' ' : c;
+			words += c === '|' && row ? (apart ? APART.edge : ' ') : c;
 			i++;
 		}
 	}
@@ -163,26 +240,33 @@ function link(line: string, at: number): { label: string; end: number } | null {
 	return shut < 0 ? null : { label: line.slice(at + 1, end), end: shut + 1 };
 }
 
+/** Whether a place holds the second half of a character. */
+const isHalf = (line: string, i: number) => (line.charCodeAt(i) & 0xfc00) === 0xdc00;
+
 /** Where the bracket at a place is closed, or -1. */
 function balanced(line: string, at: number, open: string, shut: string): number {
 	let depth = 0;
-	for (let i = at; i < line.length; i++) {
+	for (let i = at, left = MAX_LINE; i < line.length && left > 0; i++) {
+		if (!isHalf(line, i)) left--;
 		if (line[i] === '\\') i++;
-		else if (line[i] === open) depth++;
-		else if (line[i] === shut && --depth === 0) return i;
+		else if (line[i] === open) {
+			if (++depth > MAX_DEEP) return -1;
+		} else if (line[i] === shut && --depth === 0) return i;
 	}
 	return -1;
 }
 
 /** Where a run of just as many backticks is, or -1. */
 function closing(line: string, from: number, length: number): number {
-	for (let i = from; i < line.length;) {
+	for (let i = from, left = MAX_LINE; i < line.length && left > 0;) {
 		if (line[i] !== '`') {
+			if (!isHalf(line, i)) left--;
 			i++;
 			continue;
 		}
 		const start = i;
 		while (line[i] === '`') i++;
+		left -= i - start;
 		if (i - start === length) return start;
 	}
 	return -1;
@@ -194,7 +278,7 @@ function character(code: number): string {
 }
 
 /** Every stretch of white space one space, and none at the ends. */
-const squeeze = (s: string) => s.replace(BLANKS, ' ').replace(/^ | $/g, '');
+export const squeeze = (s: string) => s.replace(BLANKS, ' ').replace(/^ | $/g, '');
 
 /** A string's first n characters, whole ones. */
 function first(s: string, n: number): string {

@@ -25,6 +25,7 @@
 	import { PALETTE } from '../../theme/palette';
 	import Avatar from '../Avatar.svelte';
 	import type { TextPlace } from '../notes/fresh.svelte';
+	import type { ShownPlace } from '../../find/unlinked';
 	import type { MarkdownCopy } from '../../docs/markdownCopy';
 	import type { DocToolsApi, ToolbarParts } from '../../docs/toolbar';
 	import type { NoteSpelling } from './spelling';
@@ -143,6 +144,13 @@
 		ed.view.focus();
 	}
 	let textSelection: typeof import('@tiptap/pm/state').TextSelection | undefined;
+
+	/** Goes to some words in the text and marks them; false when they are not there, or not yet. */
+	export async function showWords(words: string[], place?: ShownPlace): Promise<boolean> {
+		if (!editor || source) return false;
+		const { showWords } = await import('../../docs/wordsAt');
+		return !!editor && !editor.isDestroyed && showWords(editor, words, place);
+	}
 
 	/** The document as it stands, as Markdown; null until it has drawn. */
 	export function currentMarkdown(): string | null {

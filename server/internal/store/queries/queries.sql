@@ -618,6 +618,7 @@ ORDER BY created_at, user_id LIMIT 1;
 SELECT DISTINCT CAST(COALESCE(w.subnotebook_id, '') AS TEXT) AS subnotebook_id, CAST(COALESCE(w.unfiled_by, '') AS TEXT) AS unfiled_by, CAST(w.user_id AS TEXT) AS user_id FROM (
     SELECT g.subnotebook_id, g.unfiled_by, g.created_by AS user_id FROM notes g WHERE g.notebook_id = sqlc.arg(notebook_id)
     UNION SELECT g.subnotebook_id, g.unfiled_by, g.locked_by FROM notes g WHERE g.notebook_id = sqlc.arg(notebook_id)
+    UNION SELECT g.subnotebook_id, g.unfiled_by, g.changed_by FROM notes g WHERE g.notebook_id = sqlc.arg(notebook_id)
     UNION SELECT g.subnotebook_id, g.unfiled_by, v.actor_id FROM note_versions v JOIN notes g ON g.id = v.note_id WHERE v.notebook_id = sqlc.arg(notebook_id)
     UNION SELECT g.subnotebook_id, g.unfiled_by, c.author_id FROM note_comments c JOIN notes g ON g.id = c.note_id WHERE c.notebook_id = sqlc.arg(notebook_id)
     UNION SELECT g.subnotebook_id, g.unfiled_by, t.created_by FROM note_threads t JOIN notes g ON g.id = t.note_id WHERE t.notebook_id = sqlc.arg(notebook_id)
@@ -1006,6 +1007,9 @@ DELETE FROM notes WHERE unfiled_by = sqlc.arg(user_id);
 -- name: DeleteUserWords :exec
 DELETE FROM dictionary_words WHERE user_id = sqlc.arg(user_id);
 
+-- name: DeleteUserSearches :exec
+DELETE FROM saved_searches WHERE user_id = sqlc.arg(user_id);
+
 -- name: DeletePrivateChanges :exec
 -- What the log says of rows one person alone could see (store.PrivateScope).
 DELETE FROM change_log WHERE scope = sqlc.arg(scope);
@@ -1055,6 +1059,7 @@ DELETE FROM user_themes WHERE user_id = sqlc.arg(user_id);
 SELECT u.id, u.name, u.deleted_at FROM users u
 WHERE u.id IN (
     SELECT g.created_by FROM notes g WHERE g.notebook_id = sqlc.arg(notebook_id) AND (g.unfiled_by IS NULL OR g.unfiled_by = sqlc.arg(viewer_id))
+    UNION SELECT g.changed_by FROM notes g WHERE g.notebook_id = sqlc.arg(notebook_id) AND (g.unfiled_by IS NULL OR g.unfiled_by = sqlc.arg(viewer_id))
     UNION SELECT pc.author_id FROM note_comments pc JOIN notes g ON g.id = pc.note_id
         WHERE pc.notebook_id = sqlc.arg(notebook_id) AND (g.unfiled_by IS NULL OR g.unfiled_by = sqlc.arg(viewer_id))
     UNION SELECT pt.created_by FROM note_threads pt JOIN notes g ON g.id = pt.note_id

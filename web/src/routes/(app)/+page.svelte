@@ -5,13 +5,15 @@
 	import Folder from '@lucide/svelte/icons/folder';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Search from '@lucide/svelte/icons/search';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { resolve } from '$app/paths';
 	import { MediaQuery } from 'svelte/reactivity';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import SubnotebookTable from '#lib/components/notebook/SubnotebookTable.svelte';
-	import { UNFILED } from '#lib/notes.js';
+	import { menu, searchActions } from '#lib/contextMenu.svelte.js';
+	import { searchHref, UNFILED } from '#lib/notes.js';
 	import { canOrganize } from '#lib/roles.js';
 	import { session } from '#lib/session.svelte.js';
 	import { moveSubnotebook } from '#lib/sync/data.js';
@@ -23,6 +25,7 @@
 	const name = $derived(session.notebook?.name ?? 'Notebook');
 	const replica = $derived(engine.replica(ws));
 	const subnotebooks = $derived(replica?.subnotebooks() ?? []);
+	const searches = $derived(replica?.searches() ?? []);
 	const organize = $derived(!session.notebook || canOrganize(session.notebook.role));
 	const places = $derived([
 		{
@@ -58,6 +61,18 @@
 		{/each}
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</nav>
+	{#if searches.length}
+		<div class="head"><h2 id="saved">Saved searches</h2></div>
+		<nav class="places" aria-labelledby="saved">
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- searchHref resolves it -->
+			{#each searches as s (s.id)}
+				<a href={searchHref(s.id)} use:menu={searchActions(ws, s.id)}
+					><Search size={20} /><span class="name">{s.name}</span></a
+				>
+			{/each}
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</nav>
+	{/if}
 	<div class="head">
 		<h2>Subnotebooks</h2>
 		{#if organize}
@@ -115,6 +130,8 @@
 	}
 	.places {
 		display: grid;
+		/* A long name is cut, not the page made wider. */
+		grid-template-columns: minmax(0, 1fr);
 		padding: var(--space-2) var(--space-3);
 		border-bottom: var(--border-width) solid var(--border);
 	}
@@ -130,6 +147,11 @@
 	.places a > :global(svg) {
 		flex: none;
 		color: var(--text-secondary);
+	}
+	.name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.count {
 		margin-left: auto;

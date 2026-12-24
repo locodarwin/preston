@@ -6,6 +6,7 @@
 // REST API logs every field. entities.spec.ts holds
 // DEFAULTS to the defaults the API's reference states.
 
+import type { Filter } from '../find/match';
 import { hashId } from '../hashid';
 
 /**
@@ -32,6 +33,7 @@ export type Entity =
 	| 'file_version'
 	| 'note_file'
 	| 'dictionary_word'
+	| 'saved_search'
 	| 'notebook_theme';
 export type Values = Record<string, unknown>;
 
@@ -75,6 +77,8 @@ export const DEFAULTS: Record<Entity, Values> = {
 		parent_id: null,
 		// Required: who made it.
 		created_by: '',
+		// Who last changed it, as the server says; null until it has.
+		changed_by: null,
 		template_id: null,
 		title: '',
 		body: '',
@@ -183,6 +187,15 @@ export const DEFAULTS: Record<Entity, Values> = {
 		ignored: false,
 		deleted_at: null
 	},
+	// A search someone keeps under a name (lib/sync/searches.ts), which only they receive.
+	saved_search: {
+		user_id: '',
+		name: '',
+		query: '',
+		filters: [],
+		sort_key: '',
+		deleted_at: null
+	},
 	// A theme the notebook offers (lib/theme/notebookThemes.svelte.ts).
 	notebook_theme: {
 		name: '',
@@ -268,6 +281,15 @@ export interface DictionaryWord {
 	word: string;
 	/** True for a word to pass over, rather than one to learn. */
 	ignored: boolean;
+}
+
+/** A search kept under a name: what was typed, and what was picked beside it. */
+export interface SavedSearch {
+	id: string;
+	name: string;
+	query: string;
+	filters: Filter[];
+	sortKey: string;
 }
 
 /**

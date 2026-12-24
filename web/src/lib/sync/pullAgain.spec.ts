@@ -133,3 +133,21 @@ it('is left alone for as long as it says', async () => {
 	await pass(35);
 	expect(waits()).toEqual([30]);
 });
+
+it('keeps rows of a kind it doesn’t know, for the version that will, and goes on', async () => {
+	const later = {
+		entity: 'wall_calendar',
+		id: 'x',
+		clocks: { name: '1' },
+		fields: { name: 'New' }
+	};
+	answer = () => ({ ...there, rows: [later, row] });
+	await engine.start([ws]);
+	answer = () => ({ ...there, seq: 2, changes: [{ ...later, id: 'y', seq: 2 }] });
+	await engine.pull(ws);
+	expect(engine.isBehind(ws)).toBe(false);
+	const replica = engine.replica(ws)!;
+	expect(replica.get('note', 's')?.values.title).toBe('Hose');
+	expect(replica.get('wall_calendar' as 'note', 'y')?.values).toEqual({ name: 'New' });
+	expect(await local.rows.count()).toBe(3);
+});

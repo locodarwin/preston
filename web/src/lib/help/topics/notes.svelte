@@ -231,8 +231,10 @@
 <h2 id="finding" tabindex="-1">Finding and linking</h2>
 <p>
 	Once there are more than a few notes, a field above the list finds them by title, by other name
-	and by what they say. <HelpLink topic="tags">Tags</HelpLink> gather notes from all over. Search finds
-	the notes of every subnotebook, and yours in Unfiled<Keys id="palette" lead=": press " />.
+	and by what they say. <HelpLink topic="tags">Tags</HelpLink> gather notes from all over. <HelpLink
+		topic="search">Search</HelpLink
+	>
+	finds them in every subnotebook, and in your Unfiled<Keys id="search" lead=": press " />.
 </p>
 <p>
 	Type <code>[[</code> in a note to link to another note, or to a heading in one. See
