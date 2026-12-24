@@ -14,7 +14,7 @@ const lines = async (page: Page) => {
 };
 
 /** Puts the cursor in a line after so many letters, and waits for the editor to have it. */
-async function put(page: Page, line: number, at: number) {
+async function put(page: Page, line: number, at: number, wait = 150) {
 	await noteText(page).focus();
 	await noteText(page).evaluate(
 		(el, [line, at]) => {
@@ -24,7 +24,7 @@ async function put(page: Page, line: number, at: number) {
 		},
 		[line, at]
 	);
-	await page.waitForTimeout(150);
+	await page.waitForTimeout(wait);
 }
 
 const WHERE = [
@@ -67,4 +67,31 @@ for (const where of WHERE)
 		await page.keyboard.press('Enter');
 		await page.keyboard.type('Low', { delay: 20 });
 		await expect.poll(() => lines(page)).toEqual(['', '', 'LowShells', ...all.slice(1)]);
+	});
+
+for (const wait of [0, 10])
+	test(`the cursor stays where it is put ${wait} ms after Backspace`, async ({ browser }) => {
+		const { page, notebook } = await newOwner(browser, 'Lena');
+		const body = 'Harbor lights\n\nNets\n\n- Shells and rope\n- End';
+		const id = await makeNote(page, notebook.id, { title: 'Tide', body });
+		await page.goto(noteAt(notebook.id, id));
+		await expect(noteText(page)).toContainText('End');
+		await put(page, 0, 6);
+		await page.keyboard.press('Backspace');
+		await page.waitForTimeout(wait);
+		await put(page, 2, 6);
+		await page.keyboard.type(' red', { delay: 20 });
+		await expect
+			.poll(() => lines(page))
+			.toEqual(['Harbo lights', 'Nets', 'Shells red and rope', 'End']);
+		// Typed at once, before the deletion is read.
+		await put(page, 0, 5);
+		await page.keyboard.press('Backspace');
+		await page.waitForTimeout(wait);
+		await put(page, 1, 4, 0);
+		await page.keyboard.type('!');
+		await page.keyboard.type('?');
+		await expect
+			.poll(() => lines(page))
+			.toEqual(['Harb lights', 'Nets!?', 'Shells red and rope', 'End']);
 	});

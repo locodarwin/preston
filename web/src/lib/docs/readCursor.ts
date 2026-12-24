@@ -4,7 +4,7 @@
 // there: what is typed next lands in the wrong place, or a paragraph is split in
 // the wrong one. So the cursor is read first, by this.
 import { Extension } from '@tiptap/core';
-import { Plugin, type Transaction } from '@tiptap/pm/state';
+import { Plugin, TextSelection, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import { UndoManager, type Doc, type Transaction as Change } from 'yjs';
@@ -15,11 +15,11 @@ interface Observer {
 	pendingRecords(): unknown[];
 	forceFlush(): void;
 	flush(): void;
-	handleDOMChange(...change: unknown[]): void;
+	handleDOMChange(from: number, to: number, ...change: unknown[]): void;
 }
 interface Inside {
 	domObserver?: Observer;
-	domSelectionRange(): { focusNode: Node | null };
+	domSelectionRange(): Pick<Selection, 'anchorNode' | 'anchorOffset' | 'focusNode' | 'focusOffset'>;
 	/** Whether it has heard that the focus came. */
 	focused: boolean;
 }
@@ -57,23 +57,52 @@ export function readCursor(view: EditorView): void {
  * While the editor reads what the browser did to the note, the browser's cursor is where
  * that left it, and not to be taken. Chrome on Android divides a line itself, and the editor
  * makes an Enter of that, to be done where the cursor was before.
+ *
+ * What Chrome on Android deletes is read 20 ms later, and then the editor puts the cursor
+ * there. One that was put in another line meanwhile stays where it was put.
  */
 function leaveToEditor(view: EditorView) {
 	const { domObserver: observer } = view as unknown as Inside;
 	if (!observer || left.has(observer)) return;
 	left.add(observer);
 	const read = observer.handleDOMChange;
-	observer.handleDOMChange = (...change) => {
+	observer.handleDOMChange = (from, to, ...change) => {
 		const isOurs = reading.has(view);
 		reading.add(view);
 		try {
-			read.apply(observer, change);
+			const put = cursorBeside(view, from, to);
+			read.call(observer, from, to, ...change);
+			put?.();
 		} finally {
 			if (!isOurs) reading.delete(view);
 		}
 	};
 }
 const left = new WeakSet<Observer>();
+
+/** The browser's cursor when it is in another line than the one that changed: puts it there again. */
+function cursorBeside(view: EditorView, from: number, to: number): (() => void) | null {
+	if (from < 0 || view.composing || !view.hasFocus()) return null;
+	const { doc } = view.state;
+	const [$from, $to] = [doc.resolve(from), doc.resolve(to)];
+	if (!$from.parent.isTextblock || !$from.sameParent($to)) return null;
+	const { anchorNode, anchorOffset, focusNode, focusOffset } = (
+		view as unknown as Inside
+	).domSelectionRange();
+	if (!anchorNode || !focusNode) return null;
+	const line = view.nodeDOM($from.before());
+	if (!line || line.contains(anchorNode) || line.contains(focusNode)) return null;
+	return () => {
+		if (view.isDestroyed || !view.dom.contains(anchorNode) || !view.dom.contains(focusNode)) return;
+		const now = view.state.doc;
+		const [anchor, head] = [
+			now.resolve(view.posAtDOM(anchorNode, anchorOffset)),
+			now.resolve(view.posAtDOM(focusNode, focusOffset))
+		];
+		if (!anchor.parent.isTextblock || !head.parent.isTextblock) return;
+		view.dispatch(view.state.tr.setSelection(TextSelection.between(anchor, head)));
+	};
+}
 
 /**
  * For a transaction made before the cursor was read, and about to be shown:
