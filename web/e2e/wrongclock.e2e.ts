@@ -31,7 +31,12 @@ for (const [first, then] of [
 		await text.click();
 		await page.keyboard.press('Control+End');
 		await page.keyboard.type(' Sent at once.');
-		const body = async () => (await serverNote(page, notebook.id, id)).body;
+		// Asked just as the connection comes back, this can be too early: then it is asked again.
+		const body = () =>
+			serverNote(page, notebook.id, id).then(
+				(note) => note.body,
+				() => ''
+			);
 		await expect.poll(body).toContain('Begun. Sent at once.');
 
 		// Nobody tells it the time while it has no connection.
