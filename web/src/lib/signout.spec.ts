@@ -46,16 +46,9 @@ const { heldFor, hold } = await import('./sync/held');
 const journal = await import('./sync/journal');
 const { draftsOf, dropDrafts, keepDraft } = await import('./sync/commentDrafts');
 const { deviceOwner, setOwner } = await import('./owner');
-const {
-	claimDevice,
-	forgetEnded,
-	notSentBeforeDeleting,
-	releaseHeld,
-	sayLeft,
-	sessionEnded,
-	signOutHere,
-	warnOfUnsent
-} = await import('./signout');
+const { claimDevice, forgetEnded, releaseHeld, sayLeft } = await import('./arriving');
+const { notSentBeforeDeleting, sessionEnded, signOutHere, warnOfUnsent } =
+	await import('./signout');
 const { rememberNext } = await import('./next');
 const { recoveredDB, recoveredFor, textOf } = await import('./recovered/store');
 const { leftOnPage } = await import('./recovered/leftOnPage.svelte');

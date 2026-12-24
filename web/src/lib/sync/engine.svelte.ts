@@ -18,11 +18,12 @@ import * as journal from './journal';
 import { uuid } from '../uuid';
 import { draftsOf, type CommentDraft } from './commentDrafts';
 import { saveTyping } from './openTexts';
-import { DEFAULTS, SYNC_SCHEMA, type Entity, type Values } from './entities';
+import { DEFAULTS, LISTS, SYNC_SCHEMA, type Entity, type Values } from './entities';
 import { deviceClock, instead, rightNow } from './deviceClock';
 import type { Made } from './hlc';
 import { sayNoRoom } from './noRoom';
-import { onePush, PUSH_BATCH, upgrade } from './outbox';
+import { goesFor, onePush, PUSH_BATCH, upgrade, wholeWords } from './outbox';
+import { settled as allSettled } from './settled';
 import { follow } from './follow';
 import { forgetFiles, forgetFilesBut, forgetNoteFiles } from '../fileCache';
 import { markSynced } from '../perf';
@@ -91,8 +92,8 @@ export interface EditOptions {
 	typing?: boolean;
 	/** Only how a new row starts, whose ID another device works out too: any edit of it wins. */
 	starts?: boolean;
-	/** For a list: what this is a change to, where it is not what the list holds now (Op.was). */
-	was?: Values;
+	/** What this is a change to, where that is not what the field holds now (Op.was). */
+	from?: Values;
 }
 
 type Staged = ReturnType<Replica['prepare']>;
@@ -125,6 +126,8 @@ const TYPED_LATEST = 5000;
 
 /** How long an edit that is only in the page may take to reach the server before that is said, in milliseconds. */
 const SENT_WITHIN = 2000;
+/** How often it is looked whether all that was made here is on the server, for who waits for that. */
+const LOOKS_AGAIN = 1000;
 
 /** Whether something was done. */
 const SAID = [() => true, () => false] as const;
@@ -1027,7 +1030,7 @@ class SyncEngine {
 						if (s.ws === ws)
 							// A list may hold what others put in it since, which is not this step's to take out.
 							void this.mutate(ws, s.entity, s.id, s.before ?? deleted, {
-								was: s.after,
+								from: s.after,
 								// A field made empty that someone filled in elsewhere stays.
 								ifBlank: !s.before && s.entity === 'note_field' && !s.after.value
 							});
@@ -1081,7 +1084,17 @@ class SyncEngine {
 	/** Keeps edits: in the journal at once, before they show, then in IndexedDB, in one write. */
 	#save(ws: string, staged: Staged[], show = () => {}, over?: string): Promise<void> {
 		if (!staged.length) return Promise.resolve();
-		const entry = {
+		// One still in the queue goes for this one, which is then a change to what that was.
+		// One that is being written or sent just now stays, and this is a change to it.
+		const waits = over ? this.#queue.find((w) => w.ops.some((op) => op.opId === over)) : undefined;
+		const before = waits?.ops.find((op) => op.opId === over);
+		const later = staged[0].op;
+		const own = later.was;
+		const isOnItsWay =
+			!!before && (this.#going.has(before.opId) || this.#beingPut.has(before.opId));
+		const isGone = !own || (!!before && !isOnItsWay && goesFor(later, before));
+		if (isGone && own) later.was = before!.was;
+		const entry: Writing & { by: string } = {
 			key: staged[0].op.opId,
 			ws,
 			ops: staged.map((s) => s.op),
@@ -1094,8 +1107,14 @@ class SyncEngine {
 		show();
 		this.#queue.push(entry);
 		if (this.#isLeft) this.#handOn();
-		// With no room for this one, the one before is what a page that dies would leave.
-		if (over && kept) this.#unqueue(ws, [over]);
+		// With no room for this one, the one before is what a page that dies would leave, unless
+		// there was none for that either.
+		const isBeforeKept = !journal.onPage().some((e) => e.key === waits?.key);
+		const takesOver = isGone && (kept || (!!own && !isBeforeKept));
+		if (over && takesOver) this.#unqueue(ws, [over]);
+		else if (isGone && own) later.was = own;
+		// And for what that one went for, which may be in the outbox by now.
+		if (own && takesOver && waits?.over) entry.over = waits.over;
 		const written = this.#writeQueue();
 		if (staged.some(({ op }) => op.fields.deleted_at)) void this.keepComments();
 		return kept ? Promise.resolve() : written;
@@ -1138,8 +1157,13 @@ class SyncEngine {
 			if (opts.restore) staged.op.restore = true;
 			if (opts.ifBlank) staged.op.ifBlank = true;
 			if (opts.keepHistory) staged.op.keepHistory = true;
-			for (const k of Object.keys(staged.op.was ?? {}))
-				if (opts.was?.[k]) staged.op.was![k] = opts.was[k];
+			for (const [k, now] of Object.entries(staged.op.was ?? {})) {
+				const from = opts.from?.[k];
+				// A field is stored without the spaces around it, mostly.
+				const isNow =
+					typeof from === 'string' && typeof now === 'string' && from.trim() === now.trim();
+				if (from != null && !isNow) staged.op.was![k] = from;
+			}
 			const together = this.#gathering?.ws === ws ? this.#gathering : null;
 			if (opts.undoable !== false && together?.undoable !== false) {
 				// A field that came after this device's copy was made is as every row has it at
@@ -1194,7 +1218,8 @@ class SyncEngine {
 	 */
 	#goesOver(ws: string, { op }: Staged, old: Row | undefined): string | undefined {
 		const names = Object.keys(op.fields);
-		if (op.was || names.some((k) => typeof op.fields[k] !== 'string')) return undefined;
+		const isList = names.some((k) => LISTS[op.entity]?.includes(k));
+		if (isList || names.some((k) => typeof op.fields[k] !== 'string')) return undefined;
 		const field = [ws, op.entity, op.id, ...names].join('/');
 		const last = this.#typing;
 		const isLast = last?.field === field && names.every((k) => old?.clocks[k] === last.hlc);
@@ -1308,6 +1333,25 @@ class SyncEngine {
 		else this.#scheduleFlush();
 	}
 
+	/** Edits on their way into IndexedDB just now, as they were when that began. */
+	#beingPut = new Set<string>();
+	/**
+	 * Takes the edit that one takes the place of out of the outbox, inside a transaction.
+	 * Says how many that was. One that says what it is a change to stays if the server may
+	 * have it; of any other that is being sent the server hears first, and of this one after.
+	 */
+	async #goesFor({ over, ops }: Writing, edits: { op: Op }[]): Promise<number> {
+		if (!over) return 0;
+		const before = await local.outbox.filter((p) => p.op.opId === over).first();
+		const later = edits.find((e) => e.op.opId === ops[0]?.opId)?.op;
+		if (!before || !later) return 0;
+		const isSent = before.sent || this.#going.has(over);
+		if (later.was && (isSent || !goesFor(later, before.op))) return 0;
+		await local.outbox.delete(before.n!);
+		if (later.was) later.was = before.op.was;
+		return 1;
+	}
+
 	/** Writes some of what waits to be, and takes it out of that. */
 	async #writeOf(writing: Writing[]) {
 		const those = this.#queue;
@@ -1321,17 +1365,25 @@ class SyncEngine {
 			});
 		});
 		const edits = writing.flatMap((w) =>
-			w.ops.map((op) => ({ ws: w.ws, op: $state.snapshot(op), schema: w.schema, user: w.user }))
+			w.ops.map((op) => ({
+				ws: w.ws,
+				op: $state.snapshot(op) as Op,
+				schema: w.schema,
+				user: w.user
+			}))
 		);
 		let gone = 0;
-		await local.transaction('rw', local.rows, local.outbox, async () => {
-			await this.#putParts(parts);
-			await local.outbox.bulkAdd(edits);
-			// Of one that is being sent just now the server hears first, and of this one after.
-			const over = new Set(writing.map((w) => w.over));
-			if (writing.some((w) => w.over))
-				gone = await local.outbox.filter((p) => over.has(p.op.opId)).delete();
-		});
+		for (const { op } of edits) this.#beingPut.add(op.opId);
+		try {
+			await local.transaction('rw', local.rows, local.outbox, async () => {
+				gone = 0;
+				await this.#putParts(parts);
+				for (const w of writing) gone += await this.#goesFor(w, edits);
+				await local.outbox.bulkAdd(edits);
+			});
+		} finally {
+			for (const { op } of edits) this.#beingPut.delete(op.opId);
+		}
 		for (const w of writing) journal.done(w.key);
 		if (this.#queue !== those) return;
 		for (const w of writing) those.splice(those.indexOf(w), 1);
@@ -1544,6 +1596,9 @@ class SyncEngine {
 		clearTimeout(this.#typedTimer);
 		this.#typedSince = 0;
 		if (!this.#running || this.updateRequired) return;
+		// This is the one that was to come.
+		clearTimeout(this.#flushTimer);
+		this.#flushTimer = undefined;
 		// Edits on their way into IndexedDB go too.
 		await this.#edits;
 		const run = async () => {
@@ -1553,6 +1608,7 @@ class SyncEngine {
 			for (const ws of this.replicas.keys()) if (await this.#undoRefused(ws)) void this.pull(ws);
 			let most = PUSH_BATCH;
 			let early = false;
+			let isHeard = false;
 			// Notebooks whose edits are not taken now: the others' still go.
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this run
 			const stuck = new Map<string, unknown>();
@@ -1567,6 +1623,14 @@ class SyncEngine {
 				if (!batch.length && this.#unwritten)
 					batch = onePush(this.#queued().filter(goes).slice(0, most));
 				if (batch.length === 0) break;
+				// With no connection the last time, it is looked for first: an edit that may have
+				// been sent stays as it is, and typing offline would leave one with every try.
+				if (!this.#online && !isHeard) {
+					await this.#reach();
+					isHeard = true;
+				}
+				batch = await this.#goingOut(batch);
+				if (batch.length === 0) continue;
 				const ws = batch[0].ws;
 				// A wrong clock is set right before anything goes out with it.
 				const { unsure } = this.#clock;
@@ -1615,6 +1679,28 @@ class SyncEngine {
 		}
 	}
 
+	/** Asks the server something small, to hear whether it is there. Throws if it is not. */
+	async #reach() {
+		await call(api.GET('/auth/state')).catch((err) => {
+			if (err instanceof ApiError && err.code === 'network') throw err;
+		});
+	}
+
+	/**
+	 * Settles once the server has answered every edit made here, and what came of them is here.
+	 * It never does once the person has signed out.
+	 */
+	async settled(): Promise<void> {
+		const isAll = () =>
+			this.#running && this.#online && !this.#waiting && !this.#queue.length && !this.pending;
+		for (; ; await new Promise((ok) => setTimeout(ok, LOOKS_AGAIN))) {
+			if (!this.#running) return new Promise(() => {});
+			if (!isAll()) continue;
+			await Promise.all([...this.replicas.keys()].map((ws) => this.pull(ws)));
+			if (isAll()) return;
+		}
+	}
+
 	/** Whether the server takes edits for a notebook at all, asked with none. */
 	async #takesAny(ws: string): Promise<boolean> {
 		try {
@@ -1653,6 +1739,30 @@ class SyncEngine {
 		);
 	}
 
+	/** Edits that say what they are a change to and that the server may have. */
+	#going = new Set<string>();
+	/**
+	 * Notes that these are sent, for those that a later one could take the place of: what is
+	 * typed next in a field is then a change to them. Gives those that are still to be.
+	 */
+	async #goingOut(batch: Pending[]): Promise<Pending[]> {
+		const those = batch.filter((p) => p.op.was && !p.sent);
+		if (!those.length) return batch;
+		for (const p of those) this.#going.add(p.op.opId);
+		const gone: Pending[] = [];
+		const { outbox } = local;
+		await local
+			.transaction('rw', outbox, async () => {
+				for (const p of those) {
+					if (p.n === undefined) continue;
+					if (!(await outbox.update(p.n, { sent: true })) && !(await outbox.get(p.n))) gone.push(p);
+				}
+			})
+			// With no room for that, this window knows it still.
+			.catch((err) => console.warn('Preston: not noted that edits are sent:', err));
+		return batch.filter((p) => !gone.includes(p));
+	}
+
 	async #push(ws: string, batch: Pending[]) {
 		// Edits made by an older app are sent in this one's shape; one made
 		// by a newer app (in another tab) means this one is out of date.
@@ -1678,6 +1788,7 @@ class SyncEngine {
 			const again = isBehind ? this.#afresh(ws) : undefined;
 			return this.#answered(ws, batch, made, results, again, redated);
 		});
+		for (const op of made) this.#going.delete(op.opId);
 		if (isBehind) await this.pull(ws);
 	}
 
@@ -2191,6 +2302,8 @@ class SyncEngine {
 				this.#finish(ws, found?.takenBack.keys() ?? []);
 				unsent = unsent.filter((p) => !done.has(p.op.opId));
 				const left = away.flatMap((id) => this.#letGo(ws, id, replica));
+				// It may not have what the edits that wait were a change to.
+				if (restored) for (const w of this.#queue) if (w.ws === ws) w.ops = w.ops.map(wholeWords);
 				replica.epoch = snap.epoch;
 				replica.replaceAll(rows);
 				// An editor that has one of these open shows the server's text from here on.
@@ -2218,6 +2331,10 @@ class SyncEngine {
 								[...replica.rows.values()].map((r) => ({ ws, ...r }))
 							);
 							await this.#takeOut(ws, owed.edits);
+							if (restored) {
+								const mine = outbox.where('ws').equals(ws);
+								await mine.modify((p) => void (p.op = wholeWords(p.op)));
+							}
 							await this.#tellRefused(owed);
 							if (found?.pictures.length) await pictures.bulkDelete(found.pictures);
 							await meta.put({
@@ -2507,3 +2624,4 @@ function clocksOf(op: Op): Record<string, string> {
 }
 
 export const engine = new SyncEngine();
+allSettled.wait = () => engine.settled();

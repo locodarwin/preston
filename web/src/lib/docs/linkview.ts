@@ -12,7 +12,12 @@ export interface LinkViewOptions {
 	noteFor: (href: string) => string | null;
 	/** Goes where a link points; `text` is what the link says. */
 	follow: (href: string, text: string) => void;
+	/** Hears that the pointer rests on a link, and with null that it has left it. */
+	rest: ((link: HTMLElement | null) => void) | null;
 }
+
+/** How long the pointer is on a link before that is resting on it. */
+const RESTS = 450;
 
 /** A transaction with this meta set draws the notes again (what they say changed). */
 export const linkNotes = new PluginKey('linkNotes');
@@ -44,10 +49,11 @@ export function linkRuns(block: PMNode, start: number): { href: string; end: num
 export const LinkView = Extension.create<LinkViewOptions>({
 	name: 'linkView',
 	addOptions() {
-		return { noteFor: () => null, follow: () => {} };
+		return { noteFor: () => null, follow: () => {}, rest: null };
 	},
 	addProseMirrorPlugins() {
-		const { noteFor, follow } = this.options;
+		const { noteFor, follow, rest } = this.options;
+		let resting: ReturnType<typeof setTimeout> | undefined;
 		/** The link a press on a phone landed on, to follow when it is let go. */
 		let pressed: Element | null = null;
 		const open = (a: Element) => follow(a.getAttribute('href')!, a.textContent?.trim() ?? '');
@@ -105,6 +111,24 @@ export const LinkView = Extension.create<LinkViewOptions>({
 							if (a) event.preventDefault();
 							if (a && a === pressed) open(a);
 							pressed = null;
+							return false;
+						},
+						pointerover(view, event) {
+							clearTimeout(resting);
+							const a = (event.target as HTMLElement | null)?.closest<HTMLElement>('a[href]');
+							// Not while a button is down, which is picking words, and never a finger.
+							if (!rest || event.pointerType !== 'mouse' || event.buttons || !a) return false;
+							resting = setTimeout(() => a.isConnected && rest(a), RESTS);
+							return false;
+						},
+						pointerout(_view, event) {
+							clearTimeout(resting);
+							if (rest && (event.target as HTMLElement | null)?.closest('a[href]')) rest(null);
+							return false;
+						},
+						pointerdown() {
+							clearTimeout(resting);
+							rest?.(null);
 							return false;
 						}
 					}

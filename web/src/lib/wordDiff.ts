@@ -14,15 +14,18 @@ const TOKEN = new RegExp(
 );
 
 /** Words, punctuation and spaces, so joining them gives the text back. */
-const tokens = (s: string) => s.match(TOKEN) ?? [];
+export const tokens = (s: string) => s.match(TOKEN) ?? [];
 
 /** The most words the middle of a diff compares one by one before it gives up and replaces it whole. */
 const MAX_CELLS = 4_000_000;
 
-/** The changes that turn before into after. */
-export function wordDiff(before: string, after: string): Change[] {
-	const a = tokens(before);
-	const b = tokens(after);
+/** The lines of a text, which give it back when put together too. */
+export const lines = (s: string) => s.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+
+/** The changes that turn before into after, by its words or by its lines. */
+export function wordDiff(before: string, after: string, by = tokens): Change[] {
+	const a = by(before);
+	const b = by(after);
 	let start = 0;
 	while (start < a.length && start < b.length && a[start] === b[start]) start++;
 	let end = 0;

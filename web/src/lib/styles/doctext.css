@@ -216,6 +216,16 @@
 	}
 }
 
+/* What Find has found in a note (docs/found.ts), and the one it is at. */
+.doc-text .found-mark {
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--highlight-yellow, #fff176) 45%, transparent);
+}
+.doc-text .found-mark.now {
+	outline: 2px solid var(--focus-ring-color);
+	background: var(--highlight-yellow, #fff176);
+	color: var(--highlight-text, #1c1917);
+}
 /* The words a note was opened at from search (docs/wordsAt.ts). */
 ::highlight(found-words) {
 	background-color: var(--highlight-yellow, #fff176);

@@ -49,6 +49,7 @@
 	import { placeMenu, visibleArea } from '../../docs/placement';
 	import type { Starter } from '../../docs/diagrams';
 	import { linkAt, linkChoices } from '../../docs/mentions';
+	import { emojiAt } from '../../docs/emojiAt';
 	import {
 		activeQuery,
 		activeSlash,
@@ -172,8 +173,32 @@
 		void version;
 		return focused && !slash && !typed ? linkAt(editor) : null;
 	});
-	const at = $derived(typed ?? slash ?? mention);
-	const kind = $derived(typed ? (forNote ? 'headings' : typed.kind) : slash ? 'blocks' : 'links');
+	// `:` and a word is an emoji. They load the first time; without a connection to load them
+	// over, what is typed stays as it is.
+	const emoji = $derived.by(() => {
+		void version;
+		return focused && !slash && !typed && !mention ? emojiAt(editor) : null;
+	});
+	let findEmoji = $state.raw<typeof import('../../docs/emoji').findEmoji>();
+	$effect(() => {
+		if (emoji && !findEmoji)
+			import('../../docs/emoji').then(
+				(m) => (findEmoji = m.findEmoji),
+				() => {}
+			);
+	});
+	const at = $derived(typed ?? slash ?? mention ?? emoji);
+	const kind = $derived(
+		typed
+			? forNote
+				? 'headings'
+				: typed.kind
+			: slash
+				? 'blocks'
+				: emoji && !mention
+					? 'emoji'
+					: 'links'
+	);
 	const replica = $derived(engine.replica(ws));
 	let dismissed = $state<number | null>(null);
 	const items = $derived.by((): Item[] => {
@@ -189,6 +214,12 @@
 						choose: () => insertBlock(b)
 					}))
 			);
+		if (emoji)
+			return (findEmoji?.(emoji.query) ?? []).map((e) => ({
+				id: `emoji-${e.names[0]}`,
+				label: `${e.emoji} ${e.name}`,
+				choose: () => putText(e.emoji)
+			}));
 		if (!mention || !replica) return [];
 		const found = linkChoices(replica, mention.query, noteId).map((c): Item => ({
 			id: `note-${c.id}`,
@@ -223,6 +254,7 @@
 	const MENU_NAMES: Record<typeof kind, string> = {
 		blocks: 'Insert a block',
 		links: 'Link to a note',
+		emoji: 'Emoji',
 		people: 'People to mention',
 		commands: 'Commands',
 		notes: 'Notes',
@@ -327,7 +359,8 @@
 		commands: ['command', 'commands'],
 		notes: ['note', 'notes'],
 		headings: ['heading', 'headings'],
-		links: ['note to link', 'notes to link']
+		links: ['note to link', 'notes to link'],
+		emoji: ['emoji', 'emoji']
 	};
 	const said = $derived.by(() => {
 		if (!comment) return '';
@@ -1173,6 +1206,12 @@
 				case 'Tab':
 					e.preventDefault();
 					items[active].choose();
+					return true;
+				case ':':
+					// The whole name, closed as other apps write it.
+					if (kind !== 'emoji' || items[0].id !== `emoji-${emoji?.query}`) break;
+					e.preventDefault();
+					items[0].choose();
 					return true;
 				case 'Escape':
 					e.preventDefault();

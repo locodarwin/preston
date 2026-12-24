@@ -17,12 +17,11 @@ import {
 	claimDevice,
 	forgetEnded,
 	releaseHeld,
+	loadSignout,
 	sayLeft,
-	sessionEnded,
 	signingOut,
-	startAgain,
 	tellWhatWaits
-} from '#lib/signout.js';
+} from '#lib/arriving.js';
 import { engine } from '#lib/sync/engine.svelte.js';
 import { updates } from '#lib/update.svelte.js';
 import type { LayoutLoad } from './$types';
@@ -30,6 +29,7 @@ import type { LayoutLoad } from './$types';
 let started = false;
 let ending = false;
 let stopTelling: (() => void) | undefined;
+const startAgain = async () => (await loadSignout()).startAgain();
 
 /**
  * What the server says of the session the browser holds now (`sessionSays`):
@@ -51,7 +51,7 @@ async function sessionNow(): Promise<'someone' | 'nobody' | 'unknown'> {
 async function toSignIn(inAnotherTab = false) {
 	started = false;
 	// Someone else has signed in here meanwhile: it starts again as them.
-	if (!(await sessionEnded(inAnotherTab))) return location.reload();
+	if (!(await (await loadSignout()).sessionEnded(inAnotherTab))) return location.reload();
 	await goto(resolve('/(auth)/login'), { replaceState: true });
 }
 

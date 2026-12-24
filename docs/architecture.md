@@ -214,6 +214,17 @@ A note's other names (`aliases`), its `tags`, and a template's `fields` and `tag
 
 An undo is such a change: from what the list was after the step to what it was before, so it takes out nothing that others put in since. A write through the API that has no `was` replaces the list.
 
+### Words that two people write
+
+The words of a note's title, a subnotebook's name and description, or a note's field with text (`words` in `syncer/entities.go`, `isWords` in `sync/entities.ts`) go together in the same way. An edit says what the field was before it, and the server puts what the edit did to that together with what others have done since, word by word (`syncer/words.go`, which does what `mergeWords.ts` does). So the words of both are kept, whoever's edit arrives first, and also after one of them has left the field.
+
+- What either took out is out, and what either put in is in. Where both wrote in one place, what came first is first.
+- In a title, a name or a field of one line, if both put other words in the place of the same ones, the newest edit is the whole value: "Blue Green boat" is nobody's title. Someone who is still in the field sees their words beside it until they leave, and if they type on, both are saved.
+- A number, a date or a choice is one value, and so are words that together would be too long for the field: the newest stays.
+- A save takes the place of the one before it only while that has not been sent and is not being written or sent just now, and is then a change to what that one was a change to (`goesFor` in `sync/outbox.ts`). One that was sent may be on the server though no answer came (`sent` in the outbox), so it goes again as it was, and the next is a change to it. After a try with no connection the server is asked for first, so that typing offline does not leave an edit with each try.
+- A server that was put back from a backup may not have what an edit was a change to. The edits that wait are then the whole value (`wholeWords`).
+- A field that is open shows what comes at once, with what was typed here in it (`components/notes/draft.svelte.ts`). What was saved here and is not in what came is on its way to the server, which puts the two together itself, so it is only shown, and the next save is a change to what is shown. Once the server has answered all that was made here (`settled` in `sync/engine.svelte.ts`), words that are still not there are saved again.
+
 ### Hard cases
 
 **Filing while others are offline.** Their devices get the note whole on the next pull, however long after, up to the 30 days the log is kept. After that they load the notebook, with the note in it.
@@ -408,9 +419,11 @@ The app and the server write a note as Markdown in the same words (`docs/writeMa
 
 An empty line has no text in the live document until somebody writes in it, whoever made it: the editor, the Markdown view, a restore from history or the server. Two people who begin in it at once each make one, and the editor makes one of the two by copying, so letters of that line can be there twice, or in another order. None is gone. A text put in with the line would prevent that, but must not be: the editor puts a line break or a picture in the place of an empty text, with what someone else is typing in it.
 
-A line can hold an empty text beside a line break or a picture all the same, when one person takes out its words while another puts that in. The editor keeps note of where letters go with an Enter, and fails when it comes upon such a line, wherever the Enter was, so it is not asked to while there is one (`docs/liveText.ts`).
+A line can hold an empty text beside a line break or a picture all the same, when one person takes out its words in the editor while another puts that in. The editor keeps note of where letters go with an Enter, and fails when it comes upon such a line, wherever the Enter was, so it is not asked to while there is one (`docs/liveText.ts`).
 
-The Markdown view and a restore from history write a whole text at a time, through `livetext/`. It finds each line of the new text in the old one by its words, and writes only what differs, by whole words, so comments and what other people are typing stay in the lines they are in. Of a long stretch it pairs the lines that are the same first, and then what is between them. `livetext/ytext.ts` reads a live document, `livetext/write.ts` writes one, and neither knows anything of notes.
+The Markdown view and a restore from history write a whole text at a time, through `livetext/`. It finds each line of the new text in the old one by its words, and writes only what differs, by whole words, so comments and what other people are typing stay in the lines they are in. Of a long stretch it pairs the lines that are the same first, and then what is between them. `livetext/ytext.ts` reads a live document, `livetext/write.ts` writes one, and neither knows anything of notes. The empty lines at the end of a note are not in its Markdown, and stay when the Markdown view writes it, as someone may be about to write in one. Where the view takes the words out beside a line break or a picture, it takes their text out too: kept empty, two who write there would have words of it twice, or lose some. What someone was typing in it just then goes to their Recovered text.
+
+While someone types in the Markdown view, what others change shows in it soon after, and the cursor stays by its words (`placeIn` in `docs/markdownCopy.ts`, by lines first and then by words). What was typed may not be as the note writes it: an asterisk for a list, underscores for italics, a word half done. It is left as it was typed, and what others changed is put in beside it, by lines and within a line by words (`takeIn`), as long as all of it then says what the note says. That is read through to be sure, in a long note less often than others type, but always when they put a line in or take one out, since what is typed in a line that has moved would be lost. If it says something else, the lines that others changed and those next to them are shown as the note writes them. If that doesn't do either, as now and then beside two lists in a row, the whole text is, once nobody has typed in the view for two seconds.
 
 ### Undo
 
