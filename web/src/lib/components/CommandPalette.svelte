@@ -24,7 +24,6 @@
 	import { canOrganize } from '../roles';
 	import { session } from '../session.svelte';
 	import { engine } from '../sync/engine.svelte';
-	import { tagKey } from '../tags';
 	import { appearance } from '../theme/appearance.svelte';
 	import { presets } from '../theme/presets.svelte';
 	import { themes } from '../theme/themes.svelte';
@@ -198,11 +197,14 @@
 		return goto(resolve('/(app)/settings/themes/[id]', { id: doc.id }));
 	}
 
-	// Help's index and search load on the first query, so they cost no
+	// Help's index and search, and that of tags, load on the first query, so they cost no
 	// page that never searches.
 	let help = $state<typeof import('../help/search')>();
+	let tags = $state<typeof import('../tagSearch')>();
 	$effect(() => {
-		if (query.trim() && !help) void import('../help/search').then((m) => (help = m));
+		if (!query.trim()) return;
+		if (!help) void import('../help/search').then((m) => (help = m));
+		if (!tags) void import('../tagSearch').then((m) => (tags = m));
 	});
 
 	/** The command that makes a subnotebook, which guests can't. */
@@ -248,20 +250,11 @@
 					run: () => goto(resolve('/(app)/subnotebooks/[id]', { id: p.id }))
 				});
 		}
-		// Tags, with or without the #.
-		const tag = tagKey(query.trim().replace(/^#/, ''));
-		if (tag)
-			for (const t of [...(replica?.tags().values() ?? [])]
-				.map((t) => ({ ...t, s: score(t.key, tag) }))
-				.filter((t) => t.s > 0)
-				.sort((a, b) => b.s - a.s || b.notes - a.notes)
-				.slice(0, 10))
+		if (q && replica && tags)
+			for (const t of tags.findTags(replica.tags(), query))
 				out.push({
-					id: 't:' + t.key,
-					title: `#${t.tag}`,
-					hint: `Tag, ${t.notes.toLocaleString('en-US')} ${t.notes === 1 ? 'note' : 'notes'}`,
+					...t,
 					icon: Tag,
-					s: t.s,
 					// eslint-disable-next-line svelte/no-navigation-without-resolve -- tagHref resolves it
 					run: () => goto(tagHref(t.tag))
 				});

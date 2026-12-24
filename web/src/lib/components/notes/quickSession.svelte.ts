@@ -7,7 +7,6 @@ import { engine } from '../../sync/engine.svelte';
 import type { Note } from '../../sync/entities';
 import { openText, Steady } from '../../sync/openTexts';
 import { createNote } from '../../sync/notes';
-import { mayTag, retagged, withTag, type Retagged } from '../../sync/tags';
 import { PlainDoc } from '../../sync/plainDoc';
 import { uuid } from '../../uuid';
 
@@ -67,16 +66,10 @@ export class QuickSession {
 		return this.note?.tags ?? this.#tags;
 	}
 
-	/** Puts a tag on it or takes one off. As with all of a quick note, the app's undo leaves it. */
-	setTag(tag: string, on: boolean): Retagged {
-		const { ws, id, note } = this;
-		if (note && !mayTag(ws, note)) return { ...retagged('same'), kept: 1 };
-		const tags = withTag(ws, this.tags, tag, on);
-		if (Array.isArray(tags)) {
-			if (note) void engine.mutate(ws, 'note', id, { tags }, { undoable: false });
-			else this.#tags = tags;
-		}
-		return retagged(tags);
+	/** Gives it these (quickTags.ts). As with all of a quick note, the app's undo leaves them. */
+	setTags(tags: string[]) {
+		if (this.note) void engine.mutate(this.ws, 'note', this.id, { tags }, { undoable: false });
+		else this.#tags = tags;
 	}
 
 	/** Has a note that isn't made yet be made there. False if it is made, and has to be moved. */

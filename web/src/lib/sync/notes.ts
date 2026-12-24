@@ -338,7 +338,6 @@ export async function createTemplate(ws: string, name: string): Promise<string> 
 		color: PALETTE[replica.templates().length % PALETTE.length],
 		fields: [],
 		body: '',
-		tags: [],
 		sort_key: keyAfter(replica.templates()),
 		deleted_at: null
 	}));

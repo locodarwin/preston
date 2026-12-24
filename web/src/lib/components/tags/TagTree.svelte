@@ -8,7 +8,8 @@
 	import { tagHref } from '../../notes';
 	import { score } from '../../search';
 	import { engine } from '../../sync/engine.svelte';
-	import { cleanTag, inTree, tagKey } from '../../tags';
+	import { tagKey } from '../../tags';
+	import { cleanTag, inTree } from '../../tagWords';
 	import EmptyState from '../EmptyState.svelte';
 
 	let { ws }: { ws: string } = $props();

@@ -16,7 +16,8 @@
 	import { engine } from '../../sync/engine.svelte';
 	import type { Note } from '../../sync/entities';
 	import { asWritten, setTag, type Retagged } from '../../sync/tags';
-	import { cleanTag, hasTag, listTags, MAX_TAGS, sameTag, tagKey } from '../../tags';
+	import { hasTag, MAX_TAGS, sameTag, tagKey } from '../../tags';
+	import { cleanTag, listTags } from '../../tagWords';
 	import { toasts } from '../../toasts.svelte';
 	import Announcer from '../Announcer.svelte';
 	import Button from '../Button.svelte';

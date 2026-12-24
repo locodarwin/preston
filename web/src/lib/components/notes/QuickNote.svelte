@@ -21,7 +21,6 @@
 	import type DocEditor from '../doc/DocEditor.svelte';
 	import { freshNote, type TextPlace } from './fresh.svelte';
 	import { leavesOthers } from './leaving';
-	import NoteTags from './NoteTags.svelte';
 	import type { QuickSession } from './quickSession.svelte';
 
 	interface Props {
@@ -52,9 +51,6 @@
 	let taken = $state(false);
 	let composing = false;
 	const loading = import('../doc/DocEditor.svelte');
-	/** There before it is asked for, so that a tag can be typed at once. */
-	const tagBox = import('./TagBox.svelte');
-	tagBox.catch(() => {});
 
 	// Before the page draws, so that the next key is the note's.
 	$effect(() => {
@@ -176,9 +172,6 @@
 		await goto(to, { reset: false });
 	}
 
-	/** What the box for its tags opens beside, while it does. */
-	let tagging = $state.raw<Element | null>(null);
-
 	// Another subnotebook: a note that is there already moves, as from the list.
 	let asking = $state.raw<{ to: string | null } | null>(null);
 	function choose(e: Event & { currentTarget: HTMLSelectElement }) {
@@ -214,7 +207,7 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby="{uid}-heading"
-	style:--text-room={seen ? `${Math.max(150, seen - 330)}px` : null}
+	style:--text-room={seen ? `${Math.max(150, seen - 386)}px` : null}
 	oncancel={(e) => {
 		// Canceling a file picker in it is not canceling the note.
 		if (e.target !== e.currentTarget) return;
@@ -278,11 +271,11 @@
 			</p>
 		{/await}
 	</div>
-	{#if session.tags.length || !fixed}
-		<div class="tags">
-			<NoteTags tags={session.tags} plain onadd={fixed ? undefined : (by) => (tagging = by)} />
-		</div>
-	{/if}
+	<div class="tags">
+		{#await import('./QuickTags.svelte') then { default: QuickTags }}
+			<QuickTags {session} {title} {fixed} />
+		{/await}
+	</div>
 	{#if locked}<p class="why">{LOCKED_MESSAGE}</p>{/if}
 	<div class="field">
 		<label for="{uid}-place">Subnotebook</label>
@@ -305,21 +298,6 @@
 		{/await}
 	{/if}
 </dialog>
-{#if tagging && open}
-	{#await tagBox then { default: TagBox }}
-		<TagBox
-			{ws}
-			own={{
-				name: title.trim() || 'this note',
-				tags: session.tags,
-				set: (tag, on) => session.setTag(tag, on)
-			}}
-			quiet
-			by={tagging}
-			onclose={() => (tagging = null)}
-		/>
-	{/await}
-{/if}
 {#if asking && note}
 	{@const { to } = asking}
 	{#await import('./ToUnfiled.svelte') then { default: ToUnfiled }}
@@ -437,6 +415,8 @@
 		/* Room for the ring around what has the focus, which scrolling would cut off. */
 		margin: -5px;
 		padding: 5px;
+		/* As high as a line of them before they are there, so that nothing moves. */
+		min-height: calc(max(var(--tap-min), 24px) + 10px);
 		max-height: 25vh;
 		overflow-y: auto;
 	}

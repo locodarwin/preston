@@ -5,7 +5,8 @@
 	import { untrack } from 'svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import { howMany, planTagChange, type TagPlan } from '../../sync/tags';
-	import { cleanTag, inTree, isInside } from '../../tags';
+	import { isInside } from '../../tags';
+	import { cleanTag, inTree } from '../../tagWords';
 	import Button from '../Button.svelte';
 	import Modal from '../files/Modal.svelte';
 

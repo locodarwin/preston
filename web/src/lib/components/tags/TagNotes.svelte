@@ -13,7 +13,8 @@
 	import { noteHref, noteTitle, tagHref, whereIs } from '../../notes';
 	import { engine } from '../../sync/engine.svelte';
 	import { doPlan, howMany, mayTag, type TagPlan } from '../../sync/tags';
-	import { inTree, isInside, sameTag, tagKey } from '../../tags';
+	import { isInside, sameTag, tagKey } from '../../tags';
+	import { inTree } from '../../tagWords';
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 	import EmptyState from '../EmptyState.svelte';
@@ -56,7 +57,7 @@
 	const growing = new Growing(() => notes.length);
 	const templates = $derived(
 		replica
-			.taggedTemplates()
+			.templates()
 			.filter((t) => t.tags.some((x) => isInside(x, name)))
 			.map((t) => t.name)
 	);

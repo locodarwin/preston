@@ -5,8 +5,8 @@ package syncer
 // is gone. house/roof is a tag inside house.
 // What tags there are, and how many notes have each, is always worked out from the notes
 // that whoever asks sees, so a tag used only where they are not is nothing they can
-// learn of. web/src/lib/tags.ts has the same rules, and shared/tag-vectors.json holds
-// both to them.
+// learn of. web/src/lib/tags.ts and tagWords.ts have the same rules, and
+// shared/tag-vectors.json holds both to them.
 
 import (
 	"cmp"

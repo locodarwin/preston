@@ -3,16 +3,8 @@
 // and one undo reverses it. No note's title or text is touched.
 import { isLocked } from '../noteLock';
 import { mayEdit } from '../subnotebookRole';
-import {
-	hasTag,
-	isInside,
-	isTag,
-	MAX_TAG,
-	MAX_TAGS,
-	sameTag,
-	tagKey,
-	tagsChangedTo
-} from '../tags';
+import { hasTag, isInside, MAX_TAGS, sameTag, tagKey } from '../tags';
+import { isTag, MAX_TAG, tagsChangedTo } from '../tagWords';
 import { replicaOf } from './data';
 import { engine } from './engine.svelte';
 import type { Note } from './entities';
@@ -160,7 +152,7 @@ export function planTagChange(ws: string, from: string, to: string): TagPlan {
 		if (mayTag(ws, note)) add(plan.changes, note.id, tags);
 		else plan.kept++;
 	}
-	for (const template of replica.taggedTemplates()) {
+	for (const template of replica.templates()) {
 		const tags = changed(template.tags);
 		if (tags) add(plan.templates, template.id, tags);
 	}

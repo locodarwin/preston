@@ -1,18 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import vectors from '../../../shared/tag-vectors.json';
-import {
-	cleanTag,
-	countTags,
-	hasTag,
-	inTree,
-	isInside,
-	isTag,
-	listTags,
-	MAX_TAG,
-	sameTag,
-	tagsChangedTo,
-	renamedIn
-} from './tags';
+import { countTags, hasTag, isInside, sameTag } from './tags';
+import { cleanTag, inTree, isTag, listTags, MAX_TAG, tagsChangedTo } from './tagWords';
 
 describe('what the server holds tags to', () => {
 	it.each(vectors.same)('%s and %s are one tag', (a, b) => expect(sameTag(a, b)).toBe(true));
@@ -82,22 +71,4 @@ it('says tags in a sentence', () => {
 	expect(listTags(['a'])).toBe('#a');
 	expect(listTags(['a', 'b'])).toBe('#a and #b');
 	expect(listTags(['a', 'b', 'c'])).toBe('#a, #b and #c');
-});
-
-describe('renamedIn', () => {
-	it('tells a rename or a merge from tags put on and taken off', () => {
-		expect(renamedIn(['a', 'house'], ['a', 'home'])).toEqual({ from: 'house', to: 'home' });
-		expect(renamedIn(['house', 'house/roof'], ['home', 'home/roof'])).toEqual({
-			from: 'house',
-			to: 'home'
-		});
-		expect(renamedIn(['house/roof', 'house/wall'], ['home/roof', 'home/wall'])).toEqual({
-			from: 'house',
-			to: 'home'
-		});
-		expect(renamedIn(['a'], ['a', 'b'])).toBeNull();
-		expect(renamedIn(['a', 'b'], ['a'])).toBeNull();
-		expect(renamedIn(['a', 'b'], ['a', 'c', 'd'])).toBeNull();
-		expect(renamedIn([], ['a'])).toBeNull();
-	});
 });

@@ -616,15 +616,10 @@ export class Replica {
 		);
 	}
 
-	/** The templates that have tags, in the order they are listed. */
-	taggedTemplates(): NoteTemplate[] {
-		return this.templates().filter((t) => t.tags.length > 0);
-	}
-
 	/** The tags on those notes and templates, by their keys (tags.ts). Worked out again only once one changed. */
 	tags(): ReadonlyMap<string, TagCount> {
 		void this.#version;
-		return (this.#tags ??= countTags(this.taggedNotes(), this.taggedTemplates()));
+		return (this.#tags ??= countTags(this.taggedNotes(), this.templates()));
 	}
 
 	/** Every live note the device holds, wherever it is: for search. */

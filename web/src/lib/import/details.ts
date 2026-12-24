@@ -4,7 +4,8 @@
 import type { JSONContent } from '@tiptap/core';
 import type { FrontMatter } from './frontMatter';
 import { cleanText } from './common';
-import { cleanTag, hasTag, MAX_TAGS } from '../tags';
+import { hasTag, MAX_TAGS } from '../tags';
+import { cleanTag } from '../tagWords';
 import type { ImportedNote, ImportedNotes } from './types';
 
 export interface DetailField {

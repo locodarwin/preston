@@ -273,7 +273,7 @@ What is picked in a list is kept by `components/notes/picking.svelte.ts`, on thi
 
 ## Tags
 
-A tag is only its name, in the list `tags` of the notes and templates that have it. It is there while one of them has it, and there is no table of tags. `house/roof` is inside `house`. The rules for what a tag may hold, which are the same and what renaming one makes of a note's list are in `syncer/tags.go` and again in `web/src/lib/tags.ts`; `shared/tag-vectors.json` holds the two to each other. A note's text is never read for tags, and no change of a tag writes to it.
+A tag is only its name, in the list `tags` of the notes and templates that have it. It is there while one of them has it, and there is no table of tags. `house/roof` is inside `house`. The rules for what a tag may hold, which are the same and what renaming one makes of a note's list are in `syncer/tags.go` and again in `web/src/lib/tags.ts` and `tagWords.ts`; `shared/tag-vectors.json` holds the two to each other. A note's text is never read for tags, and no change of a tag writes to it.
 
 Which tags there are, and how many notes have each, is always worked out from notes that the person sees: on the device from its own copy (`Replica.tags`, once for each change of a note's tags), on the server by `GET /notebooks/{id}/tags` from the rows a viewer sees. So a tag that is only in someone's Unfiled or in a private subnotebook is in no list, count or answer of anyone else's. Notes in the trash don't count, nor those of a subnotebook in it. Where notes write a tag otherwise, it is shown as the oldest has it, and a note that gets it takes it so.
 

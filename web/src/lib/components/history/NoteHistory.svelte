@@ -14,7 +14,7 @@
 	import { mayEdit } from '../../subnotebookRole';
 	import { engine } from '../../sync/engine.svelte';
 	import { HISTORY_WAIT, sendTyping } from '../../sync/sendTyping';
-	import { listTags } from '../../tags';
+	import { listTags } from '../../tagWords';
 	import { toasts } from '../../toasts.svelte';
 	import Announcer from '../Announcer.svelte';
 	import { compare, type Row } from './compare';
