@@ -138,7 +138,19 @@
 		void currentId;
 		if (!wanted) return;
 		let left = 40;
-		const look = setInterval(() => {
+		// One paragraph of it (docs/paragraphLink.ts).
+		const isOne = /^p=[\w.]+$/.test(wanted);
+		const look = setInterval(async () => {
+			if (isOne) {
+				// Not while the text is not there yet, nor as Markdown.
+				if (!noteEditor?.open()) return;
+				if (await noteEditor?.showParagraph(wanted)) clearInterval(look);
+				else if (--left === 0) {
+					clearInterval(look);
+					toasts.show('The paragraph this link leads to is no longer in the note.');
+				}
+				return;
+			}
 			const found = [
 				...document.querySelectorAll<HTMLElement>('.notes .doc-body :is(h1, h2, h3, h4, h5, h6)')
 			].find((h) => slugOf(h.textContent ?? '') === decodeURIComponent(wanted));
@@ -392,6 +404,8 @@
 		currentMarkdown(): string | null;
 		showWords(words: string[], place?: ShownPlace): Promise<boolean>;
 		open(): Editor | undefined;
+		paragraph(): Promise<string | null>;
+		showParagraph(hash: string): Promise<boolean>;
 		fold(): Promise<boolean>;
 		fill(markdown: string): boolean;
 		focusAt(at: number | TextPlace[]): void;
@@ -721,7 +735,17 @@
 				: []),
 			...remark,
 			...change,
-			{ id: 'link', label: 'Copy link', run: copyLink, unavailable: unmade?.why },
+			{ id: 'link', label: 'Copy link', run: () => copyLink(), unavailable: unmade?.why },
+			...(source
+				? []
+				: [
+						{
+							id: 'link-paragraph',
+							label: 'Copy link to this paragraph',
+							run: () => copyLink(true),
+							unavailable: unmade?.why
+						}
+					]),
 			'separator',
 			{ id: 'find', label: fixed ? 'Find in the note' : 'Find and replace', run: find },
 			...(editable && !locked
@@ -825,9 +849,12 @@
 		void path;
 		if (phone && crumbsEl) crumbsEl.scrollLeft = crumbsEl.scrollWidth;
 	});
-	async function copyLink() {
-		await copyText(location.origin + noteHref(note));
-		toasts.show('Link copied');
+	/** The note's address, or that of the paragraph the cursor is in. */
+	async function copyLink(isParagraph = false) {
+		const hash = isParagraph ? await noteEditor?.paragraph() : null;
+		if (isParagraph && !hash) return toasts.show('Put the cursor in a paragraph first.');
+		await copyText(location.origin + noteHref(note) + (hash ? `#${hash}` : ''));
+		toasts.show(hash ? 'Link to the paragraph copied' : 'Link copied');
 	}
 </script>
 

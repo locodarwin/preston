@@ -295,6 +295,29 @@
 	/** Folds the text under the heading the cursor is at, or shows it. */
 	export async function fold(): Promise<boolean> {
 		const { foldHere } = await import('../../docs/headingFolds');
+	/** The part of a link's address, after the #, that names the paragraph the cursor is in. */
+	export async function paragraph(): Promise<string | null> {
+		const { paragraphHash } = await import('../../docs/paragraphLink');
+		const editor = open();
+		if (!editor || editor.isDestroyed) return null;
+		// In a note that is only read the editor doesn't follow what is picked in it.
+		const at = getSelection()?.anchorNode;
+		const { view, state } = editor;
+		const pos = at && view.dom.contains(at) ? view.posAtDOM(at, 0) : state.selection.from;
+		return paragraphHash(editor, pos);
+	}
+	/** Goes to the paragraph that a link names. False while there is no text, or when it is gone. */
+	export async function showParagraph(hash: string): Promise<boolean> {
+		const [{ findParagraph }, { showSpan }] = await Promise.all([
+			import('../../docs/paragraphLink'),
+			import('../../docs/wordsAt')
+		]);
+		const editor = open();
+		const at = editor && !editor.isDestroyed && findParagraph(editor, hash);
+		if (at) showSpan(editor, at);
+		return !!at;
+	}
+
 		return !!shownEditor && !source && foldHere(shownEditor);
 	}
 

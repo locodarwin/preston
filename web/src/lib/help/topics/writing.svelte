@@ -347,6 +347,11 @@
 	phone a tap opens it at once.
 </p>
 <p>
+	To link to one paragraph of a note, put the cursor in it and choose Copy link to this paragraph
+	from the note's More menu. The link still finds the paragraph after its words have changed or it
+	has moved down. In your text, select some words and paste the link as theirs.
+</p>
+<p>
 	A link to something in the trash says so. When a note is renamed, links that showed its old name
 	show the new one. If someone can read the link but not what it leads to, the link keeps its old
 	name.
@@ -361,6 +366,18 @@
 <p>
 	Many links take a moment. It says how far it is and goes on if you leave the note, and Stop leaves
 	the rest as they are. If you close Preston before it is done, the ones linked by then stay linked.
+</p>
+
+<h2 id="shown" tabindex="-1">A note inside another note</h2>
+<p>
+	To show a whole note in the one you are writing, choose Another note from the <code>/</code> menu
+	or type <code>![[</code>, then pick the note. It shows in a frame, always as it is now, and is
+	only read there: its name opens it, to change it. The frame's buttons leave only the link, or take
+	the note out.
+</p>
+<p>
+	A note can't show itself, not through another note either. In Markdown it is a link with the title
+	<code>Shown here</code>, alone in its paragraph, so other apps show a link.
 </p>
 
 <h2 id="markdown" tabindex="-1">Markdown</h2>

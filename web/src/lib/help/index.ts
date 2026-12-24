@@ -444,7 +444,8 @@ export const HELP: Topic[] = [
 					'link all',
 					'rename',
 					'preview',
-					'hover'
+					'hover',
+					'paragraph'
 				]
 			},
 			{ id: 'markdown', title: 'Markdown', keywords: ['source', 'api', 'html'] }
