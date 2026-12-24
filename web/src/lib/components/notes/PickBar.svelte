@@ -1,6 +1,7 @@
 <script lang="ts">
 	// What can be done with the notes picked in the list, under it.
 	import FolderInput from '@lucide/svelte/icons/folder-input';
+	import Tag from '@lucide/svelte/icons/tag';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Button from '../Button.svelte';
 
@@ -10,12 +11,13 @@
 		every: boolean;
 		touch: boolean;
 		onmove: () => void;
+		ontag: () => void;
 		ondelete: () => void;
 		onall: () => void;
 		onclear: () => void;
 		onkeys: (e: KeyboardEvent) => void;
 	}
-	let { count, every, touch, onmove, ondelete, onall, onclear, onkeys }: Props = $props();
+	let { count, every, touch, onmove, ontag, ondelete, onall, onclear, onkeys }: Props = $props();
 
 	// Messages show above it. The one about the notes just moved, with its Undo, would
 	// otherwise lie over the buttons for the next ones.
@@ -46,6 +48,10 @@
 			<Button size={touch ? undefined : 'sm'} variant="primary" onclick={onmove}
 				><FolderInput size={16} />Move to…</Button
 			>
+			<!-- The bar is as narrow as the list, which has no room for its name beside a mouse. -->
+			<Button size={touch ? undefined : 'sm'} aria-label="Tags…" title="Tags…" onclick={ontag}
+				><Tag size={16} />{#if touch}Tags…{/if}</Button
+			>
 			<Button
 				size={touch ? undefined : 'sm'}
 				aria-label="Move to the trash"
@@ -69,6 +75,9 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
+	}
+	.line + .line {
+		flex-wrap: wrap;
 	}
 	.line:empty {
 		display: none;

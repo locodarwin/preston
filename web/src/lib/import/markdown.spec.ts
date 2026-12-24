@@ -198,9 +198,9 @@ describe('a folder of files', () => {
 				{ name: 'age', value: '41' },
 				{ name: 'boss', value: 'tomas', link: 'people/crew/tomas' },
 				// Nobody has written that note, so it stays as words.
-				{ name: 'ship', value: '[[The Merrow]]' },
-				{ name: 'tags', value: 'clerk\nharbor, low' }
-			]
+				{ name: 'ship', value: '[[The Merrow]]' }
+			],
+			tags: ['clerk', 'harbor-low']
 		});
 		const mara = out.notes[4].body.content!;
 		expect(mara.map((b) => [b.type, plain(b)])).toEqual([

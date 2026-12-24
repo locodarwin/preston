@@ -13,7 +13,11 @@ package syncer
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -32,8 +36,8 @@ const (
 )
 
 // maxVersions is how many versions of a body are kept, but for the last of
-// each day, and maxEvents how many of a note's locks and unlocks, apart from
-// them.
+// each day, and maxEvents how many of a note's locks and unlocks, and how many
+// changes of its tags, apart from them.
 const (
 	maxVersions = 500
 	maxEvents   = 100
@@ -125,19 +129,46 @@ func recordLock(ctx context.Context, q querier, dialect db.Dialect, notebookID, 
 	if err := insertVersion(ctx, q, dialect, noteID, notebookID, actor, "", event, now); err != nil {
 		return err
 	}
-	return pruneEvents(ctx, q, dialect, noteID)
+	return pruneEvents(ctx, q, dialect, noteID, eventLocked, eventUnlocked)
 }
 
-// pruneEvents deletes a note's locks and unlocks past its newest maxEvents.
-func pruneEvents(ctx context.Context, q querier, dialect db.Dialect, noteID string) error {
-	const of = "note_id = ? AND event <> ''"
+// tagsChanged is what a change of a note's tags put on and took off, as its history
+// keeps it where a version has the body.
+type tagsChanged struct {
+	Added   []string `json:"added"`
+	Removed []string `json:"removed"`
+}
+
+// recordTags puts a change of a note's tags in its history: which, by whom and when.
+func recordTags(ctx context.Context, q querier, dialect db.Dialect, notebookID, noteID, actor string, before, after any, now time.Time) error {
+	was, is := tagsOf(before), tagsOf(after)
+	not := func(list, in []string) []string {
+		return slices.DeleteFunc(slices.Clone(list), func(t string) bool { return slices.Contains(in, t) })
+	}
+	c := tagsChanged{Added: not(is, was), Removed: not(was, is)}
+	if len(c.Added)+len(c.Removed) == 0 {
+		return nil // only their order
+	}
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	if err := insertVersion(ctx, q, dialect, noteID, notebookID, actor, string(raw), eventTagged, now); err != nil {
+		return err
+	}
+	return pruneEvents(ctx, q, dialect, noteID, eventTagged)
+}
+
+// pruneEvents deletes a note's events of some kinds past the newest maxEvents of them.
+func pruneEvents(ctx context.Context, q querier, dialect db.Dialect, noteID string, kinds ...string) error {
+	of := "note_id = ? AND event IN ('" + strings.Join(kinds, "', '") + "')"
 	_, err := q.ExecContext(ctx, rebind(dialect, "DELETE FROM note_versions WHERE "+of+
 		" AND id NOT IN (SELECT id FROM note_versions WHERE "+of+" ORDER BY created_at DESC, id DESC LIMIT ?)"), noteID, noteID, maxEvents)
 	return err
 }
 
-// pruneVersions thins a text's history (thin). Locks are counted apart, so
-// that locking and unlocking never pushes out what the note said.
+// pruneVersions thins a text's history (thin). Locks and tags are counted apart,
+// so that locking and unlocking never pushes out what the note said.
 func pruneVersions(ctx context.Context, q querier, dialect db.Dialect, noteID string, now time.Time) error {
 	// The size is read from the row's header, not the body.
 	rows, err := q.QueryContext(ctx, rebind(dialect, "SELECT id, octet_length(body), updated_at FROM note_versions WHERE note_id = ?"+
@@ -243,16 +274,20 @@ func thin(versions []stored, now time.Time) []string {
 }
 
 // NoteVersion is one version of a note's text: who left it so, and when their
-// session ended. A lock or unlock of the note is one too, saying who and when.
+// session ended. A lock or unlock of the note is one too, and a change of its tags, saying
+// who and when.
 type NoteVersion struct {
 	ID        string `json:"id"`
 	ActorID   string `json:"actorId"`
 	ActorName string `json:"actorName"`
 	Body      string `json:"body"`
-	// Event is locked or unlocked for a lock or unlock of a note, whose
-	// Body is empty; empty for a version of the text.
-	Event string    `json:"event,omitempty"`
-	At    time.Time `json:"at"`
+	// Event is locked or unlocked for a lock or unlock of a note, and tagged for
+	// a change of its tags, whose Body is empty; empty for a version of the text.
+	Event string `json:"event,omitempty"`
+	// Added and Removed are the tags that a change of them put on and took off.
+	Added   []string  `json:"added,omitempty"`
+	Removed []string  `json:"removed,omitempty"`
+	At      time.Time `json:"at"`
 }
 
 // NoteVersions is a note's history, newest first, for someone who may read it:
@@ -298,6 +333,13 @@ func (s *Service) NoteVersions(ctx context.Context, userID, notebookID, noteID s
 			dv.ActorID = ""
 		}
 		dv.At = dv.At.UTC()
+		if dv.Event == eventTagged {
+			var c tagsChanged
+			if err := json.Unmarshal([]byte(dv.Body), &c); err != nil {
+				return nil, fmt.Errorf("version %s: %w", dv.ID, err)
+			}
+			dv.Body, dv.Added, dv.Removed = "", c.Added, c.Removed
+		}
 		out = append(out, dv)
 	}
 	if err := rows.Err(); err != nil {

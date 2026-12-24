@@ -53,11 +53,19 @@ export const COMMANDS = [
 		keys: ['n'],
 		help: 'Opens a small window to write a note in, wherever you are. It goes in Unfiled unless you pick a subnotebook.'
 	},
+	{
+		id: 'note.tag',
+		name: 'Add a tag',
+		scope: 'anywhere',
+		keys: ['t'],
+		help: 'To the note that is open, the one the keyboard is on in the list, or all those selected.'
+	},
 	{ id: 'subnotebook.new', name: 'New subnotebook', scope: 'anywhere', keys: [] },
 	{ id: 'help', name: 'Show keyboard shortcuts', scope: 'anywhere', keys: ['?', 'Mod+/'] },
 	{ id: 'go.notebook', name: 'Go to the subnotebooks', scope: 'anywhere', keys: ['g s'] },
 	{ id: 'go.unfiled', name: 'Go to Unfiled', scope: 'anywhere', keys: ['g u'] },
 	{ id: 'go.files', name: 'Go to files', scope: 'anywhere', keys: ['g f'] },
+	{ id: 'go.tags', name: 'Go to tags', scope: 'anywhere', keys: [] },
 	{ id: 'go.archive', name: 'Go to the archive', scope: 'anywhere', keys: ['g a'] },
 	{ id: 'go.trash', name: 'Go to the trash', scope: 'anywhere', keys: ['g t'] },
 	{ id: 'go.help', name: 'Open help', scope: 'anywhere', keys: ['g h'] },

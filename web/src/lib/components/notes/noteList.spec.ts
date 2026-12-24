@@ -13,6 +13,7 @@ const note = (id: string, parentId: string | null = null, extra: Partial<Note> =
 	title: id,
 	body: '',
 	aliases: [],
+	tags: [],
 	pictureId: null,
 	sortKey: 'a0',
 	deletedAt: null,

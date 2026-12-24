@@ -88,13 +88,24 @@ func TestPlacesOfNotesAndWords(t *testing.T) {
 // so that both make the same Go types.
 func TestBothSchemasAreTheSame(t *testing.T) {
 	names := func(dialect string) []string {
-		raw, err := os.ReadFile(filepath.Join("migrations", dialect, "00001_first.sql"))
-		if err != nil {
-			t.Fatal(err)
+		files, err := filepath.Glob(filepath.Join("migrations", dialect, "*.sql"))
+		if err != nil || len(files) < 2 {
+			t.Fatalf("the migrations: %v, %v", files, err)
 		}
-		// Past the comment that says which database the other file is for.
-		_, rest, _ := strings.Cut(string(raw), "-- Instance\n")
-		return strings.Split(strings.NewReplacer("TIMESTAMPTZ", "TIMESTAMP", "BYTEA", "BLOB").Replace(rest), "\n")
+		var all string
+		for i, f := range files {
+			raw, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rest := string(raw)
+			if i == 0 {
+				// Past the comment that says which database the other file is for.
+				_, rest, _ = strings.Cut(rest, "-- Instance\n")
+			}
+			all += rest
+		}
+		return strings.Split(strings.NewReplacer("TIMESTAMPTZ", "TIMESTAMP", "BYTEA", "BLOB").Replace(all), "\n")
 	}
 	lite, pg := names("sqlite"), names("postgres")
 	if !slices.Equal(lite, pg) {

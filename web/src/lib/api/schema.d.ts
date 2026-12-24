@@ -1512,6 +1512,62 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/tags': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * @description The tags on the notes and the templates the caller sees that are not in the
+		 *     trash, in order of name, each with how many of those notes have it. A tag is
+		 *     only its name on what has it, so one that nothing has is not here, and one used
+		 *     only where the caller is not is not either. One that only templates have is on
+		 *     no notes, and guests, who don't see templates, are not told of it. One that other tags are inside
+		 *     is listed also when no note has it itself. Where notes write a tag with
+		 *     different capitals it is as the oldest of them has it.
+		 */
+		get: operations['listTags'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/tag-changes': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Gives a tag another name on every note the caller may edit, or takes it off
+		 *     them all, and on every template unless the caller is a guest. The tags inside
+		 *     it go along: with house called home, house/roof
+		 *     is home/roof. Calling it by the name of a tag there is merges the two, and a
+		 *     note that had both has one. A note's title and text are not touched.
+		 *
+		 *     Notes that the caller sees but may only read, and locked ones, stay as they
+		 *     are and are counted in cannot_change. Notes the caller does not see also stay
+		 *     as they are, and nothing says that there are any.
+		 *
+		 *     One request changes 200 notes at most, all of them or none. While left is
+		 *     more than 0, send it again for the next ones. The templates are changed with
+		 *     the first of them. Each note and template changed counts as a write.
+		 */
+		post: operations['changeTag'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/notebooks/{notebookId}/trash': {
 		parameters: {
 			query?: never;
@@ -3378,18 +3434,46 @@ export interface components {
 			/** @description Who left the text so; empty for the body it had before its history began. */
 			actorId: string;
 			actorName: string;
-			/** @description The body as Markdown; empty for a lock or unlock. */
+			/** @description The body as Markdown; empty for a lock or unlock and a change of tags. */
 			body: string;
 			/**
-			 * @description Set for a lock or unlock of the note, by who and when, rather than a version of its body.
+			 * @description Set for a lock or unlock of the note, or a change of its tags, by who and when, rather than a version of its body.
 			 * @enum {string}
 			 */
-			event?: 'locked' | 'unlocked';
+			event?: 'locked' | 'unlocked' | 'tagged';
+			/** @description For tagged, the tags that were put on. */
+			added?: string[];
+			/** @description For tagged, the tags that were taken off. */
+			removed?: string[];
 			/**
 			 * Format: date-time
-			 * @description When the editing session ended
+			 * @description When the editing session ended, or the note was locked, unlocked or tagged.
 			 */
 			at: string;
+		};
+		Tag: {
+			/** @description Its whole name, such as house/roof. */
+			tag: string;
+			/** @description How many notes have it or a tag inside it. */
+			notes: number;
+			/** @description How many have it itself. */
+			own: number;
+		};
+		TagChange: {
+			/** @description The tag to change. */
+			tag: string;
+			/** @description What to call it, which may be a tag there is but not one inside it. Null to take it off. */
+			to: string | null;
+		};
+		TagChanged: {
+			/** @description How many notes were changed. */
+			changed: number;
+			/** @description How many more have it that the caller sees but may only read or that are locked. */
+			cannot_change: number;
+			/** @description How many are still to be changed by sending the same again. */
+			left: number;
+			/** @description How many templates were changed, which changed does not count. */
+			templates: number;
 		};
 		NoteMove: {
 			/** @description The notes to move, in the order they are to have there. They go after what is there already. */
@@ -3939,7 +4023,7 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description What a new note can start from, such as a meeting or a recipe: fields and text. A note keeps its own copy of both, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them. */
+		/** @description What a new note can start from, such as a meeting or a recipe: fields, text and tags. A note keeps its own copy of them, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them. */
 		NoteTemplate: {
 			readonly id: string;
 			name: string;
@@ -3972,6 +4056,8 @@ export interface components {
 			}[];
 			/** @description The Markdown a note made from it starts with. */
 			body: string;
+			/** @description The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON. */
+			tags: string[];
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key: string;
 			/** Format: date-time */
@@ -4028,6 +4114,11 @@ export interface components {
 			 * @default
 			 */
 			body: string;
+			/**
+			 * @description The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON.
+			 * @default []
+			 */
+			tags: string[];
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
 			/**
@@ -4067,6 +4158,8 @@ export interface components {
 			}[];
 			/** @description The Markdown a note made from it starts with. */
 			body?: string;
+			/** @description The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON. */
+			tags?: string[];
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
 			/** Format: date-time */
@@ -4087,7 +4180,7 @@ export interface components {
 			parent_id: string | null;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by: string;
-			/** @description The template it was made from or goes by, or null. Changing it changes nothing else of the note. */
+			/** @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note. */
 			template_id: string | null;
 			/** @description The title it was given, or empty. name says what it is called without one. */
 			title: string;
@@ -4095,13 +4188,15 @@ export interface components {
 			body: string;
 			/** @description Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON. */
 			aliases: string[];
+			/** @description Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON. */
+			tags: string[];
 			/** @description Its picture, one of the note's own files, or null. */
 			picture_id: string | null;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key: string;
 			/** Format: date-time */
 			deleted_at: string | null;
-			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
+			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
 			locked_by: string | null;
 			/**
 			 * Format: date-time
@@ -4138,7 +4233,7 @@ export interface components {
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by?: string;
 			/**
-			 * @description The template it was made from or goes by, or null. Changing it changes nothing else of the note.
+			 * @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note.
 			 * @default null
 			 */
 			template_id: string | null;
@@ -4158,6 +4253,11 @@ export interface components {
 			 */
 			aliases: string[];
 			/**
+			 * @description Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON.
+			 * @default []
+			 */
+			tags: string[];
+			/**
 			 * @description Its picture, one of the note's own files, or null.
 			 * @default null
 			 */
@@ -4169,7 +4269,7 @@ export interface components {
 			 * @default null
 			 */
 			deleted_at: string | null;
-			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
+			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
 			locked_by?: string | null;
 			/**
 			 * Format: date-time
@@ -4185,7 +4285,7 @@ export interface components {
 			unfiled_by?: string | null;
 			/** @description The note it is under, in the same place, or null at the top. Notes go 64 deep at most. */
 			parent_id?: string | null;
-			/** @description The template it was made from or goes by, or null. Changing it changes nothing else of the note. */
+			/** @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note. */
 			template_id?: string | null;
 			/** @description The title it was given, or empty. name says what it is called without one. */
 			title?: string;
@@ -4193,13 +4293,15 @@ export interface components {
 			body?: string;
 			/** @description Other names for what the note is about, found by search and by links as its title is. At most 50,000 bytes as compact JSON. */
 			aliases?: string[];
+			/** @description Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON. */
+			tags?: string[];
 			/** @description Its picture, one of the note's own files, or null. */
 			picture_id?: string | null;
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
 			/** Format: date-time */
 			deleted_at?: string | null;
-			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
+			/** @description Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null). */
 			locked_by?: string | null;
 			/**
 			 * Format: date-time
@@ -7295,6 +7397,58 @@ export interface operations {
 					'application/json': {
 						items: components['schemas']['Note'][];
 					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listTags: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The tags. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						items: components['schemas']['Tag'][];
+					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	changeTag: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['TagChange'];
+			};
+		};
+		responses: {
+			/** @description Changed. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TagChanged'];
 				};
 			};
 			default: components['responses']['Error'];

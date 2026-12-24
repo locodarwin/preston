@@ -456,6 +456,7 @@ export async function serverNote(page: Page, notebook: string, id: string) {
 		subnotebook_id: string | null;
 		parent_id: string | null;
 		aliases: string[];
+		tags: string[];
 		locked_by: string | null;
 		picture_id: string | null;
 	};

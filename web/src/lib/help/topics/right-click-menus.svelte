@@ -14,9 +14,9 @@
 <h2 id="notes" tabindex="-1">A note's menu</h2>
 <p>
 	Open a note, add another under it, rename it, copy a link to it, see its history, move it to
-	another subnotebook or to Unfiled, lock it, or move it to the trash. The message after a move has
-	Undo. The More button at the top of an open note has a longer menu, with fields, templates and the
-	note's font too.
+	another subnotebook or to Unfiled, change its tags, lock it, or move it to the trash. The message
+	after a move has Undo. The More button at the top of an open note has a longer menu, with fields,
+	templates and the note's font too.
 </p>
 
 <h2 id="keys" tabindex="-1">From the keyboard</h2>

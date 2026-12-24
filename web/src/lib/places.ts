@@ -15,14 +15,14 @@ export interface Holds {
 /** An address as the app has it: its path and its query. */
 export type Address = Pick<URL, 'pathname' | 'search'>;
 
-/** The notebook's own lists: a place in any notebook. */
+/** The notebook's own lists: a place in any notebook, as is each tag's page. */
 const LISTS = ['/', '/unfiled', '/files', '/archive', '/trash'];
 
 /** What an address shows, if it is a place in a notebook: never Settings or Help. */
 export function placeOf(
 	pathname: string
 ): { kind: 'list' } | { kind: 'subnotebook'; id: string } | null {
-	if (LISTS.includes(pathname)) return { kind: 'list' };
+	if (LISTS.includes(pathname) || /^\/tags(\/|$)/.test(pathname)) return { kind: 'list' };
 	const m = /^\/subnotebooks\/([^/]+)$/.exec(pathname);
 	return m ? { kind: 'subnotebook', id: decodeURIComponent(m[1]!) } : null;
 }

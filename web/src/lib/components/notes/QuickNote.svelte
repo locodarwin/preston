@@ -207,7 +207,7 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby="{uid}-heading"
-	style:--text-room={seen ? `${Math.max(150, seen - 330)}px` : null}
+	style:--text-room={seen ? `${Math.max(150, seen - 386)}px` : null}
 	oncancel={(e) => {
 		// Canceling a file picker in it is not canceling the note.
 		if (e.target !== e.currentTarget) return;
@@ -269,6 +269,11 @@
 			<p class="why" role="alert">
 				The editor could not be loaded. What you type here is kept all the same.
 			</p>
+		{/await}
+	</div>
+	<div class="tags">
+		{#await import('./QuickTags.svelte') then { default: QuickTags }}
+			<QuickTags {session} {title} {fixed} />
 		{/await}
 	</div>
 	{#if locked}<p class="why">{LOCKED_MESSAGE}</p>{/if}
@@ -401,6 +406,19 @@
 	.text:not(.taken) .live.drawn {
 		position: absolute;
 		inset: 0;
+	}
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1) var(--space-2);
+		/* Room for the ring around what has the focus, which scrolling would cut off. */
+		margin: -5px;
+		padding: 5px;
+		/* As high as a line of them before they are there, so that nothing moves. */
+		min-height: calc(max(var(--tap-min), 24px) + 10px);
+		max-height: 25vh;
+		overflow-y: auto;
 	}
 	.why {
 		margin: 0;

@@ -57,8 +57,9 @@ type field struct {
 	shape  func(any) error
 	schema []string
 	// list says that a kJSON field is a list of which two people may change each their
-	// own part while apart (lists.go).
-	list bool
+	// own part while apart (lists.go). In one that is anyCase, words that differ only
+	// in capitals are the same thing.
+	list, anyCase bool
 	// def is the value a REST create fills in when the field is not given,
 	// the same as the migration's DEFAULT and DEFAULTS in entities.ts. A
 	// nullable field's is null without saying so; required fields have
@@ -137,7 +138,13 @@ const checkedOutByDoc = "Who has the file checked out, or null while nobody does
 const fieldValueDoc = "What it says, or empty. By kind: short_text, date and choice are one line of 500 characters at most (a date is as it was typed, and a choice may be one the template no longer has); long_text is any text; number is digits, with a point before decimals; link is the ID of a note you can see, whose title is never part of it; picture is the ID of one of the note's own files."
 
 // lockedByDoc says what a note's lock is, for the API reference.
-const lockedByDoc = "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
+const lockedByDoc = "Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null)."
+
+// tagsDoc says what a note's tags are.
+const tagsDoc = "Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes."
+
+// templateTagsDoc says what a template's tags are.
+const templateTagsDoc = "The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note."
 
 // commentBodyDoc says what a comment's body is.
 const commentBodyDoc = "The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app with ?note=<note ID> refers to that note. The app writes note as its words and shows the name it has now, only to those who can open it. An image shows only when it is one of the note's own files, ![words](/api/v1/notebooks/<notebook ID>/attachments/<attachment ID>/file); any other stays as the words written."
@@ -179,8 +186,8 @@ var entities = map[string]*entity{
 			{name: "deleted_at", kind: kTime, nullable: true},
 		},
 	},
-	// What a new note can start from. A note made from one has its fields
-	// and text for its own, so changing a template changes no note.
+	// What a new note can start from. A note made from one has its fields,
+	// text and tags for its own, so changing a template changes no note.
 	"note_template": {
 		name: "note_template", table: "note_templates",
 		fields: []field{
@@ -189,6 +196,7 @@ var entities = map[string]*entity{
 			{name: "fields", kind: kJSON, list: true, max: 100_000, def: []any{}, shape: templateFieldsShape, schema: templateFieldsSchema,
 				doc: "The fields a note made from it starts with, in order."},
 			{name: "body", kind: kText, max: 100_000, def: "", doc: "The Markdown a note made from it starts with."},
+			{name: "tags", kind: kJSON, list: true, anyCase: true, max: 50_000, def: []any{}, shape: tagsShape, schema: tagsSchema, doc: templateTagsDoc},
 			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
 			{name: "deleted_at", kind: kTime, nullable: true},
 		},
@@ -203,10 +211,11 @@ var entities = map[string]*entity{
 			{name: "unfiled_by", kind: kSelf, nullable: true, doc: unfiledByDoc},
 			{name: "parent_id", kind: kRef, ref: "note", nullable: true, doc: "The note it is under, in the same place, or null at the top. Notes go 64 deep at most."},
 			{name: "created_by", kind: kSelf, required: true, immutable: true},
-			{name: "template_id", kind: kRef, ref: "note_template", nullable: true, doc: "The template it was made from or goes by, or null. Changing it changes nothing else of the note."},
+			{name: "template_id", kind: kRef, ref: "note_template", nullable: true, doc: "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."},
 			{name: "title", kind: kString, max: 200, def: "", doc: "The title it was given, or empty. name says what it is called without one."},
 			{name: "body", kind: kText, max: 1_000_000, def: "", doc: noteBodyDoc},
 			{name: "aliases", kind: kJSON, list: true, max: 50_000, def: []any{}, shape: aliasesShape, schema: aliasesSchema, doc: "Other names for what the note is about, found by search and by links as its title is."},
+			{name: "tags", kind: kJSON, list: true, anyCase: true, max: 50_000, def: []any{}, shape: tagsShape, schema: tagsSchema, doc: tagsDoc},
 			{name: "picture_id", kind: kRef, ref: "note_attachment", nullable: true, doc: "Its picture, one of the note's own files, or null."},
 			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
 			{name: "deleted_at", kind: kTime, nullable: true},

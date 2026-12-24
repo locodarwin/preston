@@ -1033,6 +1033,7 @@ func (e NoteTemplatePatchFieldsKind) Valid() bool {
 // Defines values for NoteVersionEvent.
 const (
 	Locked   NoteVersionEvent = "locked"
+	Tagged   NoteVersionEvent = "tagged"
 	Unlocked NoteVersionEvent = "unlocked"
 )
 
@@ -1040,6 +1041,8 @@ const (
 func (e NoteVersionEvent) Valid() bool {
 	switch e {
 	case Locked:
+		return true
+	case Tagged:
 		return true
 	case Unlocked:
 		return true
@@ -2947,7 +2950,7 @@ type Note struct {
 	// LockedAt When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 	LockedAt *time.Time `json:"locked_at"`
 
-	// LockedBy Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null).
+	// LockedBy Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null).
 	LockedBy *string `json:"locked_by"`
 
 	// Name What the note is called: its title, or while it has none the first line of its text, or Untitled note while there is no text either.
@@ -2965,7 +2968,10 @@ type Note struct {
 	// SubnotebookId The subnotebook it is in, or null while it is unfiled. A note under another is always in the same place as that note: to move a note under another set parent_id, and to the top of a subnotebook set subnotebook_id with parent_id null. Everything under it and on it goes along. To take a note out of a subnotebook you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /notebooks/{notebookId}/note-moves.
 	SubnotebookId *string `json:"subnotebook_id"`
 
-	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the note.
+	// Tags Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON.
+	Tags []string `json:"tags"`
+
+	// TemplateId The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note.
 	TemplateId *string `json:"template_id"`
 
 	// Title The title it was given, or empty. name says what it is called without one.
@@ -3082,7 +3088,7 @@ type NoteCreate struct {
 	// LockedAt When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 	LockedAt *time.Time `json:"locked_at,omitempty"`
 
-	// LockedBy Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null).
+	// LockedBy Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null).
 	LockedBy *string `json:"locked_by,omitempty"`
 
 	// ParentId The note it is under, in the same place, or null at the top. Notes go 64 deep at most.
@@ -3097,7 +3103,10 @@ type NoteCreate struct {
 	// SubnotebookId The subnotebook it is in, or null while it is unfiled. A note under another is always in the same place as that note: to move a note under another set parent_id, and to the top of a subnotebook set subnotebook_id with parent_id null. Everything under it and on it goes along. To take a note out of a subnotebook you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /notebooks/{notebookId}/note-moves.
 	SubnotebookId *string `json:"subnotebook_id,omitempty"`
 
-	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the note.
+	// Tags Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON.
+	Tags *[]string `json:"tags,omitempty"`
+
+	// TemplateId The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note.
 	TemplateId *string `json:"template_id,omitempty"`
 
 	// Title The title it was given, or empty. name says what it is called without one.
@@ -3321,7 +3330,7 @@ type NotePatch struct {
 	// LockedAt When the note was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 	LockedAt *time.Time `json:"locked_at,omitempty"`
 
-	// LockedBy Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null).
+	// LockedBy Who locked the note, or null while it is not locked. While it is locked nobody changes its title, text, tags, font, place or files, deletes it, or comments on it; anyone who may edit the note may lock it (with their own user ID) or unlock it (with null).
 	LockedBy *string `json:"locked_by,omitempty"`
 
 	// ParentId The note it is under, in the same place, or null at the top. Notes go 64 deep at most.
@@ -3336,7 +3345,10 @@ type NotePatch struct {
 	// SubnotebookId The subnotebook it is in, or null while it is unfiled. A note under another is always in the same place as that note: to move a note under another set parent_id, and to the top of a subnotebook set subnotebook_id with parent_id null. Everything under it and on it goes along. To take a note out of a subnotebook you need to be able to delete it there, and to be an editor where it goes. Moving several at once: POST /notebooks/{notebookId}/note-moves.
 	SubnotebookId *string `json:"subnotebook_id,omitempty"`
 
-	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the note.
+	// Tags Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON.
+	Tags *[]string `json:"tags,omitempty"`
+
+	// TemplateId The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note.
 	TemplateId *string `json:"template_id,omitempty"`
 
 	// Title The title it was given, or empty. name says what it is called without one.
@@ -3346,7 +3358,7 @@ type NotePatch struct {
 	UnfiledBy *string `json:"unfiled_by,omitempty"`
 }
 
-// NoteTemplate What a new note can start from, such as a meeting or a recipe: fields and text. A note keeps its own copy of both, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them.
+// NoteTemplate What a new note can start from, such as a meeting or a recipe: fields, text and tags. A note keeps its own copy of them, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them.
 type NoteTemplate struct {
 	// Body The Markdown a note made from it starts with.
 	Body      string            `json:"body"`
@@ -3370,7 +3382,10 @@ type NoteTemplate struct {
 	Name string  `json:"name"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey   string     `json:"sort_key"`
+	SortKey string `json:"sort_key"`
+
+	// Tags The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON.
+	Tags      []string   `json:"tags"`
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
@@ -3406,6 +3421,9 @@ type NoteTemplateCreate struct {
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
+
+	// Tags The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON.
+	Tags *[]string `json:"tags,omitempty"`
 }
 
 // NoteTemplateCreateColor defines model for NoteTemplateCreate.Color.
@@ -3445,6 +3463,9 @@ type NoteTemplatePatch struct {
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
+
+	// Tags The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON.
+	Tags *[]string `json:"tags,omitempty"`
 }
 
 // NoteTemplatePatchColor defines model for NoteTemplatePatch.Color.
@@ -3513,18 +3534,24 @@ type NoteVersion struct {
 	ActorId   string `json:"actorId"`
 	ActorName string `json:"actorName"`
 
-	// At When the editing session ended
+	// Added For tagged, the tags that were put on.
+	Added *[]string `json:"added,omitempty"`
+
+	// At When the editing session ended, or the note was locked, unlocked or tagged.
 	At time.Time `json:"at"`
 
-	// Body The body as Markdown; empty for a lock or unlock.
+	// Body The body as Markdown; empty for a lock or unlock and a change of tags.
 	Body string `json:"body"`
 
-	// Event Set for a lock or unlock of the note, by who and when, rather than a version of its body.
+	// Event Set for a lock or unlock of the note, or a change of its tags, by who and when, rather than a version of its body.
 	Event *NoteVersionEvent `json:"event,omitempty"`
 	Id    string            `json:"id"`
+
+	// Removed For tagged, the tags that were taken off.
+	Removed *[]string `json:"removed,omitempty"`
 }
 
-// NoteVersionEvent Set for a lock or unlock of the note, by who and when, rather than a version of its body.
+// NoteVersionEvent Set for a lock or unlock of the note, or a change of its tags, by who and when, rather than a version of its body.
 type NoteVersionEvent string
 
 // Notebook defines model for Notebook.
@@ -4269,6 +4296,42 @@ type SyncSnapshot struct {
 
 	// Subnotebooks The role the caller was given in each subnotebook they were given one in, by subnotebook ID. With the subnotebook's owner_id and private and the caller's role in the notebook, it says what they may do there.
 	Subnotebooks map[string]SubnotebookRole `json:"subnotebooks"`
+}
+
+// Tag defines model for Tag.
+type Tag struct {
+	// Notes How many notes have it or a tag inside it.
+	Notes int `json:"notes"`
+
+	// Own How many have it itself.
+	Own int `json:"own"`
+
+	// Tag Its whole name, such as house/roof.
+	Tag string `json:"tag"`
+}
+
+// TagChange defines model for TagChange.
+type TagChange struct {
+	// Tag The tag to change.
+	Tag string `json:"tag"`
+
+	// To What to call it, which may be a tag there is but not one inside it. Null to take it off.
+	To *string `json:"to"`
+}
+
+// TagChanged defines model for TagChanged.
+type TagChanged struct {
+	// CannotChange How many more have it that the caller sees but may only read or that are locked.
+	CannotChange int `json:"cannot_change"`
+
+	// Changed How many notes were changed.
+	Changed int `json:"changed"`
+
+	// Left How many are still to be changed by sending the same again.
+	Left int `json:"left"`
+
+	// Templates How many templates were changed, which changed does not count.
+	Templates int `json:"templates"`
 }
 
 // ThemeList defines model for ThemeList.
@@ -5725,6 +5788,9 @@ type SyncHeldJSONRequestBody SyncHeldJSONBody
 // SyncPushJSONRequestBody defines body for SyncPush for application/json ContentType.
 type SyncPushJSONRequestBody SyncPushJSONBody
 
+// ChangeTagJSONRequestBody defines body for ChangeTag for application/json ContentType.
+type ChangeTagJSONRequestBody = TagChange
+
 // AsThemeValue0 returns the union data inside the ThemeValue as a ThemeValue0
 func (t ThemeValue) AsThemeValue0() (ThemeValue0, error) {
 	var body ThemeValue0
@@ -6591,6 +6657,12 @@ type ServerInterface interface {
 
 	// (POST /notebooks/{notebookId}/sync/push)
 	SyncPush(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (POST /notebooks/{notebookId}/tag-changes)
+	ChangeTag(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+
+	// (GET /notebooks/{notebookId}/tags)
+	ListTags(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
 
 	// (GET /notebooks/{notebookId}/theme-use)
 	GetThemeUse(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
@@ -14385,6 +14457,58 @@ func (siw *ServerInterfaceWrapper) SyncPush(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ChangeTag operation middleware
+func (siw *ServerInterfaceWrapper) ChangeTag(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeTag(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTags operation middleware
+func (siw *ServerInterfaceWrapper) ListTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTags(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetThemeUse operation middleware
 func (siw *ServerInterfaceWrapper) GetThemeUse(w http.ResponseWriter, r *http.Request) {
 
@@ -14664,6 +14788,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/sync/held", wrapper.SyncHeld)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/sync/push", wrapper.SyncPush)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/note-moves", wrapper.MoveNotes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/tags", wrapper.ListTags)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/tag-changes", wrapper.ChangeTag)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/trash", wrapper.ListTrash)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/versions", wrapper.ListNoteVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/attachments", wrapper.UploadNoteAttachment)

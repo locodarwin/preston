@@ -145,8 +145,11 @@ func TestCheckSchema(t *testing.T) {
 // field, a renamed one), raise syncer.Schema and SYNC_SCHEMA in
 // web/src/lib/sync/entities.ts and add the new fingerprint; otherwise
 // update the current one.
+//
+// The tags of notes and templates came in 1: an app from before them names none, so its
+// edits leave them alone (TestAnOlderDeviceLeavesTagsAlone, TestTagsOfATemplateMerge).
 var fingerprints = map[int]string{
-	1: "90136bca13365765",
+	1: "190e70327df83251",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

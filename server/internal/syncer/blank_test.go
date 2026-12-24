@@ -144,6 +144,18 @@ func TestABlankNoteGoesAndOneWithAnythingStays(t *testing.T) {
 			}
 		}
 
+		// A tag is about nothing in a note that has nothing in it: the note goes, and
+		// has its tag still if words come after all.
+		only := note(func(id string) { w.all("owner", op("note", id, tick("b"), tagged("tides"))) })
+		w.all("owner", discard(only))
+		if w.rowsHave(only) || inTrash(only) || w.count("note_versions", "note_id = ?", only) != 0 {
+			t.Error("with only a tag, the note left something")
+		}
+		w.all("owner", op("note_update", uuid.NewString(), hlcAt(start, "b"), typed(t, only, 41, "Late words.")))
+		if !w.rowsHave(only) || w.tagsOn(only) != `["tides"]` {
+			t.Errorf("late words brought it back with %s", w.tagsOn(only))
+		}
+
 		// One whose words were taken out before it was deleted by hand has a history
 		// to go back to.
 		id := made("")

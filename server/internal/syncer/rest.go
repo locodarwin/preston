@@ -372,6 +372,11 @@ func (s *Service) Write(ctx context.Context, userID, notebookID string, w Write)
 			}
 		}
 	}
+	if creating && e.name == "note" {
+		if err := s.startWithTags(ctx, v, notebookID, fields); err != nil {
+			return nil, false, err
+		}
+	}
 	id := w.ID
 	serverID := false
 	workedOut := ""

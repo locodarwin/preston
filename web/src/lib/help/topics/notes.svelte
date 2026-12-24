@@ -63,10 +63,11 @@
 </p>
 <p>
 	The bar under the list says how many are selected. Move to lists the subnotebooks you can write
-	in, and Unfiled: type to find one, or make a new one for them. Select all takes every note in the
-	list, those folded away too, and Clear or Escape lets go of them. One Undo brings back all that
-	went. Dragging one of them to the left pane takes them all; dropped inside the list, only the one
-	you drag moves.
+	in, and Unfiled: type to find one, or make a new one for them. Tags puts a tag on all of them, or
+	takes one off: see <HelpLink topic="tags" section="several">Tags for several notes</HelpLink>.
+	Select all takes every note in the list, those folded away too, and Clear or Escape lets go of
+	them. One Undo brings back all that went. Dragging one of them to the left pane takes them all;
+	dropped inside the list, only the one you drag moves.
 </p>
 <p>
 	What is under a note goes with it, selected or not. Locked notes stay where they are, still
@@ -86,10 +87,11 @@
 
 <h2 id="templates" tabindex="-1">Templates</h2>
 <p>
-	A template gives a new note fields to fill in and headings to write under. A notebook starts with
-	ones for a meeting, a person, a recipe, a trip and how to do something. Use them, change them or
-	do without: a note made from a template is an ordinary note, and you can rename, move or remove
-	anything in it.
+	A template gives a new note fields to fill in, headings to write under and
+	<HelpLink topic="tags" section="templates">tags</HelpLink>. A notebook starts with ones for a
+	meeting, a person, a recipe, a trip and how to do something. Use them, change them or do without:
+	a note made from a template is an ordinary note, and you can rename, move or remove anything in
+	it.
 </p>
 <p>
 	Choose Templates, under the list of notes, to change one, add your own, or delete the ones you
@@ -98,7 +100,8 @@
 <p>
 	Changing a template never changes the notes made from it. When you add a field to one, Preston
 	asks whether to add it, empty, to the notes that use the template already. To have a note use
-	another template, choose Template in its menu. What you filled in stays.
+	another template, choose Template in its menu. What you filled in stays, and so do the note's
+	tags: it only gets those of the template it doesn't have.
 </p>
 
 <h2 id="details" tabindex="-1">Fields, other names and a picture</h2>
@@ -228,10 +231,8 @@
 <h2 id="finding" tabindex="-1">Finding and linking</h2>
 <p>
 	Once there are more than a few notes, a field above the list finds them by title, by other name
-	and by what they say. Search finds the notes of every subnotebook, and yours in Unfiled<Keys
-		id="palette"
-		lead=": press "
-	/>.
+	and by what they say. <HelpLink topic="tags">Tags</HelpLink> gather notes from all over. Search finds
+	the notes of every subnotebook, and yours in Unfiled<Keys id="palette" lead=": press " />.
 </p>
 <p>
 	Type <code>[[</code> in a note to link to another note, or to a heading in one. See

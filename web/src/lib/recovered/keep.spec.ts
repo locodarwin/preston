@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { expect, it } from 'vitest';
 import type { Values } from '../sync/entities';
-import { keep, type Refused } from './keep';
+import { keep, WRITTEN, type Refused } from './keep';
 import { readFresh } from './read';
 import { recoveredFor, textOf } from './store';
 
@@ -30,6 +30,39 @@ it('names that two windows each added are both kept', async () => {
 	]);
 	await keep('names', 'ws', some);
 	expect(await kept('names')).toEqual(['Quay, Granny, Oma']);
+});
+
+it('tags that could not be put on are kept, by their name', async () => {
+	await keep(
+		'tagged',
+		'ws',
+		refused('note', [
+			[{ tags: ['plan', 'house'] }, { tags: ['plan'] }],
+			[{ tags: ['house', 'roof'] }, { tags: ['plan', 'house'] }]
+		])
+	);
+	expect(await kept('tagged')).toEqual(['house, roof']);
+	expect(WRITTEN.note!.fields.tags).toBe('Tags');
+	expect(WRITTEN.note_template!.fields.tags).toBe('Tags');
+});
+
+it('a tag that could not be renamed is not kept, for its old name still stands', async () => {
+	await keep(
+		'renamed-tag',
+		'ws',
+		refused('note', [[{ tags: ['plan', 'home/roof'] }, { tags: ['plan', 'house/roof'] }]])
+	);
+	expect(await kept('renamed-tag')).toEqual([]);
+	// One put on in the same go is, by the name it was given last.
+	await keep(
+		'put-on',
+		'ws',
+		refused('note', [
+			[{ tags: ['plan', 'house'] }, { tags: ['plan'] }],
+			[{ tags: ['plan', 'home'] }, { tags: ['plan', 'house'] }]
+		])
+	);
+	expect(await kept('put-on')).toEqual(['plan, home']);
 });
 
 it('fields that two windows each added to a template are both kept', async () => {

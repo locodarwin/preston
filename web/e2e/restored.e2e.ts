@@ -614,7 +614,8 @@ test('a quick note goes on when it was not sent yet, and is kept when it was', a
 	await server.restore(backup);
 	await expect(message(page)).toBeVisible({ timeout: 30_000 });
 	await page.keyboard.type(' Twoword.');
-	await expect.poll(bodies).toContain('Oneword. Twoword.');
+	// The first request may still go to the server that was stopped: then it asks again.
+	await expect.poll(() => bodies().catch(() => [])).toContain('Oneword. Twoword.');
 	await expect(quick).toBeVisible();
 
 	// The backup is from before it: by now it was sent, and it is gone.

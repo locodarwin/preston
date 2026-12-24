@@ -11,12 +11,13 @@
 	shows how it differs from the note as it is.
 </p>
 <p>
-	Locking and unlocking the note are listed among the versions too, with who did it and when.
-	History needs a connection.
+	Locking and unlocking the note, and tags put on it or taken off, are listed among the versions
+	too, with who did it and when. History needs a connection.
 </p>
 <p>
 	A note keeps its newest 500 versions. On a very long note it keeps fewer, the oldest going first.
-	Locking and unlocking are kept apart, their newest 100, so they never push out a version.
+	Locking and unlocking are kept apart, their newest 100, and so are changes of tags. They never
+	push out a version.
 </p>
 
 <h2 id="restoring" tabindex="-1">Restoring a version</h2>

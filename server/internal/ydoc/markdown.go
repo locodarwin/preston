@@ -806,7 +806,7 @@ func joinSpans(spans []span) string {
 func isWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
 
 func isApart(r rune) bool {
-	return r == 0 || unicode.IsSpace(r) || r < 128 && !isWord(r) && r > ' '
+	return r == 0 || unicode.IsSpace(r) || unicode.IsPunct(r) || r < 128 && !isWord(r) && r > ' '
 }
 
 // image writes an image: ![alt](src "title").

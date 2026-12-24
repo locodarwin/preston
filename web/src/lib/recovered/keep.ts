@@ -22,8 +22,14 @@ export const WRITTEN: Partial<
 	Record<Entity, { kind: RecoveredKind; fields: Record<string, string> }>
 > = {
 	subnotebook: { kind: 'subnotebook', fields: { name: 'Name', description: 'Description' } },
-	note: { kind: 'note', fields: { title: 'Title', aliases: 'Other names', body: 'Text' } },
-	note_template: { kind: 'template', fields: { name: 'Name', fields: 'Fields', body: 'Text' } },
+	note: {
+		kind: 'note',
+		fields: { title: 'Title', aliases: 'Other names', tags: 'Tags', body: 'Text' }
+	},
+	note_template: {
+		kind: 'template',
+		fields: { name: 'Name', fields: 'Fields', tags: 'Tags', body: 'Text' }
+	},
 	dictionary_word: { kind: 'word', fields: { word: 'Word' } },
 	note_comment: { kind: 'comment', fields: { body: 'Comment' } },
 	drawing_shape: { kind: 'drawing', fields: { text: 'Text' } },
@@ -285,7 +291,12 @@ export async function writingIn(
 			let value: unknown = op.fields[field];
 			if (Array.isArray(value)) {
 				const list = `${op.entity}:${op.id}:${field}`;
-				value = listAfter(lists.get(list) ?? [], op, field);
+				const before = lists.get(list) ?? [];
+				// A tag called something else is nobody's words, and its old name is still there.
+				value =
+					(field === 'tags' &&
+						(await import('./renamedTag')).tagsRenamed(before, op.was?.tags, value)) ||
+					listAfter(before, op, field);
 				lists.set(list, value as unknown[]);
 			}
 			const text = wordsIn(value);

@@ -17,6 +17,8 @@ export class QuickSession {
 	/** The subnotebook it is to be made in, or null for Unfiled. */
 	#chosen = $state<string | null>(null);
 	#title = '';
+	/** Its tags until it is made: by themselves they don't make it. */
+	#tags = $state.raw<string[]>([]);
 	#titleTyped = false;
 	/** Whether the editor has taken the plain field's place, and all that was in it. */
 	#taken = false;
@@ -60,6 +62,16 @@ export class QuickSession {
 		return [null, ...all, ...(place !== null && !all.includes(place) ? [place] : [])];
 	}
 
+	get tags(): string[] {
+		return this.note?.tags ?? this.#tags;
+	}
+
+	/** Gives it these (quickTags.ts). As with all of a quick note, the app's undo leaves them. */
+	setTags(tags: string[]) {
+		if (this.note) void engine.mutate(this.ws, 'note', this.id, { tags }, { undoable: false });
+		else this.#tags = tags;
+	}
+
 	/** Has a note that isn't made yet be made there. False if it is made, and has to be moved. */
 	choose(subnotebookId: string | null): boolean {
 		if (!isUnmade(this.id)) return false;
@@ -70,13 +82,19 @@ export class QuickSession {
 	#make() {
 		if (this.#letGo) {
 			this.#letGo = false;
-			void engine.mutate(this.ws, 'note', this.id, { deleted_at: null }, { undoable: false });
+			void engine.mutate(
+				this.ws,
+				'note',
+				this.id,
+				{ deleted_at: null, tags: this.#tags },
+				{ undoable: false }
+			);
 			return;
 		}
 		this.#titleTyped = false;
 		void createNote(
 			this.ws,
-			{ id: this.id, subnotebookId: this.#chosen, title: this.#title },
+			{ id: this.id, subnotebookId: this.#chosen, title: this.#title, tags: this.#tags },
 			{ undoable: false }
 		);
 	}
@@ -141,6 +159,7 @@ export class QuickSession {
 					.noteUpdates(id)
 					.every((r) => this.#rows.includes(r.id)));
 		if (!nothing || !hasOnlyText(ws, id)) return;
+		this.#tags = this.tags;
 		this.#letGo = true;
 		void letGoOfBlank(ws, id);
 		// Written in once more, as after the browser's Back to the page, it is brought back.

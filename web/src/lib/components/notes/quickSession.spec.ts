@@ -9,6 +9,7 @@ import { FRAGMENT } from '../../sync/liveBody';
 import { createNote, moveNotes, setNoteLock } from '../../sync/notes';
 import { saveTyping } from '../../sync/openTexts';
 import { QuickSession } from './quickSession.svelte';
+import { setQuickTag } from './quickTags';
 
 let ws = '';
 let house = '';
@@ -124,6 +125,54 @@ describe('a quick note', () => {
 	it('is made for a picture on its way', () => {
 		makeNote(quick.id);
 		expect(quick.note).toBeDefined();
+	});
+});
+
+describe('its tags', () => {
+	it('do not make it, and are on it once it is', async () => {
+		setQuickTag(quick, 'plan', true);
+		setQuickTag(quick, 'house', true);
+		setQuickTag(quick, 'PLAN', false);
+		quick.save();
+		expect(quick.note).toBeUndefined();
+		expect(lib().rows.size).toBe(1);
+		expect(quick.tags).toEqual(['house']);
+		quick.typed('T');
+		expect(quick.note?.tags).toEqual(['house']);
+		expect(setQuickTag(quick, 'roof', true).changed).toBe(1);
+		expect(quick.note?.tags).toEqual(['house', 'roof']);
+		expect(quick.tags).toEqual(['house', 'roof']);
+		await engine.undo();
+		expect(quick.note?.tags).toEqual(['house', 'roof']);
+		await moveNotes(ws, [quick.id], { subnotebookId: house });
+		expect(quick.note).toMatchObject({ subnotebookId: house, tags: ['house', 'roof'] });
+	});
+
+	it('keep nothing that has no words, and are there when it is written in once more', () => {
+		setQuickTag(quick, 'house', true);
+		quick.typed('T');
+		quick.typed('');
+		quick.save();
+		quick.letGoIfBlank(null);
+		expect(quick.note).toBeUndefined();
+		expect(quick.tags).toEqual(['house']);
+		setQuickTag(quick, 'plan', true);
+		expect(quick.note).toBeUndefined();
+		quick.typed('Tide');
+		expect(quick.note?.tags).toEqual(['house', 'plan']);
+	});
+
+	it('go with it when it is opened in full with nothing else in it', () => {
+		setQuickTag(quick, 'house', true);
+		quick.make();
+		expect(quick.note?.tags).toEqual(['house']);
+	});
+
+	it('stay as they are while it is locked', async () => {
+		quick.typed('T');
+		await setNoteLock(ws, quick.id, true);
+		expect(setQuickTag(quick, 'house', true)).toMatchObject({ changed: 0, kept: 1 });
+		expect(quick.tags).toEqual([]);
 	});
 });
 

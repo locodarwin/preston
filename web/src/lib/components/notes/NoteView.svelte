@@ -57,6 +57,7 @@
 	import NoteAbout from './NoteAbout.svelte';
 	import { above } from './noteList';
 	import NotePicture from './NotePicture.svelte';
+	import NoteTags from './NoteTags.svelte';
 
 	interface Props {
 		ws: string;
@@ -75,6 +76,8 @@
 		onnew: (under: Note) => void;
 		onmove: (note: Note) => void;
 		onremove: (note: Note) => void;
+		/** Asks for tags on it, beside what asked. */
+		ontag: (note: Note, by: Element | null) => void;
 		/** Opens a template to change it, for those who may. */
 		ontemplate?: (id: string) => void;
 		/** The list of notes, for the panel beside the note. */
@@ -93,6 +96,7 @@
 		onnew,
 		onmove,
 		onremove,
+		ontag,
 		ontemplate,
 		tree
 	}: Props = $props();
@@ -573,6 +577,11 @@
 			: [
 					{ id: 'field', label: 'Add a field…', run: () => (addingField = true) },
 					{ id: 'name', label: 'Add another name', run: () => (naming = true) },
+					{
+						id: 'tags',
+						label: 'Tags…',
+						run: () => ontag(note, doc?.querySelector('[data-add-tag]') ?? null)
+					},
 					...(note.pictureId
 						? []
 						: [{ id: 'picture', label: 'Add a picture…', run: () => (picturing = true) }]),
@@ -904,8 +913,8 @@
 					return () => seen.disconnect();
 				}}></textarea>
 			{#if locked}<p class="locked-by"><Lock size={13} />{lockedLine}</p>{/if}
-			{#if template}
-				<p class="kind">
+			<div class="kind">
+				{#if template}
 					{#if fixed}
 						<span class="chip"
 							><span class="dot" style:background="var(--palette-{template.color})"
@@ -923,8 +932,9 @@
 							></span>{template.name}</button
 						>
 					{/if}
-				</p>
-			{/if}
+				{/if}
+				<NoteTags tags={note.tags} onadd={fixed ? undefined : (by) => ontag(note, by)} />
+			</div>
 			<div class="subject" class:pictured={!!note.pictureId}>
 				{#if note.pictureId}
 					<NotePicture {ws} {note} locked={fixed} onchange={() => (picturing = true)} />
@@ -1402,8 +1412,16 @@
 		outline: none;
 		box-shadow: 0 2px 0 var(--accent);
 	}
+	/* Its template and its tags. */
 	.kind {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 		margin: 0 0 var(--space-3);
+	}
+	.kind:empty {
+		display: none;
 	}
 	.chip {
 		display: inline-flex;

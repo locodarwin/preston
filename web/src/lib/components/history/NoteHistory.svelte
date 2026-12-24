@@ -2,10 +2,11 @@
 	// A note's history: a version for each editing session, by who and when, with
 	// what it changed, or how it differs from the note now, in the note's own
 	// type; Restore, for all of it or for one paragraph; and among them, who
-	// locked and unlocked the note, and when. History lives on the server, so it
+	// locked and unlocked the note or changed its tags, and when. History lives on the server, so it
 	// needs a connection. Loaded only when opened.
 	import Lock from '@lucide/svelte/icons/lock';
 	import LockOpen from '@lucide/svelte/icons/lock-open';
+	import Tag from '@lucide/svelte/icons/tag';
 	import type { Node as PNode } from '@tiptap/pm/model';
 	import { untrack } from 'svelte';
 	import { api, call, messageOf, type Schemas } from '../../api/client';
@@ -13,6 +14,7 @@
 	import { mayEdit } from '../../subnotebookRole';
 	import { engine } from '../../sync/engine.svelte';
 	import { HISTORY_WAIT, sendTyping } from '../../sync/sendTyping';
+	import { listTags } from '../../tagWords';
 	import { toasts } from '../../toasts.svelte';
 	import Announcer from '../Announcer.svelte';
 	import { compare, type Row } from './compare';
@@ -69,7 +71,20 @@
 	const who = (v: Schemas['NoteVersion']) =>
 		v.actorId ? v.actorName || 'Someone' : 'Before its history began';
 
-	// The versions of the body; a lock or unlock is listed among them but holds none.
+	/** What happened that is no version of the text: a lock, an unlock, or tags put on and taken off. */
+	function happened(v: Schemas['NoteVersion']): string {
+		if (v.event !== 'tagged') return v.event === 'locked' ? 'Locked' : 'Unlocked';
+		const [on, off] = [v.added ?? [], v.removed ?? []];
+		const did = [
+			on.length ? `added ${listTags(on)}` : '',
+			off.length ? `took off ${listTags(off)}` : ''
+		]
+			.filter(Boolean)
+			.join(' and ');
+		return did.charAt(0).toUpperCase() + did.slice(1);
+	}
+
+	// The versions of the body; what else happened is listed among them but holds none.
 	const bodies = $derived(versions?.filter((v) => !v.event) ?? []);
 	const shown = $derived(bodies[chosen]);
 	const note = $derived(engine.replica(ws)?.note(noteId));
@@ -153,10 +168,11 @@
 						<li class="event">
 							<span class="who"
 								><span class="mark" aria-hidden="true"
-									>{#if v.event === 'locked'}<Lock size={13} />{:else}<LockOpen
+									>{#if v.event === 'locked'}<Lock size={13} />{:else if v.event === 'tagged'}<Tag
 											size={13}
-										/>{/if}</span
-								>{v.event === 'locked' ? 'Locked' : 'Unlocked'} by {who(v)}</span
+										/>{:else}<LockOpen size={13} />{/if}</span
+								><span class="did">{happened(v)}{v.event === 'tagged' ? ',' : ''} by {who(v)}</span
+								></span
 							>
 							<span class="when">{moment(v.at)}</span>
 						</li>
@@ -282,7 +298,11 @@
 		font-size: var(--text-sm);
 		font-weight: 600;
 	}
-	/* A lock or unlock: listed in its place, with nothing to choose. */
+	.did {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	/* A lock or unlock, or tags: listed in its place, with nothing to choose. */
 	.event {
 		display: grid;
 		padding: var(--space-1) var(--space-2);
