@@ -5,13 +5,7 @@
 import { tick } from 'svelte';
 import { APP_CACHE } from './appCache';
 import { engine } from './sync/engine.svelte';
-import {
-	draftId,
-	draftsOf,
-	draftsOfOthers,
-	dropDrafts,
-	roomlessDrafts
-} from './sync/commentDrafts';
+import { draftId, draftsOf, dropDrafts, roomlessDrafts } from './sync/commentDrafts';
 import * as journal from './sync/journal';
 import {
 	leftUnsent,
@@ -22,27 +16,20 @@ import {
 	type Pending,
 	type Waits
 } from './sync/db';
-import { dropHeld, held, heldFor, hold, namesOf, release } from './sync/held';
+import { dropHeld, held, heldFor, hold, namesOf } from './sync/held';
 import { saveTyping } from './sync/openTexts';
 import type { Replica } from './sync/replica.svelte';
 import { toasts } from './toasts.svelte';
 import { notifications } from './notifications.svelte';
 import { letGoOfStyles } from './part';
 import { session, NOTEBOOK_KEY } from './session.svelte';
-import { deviceOwner, outlived, RESTORED_KEY, setOwner } from './owner';
+import { changes, ending, NEXT_KEY, oneTab, othersWrote, takeDevice, WAITS_KEY } from './arriving';
+import { deviceOwner, outlived, setOwner } from './owner';
 import { forgetRegistered } from './forgetting';
 import { leaving } from './leaving.svelte';
-import {
-	agreedElsewhere,
-	answerOthers,
-	askOthers,
-	tellAgreed,
-	type OnlyThere
-} from './otherWindows';
+import { agreedElsewhere, askOthers, tellAgreed, type OnlyThere } from './otherWindows';
 import { leftOnPage } from './recovered/leftOnPage.svelte';
 import { inWords } from './recovered/unkept';
-
-export { OWNER_KEY } from './owner';
 
 /**
  * What the person was told that signing out deletes, and agreed to, by ID: edits not
@@ -151,14 +138,8 @@ function forgetKept(but: string[]) {
  * text, before anything here is this person's.
  */
 async function othersFirst(user: string) {
+	if (!(await othersWrote(user))) return;
 	const owner = deviceOwner();
-	const waits = held();
-	const others =
-		(waits !== null && waits.user !== user) ||
-		draftsOfOthers(user).length > 0 ||
-		(await picturesHere().catch(() => [])).some((p) => p.user && p.user !== user) ||
-		(await leftUnsent()).some((p) => (p.user ?? owner ?? user) !== user);
-	if (!others) return;
 	try {
 		await (await import('./recovered/others')).keepOthers(user, owner);
 	} catch (err) {
@@ -186,8 +167,7 @@ export async function claimDevice(user: string): Promise<boolean> {
 			if (message) sayNext(message);
 			went = true;
 		} else {
-			setOwner(user);
-			forgetWaiting();
+			takeDevice(user);
 		}
 	});
 	return went;
@@ -216,8 +196,6 @@ async function setAside(owner: string): Promise<string> {
 	}
 }
 
-const NEXT_KEY = 'preston.tosay';
-
 /** Leaves a message for the page that comes after this one. */
 function sayNext(message: string) {
 	try {
@@ -227,39 +205,19 @@ function sayNext(message: string) {
 	}
 }
 
-/** Says what the page before this one left to say, or closed before it could. */
-export function sayLeft(user: string) {
-	try {
-		if (localStorage.getItem(RESTORED_KEY))
-			import('./recovered/restored')
-				.then((m) => m.sayAgain(user))
-				.catch((err) => console.warn('Preston: not said yet:', err));
-		const message = localStorage.getItem(NEXT_KEY);
-		if (!message) return;
-		localStorage.removeItem(NEXT_KEY);
-		toasts.show(message, { sticky: true, closable: true });
-	} catch {
-		// As above.
-	}
-}
-
-let going = false;
-/** Whether this tab is ending the session itself: a refusal it meets meanwhile says nothing new. */
-export const signingOut = () => going;
-
 /** Ends the session, with `end` where that is not the plain way, and forgets this device's copy. */
 export async function signOutHere(
 	agreed: Agreed = NOTHING,
 	end: () => Promise<unknown> = () => session.signOut()
 ) {
-	going = true;
+	ending.going = true;
 	try {
 		await end();
 		const user = session.user?.id ?? deviceOwner();
 		if (user && agreed !== 'all') tellAgreed(user, agreed);
 		await forgetDevice(agreed);
 	} finally {
-		going = false;
+		ending.going = false;
 	}
 }
 
@@ -282,7 +240,7 @@ export interface Waiting {
 type Counts = Pick<Waiting, 'changes' | 'comments' | 'restored'>;
 
 /** What only this window has, once it has saved and sent what it can in a moment. */
-async function onlyHere(): Promise<OnlyThere> {
+export async function onlyHere(): Promise<OnlyThere> {
 	const user = engine.user ?? '';
 	saveTyping(true);
 	await engine.lastWords();
@@ -293,10 +251,6 @@ async function onlyHere(): Promise<OnlyThere> {
 		comments: roomlessDrafts(user).map(draftId)
 	};
 }
-
-/** Has this window tell another that signs out what only it has. */
-export const tellWhatWaits = () =>
-	answerOthers(() => (engine.running ? (engine.user ?? null) : null), onlyHere);
 
 /** What would go with this device's copy, whether or not the app is running. */
 export async function waitingHere(): Promise<Waiting> {
@@ -335,8 +289,6 @@ export function notSentYet(w: Waiting): string {
 export function notSentBeforeDeleting(w: Waiting): string {
 	return `${begun(whatWaits(w))}. Deleting your account loses ${them(w)}, in shared notebooks too.`;
 }
-
-const changes = (n: number) => (n === 1 ? '1 change' : `${n} changes`);
 
 /**
  * Before signing out: sends what it can, and if edits still have not gone, or a
@@ -381,8 +333,6 @@ async function lastPictures() {
 
 /** How long a copy waits for its person after the server was restored. */
 const WAITS = 30 * 24 * 60 * 60 * 1000;
-/** Since when it does: from when this device first found out, whenever the restore was. */
-const WAITS_KEY = 'preston.waits';
 
 /** Whether the copy here is from before the server was restored from a backup. */
 async function isBehind(epoch: string | null): Promise<boolean> {
@@ -405,21 +355,13 @@ async function restoredSince(epoch: string | null): Promise<'no' | 'waits' | 'wa
 	if (!(await isBehind(epoch))) return 'no';
 	try {
 		const now = Date.now();
+		// From when this device first found out, whenever the restore was.
 		const since = Number(localStorage.getItem(WAITS_KEY)) || now;
 		// A clock put back starts it again.
 		localStorage.setItem(WAITS_KEY, String(Math.min(since, now)));
 		return now - since > WAITS ? 'waited' : 'waits';
 	} catch {
 		return 'waits';
-	}
-}
-
-/** Its person is back. */
-function forgetWaiting() {
-	try {
-		localStorage.removeItem(WAITS_KEY);
-	} catch {
-		// Nothing was noted.
 	}
 }
 
@@ -432,15 +374,13 @@ async function waitForThem() {
 	notifications.forget();
 	forgetRegistered();
 	// The page that was opened and the sign-in page after it both find out.
-	if (toasts.items.some((t) => t.id === endedNotice && t.message === RESTORED)) return;
-	if (endedNotice !== undefined) toasts.dismiss(endedNotice);
-	endedNotice = toasts.show(RESTORED, { tone: 'error', sticky: true, closable: true });
+	if (toasts.items.some((t) => t.id === ending.notice && t.message === RESTORED)) return;
+	if (ending.notice !== undefined) toasts.dismiss(ending.notice);
+	ending.notice = toasts.show(RESTORED, { tone: 'error', sticky: true, closable: true });
 }
 
 const RESTORED =
 	"The server was restored or set up again, and you were signed out. What you wrote is still on this device. Sign in within 30 days with the same account to keep it. A new account can't open it, even with the same email address.";
-
-let endedNotice: number | undefined;
 
 /**
  * The session ended while the app was open, from another device, in another
@@ -522,14 +462,6 @@ export async function forgetEnded(): Promise<boolean> {
 	return true;
 }
 
-/**
- * One tab at a time forgets a copy or takes the device: one that went second
- * would otherwise drop what the first held.
- */
-function oneTab(run: () => Promise<void>): Promise<void> {
-	return navigator.locks ? navigator.locks.request('preston-ended', run) : run();
-}
-
 /** `waited` is for a copy that waited for its person long enough. */
 async function endedFor(user: string | null, waited = false) {
 	// The person is likely back soon, to the notebook they were in.
@@ -571,16 +503,8 @@ function saySignedOut(
 		said.push(
 			`${comments === 1 ? 'A comment' : `${comments} comments`} you had not posted will be there when you sign in again.`
 		);
-	if (endedNotice !== undefined) toasts.dismiss(endedNotice);
-	endedNotice = toasts.show(said.join(' '), { tone: 'error', sticky: true, closable: true });
-}
-
-/** Back in: what waited for this person goes with the engine's start. */
-export async function releaseHeld(user: string, notebooks: string[]) {
-	const n = await release(user, notebooks);
-	if (endedNotice !== undefined) toasts.dismiss(endedNotice);
-	endedNotice = undefined;
-	if (n) toasts.show(`Sending ${changes(n)} from before you were signed out.`);
+	if (ending.notice !== undefined) toasts.dismiss(ending.notice);
+	ending.notice = toasts.show(said.join(' '), { tone: 'error', sticky: true, closable: true });
 }
 
 /**

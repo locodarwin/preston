@@ -61,6 +61,9 @@ type field struct {
 	// own part while apart (lists.go). In one that is anyCase, words that differ only
 	// in capitals are the same thing.
 	list, anyCase bool
+	// words says that two people may each write their own words in the field while apart
+	// (words.go).
+	words wordy
 	// def is the value a REST create fills in when the field is not given,
 	// the same as the migration's DEFAULT and DEFAULTS in entities.ts. A
 	// nullable field's is null without saying so; required fields have
@@ -181,8 +184,8 @@ var entities = map[string]*entity{
 	"subnotebook": {
 		name: "subnotebook", table: "subnotebooks", subnotebookOf: "id",
 		fields: []field{
-			{name: "name", kind: kString, required: true, min: 1, max: 200},
-			{name: "description", kind: kText, max: 10_000, def: ""},
+			{name: "name", kind: kString, required: true, min: 1, max: 200, words: shortWords},
+			{name: "description", kind: kText, max: 10_000, def: "", words: anyWords},
 			{name: "color", kind: kEnum, enum: palette, def: "blue"},
 			{name: "language", kind: kString, max: 35, def: "en-US", check: checkLanguage, doc: "The language it is written in, for the spell checker, as a BCP 47 tag such as en-US, or empty."},
 			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
@@ -220,7 +223,7 @@ var entities = map[string]*entity{
 			{name: "changed_by", kind: kUser, nullable: true, serverSet: true, doc: changedByDoc},
 			{name: "day", kind: kString, nullable: true, immutable: true, max: 10, check: validDay, doc: dayDoc},
 			{name: "template_id", kind: kRef, ref: "note_template", nullable: true, doc: "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."},
-			{name: "title", kind: kString, max: 200, def: "", doc: "The title it was given, or empty. name says what it is called without one."},
+			{name: "title", kind: kString, max: 200, def: "", words: shortWords, doc: "The title it was given, or empty. name says what it is called without one."},
 			{name: "body", kind: kText, max: 1_000_000, def: "", doc: noteBodyDoc},
 			{name: "aliases", kind: kJSON, list: true, max: 50_000, def: []any{}, shape: aliasesShape, schema: aliasesSchema, doc: "Other names for what the note is about, found by search and by links as its title is."},
 			{name: "tags", kind: kJSON, list: true, anyCase: true, max: 50_000, def: []any{}, shape: tagsShape, schema: tagsSchema, doc: tagsDoc},

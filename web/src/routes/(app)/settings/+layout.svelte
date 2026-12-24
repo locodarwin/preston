@@ -7,7 +7,7 @@
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import RailIcon from '#lib/components/settings/RailIcon.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
-	import { leave } from '#lib/leave.js';
+	import { part } from '#lib/part.js';
 	import { session } from '#lib/session.svelte.js';
 	import { settingsPick } from '#lib/settingsNotebook.svelte.js';
 	import {
@@ -145,8 +145,14 @@
 			{#if phone.current && !session.local}
 				<!-- The sidebar has this on a wide screen; a phone has no sidebar. -->
 				<div class="section">
-					<button type="button" class="sign-out" onclick={() => void leave()}
-						><LogOut size={16} />Sign out</button
+					<button
+						type="button"
+						class="sign-out"
+						onclick={() =>
+							void part(
+								() => import('#lib/leave.js'),
+								() => {}
+							).then((m) => m.leave())}><LogOut size={16} />Sign out</button
 					>
 				</div>
 			{/if}

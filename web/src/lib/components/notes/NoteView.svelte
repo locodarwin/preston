@@ -32,7 +32,6 @@
 	import { keymap } from '../../keys/keymap.svelte';
 	import { layout, NOTE_WIDTH, NOTE_SIDE_MIN } from '../../layout.svelte';
 	import { slugOf } from '../../mentions';
-	import { mergeWords, showIn } from '../../mergeWords';
 	import { dayName, UNTITLED } from '../../noteName';
 	import { noteDevice } from '../../noteDevice.svelte';
 	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../noteLock';
@@ -43,7 +42,6 @@
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { FieldKind, Note, NoteTemplate } from '../../sync/entities';
-	import { openText, Steady } from '../../sync/openTexts';
 	import {
 		addNoteField,
 		setNoteLock,
@@ -63,6 +61,7 @@
 	import Splitter from '../Splitter.svelte';
 	import NoteContents from './NoteContents.svelte';
 	import type { Unmade } from './days';
+	import { Draft } from './draft.svelte';
 	import { freshNote, type TextPlace } from './fresh.svelte';
 	import NoteAbout from './NoteAbout.svelte';
 	import { above } from './noteList';
@@ -456,78 +455,44 @@
 	const open = (id: string) => onopen(id);
 
 	// The title, saved as it is typed.
-	let draft = $state('');
 	let titleInput = $state<HTMLTextAreaElement>();
-	const saving = new Steady(() => saveTitle());
-	// It follows the note shown, and a rename from another device at once, with the cursor
-	// where it was. What is being typed stays, with what is new in the other name.
-	let titleOfShown = '';
-	/** What was stored when the title typed on was last that. */
-	let titleWas = '';
-	/** Whether a phone's keyboard is at a word in it: it is not to be changed under that. */
-	let composing = $state(false);
-	function followTitle(title: string) {
-		const isNews = title !== titleWas.trim();
-		let next = draft;
-		if (retitled) next = isNews ? mergeWords(titleWas, draft, title) : draft;
-		else if (title !== draft.trim()) next = title;
-		titleWas = title;
-		if (next === draft) return;
-		showIn(titleInput, next);
-		draft = next;
-	}
-	$effect(() => {
-		const id = note.id;
-		const title = note.title;
-		const isBusy = composing;
-		untrack(() => {
-			if (id !== titleOfShown) {
-				// Another note: what was typed for the last one is saved first.
-				if (retitled) saveTitle(true);
-				draft = titleWas = title;
-			} else if (!isBusy) followTitle(title);
-			titleOfShown = id;
-			typedFor = id;
-		});
-	});
 	// The note the title being typed belongs to, whatever is shown by the
 	// time it is saved.
 	let typedFor = '';
-	/** Whether something typed in it is not saved yet. */
-	let retitled = false;
 	/**
-	 * One that is empty is saved only once the field is left. It is being typed anew: with
-	 * none the note goes by its first line for a moment, and links to it with it.
-	 *
 	 * It reads the note's row and not `note`, which is no more once the note has gone to the
 	 * trash elsewhere: what was typed until then goes along with it, as its text does.
 	 */
-	function saveTitle(left = false) {
-		saving.stop();
-		const p = replica?.note(typedFor);
-		if (typedFor === titleOfShown && p && p.title !== titleWas.trim()) {
-			// Once the word is done.
-			if (composing && !left) return saving.typed();
-			followTitle(p.title);
-		}
-		if (!left && !draft.trim()) return;
-		retitled = false;
-		titleWas = draft;
-		// A day not written in yet is made by its title too, also by one typed as it was left.
-		const isNew = isUnmade(typedFor) && !!draft.trim();
-		if (isNew || (p && !isLocked(p) && mayEdit(ws, p.subnotebookId) && draft.trim() !== p.title))
-			void setNoteTitle(ws, typedFor, draft, { typing: true });
-	}
-
-	$effect(() => openText({ save: () => saving.save() }));
-	$effect(() => openText({ save: () => retitled && saveTitle(true), leaving: true }));
-	onDestroy(() => {
-		if (retitled) saveTitle(true);
+	const draft = new Draft(
+		(typed, from) => {
+			const p = replica?.note(typedFor);
+			const title = typed.trim();
+			// A day not written in yet is made by its title too, also by one typed as it was left.
+			const isNew = isUnmade(typedFor) && !!title;
+			// What it is a change to may be on its way still, though the note is called this here.
+			const isNews = !!p && (title !== p.title || from.trim() !== title);
+			if (isNew || (p && isNews && !isLocked(p) && mayEdit(ws, p.subnotebookId)))
+				void setNoteTitle(ws, typedFor, typed, { typing: true, from: { title: from } });
+		},
+		{ title: true }
+	);
+	// It follows the note shown, and a rename from another device.
+	$effect(() => {
+		const id = note.id;
+		const title = note.title;
+		untrack(() => {
+			if (id === typedFor) return draft.follow(title);
+			// Another note: what was typed for the last one is saved first.
+			draft.left();
+			typedFor = id;
+			draft.begin(title);
+		});
 	});
+	onDestroy(() => draft.left());
 
 	/** Saves what was typed here, before a lock that would refuse its last words. */
 	export async function flush() {
-		if (retitled) saveTitle(true);
+		draft.left();
 		await noteEditor?.flush();
 	}
 	async function toggleLock() {
@@ -1048,24 +1013,18 @@
 				readonly={fixed}
 				title={locked ? 'This note is locked. Unlock it to rename it.' : undefined}
 				bind:this={titleInput}
-				bind:value={draft}
-				oninput={() => {
+				value={draft.text}
+				oninput={({ currentTarget: el }) => {
 					// Pasted with a line break, say.
-					if (draft.includes('\n')) draft = draft.replace(/\s*\n\s*/g, ' ');
-					retitled = true;
-					saving.typed();
+					if (el.value.includes('\n')) el.value = el.value.replace(/\s*\n\s*/g, ' ');
+					draft.typed(el.value);
 				}}
-				oncompositionstart={() => (composing = true)}
-				oncompositionend={() => (composing = false)}
-				onblur={() => {
-					if (retitled) saveTitle(true);
-					else draft = replica?.note(typedFor)?.title ?? draft;
-					engine.typed();
-				}}
+				onblur={() => draft.left()}
+				{@attach draft.field}
 				onkeydown={(e) => {
 					if (e.key === 'Enter') {
 						e.preventDefault();
-						if (retitled) saveTitle(true);
+						draft.left();
 						writeOn();
 					}
 				}}
@@ -1077,7 +1036,7 @@
 						el.style.height = `${el.scrollHeight}px`;
 					};
 					$effect(() => {
-						void draft;
+						void draft.text;
 						fit();
 					});
 					const seen = new ResizeObserver(fit);

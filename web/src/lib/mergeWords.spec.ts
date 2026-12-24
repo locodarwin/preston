@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { mergeWords, placeIn, showIn } from './mergeWords';
+import { madeFrom, mergeWords, placeIn, showIn } from './mergeWords';
 
 it.each([
 	['Harbor', 'Harbor plans', 'Harbor', 'Harbor plans'],
@@ -90,4 +90,33 @@ it('goes by where the cursor was put since', () => {
 	field.setSelectionRange(0, 0);
 	show('Mast of the ship, tall');
 	expect(field.selectionStart).toBe(0);
+});
+
+it.each([
+	// Written without a word of what was typed since.
+	[['Harbor', 'Harbor pl', 'Harbor plans'], 'Old Harbor', 0],
+	// By someone who had some of it, or all.
+	[['Harbor', 'Harbor plans', 'Harbor plans and'], 'Old Harbor plans', 1],
+	[['Harbor', 'Harbor plans', 'Harbor plans and'], 'Harbor plans and boats', 2],
+	// Nothing says, so all that was typed counts as new.
+	[['Harbor', 'Harbor plans'], 'Kitchen', 0],
+	[['', 'One'], 'Two', 0],
+	// With everyday words in both, which say nothing of it.
+	[['The harbor', 'The harbor and', 'The harbor and the sea'], 'The harbor and the old boat', 1],
+	[
+		[
+			'The girl was not there.',
+			'The girl was not there. The wind was in',
+			'The girl was not there. The wind was in the trees and the road was dark.'
+		],
+		'He put it in the boat and the tide was out and the sun was in the west. The girl was not there.',
+		0
+	],
+	[
+		['海は青い。', '海は青い。船が港に', '海は青い。船が港にある。'],
+		'海は青い。山がとても高いので、雪がある。',
+		0
+	]
+])('of %j, %j was made from %i', (texts, text, at) => {
+	expect(madeFrom(texts, text)).toBe(at);
 });

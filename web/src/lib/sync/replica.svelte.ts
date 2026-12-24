@@ -14,6 +14,7 @@ import { startOf } from './hlc';
 import {
 	DEFAULTS,
 	FIELD_KINDS,
+	isWords,
 	LISTS,
 	type Attachment,
 	type DictionaryWord,
@@ -179,7 +180,7 @@ export interface Op {
 	fields: Values;
 	/** Kept on the device only: see deviceClock.ts. */
 	made?: Made;
-	/** What the lists among the fields held before: the server does to them what this did. */
+	/** What the lists and words among the fields were before: the server does to them what this did. */
 	was?: Values;
 	/** A row of a document that puts back what a text said before, and is no typing. */
 	restore?: true;
@@ -397,8 +398,10 @@ export class Replica {
 		const made = starts ? undefined : this.clock.mark(after);
 		const values = { ...(old?.values ?? DEFAULTS[entity]) };
 		const clocks = { ...(old?.clocks ?? {}) };
-		const lists = old ? (LISTS[entity] ?? []).filter((name) => name in fields) : [];
-		const was = Object.fromEntries(lists.map((k) => [k, old!.values[k] ?? []]));
+		const was: Values = {};
+		for (const name of old ? Object.keys(fields) : [])
+			if (LISTS[entity]?.includes(name)) was[name] = old!.values[name] ?? [];
+			else if (isWords(entity, name, old!.values)) was[name] = old!.values[name] ?? '';
 		for (const [name, value] of Object.entries(fields)) {
 			values[name] = value;
 			clocks[name] = hlc;
@@ -406,7 +409,7 @@ export class Replica {
 		return {
 			op: {
 				...{ opId: uuid(), entity, id, hlc, fields },
-				...(lists.length ? { was } : {}),
+				...(Object.keys(was).length ? { was } : {}),
 				...(made ? { made } : {})
 			},
 			row: { entity, id, values, clocks },

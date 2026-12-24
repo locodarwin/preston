@@ -4659,7 +4659,7 @@ type SyncOp struct {
 	// Restore True for a row of a document (note_update) that puts back what a text said before. It is a version of its own in the history, where typing joins the one being written.
 	Restore *bool `json:"restore,omitempty"`
 
-	// Was For the fields that hold a list, aliases of a note and fields of a template: what the list was where it was changed. What the operation took out, put in or changed is then done to the list as it is, so that two people who each add a name both keep theirs. Left out, the list is replaced.
+	// Was What a field was where it was changed, for those that two people may each change while apart. The lists are aliases and tags of a note, and fields and tags of a template. The words are title of a note, name and description of a subnotebook, and value of a note_field whose kind is short_text or long_text. What the operation took out, put in or changed is then done to the field as it is, so that two people who each add something both keep theirs. In a title, a name or a short_text, of two that put other words in the place of the same ones the newest stays. Left out, the field is replaced.
 	Was *map[string]interface{} `json:"was,omitempty"`
 }
 

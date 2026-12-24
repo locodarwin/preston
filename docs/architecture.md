@@ -214,6 +214,17 @@ A note's other names (`aliases`), its `tags`, and a template's `fields` and `tag
 
 An undo is such a change: from what the list was after the step to what it was before, so it takes out nothing that others put in since. A write through the API that has no `was` replaces the list.
 
+### Words that two people write
+
+The words of a note's title, a subnotebook's name and description, or a note's field with text (`words` in `syncer/entities.go`, `isWords` in `sync/entities.ts`) go together in the same way. An edit says what the field was before it, and the server puts what the edit did to that together with what others have done since, word by word (`syncer/words.go`, which does what `mergeWords.ts` does). So the words of both are kept, whoever's edit arrives first, and also after one of them has left the field.
+
+- What either took out is out, and what either put in is in. Where both wrote in one place, what came first is first.
+- In a title, a name or a field of one line, if both put other words in the place of the same ones, the newest edit is the whole value: "Blue Green boat" is nobody's title. Someone who is still in the field sees their words beside it until they leave, and if they type on, both are saved.
+- A number, a date or a choice is one value, and so are words that together would be too long for the field: the newest stays.
+- A save takes the place of the one before it only while that has not been sent and is not being written or sent just now, and is then a change to what that one was a change to (`goesFor` in `sync/outbox.ts`). One that was sent may be on the server though no answer came (`sent` in the outbox), so it goes again as it was, and the next is a change to it. After a try with no connection the server is asked for first, so that typing offline does not leave an edit with each try.
+- A server that was put back from a backup may not have what an edit was a change to. The edits that wait are then the whole value (`wholeWords`).
+- A field that is open shows what comes at once, with what was typed here in it (`components/notes/draft.svelte.ts`). What was saved here and is not in what came is on its way to the server, which puts the two together itself, so it is only shown, and the next save is a change to what is shown. Once the server has answered all that was made here (`settled` in `sync/engine.svelte.ts`), words that are still not there are saved again.
+
 ### Hard cases
 
 **Filing while others are offline.** Their devices get the note whole on the next pull, however long after, up to the 30 days the log is kept. After that they load the notebook, with the note in it.
