@@ -68,6 +68,39 @@ test('another name is saved while it is typed', async ({ browser }) => {
 		.toEqual(['Quay', 'The old harbor of the town']);
 });
 
+test('a name that the note has already is not saved again, however long it is typed', async ({
+	browser
+}) => {
+	const { page, notebook } = await newOwner(browser, 'Ada');
+	const ws = notebook.id;
+	const id = await makeNote(page, ws, { title: 'Harbor' });
+	await apiCall(page, 'PATCH', `/notebooks/${ws}/notes/${id}`, { aliases: ['Quay'] });
+	await page.goto(noteAt(ws, id));
+	await expect(page.getByLabel('Remove the name Quay')).toBeVisible();
+	let saved = 0;
+	page.on('request', (r) => {
+		if (r.url().endsWith('/sync/push') && r.postData()?.includes('aliases')) saved++;
+	});
+	const field = page.getByLabel('Another name');
+	await field.fill('Quay');
+	// Two goes at saving it, half a second apart.
+	await page.waitForTimeout(700);
+	await page.keyboard.type(' ');
+	await page.waitForTimeout(700);
+	await page.keyboard.press('Enter');
+	await expect(field).toHaveValue('');
+	await synced(page);
+	expect(saved).toBe(0);
+	// Gone on from, it is a name of its own, and the other stays.
+	await field.fill('Quay');
+	await page.waitForTimeout(700);
+	await page.keyboard.type('side');
+	await page.keyboard.press('Enter');
+	await expect
+		.poll(async () => (await serverNote(page, ws, id)).aliases)
+		.toEqual(['Quay', 'Quayside']);
+});
+
 test("two people's changes to the fields of a template are both kept, as they are typed", async ({
 	browser
 }) => {

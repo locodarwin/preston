@@ -32,10 +32,14 @@
 	function save(): string[] {
 		const names = cleanNames(typed.split('\n'));
 		if (names.join('\n') === kept.join('\n')) return names;
-		const had = (engine.replica(ws)?.note(id)?.aliases ?? []).filter((n) => !kept.includes(n));
+		const now = engine.replica(ws)?.note(id)?.aliases ?? [];
+		const had = now.filter((n) => !kept.includes(n));
+		const next = cleanNames([...had, ...names]);
+		// A name that the note has already is nothing to save.
+		if (!kept.length && next.join('\n') === now.join('\n')) return names;
 		// It takes the place of what was saved of it before, also where that is not in this list
 		// just now, as one from another device came in its place.
-		void setAliases(ws, id, [...had, ...names], {
+		void setAliases(ws, id, next, {
 			typing: true,
 			was: { aliases: [...had, ...kept] }
 		});
