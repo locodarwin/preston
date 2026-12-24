@@ -369,6 +369,11 @@ export const HELP: Topic[] = [
 				]
 			},
 			{
+				id: 'math',
+				title: 'Math',
+				keywords: ['math', 'latex', 'tex', 'formula', 'equation', 'dollar']
+			},
+			{
 				id: 'diagrams',
 				title: 'Diagrams',
 				keywords: [

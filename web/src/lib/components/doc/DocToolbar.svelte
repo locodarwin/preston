@@ -28,6 +28,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Quote from '@lucide/svelte/icons/quote';
 	import Shapes from '@lucide/svelte/icons/shapes';
+	import Sigma from '@lucide/svelte/icons/sigma';
 	import SquareCode from '@lucide/svelte/icons/square-code';
 	import Strikethrough from '@lucide/svelte/icons/strikethrough';
 	import Table from '@lucide/svelte/icons/table';
@@ -258,6 +259,7 @@
 		checklist: ListTodo,
 		quote: Quote,
 		code: SquareCode,
+		math: Sigma,
 		table: Table,
 		rule: Minus,
 		'columns-2': Columns2,

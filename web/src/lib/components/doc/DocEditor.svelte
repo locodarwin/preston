@@ -391,6 +391,7 @@
 				import('../../docs/readCursor'),
 				import('../../docs/found'),
 				import('../../docs/headingFolds'),
+				import('../../docs/math'),
 				import('../../noteDevice.svelte'),
 				import('../../sync/lostInNotes.svelte'),
 				import('@tiptap/pm/state'),
@@ -418,6 +419,7 @@
 				{ FreshCursor },
 				{ FoundMarks },
 				{ HeadingFolds },
+				{ InlineMath },
 				{ foldsOf, keepFolds },
 				{ watchNote },
 				{ TextSelection },
@@ -460,6 +462,7 @@
 						}),
 						FoldReveal,
 						FoundMarks,
+						InlineMath,
 						...(note && !framed
 							? [
 									HeadingFolds.configure({
@@ -1360,6 +1363,18 @@
 	.doc :global(.diagram-block.ProseMirror-selectednode) {
 		outline: var(--focus-ring-width) solid var(--focus-ring-color);
 		border-radius: var(--radius-md);
+	}
+	/* Math in a line (docs/math.ts): drawn, and as it is written while the cursor is at it. */
+	.doc :global(.math) {
+		cursor: default;
+	}
+	.doc :global(.math.wrong) {
+		color: var(--danger);
+		font-family: var(--font-mono);
+		font-size: 0.9em;
+	}
+	.doc :global(.math-hidden) {
+		display: none;
 	}
 	/* Boxes: GitHub's note, tip, important, warning and caution. */
 	.doc :global(aside.callout) {

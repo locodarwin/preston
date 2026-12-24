@@ -6,14 +6,14 @@ Preston is under the MIT license. This page lists what comes with it that other 
 
 They are in `web/static/dictionaries/`, each with its notices beside it in a `LICENSE.txt` that ships with the app.
 
-| Files | From | License |
-| --- | --- | --- |
+| Files                                        | From                                                                                                                                  | License                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `en-US/en-US.aff.txt`, `en-US/en-US.dic.txt` | en_US, version 2026.02.25, from [SCOWL](https://wordlist.aspell.net) by Kevin Atkinson. Unmodified apart from the names of the files. | The SCOWL permission notice, and a BSD-style license for the affix file (Geoff Kuenning) |
-| `en-GB/en-GB.aff.txt`, `en-GB/en-GB.dic.txt` | en_GB-ise, the same version. Unmodified apart from the names of the files. | The same |
-| `en-GB/ize.dic.txt` | The entries en_GB-ize has and en_GB-ise does not, the same version | The same. A modified version |
-| `en/accents.dic.txt` | The entries of en_US-large with accented letters, the same version | The same. A modified version |
-| `en/common.txt` | The most common words, from the lists of size 10 in SCOWL 2020.12.07 | The SCOWL permission notice and those of its sources |
-| `en/extra.dic.txt`, `en-GB/extra.dic.txt` | Written for Preston | MIT |
+| `en-GB/en-GB.aff.txt`, `en-GB/en-GB.dic.txt` | en_GB-ise, the same version. Unmodified apart from the names of the files.                                                            | The same                                                                                 |
+| `en-GB/ize.dic.txt`                          | The entries en_GB-ize has and en_GB-ise does not, the same version                                                                    | The same. A modified version                                                             |
+| `en/accents.dic.txt`                         | The entries of en_US-large with accented letters, the same version                                                                    | The same. A modified version                                                             |
+| `en/common.txt`                              | The most common words, from the lists of size 10 in SCOWL 2020.12.07                                                                  | The SCOWL permission notice and those of its sources                                     |
+| `en/extra.dic.txt`, `en-GB/extra.dic.txt`    | Written for Preston                                                                                                                   | MIT                                                                                      |
 
 These licenses allow use, change, distribution and sale, with the notices kept. The affix file's license also asks that modified versions are marked as such, which `en/LICENSE.txt` does.
 
@@ -32,18 +32,22 @@ No code changes.
 
 The licenses below are those named by the packages of [wooorm/dictionaries](https://github.com/wooorm/dictionaries), checked in December 2026.
 
-| Language | License | Why not |
-| --- | --- | --- |
-| British English from LibreOffice | LGPL | The SCOWL list has a freer license |
-| German, Czech | GPL only | Copyleft: not to be shipped inside an MIT app without a decision |
-| Italian | GPL-3.0 only | The same |
-| Swedish | LGPL-3.0 only | The same |
-| French | MPL-2.0 | May be shipped as separate, unmodified files with its source offered. Left for a decision |
-| Spanish, Hungarian | A choice that includes MPL-1.1 | The same |
-| Portuguese, Polish | A choice that includes MPL-2.0 | The same |
-| Dutch | BSD-3-Clause or CC BY 3.0 | Allowed. Not included yet |
-| Russian | BSD-3-Clause | Allowed. Not included yet |
-| Turkish | MIT | Allowed. Not included yet: its word list is 9 MB |
+| Language                         | License                        | Why not                                                                                   |
+| -------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------- |
+| British English from LibreOffice | LGPL                           | The SCOWL list has a freer license                                                        |
+| German, Czech                    | GPL only                       | Copyleft: not to be shipped inside an MIT app without a decision                          |
+| Italian                          | GPL-3.0 only                   | The same                                                                                  |
+| Swedish                          | LGPL-3.0 only                  | The same                                                                                  |
+| French                           | MPL-2.0                        | May be shipped as separate, unmodified files with its source offered. Left for a decision |
+| Spanish, Hungarian               | A choice that includes MPL-1.1 | The same                                                                                  |
+| Portuguese, Polish               | A choice that includes MPL-2.0 | The same                                                                                  |
+| Dutch                            | BSD-3-Clause or CC BY 3.0      | Allowed. Not included yet                                                                 |
+| Russian                          | BSD-3-Clause                   | Allowed. Not included yet                                                                 |
+| Turkish                          | MIT                            | Allowed. Not included yet: its word list is 9 MB                                          |
+
+## Math
+
+[KaTeX](https://github.com/KaTeX/KaTeX) by Khan Academy and others, under the MIT license, draws math. It is a package in `web/package.json`, which diagrams need as well. Only its program ships with math: its fonts and styles are not used.
 
 ## Emoji
 

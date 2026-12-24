@@ -80,6 +80,12 @@ export const BLOCKS: Block[] = [
 		insert: (e) => chain(e).toggleCodeBlock().run()
 	},
 	{
+		id: 'math',
+		label: 'Math',
+		words: ['latex', 'tex', 'formula', 'equation', 'katex'],
+		insert: (e) => chain(e).setNode('codeBlock', { language: 'math' }).run()
+	},
+	{
 		id: 'quote',
 		label: 'Quote',
 		words: ['blockquote', 'cite'],

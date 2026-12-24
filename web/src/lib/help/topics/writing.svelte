@@ -75,8 +75,9 @@
 <p>
 	Type <code>/</code> at the start of a line for a menu of what can go there: a heading, a bulleted
 	or numbered list, a checklist, a table, two or three columns, a foldable section, a diagram, a
-	drawing, a code block, a quote, a note, tip or warning box, an image or a divider. Keep typing to
-	narrow it, choose with the arrow keys and Enter, or press Escape to keep the <code>/</code> as it is.
+	drawing, a code block, math, a quote, a note, tip or warning box, an image or a divider. Keep
+	typing to narrow it, choose with the arrow keys and Enter, or press Escape to keep the
+	<code>/</code> as it is.
 </p>
 <p>A checklist's boxes tick as you click them.</p>
 <p>
@@ -93,13 +94,13 @@
 	/>. Code blocks are highlighted in the language named after the opening backticks, such as
 	<code>```python</code>.
 </p>
-
 <p>
 	The bar also sorts a table by the column the cursor is in, from the first or from the last, and
 	adds the column up. Numbers sort by their size, also with a currency or a unit, and empty cells go
 	last. The sum goes into a last row named Total, which stays last when you sort. It doesn't follow
 	the numbers by itself: add the column up again after a change. Undo takes back either in one step.
 </p>
+
 <h2 id="columns" tabindex="-1">Columns and foldable sections</h2>
 <p>
 	Columns put text, lists, images, boxes and tables side by side. Where there is no room, as on a
@@ -175,6 +176,19 @@
 <p>
 	Show the word count puts a line under the note with its words and its letters, and those you have
 	selected. Letters are counted without spaces.
+</p>
+
+<h2 id="math" tabindex="-1">Math</h2>
+<p>
+	Type a formula in LaTeX between two dollar signs, as in <code>$x^2$</code>, and go on with a space
+	or a period: it is drawn in the line. Undo right after that leaves what you typed. For a formula
+	on a line of its own, choose Math from the <code>/</code> menu. Put the cursor in a formula, or click
+	it, to change it.
+</p>
+<p>
+	In Markdown a formula in a line is code between dollar signs, <code>$`x^2`$</code>, and one on its
+	own is a code block in the language <code>math</code>. GitHub and GitLab draw both. A formula
+	can't hold links, pictures or HTML.
 </p>
 
 <h2 id="diagrams" tabindex="-1">Diagrams</h2>

@@ -81,7 +81,7 @@ export const narrowest = (w: Widths) => widthWith(w, new Set(FOLDS));
 export const INSERT_GROUPS: { name: string; ids: string[] }[] = [
 	{
 		name: 'Text',
-		ids: ['heading', 'bullets', 'numbers', 'checklist', 'quote', 'code', 'table', 'rule']
+		ids: ['heading', 'bullets', 'numbers', 'checklist', 'quote', 'code', 'math', 'table', 'rule']
 	},
 	{ name: 'Layout', ids: ['columns-2', 'columns-3', 'fold'] },
 	{ name: 'Boxes', ids: ['note', 'tip', 'warning'] },
@@ -101,6 +101,7 @@ export const IN_PLACE = new Set([
 	'numbers',
 	'checklist',
 	'code',
+	'math',
 	'quote',
 	'note',
 	'tip',
