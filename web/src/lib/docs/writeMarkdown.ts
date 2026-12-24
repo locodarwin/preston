@@ -530,7 +530,7 @@ function joined(nodes: JSONContent[]): JSONContent[] {
 // the like, which are neither.
 const isWord = (c: string) => /^[\p{L}\p{Nd}]$/u.test(c);
 const isSpace = (c: string) => /^\p{White_Space}$/u.test(c);
-const isApart = (c: string) => !c || isSpace(c) || /^[!-/:-@[-`{-~]$/.test(c);
+const isApart = (c: string) => !c || isSpace(c) || /^[\p{P}!-/:-@[-`{-~]$/u.test(c);
 
 /**
  * Inline Markdown put together. Asterisks open or close a mark only where a word meets them,

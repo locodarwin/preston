@@ -200,6 +200,24 @@ describe('a pasted picture goes where the cursor was', () => {
 		expect(lines(a)).toEqual(['hello [one]', 'world']);
 	});
 
+	it.each([
+		['small ', 'shell', ['[one]', 'shell']],
+		['wide ', 'world', ['[one]', 'world']],
+		['a red ', 'apple', ['[one]', 'apple']],
+		['so ', 'so-so', ['[one]', 'so-so']],
+		['sas', 'shell', ['[one]', 'shell']]
+	])('though the words before it, %j before %j, are undone', async (typed, next, all) => {
+		for (const over of ['', 'the ']) {
+			const [a] = two([p(over + next)]);
+			put(a, next);
+			a.type(typed);
+			paste(a, 'one.png');
+			a.press('Mod-z');
+			await done();
+			expect(lines(a)).toEqual([over + all[0], all[1]]);
+		}
+	});
+
 	it('in a list, a table cell and an empty note, with somebody else typing there', async () => {
 		const item = (text: string) => ({ type: 'listItem', content: [p(text)] });
 		const cell = (text: string) => ({ type: 'tableCell', content: [p(text)] });

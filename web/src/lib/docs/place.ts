@@ -12,6 +12,7 @@ import {
 	relativePositionToAbsolutePosition,
 	ySyncPluginKey
 } from '@tiptap/y-tiptap';
+import { getItem } from 'yjs';
 import type * as Y from 'yjs';
 
 /** What is right before a place in its line: a letter, or which picture. */
@@ -55,8 +56,12 @@ function across(tr: Transaction, at: number): { at: number; sure: boolean } {
 	while (left < n - i && left < m && was.what[n - 1 - left] === now.what[m - 1 - left]) left++;
 	// All before it is the same, or all after it is, or it is in what went.
 	const to = same === i ? i : left === n - i ? m - left : same;
-	// Of words said twice and now once, there is no telling which are gone.
-	const sure = same + left === m || ((same === i || left === n - i) && same + left < m);
+	// Of words said twice and now once, there is no telling which are gone, unless they were
+	// all on one side: of "small shell" and now "shell" at its end, "small " went and not "mall s".
+	const sure =
+		same + left < m
+			? same === i || left === n - i
+			: same + left === m || (same === i) !== (left === n - i);
 	return { at: to ? now.ends[to - 1] : 0, sure };
 }
 
@@ -82,7 +87,8 @@ class Spot {
 	}
 	follow(trs: readonly Transaction[]) {
 		const heard = trs.some((tr) => tr.getMeta(ySyncPluginKey));
-		this.at = (heard ? this.#held() : null) ?? this.#carried(trs, heard);
+		const held = heard ? this.#held() : null;
+		this.at = held !== null && !this.#isGone() ? held : this.#carried(trs, heard, held);
 		// In an empty line, and not before it; and in the cell beside it when its own is
 		// gone, as a row holds nothing else.
 		const $at = this.editor.state.doc.resolve(this.at);
@@ -100,8 +106,14 @@ class Spot {
 		const next = this.#read(this.#next);
 		return this.#read(this.#live) ?? (next === null ? null : next - 1);
 	}
-	/** Where the changes take it, one after another. */
-	#carried(trs: readonly Transaction[], heard: boolean): number {
+	/** Whether the letter it was after has been deleted: another like it may be there. */
+	#isGone(): boolean {
+		const id = this.#live?.place.item;
+		const doc = this.#binding?.doc;
+		return !!id && !!doc && getItem(doc.store, id).deleted;
+	}
+	/** Where the changes take it, one after another. `held` is where the live document has it. */
+	#carried(trs: readonly Transaction[], heard: boolean, held: number | null): number {
 		let at = this.at;
 		let sure = true;
 		for (const tr of trs) {
@@ -114,7 +126,7 @@ class Spot {
 			at = to && (theirs || to.sure) ? to.at : pos;
 		}
 		// The letter is gone: then where the live document says it was, if need be.
-		return (heard && !sure ? this.#read(this.#live, true) : null) ?? at;
+		return (heard && !sure ? (held ?? this.#read(this.#live, true)) : null) ?? at;
 	}
 	/** The live document, when there is one: a comment has none, nor a template. */
 	get #binding(): Binding | null {

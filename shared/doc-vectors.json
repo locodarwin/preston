@@ -7767,6 +7767,120 @@
 			}
 		},
 		{
+			"name": "written by the editor: quotes and dashes beside marks",
+			"md": "“*Stop!*” she said, ‘**now.**’\n\nWell—**no…**—and ~~so.~~…\n\n«*Oui !*»。**(so)**、",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "“"
+							},
+							{
+								"type": "text",
+								"text": "Stop!",
+								"marks": [
+									{
+										"type": "italic"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "” she said, ‘"
+							},
+							{
+								"type": "text",
+								"text": "now.",
+								"marks": [
+									{
+										"type": "bold"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "’"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Well—"
+							},
+							{
+								"type": "text",
+								"text": "no…",
+								"marks": [
+									{
+										"type": "bold"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "—and "
+							},
+							{
+								"type": "text",
+								"text": "so.",
+								"marks": [
+									{
+										"type": "strike"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "…"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "«"
+							},
+							{
+								"type": "text",
+								"text": "Oui !",
+								"marks": [
+									{
+										"type": "italic"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "»。"
+							},
+							{
+								"type": "text",
+								"text": "(so)",
+								"marks": [
+									{
+										"type": "bold"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "、"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
 			"name": "written by the editor: bold into italic",
 			"md": "**a*b***_c_",
 			"json": {
@@ -13945,6 +14059,124 @@
 				]
 			},
 			"md": "[x](https://e.com \"T\")"
+		},
+		{
+			"name": "quotes and dashes beside marks",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "“"
+							},
+							{
+								"type": "text",
+								"text": "Stop!",
+								"marks": [
+									{
+										"type": "italic"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "” she said, ‘"
+							},
+							{
+								"type": "text",
+								"text": "now.",
+								"marks": [
+									{
+										"type": "bold"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "’"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Well—"
+							},
+							{
+								"type": "text",
+								"text": "no…",
+								"marks": [
+									{
+										"type": "bold"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "—and "
+							},
+							{
+								"type": "text",
+								"text": "so.",
+								"marks": [
+									{
+										"type": "strike"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "…"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "«"
+							},
+							{
+								"type": "text",
+								"text": "Oui !",
+								"marks": [
+									{
+										"type": "italic"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "»"
+							},
+							{
+								"type": "text",
+								"text": "。"
+							},
+							{
+								"type": "text",
+								"text": "(so)",
+								"marks": [
+									{
+										"type": "bold"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "、"
+							}
+						]
+					}
+				]
+			},
+			"md": "“*Stop!*” she said, ‘**now.**’\n\nWell—**no…**—and ~~so.~~…\n\n«*Oui !*»。**(so)**、"
 		},
 		{
 			"name": "bold into italic",
@@ -26007,6 +26239,120 @@
 				]
 			},
 			"md": "**a**\n\nb"
+		},
+		{
+			"name": "read from written by the editor: quotes and dashes beside marks",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "“"
+							},
+							{
+								"type": "text",
+								"text": "Stop!",
+								"marks": [
+									{
+										"type": "italic"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "” she said, ‘"
+							},
+							{
+								"type": "text",
+								"text": "now.",
+								"marks": [
+									{
+										"type": "bold"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "’"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Well—"
+							},
+							{
+								"type": "text",
+								"text": "no…",
+								"marks": [
+									{
+										"type": "bold"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "—and "
+							},
+							{
+								"type": "text",
+								"text": "so.",
+								"marks": [
+									{
+										"type": "strike"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "…"
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "«"
+							},
+							{
+								"type": "text",
+								"text": "Oui !",
+								"marks": [
+									{
+										"type": "italic"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "»。"
+							},
+							{
+								"type": "text",
+								"text": "(so)",
+								"marks": [
+									{
+										"type": "bold"
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": "、"
+							}
+						]
+					}
+				]
+			},
+			"md": "“*Stop!*” she said, ‘**now.**’\n\nWell—**no…**—and ~~so.~~…\n\n«*Oui !*»。**(so)**、"
 		},
 		{
 			"name": "read from written by the editor: bold into italic",

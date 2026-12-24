@@ -21,7 +21,7 @@ function numbers(seed: number) {
 
 /** What Markdown could take for something else, or some readers for a letter and others not. */
 const ODD =
-	'😀 👩‍👩‍👧 שלום 1. 2) - * # > + | ` ~~ ** _ [x] [ ] <b> <br> &amp; \\ --- === ![ ]( http://a.b/c_d 1986. ``` $ ... " &nbsp; é \u200b = : <!--x--> &#35; ~~~ | - | a@b.cd ( ) -- \\|'.split(
+	'😀 👩‍👩‍👧 שלום 1. 2) - * # > + | ` ~~ ** _ [x] [ ] <b> <br> &amp; \\ --- === ![ ]( http://a.b/c_d 1986. ``` $ ... " &nbsp; é \u200b = : <!--x--> &#35; ~~~ | - | a@b.cd ( ) -- “ ” ‘ ’ — … « » 。 \\|'.split(
 		' '
 	);
 
