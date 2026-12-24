@@ -30,6 +30,7 @@ import {
 } from './formatting';
 import { common, createLowlight } from 'lowlight';
 import { safeLanguage } from './diagrams';
+import { asBlocks, HorizontalRule, ListItem } from './listItem';
 import { ListJoin } from './listJoin';
 import { OrderedList } from './orderedList';
 import { plainHeading, plainLines } from './plainLines';
@@ -96,7 +97,7 @@ export const Callout = Node.create({
 				type: 'callout',
 				raw: m[0],
 				kind: m[1].toLowerCase(),
-				tokens: inner.trim() ? lexer.blockTokens(inner) : []
+				tokens: inner.trim() ? asBlocks(lexer.blockTokens(inner)) : []
 			};
 		}
 	},
@@ -285,9 +286,13 @@ export function docExtensions(
 			undoRedo: options.undo ? undefined : false,
 			link: false,
 			heading: false,
-			orderedList: false
+			orderedList: false,
+			listItem: false,
+			horizontalRule: false
 		}),
 		OrderedList,
+		ListItem,
+		HorizontalRule,
 		ListJoin,
 		SafeHeading,
 		SafeLink.configure({ openOnClick: false }),

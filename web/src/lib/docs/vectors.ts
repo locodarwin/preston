@@ -115,6 +115,21 @@ const HAND: [string, string][] = [
 	['blank lines before a list', 'a\n\n\n\n- b'],
 	['code in a list', '- item\n\n  ```\n  code\n  ```'],
 	['code block in python', '```python\nprint("hi")\n```'],
+	// An item begins with a paragraph, and holds blocks alone.
+	['words under a checklist in a list', '- a\n  - [ ] b\n\n  **c** d\n- e'],
+	['words over a line of dashes in a list', '- Harbor\n  ---\n  Nets\n- two\n  lines\n  ---'],
+	['words over a line of dashes in a numbered list', '1. Harbor\n2. Nets\n   ---\n\n   Rope'],
+	['words over a line of equals signs in a list', '- Harbor\n  ===\n- Nets'],
+	[
+		'words over and under a divider in a list',
+		'- Harbor\n\n  ---\n\n  Nets\n\n1. One\n   ***\n   Two'
+	],
+	['heading in a list', '- # Harbor\n- ## #1 Nets\n  Rope\n\n1. ### One\n2. #'],
+	[
+		'list items that begin with other blocks',
+		'- > Quote\n- ```\n  code\n  ```\n\n1. > Quote\n2. ***'
+	],
+	['box in a list', '- Harbor\n\n  > [!TIP]\n  > Mind the tide\n\n  Nets\n- Fish'],
 	['checklist', '- [ ] buy milk\n- [x] call Dana'],
 	['nested checklist', '- [ ] a\n  - [x] b\n- [ ] c'],
 	['checklist mixed with bullets', '- [ ] a\n- b\n- [x] c'],
@@ -391,6 +406,52 @@ const EDITOR: [string, JSONContent[]][] = [
 		]
 	],
 	['empty list item', [{ type: 'bulletList', content: [li(p())] }]],
+	...(['bulletList', 'orderedList'] as const).map((type): [string, JSONContent[]] => [
+		`divider between words in a ${type}`,
+		[
+			{
+				type,
+				content: [li(p(t('Harbor')), { type: 'horizontalRule' }, p(t('Nets'))), li(p(t('Fish')))]
+			}
+		]
+	]),
+	[
+		'list items with an empty line before other blocks',
+		[
+			{
+				type: 'orderedList',
+				content: [
+					li(p(), { type: 'blockquote', content: [p(t('Quote'))] }),
+					li(p(), { type: 'horizontalRule' }),
+					li(p(), p(t('Nets')))
+				]
+			},
+			{
+				type: 'bulletList',
+				content: [
+					li(p(), { type: 'heading', attrs: { level: 2 }, content: [t('Rope')] }),
+					li(p(), { type: 'codeBlock', content: [t('one\n\ntwo')] })
+				]
+			}
+		]
+	],
+	[
+		'dividers in a checklist and in a list in it',
+		[
+			{
+				type: 'taskList',
+				content: [
+					task(true, p(t('Harbor')), { type: 'horizontalRule' }),
+					task(
+						false,
+						p(t('Nets')),
+						{ type: 'bulletList', content: [li(p(t('Rope')), { type: 'horizontalRule' })] },
+						p(t('Fish'))
+					)
+				]
+			}
+		]
+	],
 	['tab', [p(t('a\tb'))]],
 	['html-looking text', [p(t('<script>alert(1)</script>'))]],
 	['strike and code', [p(t('x', ['strike', 'code']))]],

@@ -1258,6 +1258,10 @@
 								"type": "listItem",
 								"content": [
 									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
 										"type": "codeBlock",
 										"attrs": {
 											"language": null
@@ -1274,6 +1278,10 @@
 							{
 								"type": "listItem",
 								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
 									{
 										"type": "blockquote",
 										"content": [
@@ -1977,6 +1985,557 @@
 							{
 								"type": "text",
 								"text": "print(\"hi\")"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "words under a checklist in a list",
+			"md": "- a\n  - [ ] b\n\n  **c** d\n- e",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a"
+											}
+										]
+									},
+									{
+										"type": "taskList",
+										"content": [
+											{
+												"type": "taskItem",
+												"attrs": {
+													"checked": false
+												},
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "b"
+															}
+														]
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "c",
+												"marks": [
+													{
+														"type": "bold"
+													}
+												]
+											},
+											{
+												"type": "text",
+												"text": " d"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "words over a line of dashes in a list",
+			"md": "- Harbor\n  ---\n  Nets\n- two\n  lines\n  ---",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "two\nlines"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "words over a line of dashes in a numbered list",
+			"md": "1. Harbor\n2. Nets\n   ---\n\n   Rope",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Rope"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "words over a line of equals signs in a list",
+			"md": "- Harbor\n  ===\n- Nets",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "words over and under a divider in a list",
+			"md": "- Harbor\n\n  ---\n\n  Nets\n\n1. One\n   ***\n   Two",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "One"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Two"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "heading in a list",
+			"md": "- # Harbor\n- ## #1 Nets\n  Rope\n\n1. ### One\n2. #",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "#1 Nets"
+											}
+										]
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Rope"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "One"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "list items that begin with other blocks",
+			"md": "- > Quote\n- ```\n  code\n  ```\n\n1. > Quote\n2. ***",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "blockquote",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "Quote"
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "code"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "blockquote",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "Quote"
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "horizontalRule"
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "box in a list",
+			"md": "- Harbor\n\n  > [!TIP]\n  > Mind the tide\n\n  Nets\n- Fish",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "callout",
+										"attrs": {
+											"kind": "tip"
+										},
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "Mind the tide"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Fish"
+											}
+										]
+									}
+								]
 							}
 						]
 					}
@@ -6221,6 +6780,310 @@
 			}
 		},
 		{
+			"name": "written by the editor: divider between words in a bulletList",
+			"md": "- Harbor\n  \n  ---\n\n  Nets\n- Fish",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Fish"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "written by the editor: divider between words in a orderedList",
+			"md": "1. Harbor\n   \n   ---\n\n   Nets\n2. Fish",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Fish"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "written by the editor: list items with an empty line before other blocks",
+			"md": "1. &nbsp;\n   > Quote\n2. &nbsp;\n   \n   ---\n3. &nbsp;\n\n   Nets\n\n- &nbsp;\n  ## Rope\n- &nbsp;\n  ```\n  one\n  \n  two\n  ```",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "blockquote",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "Quote"
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "horizontalRule"
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "heading",
+										"attrs": {
+											"level": 2
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "Rope"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "one\n\ntwo"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "written by the editor: dividers in a checklist and in a list in it",
+			"md": "- [x] Harbor\n  \n  ---\n- [ ] Nets\n  - Rope\n    \n    ---\n\n  Fish",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": true
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "Rope"
+															}
+														]
+													},
+													{
+														"type": "horizontalRule"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Fish"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			}
+		},
+		{
 			"name": "written by the editor: tab",
 			"md": "a\tb",
 			"json": {
@@ -9351,6 +10214,302 @@
 			"md": "-"
 		},
 		{
+			"name": "divider between words in a bulletList",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Fish"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- Harbor\n\n  ---\n\n  Nets\n- Fish"
+		},
+		{
+			"name": "divider between words in a orderedList",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Fish"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "1. Harbor\n\n   ---\n\n   Nets\n2. Fish"
+		},
+		{
+			"name": "list items with an empty line before other blocks",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph"
+									},
+									{
+										"type": "blockquote",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "Quote"
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph"
+									},
+									{
+										"type": "horizontalRule"
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph"
+									},
+									{
+										"type": "heading",
+										"attrs": {
+											"level": 2
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "Rope"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph"
+									},
+									{
+										"type": "codeBlock",
+										"content": [
+											{
+												"type": "text",
+												"text": "one\n\ntwo"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "1. > Quote\n2. &nbsp;\n\n   ---\n3. &nbsp;\n\n   Nets\n\n- &nbsp;\n\n  ## Rope\n- ```\n  one\n\n  two\n  ```"
+		},
+		{
+			"name": "dividers in a checklist and in a list in it",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "taskList",
+						"content": [
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": true
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									}
+								]
+							},
+							{
+								"type": "taskItem",
+								"attrs": {
+									"checked": false
+								},
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									},
+									{
+										"type": "bulletList",
+										"content": [
+											{
+												"type": "listItem",
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "Rope"
+															}
+														]
+													},
+													{
+														"type": "horizontalRule"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Fish"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- [x] Harbor\n\n  ---\n- [ ] Nets\n  - Rope\n\n    ---\n\n  Fish"
+		},
+		{
 			"name": "tab",
 			"json": {
 				"type": "doc",
@@ -12424,6 +13583,10 @@
 								"type": "listItem",
 								"content": [
 									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
 										"type": "codeBlock",
 										"attrs": {
 											"language": null
@@ -12440,6 +13603,10 @@
 							{
 								"type": "listItem",
 								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
 									{
 										"type": "blockquote",
 										"content": [
@@ -13099,6 +14266,557 @@
 				]
 			},
 			"md": "```python\nprint(\"hi\")\n```"
+		},
+		{
+			"name": "read from words under a checklist in a list",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "a"
+											}
+										]
+									},
+									{
+										"type": "taskList",
+										"content": [
+											{
+												"type": "taskItem",
+												"attrs": {
+													"checked": false
+												},
+												"content": [
+													{
+														"type": "paragraph",
+														"content": [
+															{
+																"type": "text",
+																"text": "b"
+															}
+														]
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "c",
+												"marks": [
+													{
+														"type": "bold"
+													}
+												]
+											},
+											{
+												"type": "text",
+												"text": " d"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "e"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- a\n  - [ ] b\n\n  **c** d\n- e"
+		},
+		{
+			"name": "read from words over a line of dashes in a list",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "two\nlines"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- Harbor\n\n  ---\n\n  Nets\n- two\n  lines\n\n  ---"
+		},
+		{
+			"name": "read from words over a line of dashes in a numbered list",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Rope"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "1. Harbor\n2. Nets\n\n   ---\n\n   Rope"
+		},
+		{
+			"name": "read from words over a line of equals signs in a list",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- Harbor\n- Nets"
+		},
+		{
+			"name": "read from words over and under a divider in a list",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "One"
+											}
+										]
+									},
+									{
+										"type": "horizontalRule"
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Two"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- Harbor\n\n  ---\n\n  Nets\n\n1. One\n\n   ---\n\n   Two"
+		},
+		{
+			"name": "read from heading in a list",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "#1 Nets"
+											}
+										]
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Rope"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "One"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- Harbor\n- #1 Nets\n\n  Rope\n\n1. One\n2."
+		},
+		{
+			"name": "read from list items that begin with other blocks",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "blockquote",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "Quote"
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "code"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "blockquote",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "Quote"
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "horizontalRule"
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- > Quote\n- ```\n  code\n  ```\n\n1. > Quote\n2. &nbsp;\n\n   ---"
+		},
+		{
+			"name": "read from box in a list",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Harbor"
+											}
+										]
+									},
+									{
+										"type": "callout",
+										"attrs": {
+											"kind": "tip"
+										},
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "Mind the tide"
+													}
+												]
+											}
+										]
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Fish"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "- Harbor\n\n  > [!TIP]\n  > Mind the tide\n\n  Nets\n- Fish"
 		},
 		{
 			"name": "read from checklist",
@@ -16498,6 +18216,120 @@
 				]
 			},
 			"md": "\\- "
+		},
+		{
+			"name": "read from written by the editor: list items with an empty line before other blocks",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "orderedList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "blockquote",
+										"content": [
+											{
+												"type": "paragraph",
+												"content": [
+													{
+														"type": "text",
+														"text": "Quote"
+													}
+												]
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "horizontalRule"
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "paragraph",
+										"content": [
+											{
+												"type": "text",
+												"text": "Nets"
+											}
+										]
+									}
+								]
+							}
+						]
+					},
+					{
+						"type": "bulletList",
+						"content": [
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "heading",
+										"attrs": {
+											"level": 2
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "Rope"
+											}
+										]
+									}
+								]
+							},
+							{
+								"type": "listItem",
+								"content": [
+									{
+										"type": "paragraph",
+										"content": []
+									},
+									{
+										"type": "codeBlock",
+										"attrs": {
+											"language": null
+										},
+										"content": [
+											{
+												"type": "text",
+												"text": "one\n\ntwo"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "1. > Quote\n2. &nbsp;\n\n   ---\n3. &nbsp;\n\n   Nets\n\n- &nbsp;\n\n  ## Rope\n- ```\n  one\n\n  two\n  ```"
 		},
 		{
 			"name": "read from written by the editor: strike and code",

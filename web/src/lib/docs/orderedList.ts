@@ -12,12 +12,13 @@
 import { InputRule, type MarkdownToken } from '@tiptap/core';
 import { OrderedList as BaseOrderedList } from '@tiptap/extension-list';
 import { Plugin } from '@tiptap/pm/state';
+import { withoutHeading } from './listItem';
 
 /** A box, which only bullets have, as the words typed. */
 const asWords = (t: MarkdownToken): MarkdownToken =>
 	t.type === 'checkbox' ? { type: 'text', raw: t.raw, text: t.raw } : t;
 
-/** An item with its text as paragraphs. A box is beside the text, or in it where items are apart. */
+/** An item with its text as paragraphs, and one to begin with. A box is beside the text, or in it where items are apart. */
 function plainItem(item: MarkdownToken): MarkdownToken {
 	const tokens: MarkdownToken[] = [];
 	let box: MarkdownToken[] = [];
@@ -25,11 +26,11 @@ function plainItem(item: MarkdownToken): MarkdownToken {
 		tokens.push({ type: 'paragraph', tokens: [...box, ...rest.map(asWords)] });
 		box = [];
 	};
-	for (const t of item.tokens ?? []) {
+	for (const t of withoutHeading(item.tokens ?? [])) {
 		if (t.type === 'checkbox') box = [asWords(t)];
 		else if (t.type === 'text' || t.type === 'paragraph') paragraph(t.tokens);
 		else {
-			if (box.length) paragraph();
+			if (box.length || !tokens.length) paragraph();
 			tokens.push(t);
 		}
 	}

@@ -1,6 +1,7 @@
+import type { Node as PNode } from '@tiptap/pm/model';
 import { describe, expect, it } from 'vitest';
 import vectors from '../../../../shared/doc-vectors.json';
-import { buildVectors, canonical, parseMarkdown } from './vectors';
+import { buildVectors, canonical, parseMarkdown, schema } from './vectors';
 
 // The server's reading and writing of live documents is held to the
 // editor's by shared/doc-vectors.json; server/internal/ydoc checks the Go
@@ -27,6 +28,8 @@ const READ_BACK_DIFFERENTLY: Record<string, string> = {
 	'images of sizes they cannot have': 'a size an image cannot have is written as the whole width'
 };
 
+const nodesIn = (node: PNode): PNode[] => node.children.flatMap((n) => [n, ...nodesIn(n)]);
+
 describe('the live-document vectors', () => {
 	const fresh = buildVectors();
 
@@ -35,6 +38,16 @@ describe('the live-document vectors', () => {
 		expect(fresh.parse).toEqual(vectors.parse);
 		expect(fresh.yjs).toEqual(vectors.yjs);
 		expect(fresh.render.map((c) => c.json)).toEqual(vectors.render.map((c) => c.json));
+	});
+
+	it('hold nothing read from Markdown that the editor would delete when it is shown', () => {
+		const wrong: string[] = [];
+		for (const c of vectors.parse) {
+			const doc = schema.nodeFromJSON(c.json);
+			for (const n of nodesIn(doc))
+				if (!n.type.contentMatch.matchFragment(n.content)?.validEnd) wrong.push(`${c.name}: ${n}`);
+		}
+		expect(wrong).toEqual([]);
 	});
 
 	it("are read back by the editor from the server's Markdown", () => {

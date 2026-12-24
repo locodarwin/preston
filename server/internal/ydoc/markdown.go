@@ -223,7 +223,20 @@ func list(n *Node, alt bool) string {
 		}
 		indent := strings.Repeat(" ", len(marker))
 		var b strings.Builder
-		for j, child := range item.Content {
+		content, first := item.Content, ""
+		if n.Type != "taskList" && len(content) > 1 && content[0].Type == "paragraph" && len(content[0].Content) == 0 {
+			// An empty line and then a blank one would end the item. A quote, a
+			// box, code or a table can stand by the marker, and is read as under
+			// an empty line; before anything else the line is written out.
+			switch content[1].Type {
+			case "blockquote", "callout", "codeBlock", "table":
+				content = content[1:]
+			case "bulletList", "orderedList", "taskList":
+			default:
+				first = "&nbsp;"
+			}
+		}
+		for j, child := range content {
 			if j > 0 {
 				// A nested list follows its text directly; anything else
 				// after a blank line.
@@ -236,6 +249,9 @@ func list(n *Node, alt bool) string {
 			s := block(child)
 			if child.Type == "paragraph" && len(child.Content) == 0 {
 				s = ""
+				if j == 0 {
+					s = first
+				}
 			}
 			b.WriteString(s)
 		}
@@ -906,10 +922,7 @@ func readList(b *ast.List, src []byte) []*Node {
 			}
 			out = append(out, cur)
 		}
-		content := readBlocks(item, src)
-		if len(content) == 0 {
-			content = []*Node{{Type: "paragraph"}}
-		}
+		content := readItem(item, src)
 		it := &Node{Type: itemType, Content: content}
 		raw := rawBox(item, src)
 		switch {
@@ -927,6 +940,39 @@ func readList(b *ast.List, src []byte) []*Node {
 		cur.Content = append(cur.Content, it)
 	}
 	return out
+}
+
+// readItem reads what a list item holds. The editor's items begin with a
+// paragraph, and it deletes one that does not, words and all: a heading is
+// read as its words, with the divider that made it one, and anything else
+// has an empty line before it.
+func readItem(item ast.Node, src []byte) []*Node {
+	content := readBlocks(item, src)
+	if len(content) > 0 && content[0].Type == "paragraph" {
+		return content
+	}
+	first := &Node{Type: "paragraph"}
+	if len(content) == 0 || content[0].Type != "heading" {
+		return append([]*Node{first}, content...)
+	}
+	if !isBlankText(content[0].Content) {
+		first.Content = content[0].Content
+	}
+	out := []*Node{first}
+	if h, ok := item.FirstChild().(*ast.Heading); ok && ruled(h, src) {
+		out = append(out, &Node{Type: "horizontalRule"})
+	}
+	return append(out, content[1:]...)
+}
+
+// ruled reports whether a heading is one by a line of dashes under it.
+func ruled(h *ast.Heading, src []byte) bool {
+	if h.Level != 2 || h.Lines().Len() == 0 {
+		return false
+	}
+	at := h.Lines().At(0).Start
+	line := bytes.LastIndexByte(src[:at], '\n') + 1
+	return !bytes.Contains(src[line:at], []byte("#"))
 }
 
 // checkBox is a list item's checkbox, if it starts with one the editor
