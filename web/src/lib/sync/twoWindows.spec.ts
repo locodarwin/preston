@@ -15,6 +15,8 @@ let copies = 0;
 /** What others changed, by the server's change number, and how much of it one answer tells. */
 let log: { seq: number; entity: string; id: string; fields: Values; clocks: Clocks; gone?: true }[];
 let upTo = Infinity;
+/** The whole copy the server gives. */
+let copy: { seq: number; rows: { entity: string; id: string; fields: Values; clocks: Clocks }[] };
 type Clocks = Record<string, string>;
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -30,7 +32,7 @@ vi.mock('../api/client', async (actual) => {
 			) => {
 				if (path.endsWith('/bootstrap')) {
 					copies++;
-					return { seq: 0, epoch: 'e', rows: [] };
+					return { ...copy, epoch: 'e' };
 				}
 				if (!params.query.epoch) throw new client.ApiError('gone', 'Start again.', 410);
 				const { after = 0 } = params.query;
@@ -159,6 +161,7 @@ beforeEach(async () => {
 	whole = () => {};
 	log = [];
 	upTo = Infinity;
+	copy = { seq: 0, rows: [] };
 	a = await open();
 	await a.recoveredDB.texts.clear();
 	await a.wipeLocal();
@@ -520,7 +523,7 @@ describe('the copy on the device, made again by a window that knew less', () => 
 		log = later;
 	}
 	/** What a window has that opens on it with no word from the server. */
-	const copy = async () => ({ seq: (await a.local.meta.get(ws))?.seq, title: await storedTitle() });
+	const copied = async () => ({ seq: (await a.local.meta.get(ws))?.seq, title: await storedTitle() });
 	const clockOf = (w: Window) => w.engine.replica(ws)!.get('note', 's')!.clocks.title;
 
 	it('has an edit of this window again when the server tells of it', async () => {
@@ -529,10 +532,10 @@ describe('the copy on the device, made again by a window that knew less', () => 
 		await madeAgain();
 		log = [{ seq: 1, entity: 'note', id: 's', fields: { title: 'Hose' }, clocks }];
 		await a.engine.pull(ws);
-		expect(await copy()).toEqual({ seq: 1, title: 'Hose' });
+		expect(await copied()).toEqual({ seq: 1, title: 'Hose' });
 	});
 
-	it('does not say that it has what only this window heard', async () => {
+	it('is brought up to date by a window that has heard more, and is not left behind', async () => {
 		const at = `${Date.now() + 10_000}-0000-elsewhere`;
 		const told = (seq: number, id: string, title: string) =>
 			log.push({ seq, entity: 'note', id, fields: { title }, clocks: { title: at } });
@@ -541,8 +544,44 @@ describe('the copy on the device, made again by a window that knew less', () => 
 		await madeAgain();
 		told(2, 'p', 'White paint');
 		await a.engine.pull(ws);
-		// Whoever opens on it asks for all that came since.
-		expect(await copy()).toEqual({ seq: 0, title: undefined });
+		// What came between, which the copy lacked, is asked for again.
+		expect(await copied()).toEqual({ seq: 2, title: 'Green hose' });
+		expect((await a.local.rows.get([ws, 'note', 'p']))?.values.title).toBe('White paint');
+	});
+});
+
+describe('the copy on the device, deleted by another window', () => {
+	const at = `${Date.now() + 10_000}-0000-elsewhere`;
+	const theirs = { entity: 'note', id: 'p', fields: { title: 'White paint' }, clocks: { title: at } };
+	/** All the server has, and what has just changed there. */
+	beforeEach(async () => {
+		await a.engine.pull(ws);
+		copy.rows = [...a.engine.replica(ws)!.rows.values()].map(({ entity, id, values, clocks }) => ({
+			...{ entity, id, clocks: { ...clocks }, fields: { ...values } }
+		}));
+		await a.local.rows.where('ws').equals(ws).delete();
+		await a.local.meta.delete(ws);
+	});
+
+	it('is made anew whole, and not of what changes next', async () => {
+		log = [{ seq: 1, ...theirs }];
+		await a.engine.pull(ws);
+		expect(await storedTitle()).toBe('Hose');
+		expect(await stored()).toBe(1);
+		expect(copies).toBe(1);
+		await vi.waitFor(async () => expect((await a.local.meta.get(ws))?.epoch).toBe('e'));
+		const c = await quiet();
+		expect(c.title()).toBe('Hose');
+	});
+
+	it('keeps what is written meanwhile, which is sent', async () => {
+		log = [{ seq: 1, ...theirs }];
+		await type(b, 'Ask Sam.');
+		await a.engine.pull(ws);
+		await b.engine.pull(ws);
+		expect(b.typed()).toBe(2);
+		expect((await b.engine.unsent()).map((p) => p.op.entity)).toEqual(['note_update']);
+		expect(await stored()).toBe(2);
 	});
 });
 

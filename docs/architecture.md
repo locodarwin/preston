@@ -164,7 +164,7 @@ When the journal has no room either, the edit is in the page and nowhere else. T
 
 ### Two windows on one device
 
-Every window has the notes in memory for itself, as far as it has heard. IndexedDB and the outbox are shared. So an edit writes only the fields it changed into the stored row, and only where they are newer (`#putParts`), and what a window hears from the server goes into the stored rows field by field too (`#store`). If the stored copy goes further than what the window has heard, its change number stays, and a row that is not in it is not put back.
+Every window has the notes in memory for itself, as far as it has heard. IndexedDB and the outbox are shared. So an edit writes only the fields it changed into the stored row, and only where they are newer (`#putParts`), and what a window hears from the server goes into the stored rows field by field too (`#store`). If the stored copy goes further than what the window has heard, its change number stays, and a row that is not in it is not put back. If another window put an older copy there, the window asks again for what came after that one. If another deleted it, the changes alone would be part of a copy, so it is made again whole.
 
 The windows share one clock too (`sync/deviceClock.ts`): each edit is later than all that any window made before it, and has the name of its window in it, so no two edits have the same clock. A refusal is known by the edit's ID.
 
