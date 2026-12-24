@@ -296,6 +296,8 @@ The Quick note's window writes in the note's own live document (`components/note
 
 One that is emptied again is deleted with an op that says `ifBlank`. The server may have had words, a picture or a note under it from elsewhere, so it looks again (`syncer/blank.go`): a note with anything in it is kept and the device is told, and a blank one goes with its history. The trash leaves out notes with nothing in them, now or in their history. If something is written in one after it went, on a device that had not heard, it comes back.
 
+What a phone shares arrives at `/share?title=&text=&url=` and opens as a quick note (`lib/shared.ts`). The service worker answers that address with the page it holds, so the words don't go to the server in a URL.
+
 ## Daily notes
 
 A daily note is a note with a `day`, such as 2026-12-22, set as it is made and never changed. Each person has one for a day in a notebook, and two devices that are both offline make the same one.
@@ -372,6 +374,10 @@ A session ends when someone signs out here, in another tab or from another devic
 
 **A comment being written** is in no note until it is posted. The device keeps it as it is typed (`preston.drafts`), and the box shows it again after a reload, a closed tab or signing in again. When its note goes out of sight or in the trash, or the thread or the comment it is on is deleted, it goes to Recovered text right then and the person is told (`keepComments` in the engine). If it can't be written there, it stays where it is and is tried again.
 
+### The PIN lock
+
+`lib/lock.svelte.ts` keeps the PIN's hash, the minutes and when Preston was last used in this device's localStorage. The lock covers the page and encrypts nothing. Signing out removes it, which is also the way past a forgotten PIN: what could not be sent waits for the same person, as at any sign-out. A place kept on this computer has no sign-in to fall back on, so it has no lock.
+
 ## After a restore
 
 A server restored from a backup is older than the devices that use it. What was written since the backup is then only on them, and a device that took the server's copy for the newer one would delete it. So a device finds out first, puts what only it has in Recovered text, and takes the server's copy after that.
@@ -434,6 +440,10 @@ Two notes side by side may be the same note. Its two editors then share one live
 Math, a link to one paragraph and a note shown inside another add no kinds of nodes. A formula is code between two dollars or a code block named `math` (`docs/math.ts`), a paragraph is named by its place in the live document and its words (`docs/paragraphLink.ts`), and a shown note is a link alone in its paragraph with the title "Shown here" (`docs/shownIn.ts`). So the server and an app that does not know them keep them as they are.
 
 When nobody else has taken away, moved or written in what a step changed, the step goes back exactly. Otherwise it is looked at first (`docs/undoLook.ts`). What it brings back goes beside the words it stood by, wherever those are now. A step that would put words there twice, take away what somebody else wrote, or leave a list or table the editor would clear away is passed over, and undo goes on to the one before.
+
+### The title of a pasted link
+
+The address goes in as any link. With `linkTitles` on, the page then asks `POST /link-titles` with the address alone, and puts the title in as a step of its own to undo, if the address is still as it was pasted (`docs/linkTitle.ts`). The server reads the page through `linkimage`, which reaches only public addresses. Here it has no exceptions: `PRESTON_IMAGE_LINK_ALLOW` counts for images alone.
 
 ### Pictures on their way
 
