@@ -83,12 +83,18 @@ function addFields(ws: string, noteId: string, fields: TemplateField[]) {
 		const id = noteFieldId(noteId, f.id);
 		const old = replicaOf(ws).get('note_field', id);
 		if (old && old.values.deleted_at == null) continue;
-		void engine.mutate(ws, 'note_field', id, (replica) => ({
-			...(old ? {} : { note_id: noteId, field_id: f.id, kind: f.kind, value: '' }),
-			name: f.name,
-			sort_key: keyAfter(replica.noteFields(noteId)),
-			deleted_at: null
-		}));
+		const looks = { name: f.name, sort_key: keyAfter(replicaOf(ws).noteFields(noteId)) };
+		// Another device may have made it too, and it may be filled in there.
+		if (!old)
+			void engine.mutate(
+				ws,
+				'note_field',
+				id,
+				{ note_id: noteId, field_id: f.id, kind: f.kind, value: '', ...looks },
+				{ starts: true }
+			);
+		// By itself, so that it is there also when it was taken off the note there.
+		void engine.mutate(ws, 'note_field', id, { ...(old ? looks : {}), deleted_at: null });
 	}
 }
 
@@ -285,8 +291,8 @@ export async function addNoteField(
 	return id;
 }
 
-export function deleteNoteField(ws: string, fieldId: string) {
-	return engine.mutate(ws, 'note_field', fieldId, { deleted_at: rightNow() });
+export function deleteNoteField(ws: string, fieldId: string, opts?: EditOptions) {
+	return engine.mutate(ws, 'note_field', fieldId, { deleted_at: rightNow() }, opts);
 }
 
 /** The sort key that takes one of a list a step earlier (-1) or later (1), or null at an end. */
@@ -327,7 +333,8 @@ export function setNoteTemplate(ws: string, noteId: string, template: NoteTempla
 			template_id: template?.id ?? null,
 			...(tags.length > had.length ? { tags } : {})
 		});
-		for (const f of empty) void deleteNoteField(ws, f.id);
+		// One may be filled in on another device by now.
+		for (const f of empty) void deleteNoteField(ws, f.id, { ifBlank: true });
 		if (template) addFields(ws, noteId, template.fields);
 	});
 }

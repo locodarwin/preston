@@ -78,7 +78,7 @@ test('its note is put in the trash meanwhile: it waits, says so, and goes when i
 	expect(await waitingHere(ada)).toBe(1);
 	await change(owen, ws, id, { deleted_at: null });
 	await expect.poll(() => files(owen, ws)).toEqual(['boat.png']);
-	expect(await waitingHere(ada)).toBe(0);
+	await expect.poll(() => waitingHere(ada)).toBe(0);
 });
 
 test('they may only read there by now: it is in Recovered text', async ({ browser }) => {

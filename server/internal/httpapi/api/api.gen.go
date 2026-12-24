@@ -4592,7 +4592,7 @@ type SyncOp struct {
 	Hlc string `json:"hlc"`
 	Id  string `json:"id"`
 
-	// IfBlank True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so.
+	// IfBlank True for an op that puts a note in the trash only if there is nothing in it. The server decides: with anything in the note, a title, a word, a picture or a note under it, whoever put it there, the note stays, and the next pull says so. The same for a note_field that goes only if it is not filled in.
 	IfBlank *bool  `json:"ifBlank,omitempty"`
 	OpId    string `json:"opId"`
 

@@ -83,6 +83,8 @@ export interface EditOptions {
 	restore?: boolean;
 	ifBlank?: boolean;
 	typing?: boolean;
+	/** Only how a new row starts, whose ID another device works out too: any edit of it wins. */
+	starts?: boolean;
 	/** For a list: what this is a change to, where it is not what the list holds now (Op.was). */
 	was?: Values;
 }
@@ -1013,7 +1015,11 @@ class SyncEngine {
 					for (const s of steps)
 						if (s.ws === ws)
 							// A list may hold what others put in it since, which is not this step's to take out.
-							void this.mutate(ws, s.entity, s.id, s.before ?? deleted, { was: s.after });
+							void this.mutate(ws, s.entity, s.id, s.before ?? deleted, {
+								was: s.after,
+								// A field made empty that someone filled in elsewhere stays.
+								ifBlank: !s.before && s.entity === 'note_field' && !s.after.value
+							});
 				},
 				{ undoable: false }
 			);
@@ -1091,9 +1097,9 @@ class SyncEngine {
 	 * the edit shows and is kept; if the journal could not keep it, once writing
 	 * it to IndexedDB has been tried, as flush() waits for. An edit that puts back an earlier
 	 * text says so with restore, so that the text's history keeps what it was, and
-	 * one that deletes a note only if it is blank says that with ifBlank. One made while
-	 * someone types in a field says so with typing: one undo takes back what was typed
-	 * without a pause.
+	 * one that deletes a note, or a field on one, only if it is blank says that with
+	 * ifBlank. One made while someone types in a field says so with typing: one undo takes
+	 * back what was typed without a pause.
 	 */
 	mutate(
 		ws: string,
@@ -1111,7 +1117,7 @@ class SyncEngine {
 			// note, are worked out from the replica, which holds every earlier edit.
 			const values = typeof fields === 'function' ? fields(replica) : fields;
 			const old = replica.get(entity, id);
-			staged = replica.prepare(entity, id, values);
+			staged = replica.prepare(entity, id, values, opts.starts && !old);
 			if (replica.gone.size && replica.gone.has(noteOf(staged.op, replica) ?? ''))
 				return this.#tooLate(ws, staged.op, replica);
 			if (opts.restore) staged.op.restore = true;

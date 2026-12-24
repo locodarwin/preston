@@ -67,8 +67,8 @@ type Op struct {
 	// and is not typing: it does not join the version that someone's typing is
 	// making in the history, which stays as the text was until now.
 	Restore bool `json:"restore,omitempty"`
-	// IfBlank says a note is to go in the trash only if there is nothing in it, which
-	// the server decides (blank.go).
+	// IfBlank says a note is to go in the trash, or a field off its note, only if there
+	// is nothing in it, which the server decides (blank.go).
 	IfBlank bool `json:"ifBlank,omitempty"`
 
 	// trusted ops come from the server itself (an upload creating its
@@ -894,6 +894,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	// and the watcher hear of.
 	var accepted, news []string
 	clock := overAhead(op, r.clocks, now)
+	starts := startsField(e, op)
 	for name, raw := range op.Fields {
 		f := e.field(name)
 		if f == nil {
@@ -949,10 +950,15 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 				continue
 			}
 		}
+		hlc, clock := op.HLC, clock
+		if starts && name != "deleted_at" {
+			hlc = startClock(op.HLC)
+			clock = hlc
+		}
 		switch {
 		case r.exists && f.immutable && r.values[name] != val:
 			return refuse(apperr.Invalid, name, "%s cannot be changed after it is set.", name)
-		case !isNewer(op.HLC, r.clocks[name], now):
+		case !isNewer(hlc, r.clocks[name], now):
 			continue
 		}
 		r.values[name] = val
@@ -962,6 +968,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 			news = append(news, name)
 		}
 	}
+	wakeField(e, r, previous, op, &accepted, &news)
 	if e.name == "note" {
 		fillLockedAt(r, previous, lockedAtClock, op, &accepted)
 		news = slices.DeleteFunc(news, func(name string) bool { return name == "locked_at" && !slices.Contains(accepted, name) })
