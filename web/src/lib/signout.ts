@@ -126,7 +126,8 @@ const WAITING = ['preston.unsent', 'preston.drafts'];
 function forgetKept(but: string[]) {
 	try {
 		for (const key of Object.keys(localStorage)) {
-			if (key.startsWith('preston.') && !but.includes(key)) localStorage.removeItem(key);
+			if (key.startsWith('preston.') && !but.includes(key.split('/')[0]))
+				localStorage.removeItem(key);
 		}
 	} catch {
 		// Storage blocked: nothing was kept.
