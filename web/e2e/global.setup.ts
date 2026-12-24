@@ -11,7 +11,7 @@ setup('create the instance owner', async ({ page, browser }) => {
 	await expect
 		.poll(() => {
 			const log = readFileSync(join(DATA, 'server.log'), 'utf8');
-			link = log.match(/http:\/\/localhost:\d+\/setup\?token=[\w-]+/)?.[0] ?? '';
+			link = log.match(/http:\/\/localhost(?:\.localdomain)?:\d+\/setup\?token=[\w-]+/)?.[0] ?? '';
 			return link;
 		})
 		.not.toBe('');
@@ -20,11 +20,14 @@ setup('create the instance owner', async ({ page, browser }) => {
 	await page.getByLabel('Name').fill('Shawn');
 	await page.getByLabel('Email').fill('owner@example.com');
 	await page.getByRole('button', { name: 'Create account' }).click();
-	await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeVisible();
-	// The one time this step shows: check it here.
-	await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeFocused();
-	await axe(page);
-	await page.getByRole('button', { name: 'Skip for now' }).click();
+	// Without HTTPS there are no passkeys, but on localhost.
+	if (await page.evaluate(() => isSecureContext)) {
+		await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeVisible();
+		// The one time this step shows: check it here.
+		await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeFocused();
+		await axe(page);
+		await page.getByRole('button', { name: 'Skip for now' }).click();
+	}
 	await atHome(page);
 	await page.context().storageState({ path: OWNER });
 

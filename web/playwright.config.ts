@@ -6,7 +6,11 @@ import { defineConfig, devices } from '@playwright/test';
 // log (where the setup link appears) goes to a file.
 // PRESTON_E2E_PORT runs a second server beside one already under test.
 const PORT = process.env.PRESTON_E2E_PORT || '4273';
-export const SERVER = `http://localhost:${PORT}`;
+// PRESTON_E2E_HOST is another name for this computer. Browsers trust localhost as they do HTTPS;
+// at any other name over plain HTTP, as on a home network, there is no service worker, no
+// passkey and no navigator.locks. Fedora's /etc/hosts has localhost.localdomain.
+export const HOST = process.env.PRESTON_E2E_HOST || 'localhost';
+export const SERVER = `http://${HOST}:${PORT}`;
 /** Another site with pictures, inside the network, that the server may fetch from. */
 export const IMAGE_SITE = `http://127.0.0.1:${Number(PORT) + 100}`;
 // make test-e2e gives each of its shards a new folder, and has built the program already.

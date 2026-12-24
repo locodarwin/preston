@@ -14,6 +14,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { HOST } from '../playwright.config';
 import { apiCall, atHome } from './helpers';
 import { newestLinkIn, newLinkIn } from './mail';
 
@@ -73,7 +74,7 @@ export class OwnServer {
 		readonly port: number
 	) {}
 	get url() {
-		return `http://localhost:${this.port}`;
+		return `http://${HOST}:${this.port}`;
 	}
 
 	static async start(name: string): Promise<OwnServer> {
@@ -185,14 +186,16 @@ export class OwnServer {
 		// It answers before it has written the link.
 		const link = () =>
 			readFileSync(join(this.dir, 'server.log'), 'utf8').match(
-				/http:\/\/localhost:\d+\/setup\?token=[\w-]+/
+				/http:\/\/localhost(?:\.localdomain)?:\d+\/setup\?token=[\w-]+/
 			)?.[0];
 		await expect.poll(link).toBeTruthy();
 		await page.goto(link()!);
 		await page.getByLabel('Name').fill('Ada');
 		await page.getByLabel('Email').fill(EMAIL);
 		await page.getByRole('button', { name: 'Create account' }).click();
-		await page.getByRole('button', { name: 'Skip for now' }).click();
+		// No passkeys without HTTPS, but on localhost.
+		if (await page.evaluate(() => isSecureContext))
+			await page.getByRole('button', { name: 'Skip for now' }).click();
 		await atHome(page);
 		return { context, page };
 	}
