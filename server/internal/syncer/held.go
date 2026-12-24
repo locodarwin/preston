@@ -120,6 +120,9 @@ func (s *Service) Held(ctx context.Context, userID, notebookID, epoch string, se
 			return nil, err
 		}
 		known = slices.DeleteFunc(known, func(r *row) bool {
+			if isEmptied(e, r) {
+				return true
+			}
 			for _, clock := range r.clocks {
 				if slices.Contains(rows[r.id], clock) {
 					return false

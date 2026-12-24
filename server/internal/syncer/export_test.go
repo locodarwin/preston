@@ -156,3 +156,13 @@ func SetRenderer(write func(*ydoc.Node) string) func() {
 
 // RendererSetting is where the server notes that the bodies were written again.
 const RendererSetting = rendererSetting
+
+// NamedElsewhere is one run of the purge's readings: whether a text in a notebook other than
+// but names a note file.
+func (s *Service) NamedElsewhere() func(ctx context.Context, but, picture string) (bool, error) {
+	n := namedElsewhere{}
+	return func(ctx context.Context, but, picture string) (bool, error) {
+		err := n.read(ctx, s.st.DB(), s.st.DB().Dialect, but)
+		return n.have(but, picture), err
+	}
+}

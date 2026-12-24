@@ -45,6 +45,9 @@ func Meet(ctx context.Context, q store.Queries, notebookID, userID string) (*Mee
 		return nil, err
 	}
 	for _, b := range subnotebooks {
+		if b.SortKey == "" {
+			continue // gone, but for a picture
+		}
 		m.Owners[b.ID] = b.OwnerID.String
 		if m.me.In(b.ID).Valid() {
 			m.Subnotebooks = append(m.Subnotebooks, b.ID)

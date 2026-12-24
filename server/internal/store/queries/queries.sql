@@ -594,7 +594,8 @@ FROM subnotebooks p LEFT JOIN subnotebook_people pp ON pp.subnotebook_id = p.id 
 WHERE p.notebook_id = sqlc.arg(notebook_id) AND (p.private = TRUE OR p.owner_id = sqlc.arg(user_id) OR pp.user_id IS NOT NULL);
 
 -- name: ListSubnotebooks :many
-SELECT id, private, owner_id FROM subnotebooks WHERE notebook_id = sqlc.arg(notebook_id);
+-- One with no sort key was purged, and stays for a picture (syncer/keptpictures.go).
+SELECT id, private, owner_id, sort_key FROM subnotebooks WHERE notebook_id = sqlc.arg(notebook_id);
 
 -- name: ListSubnotebookPeople :many
 -- Everyone given a role in a subnotebook of a notebook.
@@ -664,7 +665,7 @@ SELECT p.id, p.notebook_id, p.name, p.deleted_at, EXISTS (
     SELECT 1 FROM subnotebook_people pp JOIN memberships m ON m.notebook_id = p.notebook_id AND m.user_id = pp.user_id
     WHERE pp.subnotebook_id = p.id AND pp.role = 'editor' AND m.role <> 'guest' AND pp.user_id <> p.owner_id) AS taken_over
 FROM subnotebooks p JOIN notebooks l ON l.id = p.notebook_id
-WHERE p.owner_id = sqlc.arg(user_id) AND p.private = TRUE AND l.deleted_at IS NULL
+WHERE p.owner_id = sqlc.arg(user_id) AND p.private = TRUE AND p.sort_key <> '' AND l.deleted_at IS NULL
 ORDER BY p.name, p.id;
 
 -- name: ListPrivateSubnotebooks :many
@@ -672,7 +673,7 @@ SELECT id, owner_id FROM subnotebooks WHERE notebook_id = sqlc.arg(notebook_id) 
 
 -- name: PrivateUse :one
 -- How many private subnotebooks a notebook holds, and the bytes in them.
-SELECT COUNT(*) AS subnotebooks, CAST(COALESCE(SUM(
+SELECT COUNT(NULLIF(p.sort_key, '')) AS subnotebooks, CAST(COALESCE(SUM(
     COALESCE((SELECT SUM(fv.size) FROM file_versions fv JOIN files f ON f.id = fv.file_id WHERE f.subnotebook_id = p.id), 0)
   + COALESCE((SELECT SUM(a.size) FROM note_attachments a JOIN notes g ON g.id = a.note_id WHERE g.subnotebook_id = p.id), 0)
   + COALESCE((SELECT SUM(octet_length(u.data)) FROM note_updates u JOIN notes g ON g.id = u.note_id WHERE g.subnotebook_id = p.id), 0)

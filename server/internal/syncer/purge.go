@@ -42,6 +42,7 @@ func (s *Service) Purge(ctx context.Context) (int64, error) {
 	d := s.st.DB()
 	now := s.now()
 	before := now.Add(-TrashDays * 24 * time.Hour)
+	named := namedElsewhere{}
 	var due []string
 	for _, name := range syncOrder {
 		ids, err := queryIDs(ctx, d, rebind(d.Dialect, "SELECT DISTINCT notebook_id FROM "+entities[name].table+" WHERE deleted_at IS NOT NULL AND updated_at < ?"), before)
@@ -53,8 +54,9 @@ func (s *Service) Purge(ctx context.Context) (int64, error) {
 	slices.Sort(due)
 	var total int64
 	for _, notebookID := range slices.Compact(due) {
-		n, err := s.purgeNotebook(ctx, notebookID, before, now)
+		n, err := s.purgeNotebook(ctx, notebookID, before, now, named)
 		total += n
+		delete(named, notebookID) // some of its texts may have gone
 		if err != nil {
 			return total, err
 		}
@@ -62,9 +64,17 @@ func (s *Service) Purge(ctx context.Context) (int64, error) {
 	return total, s.SettleAll(ctx)
 }
 
-func (s *Service) purgeNotebook(ctx context.Context, notebookID string, before, now time.Time) (int64, error) {
+func (s *Service) purgeNotebook(ctx context.Context, notebookID string, before, now time.Time, named namedElsewhere) (int64, error) {
 	d := s.st.DB()
 	var total int64
+	// What takes long is read before anything has to wait for it.
+	if goes, err := picturesGoing(ctx, d, d.Dialect, notebookID, before); err != nil {
+		return 0, err
+	} else if len(goes.pictures) > 0 {
+		if err := named.read(ctx, d, d.Dialect, notebookID); err != nil {
+			return 0, err
+		}
+	}
 	since, err := s.st.GetChangeSeq(ctx, notebookID)
 	if err != nil {
 		return 0, err
@@ -73,7 +83,7 @@ func (s *Service) purgeNotebook(ctx context.Context, notebookID string, before, 
 	var reset []string
 	err = s.inNotebook(ctx, notebookID, func(q store.Queries, tx *sql.Tx) error {
 		total, told, reset = 0, false, nil
-		private, err := queryIDs(ctx, tx, rebind(d.Dialect, "SELECT id FROM subnotebooks WHERE notebook_id = ? AND private = TRUE ORDER BY id"), notebookID)
+		private, err := queryIDs(ctx, tx, rebind(d.Dialect, privateSubnotebooks), notebookID)
 		if err != nil {
 			return err
 		}
@@ -96,19 +106,12 @@ func (s *Service) purgeNotebook(ctx context.Context, notebookID string, before, 
 		if err != nil {
 			return err
 		}
-		kept, err := s.keepPictures(ctx, q, tx, notebookID, before, now)
+		kept, err := s.keepPictures(ctx, tx, notebookID, before, named)
 		if err != nil {
 			return err
 		}
-		told = kept.told
 		for _, name := range slices.Backward(syncOrder) {
 			where, args := dueToGo(entities[name], notebookID, before)
-			if stay := kept.of(name); len(stay) > 0 {
-				where += " AND id NOT IN (" + marks(len(stay)) + ")"
-				for _, id := range stay {
-					args = append(args, id)
-				}
-			}
 			res, err := tx.ExecContext(ctx, rebind(d.Dialect, "DELETE FROM "+entities[name].table+" WHERE "+where), args...)
 			if err != nil {
 				return err
@@ -150,6 +153,11 @@ func (s *Service) purgeNotebook(ctx context.Context, notebookID string, before, 
 			return err
 		}
 		told = told || daysTold
+		// After what it left is told of the rows that stay, as these are not among them.
+		if err := s.putBack(ctx, tx, kept, now); err != nil {
+			return err
+		}
+		total -= kept.due()
 		if reset, err = forgetPrivate(ctx, q, tx, d.Dialect, notebookID, private, people); err != nil {
 			return err
 		}
@@ -167,13 +175,18 @@ func (s *Service) purgeNotebook(ctx context.Context, notebookID string, before, 
 	return total, s.changed(ctx, notebookID, since)
 }
 
+// privateSubnotebooks are the private ones of a notebook, but those that a purge emptied and
+// left for a picture's sake: what the change log said of one went as it was emptied.
+const privateSubnotebooks = "SELECT id FROM subnotebooks WHERE notebook_id = ? AND private = TRUE AND NOT (" + emptied + ") ORDER BY id"
+
 // forgetPrivate takes what the change log says of private subnotebooks that are
 // gone out of it. Once a subnotebook is gone nothing says that it was private,
-// and its changes would read as any other's. The people who were in it load
+// and its changes would read as any other's. One that was emptied and left
+// has none of its words kept there either. The people who were in it load
 // the notebook afresh, as a device of theirs may not have heard yet that it
 // went. It returns them, to be told.
 func forgetPrivate(ctx context.Context, q store.Queries, tx *sql.Tx, dialect db.Dialect, notebookID string, private []string, people []*viewer) ([]string, error) {
-	left, err := queryIDs(ctx, tx, rebind(dialect, "SELECT id FROM subnotebooks WHERE notebook_id = ? AND private = TRUE"), notebookID)
+	left, err := queryIDs(ctx, tx, rebind(dialect, privateSubnotebooks), notebookID)
 	if err != nil {
 		return nil, err
 	}
