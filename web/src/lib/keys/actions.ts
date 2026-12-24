@@ -16,7 +16,7 @@ import { here } from './here.svelte';
 
 export const ACTIONS: Partial<Record<CommandId, () => unknown>> = {
 	palette: () => ui.open('palette'),
-	search: () => ui.open('palette'),
+	search: () => ui.search(),
 	'note.quick': quickNote,
 	// A guest makes no subnotebooks.
 	'subnotebook.new': () =>

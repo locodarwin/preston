@@ -3,16 +3,24 @@ import { untrack } from 'svelte';
 /** The subnotebook dialog: a new one, or the details of one there is. */
 export type SubnotebookForm = { id: string } | Record<string, never>;
 
-// Which overlay is open: the command palette, the shortcut help, the Quick note, or
-// the dialog for a subnotebook or for who it is shared with. One at a time.
+// Which overlay is open: the command palette, search, the shortcut help, the Quick
+// note, or the dialog for a subnotebook or for who it is shared with. One at a time.
 class UI {
-	overlay = $state<null | 'palette' | 'help' | 'subnotebook' | 'share' | 'quick'>(null);
+	overlay = $state<null | 'palette' | 'search' | 'help' | 'subnotebook' | 'share' | 'quick'>(null);
 	subnotebook = $state.raw<SubnotebookForm>({});
 	/** The subnotebook the share dialog is about. */
 	sharing = $state('');
+	/** What search opens with, where that is not what it was last asked. */
+	asked = $state.raw<string | null>(null);
 
 	open(which: 'palette' | 'help' | 'quick') {
 		this.overlay = which;
+	}
+
+	/** Opens search, with some words in it if any are given. */
+	search(words: string | null = null) {
+		this.asked = words;
+		this.overlay = 'search';
 	}
 
 	/** Asks for a new subnotebook. */

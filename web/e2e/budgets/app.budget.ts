@@ -1,8 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { BUDGET_DATA, BUDGET_SERVER } from '../../playwright.budgets.config';
+import { filled, markTime, median, signIn } from './device';
 
 // The browser's budgets, on a made-up notebook of 5,000 notes in 42 subnotebooks
 // (playwright.budgets.config.ts):
@@ -25,43 +22,8 @@ const INTERACTION = 50 * SCALE;
 const FRAME_P95 = 20 * SCALE;
 const LONG_FRAME = 50 * SCALE;
 
-const root = join(import.meta.dirname, '../..');
-const data = join(root, BUDGET_DATA);
 // Its ID, once fill.setup.ts has filled it.
 let notebook = '';
-
-/** Signs the notebook's owner in to a context, through a one-time link. */
-async function signIn(context: BrowserContext) {
-	const link = execFileSync(
-		join(root, '../bin/preston'),
-		[
-			'user',
-			'login-link',
-			'perf@example.com',
-			'--data-dir',
-			join(data, 'data'),
-			'--base-url',
-			BUDGET_SERVER
-		],
-		{ encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
-	).trim();
-	const token = new URL(link).searchParams.get('token');
-	const res = await context.request.post('/api/v1/auth/magic-link/verify', {
-		data: { token },
-		headers: { Origin: BUDGET_SERVER }
-	});
-	expect(res.ok()).toBe(true);
-	// Open the filled notebook rather than the owner's personal one.
-	await context.addInitScript((ws) => localStorage.setItem('preston.notebook', ws), notebook);
-}
-
-/** Milliseconds from the start of this page load to a user-timing mark. */
-async function markTime(page: Page, name: string): Promise<number> {
-	await page.waitForFunction((n) => performance.getEntriesByName(n).length > 0, name, {
-		timeout: 30_000
-	});
-	return page.evaluate((n) => performance.getEntriesByName(n)[0].startTime, name);
-}
 
 type Done = { selector: string; text?: string; min?: number; changed?: boolean };
 // changed: the elements matching are other ones than before.
@@ -130,7 +92,6 @@ async function settle(page: Page) {
 	);
 }
 
-const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const quantile = (xs: number[], q: number) =>
 	[...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * q))];
 const fmt = (xs: number[]) => xs.map((x) => x.toFixed(0)).join(', ');
@@ -146,10 +107,9 @@ test.describe('budgets', () => {
 	const results: string[] = [];
 
 	test.beforeAll(async ({ browser }) => {
-		notebook = readFileSync(join(data, 'notebook'), 'utf8');
-		expect(notebook, 'the filled notebook').not.toBe('');
+		notebook = filled();
 		context = await browser.newContext();
-		await signIn(context);
+		await signIn(context, notebook);
 		page = await context.newPage();
 		if (process.env.BUDGET_NO_VT)
 			await page.addInitScript(() => {

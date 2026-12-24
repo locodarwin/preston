@@ -62,6 +62,13 @@
 	$effect(() => {
 		if (ui.overlay === 'palette') untrack(loadPalette);
 	});
+	// Search the same way.
+	let NoteSearch = $state.raw<Component | null>(null);
+	const loadSearch = () =>
+		void import('#lib/components/find/NoteSearch.svelte').then((m) => (NoteSearch = m.default));
+	$effect(() => {
+		if (ui.overlay === 'search') untrack(loadSearch);
+	});
 	// The shortcut sheet and the dialogs for a subnotebook the same way.
 	let ShortcutHelp = $state.raw<Component | null>(null);
 	let SubnotebookDialog = $state.raw<Component | null>(null);
@@ -100,6 +107,7 @@
 	$effect(() => {
 		const all = () => {
 			loadPalette();
+			loadSearch();
 			loadHelp();
 			loadDialog();
 			void loadPanel();
@@ -263,6 +271,7 @@
 	/>
 {/each}
 {#if CommandPalette}<CommandPalette />{/if}
+{#if NoteSearch}<NoteSearch />{/if}
 
 <!-- The first stop for Tab: past the sidebar, straight to the page. -->
 <a
@@ -317,14 +326,12 @@
 
 			<ul class="links">
 				<li>
-					<!-- Search is the palette. -->
 					<button
 						class="search"
 						type="button"
 						title={collapsed ? 'Search' : undefined}
 						aria-keyshortcuts={keymap.aria('search')}
-						onclick={() => ui.open('palette')}
-						><Search size={16} /><span class="name">Search</span></button
+						onclick={() => ui.search()}><Search size={16} /><span class="name">Search</span></button
 					>
 				</li>
 				{#each nav as item (item.href)}

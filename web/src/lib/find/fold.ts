@@ -8,6 +8,7 @@ import { tagKey } from '../tags';
 // that Hebrew and Arabic can do without, and what can't be seen. Not the vowel signs
 // of Hindi or Thai nor the marks of Japanese, without which it is another word.
 const DROPPED =
+	// eslint-disable-next-line no-misleading-character-class -- each by itself, wherever it is
 	/[\u00ad\u0300-\u036f\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e4\u06e7\u06e8\u06ea-\u06ed\u200b-\u200f\u2060\ufe0e\ufe0f]/gu;
 
 const INSTEAD: Record<string, string> = {

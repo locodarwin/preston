@@ -207,6 +207,7 @@
 		if (!tags) void import('../tagSearch').then((m) => (tags = m));
 	});
 
+	const SEARCH = 'search-notes';
 	/** The command that makes a subnotebook, which guests can't. */
 	const MAKES = 'subnotebook.new';
 	const organizes = $derived(!session.notebook || canOrganize(session.notebook.role));
@@ -271,7 +272,19 @@
 					run: () => goto(noteHref(note))
 				});
 		// A stable sort keeps commands in their order when scores tie.
-		return out.sort((a, b) => b.s - a.s).slice(0, 30);
+		const best: Item[] = out.sort((a, b) => b.s - a.s).slice(0, 30);
+		// What is in the notes is search's, which shows where: last, so that Enter goes
+		// there by itself when nothing here is called that.
+		const words = query.trim();
+		if (words)
+			best.push({
+				id: SEARCH,
+				title: `Search the notes for “${words}”`,
+				command: 'search',
+				icon: SearchIcon,
+				run: () => ui.search(words)
+			});
+		return best;
 	});
 
 	$effect(() => {
@@ -286,7 +299,7 @@
 	// busy notebook.
 	let counted = '';
 	$effect(() => {
-		const n = results.length;
+		const n = results.filter((r) => r.id !== SEARCH).length;
 		if (ui.overlay !== 'palette' || !query) {
 			counted = '';
 			return;

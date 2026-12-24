@@ -144,6 +144,13 @@
 	}
 	let textSelection: typeof import('@tiptap/pm/state').TextSelection | undefined;
 
+	/** Goes to some words in the text and marks them; false when they are not there, or not yet. */
+	export async function showWords(words: string[]): Promise<boolean> {
+		if (!editor || source) return false;
+		const { showWords } = await import('../../docs/wordsAt');
+		return !!editor && !editor.isDestroyed && showWords(editor.view, words);
+	}
+
 	/** The document as it stands, as Markdown; null until it has drawn. */
 	export function currentMarkdown(): string | null {
 		return editor && !editor.isDestroyed ? editor.getMarkdown() : null;

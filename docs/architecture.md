@@ -24,7 +24,7 @@ A migration that has been in a build never changes: a database that ran it doesn
 
 `subnotebook`: `name`, `description`, `color`, `language` (for the spell checker), `sort_key`, `archived_at`, `owner_id`, `private`, `deleted_at`. The server alone sets `owner_id` and `private` (`syncer/ownership.go`).
 
-`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `tags`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `locked_by`, `locked_at`. `body` is Markdown the server writes from the live document.
+`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `tags`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `locked_by`, `locked_at`, `changed_by`. `body` is Markdown the server writes from the live document.
 
 - `subnotebook_id` and `unfiled_by` say where the note is. Exactly one of them is set, and the database holds them to it. `unfiled_by` is whose Unfiled it is in.
 - A note with a `parent_id` is always in the same place as that note.
@@ -286,6 +286,20 @@ A note made from a template starts with its tags: in the app as the note is made
 A quick note keeps its tags in its session until it is made (`QuickSession`). Tags alone are nothing to keep: neither `hasOnlyText` nor the server's `isBlank` looks at them, so a note with only tags goes as a blank one, and has them still if words for it come later.
 
 A device whose copy is from before there were tags reads a note or template without the field as one with none. An edit names only the fields it sets, so an older app, which knows no tags, never takes them off.
+
+## Search
+
+Search in the app looks through the device's own copy, so it works offline and can find nothing that the copy no longer has: what was moved out of a person's sight is out of search with the same pull (`Replica.liveNotes`). Nothing about search is stored on the device or sent anywhere.
+
+There is no index of words. Each note is read once as the words it says, without its Markdown, folded (below) and kept in memory beside its row (`find/finder.ts`). A change of the row makes a new row, which is read when it is next searched. 5,000 notes of 2,000 words are read in under half a second and looked through in 3 to 50 ms, where making an index took 2 seconds and more memory than the words. Both are done 8 ms at a time with the page let in between, so typing never waits. The words are let go five minutes after the last search. What was typed on this device and is not in the note's `body` yet, for the server writes that, is read from the live document.
+
+What is typed is read by one small parser (`find/query.ts`): `tag:`, `in:`, `by:`, `after:`, `before:`, `"exact words"`, and `-` before any of them. What it doesn't know is words, never an error. What is picked with the buttons is kept apart from that, by ID, so that a new name changes nothing. `after:` has that day in it and `before:` has not, by the days of the person's own time zone. A note is found when each word is somewhere in it, also inside other words; the ranks are in `find/match.ts`: called just that, called something that begins so, and so on down to words that are only inside others.
+
+Words are compared folded (`find/fold.ts`): without case, and without accents and other marks that a word is the same without. The server has the same parser, reading, folding and order (`server/internal/find`), and `shared/search-vectors.json` holds the two to each other. Both read Markdown with the function that names untitled notes, so a letter written as a code (`&#97;`) is that letter, and what only the app reads (`<!-- preston:... -->`) is nothing.
+
+Who last changed a note is `changed_by`. Only the server sets it, with the change itself, and tells devices only when it is someone else than before.
+
+A note opened from search goes to the words it was found by (`docs/wordsAt.ts`) and marks them on the page, never in the document. The palette stays for names and commands. Its last line hands what was typed to search.
 
 ## Saving what is typed
 

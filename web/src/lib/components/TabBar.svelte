@@ -36,9 +36,8 @@
 		<SquarePen size={20} />
 		<span>Quick note</span>
 	</button>
-	<!-- Search is the palette, which finds pages and subnotebooks and runs every
-	     command. -->
-	<button type="button" onclick={() => ui.open('palette')}>
+	<!-- From search there is a button to the palette, which runs every command. -->
+	<button type="button" onclick={() => ui.search()}>
 		<Search size={20} />
 		<span>Search</span>
 	</button>
