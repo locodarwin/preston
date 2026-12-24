@@ -51,6 +51,21 @@ describe('what typing added', () => {
 		expect(typedText(saved, a.rows.slice(saved.length))).toBe('');
 	});
 
+	it('is nothing when all that is new is a heading whose words were taken out again', () => {
+		const a = person();
+		a.say('One.');
+		const saved = [...a.rows];
+		const heading = new Y.XmlElement('heading');
+		heading.setAttribute('level', 2 as unknown as string);
+		a.text.push([heading]);
+		const words = new Y.XmlText('Two');
+		heading.insert(0, [words]);
+		words.delete(0, 3);
+		expect(typedText(saved, a.rows.slice(saved.length))).toBe('');
+		words.insert(0, 'Two');
+		expect(typedText(saved, a.rows.slice(saved.length))).toBe('## Two');
+	});
+
 	it('keeps words that build on typing the device no longer has', () => {
 		const a = person();
 		const line = a.say('First, ');

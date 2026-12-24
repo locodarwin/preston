@@ -33,6 +33,8 @@ const plain = (node: JSONContent): string =>
 function blocksOf(doc: Y.Doc, manager: MarkdownManager): string[] {
 	const json = yXmlFragmentToProsemirrorJSON(doc.getXmlFragment(FRAGMENT)) as JSONContent;
 	return (json.content ?? []).map((block) => {
+		// Its marks alone are not words that anyone typed.
+		if (block.type === 'heading' && !block.content?.length) return '';
 		let text = '';
 		// The drawing is kept by itself, or is on the server: its marker says nothing to a person.
 		if (block.type === 'drawingEmbed')
