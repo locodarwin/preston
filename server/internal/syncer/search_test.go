@@ -185,3 +185,60 @@ func TestSearchFindsOnlyWhatIsSeen(t *testing.T) {
 		}
 	})
 }
+
+// A saved search is its maker's alone, whoever else is in the notebook, and keeps the
+// words as they were typed and what was picked.
+func TestSavedSearches(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		w := newWorld(t, d)
+		house := w.subnotebook("House")
+		after := w.seq()
+		ids := map[string]string{}
+		filters := []any{map[string]any{"kind": "in", "id": house}, map[string]any{"kind": "tag", "tag": "roof/flat"},
+			map[string]any{"kind": "date", "on": "made", "from": "2026-01-31", "to": nil}, map[string]any{"kind": "by", "id": w.users["owner"]}}
+		saved := func(role string) map[string]any {
+			return map[string]any{"user_id": w.users[role], "name": "Of the " + role, "query": `glass "cold frame" later:on`, "filters": filters, "sort_key": "a0", "deleted_at": nil}
+		}
+		for _, role := range []string{"owner", "member", "guest"} {
+			ids[role] = uuid.NewString()
+			w.all(role, op("saved_search", ids[role], later(1), saved(role)))
+		}
+		for role := range ids {
+			told := w.pulled(role, after)
+			for of, id := range ids {
+				_, err := w.svc.Get(ctx, w.users[role], w.ws, "saved_search", id)
+				page, lerr := w.svc.List(ctx, w.users[role], w.ws, "saved_search", syncer.Query{})
+				must(t, lerr)
+				if mine := role == of; (w.sees(role)[id] != nil) != mine || strings.Contains(told, "Of the "+of) != mine || (err == nil) != mine || len(page.Rows) != 1 {
+					t.Errorf("the %s and the search of the %s: read %v, listed %d, told %s", role, of, err, len(page.Rows), told)
+				}
+			}
+			row := w.sees(role)[ids[role]]
+			if row["query"] != `glass "cold frame" later:on` || !strings.Contains(string(mustJSON(t, row["filters"])), house) {
+				t.Errorf("the %s has %v", role, row)
+			}
+		}
+		// Nobody changes another's, or makes one for them, and is told no more than of one
+		// that is not there.
+		none := w.push("owner", op("saved_search", uuid.NewString(), later(2), map[string]any{"name": "Mine now"}))[0]
+		theirs := w.push("owner", op("saved_search", ids["member"], later(2), map[string]any{"name": "Mine now"}))[0]
+		if theirs.Status != "rejected" || theirs.Code != none.Code || theirs.Message != none.Message {
+			t.Errorf("changing another's is answered %+v, and one that is not there %+v", theirs, none)
+		}
+		if res := w.push("owner", op("saved_search", uuid.NewString(), later(2), saved("member")))[0]; res.Status != "rejected" {
+			t.Errorf("one made for another: %+v", res)
+		}
+		w.all("guest", op("saved_search", ids["guest"], later(3), map[string]any{"name": "Frames", "deleted_at": time.Now()}))
+		for what, wrong := range map[string]any{
+			"no list": map[string]any{}, "an unknown kind": list{map[string]any{"kind": "color"}}, "no ID": list{map[string]any{"kind": "in"}},
+			"two of a kind": list{map[string]any{"kind": "in", "id": nil}, map[string]any{"kind": "in", "id": house}}, "no tag": list{map[string]any{"kind": "tag", "tag": "a b"}},
+			"no day": list{map[string]any{"kind": "date", "on": "made", "from": "soon"}}, "no such time": list{map[string]any{"kind": "date", "on": "made", "when": "year"}},
+			"neither": list{map[string]any{"kind": "date"}}, "nobody": list{map[string]any{"kind": "by", "id": nil}},
+		} {
+			if res := w.push("owner", op("saved_search", ids["owner"], later(4), map[string]any{"filters": wrong}))[0]; res.Status != "rejected" {
+				t.Errorf("filters with %s: %+v", what, res)
+			}
+		}
+	})
+}

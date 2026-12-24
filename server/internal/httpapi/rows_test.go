@@ -151,6 +151,8 @@ func sample(t *testing.T, e syncer.EntityInfo, f syncer.FieldInfo, made map[stri
 			return json.RawMessage(`["Old Tom","the \u0063lerk"]`), true
 		case "fields": // a note template's
 			return json.RawMessage(`[{"name":"Home","id":"home","kind":"link"},{"id":"rank","name":"Rank","kind":"choice","choices":["First","Second"]}]`), true
+		case "filters": // a saved search's
+			return json.RawMessage(`[{"tag":"house","kind":"tag"},{"kind":"in","id":null}]`), true
 		case "style":
 			return json.RawMessage(`{"size":"m","fill":"yellow","rounded":true}`), true
 		}

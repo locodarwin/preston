@@ -1492,6 +1492,195 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for SavedSearchFiltersKind.
+const (
+	SavedSearchFiltersKindBy   SavedSearchFiltersKind = "by"
+	SavedSearchFiltersKindDate SavedSearchFiltersKind = "date"
+	SavedSearchFiltersKindIn   SavedSearchFiltersKind = "in"
+	SavedSearchFiltersKindTag  SavedSearchFiltersKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the SavedSearchFiltersKind enum.
+func (e SavedSearchFiltersKind) Valid() bool {
+	switch e {
+	case SavedSearchFiltersKindBy:
+		return true
+	case SavedSearchFiltersKindDate:
+		return true
+	case SavedSearchFiltersKindIn:
+		return true
+	case SavedSearchFiltersKindTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSearchFiltersOn.
+const (
+	SavedSearchFiltersOnChanged SavedSearchFiltersOn = "changed"
+	SavedSearchFiltersOnMade    SavedSearchFiltersOn = "made"
+)
+
+// Valid indicates whether the value is a known member of the SavedSearchFiltersOn enum.
+func (e SavedSearchFiltersOn) Valid() bool {
+	switch e {
+	case SavedSearchFiltersOnChanged:
+		return true
+	case SavedSearchFiltersOnMade:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSearchFiltersWhen.
+const (
+	SavedSearchFiltersWhenMonth SavedSearchFiltersWhen = "month"
+	SavedSearchFiltersWhenToday SavedSearchFiltersWhen = "today"
+	SavedSearchFiltersWhenWeek  SavedSearchFiltersWhen = "week"
+)
+
+// Valid indicates whether the value is a known member of the SavedSearchFiltersWhen enum.
+func (e SavedSearchFiltersWhen) Valid() bool {
+	switch e {
+	case SavedSearchFiltersWhenMonth:
+		return true
+	case SavedSearchFiltersWhenToday:
+		return true
+	case SavedSearchFiltersWhenWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSearchCreateFiltersKind.
+const (
+	SavedSearchCreateFiltersKindBy   SavedSearchCreateFiltersKind = "by"
+	SavedSearchCreateFiltersKindDate SavedSearchCreateFiltersKind = "date"
+	SavedSearchCreateFiltersKindIn   SavedSearchCreateFiltersKind = "in"
+	SavedSearchCreateFiltersKindTag  SavedSearchCreateFiltersKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the SavedSearchCreateFiltersKind enum.
+func (e SavedSearchCreateFiltersKind) Valid() bool {
+	switch e {
+	case SavedSearchCreateFiltersKindBy:
+		return true
+	case SavedSearchCreateFiltersKindDate:
+		return true
+	case SavedSearchCreateFiltersKindIn:
+		return true
+	case SavedSearchCreateFiltersKindTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSearchCreateFiltersOn.
+const (
+	SavedSearchCreateFiltersOnChanged SavedSearchCreateFiltersOn = "changed"
+	SavedSearchCreateFiltersOnMade    SavedSearchCreateFiltersOn = "made"
+)
+
+// Valid indicates whether the value is a known member of the SavedSearchCreateFiltersOn enum.
+func (e SavedSearchCreateFiltersOn) Valid() bool {
+	switch e {
+	case SavedSearchCreateFiltersOnChanged:
+		return true
+	case SavedSearchCreateFiltersOnMade:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSearchCreateFiltersWhen.
+const (
+	SavedSearchCreateFiltersWhenMonth SavedSearchCreateFiltersWhen = "month"
+	SavedSearchCreateFiltersWhenToday SavedSearchCreateFiltersWhen = "today"
+	SavedSearchCreateFiltersWhenWeek  SavedSearchCreateFiltersWhen = "week"
+)
+
+// Valid indicates whether the value is a known member of the SavedSearchCreateFiltersWhen enum.
+func (e SavedSearchCreateFiltersWhen) Valid() bool {
+	switch e {
+	case SavedSearchCreateFiltersWhenMonth:
+		return true
+	case SavedSearchCreateFiltersWhenToday:
+		return true
+	case SavedSearchCreateFiltersWhenWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSearchPatchFiltersKind.
+const (
+	SavedSearchPatchFiltersKindBy   SavedSearchPatchFiltersKind = "by"
+	SavedSearchPatchFiltersKindDate SavedSearchPatchFiltersKind = "date"
+	SavedSearchPatchFiltersKindIn   SavedSearchPatchFiltersKind = "in"
+	SavedSearchPatchFiltersKindTag  SavedSearchPatchFiltersKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the SavedSearchPatchFiltersKind enum.
+func (e SavedSearchPatchFiltersKind) Valid() bool {
+	switch e {
+	case SavedSearchPatchFiltersKindBy:
+		return true
+	case SavedSearchPatchFiltersKindDate:
+		return true
+	case SavedSearchPatchFiltersKindIn:
+		return true
+	case SavedSearchPatchFiltersKindTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSearchPatchFiltersOn.
+const (
+	SavedSearchPatchFiltersOnChanged SavedSearchPatchFiltersOn = "changed"
+	SavedSearchPatchFiltersOnMade    SavedSearchPatchFiltersOn = "made"
+)
+
+// Valid indicates whether the value is a known member of the SavedSearchPatchFiltersOn enum.
+func (e SavedSearchPatchFiltersOn) Valid() bool {
+	switch e {
+	case SavedSearchPatchFiltersOnChanged:
+		return true
+	case SavedSearchPatchFiltersOnMade:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavedSearchPatchFiltersWhen.
+const (
+	SavedSearchPatchFiltersWhenMonth SavedSearchPatchFiltersWhen = "month"
+	SavedSearchPatchFiltersWhenToday SavedSearchPatchFiltersWhen = "today"
+	SavedSearchPatchFiltersWhenWeek  SavedSearchPatchFiltersWhen = "week"
+)
+
+// Valid indicates whether the value is a known member of the SavedSearchPatchFiltersWhen enum.
+func (e SavedSearchPatchFiltersWhen) Valid() bool {
+	switch e {
+	case SavedSearchPatchFiltersWhenMonth:
+		return true
+	case SavedSearchPatchFiltersWhenToday:
+		return true
+	case SavedSearchPatchFiltersWhenWeek:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SecondStepKind.
 const (
 	SecondStepKindApp SecondStepKind = "app"
@@ -3974,6 +4163,161 @@ type RecoveryCodes struct {
 // Role defines model for Role.
 type Role string
 
+// SavedSearch A search you keep under a name of yours, which the app shows in its left pane. Nobody else sees it. To run it, ask GET .../notes for its query and filters.
+type SavedSearch struct {
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+
+	// Filters What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON.
+	Filters []struct {
+		// From For date: that day, as 2026-01-31, or later.
+		From *string `json:"from,omitempty"`
+
+		// Id For in, the subnotebook, or null for your Unfiled; for by, the person.
+		Id *string `json:"id,omitempty"`
+
+		// Kind What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.
+		Kind SavedSearchFiltersKind `json:"kind"`
+
+		// On For date, which one.
+		On *SavedSearchFiltersOn `json:"on,omitempty"`
+
+		// Tag For tag: it, or one inside it.
+		Tag *string `json:"tag,omitempty"`
+
+		// To For date: that day or earlier.
+		To *string `json:"to,omitempty"`
+
+		// When For date: the day, week or month it is when the search is run. Without it, from and to.
+		When *SavedSearchFiltersWhen `json:"when,omitempty"`
+	} `json:"filters"`
+	Id   *string `json:"id,omitempty"`
+	Name string  `json:"name"`
+
+	// Query What is typed to search, as it was typed: see q of GET .../notes.
+	Query string `json:"query"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey   string     `json:"sort_key"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+
+	// UserId You: nobody else sees it. Set when the row is made; it never changes.
+	UserId string `json:"user_id"`
+}
+
+// SavedSearchFiltersKind What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.
+type SavedSearchFiltersKind string
+
+// SavedSearchFiltersOn For date, which one.
+type SavedSearchFiltersOn string
+
+// SavedSearchFiltersWhen For date: the day, week or month it is when the search is run. Without it, from and to.
+type SavedSearchFiltersWhen string
+
+// SavedSearchCreate defines model for SavedSearchCreate.
+type SavedSearchCreate struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Filters What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON.
+	Filters *[]struct {
+		// From For date: that day, as 2026-01-31, or later.
+		From *string `json:"from,omitempty"`
+
+		// Id For in, the subnotebook, or null for your Unfiled; for by, the person.
+		Id *string `json:"id,omitempty"`
+
+		// Kind What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.
+		Kind SavedSearchCreateFiltersKind `json:"kind"`
+
+		// On For date, which one.
+		On *SavedSearchCreateFiltersOn `json:"on,omitempty"`
+
+		// Tag For tag: it, or one inside it.
+		Tag *string `json:"tag,omitempty"`
+
+		// To For date: that day or earlier.
+		To *string `json:"to,omitempty"`
+
+		// When For date: the day, week or month it is when the search is run. Without it, from and to.
+		When *SavedSearchCreateFiltersWhen `json:"when,omitempty"`
+	} `json:"filters,omitempty"`
+
+	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row.
+	Id   *string `json:"id,omitempty"`
+	Name string  `json:"name"`
+
+	// Query What is typed to search, as it was typed: see q of GET .../notes.
+	Query *string `json:"query,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+
+	// UserId You: nobody else sees it. Set when the row is made; it never changes.
+	UserId *string `json:"user_id,omitempty"`
+}
+
+// SavedSearchCreateFiltersKind What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.
+type SavedSearchCreateFiltersKind string
+
+// SavedSearchCreateFiltersOn For date, which one.
+type SavedSearchCreateFiltersOn string
+
+// SavedSearchCreateFiltersWhen For date: the day, week or month it is when the search is run. Without it, from and to.
+type SavedSearchCreateFiltersWhen string
+
+// SavedSearchPage defines model for SavedSearchPage.
+type SavedSearchPage struct {
+	Items []SavedSearch `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// SavedSearchPatch defines model for SavedSearchPatch.
+type SavedSearchPatch struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Filters What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON.
+	Filters *[]struct {
+		// From For date: that day, as 2026-01-31, or later.
+		From *string `json:"from,omitempty"`
+
+		// Id For in, the subnotebook, or null for your Unfiled; for by, the person.
+		Id *string `json:"id,omitempty"`
+
+		// Kind What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.
+		Kind SavedSearchPatchFiltersKind `json:"kind"`
+
+		// On For date, which one.
+		On *SavedSearchPatchFiltersOn `json:"on,omitempty"`
+
+		// Tag For tag: it, or one inside it.
+		Tag *string `json:"tag,omitempty"`
+
+		// To For date: that day or earlier.
+		To *string `json:"to,omitempty"`
+
+		// When For date: the day, week or month it is when the search is run. Without it, from and to.
+		When *SavedSearchPatchFiltersWhen `json:"when,omitempty"`
+	} `json:"filters,omitempty"`
+	Name *string `json:"name,omitempty"`
+
+	// Query What is typed to search, as it was typed: see q of GET .../notes.
+	Query *string `json:"query,omitempty"`
+
+	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
+	SortKey *string `json:"sort_key,omitempty"`
+}
+
+// SavedSearchPatchFiltersKind What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.
+type SavedSearchPatchFiltersKind string
+
+// SavedSearchPatchFiltersOn For date, which one.
+type SavedSearchPatchFiltersOn string
+
+// SavedSearchPatchFiltersWhen For date: the day, week or month it is when the search is run. Without it, from and to.
+type SavedSearchPatchFiltersWhen string
+
 // SecondStep defines model for SecondStep.
 type SecondStep struct {
 	CreatedAt  time.Time      `json:"createdAt"`
@@ -4541,6 +4885,9 @@ type NotificationId = string
 
 // PasskeyId defines model for PasskeyId.
 type PasskeyId = string
+
+// SavedSearchId defines model for SavedSearchId.
+type SavedSearchId = string
 
 // SessionId defines model for SessionId.
 type SessionId = string
@@ -5436,6 +5783,45 @@ type UploadNoteAttachmentParams struct {
 	User *string `form:"user,omitempty" json:"user,omitempty"`
 }
 
+// ListSavedSearchesParams defines parameters for ListSavedSearches.
+type ListSavedSearchesParams struct {
+	// After The ID of the last row of the page before; the next field of that page.
+	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
+
+	// Limit How many rows, from 1 to 500.
+	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// IncludeDeleted true to list deleted rows too, which the trash still holds.
+	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
+
+	// UserId Only rows whose user_id is this.
+	UserId *string `form:"user_id,omitempty" json:"user_id,omitempty"`
+}
+
+// CreateSavedSearchParams defines parameters for CreateSavedSearch.
+type CreateSavedSearchParams struct {
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeleteSavedSearchParams defines parameters for DeleteSavedSearch.
+type DeleteSavedSearchParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// GetSavedSearchParams defines parameters for GetSavedSearch.
+type GetSavedSearchParams struct {
+	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// UpdateSavedSearchParams defines parameters for UpdateSavedSearch.
+type UpdateSavedSearchParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // ListSubnotebooksParams defines parameters for ListSubnotebooks.
 type ListSubnotebooksParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
@@ -5784,6 +6170,12 @@ type UploadNoteAttachmentMultipartRequestBody UploadNoteAttachmentMultipartBody
 
 // FetchNoteLinkedImageJSONRequestBody defines body for FetchNoteLinkedImage for application/json ContentType.
 type FetchNoteLinkedImageJSONRequestBody = LinkedImage
+
+// CreateSavedSearchJSONRequestBody defines body for CreateSavedSearch for application/json ContentType.
+type CreateSavedSearchJSONRequestBody = SavedSearchCreate
+
+// UpdateSavedSearchJSONRequestBody defines body for UpdateSavedSearch for application/json ContentType.
+type UpdateSavedSearchJSONRequestBody = SavedSearchPatch
 
 // CreateSubnotebookJSONRequestBody defines body for CreateSubnotebook for application/json ContentType.
 type CreateSubnotebookJSONRequestBody = SubnotebookCreate
@@ -6615,6 +7007,21 @@ type ServerInterface interface {
 
 	// (GET /notebooks/{notebookId}/private-subnotebooks)
 	GetPrivateSubnotebooksUse(w http.ResponseWriter, r *http.Request, notebookId NotebookId)
+	// ListSavedSearches List saved searches
+	// (GET /notebooks/{notebookId}/saved-searches)
+	ListSavedSearches(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListSavedSearchesParams)
+	// CreateSavedSearch Make a saved search
+	// (POST /notebooks/{notebookId}/saved-searches)
+	CreateSavedSearch(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params CreateSavedSearchParams)
+	// DeleteSavedSearch Delete a saved search
+	// (DELETE /notebooks/{notebookId}/saved-searches/{savedSearchId})
+	DeleteSavedSearch(w http.ResponseWriter, r *http.Request, notebookId NotebookId, savedSearchId SavedSearchId, params DeleteSavedSearchParams)
+	// GetSavedSearch Get a saved search
+	// (GET /notebooks/{notebookId}/saved-searches/{savedSearchId})
+	GetSavedSearch(w http.ResponseWriter, r *http.Request, notebookId NotebookId, savedSearchId SavedSearchId, params GetSavedSearchParams)
+	// UpdateSavedSearch Change a saved search
+	// (PATCH /notebooks/{notebookId}/saved-searches/{savedSearchId})
+	UpdateSavedSearch(w http.ResponseWriter, r *http.Request, notebookId NotebookId, savedSearchId SavedSearchId, params UpdateSavedSearchParams)
 	// ListSubnotebooks List subnotebooks
 	// (GET /notebooks/{notebookId}/subnotebooks)
 	ListSubnotebooks(w http.ResponseWriter, r *http.Request, notebookId NotebookId, params ListSubnotebooksParams)
@@ -13598,6 +14005,314 @@ func (siw *ServerInterfaceWrapper) GetPrivateSubnotebooksUse(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// ListSavedSearches operation middleware
+func (siw *ServerInterfaceWrapper) ListSavedSearches(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSavedSearchesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "user_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "user_id", r.URL.Query(), &params.UserId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "user_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSavedSearches(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSavedSearch operation middleware
+func (siw *ServerInterfaceWrapper) CreateSavedSearch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateSavedSearchParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSavedSearch(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSavedSearch operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSavedSearch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "savedSearchId" -------------
+	var savedSearchId SavedSearchId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "savedSearchId", r.PathValue("savedSearchId"), &savedSearchId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "savedSearchId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteSavedSearchParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSavedSearch(w, r, notebookId, savedSearchId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSavedSearch operation middleware
+func (siw *ServerInterfaceWrapper) GetSavedSearch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "savedSearchId" -------------
+	var savedSearchId SavedSearchId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "savedSearchId", r.PathValue("savedSearchId"), &savedSearchId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "savedSearchId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSavedSearchParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSavedSearch(w, r, notebookId, savedSearchId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSavedSearch operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSavedSearch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "savedSearchId" -------------
+	var savedSearchId SavedSearchId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "savedSearchId", r.PathValue("savedSearchId"), &savedSearchId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "savedSearchId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateSavedSearchParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSavedSearch(w, r, notebookId, savedSearchId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSubnotebooks operation middleware
 func (siw *ServerInterfaceWrapper) ListSubnotebooks(w http.ResponseWriter, r *http.Request) {
 
@@ -15008,6 +15723,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/dictionary-words/{dictionaryWordId}", wrapper.DeleteDictionaryWord)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/dictionary-words/{dictionaryWordId}", wrapper.GetDictionaryWord)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/dictionary-words/{dictionaryWordId}", wrapper.UpdateDictionaryWord)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/saved-searches", wrapper.ListSavedSearches)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/saved-searches", wrapper.CreateSavedSearch)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/saved-searches/{savedSearchId}", wrapper.DeleteSavedSearch)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/saved-searches/{savedSearchId}", wrapper.GetSavedSearch)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notebooks/{notebookId}/saved-searches/{savedSearchId}", wrapper.UpdateSavedSearch)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notebook-themes", wrapper.ListNotebookThemes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notebook-themes", wrapper.CreateNotebookTheme)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/notebooks/{notebookId}/notebook-themes/{notebookThemeId}", wrapper.DeleteNotebookTheme)

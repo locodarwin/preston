@@ -642,7 +642,7 @@ func TestRESTSortKeys(t *testing.T) {
 
 func TestDescribeCoversEveryEntity(t *testing.T) {
 	want := []string{"subnotebook", "note_template", "note", "note_thread", "note_comment", "note_attachment",
-		"note_field", "note_drawing", "drawing_shape", "folder", "file", "file_version", "note_file", "dictionary_word", "notebook_theme"}
+		"note_field", "note_drawing", "drawing_shape", "folder", "file", "file_version", "note_file", "dictionary_word", "saved_search", "notebook_theme"}
 	got := syncer.Describe()
 	if len(got) != len(want) {
 		t.Fatalf("Describe lists %d entities, want %d", len(got), len(want))

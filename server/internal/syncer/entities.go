@@ -6,6 +6,7 @@ import (
 
 	"github.com/locodarwin/preston/server/internal/accounts"
 	"github.com/locodarwin/preston/server/internal/authz"
+	"github.com/locodarwin/preston/server/internal/find"
 )
 
 // The synced entities and their fields. The table drives validation, the
@@ -392,6 +393,18 @@ var entities = map[string]*entity{
 			{name: "deleted_at", kind: kTime, nullable: true},
 		},
 	},
+	// A search someone keeps under a name of theirs. Nobody else sees it.
+	"saved_search": {
+		name: "saved_search", table: "saved_searches", privateTo: "user_id",
+		fields: []field{
+			{name: "user_id", kind: kSelf, required: true, immutable: true, doc: "You: nobody else sees it."},
+			{name: "name", kind: kString, required: true, min: 1, max: 100, check: oneLine},
+			{name: "query", kind: kString, def: "", max: find.MaxQuery, check: oneLine, doc: "What is typed to search, as it was typed: see q of GET .../notes."},
+			{name: "filters", kind: kJSON, max: 5_000, def: []any{}, shape: filtersShape, schema: filtersSchema, doc: "What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing."},
+			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
+			{name: "deleted_at", kind: kTime, nullable: true},
+		},
+	},
 	"notebook_theme": {
 		name: "notebook_theme", table: "notebook_themes", notebookWide: true, adminsOnly: true,
 		fields: []field{
@@ -413,7 +426,7 @@ var entities = map[string]*entity{
 // syncOrder is the order bootstrap reads entities in: parents first.
 var syncOrder = []string{"subnotebook", "note_template", "note", "note_update",
 	"note_thread", "note_comment", "note_attachment", "note_field", "note_drawing", "drawing_shape", "folder", "file", "file_version", "note_file",
-	"dictionary_word", "notebook_theme"}
+	"dictionary_word", "saved_search", "notebook_theme"}
 
 func validID(s string) error {
 	if !idPattern.MatchString(s) {
