@@ -118,6 +118,14 @@ describe('text recovered from one place twice', () => {
 
 	it('stays two when either would lose words', () => {
 		expect(join(made('The tide was out.'), made('A gull called.'))).toBeNull();
+		// A word inside a longer one is a word of its own, in any script.
+		for (const [short, long] of [
+			['cat', 'concatenate'],
+			['cat', 'category'],
+			['море', 'морем']
+		])
+			expect(join(made(short), made(long)), long).toBeNull();
+		expect(join(made('cat'), made('The cat, or (cat)'))).not.toBeNull();
 	});
 
 	it('gathers what is under other names', () => {

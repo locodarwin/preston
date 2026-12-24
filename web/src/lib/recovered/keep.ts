@@ -83,6 +83,27 @@ const wordsIn = (v: unknown): string =>
 				.join(', ')
 		: str(v);
 
+/** What tells an item of a list from the others: a template's field by its ID, a name by itself. */
+export const itemKey = (x: unknown): string => str((x as Values | null)?.id) || JSON.stringify(x);
+
+/**
+ * A list as one more edit leaves it. Two windows may each have changed it with nothing of
+ * the other's in sight, so of what is there only what the edit took out goes.
+ */
+function listAfter(list: unknown[], op: Op, field: string): unknown[] {
+	const byKey = (v: unknown) =>
+		new Map((Array.isArray(v) ? v : []).map((x: unknown) => [itemKey(x), x]));
+	const [mine, was] = [byKey(op.fields[field]), byKey(op.was?.[field])];
+	const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+	const left = new Map<string, unknown>();
+	for (const [key, x] of byKey(list)) {
+		if (mine.has(key)) left.set(key, same(mine.get(key), was.get(key)) ? x : mine.get(key));
+		else if (!was.has(key)) left.set(key, x);
+	}
+	for (const [key, x] of mine) if (!left.has(key)) left.set(key, x);
+	return [...left.values()];
+}
+
 /** When an edit was made: its clock starts with the time. */
 const writtenAt = (op: Op) => new Date(Number(op.hlc.slice(0, 13)) || Date.now()).toISOString();
 
@@ -205,6 +226,8 @@ export async function keep(
 		return e;
 	};
 
+	/** The lists as the edits so far leave them, by row and field. */
+	const lists = new Map<string, unknown[]>();
 	const drawings = new Map<string, Refused[]>();
 	for (const r of refused) {
 		const { op } = r;
@@ -236,7 +259,13 @@ export async function keep(
 		if (!written) continue;
 		const parts: Part[] = [];
 		for (const [field, label] of Object.entries(written.fields)) {
-			const text = wordsIn(op.fields[field]);
+			let value: unknown = op.fields[field];
+			if (Array.isArray(value)) {
+				const list = `${op.entity}:${op.id}:${field}`;
+				value = listAfter(lists.get(list) ?? [], op, field);
+				lists.set(list, value as unknown[]);
+			}
+			const text = wordsIn(value);
 			if (text.trim()) parts.push({ label, text });
 		}
 		if (!parts.length && !r.file) continue;

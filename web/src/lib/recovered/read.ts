@@ -125,9 +125,18 @@ function needed(typed: string[], earlier: string[]): string[] {
 	return earlier.filter((data) => found.has(data));
 }
 
-/** Whether one text has every line of another. */
+/** Whether one text has every line of another, and not as a piece of longer words. */
 const covers = (whole: string, part: string) =>
-	part.split('\n').every((line) => !line.trim() || whole.includes(line));
+	part.split('\n').every((line) => {
+		if (!line.trim()) return true;
+		for (let at = whole.indexOf(line); at >= 0; at = whole.indexOf(line, at + 1)) {
+			const cut = (i: number) =>
+				/[\p{L}\p{N}\p{M}]$/u.test(whole.slice(Math.max(0, i - 2), i)) &&
+				/^[\p{L}\p{N}\p{M}]/u.test(whole.slice(i, i + 2));
+			if (!cut(at) && !cut(at + line.length)) return true;
+		}
+		return false;
+	});
 
 /** Two recovered texts of one place as one, or null when that would lose any of either. */
 export function join(old: Recovered, next: Recovered): Recovered | null {
