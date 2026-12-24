@@ -1,7 +1,8 @@
 package syncer
 
-// Tags. A tag is only its name, kept on the notes that have it (notes.tags): there is
-// no table of them, and one that no note has is gone. house/roof is a tag inside house.
+// Tags. A tag is only its name, kept on the notes that have it (notes.tags) and on the
+// templates whose notes start with it: there is no table of them, and one that is on none
+// is gone. house/roof is a tag inside house.
 // What tags there are, and how many notes have each, is always worked out from the notes
 // that whoever asks sees, so a tag used only where they are not is nothing they can
 // learn of. web/src/lib/tags.ts has the same rules, and shared/tag-vectors.json holds
@@ -133,7 +134,7 @@ func tagsChangedTo(tags []string, from, to string) ([]string, bool) {
 	return out, !slices.Equal(out, tags)
 }
 
-// taggedNote is a note with tags, and whether the one asking may change them.
+// taggedNote is a note with tags, or a template, and whether the one asking may change them.
 type taggedNote struct {
 	id       string
 	tags     []string
@@ -175,17 +176,59 @@ func (s *Service) taggedNotes(ctx context.Context, q querier, dialect db.Dialect
 	return out, rows.Err()
 }
 
+// taggedTemplates are the live templates with tags that the viewer sees, the oldest first.
+func (s *Service) taggedTemplates(ctx context.Context, q querier, dialect db.Dialect, v *viewer, notebookID string) ([]taggedNote, error) {
+	if !v.sees(members) {
+		return nil, nil
+	}
+	rows, err := q.QueryContext(ctx, rebind(dialect, "SELECT id, tags FROM note_templates WHERE notebook_id = ? AND deleted_at IS NULL AND tags <> '[]' ORDER BY created_at, id"), notebookID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []taggedNote
+	for rows.Next() {
+		var id, tags string
+		if err := rows.Scan(&id, &tags); err != nil {
+			return nil, err
+		}
+		out = append(out, taggedNote{id: id, tags: tagsOf(jsonText(tags)), editable: v.mayWriteIn(entities["note_template"], members, authz.All, nil) == nil})
+	}
+	return out, rows.Err()
+}
+
+// startWithTags gives a note that is made from a template, and says nothing of tags, the
+// template's, if whoever makes it sees it.
+func (s *Service) startWithTags(ctx context.Context, v *viewer, notebookID string, fields map[string]json.RawMessage) error {
+	var template string
+	if _, given := fields["tags"]; given || !v.sees(members) || json.Unmarshal(fields["template_id"], &template) != nil || template == "" {
+		return nil
+	}
+	d := s.st.DB()
+	var tags string
+	err := d.QueryRowContext(ctx, rebind(d.Dialect, "SELECT tags FROM note_templates WHERE id = ? AND notebook_id = ? AND deleted_at IS NULL"), template, notebookID).Scan(&tags)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // which is refused for the template
+	}
+	if err != nil {
+		return err
+	}
+	fields["tags"] = json.RawMessage(tags)
+	return nil
+}
+
 // Tag is a tag and how many notes have it, of those that whoever asks sees.
 type Tag struct {
 	Tag string `json:"tag"`
 	// Notes have it or a tag inside it, each counted once, and Own have it itself: none
-	// for one that is there only for those inside it.
+	// for one that is there only for those inside it. Both are none for one that is only
+	// on templates.
 	Notes int `json:"notes"`
 	Own   int `json:"own"`
 }
 
-// Tags are the tags on the notes the user sees, those that tags are inside among them,
-// in order of name. One that notes spell differently is as the oldest of them has it.
+// Tags are the tags on the notes and templates the user sees, those that tags are inside
+// among them, in order of name. One that notes spell differently is as the oldest of them has it.
 func (s *Service) Tags(ctx context.Context, userID, notebookID string) ([]Tag, error) {
 	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
@@ -196,8 +239,13 @@ func (s *Service) Tags(ctx context.Context, userID, notebookID string) ([]Tag, e
 	if err != nil {
 		return nil, err
 	}
+	templates, err := s.taggedTemplates(ctx, d, d.Dialect, v, notebookID)
+	if err != nil {
+		return nil, err
+	}
 	byKey := map[string]*Tag{}
-	for _, n := range notes {
+	for i, n := range slices.Concat(notes, templates) {
+		isNote := i < len(notes)
 		counted := map[string]bool{}
 		for _, t := range n.tags {
 			parts := strings.Split(t, "/")
@@ -206,6 +254,9 @@ func (s *Service) Tags(ctx context.Context, userID, notebookID string) ([]Tag, e
 				key := sameCase(name)
 				if byKey[key] == nil {
 					byKey[key] = &Tag{Tag: name}
+				}
+				if !isNote {
+					continue
 				}
 				if !counted[key] {
 					counted[key] = true
@@ -246,11 +297,15 @@ type TagChanged struct {
 	CannotChange int `json:"cannot_change"`
 	// Left is how many are still to be changed, by asking again.
 	Left int `json:"left"`
+	// Templates is how many templates were changed, which are no notes and not counted
+	// as such.
+	Templates int `json:"templates"`
 }
 
 // ChangeTag does a TagChange on the notes the user may edit, up to MaxTagNotes of them,
-// all of those or none. spend is asked once whether they may write that many notes.
-func (s *Service) ChangeTag(ctx context.Context, userID, notebookID string, c TagChange, spend func(notes int) error) (TagChanged, error) {
+// and on the templates, all of those or none. spend is asked once whether they may write
+// that many rows.
+func (s *Service) ChangeTag(ctx context.Context, userID, notebookID string, c TagChange, spend func(rows int) error) (TagChanged, error) {
 	if err := checkTag(c.Tag); err != nil {
 		return TagChanged{}, fieldError("tag", "tag %v.", err)
 	}
@@ -280,14 +335,22 @@ func (s *Service) ChangeTag(ctx context.Context, userID, notebookID string, c Ta
 		if err != nil {
 			return err
 		}
+		templates, err := s.taggedTemplates(ctx, tx, dialect, v, notebookID)
+		if err != nil {
+			return err
+		}
 		var ops []Op
-		for _, n := range notes {
+		// The templates come first, and all of them each time: a notebook has few.
+		for i, n := range slices.Concat(templates, notes) {
+			isNote := i >= len(templates)
 			tags, changes := tagsChangedTo(n.tags, c.Tag, c.To)
 			if !changes {
 				continue
 			}
 			if !n.editable {
-				out.CannotChange++
+				if isNote {
+					out.CannotChange++
+				}
 				continue
 			}
 			for _, t := range tags {
@@ -295,7 +358,7 @@ func (s *Service) ChangeTag(ctx context.Context, userID, notebookID string, c Ta
 					return fieldError("to", "One of the tags inside it would be longer than %d characters.", maxTag)
 				}
 			}
-			if len(ops) == MaxTagNotes {
+			if isNote && out.Changed == MaxTagNotes {
 				out.Left++
 				continue
 			}
@@ -303,7 +366,14 @@ func (s *Service) ChangeTag(ctx context.Context, userID, notebookID string, c Ta
 			if err != nil {
 				return err
 			}
-			ops = append(ops, Op{OpID: uuid.NewString(), Entity: "note", ID: n.id, Fields: map[string]json.RawMessage{"tags": raw}, rest: &restCond{mode: Update}})
+			entity := "note_template"
+			if isNote {
+				entity = "note"
+				out.Changed++
+			} else {
+				out.Templates++
+			}
+			ops = append(ops, Op{OpID: uuid.NewString(), Entity: entity, ID: n.id, Fields: map[string]json.RawMessage{"tags": raw}, rest: &restCond{mode: Update}})
 		}
 		if !spent {
 			if err := spend(len(ops)); err != nil {
@@ -316,7 +386,6 @@ func (s *Service) ChangeTag(ctx context.Context, userID, notebookID string, c Ta
 				return err
 			}
 		}
-		out.Changed = len(ops)
 		return nil
 	})
 	return out, err

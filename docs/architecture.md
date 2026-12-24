@@ -34,7 +34,7 @@ A migration that has been in a build never changes: a database that ran it doesn
 
 `note_field`: `note_id`, `field_id` (the template's field, or null for one of the note's own), `name`, `kind`, `value`, `sort_key`, `deleted_at`. Each is a row, so two people filling in different ones both keep their words. A field has its name and kind itself: changing a template changes no note.
 
-`note_template`: `name`, `color`, `fields`, `body`, `sort_key`, `deleted_at`. A notebook gets the built-in ones (`server/internal/notetemplates`) in the transaction that makes it, and never again.
+`note_template`: `name`, `color`, `fields`, `body`, `tags`, `sort_key`, `deleted_at`. A notebook gets the built-in ones (`server/internal/notetemplates`) in the transaction that makes it, and never again.
 
 `dictionary_word`: `word`, `ignored`, `user_id`, `subnotebook_id`, `deleted_at`. It has one of the two IDs, or neither for a word of the notebook's own list. All but `ignored` and `deleted_at` are fixed.
 
@@ -185,7 +185,7 @@ What the server says when it refuses an edit is shown to a person. A message tha
 
 ### Lists that two people change
 
-A note's other names (`aliases`), its `tags` and a template's `fields` are each one field that holds a list. If the newest edit simply won, one of two people who each add a name while apart would lose theirs. So an edit of a list also says what the list was before it (`was` in the edit), and the server does to the list it has what the edit did to that (`syncer/lists.go`):
+A note's other names (`aliases`), its `tags`, and a template's `fields` and `tags` are each one field that holds a list. If the newest edit simply won, one of two people who each add a name while apart would lose theirs. So an edit of a list also says what the list was before it (`was` in the edit), and the server does to the list it has what the edit did to that (`syncer/lists.go`):
 
 - What the edit put in is put in, and what it took out is taken out, also when the list has a newer clock.
 - A template's fields are known by `id`. Of one that both changed, each part (its name, its choices) is changed by whoever changed it, and the choices are a list too. If one takes a field out and the other changes it, it stays, as changed: what someone wrote is not thrown away.
@@ -273,13 +273,17 @@ What is picked in a list is kept by `components/notes/picking.svelte.ts`, on thi
 
 ## Tags
 
-A tag is only its name, in the list `tags` of the notes that have it. It is there while a note has it, and there is no table of tags. `house/roof` is inside `house`. The rules for what a tag may hold, which are the same and what renaming one makes of a note's list are in `syncer/tags.go` and again in `web/src/lib/tags.ts`; `shared/tag-vectors.json` holds the two to each other. A note's text is never read for tags, and no change of a tag writes to it.
+A tag is only its name, in the list `tags` of the notes and templates that have it. It is there while one of them has it, and there is no table of tags. `house/roof` is inside `house`. The rules for what a tag may hold, which are the same and what renaming one makes of a note's list are in `syncer/tags.go` and again in `web/src/lib/tags.ts`; `shared/tag-vectors.json` holds the two to each other. A note's text is never read for tags, and no change of a tag writes to it.
 
 Which tags there are, and how many notes have each, is always worked out from notes that the person sees: on the device from its own copy (`Replica.tags`, once for each change of a note's tags), on the server by `GET /notebooks/{id}/tags` from the rows a viewer sees. So a tag that is only in someone's Unfiled or in a private subnotebook is in no list, count or answer of anyone else's. Notes in the trash don't count, nor those of a subnotebook in it. Where notes write a tag otherwise, it is shown as the oldest has it, and a note that gets it takes it so.
 
 Renaming a tag, merging it into another and taking it off all notes are one thing: the list of each note with it is changed (`tagsChangedTo`), those inside it along. The app does it as ordinary edits of the notes on the device, in one step (`sync/tags.ts`), so it works offline and one Undo takes it back. It leaves out notes that the person may only read and locked ones, and says so before. Scripts have `POST /notebooks/{id}/tag-changes`, which does the same in one write.
 
-A device whose copy is from before there were tags reads a note without the field as one with none. An edit names only the fields it sets, so an older app, which knows no tags, never takes them off.
+A note made from a template starts with its tags: in the app as the note is made (`createNote`), over the API when `tags` is left out. A note that comes to use another template gets those it lacks and loses none. Changing a template's tags changes no note. A tag that only templates have is listed with no notes, and guests, who have no templates, are not told of it. Everyone else in the notebook sees all templates and may change them, so a tag changed everywhere is changed on them too, in the same step, and counted apart from the notes.
+
+A quick note keeps its tags in its session until it is made (`QuickSession`). Tags alone are nothing to keep: neither `hasOnlyText` nor the server's `isBlank` looks at them, so a note with only tags goes as a blank one, and has them still if words for it come later.
+
+A device whose copy is from before there were tags reads a note or template without the field as one with none. An edit names only the fields it sets, so an older app, which knows no tags, never takes them off.
 
 ## Saving what is typed
 

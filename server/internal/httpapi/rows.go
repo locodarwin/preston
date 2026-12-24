@@ -361,9 +361,9 @@ func (h *handlers) ChangeTag(w http.ResponseWriter, r *http.Request, notebookID 
 	if to != nil {
 		c.To = *to
 	}
-	out, err := h.sync.ChangeTag(r.Context(), a.User.ID, notebookID, c, func(notes int) error {
-		// Each note is a write, the first of them counted already.
-		if ok, _ := h.apiWrites.Take(a.User.ID, float64(max(0, notes-1))); !ok {
+	out, err := h.sync.ChangeTag(r.Context(), a.User.ID, notebookID, c, func(rows int) error {
+		// Each note and template is a write, the first of them counted already.
+		if ok, _ := h.apiWrites.Take(a.User.ID, float64(max(0, rows-1))); !ok {
 			w.Header().Set("Retry-After", "60")
 			return &apperr.Error{Kind: apperr.TooMany, Message: "Too many requests. Wait a minute and try again."}
 		}

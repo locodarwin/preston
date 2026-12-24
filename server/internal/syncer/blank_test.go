@@ -107,7 +107,6 @@ func TestABlankNoteGoesAndOneWithAnythingStays(t *testing.T) {
 			"words":           note(func(id string) { says(id, "x") }),
 			"an image":        note(func(id string) { says(id, "![boat](https://example.com/a.png)") }),
 			"a line":          note(func(id string) { says(id, "---") }),
-			"a tag":           note(func(id string) { w.all("owner", op("note", id, tick("b"), map[string]any{"tags": []any{"tides"}})) }),
 			"another name":    note(func(id string) { w.all("owner", op("note", id, tick("b"), map[string]any{"aliases": []any{"Ebb"}})) }),
 			"a note under it": note(func(id string) { w.all("owner", op("note", uuid.NewString(), tick("b"), newNote(home, id, "Under"))) }),
 			"a field": note(func(id string) {
@@ -143,6 +142,18 @@ func TestABlankNoteGoesAndOneWithAnythingStays(t *testing.T) {
 			if !inTrash(id) {
 				t.Errorf("with %s, a deleted note is not in the trash", what)
 			}
+		}
+
+		// A tag is about nothing in a note that has nothing in it: the note goes, and
+		// has its tag still if words come after all.
+		only := note(func(id string) { w.all("owner", op("note", id, tick("b"), tagged("tides"))) })
+		w.all("owner", discard(only))
+		if w.rowsHave(only) || inTrash(only) || w.count("note_versions", "note_id = ?", only) != 0 {
+			t.Error("with only a tag, the note left something")
+		}
+		w.all("owner", op("note_update", uuid.NewString(), hlcAt(start, "b"), typed(t, only, 41, "Late words.")))
+		if !w.rowsHave(only) || w.tagsOn(only) != `["tides"]` {
+			t.Errorf("late words brought it back with %s", w.tagsOn(only))
 		}
 
 		// One whose words were taken out before it was deleted by hand has a history

@@ -67,7 +67,7 @@ tags:
   - name: subnotebooks
     description: "A subnotebook: what notes and files are filed in. Whoever makes one owns it (owner_id); its owner and private change with PUT .../subnotebooks/{subnotebookId}/owner and .../private. In a subnotebook that is not private the notebook's members are editors, and its owners and admins can do what the subnotebook's owner can. Everyone else, and in a private one everyone but its owner, has the role they were given in it: editor, commenter or reader (GET .../subnotebooks/{subnotebookId}/people). An editor changes anything in it, a commenter reads and comments, and a reader reads. A row the caller is not shown is answered as one that does not exist."
   - name: note-templates
-    description: "What a new note can start from, such as a meeting or a recipe: fields and text. A note keeps its own copy of both, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them."
+    description: "What a new note can start from, such as a meeting or a recipe: fields, text and tags. A note keeps its own copy of them, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them."
   - name: notes
     description: "A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.\n\nbody is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the note's history (GET .../notes/{noteId}/versions). A link whose address in the app has ?note=<id> refers to that note; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the note is ![name](/api/v1/notebooks/<notebookId>/attachments/<attachmentId>/file)."
   - name: note-threads
@@ -1970,10 +1970,11 @@ paths:
       tags: [sync]
       operationId: listTags
       description: |
-        The tags on the notes the caller sees that are not in the trash, in order
-        of name, each with how many of those notes have it. A tag is only its name
-        on the notes that have it, so one that no note has is not here, and one used
-        only where the caller is not is not either. One that other tags are inside
+        The tags on the notes and the templates the caller sees that are not in the
+        trash, in order of name, each with how many of those notes have it. A tag is
+        only its name on what has it, so one that nothing has is not here, and one used
+        only where the caller is not is not either. One that only templates have is on
+        no notes, and guests, who don't see templates, are not told of it. One that other tags are inside
         is listed also when no note has it itself. Where notes write a tag with
         different capitals it is as the oldest of them has it.
       parameters:
@@ -1998,7 +1999,8 @@ paths:
       operationId: changeTag
       description: |
         Gives a tag another name on every note the caller may edit, or takes it off
-        them all. The tags inside it go along: with house called home, house/roof
+        them all, and on every template unless the caller is a guest. The tags inside
+        it go along: with house called home, house/roof
         is home/roof. Calling it by the name of a tag there is merges the two, and a
         note that had both has one. A note's title and text are not touched.
 
@@ -2007,8 +2009,8 @@ paths:
         as they are, and nothing says that there are any.
 
         One request changes 200 notes at most, all of them or none. While left is
-        more than 0, send it again for the next ones. Each note changed counts as a
-        write.
+        more than 0, send it again for the next ones. The templates are changed with
+        the first of them. Each note and template changed counts as a write.
       parameters:
         - { $ref: "#/components/parameters/NotebookId" }
       requestBody:
@@ -5134,11 +5136,12 @@ components:
 
     TagChanged:
       type: object
-      required: [changed, cannot_change, left]
+      required: [changed, cannot_change, left, templates]
       properties:
         changed: { type: integer, description: How many notes were changed. }
         cannot_change: { type: integer, description: How many more have it that the caller sees but may only read or that are locked. }
         left: { type: integer, description: How many are still to be changed by sending the same again. }
+        templates: { type: integer, description: "How many templates were changed, which changed does not count." }
 
     NoteMove:
       type: object
@@ -5852,9 +5855,9 @@ components:
           nullable: true
 
     NoteTemplate:
-      description: "What a new note can start from, such as a meeting or a recipe: fields and text. A note keeps its own copy of both, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them."
+      description: "What a new note can start from, such as a meeting or a recipe: fields, text and tags. A note keeps its own copy of them, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them."
       type: object
-      required: [id, name, color, fields, body, sort_key, deleted_at, created_at, updated_at]
+      required: [id, name, color, fields, body, tags, sort_key, deleted_at, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         name:
@@ -5880,6 +5883,11 @@ components:
           type: string
           maxLength: 100000
           description: "The Markdown a note made from it starts with."
+        tags:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 100 }
+          description: "The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON."
         sort_key:
           type: string
           minLength: 1
@@ -5935,6 +5943,12 @@ components:
           maxLength: 100000
           default: ""
           description: "The Markdown a note made from it starts with."
+        tags:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 100 }
+          default: []
+          description: "The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON."
         sort_key:
           type: string
           minLength: 1
@@ -5973,6 +5987,11 @@ components:
           type: string
           maxLength: 100000
           description: "The Markdown a note made from it starts with."
+        tags:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 100 }
+          description: "The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON."
         sort_key:
           type: string
           minLength: 1
@@ -6007,7 +6026,7 @@ components:
         template_id:
           type: string
           nullable: true
-          description: "The template it was made from or goes by, or null. Changing it changes nothing else of the note."
+          description: "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."
         title:
           type: string
           maxLength: 200
@@ -6093,7 +6112,7 @@ components:
           type: string
           nullable: true
           default: null
-          description: "The template it was made from or goes by, or null. Changing it changes nothing else of the note."
+          description: "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."
         title:
           type: string
           maxLength: 200
@@ -6161,7 +6180,7 @@ components:
         template_id:
           type: string
           nullable: true
-          description: "The template it was made from or goes by, or null. Changing it changes nothing else of the note."
+          description: "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."
         title:
           type: string
           maxLength: 200

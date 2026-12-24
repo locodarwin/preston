@@ -41,7 +41,7 @@
     },
     {
       "name": "note-templates",
-      "description": "What a new note can start from, such as a meeting or a recipe: fields and text. A note keeps its own copy of both, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them."
+      "description": "What a new note can start from, such as a meeting or a recipe: fields, text and tags. A note keeps its own copy of them, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them."
     },
     {
       "name": "notes",
@@ -3254,7 +3254,7 @@
           "sync"
         ],
         "operationId": "listTags",
-        "description": "The tags on the notes the caller sees that are not in the trash, in order\nof name, each with how many of those notes have it. A tag is only its name\non the notes that have it, so one that no note has is not here, and one used\nonly where the caller is not is not either. One that other tags are inside\nis listed also when no note has it itself. Where notes write a tag with\ndifferent capitals it is as the oldest of them has it.\n",
+        "description": "The tags on the notes and the templates the caller sees that are not in the\ntrash, in order of name, each with how many of those notes have it. A tag is\nonly its name on what has it, so one that nothing has is not here, and one used\nonly where the caller is not is not either. One that only templates have is on\nno notes, and guests, who don't see templates, are not told of it. One that other tags are inside\nis listed also when no note has it itself. Where notes write a tag with\ndifferent capitals it is as the oldest of them has it.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/NotebookId"
@@ -3294,7 +3294,7 @@
           "sync"
         ],
         "operationId": "changeTag",
-        "description": "Gives a tag another name on every note the caller may edit, or takes it off\nthem all. The tags inside it go along: with house called home, house/roof\nis home/roof. Calling it by the name of a tag there is merges the two, and a\nnote that had both has one. A note's title and text are not touched.\n\nNotes that the caller sees but may only read, and locked ones, stay as they\nare and are counted in cannot_change. Notes the caller does not see also stay\nas they are, and nothing says that there are any.\n\nOne request changes 200 notes at most, all of them or none. While left is\nmore than 0, send it again for the next ones. Each note changed counts as a\nwrite.\n",
+        "description": "Gives a tag another name on every note the caller may edit, or takes it off\nthem all, and on every template unless the caller is a guest. The tags inside\nit go along: with house called home, house/roof\nis home/roof. Calling it by the name of a tag there is merges the two, and a\nnote that had both has one. A note's title and text are not touched.\n\nNotes that the caller sees but may only read, and locked ones, stay as they\nare and are counted in cannot_change. Notes the caller does not see also stay\nas they are, and nothing says that there are any.\n\nOne request changes 200 notes at most, all of them or none. While left is\nmore than 0, send it again for the next ones. The templates are changed with\nthe first of them. Each note and template changed counts as a write.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/NotebookId"
@@ -10034,7 +10034,8 @@
         "required": [
           "changed",
           "cannot_change",
-          "left"
+          "left",
+          "templates"
         ],
         "properties": {
           "changed": {
@@ -10048,6 +10049,10 @@
           "left": {
             "type": "integer",
             "description": "How many are still to be changed by sending the same again."
+          },
+          "templates": {
+            "type": "integer",
+            "description": "How many templates were changed, which changed does not count."
           }
         }
       },
@@ -11495,7 +11500,7 @@
         }
       },
       "NoteTemplate": {
-        "description": "What a new note can start from, such as a meeting or a recipe: fields and text. A note keeps its own copy of both, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them.",
+        "description": "What a new note can start from, such as a meeting or a recipe: fields, text and tags. A note keeps its own copy of them, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them.",
         "type": "object",
         "required": [
           "id",
@@ -11503,6 +11508,7 @@
           "color",
           "fields",
           "body",
+          "tags",
           "sort_key",
           "deleted_at",
           "created_at",
@@ -11587,6 +11593,16 @@
             "type": "string",
             "maxLength": 100000,
             "description": "The Markdown a note made from it starts with."
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON."
           },
           "sort_key": {
             "type": "string",
@@ -11718,6 +11734,17 @@
             "default": "",
             "description": "The Markdown a note made from it starts with."
           },
+          "tags": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "default": [],
+            "description": "The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON."
+          },
           "sort_key": {
             "type": "string",
             "minLength": 1,
@@ -11812,6 +11839,16 @@
             "maxLength": 100000,
             "description": "The Markdown a note made from it starts with."
           },
+          "tags": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON."
+          },
           "sort_key": {
             "type": "string",
             "minLength": 1,
@@ -11875,7 +11912,7 @@
           "template_id": {
             "type": "string",
             "nullable": true,
-            "description": "The template it was made from or goes by, or null. Changing it changes nothing else of the note."
+            "description": "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."
           },
           "title": {
             "type": "string",
@@ -12003,7 +12040,7 @@
             "type": "string",
             "nullable": true,
             "default": null,
-            "description": "The template it was made from or goes by, or null. Changing it changes nothing else of the note."
+            "description": "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."
           },
           "title": {
             "type": "string",
@@ -12094,7 +12131,7 @@
           "template_id": {
             "type": "string",
             "nullable": true,
-            "description": "The template it was made from or goes by, or null. Changing it changes nothing else of the note."
+            "description": "The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note."
           },
           "title": {
             "type": "string",

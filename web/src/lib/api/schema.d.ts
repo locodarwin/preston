@@ -1520,10 +1520,11 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * @description The tags on the notes the caller sees that are not in the trash, in order
-		 *     of name, each with how many of those notes have it. A tag is only its name
-		 *     on the notes that have it, so one that no note has is not here, and one used
-		 *     only where the caller is not is not either. One that other tags are inside
+		 * @description The tags on the notes and the templates the caller sees that are not in the
+		 *     trash, in order of name, each with how many of those notes have it. A tag is
+		 *     only its name on what has it, so one that nothing has is not here, and one used
+		 *     only where the caller is not is not either. One that only templates have is on
+		 *     no notes, and guests, who don't see templates, are not told of it. One that other tags are inside
 		 *     is listed also when no note has it itself. Where notes write a tag with
 		 *     different capitals it is as the oldest of them has it.
 		 */
@@ -1547,7 +1548,8 @@ export interface paths {
 		put?: never;
 		/**
 		 * @description Gives a tag another name on every note the caller may edit, or takes it off
-		 *     them all. The tags inside it go along: with house called home, house/roof
+		 *     them all, and on every template unless the caller is a guest. The tags inside
+		 *     it go along: with house called home, house/roof
 		 *     is home/roof. Calling it by the name of a tag there is merges the two, and a
 		 *     note that had both has one. A note's title and text are not touched.
 		 *
@@ -1556,8 +1558,8 @@ export interface paths {
 		 *     as they are, and nothing says that there are any.
 		 *
 		 *     One request changes 200 notes at most, all of them or none. While left is
-		 *     more than 0, send it again for the next ones. Each note changed counts as a
-		 *     write.
+		 *     more than 0, send it again for the next ones. The templates are changed with
+		 *     the first of them. Each note and template changed counts as a write.
 		 */
 		post: operations['changeTag'];
 		delete?: never;
@@ -3470,6 +3472,8 @@ export interface components {
 			cannot_change: number;
 			/** @description How many are still to be changed by sending the same again. */
 			left: number;
+			/** @description How many templates were changed, which changed does not count. */
+			templates: number;
 		};
 		NoteMove: {
 			/** @description The notes to move, in the order they are to have there. They go after what is there already. */
@@ -4017,7 +4021,7 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description What a new note can start from, such as a meeting or a recipe: fields and text. A note keeps its own copy of both, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them. */
+		/** @description What a new note can start from, such as a meeting or a recipe: fields, text and tags. A note keeps its own copy of them, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them. */
 		NoteTemplate: {
 			readonly id: string;
 			name: string;
@@ -4050,6 +4054,8 @@ export interface components {
 			}[];
 			/** @description The Markdown a note made from it starts with. */
 			body: string;
+			/** @description The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON. */
+			tags: string[];
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key: string;
 			/** Format: date-time */
@@ -4106,6 +4112,11 @@ export interface components {
 			 * @default
 			 */
 			body: string;
+			/**
+			 * @description The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON.
+			 * @default []
+			 */
+			tags: string[];
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
 			/**
@@ -4145,6 +4156,8 @@ export interface components {
 			}[];
 			/** @description The Markdown a note made from it starts with. */
 			body?: string;
+			/** @description The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON. */
+			tags?: string[];
 			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
 			sort_key?: string;
 			/** Format: date-time */
@@ -4165,7 +4178,7 @@ export interface components {
 			parent_id: string | null;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by: string;
-			/** @description The template it was made from or goes by, or null. Changing it changes nothing else of the note. */
+			/** @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note. */
 			template_id: string | null;
 			/** @description The title it was given, or empty. name says what it is called without one. */
 			title: string;
@@ -4218,7 +4231,7 @@ export interface components {
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by?: string;
 			/**
-			 * @description The template it was made from or goes by, or null. Changing it changes nothing else of the note.
+			 * @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note.
 			 * @default null
 			 */
 			template_id: string | null;
@@ -4270,7 +4283,7 @@ export interface components {
 			unfiled_by?: string | null;
 			/** @description The note it is under, in the same place, or null at the top. Notes go 64 deep at most. */
 			parent_id?: string | null;
-			/** @description The template it was made from or goes by, or null. Changing it changes nothing else of the note. */
+			/** @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note. */
 			template_id?: string | null;
 			/** @description The title it was given, or empty. name says what it is called without one. */
 			title?: string;

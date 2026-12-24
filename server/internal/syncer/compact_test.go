@@ -146,10 +146,10 @@ func TestCheckSchema(t *testing.T) {
 // web/src/lib/sync/entities.ts and add the new fingerprint; otherwise
 // update the current one.
 //
-// A note's tags came in 1: an app from before them names none, so its edits leave them
-// alone (TestAnOlderDeviceLeavesTagsAlone).
+// The tags of notes and templates came in 1: an app from before them names none, so its
+// edits leave them alone (TestAnOlderDeviceLeavesTagsAlone, TestTagsOfATemplateMerge).
 var fingerprints = map[int]string{
-	1: "8a115f3d845ee471",
+	1: "190e70327df83251",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

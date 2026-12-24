@@ -382,3 +382,112 @@ func TestTagsGoWithANote(t *testing.T) {
 		}
 	})
 }
+
+func (w *world) template(role, name string, tags ...any) string {
+	w.t.Helper()
+	return w.mustWrite(role, syncer.Write{Entity: "note_template", Mode: syncer.Create, Fields: fields(merge(tagged(tags...), map[string]any{"name": name}))}).ID
+}
+
+func (w *world) templateTags(id string) string {
+	w.t.Helper()
+	return string(mustJSON(w.t, w.rowFields("note_template", id)["tags"]))
+}
+
+// The tags of templates are there for those who see templates, are no notes, and change
+// with a tag that is changed everywhere. A guest is told nothing of them.
+func TestTagsOfTemplates(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		home := w.subnotebook("Home")
+		w.gives("guest", home, "editor")
+		note := w.taggedNote("owner", home, "house")
+		repair := w.template("owner", "Repair", "House/roof", "plan")
+		gone := w.template("owner", "Gone", "house", "binned")
+		w.all("owner", op("note_template", gone, later(0), deletedNow()))
+		wantRefused(t, "no tag", w.push("owner", op("note_template", repair, later(0), tagged("to do")))[0], "may hold only")
+
+		for role, want := range map[string]string{
+			"owner":  "house 1 1, house/roof 0 0, plan 0 0",
+			"member": "house 1 1, house/roof 0 0, plan 0 0",
+			"guest":  "house 1 1",
+		} {
+			if got := strings.ToLower(w.tagList(role)); got != want {
+				t.Errorf("%s: %s\nwant %s", role, got, want)
+			}
+		}
+		for _, c := range []struct {
+			role, tag, to string
+			want          syncer.TagChanged
+			template      string
+		}{
+			{"guest", "plan", "found", syncer.TagChanged{}, `["House/roof","plan"]`},
+			{"guest", "house", "home", syncer.TagChanged{Changed: 1}, `["House/roof","plan"]`},
+			{"member", "house", "home", syncer.TagChanged{Templates: 1}, `["home/roof","plan"]`},
+			{"member", "plan", "home/roof", syncer.TagChanged{Templates: 1}, `["home/roof"]`},
+			{"owner", "home", "", syncer.TagChanged{Changed: 1, Templates: 1}, `[]`},
+		} {
+			if got, err := w.changeTag(c.role, c.tag, c.to); err != nil || got != c.want || w.templateTags(repair) != c.template {
+				t.Errorf("%s calls %s %q: %+v, %v, and the template has %s", c.role, c.tag, c.to, got, err, w.templateTags(repair))
+			}
+		}
+		if got := w.tagsOn(note); got != "[]" {
+			t.Errorf("the note has %s", got)
+		}
+		w.all("owner", op("note_template", gone, later(5), map[string]any{"deleted_at": nil}))
+		if got := w.templateTags(gone); got != `["house","binned"]` {
+			t.Errorf("out of the trash with %s", got)
+		}
+	})
+}
+
+// A note made from a template over the API starts with its tags, and later changes of the
+// template change no note. Someone who sees no templates is told nothing of one.
+func TestANoteStartsWithItsTemplatesTags(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		home := w.subnotebook("Home")
+		w.gives("guest", home, "editor")
+		template := w.template("owner", "Repair", "house", "plan")
+		create := func(role string, more map[string]any) (string, error) {
+			rec, _, err := w.write(role, syncer.Write{Entity: "note", Mode: syncer.Create, Fields: fields(merge(map[string]any{"subnotebook_id": home, "template_id": template}, more))})
+			if err != nil {
+				return "", err
+			}
+			return rec.ID, nil
+		}
+		from, err := create("member", nil)
+		must(t, err)
+		own, err := create("member", tagged("mine"))
+		must(t, err)
+		w.all("owner", op("note_template", template, later(1), tagged("other")))
+		if w.tagsOn(from) != `["house","plan"]` || w.tagsOn(own) != `["mine"]` {
+			t.Errorf("the notes have %s and %s", w.tagsOn(from), w.tagsOn(own))
+		}
+		if id, err := create("guest", nil); err == nil && w.tagsOn(id) != "[]" {
+			t.Errorf("a guest learns of a template's tags: %s", w.tagsOn(id))
+		}
+	})
+}
+
+// Two devices that were offline each give a template a tag, and one from before there were
+// tags changes its name: both tags are there after.
+func TestTagsOfATemplateMerge(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		id := w.template("owner", "Repair", "house")
+		add := func(tag string, at int) syncer.Op {
+			o := op("note_template", id, later(at), tagged("house", tag))
+			o.Was = fields(tagged("house"))
+			return o
+		}
+		w.all("owner", add("late", 10))
+		w.all("member", add("early", -10))
+		w.all("member", op("note_template", id, later(20), map[string]any{"name": "Repairs", "fields": list{}}))
+		got := w.templateTags(id)
+		for _, tag := range []string{"house", "late", "early"} {
+			if !strings.Contains(got, `"`+tag+`"`) {
+				t.Errorf("the tags are %s, without %s", got, tag)
+			}
+		}
+	})
+}

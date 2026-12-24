@@ -2971,7 +2971,7 @@ type Note struct {
 	// Tags Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON.
 	Tags []string `json:"tags"`
 
-	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the note.
+	// TemplateId The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note.
 	TemplateId *string `json:"template_id"`
 
 	// Title The title it was given, or empty. name says what it is called without one.
@@ -3106,7 +3106,7 @@ type NoteCreate struct {
 	// Tags Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON.
 	Tags *[]string `json:"tags,omitempty"`
 
-	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the note.
+	// TemplateId The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note.
 	TemplateId *string `json:"template_id,omitempty"`
 
 	// Title The title it was given, or empty. name says what it is called without one.
@@ -3348,7 +3348,7 @@ type NotePatch struct {
 	// Tags Its tags. A tag is letters and digits of any language, - and _, with no spaces; a slash puts one inside another, so house/roof is in house. Capitals make no difference: a note has house or House, not both. #words in the body are text, and make no tag. Changing one on every note at once: POST /notebooks/{notebookId}/tag-changes. At most 50,000 bytes as compact JSON.
 	Tags *[]string `json:"tags,omitempty"`
 
-	// TemplateId The template it was made from or goes by, or null. Changing it changes nothing else of the note.
+	// TemplateId The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note.
 	TemplateId *string `json:"template_id,omitempty"`
 
 	// Title The title it was given, or empty. name says what it is called without one.
@@ -3358,7 +3358,7 @@ type NotePatch struct {
 	UnfiledBy *string `json:"unfiled_by,omitempty"`
 }
 
-// NoteTemplate What a new note can start from, such as a meeting or a recipe: fields and text. A note keeps its own copy of both, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them.
+// NoteTemplate What a new note can start from, such as a meeting or a recipe: fields, text and tags. A note keeps its own copy of them, so changing or deleting a template changes no note. Every notebook starts with five; a notebook holds 200 at most. For members; guests don't see them.
 type NoteTemplate struct {
 	// Body The Markdown a note made from it starts with.
 	Body      string            `json:"body"`
@@ -3382,7 +3382,10 @@ type NoteTemplate struct {
 	Name string  `json:"name"`
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
-	SortKey   string     `json:"sort_key"`
+	SortKey string `json:"sort_key"`
+
+	// Tags The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON.
+	Tags      []string   `json:"tags"`
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
@@ -3418,6 +3421,9 @@ type NoteTemplateCreate struct {
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
+
+	// Tags The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON.
+	Tags *[]string `json:"tags,omitempty"`
 }
 
 // NoteTemplateCreateColor defines model for NoteTemplateCreate.Color.
@@ -3457,6 +3463,9 @@ type NoteTemplatePatch struct {
 
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
+
+	// Tags The tags a note made from it starts with, in the same form as a note's. Everyone in the notebook sees them, its guests aside. Changing them changes no note. At most 50,000 bytes as compact JSON.
+	Tags *[]string `json:"tags,omitempty"`
 }
 
 // NoteTemplatePatchColor defines model for NoteTemplatePatch.Color.
@@ -4317,6 +4326,9 @@ type TagChanged struct {
 
 	// Left How many are still to be changed by sending the same again.
 	Left int `json:"left"`
+
+	// Templates How many templates were changed, which changed does not count.
+	Templates int `json:"templates"`
 }
 
 // ThemeList defines model for ThemeList.

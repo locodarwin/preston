@@ -336,6 +336,7 @@ type NoteTemplate struct {
 	Clocks     string
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	Tags       string
 }
 
 type NoteThread struct {

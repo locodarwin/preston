@@ -2,14 +2,15 @@ package db_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/dbtest"
 )
 
-// A database from before there were tags, with notes in it, gets them: each note keeps
-// all it had and has none, and may be given some. Going back leaves the notes too.
+// A database from before there were tags, with notes and a template in it, gets them: each
+// keeps all it had and has none, and may be given some. Going back leaves the notes too.
 func TestNotesFromBeforeTags(t *testing.T) {
 	dbtest.EachURL(t, func(t *testing.T, rawURL string) {
 		ctx := context.Background()
@@ -33,10 +34,13 @@ func TestNotesFromBeforeTags(t *testing.T) {
 		const cols = "(id, notebook_id, subnotebook_id, unfiled_by, created_by, title, body, aliases, sort_key, deleted_at, clocks, created_at, updated_at)"
 		exec("INSERT INTO notes " + cols + " VALUES ('filed', 'l', 'p', NULL, 'u', 'Tides', 'High at #noon', '[\"Ebb\"]', 'a0', NULL, '{\"title\":\"c\"}', '2026-01-02 03:04:05', '2026-01-02 03:04:05')")
 		exec("INSERT INTO notes " + cols + " VALUES ('unfiled', 'l', NULL, 'u', 'u', '', 'x', '[]', 'a1', '2026-02-02 03:04:05', '{}', '2026-01-02 03:04:05', '2026-01-02 03:04:05')")
+		exec("INSERT INTO note_templates (id, notebook_id, name, color, fields, body, sort_key, clocks, created_at, updated_at) VALUES" +
+			" ('t', 'l', 'Repair', 'blue', '[{\"id\":\"f\",\"name\":\"Cost\",\"kind\":\"number\"}]', '## Steps', 'a0', '{\"name\":\"c\"}', '2026-01-02 03:04:05', '2026-01-02 03:04:05')")
 		read := func() []string {
 			t.Helper()
 			rows, err := d.QueryContext(ctx, "SELECT id || '|' || title || '|' || body || '|' || aliases || '|' || sort_key || '|' || clocks || '|' ||"+
-				" CASE WHEN deleted_at IS NULL THEN 'live' ELSE 'trash' END FROM notes ORDER BY id")
+				" CASE WHEN deleted_at IS NULL THEN 'live' ELSE 'trash' END FROM notes"+
+				" UNION ALL SELECT 'z' || id || '|' || name || '|' || color || '|' || fields || '|' || body || '|' || sort_key || '|' || clocks FROM note_templates ORDER BY 1")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -54,7 +58,7 @@ func TestNotesFromBeforeTags(t *testing.T) {
 		same := func(when string, was []string) {
 			t.Helper()
 			is := read()
-			if len(is) != 2 || is[0] != was[0] || is[1] != was[1] {
+			if len(is) != 3 || !slices.Equal(is, was) {
 				t.Errorf("%s: %v, want %v", when, is, was)
 			}
 		}
@@ -67,6 +71,10 @@ func TestNotesFromBeforeTags(t *testing.T) {
 		if err := d.QueryRowContext(ctx, "SELECT count(*) FROM notes WHERE tags = '[]'").Scan(&none); err != nil || none != 2 {
 			t.Errorf("%d notes have no tags (%v), want both", none, err)
 		}
+		if err := d.QueryRowContext(ctx, "SELECT count(*) FROM note_templates WHERE tags = '[]'").Scan(&none); err != nil || none != 1 {
+			t.Errorf("%d templates have no tags (%v), want the one", none, err)
+		}
+		exec("UPDATE note_templates SET tags = '[\"house\"]'")
 		exec("UPDATE notes SET tags = '[\"house/roof\"]' WHERE id = 'filed'")
 		if err := d.MigrateDownTo(ctx, 1); err != nil {
 			t.Fatal(err)

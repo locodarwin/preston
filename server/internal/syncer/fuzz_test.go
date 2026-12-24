@@ -656,7 +656,8 @@ func (f *fuzz) act(dev *replica) {
 	case roll < 97:
 		if dev.rows[key("note_template", f.template)] != nil {
 			f.did["template"]++
-			dev.edit(f.ms, "note_template", f.template, map[string]any{"name": fmt.Sprintf("Ship %d", rng.IntN(100))})
+			n := rng.IntN(100)
+			dev.edit(f.ms, "note_template", f.template, map[string]any{"name": fmt.Sprintf("Ship %d", n), "tags": []any{fmt.Sprintf("Ship-%d", n)}})
 			dev.edit(f.ms, "note", note, map[string]any{"template_id": f.template})
 		}
 	default:

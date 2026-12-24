@@ -5,5 +5,9 @@
 -- tag inside `house`. Notes from before there were tags have none.
 ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
 
+-- The tags that a note made from a template starts with.
+ALTER TABLE note_templates ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
+
 -- +goose Down
+ALTER TABLE note_templates DROP COLUMN tags;
 ALTER TABLE notes DROP COLUMN tags;
