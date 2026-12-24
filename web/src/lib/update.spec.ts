@@ -35,6 +35,9 @@ describe('the update offer', () => {
 	});
 });
 
+/** What asks the server, where a service worker does. */
+const never = () => Promise.reject(new Error('not asked'));
+
 function fakeEnv(controller: unknown) {
 	const update = vi.fn(async () => {});
 	const asked = vi.fn();
@@ -58,7 +61,7 @@ describe('watchUpdates', () => {
 	it('offers a reload when a new service worker takes over, not when the first one does', () => {
 		const u = new Updates();
 		const f = fakeEnv(null);
-		const stop = watchUpdates(f.env, u);
+		const stop = watchUpdates(never, f.env, u);
 		f.sw.dispatchEvent(new Event('controllerchange'));
 		expect(u.reason).toBeNull();
 		f.sw.dispatchEvent(new Event('controllerchange'));
@@ -70,7 +73,7 @@ describe('watchUpdates', () => {
 	it('has the first service worker take a page it missed, and no other', async () => {
 		const missed = fakeEnv(null);
 		const has = fakeEnv({});
-		const stops = [missed, has].map((f) => watchUpdates(f.env, new Updates()));
+		const stops = [missed, has].map((f) => watchUpdates(never, f.env, new Updates()));
 		await vi.waitFor(() => expect(missed.asked).toHaveBeenCalledWith(CLAIM));
 		expect(has.asked).not.toHaveBeenCalled();
 		for (const stop of stops) stop();
@@ -87,10 +90,27 @@ describe('watchUpdates', () => {
 		expect(toasts.items).toHaveLength(1);
 	});
 
+	it('asks the server itself where there is no service worker', async () => {
+		const u = new Updates();
+		const f = fakeEnv(null);
+		let isNew = false;
+		const ask = vi.fn(async () => isNew);
+		const stop = watchUpdates(ask, { ...f.env, serviceWorker: undefined }, u);
+		f.tick();
+		await Promise.resolve();
+		expect(u.reason).toBeNull();
+		isNew = true;
+		f.win.dispatchEvent(new Event('online'));
+		await vi.waitFor(() => expect(u.reason).toBe('deployed'));
+		expect(ask).toHaveBeenCalledTimes(2);
+		expect(toasts.items).toHaveLength(1);
+		stop();
+	});
+
 	it('looks for a new build every half hour and on reconnecting', async () => {
 		const u = new Updates();
 		const f = fakeEnv({});
-		const stop = watchUpdates(f.env, u);
+		const stop = watchUpdates(never, f.env, u);
 		expect(f.every).toHaveBeenCalledWith(expect.any(Function), CHECK_MS);
 		f.tick();
 		f.win.dispatchEvent(new Event('online'));
