@@ -15,6 +15,7 @@ import {
 	type TakenBack
 } from './db';
 import * as journal from './journal';
+import { uuid } from '../uuid';
 import { draftsOf, type CommentDraft } from './commentDrafts';
 import { saveTyping } from './openTexts';
 import { DEFAULTS, SYNC_SCHEMA, type Entity, type Values } from './entities';
@@ -241,7 +242,11 @@ class SyncEngine {
 	givenIn(ws: string, subnotebookId: string): SubnotebookRole | undefined {
 		return this.#subnotebooks.get(ws)?.[subnotebookId];
 	}
-	#onlineListener = () => this.#reconnect(0);
+	/** What fails just after it, begun without a connection, waits a second and not the whole back-off. */
+	#onlineListener = () => {
+		this.#retry = 0;
+		this.#reconnect(0);
+	};
 	/** A phone may stop an app put aside, so what was typed goes at once (openTexts.ts saves it first). */
 	#asideListener = () => {
 		if (this.#typing && document.visibilityState === 'hidden') this.#scheduleFlush();
@@ -257,6 +262,7 @@ class SyncEngine {
 		await this.setNotebooks(notebookIds);
 		await this.#recount();
 		this.#watchRefused();
+		this.#watchLeft();
 		this.#connect();
 		void this.flush();
 	}
@@ -279,6 +285,8 @@ class SyncEngine {
 		this.#pullTries = 0;
 		this.#refusedElsewhere?.();
 		this.#refusedElsewhere = undefined;
+		this.#leftElsewhere?.();
+		this.#leftElsewhere = undefined;
 		this.#undoneTo.clear();
 		this.#socket?.close();
 		this.#socket = null;
@@ -296,6 +304,7 @@ class SyncEngine {
 		this.#saidNoRoom = false;
 		// The journal has them still, for the next start.
 		this.#queue = [];
+		this.#hold();
 		this.#isRoomless = false;
 		this.#written();
 		this.#tally();
@@ -876,11 +885,7 @@ class SyncEngine {
 		const rows = await local.rows.where('ws').equals(ws).toArray();
 		replica.epoch = meta?.epoch ?? meta?.was ?? '';
 		replica.replaceAll(rows);
-		for (const w of this.#queue)
-			for (const part of w.ws === ws ? w.rows : []) {
-				const old = replica.get(part.entity, part.id);
-				if (old || part.made) replica.apply(journal.merge(old, part));
-			}
+		for (const w of this.#queue) if (w.ws === ws) this.#showQueued(w, replica);
 		// A window that had not heard of a refusal may have put its row back since.
 		await this.#undoRefused(ws, replica);
 		this.replicas.set(ws, replica);
@@ -1080,11 +1085,13 @@ class SyncEngine {
 			ops: staged.map((s) => s.op),
 			rows: staged.map((s) => s.part),
 			...this.#by,
+			by: this.#isLeft ? '' : this.#window,
 			...(over ? { over } : {})
 		};
 		const kept = journal.keep(entry);
 		show();
 		this.#queue.push(entry);
+		if (this.#isLeft) this.#handOn();
 		// With no room for this one, the one before is what a page that dies would leave.
 		if (over && kept) this.#unqueue(ws, [over]);
 		const written = this.#writeQueue();
@@ -1255,7 +1262,8 @@ class SyncEngine {
 
 	/** Has what waits written after every earlier write. */
 	#writeQueue(): Promise<void> {
-		const written = this.#edits.then(() => this.#write());
+		this.#hold();
+		const written = this.#edits.then(() => this.#write()).finally(() => this.#hold());
 		this.#edits = written;
 		return written;
 	}
@@ -1404,6 +1412,94 @@ class SyncEngine {
 		await this.#writeQueue();
 	}
 
+	/** This window, as the journal and the others name it. */
+	#window = uuid();
+	/** The page has gone, or is put away: what it still keeps is anyone's to send. */
+	#isLeft = false;
+	#pageLeft = () => {
+		this.#isLeft = true;
+		if (this.#queue.length || this.pending) this.#handOn();
+	};
+	#handOn() {
+		journal.hand(this.#window, '');
+		journal.sayLeft();
+	}
+	/** It came back, as it was. */
+	#back = () => {
+		this.#isLeft = false;
+		journal.hand('', this.#window, new Set(this.#queue.map((w) => w.key)));
+	};
+
+	/** Lets go of the lock that says this window is there, and has something in its hands. */
+	#letGoOf: (() => void) | undefined;
+	/**
+	 * Holds a lock for as long as something waits here to be written: a window that crashes
+	 * loses it, and one that is only slow, or frozen, does not.
+	 */
+	#hold() {
+		if (!navigator.locks || !this.#queue.length === !this.#letGoOf) return;
+		this.#letGoOf?.();
+		this.#letGoOf = undefined;
+		if (!this.#queue.length) return;
+		const held = new Promise<void>((done) => (this.#letGoOf = done));
+		navigator.locks.request(journal.lockOf(this.#window), () => held).catch(() => {});
+	}
+
+	#leftElsewhere: (() => void) | undefined;
+	/** Takes over what other windows leave as they close (left.ts), and leaves what this one does. */
+	#watchLeft() {
+		this.#leftElsewhere?.();
+		window.addEventListener('pagehide', this.#pageLeft);
+		window.addEventListener('pageshow', this.#back);
+		let isOver = false;
+		let stop = () => {};
+		import('./left')
+			.then(({ watchLeft }) => {
+				if (isOver) return;
+				stop = watchLeft({
+					goes: this.#goes,
+					journalOf: (by) => this.#journalOf(by),
+					take: (entries) => this.#takeOver(entries),
+					send: () => this.#sendLeft()
+				});
+			})
+			.catch((err) => console.warn('Preston: other windows are not followed:', err));
+		this.#leftElsewhere = () => {
+			isOver = true;
+			stop();
+			window.removeEventListener('pagehide', this.#pageLeft);
+			window.removeEventListener('pageshow', this.#back);
+		};
+	}
+	/** This person's edits that another window has in the journal: one window's, or all. */
+	#journalOf(by?: string) {
+		// One that the start found and could not write yet is here already.
+		const has = (e: journal.Entry) =>
+			e.by === this.#window || this.#queue.some((w) => w.key === e.key);
+		const isTheirs = (e: journal.Entry) => !has(e) && e.by === (by ?? e.by);
+		return journal.unfinished().filter((e) => isTheirs(e) && this.#isMine(e.user));
+	}
+	/** Makes edits of a window that has gone this one's own, and shows them here. */
+	#takeOver(entries: journal.Entry[]) {
+		if (!this.#running || !entries.length) return;
+		journal.hand('', this.#window, new Set(entries.map((e) => e.key)));
+		for (const e of entries) this.#showQueued(e, this.replicas.get(e.ws));
+		this.#queue.push(...entries);
+		void this.#writeQueue();
+	}
+	/** Shows what an edit in the queue changed, in a copy that has not heard of it. */
+	#showQueued(w: Writing, replica: Replica | undefined) {
+		for (const part of replica ? w.rows : []) {
+			const old = replica!.get(part.entity, part.id);
+			if (old || part.made) replica!.apply(journal.merge(old, part));
+		}
+	}
+	/** Sends what waits in the outbox. When nothing can go, the next try has it with the rest. */
+	async #sendLeft() {
+		if (!this.#online || this.#waiting) return;
+		if (await local.outbox.filter(this.#goes).first()) await this.flush();
+	}
+
 	#scheduleFlush() {
 		this.#flushTimer ??= setTimeout(() => {
 			this.#flushTimer = undefined;
@@ -1434,7 +1530,9 @@ class SyncEngine {
 	}
 
 	/** Whether an edit is this person's to send, and not one left by whoever was here before. */
-	#mine = (p: Pending) => !p.user || !this.user || p.user === this.user;
+	#isMine = (user?: string) => !user || !this.user || user === this.user;
+	/** Whether an edit is to be sent from here. */
+	#goes = (p: Pending) => this.#isMine(p.user) && !this.#apart.has(p.ws) && !this.#isDone(p);
 
 	/** For which time without a sure clock the server was asked what time it is, and answered. */
 	#asked = '';
@@ -1460,8 +1558,7 @@ class SyncEngine {
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this run
 			const again = new Set<string>();
 			for (;;) {
-				const goes = (p: Pending) =>
-					this.#mine(p) && !stuck.has(p.ws) && !this.#apart.has(p.ws) && !this.#isDone(p);
+				const goes = (p: Pending) => !stuck.has(p.ws) && this.#goes(p);
 				const next = local.outbox.orderBy('n').filter(goes);
 				let batch = onePush(await next.limit(most).toArray());
 				// What this device can't write goes from here, after all that was made before it.
@@ -1501,8 +1598,7 @@ class SyncEngine {
 		};
 		this.#busy++;
 		try {
-			if (navigator.locks) await navigator.locks.request('preston-flush', run);
-			else await run();
+			await this.#inLine('preston-flush', run);
 			this.#online = true;
 			this.#waiting = false;
 			this.#refusals = 0;
@@ -1596,12 +1692,20 @@ class SyncEngine {
 	 * and stay on this device for good.
 	 */
 	#alone(run: () => Promise<void>): Promise<void> {
-		if (navigator.locks) return navigator.locks.request('preston-settle', run);
-		const next = this.#settling.then(run, run);
-		this.#settling = next.catch(() => {});
+		return this.#inLine('preston-settle', run);
+	}
+
+	/**
+	 * One after another in every window, or in this one alone where the browser has no locks
+	 * (plain HTTP). There two windows may send the same edit, which the server takes once.
+	 */
+	#inLine(name: string, run: () => Promise<void>): Promise<void> {
+		if (navigator.locks) return navigator.locks.request(name, run);
+		const next = (this.#lines[name] ?? Promise.resolve()).then(run, run);
+		this.#lines[name] = next;
 		return next;
 	}
-	#settling: Promise<unknown> = Promise.resolve();
+	#lines: Record<string, Promise<void>> = {};
 
 	/**
 	 * Takes in what a push was answered with: here first, and then in IndexedDB. If that

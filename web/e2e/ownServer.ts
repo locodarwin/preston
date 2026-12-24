@@ -14,6 +14,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { HOST } from '../playwright.config';
 import { apiCall, atHome } from './helpers';
 import { newestLinkIn, newLinkIn } from './mail';
 
@@ -70,18 +71,20 @@ export class OwnServer {
 	#release: () => void = () => {};
 	private constructor(
 		readonly dir: string,
-		readonly port: number
+		readonly port: number,
+		readonly host: string
 	) {}
 	get url() {
-		return `http://localhost:${this.port}`;
+		return `http://${this.host}:${this.port}`;
 	}
 
-	static async start(name: string): Promise<OwnServer> {
+	/** With a host, the browser has to be told where that is (--host-resolver-rules). */
+	static async start(name: string, host = HOST): Promise<OwnServer> {
 		const dir = join(OWN, name);
 		rmSync(dir, { recursive: true, force: true });
 		mkdirSync(join(dir, 'mail'), { recursive: true });
 		const { port, release } = await takePort();
-		const server = new OwnServer(dir, port);
+		const server = new OwnServer(dir, port, host);
 		server.#release = release;
 		await server.start();
 		return server;
@@ -104,7 +107,7 @@ export class OwnServer {
 		await expect
 			.poll(
 				() =>
-					fetch(`${this.url}/healthz`).then(
+					fetch(`http://localhost:${this.port}/healthz`).then(
 						(r) => r.ok,
 						() => false
 					),
@@ -185,14 +188,16 @@ export class OwnServer {
 		// It answers before it has written the link.
 		const link = () =>
 			readFileSync(join(this.dir, 'server.log'), 'utf8').match(
-				/http:\/\/localhost:\d+\/setup\?token=[\w-]+/
+				/http:\/\/[\w.]+:\d+\/setup\?token=[\w-]+/
 			)?.[0];
 		await expect.poll(link).toBeTruthy();
 		await page.goto(link()!);
 		await page.getByLabel('Name').fill('Ada');
 		await page.getByLabel('Email').fill(EMAIL);
 		await page.getByRole('button', { name: 'Create account' }).click();
-		await page.getByRole('button', { name: 'Skip for now' }).click();
+		// No passkeys without HTTPS, but on localhost.
+		if (await page.evaluate(() => isSecureContext))
+			await page.getByRole('button', { name: 'Skip for now' }).click();
 		await atHome(page);
 		return { context, page };
 	}

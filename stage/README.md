@@ -43,6 +43,6 @@ python stage/run.py --lan         reachable from your phone on the same network
 
 Without `--port`, Preston uses the port it used last time, or else 8894 or the next free port after it. Windows sometimes sets aside whole blocks of ports (for Hyper-V, WSL or Docker) and refuses them with a permissions error; `netsh interface ipv4 show excludedportrange protocol=tcp` lists them.
 
-With `--lan`, Preston is plain HTTP on an IP address, so phones will not offer passkeys there and the app will not open offline on the phone. Everything else works.
+With `--lan`, Preston is plain HTTP on an IP address. No browser offers passkeys there, on a phone or a computer, and the app doesn't open or reload offline. Once it is open you can write on without a connection.
 
 It runs beside a test build of any other app: its port and its data are its own. Test data is kept between builds: `~/.local/share/preston-test` on Linux, `%LOCALAPPDATA%\preston-test` on Windows. Data from an early test build that this one can't open is kept beside it, as `preston-test-old-1`, and Preston starts over.

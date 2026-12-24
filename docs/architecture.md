@@ -171,6 +171,15 @@ When the journal has no room either, the edit is in the page and nowhere else. T
 
 Every window has the notes in memory for itself, as far as it has heard. IndexedDB and the outbox are shared. So an edit writes only the fields it changed into the stored row, and only where they are newer (`#putParts`), and what a window hears from the server goes into the stored rows field by field too (`#store`). If the stored copy goes further than what the window has heard, its change number stays, and a row that is not in it is not put back. If another window put an older copy there, the window asks again for what came after that one. If another deleted it, the changes alone would be part of a copy, so it is made again whole.
 
+A window can close, or crash, with edits it has not sent. The windows that are left send them (`sync/left.ts`):
+
+- As its page goes, a window with something unsent takes its name off its entries in the journal and says that it is closing (`journal.sayLeft`, which the others hear as a storage event). Within half a second one of them puts those entries in its own queue, shows them, and sends all that waits. A page the browser had only put away takes back the entries that are left when it is shown again.
+- A window that crashed says nothing. Its edits in the outbox go when the oldest has waited eight seconds, longer than typing waits for a pause, so nobody's typing is sent letter by letter by another window.
+- What is only in the journal belongs to the window named in it, which may be slow, frozen or on a full disk, and may still put a later edit in its place. It holds a lock with its name for as long as it has any, and another window waits for that lock. The browser frees it when the window crashes.
+- On plain HTTP the browser has no locks. Nothing there tells a window that crashed from a slow one, so what only the journal has waits for the next window that opens. All the rest is the same.
+
+Two windows may both take the same edit over, or send it, where there are no locks: it has the same ID, and the server takes it once. If nothing can be sent, that goes with the next try, as ever.
+
 The windows share one clock too (`sync/deviceClock.ts`): each edit is later than all that any window made before it, and has the name of its window in it, so no two edits have the same clock. A refusal is known by the edit's ID.
 
 One window sends what all of them wrote. So a window can be refused an edit that another one made. It keeps the words in Recovered text, puts the stored row right whether it had the edit or not, and notes in the same write that the edit was taken back (`takenBack`: which fields, and what the server has in them). Every window hears of that at once, and looks again before it pulls or sends and as it opens. It undoes the edit in what it holds, and an editor that had the refused words builds its text again. A window that did not have them is left alone, with whatever is being typed in it. The entries go after 90 days, when the note goes, and when the server takes the edit after all.

@@ -9,7 +9,7 @@
 // newest write (merge).
 import type { Op, Part, Row } from './replica.svelte';
 
-const KEY = 'preston.journal';
+export const KEY = 'preston.journal';
 
 export interface Entry {
 	/** This entry, so the edit that wrote it can clear it. */
@@ -21,6 +21,11 @@ export interface Entry {
 	schema: number;
 	/** Whoever made them. */
 	user?: string;
+	/**
+	 * The window that has them in its hands, or '' once it is closed. Those of an older
+	 * version of the app don't say.
+	 */
+	by?: string;
 	/** An edit it takes the place of (engine.svelte.ts). */
 	over?: string;
 }
@@ -145,7 +150,33 @@ export function unfinished(): Entry[] {
 	return read();
 }
 
-/** The same, edit by edit, as the outbox has them. */
+/** Puts entries in another window's hands: all that `from` had, or those with these keys. */
+export function hand(from: string, to: string, keys?: ReadonlySet<string>) {
+	try {
+		const list = read();
+		const those = list.filter((e) => (keys ? keys.has(e.key) : e.by === from) && e.by !== to);
+		for (const e of those) e.by = to;
+		if (those.length) write(list);
+	} catch {
+		// No room for the name of the window. They are taken over once more, at worst.
+	}
+}
+
+/** The lock a window holds while it has edits in its hands. */
+export const lockOf = (id: string) => `preston-window/${id}`;
+
+export const LEFT = 'preston.left';
+/** Tells the other windows that this one closes with edits it has not sent. */
+export function sayLeft() {
+	try {
+		localStorage.setItem(LEFT, String(Date.now()));
+		localStorage.removeItem(LEFT);
+	} catch {
+		// They find out in a while.
+	}
+}
+
+/** The edits kept and never cleared, one by one, as the outbox has them. */
 export function edits(): { ws: string; op: Op; schema: number; user?: string }[] {
 	return [...read(), ...page].flatMap(({ ws, ops, schema, user }) =>
 		ops.map((op) => ({ ws, op, schema, user }))
