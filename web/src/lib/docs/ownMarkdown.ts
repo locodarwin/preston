@@ -4,7 +4,15 @@
 // every line it reads. So each gets a parser of its own here, and it goes with it.
 import type { AnyExtension, JSONContent } from '@tiptap/core';
 import { Markdown, MarkdownManager } from '@tiptap/markdown';
-import { Lexer, Marked, Tokenizer, type marked, type Tokens } from 'marked';
+import {
+	Lexer,
+	Marked,
+	Tokenizer,
+	type marked,
+	type TokenizerAndRendererExtension,
+	type TokenizerThis,
+	type Tokens
+} from 'marked';
 import { writeMarkdown } from './writeMarkdown';
 
 export type { MarkdownManager };
@@ -57,6 +65,30 @@ function own(): typeof marked {
 	return m as unknown as typeof marked;
 }
 
+/**
+ * A parser as the package is to have it, whoever made it. A reader of blocks says where the
+ * next one it knows begins, so that a paragraph ends there. It is asked from the paragraph's
+ * second character on, and took that for the beginning of a line: words that begin with code
+ * naming a block ("`<details>` folds") were torn in two after its first mark.
+ */
+function fromSecond(parser: typeof marked): typeof marked {
+	const use = parser.use.bind(parser);
+	const whole = (e: TokenizerAndRendererExtension) => {
+		if (!('level' in e) || e.level !== 'block' || !e.start) return e;
+		const { start } = e;
+		return {
+			...e,
+			start(this: TokenizerThis, src: string) {
+				const at = start.call(this, `.${src}`);
+				return typeof at === 'number' && at > 0 ? at - 1 : -1;
+			}
+		};
+	};
+	parser.use = (...added) =>
+		use(...added.map((a) => ({ ...a, extensions: a.extensions?.map(whole) })));
+	return parser;
+}
+
 type Write = (doc: JSONContent) => string;
 
 /**
@@ -69,7 +101,7 @@ export const editorMarkdown = (parser = own(), write: Write | null = writeMarkdo
 			this.parent?.(event);
 			if (write) this.storage.manager.serialize = write;
 		}
-	}).configure({ marked: parser });
+	}).configure({ marked: fromSecond(parser) });
 
 /** Reads and writes Markdown with no editor. Making one takes longer than reading a note with it. */
 export function markdownReader(
@@ -77,7 +109,7 @@ export function markdownReader(
 	parser = own(),
 	write: Write | null = writeMarkdown
 ) {
-	const manager = new MarkdownManager({ marked: parser, extensions });
+	const manager = new MarkdownManager({ marked: fromSecond(parser), extensions });
 	if (write) manager.serialize = write;
 	return manager;
 }
