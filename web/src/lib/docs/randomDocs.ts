@@ -215,11 +215,11 @@ export function randomDoc(seed: number): RandomDoc {
 				}
 			}),
 			() => {
-				const three = chance(30);
+				const count = pick([2, 2, 2, 3, 3, 4]);
 				return {
 					type: 'columns',
-					attrs: { layout: three ? '1:1:1' : pick(['1:1', '2:1']) },
-					content: Array.from({ length: three ? 3 : 2 }, () => ({
+					attrs: { layout: count === 3 ? '1:1:1' : count === 4 ? '1:1' : pick(['1:1', '2:1']) },
+					content: Array.from({ length: count }, () => ({
 						type: 'column',
 						content: blocks(inside, 2)
 					}))

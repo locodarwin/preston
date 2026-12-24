@@ -271,12 +271,12 @@ func readFormatted(kids []ast.Node, i int, src []byte, read func([]ast.Node) []*
 			from = i + d + 1
 		}
 		parts = append(parts, kids[from:j])
-		if len(parts) < 2 || len(parts) > 3 {
+		if len(parts) < 2 {
 			return nil, 0
 		}
 		layout := m[1]
-		if !slices.Contains(ColumnLayouts[len(parts)], layout) {
-			layout = ColumnLayouts[len(parts)][0]
+		if layouts := layoutsOf(len(parts)); !slices.Contains(layouts, layout) {
+			layout = layouts[0]
 		}
 		cols := &Node{Type: "columns", Attrs: map[string]any{"layout": layout}}
 		for _, p := range parts {
@@ -440,6 +440,15 @@ func withAttrs(a, more map[string]any) map[string]any {
 	return out
 }
 
+// layoutsOf are the widths there are for so many columns, the usual first. Nobody can make
+// more than three in the app, but a text that has them keeps them, two by two.
+func layoutsOf(count int) []string {
+	if layouts, ok := ColumnLayouts[count]; ok {
+		return layouts
+	}
+	return []string{"1:1"}
+}
+
 // Writing.
 
 // formatted writes a block written as markers, and reports whether it was one.
@@ -448,7 +457,7 @@ func formatted(n *Node) (string, bool) {
 	case "columns":
 		layout, _ := n.Attr("layout").(string)
 		marker := "<!-- preston:columns -->"
-		if layout != "" && layout != ColumnLayouts[len(n.Content)][0] && slices.Contains(ColumnLayouts[len(n.Content)], layout) {
+		if layouts := layoutsOf(len(n.Content)); layout != layouts[0] && slices.Contains(layouts, layout) {
 			marker = "<!-- preston:columns " + layout + " -->"
 		}
 		parts := make([]string, 0, len(n.Content))

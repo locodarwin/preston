@@ -17,9 +17,16 @@ function made(node: PNode): Y.XmlElement {
 	return el;
 }
 
-/** What to put into a block, and where, so that it keeps its rules. The last place comes first. */
-function missing(el: Y.XmlElement, type: NodeType): [number, Fragment][] {
-	const out: [number, Fragment][] = [];
+const isEmpty = (el: Y.XmlElement): boolean =>
+	el.toArray().every((c) => (c instanceof Y.XmlText ? !c.length : false));
+
+/**
+ * What to put into a block, and where, so that it keeps its rules, or null for an empty line
+ * to take out: two windows that mend one block at the same moment both put one in, and there
+ * may be room for one. The last place comes first.
+ */
+function missing(el: Y.XmlElement, type: NodeType): [number, Fragment | null][] {
+	const out: [number, Fragment | null][] = [];
 	let match = type.contentMatch;
 	for (const [i, child] of el.toArray().entries()) {
 		// Words among blocks, and blocks this version does not know, are not for a line to mend.
@@ -29,6 +36,10 @@ function missing(el: Y.XmlElement, type: NodeType): [number, Fragment][] {
 		if (!next) {
 			const fill = match.fillBefore(Fragment.from(kind.create()));
 			next = (fill && match.matchFragment(fill)?.matchType(kind)) ?? null;
+			if ((!fill || !next) && kind.inlineContent && isEmpty(child as Y.XmlElement)) {
+				out.unshift([i, null]);
+				continue;
+			}
 			if (!fill || !next) return [];
 			out.unshift([i, fill]);
 		}
@@ -45,6 +56,10 @@ function fit(el: Y.XmlElement, schema: Schema, deep: boolean) {
 	if (deep)
 		for (const child of el.toArray()) if (child instanceof Y.XmlElement) fit(child, schema, true);
 	for (const [at, fill] of missing(el, type)) {
+		if (!fill) {
+			el.delete(at, 1);
+			continue;
+		}
 		const lines: Y.XmlElement[] = [];
 		fill.forEach((n) => void lines.push(made(n)));
 		el.insert(at, lines);

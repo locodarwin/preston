@@ -4,7 +4,6 @@
 import type { JSONContent } from '@tiptap/core';
 import {
 	captionOf,
-	COLUMN_LAYOUTS,
 	encodeHtml,
 	HIGHLIGHT_COLORS,
 	IMAGE_SIDES,
@@ -14,7 +13,8 @@ import {
 	MARKERS,
 	NOTE_FONTS,
 	NOTE_SIZES,
-	WORD_SIZES
+	WORD_SIZES,
+	layoutsOf
 } from './formatting';
 
 type Mark = NonNullable<JSONContent['marks']>[number];
@@ -111,7 +111,7 @@ function block(n: JSONContent): string {
 			return table(n);
 		case 'columns': {
 			const cols = kids(n);
-			const layouts = COLUMN_LAYOUTS[cols.length as 2 | 3] ?? [];
+			const layouts = layoutsOf(cols.length);
 			const layout = text(n.attrs?.layout);
 			const named = layouts.includes(layout) && layout !== layouts[0] ? ` ${layout}` : '';
 			const parts = cols.map((c) => blocks(kids(c)).join('\n\n'));

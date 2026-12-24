@@ -66,7 +66,9 @@ export const WORD_SIZES = ['small', 'large', 'huge'] as const;
 export type WordSize = (typeof WORD_SIZES)[number];
 export const NOTE_SIZES = ['small', 'large'] as const;
 export type NoteSize = (typeof NOTE_SIZES)[number];
-export const COLUMN_LAYOUTS: Record<2 | 3, string[]> = { 2: ['1:1', '2:1', '1:2'], 3: ['1:1:1'] };
+export const COLUMN_LAYOUTS: Record<number, string[]> = { 2: ['1:1', '2:1', '1:2'], 3: ['1:1:1'] };
+/** The widths there are for so many columns, the usual first. More than three go two by two. */
+export const layoutsOf = (count: number) => COLUMN_LAYOUTS[count] ?? ['1:1'];
 /** The quick sizes an image is given from its tools, and a drawing's only sizes. */
 export const IMAGE_SIZES = [25, 50, 75, 100] as const;
 /** The narrowest an image may be, as a percent of the column it sits in. */
@@ -327,11 +329,14 @@ export const Column = Node.create({
 	}
 });
 
-/** Two or three columns side by side, which stack where there's no room. */
+/**
+ * Two or three columns side by side, which stack where there's no room. Nobody can make
+ * more here, but a text that has them keeps them: the editor deletes what it has no place for.
+ */
 export const Columns = Node.create({
 	name: 'columns',
 	group: 'block',
-	content: 'column{2,3}',
+	content: 'column column+',
 	defining: true,
 	isolating: true,
 	addAttributes() {
@@ -365,9 +370,9 @@ export const Columns = Node.create({
 				(lines, i) => lines[i].replace(/[ \t]+$/, '') === MARKERS.columnsEnd,
 				(line) => line === MARKERS.column
 			);
-			if (!found || found.parts.length < 2 || found.parts.length > 3) return undefined;
-			const count = found.parts.length as 2 | 3;
-			const layout = COLUMN_LAYOUTS[count].includes(m[1] ?? '') ? m[1] : COLUMN_LAYOUTS[count][0];
+			if (!found || found.parts.length < 2) return undefined;
+			const layouts = layoutsOf(found.parts.length);
+			const layout = layouts.includes(m[1] ?? '') ? m[1] : layouts[0];
 			return {
 				type: 'columns',
 				raw: rawUpTo(src, found.end),
