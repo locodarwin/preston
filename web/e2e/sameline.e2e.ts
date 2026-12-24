@@ -65,20 +65,21 @@ test('two people begin the same new line at once', async ({ browser }) => {
 	await page.keyboard.press('Enter');
 	await expect(noteText(there).locator('p')).toHaveCount(2);
 	await goTo(there, 1);
-	const delay = 30;
-	await Promise.all([
-		page.keyboard.type('abcdefghij', { delay }),
-		there.keyboard.type('0123456789', { delay })
-	]);
+	// A few letters at a time: a window sends them once the typing rests, and they reach
+	// the other in the middle of its next few.
+	const write = async (p: Page, letters: string) => {
+		for (let i = 0; i < letters.length; i += 4) {
+			await p.keyboard.type(letters.slice(i, i + 4), { delay: 80 });
+			await p.waitForTimeout(700);
+		}
+	};
+	await Promise.all([write(page, 'abcdefghijkl'), write(there, 'ABCDEFGHIJKL')]);
 	await page.keyboard.press('ControlOrMeta+Home');
-	// As soon as the other's letters are here: what the other's side made of them is not yet.
-	await noteText(page).getByText('9').waitFor();
 	await page.keyboard.press('Enter');
+	const all = each('abcdefghijklABCDEFGHIJKL');
 	for (const p of [page, there]) {
 		await expect.poll(async () => (await lines(p)).slice(0, 2)).toEqual(['', 'Shells']);
-		await expect
-			.poll(async () => (await lines(p)).slice(2).map(each))
-			.toEqual(['0123456789abcdefghij']);
+		await expect.poll(async () => (await lines(p)).slice(2).map(each)).toEqual([all]);
 	}
 	await expect.poll(async () => (await lines(there))[2]).toBe((await lines(page))[2]);
 	await expect.poll(stored).toContain((await lines(page))[2]);

@@ -4,7 +4,8 @@
 // One thing is allowed for, and only this: when two people begin at once in an empty line
 // that has had no words yet, each makes a text in it, and the editor makes one of the two
 // by copying. Letters of that line can then be there twice, or in another order. None may
-// be gone, nowhere else in the note may change, and both must see the same.
+// be gone, nowhere else in the note may change, and both must see the same. An Enter
+// anywhere while the two texts are still there writes that line again, and can double it too.
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { writeText } from '../livetext/write';
