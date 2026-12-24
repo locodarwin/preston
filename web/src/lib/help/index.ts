@@ -49,6 +49,11 @@ export const HELP: Topic[] = [
 				]
 			},
 			{
+				id: 'tabs',
+				title: 'Notes in tabs',
+				keywords: ['tab', 'tabs', 'open several', 'switch']
+			},
+			{
 				id: 'templates',
 				title: 'Templates',
 				keywords: ['template', 'meeting', 'recipe', 'trip', 'person', 'fields', 'start from']

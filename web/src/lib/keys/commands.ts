@@ -125,6 +125,21 @@ export const COMMANDS = [
 		inFields: true
 	},
 	{ id: 'go.settings', name: 'Open settings', scope: 'anywhere', keys: [] },
+	{
+		id: 'tab.next',
+		name: 'Go to the next note tab',
+		scope: 'elsewhere',
+		keys: ['Alt+PageDown'],
+		inFields: true
+	},
+	{
+		id: 'tab.before',
+		name: 'Go to the note tab before',
+		scope: 'elsewhere',
+		keys: ['Alt+PageUp'],
+		inFields: true
+	},
+	{ id: 'tab.close', name: 'Close the note tab', scope: 'elsewhere', keys: [], inFields: true },
 	{ id: 'go.preferences', name: 'Open preferences', scope: 'anywhere', keys: [] },
 	{ id: 'go.keyboard', name: 'Open keyboard settings', scope: 'anywhere', keys: [] },
 	{ id: 'scheme.light', name: 'Switch to light', scope: 'anywhere', keys: [] },

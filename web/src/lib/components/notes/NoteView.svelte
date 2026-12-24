@@ -283,6 +283,16 @@
 		if (on) commentsOver = false;
 		announce(on ? 'Focus mode. Escape leaves it.' : 'Left focus mode');
 	}
+	// The notes that are open, as tabs, for who has turned that on. A phone has no room for them.
+	const tabbed = $derived(noteDevice.inTabs && !phone && !unmade);
+	let noteTabs = $state<{ step(way: 1 | -1): void; closeCurrent(): void }>();
+	let tabBefore: string | undefined;
+	$effect(() => {
+		if (!tabbed) return;
+		const [place, id] = [ws, currentId];
+		untrack(() => noteDevice.openTab(place, id, tabBefore));
+		tabBefore = id;
+	});
 	// Find, in a row under the bar.
 	let finding = $state(false);
 	let findAsked = $state(0);
@@ -464,7 +474,10 @@
 		'doc.find': find,
 		'doc.focus': () => setAlone(!alone),
 		'doc.read': toggleReading,
-		'doc.fold': () => noteEditor?.fold()
+		'doc.fold': () => noteEditor?.fold(),
+		'tab.next': () => noteTabs?.step(1),
+		'tab.before': () => noteTabs?.step(-1),
+		'tab.close': () => noteTabs?.closeCurrent()
 	};
 
 	const open = (id: string) => onopen(id);
@@ -875,6 +888,11 @@
 	bind:clientHeight={leafHeight}
 >
 	<div class="bar" bind:offsetHeight={barHeight}>
+		{#if tabbed}
+			{#await part(() => import('./NoteTabs.svelte')) then { default: NoteTabs }}
+				<NoteTabs {ws} current={currentId} bind:this={noteTabs} />
+			{/await}
+		{/if}
 		{#if !treeOpen || phone}
 			<button
 				class="icon"

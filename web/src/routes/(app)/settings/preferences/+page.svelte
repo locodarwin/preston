@@ -1,5 +1,7 @@
 <script lang="ts">
+	import Checkbox from '#lib/components/Checkbox.svelte';
 	import DatePreferences from '#lib/components/DatePreferences.svelte';
+	import { noteDevice } from '#lib/noteDevice.svelte.js';
 	import { preferences } from '#lib/preferences.svelte.js';
 	import { session } from '#lib/session.svelte.js';
 </script>
@@ -13,4 +15,16 @@
 <section class="half">
 	<h2>Dates and times</h2>
 	<DatePreferences value={preferences.current} onchange={(change) => preferences.set(change)} />
+</section>
+
+<section class="half">
+	<h2>Tabs</h2>
+	<Checkbox
+		label="Open notes in tabs"
+		bind:checked={() => noteDevice.inTabs, (on) => noteDevice.setInTabs(on)}
+	/>
+	<p class="hint">
+		Each note you open gets a tab over it, twelve at most. Only on this device, and not on a phone's
+		screen.
+	</p>
 </section>

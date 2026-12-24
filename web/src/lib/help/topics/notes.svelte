@@ -85,6 +85,18 @@
 	/>. On a phone, choose Select in a note's menu, or Select notes above the list.
 </p>
 
+<h2 id="tabs" tabindex="-1">Notes in tabs</h2>
+<p>
+	Settings, Preferences has a switch to open notes in tabs, for the device you are on. It is off
+	until you turn it on. Each note you open then gets a tab over it, twelve at most. The x on a tab,
+	or the middle mouse button, closes the tab and leaves the note<Keys
+		id="tab.next"
+		lead=". "
+		trail=" goes to the next tab"
+		otherwise=""
+	/>. A phone's screen shows no tabs.
+</p>
+
 <h2 id="templates" tabindex="-1">Templates</h2>
 <p>
 	A template gives a new note fields to fill in, headings to write under and
