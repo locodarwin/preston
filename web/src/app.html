@@ -97,6 +97,40 @@
 				};
 			})();
 			(function () {
+				// The scripts did not come: the connection went as the page began to load.
+				// The frame is there until the app has drawn, so it says so.
+				var isSaid = false;
+				var again = function () {
+					// Loaded again without an answer, the page would be the browser's own error.
+					fetch(location.href).then(
+						function () {
+							location.reload();
+						},
+						function () {}
+					);
+				};
+				addEventListener('unhandledrejection', function (e) {
+					var main = document.querySelector('#preston-frame .main');
+					if (!main || !/import|module/i.test(e.reason)) return;
+					e.preventDefault();
+					if (isSaid) return;
+					isSaid = true;
+					var words = document.createElement('div');
+					var title = document.createElement('h1');
+					var button = document.createElement('button');
+					words.setAttribute('role', 'alert');
+					title.textContent = 'This needs a connection.';
+					words.append(title);
+					button.type = 'button';
+					button.textContent = 'Try again';
+					button.onclick = again;
+					main.parentNode.removeAttribute('aria-hidden');
+					main.setAttribute('role', 'main');
+					main.append(words, button);
+					addEventListener('online', again);
+				});
+			})();
+			(function () {
 				// The scripts and styles of the page asked for, now rather than once
 				// the first scripts have run (scripts/first-paint.mjs fills them in).
 				// After the data above: a browser that asks for a few things at a time
@@ -160,6 +194,24 @@
 			#preston-frame .main {
 				display: grid;
 				place-items: center;
+				place-content: center;
+				gap: 12px;
+			}
+			#preston-frame h1,
+			#preston-frame button {
+				margin: 0;
+				font:
+					16px/1.5 system-ui,
+					sans-serif;
+				color: var(--text-primary);
+			}
+			#preston-frame button {
+				min-height: 44px;
+				padding: 0 16px;
+				background: var(--surface-1);
+				border: 1px solid var(--border-strong);
+				border-radius: 8px;
+				cursor: pointer;
 			}
 			#preston-frame svg {
 				width: 40px;
@@ -200,7 +252,7 @@
 		<div id="preston-frame" aria-hidden="true">
 			<div class="side"></div>
 			<div class="main">
-				<svg viewBox="0 0 32 32">
+				<svg viewBox="0 0 32 32" aria-hidden="true">
 					<rect width="32" height="32" rx="8" />
 					<path
 						d="M10 5.5h12A2.5 2.5 0 0 1 24.5 8v16a2.5 2.5 0 0 1-2.5 2.5H10A2.5 2.5 0 0 1 7.5 24V8A2.5 2.5 0 0 1 10 5.5Z"
