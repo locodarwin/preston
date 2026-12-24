@@ -37,6 +37,8 @@ interface Device {
 	pages: (Page | null)[];
 	room: Map<Page, Room>;
 	offline: boolean;
+	/** The window that died last, until it is opened again. */
+	died?: number;
 }
 interface Word {
 	word: string;
@@ -143,8 +145,12 @@ for (const seed of seeds)
 			if (!page) {
 				page = d.pages[w] = await d.context.newPage();
 				d.room.set(page, 'some');
+				if (d.died === w) d.died = undefined;
 				// A tab can take along another that is in the same process.
-				page.on('crash', () => (d.pages[w] = null));
+				page.on('crash', () => {
+					d.pages[w] = null;
+					d.died = w;
+				});
 			}
 			if (new URL(page.url(), 'http://x').searchParams.get('note') !== note) {
 				// With no room at all what is in the page would go with it: people are told so.
@@ -162,8 +168,9 @@ for (const seed of seeds)
 				await expect.poll(() => page.locator('.sync.unsaved').count(), { timeout: 40_000 }).toBe(0);
 		};
 		const connect = async (d: Device, isOn: boolean) => {
-			// The browser does not answer this for a while where its only tab has died.
-			if (!d.pages.some((p) => p)) await at(d, 0, notes[0]);
+			// The browser does not answer this for a while where a tab has died, even if another
+			// is open, until there is a new one.
+			if (d.died !== undefined || !d.pages.some((p) => p)) await at(d, d.died ?? 0, notes[0]);
 			await d.context.setOffline(!isOn);
 			d.offline = !isOn;
 		};
