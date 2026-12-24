@@ -240,7 +240,7 @@ function parts() {
 		const extensions = commentExtensions();
 		const schema = getSchema(extensions);
 		shared = {
-			manager: markdownReader(extensions, commentMarked()),
+			manager: markdownReader(extensions, commentMarked(), null),
 			schema,
 			serializer: DOMSerializer.fromSchema(schema)
 		};

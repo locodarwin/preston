@@ -9,8 +9,10 @@ import {
 	Node,
 	type AnyExtension,
 	type JSONContent,
+	type MarkdownToken,
 	type NodeViewRenderer
 } from '@tiptap/core';
+import Blockquote from '@tiptap/extension-blockquote';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import Heading from '@tiptap/extension-heading';
 import Image from '@tiptap/extension-image';
@@ -20,20 +22,13 @@ import { Link } from '@tiptap/extension-link';
 import { Fragment, type Node as PMNode } from '@tiptap/pm/model';
 import { Table, TableKit } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
-import {
-	captionLine,
-	formattingExtensions,
-	IMAGE_SIDES,
-	imageExtras,
-	imageSize,
-	imageMarkers
-} from './formatting';
+import { formattingExtensions, IMAGE_SIDES, imageSize, imageMarkers } from './formatting';
 import { common, createLowlight } from 'lowlight';
 import { safeLanguage } from './diagrams';
-import { asBlocks, HorizontalRule, ListItem } from './listItem';
+import { asBlocks, ListItem } from './listItem';
 import { ListJoin } from './listJoin';
 import { OrderedList } from './orderedList';
-import { plainHeading, plainLines } from './plainLines';
+import { plainLines } from './plainLines';
 
 /** GitHub's boxes, `> [!NOTE]` and the rest, in the order the menu offers them. */
 export const CALLOUT_KINDS = ['note', 'tip', 'important', 'warning', 'caution'] as const;
@@ -109,16 +104,6 @@ export const Callout = Node.create({
 			{ kind: token.kind },
 			content.length ? content : [h.createNode('paragraph', undefined, [])]
 		);
-	},
-	renderMarkdown(node: JSONContent, h) {
-		const kind = String(node.attrs?.kind ?? 'note').toUpperCase();
-		const parts = (node.content ?? []).map((child, i) =>
-			(h.renderChild?.(child, i) ?? h.renderChildren([child]))
-				.split('\n')
-				.map((l) => (l.trim() === '' ? '>' : `> ${l}`))
-				.join('\n')
-		);
-		return [`> [!${kind}]`, parts.join('\n>\n')].filter(Boolean).join('\n');
 	}
 });
 
@@ -152,10 +137,10 @@ export const Paragraph = BaseParagraph.extend<ParagraphOptions & { captions: boo
 			node.content = imageMarkers(node.content, this.options.captions);
 		return node;
 	},
+	// A comment's: a note is written by writeMarkdown.ts.
 	renderMarkdown(given, helpers, context) {
 		const node = { ...given, content: withoutEndBreaks(given.content) };
-		const md = plainLines(this.parent!(node, helpers, context));
-		return md + captionLine(node.content, (c) => `*${c.replace(/([\\`*_[\]~<&])/g, '\\$1')}*`);
+		return plainLines(this.parent!(node, helpers, context));
 	}
 });
 
@@ -185,9 +170,6 @@ const SizedImage = Image.extend({
 				renderHTML: (a) => (a.caption ? { 'data-caption': a.caption } : {})
 			}
 		};
-	},
-	renderMarkdown(node, helpers, context) {
-		return this.parent!(node, helpers, context) + imageExtras(node.attrs);
 	}
 });
 
@@ -220,15 +202,37 @@ export const SafeCodeBlock = CodeBlockLowlight.extend({
 	}
 }).configure({ lowlight });
 
-// A heading's level as a hand-made update may give it (a word, -1, 1.5) is the
-// first level, as the server writes it; Markdown can't repeat `#` -1 times.
-const SafeHeading = Heading.extend({
-	renderMarkdown(node, helpers, context) {
-		const level = node.attrs?.level;
-		const safe = Number.isInteger(level) && level >= 1 && level <= 6 ? level : 1;
-		const md = this.parent!({ ...node, attrs: { ...node.attrs, level: safe } }, helpers, context);
-		// Its text, after its hash marks and their space.
-		return md && md.slice(0, safe + 1) + plainHeading(md.slice(safe + 1));
+// Pictures in a heading with their size and side, as in a paragraph.
+const NoteHeading = Heading.extend({
+	parseMarkdown(token, helpers) {
+		return withPictures(this.parent!(token, helpers) as JSONContent);
+	}
+});
+
+/** A block with the markers after its pictures taken up. */
+function withPictures(node: JSONContent): JSONContent {
+	if (!node?.content?.some((n) => n.type === 'image')) return node;
+	return { ...node, content: imageMarkers(node.content) };
+}
+
+/** Checklist items, whose first line the package reads by itself. */
+const NoteTask = TaskItem.extend({
+	parseMarkdown(token, helpers) {
+		const nestedTokens = asBlocks((token.nestedTokens as MarkdownToken[] | undefined) ?? []);
+		const item = this.parent!({ ...token, nestedTokens }, helpers) as JSONContent;
+		const [line, ...rest] = item.content ?? [];
+		return {
+			...item,
+			content: [withPictures(isBlank(line?.content) ? { type: 'paragraph' } : line), ...rest]
+		};
+	}
+});
+
+// The editor deletes a quote with nothing in it, and what holds it.
+const NoteQuote = Blockquote.extend({
+	parseMarkdown(token, helpers) {
+		const node = this.parent!(token, helpers) as JSONContent;
+		return node.content?.length ? node : { ...node, content: [{ type: 'paragraph' }] };
 	}
 });
 
@@ -258,6 +262,39 @@ export const SafeLink = Link.extend({
 	}
 });
 
+type Cell = { tokens?: MarkdownToken[] };
+/** Cells with each <br> in them as the line break it is, which the reader leaves to the page's HTML. */
+const withBreaks = (cells: Cell[]): Cell[] =>
+	cells.map((c) => ({
+		...c,
+		tokens: c.tokens?.map((t) =>
+			t.type === 'html' && /^<br\s*\/?>$/i.test(t.raw ?? '')
+				? { type: 'br', raw: t.raw }
+				: t.tokens
+					? (withBreaks([t])[0] as MarkdownToken)
+					: t
+		)
+	}));
+
+/** What a cell of Markdown's own table holds: two line breaks begin a new paragraph. */
+function cellLines(content: JSONContent[]): JSONContent[] {
+	const lines: JSONContent[][] = [[]];
+	for (let i = 0; i < content.length; i++) {
+		if (content[i].type === 'hardBreak' && content[i + 1]?.type === 'hardBreak') {
+			lines.push([]);
+			i++;
+		} else lines.at(-1)!.push(content[i]);
+	}
+	return lines.map((line) =>
+		isBlank(line) ? { type: 'paragraph' } : withPictures({ type: 'paragraph', content: line })
+	);
+}
+
+/** Whether a line is empty: one with nothing in it is written as a no-break space. */
+function isBlank([only, more]: JSONContent[] = []): boolean {
+	return !only || (!more && !only.marks?.length && /^(?:\u00a0|&nbsp;)$/.test(only.text ?? ''));
+}
+
 /** A column width as a whole number of pixels, or none. */
 function width(w: unknown): number {
 	const n = Math.round(Number(w));
@@ -267,6 +304,14 @@ function width(w: unknown): number {
 // A table is drawn from its cells' widths, which a hand-made update could make
 // style text instead of numbers (`1px;position:fixed`); they are numbers here.
 const SafeTable = Table.extend({
+	parseMarkdown(token, helpers) {
+		const header = withBreaks((token.header ?? []) as Cell[]);
+		const rows = ((token.rows ?? []) as Cell[][]).map(withBreaks);
+		const table = this.parent!({ ...token, header, rows } as MarkdownToken, helpers) as JSONContent;
+		for (const cell of (table.content ?? []).flatMap((row) => row.content ?? []))
+			cell.content = cellLines(cell.content?.[0]?.content ?? []);
+		return table;
+	},
 	renderHTML(props) {
 		const clean = (n: PMNode): PMNode => {
 			if (n.type.name === 'tableCell' || n.type.name === 'tableHeader') {
@@ -296,18 +341,18 @@ export function docExtensions(
 			heading: false,
 			orderedList: false,
 			listItem: false,
-			horizontalRule: false
+			blockquote: false
 		}),
 		OrderedList,
 		ListItem,
-		HorizontalRule,
+		NoteQuote,
 		ListJoin,
-		SafeHeading,
+		NoteHeading,
 		SafeLink.configure({ openOnClick: false }),
 		Paragraph,
 		SafeCodeBlock,
 		TaskList,
-		TaskItem.configure({
+		NoteTask.configure({
 			nested: true,
 			a11y: { checkboxLabel: (node) => node.textContent.trim() || 'Checklist item' }
 		}),

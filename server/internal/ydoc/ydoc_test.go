@@ -75,9 +75,7 @@ func node(t *testing.T, raw json.RawMessage) *ydoc.Node {
 // it reads every entity and every inline HTML mark, where the editor reads
 // only some, and an empty list item as one.
 var readsDifferently = map[string]string{
-	"inline html marks":                       "the editor reads only the first tag",
-	"written by the editor: bold into italic": "the editor leaves <em>c</em> as text",
-	"written by the editor: empty list item":  `the editor reads "- " as text`,
+	"inline html marks": "the editor reads only the first tag",
 }
 
 func TestSchemaMatchesVectors(t *testing.T) {
@@ -116,21 +114,18 @@ func TestParseVectors(t *testing.T) {
 // Documents Markdown cannot hold as they are: the server's own reading of
 // what it wrote comes back different.
 var lossy = map[string]string{
-	"break in heading": "a heading is one line, so its break is a space",
-	"spaces in bold":   "Markdown has no spaces just inside bold; they move outside",
-	"read from written by the editor: empty list item":      "an empty list item cannot hold the editor's text",
-	"empty paragraph last":                                  "the editor's empty last paragraph is left out, as its own Markdown does",
-	"read from written by the editor: empty paragraph last": "the editor's empty last paragraph is left out, as its own Markdown does",
-	"only an empty paragraph":                               "an empty document is written as nothing, which reads as no paragraph at all",
-	"break last":                                            "Markdown has no break at the end of a block, so it is left out",
-	"breaks last in bold":                                   "Markdown has no break at the end of a block, so they are left out",
-	"only a break":                                          "Markdown has no break at the end of a block, so it is left out",
-	"table with pipes":                                      "a table cell is one line, so its break is a space",
-	"table cell with two paragraphs":                        "a table cell is one line, so its paragraphs run together",
-	"table without a header row":                            "a Markdown table's first row is always its header",
-	"image between bold text":                               "Markdown has no spaces just inside bold; they move outside",
-	"read from image in bold":                               "Markdown has no spaces just inside bold; they move outside",
-	"images of sizes they cannot have":                      "a size an image cannot have is written as the whole width",
+	"break in heading":                 "a heading is one line, so its break is a space",
+	"spaces alone in bold":             "Markdown has no spaces just inside bold; they move outside",
+	"spaces in bold":                   "Markdown has no spaces just inside bold; they move outside",
+	"empty paragraph last":             "the editor's empty last paragraph is left out, as its own Markdown does",
+	"only an empty paragraph":          "an empty document is written as nothing, which reads as no paragraph at all",
+	"break last":                       "Markdown has no break at the end of a block, so it is left out",
+	"breaks last in bold":              "Markdown has no break at the end of a block, so they are left out",
+	"only a break":                     "Markdown has no break at the end of a block, so it is left out",
+	"table without a header row":       "a Markdown table's first row is always its header",
+	"image between bold text":          "Markdown has no spaces just inside bold; they move outside",
+	"read from image in bold":          "Markdown has no spaces just inside bold; they move outside",
+	"images of sizes they cannot have": "a size an image cannot have is written as the whole width",
 }
 
 func TestRenderVectors(t *testing.T) {

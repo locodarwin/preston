@@ -1,7 +1,8 @@
 import type { Node as PNode } from '@tiptap/pm/model';
 import { describe, expect, it } from 'vitest';
 import vectors from '../../../../shared/doc-vectors.json';
-import { buildVectors, canonical, parseMarkdown, schema } from './vectors';
+import { buildVectors, canonical, parseMarkdown, schema, writeMarkdown } from './vectors';
+import { serverMarkdown } from './writeMarkdown';
 
 // The server's reading and writing of live documents is held to the
 // editor's by shared/doc-vectors.json; server/internal/ydoc checks the Go
@@ -12,16 +13,12 @@ import { buildVectors, canonical, parseMarkdown, schema } from './vectors';
 const READ_BACK_DIFFERENTLY: Record<string, string> = {
 	'break in heading': 'a heading is one line, so its break is a space',
 	'spaces in bold': 'Markdown has no spaces just inside bold',
+	'spaces alone in bold': 'Markdown has no spaces just inside bold',
 	'empty paragraph last': "the editor's empty last paragraph is left out, as its own Markdown does",
-	'read from written by the editor: empty paragraph last':
-		"the editor's empty last paragraph is left out, as its own Markdown does",
 	'only an empty paragraph': 'an empty document is written as nothing',
 	'break last': 'Markdown has no break at the end of a block, so it is left out',
 	'breaks last in bold': 'Markdown has no break at the end of a block, so they are left out',
 	'only a break': 'Markdown has no break at the end of a block, so it is left out',
-	'table with pipes': 'a table cell is one line, so its break is a space',
-
-	'table cell with two paragraphs': 'a table cell is one line, so its paragraphs run together',
 	'table without a header row': "a Markdown table's first row is always its header",
 	'image between bold text': 'Markdown has no spaces just inside bold',
 	'read from image in bold': 'Markdown has no spaces just inside bold',
@@ -62,5 +59,15 @@ describe('the live-document vectors', () => {
 				);
 		}
 		expect(wrong).toEqual([]);
+	});
+
+	it('are written by the app as the server writes them', () => {
+		for (const c of vectors.render as { name: string; json: object; md?: string }[]) {
+			expect(serverMarkdown(c.json), c.name).toBe(c.md);
+			// Nor do the empty lines it leaves blank say anything else.
+			expect(canonical(parseMarkdown(writeMarkdown(c.json))), c.name).toBe(
+				canonical(parseMarkdown(c.md!))
+			);
+		}
 	});
 });

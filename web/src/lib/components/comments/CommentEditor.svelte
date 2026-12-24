@@ -181,7 +181,7 @@
 					element: el,
 					extensions: [
 						...comments.commentExtensions({ image: imageView }),
-						editorMarkdown(comments.commentMarked()),
+						editorMarkdown(comments.commentMarked(), null),
 						// Pasted or dropped images go to the note's files.
 						ImageInput.configure({ ws, noteId: untrack(() => noteId) }),
 						Placeholder.configure({ placeholder: untrack(() => placeholder) }),

@@ -9,7 +9,7 @@
 // Typed or pasted as plain words, a number starts a list only where it can be a
 // count: "1984. It was a hard year." keeps its year. Written as Markdown, in a
 // file or the Markdown view, it is a list that starts at 1984, as Markdown has it.
-import { InputRule, type MarkdownToken } from '@tiptap/core';
+import { InputRule, type JSONContent, type MarkdownToken } from '@tiptap/core';
 import { OrderedList as BaseOrderedList } from '@tiptap/extension-list';
 import { Plugin } from '@tiptap/pm/state';
 import { withoutHeading } from './listItem';
@@ -55,7 +55,9 @@ export const OrderedList = BaseOrderedList.extend({
 		tokenize(src, _tokens, lexer) {
 			const m = EMPTY_FIRST.exec(src);
 			if (!m) return undefined;
-			const end = src.search(/\n[ \t]*(?:\n|$)/);
+			// The list goes no further than a line that neither is set in nor begins an item,
+			// below a blank one, and only that much is read again.
+			const end = src.search(/\n[ \t]*\n(?=[^\s\d])/);
 			const lines = end < 0 ? src : src.slice(0, end);
 			const [list] = lexer.blockTokens(m[1] + lines.slice(m[0].length));
 			if (list?.type !== 'list') return undefined;
@@ -63,7 +65,11 @@ export const OrderedList = BaseOrderedList.extend({
 		}
 	},
 	parseMarkdown(token, helpers) {
-		return this.parent!({ ...token, items: token.items?.map(plainItem) }, helpers);
+		const list = this.parent!({ ...token, items: token.items?.map(plainItem) }, helpers);
+		// The package takes a list that begins with 0 for one that begins with 1.
+		return token.ordered && token.start === 0
+			? { ...(list as JSONContent), attrs: { ...(list as JSONContent).attrs, start: 0 } }
+			: list;
 	},
 	addInputRules() {
 		return (this.parent?.() ?? []).map(

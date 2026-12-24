@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/util"
 )
 
 // The formatting beyond Markdown: what Markdown
@@ -42,8 +43,12 @@ var (
 	columnsStart = regexp.MustCompile(`^<!-- preston:columns(?: (1:1|2:1|1:2|1:1:1))? -->$`)
 	foldStart    = regexp.MustCompile(`^<details( open)?>\n<summary>(.*)</summary>$`)
 	noteMarker   = regexp.MustCompile(`^<!-- preston:note(?: font=(inter|nunito|source-serif|jetbrains-mono|system-sans|system-serif|system-mono))?(?: size=(small|large))? -->$`)
-	// An image's size (auto for "As it is") and its side, if it has one.
-	imageMarker = regexp.MustCompile(`^<!-- preston:image (100|[1-9][0-9]|auto)(?: (left|center|right))? -->`)
+	// An image's size (auto for "As it is"), its side, if it has one, and its
+	// caption, when it is not alone in a paragraph.
+	imageMarker = regexp.MustCompile(`^<!-- preston:image (100|[1-9][0-9]|auto)(?: (left|center|right))?(?: "([^"<>\n]*)")? -->`)
+	// A cell of a table written with markers: whether it is a header, its
+	// alignment, and the columns and rows it takes when more than one.
+	cellMarker = regexp.MustCompile(`^<!-- preston:cell( header)?(?: (left|center|right))?(?: ([1-9][0-9]{0,2})x([1-9][0-9]{0,2}))? -->$`)
 	// A drawing in a note, at a share of the note's width (all of it when none).
 	drawingMarker = regexp.MustCompile(`^<!-- preston:drawing ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?: (25|50|75|100))? -->$`)
 )
@@ -52,6 +57,9 @@ const (
 	columnMarker = "<!-- preston:column -->"
 	columnsEnd   = "<!-- preston:end -->"
 	foldEnd      = "</details>"
+	tableStart   = "<!-- preston:table -->"
+	rowMarker    = "<!-- preston:row -->"
+	tableEnd     = "<!-- preston:table-end -->"
 )
 
 // htmlMarkOpen is the tag that opens a highlight or a font and size, or "".
@@ -180,9 +188,9 @@ func blockText(n ast.Node, src []byte) string {
 	return ""
 }
 
-// markerMatch is where a columns or fold marker's end is, as a distance
-// from it (-1 for none), and for columns where the markers between its
-// columns are. Distances hold in any run of the blocks it is in, as columns
+// markerMatch is where a columns, table or fold marker's end is, as a distance
+// from it (-1 for none), and for columns and tables where the markers between
+// its columns, or of its rows and cells, are. Distances hold in any run of the blocks it is in, as columns
 // and folds are read from runs of their siblings.
 type markerMatch struct {
 	end      int
@@ -199,7 +207,7 @@ func matchOf(kids []ast.Node, i int, src []byte) *markerMatch {
 	if m, ok := kids[i].Attribute(matchAttr); ok {
 		return m.(*markerMatch)
 	}
-	var cols, folds []int
+	var cols, folds, tables []int
 	open := func(j int) {
 		kids[j].SetAttribute(matchAttr, &markerMatch{end: -1})
 	}
@@ -221,6 +229,16 @@ func matchOf(kids []ast.Node, i int, src []byte) *markerMatch {
 		case t == columnMarker && len(cols) > 0:
 			s := cols[len(cols)-1]
 			at(s).dividers = append(at(s).dividers, j-s)
+		case t == tableStart:
+			open(j)
+			tables = append(tables, j)
+		case t == tableEnd && len(tables) > 0:
+			s := tables[len(tables)-1]
+			tables = tables[:len(tables)-1]
+			at(s).end = j - s
+		case len(tables) > 0 && (t == rowMarker || cellMarker.MatchString(t)):
+			s := tables[len(tables)-1]
+			at(s).dividers = append(at(s).dividers, j-s)
 		case foldStart.MatchString(t):
 			open(j)
 			folds = append(folds, j)
@@ -234,7 +252,7 @@ func matchOf(kids []ast.Node, i int, src []byte) *markerMatch {
 }
 
 // readFormatted reads, from the blocks starting at kids[i], one of the blocks
-// written as markers: columns, a foldable section, a view or a note's style.
+// written as markers: columns, a table, a foldable section, a view or a note's style.
 // It returns the node and how many blocks it took, or nil.
 func readFormatted(kids []ast.Node, i int, src []byte, read func([]ast.Node) []*Node) (*Node, int) {
 	text := blockText(kids[i], src)
@@ -270,6 +288,9 @@ func readFormatted(kids []ast.Node, i int, src []byte, read func([]ast.Node) []*
 		}
 		return cols, j - i + 1
 	}
+	if text == tableStart {
+		return readRichTable(kids, i, src, read)
+	}
 	if m := foldStart.FindStringSubmatch(text); m != nil {
 		match := matchOf(kids, i, src)
 		if match.end < 0 || i+match.end >= len(kids) {
@@ -281,7 +302,7 @@ func readFormatted(kids []ast.Node, i int, src []byte, read func([]ast.Node) []*
 			content = []*Node{{Type: "paragraph"}}
 		}
 		title := &Node{Type: "foldTitle"}
-		if s := decode([]byte(m[2])); s != "" {
+		if s := entities.Replace(string(util.ResolveNumericReferences([]byte(m[2])))); s != "" {
 			title.Content = []*Node{{Type: "text", Text: s}}
 		}
 		fold := &Node{Type: "fold", Attrs: map[string]any{"open": m[1] != ""}, Content: append([]*Node{title}, content...)}
@@ -319,6 +340,54 @@ func readFormatted(kids []ast.Node, i int, src []byte, read func([]ast.Node) []*
 	return nil, 0
 }
 
+// readRichTable reads a table written with markers (richTable), or nil if
+// anything in it stands outside its cells.
+func readRichTable(kids []ast.Node, i int, src []byte, read func([]ast.Node) []*Node) (*Node, int) {
+	match := matchOf(kids, i, src)
+	if match.end < 0 || i+match.end >= len(kids) {
+		return nil, 0
+	}
+	marks := append(slices.Clone(match.dividers), match.end)
+	if marks[0] != 1 {
+		return nil, 0
+	}
+	table := &Node{Type: "table"}
+	for k, d := range marks[:len(marks)-1] {
+		between := kids[i+d+1 : i+marks[k+1]]
+		m := cellMarker.FindStringSubmatch(blockText(kids[i+d], src))
+		if m == nil {
+			if len(between) > 0 {
+				return nil, 0
+			}
+			table.Content = append(table.Content, &Node{Type: "tableRow"})
+			continue
+		}
+		if len(table.Content) == 0 {
+			return nil, 0
+		}
+		cell := &Node{Type: "tableCell", Attrs: map[string]any{}, Content: read(between)}
+		if m[1] != "" {
+			cell.Type = "tableHeader"
+		}
+		if m[2] != "" {
+			cell.Attrs["align"] = m[2]
+		}
+		if m[3] != "" {
+			cell.Attrs["colspan"], _ = strconv.ParseInt(m[3], 10, 64)
+			cell.Attrs["rowspan"], _ = strconv.ParseInt(m[4], 10, 64)
+		}
+		if len(cell.Content) == 0 {
+			cell.Content = []*Node{{Type: "paragraph"}}
+		}
+		row := table.Content[len(table.Content)-1]
+		row.Content = append(row.Content, cell)
+	}
+	if len(table.Content) == 0 {
+		return nil, 0
+	}
+	return table, match.end + 1
+}
+
 // imageMarkers reads the marker after an image, its size and side, and the
 // italic line under an image alone in its paragraph that has a marker, its
 // caption.
@@ -341,6 +410,9 @@ func imageMarkers(content []*Node) []*Node {
 			side = m[2]
 		}
 		img.Attrs = withAttrs(img.Attrs, map[string]any{"size": size, "side": side})
+		if m[3] != "" {
+			img.Attrs["caption"] = decode([]byte(m[3]))
+		}
 		marked[img] = true
 		next.Text = next.Text[len(m[0]):]
 		if next.Text == "" {
@@ -416,8 +488,9 @@ func formatted(n *Node) (string, bool) {
 			return marker, true
 		}
 		name, _ := n.Attr("name").(string)
-		name = strings.TrimSpace(strings.ReplaceAll(name, "\n", " "))
-		return marker + "\n" + inline([]*Node{{Type: "image", Attrs: map[string]any{"src": src, "alt": name, "title": nil}}}, false), true
+		// Read back with its escapes undone, which another picture's words are not.
+		name = strings.NewReplacer("&", "&amp;", `\`, `\\`).Replace(strings.TrimSpace(strings.ReplaceAll(name, "\n", " ")))
+		return marker + "\n" + inline([]*Node{{Type: "image", Attrs: map[string]any{"src": src, "alt": name, "title": nil}}}, inParagraph), true
 	case "noteStyle":
 		font, _ := n.Attr("font").(string)
 		size, _ := n.Attr("size").(string)
@@ -436,15 +509,68 @@ func formatted(n *Node) (string, bool) {
 	return "", false
 }
 
+// spanOf is how many columns and rows a cell takes.
+func spanOf(cell *Node) (cols, rows int64) {
+	size := func(name string) int64 {
+		if n, ok := number(cell.Attr(name)).(int64); ok && n > 1 && n < 1000 {
+			return n
+		}
+		return 1
+	}
+	return size("colspan"), size("rowspan")
+}
+
+// needsMarkers reports whether a table holds what Markdown's own cannot: more
+// in a cell than lines of text, or a cell that takes several columns or rows.
+func needsMarkers(table *Node) bool {
+	for _, row := range table.Content {
+		for _, cell := range row.Content {
+			if cols, rows := spanOf(cell); cols > 1 || rows > 1 {
+				return true
+			}
+			if _, ok := cellLine(cell); !ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// richTable writes a table with a marker before each row and each cell, and
+// what a cell holds as blocks.
+func richTable(table *Node) string {
+	out := []string{tableStart}
+	for _, row := range table.Content {
+		out = append(out, rowMarker)
+		for _, cell := range row.Content {
+			attrs := ""
+			if cell.Type == "tableHeader" {
+				attrs += " header"
+			}
+			if align, _ := cell.Attr("align").(string); slices.Contains(ImageSides, align) {
+				attrs += " " + align
+			}
+			if cols, rows := spanOf(cell); cols > 1 || rows > 1 {
+				attrs += " " + strconv.FormatInt(cols, 10) + "x" + strconv.FormatInt(rows, 10)
+			}
+			out = append(out, "<!-- preston:cell"+attrs+" -->")
+			if len(cell.Content) != 1 || cell.Content[0].Type != "paragraph" || len(cell.Content[0].Content) > 0 {
+				out = append(out, blocks(cell.Content)...)
+			}
+		}
+	}
+	return strings.Join(append(out, tableEnd), "\n\n")
+}
+
 var htmlText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 // imageExtras is the marker after an image: the size and side it gives,
 // either left out where the image has none ("auto" for no size, when it has
 // a side or a caption), as the editor writes it. Nothing for an image with
-// neither and no caption.
-func imageExtras(n *Node) string {
-	caption, _ := n.Attr("caption").(string)
-	if n.Attr("size") == nil && n.Attr("side") == nil && strings.TrimSpace(caption) == "" {
+// neither and no caption. The caption of one alone in its paragraph is the
+// line under it, and any other's is in the marker.
+func imageExtras(n *Node, alone bool) string {
+	if n.Attr("size") == nil && n.Attr("side") == nil && captionOf(n) == "" {
 		return ""
 	}
 	// Any value at all counts as given, as the editor has it; one an image
@@ -464,20 +590,31 @@ func imageExtras(n *Node) string {
 		}
 		s += " " + side
 	}
+	if c := captionOf(n); c != "" && !alone {
+		s += ` "` + captionText.Replace(c) + `"`
+	}
 	return "<!-- preston:image " + s + " -->"
+}
+
+// captionText writes a caption where neither its quotes nor its dashes can end
+// the marker it is in.
+var captionText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "-", "&#45;")
+
+func captionOf(img *Node) string {
+	c, _ := img.Attr("caption").(string)
+	return strings.TrimSpace(strings.ReplaceAll(c, "\n", " "))
 }
 
 // caption is the line under an image alone in its paragraph.
 func caption(content []*Node) string {
-	if len(content) != 1 || content[0].Type != "image" || imageExtras(content[0]) == "" {
+	if len(content) != 1 || content[0].Type != "image" {
 		return ""
 	}
-	c, _ := content[0].Attr("caption").(string)
-	c = strings.TrimSpace(strings.ReplaceAll(c, "\n", " "))
+	c := captionOf(content[0])
 	if c == "" {
 		return ""
 	}
-	return "\n" + inline([]*Node{{Type: "text", Text: c, Marks: []Mark{{Type: "italic"}}}}, false)
+	return "\n" + inline([]*Node{{Type: "text", Text: c, Marks: []Mark{{Type: "italic"}}}}, inParagraph)
 }
 
 // htmlCloses are the tags that close a highlight or a font and size.

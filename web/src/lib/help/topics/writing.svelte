@@ -274,8 +274,9 @@
 <p>
 	What Markdown has no way to say is written so that other Markdown apps still show the words. A
 	foldable section is <code>&lt;details&gt;</code>, as the web writes one. Highlights, fonts and
-	sizes are a little HTML around the words. Columns, an image's size and place and the note's font
-	are short notes such as <code>&lt;!-- preston:columns --&gt;</code>, which other apps leave out,
-	so there the columns are one under another.
+	sizes are a little HTML around the words. Columns, a table with lists or other blocks in it, an
+	image's size and place and the note's font are short notes such as
+	<code>&lt;!-- preston:columns --&gt;</code>, which other apps leave out, so there the columns, or
+	the table's cells, are one under another.
 </p>
 <p>Other HTML typed into the text stays as text: nothing anyone writes is shown as HTML.</p>

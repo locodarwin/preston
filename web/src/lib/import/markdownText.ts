@@ -253,13 +253,13 @@ function* pieces(lines: string[]): Generator<{ text: string; typed: boolean; at:
 		else if (f && fence !== null && f[1][0] === fence[0] && f[1].length >= fence.length)
 			fence = null;
 		else if (fence === null) {
-			if (/^(?:<details|<!-- preston:columns)/.test(line)) {
+			if (/^(?:<details|<!-- preston:(?:columns|table -->))/.test(line)) {
 				if (held < MAX_HELD) held++;
 				else {
 					over++;
 					line = line.replace(/^<[^>]*>/, '');
 				}
-			} else if (/^(?:<\/details>|<!-- preston:end -->)/.test(line)) {
+			} else if (/^(?:<\/details>|<!-- preston:(?:end|table-end) -->)/.test(line)) {
 				if (over) {
 					over--;
 					line = line.replace(/^<[^>]*>/, '');

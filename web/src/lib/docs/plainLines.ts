@@ -36,10 +36,3 @@ export const plainLines = (md: string): string =>
 		// which would end the paragraph; a backslash is a line break as well.
 		.map((l, i, all) => (l === '  ' && i < all.length - 1 ? '\\' : line(l, i === 0)))
 		.join('\n');
-
-/** A heading's text: its leading white space kept, and hash marks at its end not taken as its close. */
-export const plainHeading = (text: string): string =>
-	text
-		.replace(/^\t/, '&#9;')
-		.replace(/^ /, '&#32;')
-		.replace(/(^|\s)(#+\s*)$/, '$1\\$2');

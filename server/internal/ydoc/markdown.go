@@ -3,8 +3,11 @@ package ydoc
 import (
 	"bytes"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -40,7 +43,7 @@ func Markdown(doc *Node) string {
 	}
 	// A NUL typed into the document never reaches the text: Postgres refuses
 	// it, and nothing shows one.
-	return strings.ReplaceAll(strings.Join(blocks(content), "\n\n"), "\x00", "")
+	return strings.ReplaceAll(strings.Join(texts(written(content)), "\n\n"), "\x00", "")
 }
 
 // maxDepth is how deep a document is written as Markdown. Each level
@@ -102,33 +105,77 @@ func inlineOf(n *Node, out []*Node) []*Node {
 	return out
 }
 
+// blocks writes the blocks in another one.
 func blocks(nodes []*Node) []string {
-	out := make([]string, 0, len(nodes))
+	return texts(within(nodes, true))
+}
+
+func texts(pieces []piece) []string {
+	out := make([]string, 0, len(pieces))
+	for _, p := range pieces {
+		out = append(out, p.md)
+	}
+	return out
+}
+
+// endsBare is a list whose last item is only its marker.
+var endsBare = regexp.MustCompile(`(?:^|\n) *(?:[-*+]|\d+\.)$`)
+
+// within writes the blocks in another one. In a list, some take what comes
+// after an empty last item out of it, so that item says it is empty.
+// The last block says so where a marker may come after it.
+func within(nodes []*Node, last bool) []piece {
+	out := written(nodes)
+	for i := range out {
+		if (last || i < len(out)-1) && isList(out[i].node.Type) && endsBare.MatchString(out[i].md) {
+			out[i].md += " &nbsp;"
+		}
+	}
+	return out
+}
+
+// piece is a block and the Markdown it is written as.
+type piece struct {
+	node *Node
+	md   string
+}
+
+// written writes the blocks that stand after one another. A block that writes
+// nothing (a note style with nothing set, a view with no ID) takes no place,
+// or it would read as empty paragraphs.
+func written(nodes []*Node) []piece {
+	out := make([]piece, 0, len(nodes))
 	alt := false
 	for i, n := range nodes {
-		// A block that writes nothing (a note style with nothing set, a view
-		// with no ID) takes no place, or it would read as empty paragraphs.
-		if s, ok := formatted(n); ok {
-			if s != "" {
-				out = append(out, s)
-			}
-			alt = false
-			continue
-		}
 		// Two lists of a kind in a row would read as one: the second
 		// takes the other marker.
-		if i > 0 && nodes[i-1].Type == n.Type && isList(n.Type) {
+		if i > 0 && readsOn(nodes[i-1], n) {
 			alt = !alt
 		} else {
 			alt = false
 		}
+		s := ""
 		if alt {
-			out = append(out, list(n, true))
+			s = list(n, true)
 		} else {
-			out = append(out, block(n))
+			s = block(n)
+		}
+		if s != "" {
+			out = append(out, piece{n, s})
 		}
 	}
 	return out
+}
+
+// readsOn reports whether a list right after another would be more of it, as a
+// checklist after bullets is too.
+func readsOn(a, b *Node) bool {
+	return isList(a.Type) && isList(b.Type) && (a.Type == "orderedList") == (b.Type == "orderedList")
+}
+
+// isLines reports whether a block is lines of words.
+func isLines(n *Node) bool {
+	return n.Type == "paragraph" || n.Type == "heading"
 }
 
 func isList(t string) bool {
@@ -136,19 +183,22 @@ func isList(t string) bool {
 }
 
 func block(n *Node) string {
+	if s, ok := formatted(n); ok {
+		return s
+	}
 	switch n.Type {
 	case "paragraph":
 		if len(withoutEndBreaks(n.Content)) == 0 {
 			// Markdown has no empty paragraph; the editor reads this as one.
 			return "&nbsp;"
 		}
-		return inline(n.Content, false) + caption(n.Content)
+		return inline(n.Content, inParagraph) + caption(n.Content)
 	case "heading":
 		level := 1
 		if l, ok := n.Attr("level").(int64); ok && l >= 1 && l <= 6 {
 			level = int(l)
 		}
-		return strings.Repeat("#", level) + " " + closingHashes.ReplaceAllString(inline(n.Content, true), `$1\$2`)
+		return strings.Repeat("#", level) + " " + closingHashes.ReplaceAllString(inline(n.Content, inHeading), `$1\$2`)
 	case "codeBlock":
 		body := plain(n.Content)
 		fence := "```"
@@ -170,14 +220,38 @@ func block(n *Node) string {
 		if len(n.Content) == 1 && n.Content[0].Type == "paragraph" && len(n.Content[0].Content) == 0 {
 			return head
 		}
-		return head + "\n" + quote(strings.Join(blocks(n.Content), "\n\n"))
+		md := quote(strings.Join(blocks(n.Content), "\n\n"))
+		if len(n.Content) > 0 && underWords(n.Content[0]) {
+			return head + "\n>\n" + md
+		}
+		return head + "\n" + md
 	case "bulletList", "orderedList", "taskList":
 		return list(n, false)
 	case "table":
 		return table(n)
 	}
 	// A node this server does not know keeps its text.
-	return inline(n.Content, false)
+	return inline(n.Content, inParagraph)
+}
+
+// underWords reports whether a block right under a line of words would be read
+// as more of them, or would make them something else: a divider makes a heading
+// of them, and only a list that begins with 1 can begin there.
+func underWords(n *Node) bool {
+	switch n.Type {
+	case "horizontalRule", "table":
+		return true
+	case "orderedList":
+		return startOf(n) != 1 || beginsEmpty(n)
+	}
+	return beginsEmpty(n)
+}
+
+func startOf(list *Node) int64 {
+	if s, ok := list.Attr("start").(int64); ok {
+		return s
+	}
+	return 1
 }
 
 // quote puts Markdown in a block quote.
@@ -197,10 +271,7 @@ func quote(md string) string {
 var calloutKinds = map[string]bool{"note": true, "tip": true, "important": true, "warning": true, "caution": true}
 
 func list(n *Node, alt bool) string {
-	start := int64(1)
-	if s, ok := n.Attr("start").(int64); ok {
-		start = s
-	}
+	start := startOf(n)
 	items := make([]string, 0, len(n.Content))
 	for i, item := range n.Content {
 		marker := "- "
@@ -228,41 +299,43 @@ func list(n *Node, alt bool) string {
 			// An empty line and then a blank one would end the item. A quote, a
 			// box, code or a table can stand by the marker, and is read as under
 			// an empty line; before anything else the line is written out.
-			switch content[1].Type {
-			case "blockquote", "callout", "codeBlock", "table":
+			switch next := content[1]; {
+			case next.Type == "blockquote", next.Type == "callout", next.Type == "codeBlock", next.Type == "table" && !needsMarkers(next):
 				content = content[1:]
-			case "bulletList", "orderedList", "taskList":
+			case isList(next.Type):
 			default:
 				first = "&nbsp;"
 			}
 		}
-		for j, child := range content {
+		under := within(content, false)
+		for j, p := range under {
+			s := p.md
+			if j == 0 && p.node.Type == "paragraph" && len(p.node.Content) == 0 {
+				s = first
+			}
 			if j > 0 {
 				// A nested list follows its text directly; anything else
-				// after a blank line.
-				if isList(child.Type) {
+				// after a blank line, which also ends a drawing, a fold and the like.
+				if isList(p.node.Type) && (startOf(p.node) == 1 || b.Len() == 0 && box == "") && isLines(under[j-1].node) {
 					b.WriteString("\n")
 				} else {
 					b.WriteString("\n\n")
 				}
-			}
-			s := block(child)
-			if child.Type == "paragraph" && len(child.Content) == 0 {
-				s = ""
-				if j == 0 {
-					s = first
-				}
-			}
-			if j > 0 && content[j-1].Type == "paragraph" && beginsEmpty(child) {
-				// Right under words, a marker with nothing after it is one more
-				// word of theirs, or a dash that makes them a heading.
-				mark, rest, _ := strings.Cut(s, "\n")
-				s = mark + " &nbsp;"
-				if rest != "" {
-					s += "\n" + rest
+				if beginsEmpty(p.node) {
+					// Right under words, a marker with nothing after it is one more
+					// word of theirs, or a dash that makes them a heading.
+					mark, rest, _ := strings.Cut(s, "\n")
+					s = strings.TrimSuffix(mark, " &nbsp;") + " &nbsp;"
+					if rest != "" {
+						s += "\n" + rest
+					}
 				}
 			}
 			b.WriteString(s)
+		}
+		if b.Len() == 0 && i == len(n.Content)-1 && (box != "" || !slices.ContainsFunc(n.Content, holdsWords)) {
+			// With nothing after it, some take the marker or the box for words.
+			b.WriteString("&nbsp;")
 		}
 		lines := strings.Split(b.String(), "\n")
 		for k := range lines {
@@ -281,10 +354,13 @@ func list(n *Node, alt bool) string {
 	return strings.Join(items, "\n")
 }
 
-// table writes a table: its first row is the header, as Markdown has it,
-// and each column takes the alignment its first cell has. A cell holds
-// one line of text, so its paragraphs and line breaks become spaces.
+// table writes a table. One whose cells each hold lines of text is written as
+// Markdown has it: its first row is the header, and each column takes the
+// alignment its first cell has. Any other is written with markers (richTable).
 func table(n *Node) string {
+	if needsMarkers(n) {
+		return richTable(n)
+	}
 	cols := 0
 	for _, r := range n.Content {
 		cols = max(cols, len(r.Content))
@@ -299,15 +375,7 @@ func table(n *Node) string {
 	for i, r := range n.Content {
 		cells := make([]string, cols)
 		for j, c := range r.Content {
-			var parts []string
-			for _, b := range c.Content {
-				if b.Type == "paragraph" || b.Type == "heading" {
-					parts = append(parts, inline(b.Content, true))
-				} else {
-					parts = append(parts, strings.ReplaceAll(block(b), "\n", " "))
-				}
-			}
-			cells[j] = strings.ReplaceAll(strings.Join(parts, " "), "|", `\|`)
+			cells[j], _ = cellLine(c)
 		}
 		out = append(out, line(cells))
 		if i == 0 {
@@ -329,6 +397,36 @@ func table(n *Node) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+// cellLine writes what a cell holds on one line, where that can be read back:
+// paragraphs of text, with <br> for a line break and two for the next paragraph.
+func cellLine(c *Node) (string, bool) {
+	parts := make([]string, 0, len(c.Content))
+	for i, p := range c.Content {
+		if p.Type != "paragraph" || caption(p.Content) != "" {
+			return "", false
+		}
+		content := withoutEndBreaks(p.Content)
+		if len(content) == 0 {
+			if len(c.Content) > 1 {
+				parts = append(parts, "&nbsp;")
+			}
+			continue
+		}
+		for j, n := range content {
+			broken := n.Type == "hardBreak" || n.IsText() && strings.HasPrefix(n.Text, "\n")
+			if broken && (j == 0 && i > 0 || j > 0 && (content[j-1].Type == "hardBreak" || strings.HasSuffix(content[j-1].Text, "\n"))) ||
+				strings.Contains(n.Text, "\n\n") || hasCode(n.Marks) && strings.Contains(n.Text, `\|`) {
+				return "", false
+			}
+		}
+		if last := content[len(content)-1]; strings.HasSuffix(last.Text, "\n") {
+			return "", false
+		}
+		parts = append(parts, inline(content, inCell))
+	}
+	return strings.ReplaceAll(strings.Join(parts, "<br><br>"), "|", `\|`), true
 }
 
 // plain is the text of a code block.
@@ -398,30 +496,55 @@ func withoutEndBreaks(nodes []*Node) []*Node {
 	return nodes
 }
 
-// inline writes text with its marks. In a heading, a hard break becomes a
-// space, since a heading is one line; at the end of a block it is left out.
-func inline(nodes []*Node, heading bool) string {
-	nodes = withoutEndBreaks(nodes)
-	var b strings.Builder
+// lineKind is where inline text goes, and so what its line breaks become.
+type lineKind int
+
+const (
+	inParagraph lineKind = iota
+	inHeading            // one line: a space
+	inCell               // one line of a table: <br>
+)
+
+// span is a stretch of inline Markdown: text, the asterisks and the like that
+// open or close a mark, or anything else.
+type span struct {
+	md   string
+	kind spanKind
+}
+
+type spanKind int
+
+const (
+	rawSpan spanKind = iota
+	textSpan
+	openSpan
+	closeSpan
+)
+
+// inline writes text with its marks. A hard break at the end is left out.
+func inline(nodes []*Node, kind lineKind) string {
+	nodes = marksOffSpaces(withoutEndBreaks(nodes))
+	var out []span
+	add := func(k spanKind, md string) {
+		if md != "" {
+			out = append(out, span{md, k})
+		}
+	}
 	type opened struct {
 		mark  Mark
 		delim string
 	}
 	var open []opened
-	last := func() byte {
-		s := b.String()
-		if s == "" {
-			return 0
-		}
-		return s[len(s)-1]
-	}
 	closeTo := func(keep int) {
 		for len(open) > keep {
 			o := open[len(open)-1]
-			if o.delim != "" {
-				b.WriteString(o.delim)
-			} else {
-				b.WriteString(closeMark(o.mark))
+			switch {
+			case o.delim != "":
+				add(closeSpan, o.delim)
+			case o.mark.Type == "strike":
+				add(closeSpan, "~~")
+			default:
+				add(rawSpan, closeMark(o.mark))
 			}
 			open = open[:len(open)-1]
 		}
@@ -448,10 +571,13 @@ func inline(nodes []*Node, heading bool) string {
 	for i, n := range nodes {
 		if n.Type == "hardBreak" {
 			closeTo(0)
-			if heading {
-				b.WriteString(" ")
-			} else {
-				b.WriteString("\\\n")
+			switch kind {
+			case inHeading:
+				add(rawSpan, " ")
+			case inCell:
+				add(rawSpan, "<br>")
+			default:
+				add(rawSpan, "\\\n")
 				at = nextLine
 			}
 			continue
@@ -459,8 +585,8 @@ func inline(nodes []*Node, heading bool) string {
 		if n.Type == "image" {
 			// An image carries no marks: those around it close first.
 			closeTo(0)
-			b.WriteString(image(n))
-			b.WriteString(imageExtras(n))
+			alone := kind == inParagraph && len(nodes) == 1
+			add(rawSpan, image(n)+imageExtras(n, alone))
 			at = midLine
 			continue
 		}
@@ -472,11 +598,19 @@ func inline(nodes []*Node, heading bool) string {
 		keep := prefix(marks)
 		closeTo(keep)
 		body := n.Text
+		switch kind {
+		case inHeading:
+			body = strings.ReplaceAll(body, "\n", " ")
+		case inCell:
+			if i == 0 && strings.HasPrefix(body, "\n") {
+				at = midLine
+			}
+		}
 		// Spaces at the edges of marked text go outside the marks that
 		// open or close there, where Markdown expects them.
 		if len(marks) > keep && !code && delimited(marks[keep:]) {
 			trimmed := strings.TrimLeft(body, " \t")
-			b.WriteString(escape(body[:len(body)-len(trimmed)], at))
+			add(textSpan, escape(body[:len(body)-len(trimmed)], at))
 			if len(trimmed) < len(body) {
 				at = midLine
 			}
@@ -489,16 +623,18 @@ func inline(nodes []*Node, heading bool) string {
 				// After an asterisk, another would run into it: underscores
 				// say the same and stay apart.
 				c := "*"
-				if last() == '*' {
+				if len(out) > 0 && strings.HasSuffix(out[len(out)-1].md, "*") {
 					c = "_"
 				}
 				delim = c
 				if m.Type == "bold" {
 					delim = c + c
 				}
-				b.WriteString(delim)
+				add(openSpan, delim)
+			case "strike":
+				add(openSpan, "~~")
 			default:
-				b.WriteString(openMark(m))
+				add(rawSpan, openMark(m))
 			}
 			open = append(open, opened{m, delim})
 		}
@@ -516,19 +652,146 @@ func inline(nodes []*Node, heading bool) string {
 			trail = body[len(trimmed):]
 			body = trimmed
 		}
-		if code {
-			b.WriteString(codeSpan(body))
-		} else {
-			b.WriteString(escape(body, at))
+		switch {
+		case code:
+			if kind == inCell {
+				body = strings.ReplaceAll(body, "\n", " ")
+			}
+			add(rawSpan, codeSpan(body))
+		case kind == inCell:
+			for k, line := range strings.Split(body, "\n") {
+				if k > 0 {
+					add(rawSpan, "<br>")
+				}
+				add(textSpan, escape(line, at))
+				at = midLine
+			}
+		default:
+			add(textSpan, escape(body, at))
 		}
 		at = midLine
 		if trail != "" {
 			closeTo(next)
-			b.WriteString(trail)
+			add(textSpan, trail)
 		}
 	}
 	closeTo(0)
+	return joinSpans(out)
+}
+
+// marksOffSpaces takes bold and the like off text that is only spaces, unless
+// they go on at both sides of it: Markdown has none around nothing.
+func marksOffSpaces(nodes []*Node) []*Node {
+	blank := func(n *Node) bool {
+		return n.IsText() && !hasCode(n.Marks) && strings.Trim(n.Text, " \t") == ""
+	}
+	has := func(i int, m Mark) bool {
+		return i >= 0 && i < len(nodes) && slices.ContainsFunc(nodes[i].Marks, func(o Mark) bool { return sameMarks([]Mark{o}, []Mark{m}) })
+	}
+	out := nodes
+	for i := 0; i < len(nodes); i++ {
+		if !blank(nodes[i]) || !delimited(nodes[i].Marks) {
+			continue
+		}
+		var keep []Mark
+		for _, m := range nodes[i].Marks {
+			if !delimited([]Mark{m}) || has(i-1, m) && has(i+1, m) {
+				keep = append(keep, m)
+			}
+		}
+		if len(keep) == len(nodes[i].Marks) {
+			continue
+		}
+		if &out[0] == &nodes[0] {
+			out = slices.Clone(nodes)
+			nodes = out
+		}
+		out[i] = &Node{Type: "text", Text: out[i].Text, Marks: keep}
+		// The one before may have kept a mark for the sake of this one.
+		i = max(i-2, -1)
+	}
+	return Normalize(&Node{Type: "paragraph", Content: out}).Content
+}
+
+// joinSpans puts inline Markdown together. Asterisks open or close a mark only
+// where a word meets them, or no word is on the other side: after "**so.**" a
+// letter would leave them as asterisks. The character in the way is written as
+// a reference, which is no letter to whoever looks for one.
+func joinSpans(spans []span) string {
+	after := func(i int) rune {
+		for i++; i < len(spans); i++ {
+			if r, _ := utf8.DecodeRuneInString(spans[i].md); spans[i].md != "" {
+				return r
+			}
+		}
+		return 0
+	}
+	before := func(i int) rune {
+		for i--; i >= 0; i-- {
+			if r, _ := utf8.DecodeLastRuneInString(spans[i].md); spans[i].md != "" {
+				return r
+			}
+		}
+		return 0
+	}
+	// tildeApart keeps a tilde before the two of a strikethrough apart from them.
+	tildeApart := func(i int) {
+		if i > 0 && spans[i].md == "~~" && spans[i-1].kind == textSpan && strings.HasSuffix(spans[i-1].md, `\~`) {
+			spans[i-1].md = strings.TrimSuffix(spans[i-1].md, `\~`) + "&#126;"
+		}
+	}
+	reference := func(i, step int) {
+		for i += step; i >= 0 && i < len(spans); i += step {
+			s := spans[i].md
+			if s == "" {
+				continue
+			}
+			if spans[i].kind != textSpan {
+				return
+			}
+			if step > 0 {
+				r, n := utf8.DecodeRuneInString(s)
+				spans[i].md = "&#" + strconv.Itoa(int(r)) + ";" + s[n:]
+			} else {
+				r, n := utf8.DecodeLastRuneInString(s)
+				spans[i].md = s[:len(s)-n] + "&#" + strconv.Itoa(int(r)) + ";"
+			}
+			return
+		}
+	}
+	for i, s := range spans {
+		switch s.kind {
+		case openSpan:
+			tildeApart(i)
+			if r := after(i); r != 0 && unicode.IsSpace(r) {
+				reference(i, 1)
+			}
+			if !isWord(after(i)) && !isApart(before(i)) {
+				reference(i, -1)
+			}
+		case closeSpan:
+			tildeApart(i)
+			if r := before(i); r != 0 && unicode.IsSpace(r) {
+				reference(i, -1)
+			}
+			if (!isWord(before(i)) || s.md[0] == '_') && !isApart(after(i)) {
+				reference(i, 1)
+			}
+		}
+	}
+	var b strings.Builder
+	for _, s := range spans {
+		b.WriteString(s.md)
+	}
 	return b.String()
+}
+
+// isWord and isApart say what every reader takes for part of a word, and for
+// none. They do not agree on emoji and the like, which are neither.
+func isWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+
+func isApart(r rune) bool {
+	return r == 0 || unicode.IsSpace(r) || r < 128 && !isWord(r) && r > ' '
 }
 
 // image writes an image: ![alt](src "title").
@@ -866,7 +1129,7 @@ func readOne(n ast.Node, src []byte) *Node {
 		}
 		return &Node{Type: "paragraph", Content: content}
 	case *ast.Heading:
-		return &Node{Type: "heading", Attrs: map[string]any{"level": int64(b.Level)}, Content: readInline(n, src)}
+		return &Node{Type: "heading", Attrs: map[string]any{"level": int64(b.Level)}, Content: imageMarkers(readInline(n, src))}
 	case *ast.ThematicBreak:
 		return &Node{Type: "horizontalRule"}
 	case *ast.FencedCodeBlock:
@@ -881,7 +1144,12 @@ func readOne(n ast.Node, src []byte) *Node {
 		if c := readCallout(b, src); c != nil {
 			return c
 		}
-		return &Node{Type: "blockquote", Content: readBlocks(n, src)}
+		content := readBlocks(n, src)
+		if len(content) == 0 {
+			// The editor deletes a quote with nothing in it, and what holds it.
+			content = []*Node{{Type: "paragraph"}}
+		}
+		return &Node{Type: "blockquote", Content: content}
 	case *ast.HTMLBlock:
 		var s strings.Builder
 		for i := 0; i < b.Lines().Len(); i++ {
@@ -949,6 +1217,11 @@ func readList(b *ast.List, src []byte) []*Node {
 		cur.Content = append(cur.Content, it)
 	}
 	return out
+}
+
+// holdsWords reports whether a list item holds more than an empty line.
+func holdsWords(item *Node) bool {
+	return len(item.Content) > 1 || len(item.Content) == 1 && (item.Content[0].Type != "paragraph" || len(item.Content[0].Content) > 0)
 }
 
 // beginsEmpty reports whether a list's first item is written as its marker
@@ -1060,7 +1333,7 @@ func readTable(t *extast.Table, src []byte) *Node {
 		}
 		row := &Node{Type: "tableRow"}
 		for c := r.FirstChild(); c != nil; c = c.NextSibling() {
-			cell := &Node{Type: kind, Content: []*Node{{Type: "paragraph", Content: readCellInline(c, src)}}}
+			cell := &Node{Type: kind, Content: readCell(c, src)}
 			if tc, ok := c.(*extast.TableCell); ok {
 				switch tc.Alignment {
 				case extast.AlignLeft:
@@ -1096,6 +1369,7 @@ func readCallout(q *ast.Blockquote, src []byte) *Node {
 	// The marker's line goes from the first paragraph, and the paragraph
 	// with it when that was all it held.
 	p := content[0]
+	p.Content = readInline(para, src)
 	for len(p.Content) > 0 {
 		c := p.Content[0]
 		if c.Type == "hardBreak" {
@@ -1115,6 +1389,8 @@ func readCallout(q *ast.Blockquote, src []byte) *Node {
 		content = content[1:]
 	} else if isBlankText(p.Content) {
 		p.Content = nil
+	} else {
+		p.Content = imageMarkers(p.Content)
 	}
 	if len(content) == 0 {
 		content = []*Node{{Type: "paragraph"}}
@@ -1153,10 +1429,29 @@ var htmlMarks = map[string]string{
 
 var htmlTag = regexp.MustCompile(`^<(/?)([a-zA-Z]+)\s*/?>$`)
 
-// readCellInline reads a table cell's text, where the editor reads HTML,
-// even a line break, as text.
-func readCellInline(n ast.Node, src []byte) []*Node {
-	return readInlineIn(n, src, true)
+// readCell reads a table cell, where the editor reads HTML as text, but for a
+// line break: two of them begin a new paragraph.
+func readCell(n ast.Node, src []byte) []*Node {
+	var out []*Node
+	var line []*Node
+	end := func() {
+		content := imageMarkers(line)
+		if isBlankText(content) {
+			content = nil
+		}
+		out, line = append(out, &Node{Type: "paragraph", Content: content}), nil
+	}
+	content := readInlineIn(n, src, true)
+	for i := 0; i < len(content); i++ {
+		if content[i].Type == "hardBreak" && i+1 < len(content) && content[i+1].Type == "hardBreak" {
+			end()
+			i++
+			continue
+		}
+		line = append(line, content[i])
+	}
+	end()
+	return out
 }
 
 func readInline(n ast.Node, src []byte) []*Node {
@@ -1256,11 +1551,11 @@ func readInlineIn(n ast.Node, src []byte, cell bool) []*Node {
 			case *ast.RawHTML:
 				raw := rawText(t, src)
 				// A highlight or a font and size, read only when closed later, as the editor does.
-				if mark, closing, ok := readHTMLMark(raw); ok && !cell && closes.later(c, closing) {
+				if mark, closing, ok := readHTMLMark(raw); ok && closes.later(c, closing) {
 					marks = append(marks, mark)
 					continue
 				}
-				if want := htmlCloses[strings.ToLower(raw)]; want != "" && !cell {
+				if want := htmlCloses[strings.ToLower(raw)]; want != "" {
 					found := false
 					for i := len(marks) - 1; i >= 0 && !found; i-- {
 						if marks[i].Type == want {
@@ -1278,7 +1573,7 @@ func readInlineIn(n ast.Node, src []byte, cell bool) []*Node {
 					name = strings.ToLower(m[2])
 				}
 				switch {
-				case cell:
+				case cell && name != "br" && name != "u":
 					add(raw)
 				case name == "br":
 					push(&Node{Type: "hardBreak"})

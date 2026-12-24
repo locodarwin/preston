@@ -628,7 +628,7 @@ var (
 	bulletPattern    = regexp.MustCompile(`^(\s*)[-*+]\s+`)
 	rulePattern      = regexp.MustCompile(`^\s*(?:[-*_]\s*){3,}$`)
 	linkPattern      = regexp.MustCompile(`\[([^\]\n]{1,500})\]\(((?:https?|mailto):[^)\s]+)\)`)
-	imagePattern     = regexp.MustCompile(`!\[([^\]\n]{0,500})\]\(([^)\s]+)\)(?:<!-- preston:image (?:100|[1-9][0-9]|auto)(?: (?:left|center|right))? -->)?`)
+	imagePattern     = regexp.MustCompile(`!\[([^\]\n]{0,500})\]\(([^)\s]+)\)(?:<!-- preston:image (?:100|[1-9][0-9]|auto)(?: (?:left|center|right))?(?: "[^"<>\n]*")? -->)?`)
 	codeSpanPattern  = regexp.MustCompile("`([^`\n]+)`")
 	strongPattern    = regexp.MustCompile(`\*\*([^*\n]+?)\*\*|__([^_\n]+?)__|~~([^~\n]+?)~~`)
 	emPattern        = regexp.MustCompile(`(^|[^\w*])\*([^*\s](?:[^*\n]*?[^*\s])?)\*`)

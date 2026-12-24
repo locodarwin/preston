@@ -106,6 +106,24 @@ const HAND: [string, string][] = [
 	['loose list', '- one\n\n  more of one\n- two'],
 	['list in a quote', '> - in quote\n>\n> after'],
 	['quote', '> quote line\n> more'],
+	['an empty quote', '>\n\nafter'],
+	[
+		'an empty quote alone in columns, a fold and a box',
+		'<!-- preston:columns -->\n\n>\n\n<!-- preston:column -->\n\nb\n\n<!-- preston:end -->\n\n<details>\n<summary>T</summary>\n\n>\n\n</details>\n\n> [!NOTE]\n> >'
+	],
+	['a divider in an item after an empty number', '1. \n2. Harbor\n\n   ---\n3. Fish\n\nafter'],
+	[
+		'a table whose markers hold text outside its cells stays text',
+		'<!-- preston:table -->\n\nwords\n\n<!-- preston:row -->\n\n<!-- preston:cell -->\n\na\n\n<!-- preston:table-end -->'
+	],
+	[
+		'a table of markers without its end stays text',
+		'<!-- preston:table -->\n\n<!-- preston:row -->\n\nwords'
+	],
+	[
+		'line breaks in a table cell',
+		'| h |\n| --- |\n| a<br>b <BR/> **c<br />d**<br><br>`e<br>` &lt;br> |'
+	],
 	['nested quote', '> outer\n>\n> > inner'],
 	['code block', '```js\nconst a = 1;\nconsole.log(a);\n```'],
 	['code block without a language', '```\nplain\n  indented\n```'],
@@ -309,6 +327,10 @@ const t = (text: string, marks?: (string | { type: string; attrs: object })[]): 
 const p = (...content: JSONContent[]): JSONContent =>
 	content.length ? { type: 'paragraph', content } : { type: 'paragraph' };
 const li = (...content: JSONContent[]): JSONContent => ({ type: 'listItem', content });
+const ul = (...items: string[]): JSONContent => ({
+	type: 'bulletList',
+	content: items.map((s) => li(p(t(s))))
+});
 const task = (checked: boolean, ...content: JSONContent[]): JSONContent => ({
 	type: 'taskItem',
 	attrs: { checked },
@@ -552,6 +574,158 @@ const EDITOR: [string, JSONContent[]][] = [
 			}
 		]
 	],
+	...['columns', 'fold', 'drawing', 'divider', 'table'].flatMap(
+		(what): [string, JSONContent[]][] => {
+			const blocks: Record<string, JSONContent> = {
+				columns: {
+					type: 'columns',
+					attrs: { layout: '1:1' },
+					content: ['Sun', 'Shade'].map((s) => ({ type: 'column', content: [p(t(s))] }))
+				},
+				fold: {
+					type: 'fold',
+					attrs: { open: true },
+					content: [{ type: 'foldTitle', content: [t('Nets')] }, p(t('mended')), p()]
+				},
+				drawing: {
+					type: 'drawingEmbed',
+					attrs: {
+						id: '7f3a91c2-6a0e-4d1b-9c55-2e8b7d10f4aa',
+						name: 'Request flow',
+						src: '/files/flow.png',
+						size: 50
+					}
+				},
+				divider: { type: 'horizontalRule' },
+				table: { type: 'table', content: [row('tableHeader', [[p(t('h'))]])] }
+			};
+			const list = (type: string, item: string, attrs?: object) => ({
+				type,
+				...(attrs ? { attrs } : {}),
+				content: [
+					{ type: item, content: [p(t('Harbor')), blocks[what], p(t('after'))] },
+					{ type: item, content: [p(), blocks[what]] },
+					{ type: item, content: [p(t('Fish'))] }
+				]
+			});
+			return [
+				[
+					`${what} in lists`,
+					[
+						list('bulletList', 'listItem'),
+						list('orderedList', 'listItem', { start: 9 }),
+						list('taskList', 'taskItem')
+					]
+				],
+				[
+					`${what} in a table cell`,
+					[
+						{
+							type: 'table',
+							content: [
+								row('tableHeader', [[p(t('a'))], [p(t('b'))]], ['left', 'right']),
+								row(
+									'tableCell',
+									[[blocks[what]], [p(t('one')), blocks[what], p()]],
+									['left', 'right']
+								)
+							]
+						},
+						p(t('End'))
+					]
+				]
+			];
+		}
+	),
+	[
+		'table with cells across columns and rows',
+		[
+			{
+				type: 'table',
+				content: [
+					{
+						type: 'tableRow',
+						content: [
+							{ type: 'tableHeader', attrs: { colspan: 2 }, content: [p(t('both'))] },
+							{ type: 'tableHeader', attrs: { rowspan: 2, align: 'center' }, content: [p()] }
+						]
+					},
+					row('tableCell', [[p(t('1'))], [p(t('2'))]])
+				]
+			}
+		]
+	],
+	[
+		'table with marks, breaks, pictures and empty lines in its cells',
+		[
+			{
+				type: 'table',
+				content: [
+					row('tableHeader', [[p(t('h', ['underline']))]]),
+					row('tableCell', [
+						[
+							p(
+								t('x', [{ type: 'highlight', attrs: { color: 'green' } }]),
+								{ type: 'hardBreak' },
+								t('<br>')
+							)
+						]
+					]),
+					row('tableCell', [[p(t('one')), p(), p(t('two'))]]),
+					row('tableCell', [
+						[
+							p({
+								type: 'image',
+								attrs: { src: '/a.png', alt: '', title: null, size: 50, side: 'left' }
+							})
+						]
+					])
+				]
+			}
+		]
+	],
+	[
+		'pictures with captions among words, in a heading and in a cell',
+		[
+			p(t('see '), {
+				type: 'image',
+				attrs: { src: '/a.png', alt: 'a', title: null, caption: 'North "bed" --> 1' }
+			}),
+			{
+				type: 'heading',
+				attrs: { level: 2 },
+				content: [
+					{ type: 'image', attrs: { src: '/a.png', alt: 'a', title: null, size: 50 } },
+					t(' Plan')
+				]
+			}
+		]
+	],
+	[
+		'marks right before and after letters',
+		[
+			p(t('so', ['bold', 'italic']), t('on')),
+			p(t('on'), t('(so)', ['bold']), t('on')),
+			p(t('so.', ['bold', 'strike']), t('next', ['italic']), t('one')),
+			p(t('so', ['bold', 'underline']), t('😀'), t('😀', ['italic']), t('x'))
+		]
+	],
+	['spaces alone in bold', [p(t('a', ['bold']), t(' '), t(' ', ['bold']), t('b'))]],
+	[
+		'lists in lists that do not begin with 1, or are two of a kind',
+		[
+			{
+				type: 'bulletList',
+				content: [
+					li(p(t('a')), { type: 'orderedList', attrs: { start: 7 }, content: [li(p(t('b')))] }),
+					li(p(t('c')), ul('d'), ul('e')),
+					li(p(t('f')), p(), p(t('g')))
+				]
+			},
+			{ type: 'orderedList', attrs: { start: 0 }, content: [li(p(t('z')))] }
+		]
+	],
+	['a box that begins with a divider', [box('note', { type: 'horizontalRule' }, p(t('x')))]],
 	['table without a header row', [{ type: 'table', content: [row('tableCell', [[p(t('x'))]])] }]],
 	['image', [p(img('/files/a.png', 'A seedling', 'Spring'))]],
 	['image between bold text', [p(t('see ', ['bold']), img('/b.png', 'b'), t(' here', ['bold']))]],
