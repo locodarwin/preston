@@ -393,6 +393,21 @@ describe('a picture that fails to go', () => {
 		expect(tries.map((t) => t - back)).toEqual([0, 1, 3]);
 	});
 
+	it('and an edit too, also when a try from before fails just after', async () => {
+		const cut = vi.spyOn(api, 'POST').mockRejectedValue(new ApiError('network', 'offline', 0));
+		await engine.mutate(ws, 'subnotebook', 's1', { name: 'Harbor' });
+		// Its own try, a moment after it was made, is over.
+		await vi.waitFor(() => expect(cut).toHaveBeenCalled());
+		// The wait has grown to half a minute by then.
+		for (let i = 0; i < 8; i++) await engine.flush();
+		window.dispatchEvent(new Event('online'));
+		await engine.flush();
+		cut.mockRestore();
+		// The clock goes on as it looks: two seconds, of the thirty there were to wait.
+		const isSent = () => expect(changes.some((c) => c.id === 's1')).toBe(true);
+		await vi.waitFor(isSent, { timeout: 2000 });
+	});
+
 	it('is not sent again at once to a server that answers that it is busy', async () => {
 		await keep('boat.png');
 		window.dispatchEvent(new Event('online'));
