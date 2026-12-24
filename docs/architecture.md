@@ -429,6 +429,10 @@ While someone types in the Markdown view, what others change shows in it soon af
 
 Undo is each person's own and lives with the open note: it takes back and brings back only what they did there, still works when the note is moved while it is open, and starts anew after a reload. `docs/undo.ts` is Yjs's undo with its faults put right, and every live text uses it.
 
+Two notes side by side may be the same note. Its two editors then share one live document (`sync/openDoc.ts`), so what is typed in one is in the other at once, and words deleted in one are not taken for words lost by the other. Others see one cursor, that of the side being written in. Each editor has an undo of its own, and `writingBy` in `docs/undo.ts` tells whose a change is. A note shown inside another is only read, and has a copy to itself.
+
+Math, a link to one paragraph and a note shown inside another add no kinds of nodes. A formula is code between two dollars or a code block named `math` (`docs/math.ts`), a paragraph is named by its place in the live document and its words (`docs/paragraphLink.ts`), and a shown note is a link alone in its paragraph with the title "Shown here" (`docs/shownIn.ts`). So the server and an app that does not know them keep them as they are.
+
 When nobody else has taken away, moved or written in what a step changed, the step goes back exactly. Otherwise it is looked at first (`docs/undoLook.ts`). What it brings back goes beside the words it stood by, wherever those are now. A step that would put words there twice, take away what somebody else wrote, or leave a list or table the editor would clear away is passed over, and undo goes on to the one before.
 
 ### Pictures on their way

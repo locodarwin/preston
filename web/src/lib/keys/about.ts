@@ -16,6 +16,7 @@ export const ABOUT: Partial<Record<CommandId, string>> = {
 	'doc.focus': 'In a note that is open: the note alone fills the window. Escape leaves it too.',
 	'doc.read': 'In a note that is open: nothing in it can be changed until you leave it.',
 	'doc.fold': 'In a note: the heading the cursor is at, or the one it is under.',
+	'note.beside': 'In a window with room for two.',
 	'tab.next': 'With notes in tabs, which Settings, Preferences turns on.',
 	'tab.before': 'With notes in tabs.',
 	'tab.close': 'With notes in tabs. The note itself stays.',

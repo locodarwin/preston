@@ -360,14 +360,34 @@ export function undoOf(
 	return um;
 }
 
+/** The undo of the editor that is writing, where two have the same text. */
+let active: Y.UndoManager | undefined;
+
+/**
+ * Has one editor write in the live text. Another editor of the same text, side by side with
+ * it, has an undo of its own, which leaves this be as it does what somebody else writes.
+ */
+export function writingBy<T>(undo: Y.UndoManager | undefined, write: () => T): T {
+	const before = active;
+	active = undo;
+	try {
+		return write();
+	} finally {
+		active = before;
+	}
+}
+
 /**
  * The undo of a note's or a note's editor, for Tiptap's Collaboration to use in
  * place of the one it makes, with the same settings:
  * `yUndoOptions: { undoManager: noteUndo(fragment) }`.
  */
-export const noteUndo = (frag: Y.XmlFragment): Y.UndoManager =>
-	undoOf(frag, {
+export function noteUndo(frag: Y.XmlFragment): Y.UndoManager {
+	const undo: Y.UndoManager = undoOf(frag, {
 		trackedOrigins: new Set([ySyncPluginKey]),
 		deleteFilter: isEmptied,
-		captureTransaction: (tr) => tr.meta.get('addToHistory') !== false
+		captureTransaction: (tr) =>
+			tr.meta.get('addToHistory') !== false && (!active || active === undo)
 	});
+	return undo;
+}

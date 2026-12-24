@@ -97,6 +97,22 @@
 	/>. A phone's screen shows no tabs.
 </p>
 
+<h2 id="beside" tabindex="-1">Two notes side by side</h2>
+<p>
+	Choose Show another note beside from a note's More menu<Keys
+		id="note.beside"
+		lead=", or press "
+		trail=""
+		otherwise=""
+	/>, then choose the note. You can write in both. A link in the note beside opens there, and Open
+	shows that note by itself. The same note can be on both sides, to see two parts of it at once.
+	Undo takes back what you did on the side you are writing in.
+</p>
+<p>
+	The note beside takes the place of the contents panel, and needs a window with room for two. This
+	device remembers it.
+</p>
+
 <h2 id="templates" tabindex="-1">Templates</h2>
 <p>
 	A template gives a new note fields to fill in, headings to write under and
