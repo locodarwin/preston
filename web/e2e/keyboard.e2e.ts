@@ -215,8 +215,7 @@ test('a subnotebook made with only the keyboard', async ({ page }) => {
 	await page.keyboard.type('Typed name');
 	// The color is one stop, chosen with the arrows.
 	await page.keyboard.press('Tab');
-	const colors = dialog.getByRole('group', { name: 'Color' });
-	await expect(colors.getByRole('radio', { checked: true })).toBeFocused();
+	await expect(dialog.getByRole('radio', { checked: true }).first()).toBeFocused();
 	expect(await focusState(page)).toMatchObject({ marked: true });
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('Enter');

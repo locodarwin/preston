@@ -153,8 +153,10 @@ func TestCheckSchema(t *testing.T) {
 // changes: it shows the note as one without a title (TestADayOnAnOlderDevice).
 // Then icons, how a subnotebook is sorted, pinned and archived notes, and favorites: such an
 // app sends none of them, lists every note by hand, and passes over favorites.
+// Then more kinds of shapes in a drawing, groups and layers among them. Such an app draws one
+// it does not know as a box, and keeps what it does not know of a style.
 var fingerprints = map[int]string{
-	1: "15289fd165a77f08",
+	1: "7f6111dadbb92f8c",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

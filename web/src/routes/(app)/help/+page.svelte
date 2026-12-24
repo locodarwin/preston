@@ -9,6 +9,7 @@
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import { untrack, type Component } from 'svelte';
+	import Kbd from '#lib/components/Kbd.svelte';
 	import Keys from '#lib/components/help/Keys.svelte';
 	import { announce } from '#lib/announce.svelte.js';
 	import { HELP_GROUPS, topic } from '#lib/help/index.js';
@@ -27,7 +28,16 @@
 	afterNavigate(() => {
 		query = fromAddress();
 	});
-	const hits = $derived(searchHelp(query));
+	// Loaded once something is searched for, and found without when it can't be.
+	let drawing = $state.raw<typeof import('#lib/keys/drawing.js').DRAWING_KEYS>();
+	$effect(() => {
+		if (query.trim() && !drawing)
+			import('#lib/keys/drawing.js').then(
+				(m) => (drawing = m.DRAWING_KEYS),
+				() => {}
+			);
+	});
+	const hits = $derived(searchHelp(query, drawing));
 
 	$effect(() => {
 		const q = query.trim();
@@ -109,12 +119,13 @@
 	<div class="column">
 		{#if hits.length}
 			<ul class="results" aria-label="Help results">
-				{#each hits as h (`${helpHref(h)} ${h.command ?? ''}`)}
+				{#each hits as h (`${helpHref(h)} ${h.title}`)}
 					<li>
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in helpHref, with a fragment -->
 						<a href={helpHref(h)}>{h.title}</a>
 						<span class="hint">{h.context}</span>
 						{#if h.command}<Keys id={h.command} />{/if}
+						{#each h.keys ?? [] as b (b)}<Kbd binding={b} />{/each}
 					</li>
 				{/each}
 			</ul>

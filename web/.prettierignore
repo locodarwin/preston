@@ -10,3 +10,6 @@ bun.lockb
 
 # Written by scripts/omarchy-themes.mjs, a theme a line
 /src/lib/theme/presets/
+
+# Drawings as they were drawn before the larger editor, a line each
+/src/lib/drawing/testdata/

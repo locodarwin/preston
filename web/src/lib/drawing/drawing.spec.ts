@@ -1,35 +1,49 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-	alignTo,
-	boundsOf,
-	DRAWING_STARTERS,
-	drawingSvg,
-	endsOf,
-	fillToken,
-	heightFor,
-	roughMeasure,
-	routeOf,
-	shapeLabel,
-	shapeOf,
-	strokeToken,
-	wrapText,
-	type Paint,
-	type Shape
-} from './drawing';
+import { shapeOf } from '../drawingRows';
+import { boundsOf, endsOf, routeOf, alignTo } from './geometry';
+import { shapeFrom, type Shape } from './model';
+import { drawingSvg, fillToken, inOrder, strokeToken, type Paint } from './paint';
+import { DRAWING_STARTERS } from './starters';
+import { heightFor, roughMeasure, wrapText } from './text';
+import { drawingSummary, shapeLabel } from './words';
 
-const shape = (over: Partial<Shape>): Shape => ({
-	id: 's',
-	drawingId: 'd',
-	kind: 'rect',
-	box: { x: 0, y: 0, w: 100, h: 50 },
-	points: null,
-	text: '',
-	style: {},
-	fromId: null,
-	toId: null,
-	imageId: null,
-	sortKey: 'a0',
-	...over
+const shape = (over: Partial<Shape>): Shape =>
+	shapeFrom({ id: 's', kind: 'rect', box: { x: 0, y: 0, w: 100, h: 50 }, sortKey: 'a0', ...over });
+const map = (...all: Shape[]) => new Map(all.map((s) => [s.id, s]));
+const paint: Paint = {
+	color: (t) => `paint-${t}`,
+	measure: roughMeasure,
+	font: 'Inter',
+	image: () => null
+};
+
+interface Before {
+	name: string;
+	rows: { id: string; values: Record<string, unknown> }[];
+	order: string[];
+	labels: string[];
+	svg: string;
+	summary: string;
+}
+describe('a drawing made before', () => {
+	const all = JSON.parse(
+		readFileSync(new URL('./testdata/before.json', import.meta.url), 'utf8')
+	) as Before[];
+	const was: Paint = {
+		color: (t) => `var(--${t})`,
+		measure: roughMeasure,
+		font: 'Inter, "A B"',
+		image: (id) => (id === 'none' ? null : `/file/${id}?a=1&b=2`)
+	};
+	it.each(all.map((d) => [d.name, d] as const))('%s is drawn as it was, to the letter', (_, d) => {
+		const shapes = d.rows.map((r) => shapeOf(r.id, r.values));
+		const byId = map(...shapes);
+		expect(inOrder(shapes).map((s) => s.id)).toEqual(d.order);
+		expect(inOrder(shapes).map((s) => shapeLabel(s, byId))).toEqual(d.labels);
+		expect(drawingSummary(shapes)).toBe(d.summary);
+		expect(drawingSvg(shapes, was, d.name, '#fff')).toBe(d.svg);
+	});
 });
 
 describe('drawings', () => {
@@ -106,12 +120,6 @@ describe('drawings', () => {
 	});
 
 	it('write a picture in the colors given, with nothing to run', () => {
-		const paint: Paint = {
-			color: (t) => `paint-${t}`,
-			measure: roughMeasure,
-			font: 'Inter',
-			image: () => null
-		};
 		const svg = drawingSvg([shape({ text: 'A <b> & c' })], paint, 'Flow', 'paint-note');
 		expect(svg).toContain('<title>Flow</title>');
 		expect(svg).toContain('A &lt;b&gt; &amp; c');

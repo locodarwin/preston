@@ -446,6 +446,10 @@ While someone types in the Markdown view, what others change shows in it soon af
 
 Undo is each person's own and lives with the open note: it takes back and brings back only what they did there, still works when the note is moved while it is open, and starts anew after a reload. `docs/undo.ts` is Yjs's undo with its faults put right, and every live text uses it.
 
+Two notes side by side may be the same note. Its two editors then share one live document (`sync/openDoc.ts`), so what is typed in one is in the other at once, and words deleted in one are not taken for words lost by the other. Others see one cursor, that of the side being written in. Each editor has an undo of its own, and `writingBy` in `docs/undo.ts` tells whose a change is. A note shown inside another is only read, and has a copy to itself.
+
+Math, a link to one paragraph and a note shown inside another add no kinds of nodes. A formula is code between two dollars or a code block named `math` (`docs/math.ts`), a paragraph is named by its place in the live document and its words (`docs/paragraphLink.ts`), and a shown note is a link alone in its paragraph with the title "Shown here" (`docs/shownIn.ts`). So the server and an app that does not know them keep them as they are.
+
 When nobody else has taken away, moved or written in what a step changed, the step goes back exactly. Otherwise it is looked at first (`docs/undoLook.ts`). What it brings back goes beside the words it stood by, wherever those are now. A step that would put words there twice, take away what somebody else wrote, or leave a list or table the editor would clear away is passed over, and undo goes on to the one before.
 
 ### Pictures on their way
@@ -504,6 +508,12 @@ They are anyone's, so nothing in one runs, fetches anything or holds the page up
 - Word (`word.ts`, `drawWord.ts`, `WordView.svelte`): docx-preview draws it, in the page, where it can't be interrupted. It never sees the file. The worker writes a new one of only the parts that are drawn, once their elements, letters, depth, styles, lists and pictures are within limits. Every element docx-preview asks for is made by us from a list of allowed ones, and drawing ends past 60,000 of them or 1.5 seconds. Its CSS is read by the browser and only rules for the document's own classes that name no address are kept. The frame it is drawn in runs no scripts, and its own content policy allows only the file's pictures and the app's fonts.
 
 `e2e/office.e2e.ts` opens a file that points at another server in every way we know and expects no request, and files made to be slow, which must not hold the page up for 2 seconds.
+
+### Drawings, and SVG files
+
+The drawing editor is in `web/src/lib/drawing/`, and its README says how it works and how another app can have it. It reaches the app through one object, which `components/drawing/DrawingEditor.svelte` makes. Groups and layers are rows of `drawing_shape` like any shape, and what is in one names it in its style, so an app that does not know them draws the shapes where they are and keeps the rest.
+
+An SVG file that someone opens as a drawing is anyone's. It is read as text by a reader of our own, never by the browser, within limits (10 million letters, 50,000 elements, 100 deep). Shapes are made of what can be one. Parts with gradients, filters or masks are written anew as pictures, from lists of allowed elements and attributes, and may name nothing outside themselves. The pictures in a drawing that is saved as a file go through the same. The server checks each shape's kind, numbers and colors.
 
 ### What takes up room, and Tidy
 

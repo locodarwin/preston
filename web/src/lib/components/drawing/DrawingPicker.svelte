@@ -1,17 +1,26 @@
 <script lang="ts">
-	// Choosing how a new drawing starts: blank, or with a few shapes to
-	// change. Loaded with the editor's tools (DocTools).
-	import { DRAWING_STARTERS, type DrawingStarter } from '../../drawing';
+	// Choosing how a new drawing starts: blank, with a few shapes to change,
+	// or as an SVG file. Loaded with the editor's tools (DocTools).
+	import { DRAWING_STARTERS } from '../../drawing';
+	import { part } from '../../part';
+	import type { NewDrawing } from '../../sync/drawings.svelte';
+	import { keyBetween } from '../../sync/sortkey';
+	import { toasts } from '../../toasts.svelte';
+	import { uploadImages } from '../../uploads';
+	import { uuid } from '../../uuid';
 	import Announcer from '../Announcer.svelte';
 
 	interface Props {
+		/** The note it goes in, which keeps the pictures of a file. */
+		ws: string;
+		noteId: string;
 		/** Whether the dialog is open; closing it sets this false. */
 		open: boolean;
 		/** Makes the drawing chosen. */
-		onpick: (starter: DrawingStarter) => void;
+		onpick: (start: NewDrawing) => void;
 	}
 
-	let { open = $bindable(), onpick }: Props = $props();
+	let { ws, noteId, open = $bindable(), onpick }: Props = $props();
 	let dialog = $state<HTMLDialogElement>();
 
 	$effect(() => {
@@ -19,9 +28,35 @@
 		else if (!open && dialog?.open) dialog.close();
 	});
 
-	function pick(starter: DrawingStarter) {
+	function pick(start: NewDrawing) {
 		open = false;
-		onpick(starter);
+		onpick(start);
+	}
+
+	let input = $state<HTMLInputElement>();
+	let isReading = $state(false);
+	async function read(file: File | undefined) {
+		if (!file || isReading) return;
+		isReading = true;
+		try {
+			const { drawingOfFile } = await part(
+				() => import('../../drawing/open'),
+				() => (isReading = false)
+			);
+			const start = await drawingOfFile(file, {
+				newId: uuid,
+				keyBetween,
+				async addPictures(files) {
+					const put = await uploadImages(ws, noteId, files, true);
+					return put.length === files.length ? put.map((p) => p.id) : null;
+				},
+				fail: (words) => void toasts.error(words)
+			});
+			// Closed while it was read: nothing is made.
+			if (start && open) pick(start);
+		} finally {
+			isReading = false;
+		}
 	}
 </script>
 
@@ -42,6 +77,24 @@
 				</button>
 			</li>
 		{/each}
+		<li>
+			<button type="button" disabled={isReading} onclick={() => input?.click()}>
+				<span class="name">{isReading ? 'Opening the file…' : 'Open an SVG file'}</span>
+				<span class="detail">A drawing or icon from elsewhere, to change</span>
+			</button>
+			<input
+				bind:this={input}
+				type="file"
+				accept=".svg,image/svg+xml"
+				aria-label="SVG file"
+				hidden
+				onchange={(e) => {
+					const [file] = e.currentTarget.files ?? [];
+					e.currentTarget.value = '';
+					void read(file);
+				}}
+			/>
+		</li>
 	</ul>
 	<div class="actions">
 		<form method="dialog"><button>Cancel</button></form>

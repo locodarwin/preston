@@ -140,6 +140,13 @@ export const COMMANDS = [
 		inFields: true
 	},
 	{
+		id: 'note.beside',
+		name: 'Show or close a note beside this one',
+		scope: 'elsewhere',
+		keys: ['Mod+Alt+s'],
+		inFields: true
+	},
+	{
 		id: 'tab.next',
 		name: 'Go to the next note tab',
 		scope: 'elsewhere',
@@ -406,55 +413,6 @@ export const COMMANDS = [
 		scope: 'elsewhere',
 		keys: [],
 		fixed: ['Escape'],
-		remappable: false
-	},
-	{
-		id: 'drawing.move',
-		name: 'Move the picked shapes in a drawing',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: [
-			'ArrowLeft',
-			'ArrowRight',
-			'ArrowUp',
-			'ArrowDown',
-			'Shift+ArrowLeft',
-			'Shift+ArrowRight',
-			'Shift+ArrowUp',
-			'Shift+ArrowDown'
-		],
-		remappable: false
-	},
-	{
-		id: 'drawing.edit',
-		name: 'Write in the picked shape',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: ['Enter'],
-		remappable: false
-	},
-	{
-		id: 'drawing.delete',
-		name: 'Delete the picked shapes',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: ['Delete', 'Backspace'],
-		remappable: false
-	},
-	{
-		id: 'drawing.undo',
-		name: 'Undo or redo in a drawing',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: ['Mod+z', 'Mod+Shift+z', 'Mod+y'],
-		remappable: false
-	},
-	{
-		id: 'drawing.duplicate',
-		name: 'Duplicate the picked shapes, or pick them all',
-		scope: 'elsewhere',
-		keys: [],
-		fixed: ['Mod+d', 'Mod+a'],
 		remappable: false
 	},
 	{

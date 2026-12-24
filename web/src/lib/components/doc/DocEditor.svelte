@@ -15,7 +15,8 @@
 	import { session } from '../../session.svelte';
 	import type { CommentPins } from '../../docs/commentPins.svelte';
 	import { handedTo, handOn, HeldCursor } from '../../docs/heldCursor';
-	import type { DocPresence, LiveDoc } from '../../sync/docs';
+	import type { LiveDoc } from '../../sync/docs';
+	import type { OpenDoc } from '../../sync/openDoc';
 	import { saysNothing } from '../../sync/blankNotes';
 	import { docKey, editable, FRAGMENT } from '../../sync/liveBody';
 	import { arriving } from '../../docs/arriving.svelte';
@@ -66,6 +67,8 @@
 		onready?: () => void;
 		/** Hears Escape in the text, once no menu, list or bar there is open to take it. */
 		onescape?: () => void;
+		/** Opens a note that a link leads to; by itself, when left out. */
+		onnote?: (id: string) => void;
 	}
 
 	let {
@@ -87,7 +90,8 @@
 		framed = false,
 		inside = [],
 		onready,
-		onescape
+		onescape,
+		onnote
 	}: Props = $props();
 
 	/** Fills an empty document with Markdown, as an edit; false if it holds anything. */
@@ -327,8 +331,9 @@
 	/** Follows a link: a note in place, anything else in a new tab. */
 	function follow(href: string, text: string) {
 		const t = linkTarget(href);
+		if (t && onnote && !href.includes('#')) onnote(t.id);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- an address made by noteHref
-		if (t) void goto(href);
+		else if (t) void goto(href);
 		else openLink(href, text);
 	}
 
@@ -391,8 +396,8 @@
 		// what holds it may be closing, its note gone already.
 		const resetKey = docKey(id);
 		let d: LiveDoc | undefined;
-		let presence: DocPresence | undefined;
-		let unwatch: ((refused?: boolean) => void) | undefined;
+		let opened: OpenDoc | undefined;
+		let hearOthers: (() => void) | undefined;
 		let made: Editor | undefined;
 		let checker: NoteSpelling | undefined;
 		let destroyed = false;
@@ -420,7 +425,7 @@
 				import('../../docs/math'),
 				import('../../docs/shownNotes.svelte'),
 				import('../../noteDevice.svelte'),
-				import('../../sync/lostInNotes.svelte'),
+				import('../../sync/openDoc'),
 				import('@tiptap/pm/state'),
 				note && !readOnly ? import('./DocToolbar.svelte') : null,
 				readOnly ? null : import('./spelling')
@@ -433,7 +438,7 @@
 				{ editorMarkdown },
 				{ LiveText },
 				{ default: CollaborationCaret },
-				{ LiveDoc, DocPresence },
+				{ LiveDoc },
 				toolsModule,
 				{ LinkView },
 				{ CommentMarks, pinSelection, revealMark },
@@ -441,7 +446,7 @@
 				{ FONT_STACKS, NOTE_SCALE },
 				{ DiagramEditing },
 				{ ImageInput, takingMarkdown },
-				{ noteUndo },
+				{ noteUndo, writingBy },
 				{ MarkdownCopy, placeIn, takeIn },
 				{ FreshCursor },
 				{ FoundMarks },
@@ -449,7 +454,7 @@
 				{ InlineMath },
 				{ ShownNotes },
 				{ foldsOf, keepFolds },
-				{ watchNote },
+				{ openDoc },
 				{ TextSelection },
 				toolbarModule,
 				spellingModule
@@ -458,23 +463,27 @@
 				stacks = FONT_STACKS;
 				noteScale = NOTE_SCALE;
 				textSelection = TextSelection;
-				d = doc = readOnly ? new LiveDoc(ws, id, async () => {}) : new LiveDoc(ws, id);
-				d.sync(untrack(() => rows));
-				const start = untrack(() => begin);
-				if (start) d.begin(start);
-				if (!readOnly) unwatch = watchNote(ws, d);
-				if (!readOnly) presence = new DocPresence(ws, d);
-				const p = presence;
+				const [has, start] = untrack(() => [rows, begin]);
+				// One that is only read writes nothing, and so has a document to itself.
+				if (!readOnly) opened = openDoc(ws, id, has, start);
+				const own = opened ? null : new LiveDoc(ws, id, async () => {});
+				own?.sync(has);
+				if (start) own?.begin(start);
+				d = doc = opened?.doc ?? own!;
+				const p = opened;
 				const undoManager = noteUndo(d.ydoc.getXmlFragment(FRAGMENT));
 				const speller = spellingModule && new spellingModule.NoteSpelling(ws, id, undoManager);
 				checker = speller ?? undefined;
 				spelling = checker;
-				p?.awareness.on('change', () => {
-					// Only when it is others: this device's own cursor changes too as its editor
-					// leaves the note, when nothing may be set.
-					const now = p.others();
-					if (now.join() !== here.join()) here = now;
-				});
+				p?.awareness.on(
+					'change',
+					(hearOthers = () => {
+						// Only when it is others: this device's own cursor changes too as its editor
+						// leaves the note, when nothing may be set.
+						const now = p.presence.others();
+						if (now.join() !== here.join()) here = now;
+					})
+				);
 				made = editor = new Editor({
 					element: el,
 					editable: !readOnly,
@@ -603,7 +612,7 @@
 					take: (write) => {
 						takingMarkdown.add(ed);
 						try {
-							write();
+							writingBy(undoManager, write);
 						} finally {
 							takingMarkdown.delete(ed);
 						}
@@ -652,12 +661,11 @@
 			made?.destroy();
 			checker?.close();
 			if (spelling === checker) spelling = undefined;
-			presence?.close();
+			if (hearOthers) opened?.awareness.off('change', hearOthers);
 			here = [];
 			if (doc === d) doc = undefined;
 			// Taken back by the server: what is left unsent goes too.
-			unwatch?.(refused);
-			if (refused) d?.discard();
+			if (opened) opened.leave(refused);
 			else void d?.close();
 		};
 	});

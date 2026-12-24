@@ -30,7 +30,7 @@
 	import type { ToolbarParts } from '../../docs/toolbar';
 	import type { CommandId } from '../../keys/commands';
 	import { keymap } from '../../keys/keymap.svelte';
-	import { layout, NOTE_WIDTH, NOTE_SIDE_MIN } from '../../layout.svelte';
+	import { layout, NOTE_WIDTH, NOTE_SIDE_MIN, BESIDE_MIN } from '../../layout.svelte';
 	import { slugOf } from '../../mentions';
 	import { dayName, UNTITLED } from '../../noteName';
 	import { noteDevice } from '../../noteDevice.svelte';
@@ -309,9 +309,23 @@
 		// The cursor is at what was found. On a phone that would bring the keyboard.
 		if (!phone) doc?.querySelector<HTMLElement>('.doc-body')?.focus();
 	}
+	// Another note beside this one, in the panel's place, where there is room for two.
+	const roomBeside = $derived(!phone && leafWidth >= 2 * BESIDE_MIN);
+	const besideId = $derived(noteDevice.beside(ws));
+	const besideShown = $derived(besideId !== undefined && roomBeside && !alone);
+	let besidePane = $state<{ focus(): void }>();
+	async function toggleBeside() {
+		if (!roomBeside) return toasts.show('The window is too narrow for two notes side by side.');
+		noteDevice.setBeside(ws, besideId === undefined ? null : undefined);
+		if (besideId === undefined) return doc?.querySelector<HTMLElement>('.doc-body')?.focus();
+		await part(() => import('./BesidePane.svelte'));
+		await tick();
+		besidePane?.focus();
+	}
 	// The panel on the note's right takes what is left over, if that is enough.
 	const sideShown = $derived(
 		!phone &&
+			!besideShown &&
 			!alone &&
 			layout.noteSideOpen &&
 			leafWidth - Math.min(layout.noteWidth, widest) >= NOTE_SIDE_MIN
@@ -324,7 +338,9 @@
 		layout.setNoteWidth(Math.min(px, besideWidest));
 	}
 	// Offered whenever it is not showing and could: showing it makes the room.
-	const sideOffered = $derived(!phone && !sideShown && leafWidth >= NOTE_WIDTH.min + NOTE_SIDE_MIN);
+	const sideOffered = $derived(
+		!phone && !besideShown && !sideShown && leafWidth >= NOTE_WIDTH.min + NOTE_SIDE_MIN
+	);
 	let showSideButton = $state<HTMLButtonElement>();
 	let hideSideButton = $state<HTMLButtonElement>();
 	async function toggleSide() {
@@ -356,7 +372,7 @@
 			void tick().then(() => {
 				if (commentsSheet && !commentsSheet.open) commentsSheet.showModal();
 			});
-		} else if (leafWidth - layout.noteWidth >= NOTE_SIDE_MIN) {
+		} else if (!besideShown && leafWidth - layout.noteWidth >= NOTE_SIDE_MIN) {
 			layout.setNoteSideOpen(true);
 			layout.setNoteSide('comments');
 		} else {
@@ -468,6 +484,8 @@
 		const run = id && HERE[id];
 		// The Markdown is one field, which the browser's own Find looks in.
 		if (!run || (source && id === 'doc.find')) return;
+		// Nor are the others for the note beside: they would act on this one.
+		if (id.startsWith('doc.') && at?.closest('.two')) return;
 		e.preventDefault();
 		run();
 	}
@@ -477,6 +495,7 @@
 		'doc.focus': () => setAlone(!alone),
 		'doc.read': toggleReading,
 		'doc.fold': () => noteEditor?.fold(),
+		'note.beside': toggleBeside,
 		'tab.next': () => noteTabs?.step(1),
 		'tab.before': () => noteTabs?.step(-1),
 		'tab.close': () => noteTabs?.closeCurrent()
@@ -736,6 +755,15 @@
 							id: 'read',
 							label: reading ? 'Leave the reading view' : 'Reading view',
 							run: toggleReading
+						}
+					]
+				: []),
+			...(besideShown || roomBeside
+				? [
+						{
+							id: 'beside',
+							label: besideShown ? 'Close the note beside' : 'Show another note beside',
+							run: toggleBeside
 						}
 					]
 				: []),
@@ -1033,7 +1061,7 @@
 			id="note-note"
 			bind:this={doc}
 			onfocusin={editFocus}
-			style:flex={phone ? null : `0 1 ${noteWidth}px`}
+			style:flex={phone ? null : besideShown ? '1 1 0' : `0 1 ${noteWidth}px`}
 		>
 			{#if sideShown}
 				<div class="edge">
@@ -1212,6 +1240,23 @@
 					{/if}
 				</div>
 			</div>
+		{/if}
+		{#if besideShown}
+			<section
+				class="side two"
+				aria-label="Note beside"
+				style:top={`${topHeight}px`}
+				style:height={`${leafHeight - topHeight}px`}
+			>
+				{#await part( () => import('./BesidePane.svelte'), () => noteDevice.setBeside(ws, undefined) ) then { default: BesidePane }}
+					<BesidePane
+						bind:this={besidePane}
+						{ws}
+						noteId={besideId ?? null}
+						onclose={() => void toggleBeside()}
+					/>
+				{/await}
+			</section>
 		{/if}
 		{#if commentsOver && !sideShown}
 			<div
@@ -1552,6 +1597,9 @@
 		align-self: flex-start;
 		min-width: 0;
 		overflow: hidden;
+	}
+	.side.two {
+		flex: 1 1 0;
 	}
 	/* Over the note's edge: there is no room beside it. */
 	.side.over {
