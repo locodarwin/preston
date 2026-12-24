@@ -70,6 +70,38 @@ describe('undo', () => {
 		}
 	});
 
+	it('takes back each of two fields left one after the other as one step', async () => {
+		vi.useFakeTimers();
+		try {
+			const { Draft } = await import('../components/notes/draft.svelte');
+			const { ws, title } = notebook();
+			const field = (id: string) =>
+				new Draft((text) => void setNoteTitle(ws, id, text, { typing: true }));
+			for (const id of ['a', 'b'])
+				await engine.mutate(ws, 'note', id, { title: 'Before', sort_key: 'a0' });
+			const [a, b] = [field('a'), field('b')];
+			for (const one of [a, b]) {
+				for (const text of ['L', 'Lo', 'Low']) {
+					one.typed(text);
+					await vi.advanceTimersByTimeAsync(400);
+				}
+				one.typed('Low tide');
+				one.left();
+			}
+			// Left once more by the way it is closed.
+			a.left();
+			b.left();
+			expect([title('a'), title('b')]).toEqual(['Low tide', 'Low tide']);
+			expect(await engine.undo()).toBe(true);
+			expect([title('a'), title('b')]).toEqual(['Low tide', 'Before']);
+			expect(await engine.undo()).toBe(true);
+			expect([title('a'), title('b')]).toEqual(['Before', 'Before']);
+			engine.dropSample(ws);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("a tracked edit's undo reverses that edit alone, whatever came after", async () => {
 		const { ws, title } = notebook();
 		await engine.mutate(ws, 'note', 'a', { title: 'A', sort_key: 'a0' });
