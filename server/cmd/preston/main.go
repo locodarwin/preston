@@ -25,6 +25,7 @@ import (
 	"golang.org/x/crypto/acme/autocert"
 
 	"github.com/locodarwin/preston/server/internal/accounts"
+	"github.com/locodarwin/preston/server/internal/asking"
 	"github.com/locodarwin/preston/server/internal/backup"
 	"github.com/locodarwin/preston/server/internal/config"
 	"github.com/locodarwin/preston/server/internal/db"
@@ -49,6 +50,8 @@ Commands:
   serve                     run the server
   config check              validate the settings, connect to the database, sign in to the
                             email server, and check the address reaches Preston
+  mcp                       give an agent the notes as tools, over MCP on standard input and
+                            output ("preston mcp -h" and docs/agents.md)
   user login-link <email>   print a one-time sign-in link for a user
   user make-admin <email>   make a user an admin of this Preston
   user reset-second-step <email> [--remove-passkeys]
@@ -95,6 +98,8 @@ func run(args []string) error {
 			return errors.New(`unknown config command; try "preston config check"`)
 		}
 		return configCheck(args[2:])
+	case "mcp":
+		return mcpServe(args[1:], os.Stdin, os.Stdout)
 	case "user":
 		if len(args) >= 2 && args[1] == "login-link" {
 			return loginLink(args[2:])
@@ -177,11 +182,15 @@ func serve(args []string) error {
 		}()
 	}
 
-	unlock, err := backup.Lock(cfg.DataDir)
+	unlock, err := waitForFolder(cfg)
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	address := filepath.Join(cfg.DataDir, addressFile)
+	if err := os.Remove(address); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	d, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -252,6 +261,8 @@ func serve(args []string) error {
 	syncSvc.SetHandOverNotice(notify.SubnotebookHandedOver)
 	acc.SetNotices(notifier)
 	acc.SetContent(syncSvc)
+	answers, meaning := cfg.Models()
+	asker := asking.New(st, syncSvc, log, asking.Config{Answers: answers, Meaning: meaning, Local: cfg.Local == "on", Secrets: keyfile.At(cfg.DataDir)})
 	exportHour, exportKeep := cfg.Exports()
 	exports := exchange.NewSchedule(st, syncSvc, attachments, log, runner, exchange.ScheduleConfig{
 		Dir: cfg.ExportDir, Hour: exportHour, Keep: exportKeep, Mail: queueMail(st, runner)})
@@ -277,7 +288,14 @@ func serve(args []string) error {
 		defer close(jobsDone)
 		rewriteBodies(ctx, log, syncSvc)
 		close(rewritten)
+		// Apart from the jobs, which a slow language model must not hold up.
+		reading := make(chan struct{})
+		go func() {
+			defer close(reading)
+			asker.Run(ctx)
+		}()
 		runner.Run(ctx)
+		<-reading
 	}()
 
 	// Nobody is answered before that is done, so that no device keeps something from the
@@ -306,6 +324,7 @@ func serve(args []string) error {
 		Hub:             hub,
 		Files:           attachments,
 		Notify:          notifier,
+		Asking:          asker,
 		Imports:         imports,
 		Exports:         exports,
 		Backup:          backups,
@@ -377,6 +396,12 @@ func serve(args []string) error {
 			return err
 		}
 		listeners[i] = ln
+	}
+	if cfg.Local == "on" {
+		if err := os.WriteFile(address, []byte(cfg.BaseURL), 0o600); err != nil {
+			log.Warn("write the address for agents on this computer", "err", err)
+		}
+		defer func() { _ = os.Remove(address) }()
 	}
 	errc := make(chan error, len(servers))
 	for i, s := range servers {
@@ -484,6 +509,11 @@ func maintain(ctx context.Context, log *slog.Logger, s *syncer.Service, acc *acc
 		log.Warn("compact the sync log", "err", err)
 	} else if n.Changes > 0 || n.Ops > 0 {
 		log.Info("compacted the sync log", "changes", n.Changes, "ops", n.Ops)
+	}
+	if n, err := s.ForgetRuns(ctx, now); err != nil {
+		log.Warn("forget what agents did", "err", err)
+	} else if n > 0 {
+		log.Info("forgot what agents did, past the time to undo it", "runs", n)
 	}
 	if n, err := s.Purge(ctx); err != nil {
 		log.Warn("purge", "err", err)

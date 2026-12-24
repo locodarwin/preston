@@ -205,17 +205,17 @@ func (s *Service) afterApply(ctx context.Context, q store.Queries, tx *sql.Tx, v
 		body, _ := r.values["body"].(string)
 		before, _ := previous["body"].(string)
 		if slices.Contains(news, "body") && (!created || body != "") {
-			if err := recordVersion(ctx, tx, dialect, r.id, notebookID, v.userID, before, body, op.derived, now); err != nil {
+			if err := recordVersion(ctx, tx, dialect, r.id, notebookID, v.actor, before, body, op.derived, now); err != nil {
 				return err
 			}
 		}
 		if slices.Contains(news, "locked_by") && (!created || r.values["locked_by"] != nil) {
-			if err := recordLock(ctx, tx, dialect, notebookID, r.id, v.userID, r.values["locked_by"] != nil, now); err != nil {
+			if err := recordLock(ctx, tx, dialect, notebookID, r.id, v.actor, r.values["locked_by"] != nil, now); err != nil {
 				return err
 			}
 		}
 		if !created && slices.Contains(news, "tags") {
-			if err := recordTags(ctx, tx, dialect, notebookID, r.id, v.userID, previous["tags"], r.values["tags"], now); err != nil {
+			if err := recordTags(ctx, tx, dialect, notebookID, r.id, v.actor, previous["tags"], r.values["tags"], now); err != nil {
 				return err
 			}
 		}

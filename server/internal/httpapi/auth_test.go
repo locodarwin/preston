@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/locodarwin/preston/server/internal/accounts"
+	"github.com/locodarwin/preston/server/internal/asking"
 	"github.com/locodarwin/preston/server/internal/backup"
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/dbtest"
@@ -71,6 +72,7 @@ type testServer struct {
 	sync   *syncer.Service
 	mail   *outbox
 	runner *jobs.Runner
+	asking *asking.Service
 }
 
 func newAuthServer(t *testing.T) *testServer {
@@ -124,7 +126,8 @@ func newServerLocal(t *testing.T, d *db.DB, local string, change func(*Deps)) *t
 	acc.SetNotices(notifier)
 	acc.SetContent(syncSvc)
 	backups := backup.New(st, log, runner, backup.Config{Dir: t.TempDir(), Hour: 3})
-	deps := Deps{Log: log, DB: fakeDB{}, Web: web, Accounts: acc, Origin: origin,
+	asker := asking.New(st, syncSvc, log, asking.Config{Secrets: secrets, Local: local != ""})
+	deps := Deps{Asking: asker, Log: log, DB: fakeDB{}, Web: web, Accounts: acc, Origin: origin,
 		Sync: syncSvc, Hub: hub, Files: store, Notify: notifier, Imports: imports,
 		Backup: backups, Schema: d, Dialect: string(d.Dialect), MailMode: "file", BaseURL: origin}
 	deps.LocalKey = local
@@ -138,7 +141,7 @@ func newServerLocal(t *testing.T, d *db.DB, local string, change func(*Deps)) *t
 	srv.Config.Handler = h
 	srv.Start()
 	t.Cleanup(srv.Close)
-	return &testServer{Server: srv, acc: acc, st: st, sync: syncSvc, mail: box, runner: runner}
+	return &testServer{Server: srv, acc: acc, st: st, sync: syncSvc, mail: box, runner: runner, asking: asker}
 }
 
 // client is a browser: it keeps cookies and sends the server's Origin.

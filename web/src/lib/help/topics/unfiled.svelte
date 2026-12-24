@@ -20,6 +20,19 @@
 	you file it. Tags alone don't make a note: it needs a title, some words or a picture.
 </p>
 
+<h2 id="share" tabindex="-1">Sharing to Preston from a phone</h2>
+<p>
+	On an Android phone, another app's Share button can offer Preston. Choose it, and what you shared
+	opens as a quick note in Unfiled: the words, the address of a page and its name. It is saved
+	already, so add to it or choose Done. Pictures and files can't be shared this way.
+</p>
+<p>
+	Preston has to be installed first: open it in Chrome, and choose Add to Home screen, then Install,
+	from the browser's menu. That needs an address that starts with https. At a plain http address
+	there is no such choice, and Preston isn't offered. An iPhone or iPad doesn't offer web apps
+	either. There, copy what you want to keep and paste it in a quick note.
+</p>
+
 <h2 id="what" tabindex="-1">What Unfiled is</h2>
 <p>
 	Unfiled holds your notes that aren't in a subnotebook, newest first. The number beside it in the

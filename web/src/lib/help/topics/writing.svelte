@@ -328,6 +328,22 @@
 	its own note; any other stays as words.
 </p>
 
+<h2 id="web-links" tabindex="-1">Links to web pages</h2>
+<p>
+	Paste an address into your text and it becomes a link. Select some words first and they become the
+	link.
+</p>
+<p>
+	A link pasted on its own can show the title of its page instead of the address. This is off until
+	you turn on Give a pasted link the title of its page in Settings, Preferences. Preston's server
+	then opens the page to read its title, so that site sees a visit from the server. Nothing of your
+	note is sent. Undo puts the address back.
+</p>
+<p>
+	The address stays when the page has no title, wants a sign-in, takes longer than 8 seconds or is
+	on your own network, and when you have no connection.
+</p>
+
 <h2 id="type" tabindex="-1">A note's font and size</h2>
 <p>
 	A note shows in your theme's font and size for notes, which the theme editor's Pages group sets.

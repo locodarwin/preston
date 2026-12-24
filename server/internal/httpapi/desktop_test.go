@@ -80,7 +80,7 @@ func TestATokenCannotMakeADesktopCode(t *testing.T) {
 		s := newServerOn(t, d)
 		owner := s.browser(t)
 		s.setup(t, owner)
-		_, made := owner.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true})
+		_, made := owner.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true, "allNotebooks": true})
 		if code, body := asToken(t, s, made["secret"].(string), "POST", "/auth/desktop/code", `{"challenge":"`+challengeOf("x")+`"}`); code != 403 {
 			t.Fatalf("= %d %s", code, body)
 		}

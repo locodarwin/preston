@@ -50,6 +50,9 @@ func TestAdminOverHTTP(t *testing.T) {
 		{"GET", "/admin/invites"},
 		{"DELETE", "/admin/invites/" + uuid.NewString()},
 		{"PUT", "/admin/files"},
+		{"GET", "/admin/asking"},
+		{"PUT", "/admin/asking"},
+		{"POST", "/admin/asking/try"},
 	}
 	nobody := s.browser(t)
 	for _, call := range calls {

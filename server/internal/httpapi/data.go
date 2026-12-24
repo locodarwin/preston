@@ -60,7 +60,7 @@ func (h *handlers) ListNotebookPeople(w http.ResponseWriter, r *http.Request, no
 	if a == nil {
 		return
 	}
-	list, err := h.acc.People(r.Context(), a.User.ID, notebookID)
+	list, err := h.acc.PeopleWithin(r.Context(), a, notebookID)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -87,7 +87,10 @@ func (h *handlers) ListFormerMembers(w http.ResponseWriter, r *http.Request, not
 	}
 	out := make([]api.FormerMember, len(list))
 	for i, m := range list {
-		out[i] = api.FormerMember{UserId: m.ID, Name: m.Name, Deleted: m.DeletedAt.Valid}
+		out[i] = api.FormerMember{UserId: m.ID, Name: m.Name, Deleted: m.DeletedAt.Valid, Bot: m.BotOf.Valid}
+		if m.BotOf.Valid {
+			out[i].Deleted, out[i].Avatar = false, avatarPath(m.Avatar)
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

@@ -1,17 +1,17 @@
 package accounts
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 
-	"github.com/locodarwin/preston/server/internal/authz"
 	mailer "github.com/locodarwin/preston/server/internal/mail"
 	"github.com/locodarwin/preston/server/internal/store"
 	"github.com/locodarwin/preston/server/internal/store/sqlitedb"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 // API tokens: a person's way in for a script or
@@ -29,19 +29,16 @@ const (
 
 // TokenInput is what a new token is to be.
 type TokenInput struct {
-	Name     string
-	CanWrite bool
-	// Notebooks are the ones it reaches; none for every notebook the
-	// person is in, now and later.
-	Notebooks     []string
+	Name          string
+	CanWrite      bool
+	Reach         Reach
 	ExpiresInDays int // 0 for never
 }
 
-// Token is an API token with the notebooks it reaches.
+// Token is an API token with what it reaches, when not AllNotebooks.
 type Token struct {
 	sqlitedb.ApiToken
-	// Notebooks are the ones it reaches, when not AllNotebooks.
-	Notebooks []string
+	Reach
 }
 
 // CreateToken makes a token and returns it with its secret, which is never
@@ -52,6 +49,9 @@ func (s *Service) CreateToken(ctx context.Context, userID string, in TokenInput,
 	var user store.User
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		var err error
+		if err = in.Reach.forToken(); err != nil {
+			return err
+		}
 		t, secret, user, err = s.makeToken(ctx, q, userID, in, c)
 		return err
 	})
@@ -96,11 +96,11 @@ func (s *Service) makeTokenRow(ctx context.Context, q store.Queries, userID stri
 	if err != nil {
 		return none(err)
 	}
-	reach, err := s.checkReach(ctx, q, userID, in.Notebooks)
+	reach, err := s.checkReach(ctx, q, userID, in.Reach)
 	if err != nil {
 		return none(err)
 	}
-	t.AllNotebooks, t.Notebooks = reach == nil, reach
+	t.AllNotebooks, t.Reach = reach.Everything, reach
 	n, err := q.CountApiTokens(ctx, userID)
 	if err != nil {
 		return none(err)
@@ -120,38 +120,20 @@ func (s *Service) makeTokenRow(ctx context.Context, q store.Queries, userID stri
 	return t, secret, user, nil
 }
 
-// checkReach checks the notebooks a token is to reach: each one its
-// person is in, named once. Nil means all of them, now and later; it
-// sorts the rest.
-func (s *Service) checkReach(ctx context.Context, q store.Queries, userID string, notebooks []string) ([]string, error) {
-	if len(notebooks) == 0 {
-		return nil, nil
-	}
-	out := slices.Clone(notebooks)
-	slices.Sort(out)
-	out = slices.Compact(out)
-	for _, ws := range out {
-		if _, _, err := s.access(ctx, q, userID, ws, authz.ViewNotebook); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
-}
-
-// setReach writes the notebooks a token reaches, nil for all.
-func setReach(ctx context.Context, q store.Queries, tokenID string, reach []string) error {
-	if err := q.SetApiTokenAllNotebooks(ctx, sqlitedb.SetApiTokenAllNotebooksParams{ID: tokenID, AllNotebooks: reach == nil}); err != nil {
+// setReach writes what a token reaches.
+func setReach(ctx context.Context, q store.Queries, tokenID string, reach Reach) error {
+	if err := q.SetApiTokenAllNotebooks(ctx, sqlitedb.SetApiTokenAllNotebooksParams{ID: tokenID, AllNotebooks: reach.Everything}); err != nil {
 		return err
 	}
 	if err := q.DeleteApiTokenNotebooks(ctx, tokenID); err != nil {
 		return err
 	}
-	for _, ws := range reach {
+	for _, ws := range reach.Notebooks {
 		if err := q.InsertApiTokenNotebook(ctx, sqlitedb.InsertApiTokenNotebookParams{TokenID: tokenID, NotebookID: ws}); err != nil {
 			return err
 		}
 	}
-	return nil
+	return setPlaces(ctx, q, sql.NullString{String: tokenID, Valid: true}, sql.NullString{}, reach.Places)
 }
 
 // tokenMail tells the person a token was made.
@@ -186,18 +168,28 @@ func tokens(ctx context.Context, q store.Queries, userID string) ([]Token, error
 	if err != nil {
 		return nil, err
 	}
-	by := map[string][]string{}
+	by := map[string]Reach{}
 	for _, r := range reach {
-		by[r.TokenID] = append(by[r.TokenID], r.NotebookID)
+		b := by[r.TokenID]
+		b.Notebooks = append(b.Notebooks, r.NotebookID)
+		by[r.TokenID] = b
+	}
+	parts, err := q.ListUserAgentPlaces(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range parts {
+		if p.TokenID.Valid {
+			b := by[p.TokenID.String]
+			b.Places = append(b.Places, Place{p.NotebookID, places.Place{Kind: p.Kind, Subnotebook: p.SubnotebookID}})
+			by[p.TokenID.String] = b
+		}
 	}
 	out := make([]Token, len(list))
 	for i, t := range list {
-		out[i] = Token{ApiToken: t}
-		if !t.AllNotebooks {
-			out[i].Notebooks = by[t.ID]
-			if out[i].Notebooks == nil {
-				out[i].Notebooks = []string{}
-			}
+		out[i] = Token{ApiToken: t, Reach: by[t.ID]}
+		if t.AllNotebooks {
+			out[i].Reach = Reach{Everything: true}
 		}
 	}
 	return out, nil
@@ -224,10 +216,9 @@ func revokeToken(ctx context.Context, q store.Queries, userID, tokenID string, c
 	return err
 }
 
-// SetTokenReach changes the notebooks one of the person's tokens reaches:
-// none for all of them, now and later. The secret stays, and so does
+// SetTokenReach changes what one of the person's tokens reaches. The secret stays, and so does
 // whether it may write.
-func (s *Service) SetTokenReach(ctx context.Context, userID, tokenID string, notebooks []string, c Client) (Token, error) {
+func (s *Service) SetTokenReach(ctx context.Context, userID, tokenID string, reach Reach, c Client) (Token, error) {
 	var t Token
 	var user store.User
 	grew := false
@@ -236,7 +227,7 @@ func (s *Service) SetTokenReach(ctx context.Context, userID, tokenID string, not
 		if user, err = q.GetUser(ctx, userID); err != nil {
 			return err
 		}
-		t, grew, err = s.setTokenReach(ctx, q, userID, tokenID, notebooks)
+		t, grew, err = s.setTokenReach(ctx, q, userID, tokenID, reach)
 		if err != nil {
 			return err
 		}
@@ -249,10 +240,10 @@ func (s *Service) SetTokenReach(ctx context.Context, userID, tokenID string, not
 	return t, err
 }
 
-// ReachGrows reports whether a change to a token's notebooks would let it
-// reach one it doesn't now: that asks for a recent sign-in, as making a
+// ReachGrows reports whether a change to what a token reaches would let it
+// reach something it doesn't now: that asks for a recent sign-in, as making a
 // token does, while narrowing one never does.
-func (s *Service) ReachGrows(ctx context.Context, userID, tokenID string, notebooks []string) (bool, error) {
+func (s *Service) ReachGrows(ctx context.Context, userID, tokenID string, reach Reach) (bool, error) {
 	row, err := s.st.GetApiToken(ctx, sqlitedb.GetApiTokenParams{ID: tokenID, UserID: userID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, fail(NotFound, "No such token.")
@@ -260,28 +251,16 @@ func (s *Service) ReachGrows(ctx context.Context, userID, tokenID string, notebo
 	if err != nil {
 		return false, err
 	}
-	return s.grows(ctx, s.st, row, notebooks)
+	return s.grows(ctx, s.st, row, reach)
 }
 
-// grows reports whether notebooks (none for all) reach beyond what a token
-// reaches now.
-func (s *Service) grows(ctx context.Context, q store.Queries, t sqlitedb.ApiToken, notebooks []string) (bool, error) {
+// grows reports whether a reach goes beyond what a token reaches now.
+func (s *Service) grows(ctx context.Context, q store.Queries, t sqlitedb.ApiToken, reach Reach) (bool, error) {
 	if t.AllNotebooks {
 		return false, nil
 	}
-	if len(notebooks) == 0 {
-		return true, nil
-	}
-	now, err := q.ListApiTokenNotebooks(ctx, t.ID)
-	if err != nil {
-		return false, err
-	}
-	for _, ws := range notebooks {
-		if !slices.Contains(now, ws) {
-			return true, nil
-		}
-	}
-	return false, nil
+	now, err := tokenReach(ctx, q, t.ID)
+	return !now.holds(reach), err
 }
 
 // reachMail tells someone that one of their tokens now
@@ -293,14 +272,14 @@ func (s *Service) reachMail(ctx context.Context, user store.User, t Token) {
 	if err := s.mail.Send(ctx, mailer.Message{
 		To:      user.Email,
 		Subject: "An API token of yours now reaches more of Preston",
-		Text: "Hi " + user.Name + ",\n\nThe API token \"" + t.Name + "\" of your account was just changed to reach more notebooks than before. If this was not you, revoke it now:\n\n" +
+		Text: "Hi " + user.Name + ",\n\nThe API token \"" + t.Name + "\" of your account was just changed to reach more than before. If this was not you, revoke it now:\n\n" +
 			s.cfg.BaseURL + "/settings/tokens\n",
 	}); err != nil {
 		s.log.Warn("API token email not sent", "err", err)
 	}
 }
 
-func (s *Service) setTokenReach(ctx context.Context, q store.Queries, userID, tokenID string, notebooks []string) (Token, bool, error) {
+func (s *Service) setTokenReach(ctx context.Context, q store.Queries, userID, tokenID string, reach Reach) (Token, bool, error) {
 	row, err := q.GetApiToken(ctx, sqlitedb.GetApiTokenParams{ID: tokenID, UserID: userID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return Token{}, false, fail(NotFound, "No such token.")
@@ -308,7 +287,10 @@ func (s *Service) setTokenReach(ctx context.Context, q store.Queries, userID, to
 	if err != nil {
 		return Token{}, false, err
 	}
-	reach, err := s.checkReach(ctx, q, userID, notebooks)
+	if err := reach.forToken(); err != nil {
+		return Token{}, false, err
+	}
+	reach, err = s.checkReach(ctx, q, userID, reach)
 	if err != nil {
 		return Token{}, false, err
 	}
@@ -319,8 +301,8 @@ func (s *Service) setTokenReach(ctx context.Context, q store.Queries, userID, to
 	if err := setReach(ctx, q, tokenID, reach); err != nil {
 		return Token{}, false, err
 	}
-	row.AllNotebooks = reach == nil
-	return Token{ApiToken: row, Notebooks: reach}, grew, nil
+	row.AllNotebooks = reach.Everything
+	return Token{ApiToken: row, Reach: reach}, grew, nil
 }
 
 // AuthenticateToken finds who a token acts as. One that is unknown, revoked or
@@ -341,18 +323,9 @@ func (s *Service) AuthenticateToken(ctx context.Context, secret string) (*Authen
 	if t.ExpiresAt.Valid && !t.ExpiresAt.Time.After(now) {
 		return nil, refused
 	}
-	user, err := s.st.GetUser(ctx, t.UserID)
-	if err != nil {
-		return nil, err
-	}
-	if user.DeletedAt.Valid {
-		return nil, refused
-	}
-	auth := &Authenticated{User: user, Token: &t}
-	if !t.AllNotebooks {
-		if auth.Reach, err = s.st.ListApiTokenNotebooks(ctx, t.ID); err != nil {
-			return nil, err
-		}
+	auth, err := s.actsFor(ctx, t)
+	if err != nil || auth == nil {
+		return nil, cmp.Or(err, refused)
 	}
 	if !t.LastUsedAt.Valid || now.Sub(t.LastUsedAt.Time) > tokenTouchEvery {
 		if err := s.st.TouchApiToken(ctx, sqlitedb.TouchApiTokenParams{

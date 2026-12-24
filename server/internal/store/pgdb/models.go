@@ -19,6 +19,40 @@ type Activity struct {
 	CreatedAt     time.Time
 }
 
+type AgentChange struct {
+	RunID      string
+	Seq        int64
+	NotebookID string
+	Entity     string
+	EntityID   string
+	NoteID     sql.NullString
+	Made       bool
+	Was        string
+	Became     string
+}
+
+type AgentPlace struct {
+	TokenID       sql.NullString
+	BotID         sql.NullString
+	NotebookID    string
+	Kind          string
+	SubnotebookID string
+}
+
+type AgentRun struct {
+	ID        string
+	UserID    string
+	ActorID   string
+	TokenID   sql.NullString
+	RuleID    sql.NullString
+	Name      string
+	RunKey    string
+	StartedAt time.Time
+	LastAt    time.Time
+	UndoneAt  sql.NullTime
+	Kept      string
+}
+
 type ApiToken struct {
 	ID           string
 	UserID       string
@@ -53,6 +87,15 @@ type AppCodeTry struct {
 type AppliedOp struct {
 	OpID       string
 	NotebookID string
+	CreatedAt  time.Time
+}
+
+type AskingConsent struct {
+	ID         string
+	NotebookID sql.NullString
+	UserID     sql.NullString
+	Address    string
+	GivenBy    string
 	CreatedAt  time.Time
 }
 
@@ -367,6 +410,20 @@ type NoteLink struct {
 	TargetID   string
 }
 
+type NotePassage struct {
+	NoteID string
+	Place  int64
+	Hash   string
+	Vector []byte
+}
+
+type NoteReading struct {
+	NoteID      string
+	Model       string
+	NoteChanged time.Time
+	ReadAt      time.Time
+}
+
 type NoteTemplate struct {
 	ID         string
 	NotebookID string
@@ -504,6 +561,19 @@ type RecoveryCode struct {
 	UsedAt    sql.NullTime
 }
 
+type Rule struct {
+	ID          string
+	NotebookID  string
+	UserID      string
+	Event       string
+	EventValue  string
+	Action      string
+	ActionValue string
+	Enabled     bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type SavedSearch struct {
 	ID         string
 	NotebookID string
@@ -621,6 +691,8 @@ type User struct {
 	UpdatedAt       time.Time
 	DeletedAt       sql.NullTime
 	Avatar          sql.NullString
+	BotOf           sql.NullString
+	BotOffAt        sql.NullTime
 }
 
 type UserTheme struct {

@@ -3,6 +3,7 @@ package syncer
 import (
 	"github.com/locodarwin/preston/server/internal/apperr"
 	"github.com/locodarwin/preston/server/internal/ids"
+	"github.com/locodarwin/preston/server/internal/syncer/places"
 )
 
 // Rows whose ID is worked out from what they are, so that two devices making
@@ -93,6 +94,10 @@ func workedIDOf(e *entity, notebookID string, values map[string]any) string {
 // out in must be the row it was worked out for: anywhere else it would stand
 // for good in that row's way. Any other ID is anyone's.
 func checkNewID(e *entity, r *row, notebookID, userID string, chosen bool) error {
+	if places.Is(r.id) {
+		// Preston calls places by these words, and a row that goes by one only confuses.
+		return refuse(apperr.Invalid, "id", "%q is a word Preston uses itself. Choose another ID, or leave it out.", r.id)
+	}
 	own := workedIDOf(e, notebookID, r.values)
 	day, _ := r.values["day"].(string)
 	switch {

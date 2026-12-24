@@ -43,6 +43,9 @@ type Preferences struct {
 	// HideRead is whether the notifications panel leaves out the ones
 	// already read. Nothing is deleted: turned off, they show again.
 	HideRead bool `json:"hideRead"`
+	// LinkTitles is whether a link pasted on its own gets its page's title,
+	// for which the server opens the page. Off until it is turned on.
+	LinkTitles bool `json:"linkTitles"`
 	// DailyTemplates are the note templates that new daily notes start with, by
 	// the ID of the notebook. A notebook left out has none.
 	DailyTemplates map[string]string `json:"dailyTemplates"`
@@ -120,6 +123,8 @@ func (p *Preferences) set(key string, raw json.RawMessage) error {
 		return flag(&p.NoteToolbar)
 	case "hideRead":
 		return flag(&p.HideRead)
+	case "linkTitles":
+		return flag(&p.LinkTitles)
 	case "accentHue":
 		var hue *int
 		if json.Unmarshal(raw, &hue) != nil || (hue != nil && (*hue < 0 || *hue > 359)) {

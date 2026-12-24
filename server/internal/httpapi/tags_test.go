@@ -18,7 +18,7 @@ func TestTagsOverTheAPI(t *testing.T) {
 		_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 		base := "/notebooks/" + ws["id"].(string)
 		token := func(writes bool) string {
-			_, made := owner.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": writes})
+			_, made := owner.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": writes, "allNotebooks": true})
 			return made["secret"].(string)
 		}
 		reads, writes := token(false), token(true)
@@ -77,7 +77,7 @@ func TestTagsOfATemplateOverTheAPI(t *testing.T) {
 		s.setup(t, owner)
 		_, ws := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
 		base := "/notebooks/" + ws["id"].(string)
-		_, made := owner.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true})
+		_, made := owner.do("POST", "/me/tokens", map[string]any{"name": "Script", "canWrite": true, "allNotebooks": true})
 		token := made["secret"].(string)
 		code, body := asToken(t, s, token, "POST", base+"/note-templates", `{"name":"Repair","tags":["house","to-do"]}`)
 		var template struct{ ID string }

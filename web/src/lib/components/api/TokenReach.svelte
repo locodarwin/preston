@@ -1,24 +1,20 @@
 <script lang="ts">
 	// What a token reaches: every notebook of its person, now and later, or
-	// the ones chosen here. value is null for all of them.
+	// the places chosen here. value is null for all of them.
+	import type { Schemas } from '../../api/client';
+	import type { Place } from '../../agentPlaces';
 	import { uuid } from '../../uuid';
+	import PlacePicker from './PlacePicker.svelte';
 
 	interface Props {
 		/** The notebooks it may reach: its person's. */
-		notebooks: { id: string; name: string }[];
-		value: string[] | null;
+		notebooks: Schemas['Notebook'][];
+		value: Place[] | null;
 		legend: string;
-		/** Whose they are, for "All your notebooks" or "All its notebooks". */
 	}
 
 	let { notebooks, value = $bindable(), legend }: Props = $props();
 	const id = `reach-${uuid()}`;
-
-	const chosen = $derived(new Set(value ?? []));
-
-	function toggle(ws: string, on: boolean) {
-		value = notebooks.map((w) => w.id).filter((w) => (w === ws ? on : chosen.has(w)));
-	}
 </script>
 
 <fieldset class="reach">
@@ -28,28 +24,12 @@
 		All your notebooks, and any you join later
 	</label>
 	<label class="choice">
-		<input
-			type="radio"
-			name="{id}-mode"
-			checked={value !== null}
-			onchange={() => (value = notebooks.length === 1 ? [notebooks[0]!.id] : [])}
-		/>
-		These notebooks only
+		<input type="radio" name="{id}-mode" checked={value !== null} onchange={() => (value = [])} />
+		These places only
 	</label>
 	{#if value !== null}
-		<div class="list" role="group" aria-label="Notebooks it reaches">
-			{#each notebooks as w (w.id)}
-				<label class="choice">
-					<input
-						type="checkbox"
-						checked={chosen.has(w.id)}
-						onchange={(e) => toggle(w.id, e.currentTarget.checked)}
-					/>
-					{w.name}
-				</label>
-			{:else}
-				<p class="hint">You are in no notebook yet.</p>
-			{/each}
+		<div class="list">
+			<PlacePicker {notebooks} bind:value={() => value ?? [], (v) => (value = v)} />
 		</div>
 		{#if !value.length && notebooks.length}
 			<p class="hint" role="status">Choose at least one.</p>
@@ -80,8 +60,6 @@
 		min-height: max(var(--tap-min), 28px);
 	}
 	.list {
-		display: grid;
-		gap: var(--space-1);
 		padding-left: var(--space-5);
 	}
 	.hint {

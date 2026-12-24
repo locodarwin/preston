@@ -12,6 +12,7 @@
 	import { subnotebookActions } from '#lib/contextMenu.svelte.js';
 	import { isDailyHome } from '#lib/daily/where.js';
 	import { dayHref } from '#lib/notes.js';
+	import { noteByItself } from '#lib/noteWindow.js';
 	import { pagePart } from '#lib/pagePart.js';
 	import { mayEdit, mayRun } from '#lib/subnotebookRole.js';
 	import { session } from '#lib/session.svelte.js';
@@ -33,7 +34,9 @@
 		return session.notebook?.isPersonal ? 'Only you' : subnotebook.private ? 'Private' : '';
 	});
 	/** A note open on a phone has the screen, with its own way back to the list, and is what the page is about. */
-	const reading = $derived(phone.current && tab === 'notes' && !!(asked || template));
+	const reading = $derived(
+		(phone.current && tab === 'notes' && !!(asked || template)) || noteByItself()
+	);
 
 	// The one that this person's daily notes are in has a page of its own, but for its files.
 	$effect(() => {

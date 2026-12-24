@@ -222,7 +222,7 @@ func (h *handlers) ListTrash(w http.ResponseWriter, r *http.Request, notebookID 
 
 // DuplicateNote copies a note, and those under it, beside it.
 func (h *handlers) DuplicateNote(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, noteID api.NoteId) {
-	a := h.requireUser(w, r)
+	a := h.apiUser(w, r, true)
 	var body api.DuplicateNoteJSONBody
 	if a == nil || r.ContentLength != 0 && !h.decode(w, r, &body) {
 		return

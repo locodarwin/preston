@@ -15,15 +15,24 @@ const labels = (local: boolean, instanceAdmin = true) =>
 describe('settingsNav', () => {
 	it('offers tokens on this computer, for a program working there', () => {
 		const here = labels(true);
-		for (const label of ['Security', 'API tokens']) expect(here).toContain(label);
+		for (const label of ['Security', 'API tokens', 'Bots', 'Rules']) expect(here).toContain(label);
 		expect(here).not.toContain('Admin');
 		expect(here).not.toContain('Email to notes');
+		expect(here).not.toContain('Ask your notes');
+		expect(labels(false)).toContain('Ask your notes');
 	});
 
 	it('offers Admin on a server, to its admins only', () => {
 		expect(labels(false)).toContain('Admin');
 		expect(labels(false)).toContain('Email to notes');
 		expect(labels(false, false)).not.toContain('Admin');
+	});
+
+	it("offers the desktop app's own page in its window alone", () => {
+		const at = (desktop: boolean) =>
+			settingsNav({ notebook, local: true, instanceAdmin: false, desktop })[0]!.items.at(-1)!.label;
+		expect(at(true)).toBe('Desktop app');
+		expect(at(false)).toBe('Rules');
 	});
 
 	it("shows a notebook's people to its members, and not to guests or in a personal one", () => {

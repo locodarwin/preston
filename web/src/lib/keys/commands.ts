@@ -49,6 +49,7 @@ export const COMMANDS = [
 		scope: 'anywhere',
 		keys: ['/']
 	},
+	{ id: 'ask', name: 'Ask your notes', scope: 'anywhere', keys: [] },
 	{
 		id: 'note.quick',
 		name: 'Quick note',
@@ -164,6 +165,7 @@ export const COMMANDS = [
 	{ id: 'go.settings', name: 'Open settings', scope: 'anywhere', keys: [] },
 	{ id: 'go.preferences', name: 'Open preferences', scope: 'anywhere', keys: [] },
 	{ id: 'go.keyboard', name: 'Open keyboard settings', scope: 'anywhere', keys: [] },
+	{ id: 'lock', name: 'Lock Preston', scope: 'anywhere', keys: [] },
 	{ id: 'scheme.light', name: 'Switch to light', scope: 'anywhere', keys: [] },
 	{ id: 'scheme.dark', name: 'Switch to dark', scope: 'anywhere', keys: [] },
 	{ id: 'scheme.system', name: 'Follow the system light or dark', scope: 'anywhere', keys: [] },

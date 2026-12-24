@@ -77,3 +77,17 @@ func TestTake(t *testing.T) {
 		t.Fatal("10 refilled in 10 seconds, refused")
 	}
 }
+
+func TestOwe(t *testing.T) {
+	clock := time.Unix(0, 0)
+	l := NewPerHour(3600, 100)
+	l.now = func() time.Time { return clock }
+	l.Owe("a", 130)
+	if ok, wait := l.Take("a", 10); ok || wait != 40*time.Second {
+		t.Fatalf("10 with 30 owed = %v, wait %v; want refused, 40s", ok, wait)
+	}
+	clock = clock.Add(40 * time.Second)
+	if ok, _ := l.Take("a", 10); !ok {
+		t.Fatal("made up, and refused")
+	}
+}

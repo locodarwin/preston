@@ -19,6 +19,13 @@ pub async fn update_now(app: &AppHandle, version: &str) -> bool {
     ask(app, question, detail.to_string(), "Update now", "Choose OK to update now.").await
 }
 
+/// Whether the person says yes to having a server's notes in files on this computer.
+pub async fn copy_notes(app: &AppHandle, title: &str, folder: &str) -> bool {
+    let question = format!("Keep a copy of your notes from “{title}” on this computer?");
+    let detail = format!("Preston writes them as files to {folder}. Whoever can use your account on this computer can read them.");
+    ask(app, question, detail, "Keep a copy", "Choose OK to keep a copy.").await
+}
+
 #[cfg(target_os = "linux")]
 async fn ask(app: &AppHandle, question: String, detail: String, yes: &'static str, _ok: &'static str) -> bool {
     let (answer, heard) = std::sync::mpsc::channel::<bool>();

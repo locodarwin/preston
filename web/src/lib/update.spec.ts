@@ -35,17 +35,17 @@ describe('the update offer', () => {
 	});
 });
 
-/** What asks the server, where a service worker does. */
-const never = () => Promise.reject(new Error('not asked'));
+/** A server that doesn't answer. */
+const never = () => Promise.reject(new Error('no answer'));
 
 function fakeEnv(controller: unknown) {
 	const update = vi.fn(async () => {});
 	const asked = vi.fn();
-	const sw = Object.assign(new EventTarget(), {
+	const sw = {
 		controller,
 		getRegistration: async () => ({ update }),
 		ready: Promise.resolve({ active: { postMessage: asked } })
-	});
+	};
 	const win = new EventTarget();
 	let tick = () => {};
 	let stopped = false;
@@ -58,18 +58,6 @@ function fakeEnv(controller: unknown) {
 }
 
 describe('watchUpdates', () => {
-	it('offers a reload when a new service worker takes over, not when the first one does', () => {
-		const u = new Updates();
-		const f = fakeEnv(null);
-		const stop = watchUpdates(never, f.env, u);
-		f.sw.dispatchEvent(new Event('controllerchange'));
-		expect(u.reason).toBeNull();
-		f.sw.dispatchEvent(new Event('controllerchange'));
-		expect(u.reason).toBe('deployed');
-		stop();
-		expect(f.stopped()).toBe(true);
-	});
-
 	it('has the first service worker take a page it missed, and no other', async () => {
 		const missed = fakeEnv(null);
 		const has = fakeEnv({});
@@ -90,22 +78,25 @@ describe('watchUpdates', () => {
 		expect(toasts.items).toHaveLength(1);
 	});
 
-	it('asks the server itself where there is no service worker', async () => {
-		const u = new Updates();
-		const f = fakeEnv(null);
-		let isNew = false;
-		const ask = vi.fn(async () => isNew);
-		const stop = watchUpdates(ask, { ...f.env, serviceWorker: undefined }, u);
-		f.tick();
-		await Promise.resolve();
-		expect(u.reason).toBeNull();
-		isNew = true;
-		f.win.dispatchEvent(new Event('online'));
-		await vi.waitFor(() => expect(u.reason).toBe('deployed'));
-		expect(ask).toHaveBeenCalledTimes(2);
-		expect(toasts.items).toHaveLength(1);
-		stop();
-	});
+	it.each([true, false])(
+		'asks the server which build it has, with a service worker: %s',
+		async (has) => {
+			const u = new Updates();
+			const f = fakeEnv({});
+			let isNew = false;
+			const ask = vi.fn(async () => isNew);
+			const stop = watchUpdates(ask, has ? f.env : { ...f.env, serviceWorker: undefined }, u);
+			f.tick();
+			await Promise.resolve();
+			expect(u.reason).toBeNull();
+			isNew = true;
+			f.win.dispatchEvent(new Event('online'));
+			await vi.waitFor(() => expect(u.reason).toBe('deployed'));
+			expect(ask).toHaveBeenCalledTimes(2);
+			expect(toasts.items).toHaveLength(1);
+			stop();
+		}
+	);
 
 	it('looks for a new build every half hour and on reconnecting', async () => {
 		const u = new Updates();
@@ -117,7 +108,6 @@ describe('watchUpdates', () => {
 		await vi.waitFor(() => expect(f.update).toHaveBeenCalledTimes(2));
 		stop();
 		f.win.dispatchEvent(new Event('online'));
-		f.sw.dispatchEvent(new Event('controllerchange'));
 		await Promise.resolve();
 		expect(f.update).toHaveBeenCalledTimes(2);
 		expect(u.reason).toBeNull();

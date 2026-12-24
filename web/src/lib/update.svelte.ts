@@ -1,9 +1,8 @@
 // Telling the person a new version of Preston is out, and reloading into it.
 //
-// Two things say so. The service worker takes over as soon as a new build
-// is installed (it skips waiting), or at plain HTTP, where there is none, the
-// server is asked which build it has now and then; and a page of the old one may ask for a part
-// that the server no longer has (part.ts), so either of those offers a reload.
+// Two things say so. The server has another build than the page's: it is asked now and
+// then, and when it no longer has a part that the page asks for (part.ts). That offers a
+// reload, which gives the new build.
 // And the server refuses a push from an app that syncs another version of the
 // data (update_required): the sync engine stops sending and keeps every edit,
 // and the toast asks for the reload that sends them. Both stay on screen;
@@ -51,7 +50,7 @@ export const updates = new Updates();
 
 /** What watchUpdates needs from the browser, so tests can stand in for it. */
 export interface UpdateEnv {
-	serviceWorker?: EventTarget & {
+	serviceWorker?: {
 		controller: unknown;
 		getRegistration(): Promise<{ update(): Promise<unknown> } | undefined>;
 		ready: Promise<{ active: { postMessage(message: unknown): void } | null }>;
@@ -72,10 +71,9 @@ function browserEnv(): UpdateEnv {
 }
 
 /**
- * Listens for a new build: a new service worker taking over a page it
- * already controlled. It asks for a new service worker every half hour and when
- * the connection comes back; where there is none, `isNew` asks the server itself.
- * Returns what stops it.
+ * Looks for a new build every half hour and when the connection comes back: `isNew` asks
+ * the server which it has, and the browser asks for the service worker, which fetches the
+ * new build for when there is no connection. Returns what stops it.
  */
 export function watchUpdates(
 	isNew: () => Promise<boolean>,
@@ -83,20 +81,15 @@ export function watchUpdates(
 	into: Updates = updates
 ): () => void {
 	const sw = env.serviceWorker;
-	// The first service worker taking over a page is not an update.
-	let controlled = !!sw?.controller;
-	const onController = () => {
-		if (controlled) into.offer('deployed');
-		controlled = true;
-	};
 	const check = () => {
-		void (
-			sw
-				? sw.getRegistration().then((r) => r?.update())
-				: isNew().then((is) => is && into.offer('deployed'))
-		).catch(() => {});
+		void isNew()
+			.then((is) => is && into.offer('deployed'))
+			.catch(() => {});
+		void sw
+			?.getRegistration()
+			.then((r) => r?.update())
+			.catch(() => {});
 	};
-	sw?.addEventListener('controllerchange', onController);
 	// A page that was opening just as the first worker started is left out when that
 	// takes the pages there are, and would have no parts to load later offline: it asks.
 	void sw?.ready.then((r) => {
@@ -105,7 +98,6 @@ export function watchUpdates(
 	env.window.addEventListener('online', check);
 	const stop = env.every(check, CHECK_MS);
 	return () => {
-		sw?.removeEventListener('controllerchange', onController);
 		env.window.removeEventListener('online', check);
 		stop();
 	};

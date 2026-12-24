@@ -59,11 +59,15 @@ type Export struct {
 	at map[string]string
 }
 
+// sharedName is what a guest's export is called.
+const sharedName = "Shared notes"
+
 // maxExported bounds how many notes someone picks for one export.
 const maxExported = 5_000
 
 // Export reads what an export has in it: only what the person sees, and of what is one
-// person's alone only their own. What is in the trash stays behind.
+// person's alone only their own. What is in the trash stays behind. By an agent it is what
+// that agent reaches, as the viewer has it, and nothing that its endpoints keep from it.
 func (s *Service) Export(ctx context.Context, userID, notebookID string, of ExportOf) (*Export, error) {
 	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
@@ -73,10 +77,17 @@ func (s *Service) Export(ctx context.Context, userID, notebookID string, of Expo
 	if err != nil {
 		return nil, err
 	}
+	name := nb.Name
+	if v.guest() {
+		name = sharedName // what a notebook is called is for its members
+	}
 	x := &Export{s: s, v: v, rows: map[string][]*row{}, times: map[string][2]time.Time{}, at: map[string]string{}}
-	x.about = exchangeAbout{Format: exchangeFormat, Version: exchangeVersion, Made: s.now(), What: OfNotebook, Name: nb.Name,
-		Notebook: exchangeName{notebookID, nb.Name}, By: exchangeName{ID: userID}, People: map[string]string{}, History: of.History}
-	names := slices.DeleteFunc(slices.Clone(syncOrder), func(name string) bool { return name == updateRows })
+	x.about = exchangeAbout{Format: exchangeFormat, Version: exchangeVersion, Made: s.now(), What: OfNotebook, Name: name,
+		Notebook: exchangeName{notebookID, name}, By: exchangeName{ID: userID}, People: map[string]string{}, History: of.History}
+	bare := withoutPersonal(ctx, v)
+	names := slices.DeleteFunc(slices.Clone(syncOrder), func(name string) bool {
+		return name == updateRows || bare && slices.Contains(personalRows, name)
+	})
 	if err := s.visible(ctx, v, notebookID, names, false, func(e *entity, r *row) { x.rows[e.name] = append(x.rows[e.name], r) }); err != nil {
 		return nil, err
 	}

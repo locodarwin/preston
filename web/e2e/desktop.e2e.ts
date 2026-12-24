@@ -357,3 +357,138 @@ test('in a browser, the forget page does nothing', async ({ browser }) => {
 	expect(await signedIn(page)).toBe(true);
 	await context.close();
 });
+
+test("the app's settings change the keys for a quick note from any program", async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'the desktop app is on a desktop');
+	const { context, page } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ida');
+	await context.addInitScript(() => {
+		const w = window as unknown as Record<string, unknown>;
+		let keys = 'Mod+Alt+n';
+		let keeps = false;
+		w.keeps = () => keeps;
+		w.asked = false;
+		w.__TAURI_INTERNALS__ = {
+			invoke: async (command: string, args?: { keys: string; on: boolean; what: string }) => {
+				if (command === 'desktop_settings')
+					return {
+						keys,
+						problem: null,
+						takes_keys: true,
+						command: 'preston --quick-note',
+						keep_running: keeps
+					};
+				if (command === 'desktop_set_quick_keys') {
+					if (args!.keys === 'Mod+Shift+v') throw 'Other programs use those keys. Choose others.';
+					keys = args!.keys;
+				}
+				if (command === 'desktop_set_keep_running') keeps = args!.on;
+				if (command === 'desktop_take_quick') return w.asked;
+				if (command === 'desktop_copy') {
+					// The person says no in the system's dialog, once.
+					if (args!.what === 'on' && !w.refused) {
+						w.refused = true;
+						throw 'You said no, so nothing is copied.';
+					}
+					if (args!.what === 'on') w.copies = true;
+					return {
+						on: !!w.copies,
+						folder: '/home/ida/Documents/Preston/notes',
+						running: false,
+						at: w.copies ? Date.now() / 1000 : null,
+						problem: null
+					};
+				}
+				return undefined;
+			}
+		};
+	});
+	await page.goto('/settings/app');
+	const main = page.getByRole('main');
+	await expect(main.getByText('N', { exact: true })).toBeVisible();
+	await main.getByRole('button', { name: 'Change' }).click();
+	await page.keyboard.press('Control+Shift+v');
+	await expect(main.getByRole('alert')).toContainText('Other programs use those keys');
+	await main.getByRole('button', { name: 'Change' }).click();
+	await page.keyboard.press('Control+Alt+j');
+	await expect(main.getByText('J', { exact: true })).toBeVisible();
+	await expect(main.getByRole('alert')).toHaveCount(0);
+
+	// The keys pressed in another program: the note is there to type in.
+	await page.evaluate(() => {
+		(window as unknown as { asked: boolean }).asked = true;
+		window.dispatchEvent(new Event('preston-quick-note'));
+	});
+	const quick = page.getByRole('dialog', { name: 'Quick note' });
+	await expect(quick).toBeVisible();
+
+	// Closed with the window, while Preston keeps running.
+	await page.evaluate(() => window.dispatchEvent(new Event('preston-window-closed')));
+	await expect(quick).toBeHidden();
+	const running = main.getByRole('checkbox', { name: 'Keep Preston running' });
+	await expect(running).not.toBeChecked();
+	await main.getByText('Keep Preston running').click();
+	await expect
+		.poll(() => page.evaluate(() => (window as unknown as { keeps(): boolean }).keeps()))
+		.toBe(true);
+
+	// A copy in a folder, which the person refuses at first.
+	const copy = main.getByRole('checkbox', { name: 'Keep a copy of these notes' });
+	await main.getByText('Keep a copy of these notes').click();
+	await expect(page.getByText('You said no')).toBeVisible();
+	await expect(copy).not.toBeChecked();
+	await main.getByText('Keep a copy of these notes').click();
+	await expect(main.getByText('Last brought up to date')).toBeVisible();
+	await expect(copy).toBeChecked();
+	await context.close();
+});
+
+test("a note opens in a window of the app's own, which can stay on top", async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'the desktop app is on a desktop');
+	const { context, page } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ola');
+	/** A window of the app: the main one, or one for a note, by its label. */
+	const bridge = (label: string) => {
+		const w = window as unknown as Record<string, unknown>;
+		const asked: unknown[] = [];
+		let onTop = false;
+		w.asked = asked;
+		w.__TAURI_INTERNALS__ = {
+			metadata: { currentWindow: { label } },
+			invoke: async (command: string, args?: { on: boolean | null }) => {
+				if (command === 'desktop_open_note') asked.push(args);
+				if (command === 'desktop_on_top') return (onTop = args!.on ?? onTop);
+				return undefined;
+			}
+		};
+	};
+	await page.addInitScript(bridge, 'main');
+	await page.goto('/unfiled');
+	await page.getByRole('button', { name: 'New note' }).first().click();
+	await page.keyboard.type('Kept in sight');
+	await expect(page).toHaveURL(/note=/);
+	const id = new URL(page.url()).searchParams.get('note');
+	await page.getByRole('button', { name: 'More for this note' }).click();
+	await page.getByRole('button', { name: 'Open in its own window' }).click();
+	await expect
+		.poll(() => page.evaluate(() => (window as unknown as { asked: unknown[] }).asked))
+		.toEqual([{ id }]);
+
+	const own = await context.newPage();
+	await own.setViewportSize({ width: 560, height: 640 });
+	await own.addInitScript(bridge, 'note-1');
+	await own.goto(`/notes?note=${id}`);
+	await expect(own.getByRole('heading', { name: 'Kept in sight' })).toBeVisible();
+	await expect(own).toHaveTitle('Kept in sight');
+	await expect(own.getByRole('navigation', { name: 'Main' })).toBeHidden();
+	await expect(own.getByRole('button', { name: 'Show the list of notes' })).toHaveCount(0);
+	const pin = own.getByRole('button', { name: 'Keep this window on top' });
+	await expect(pin).toHaveAttribute('aria-pressed', 'false');
+	await pin.click();
+	await expect(pin).toHaveAttribute('aria-pressed', 'true');
+	await context.close();
+});

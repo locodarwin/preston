@@ -14,13 +14,17 @@
 		words: string[];
 		/** When it was last changed, in milliseconds. */
 		changed: number;
+		/** What of its text is shown instead. */
+		says?: string;
 	}
-	let { replica, row, words, changed }: Props = $props();
+	let { replica, row, words, changed, says }: Props = $props();
 
 	const note = $derived(
 		row.values as { title: string; body: string; subnotebook_id: string | null; tags?: string[] }
 	);
-	const parts = $derived(excerptOf(replica, row, words));
+	const parts = $derived(
+		says === undefined ? excerptOf(replica, row, words) : says ? [{ text: says, hit: false }] : []
+	);
 	// Where the text has none of it, the name shows why it was found.
 	const name = $derived<Part[]>(
 		parts.some((p) => p.hit)

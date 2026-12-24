@@ -192,6 +192,8 @@ Each setting is an environment variable, a flag to `preston serve`, or a line in
 | `PRESTON_OIDC_ALLOW_PRIVATE` | `off` | `on` lets signing in with your organization reach a provider inside your own network. |
 | `PRESTON_IMAGE_LINK_ALLOW` | none | Addresses inside your network, as `IP:port`, that an image put in by its link may be fetched from. Everyone with an account can then have Preston fetch from them, so name only what holds nothing private. |
 | `PRESTON_UPDATE_CHECK` | `off` | `on` asks GitHub once a day whether a newer Preston is out, sending nothing else. There is no release for it to find yet. |
+| `PRESTON_ASK_URL`, `PRESTON_ASK_MODEL`, `PRESTON_ASK_KEY` | none | A language model that answers questions about notes. See [Language model](#language-model). |
+| `PRESTON_MEANING_URL`, `PRESTON_MEANING_MODEL`, `PRESTON_MEANING_KEY` | none | One that finds notes by what they mean. |
 | `PRESTON_FORGET_SEALED` | `off` | `on`, for one start, gives up secrets that a lost `secret.key` can't open. See [Backups](#backups). |
 | `PRESTON_LOG_FORMAT` | `json` | `json` or `text`. |
 | `PRESTON_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
@@ -222,6 +224,19 @@ A mailbox of its own is best. In one with other mail, Preston reads the headers 
 
 The addresses are sealed in the database with `secret.key`. The mailbox's password is only in Preston's settings.
 
+## Language model
+
+Preston has none of its own, and sends nobody's notes anywhere until you give it one. It takes any that speaks the common chat completions and embeddings API: a program on your own computer or network, or a service. Set it in Settings, Admin, Language model, where Try it says whether it answers, or with the variables above, which win over what is set there.
+
+There are two, and either works without the other. One writes: it answers questions and sums up notes. The other, for embeddings, says what a text means, which finds notes by it. They may be at one address or at two. An address is where the API begins, such as `http://192.168.1.20:11434/v1`. From a container, `localhost` is the container itself, so use the computer's own address.
+
+- **Preston reaches only the addresses you set,** and follows them nowhere else.
+- **Each person turns it on** for the notebooks they own, in Settings, Ask your notes, and is told the name of the computer their notes go to. If you set a model on another computer, it is off for everyone until they turn it on again.
+- **What is sent** is the pieces of notes that a question is answered from, a note that is summed up, and, to find by meaning, each note once and again after it changes. The model gets it in plain text over `http://`, so for one outside your network use an `https://` address.
+- **What notes mean is kept** in the database, about a kilobyte for each half page. It is made again from the notes if it is lost.
+
+Nothing in Preston waits for the model. When it doesn't answer, asking says so, and the rest goes on.
+
 ## Backups
 
 Every night, and before an upgrade changes the database, Preston copies its database into `backups` in the data folder. It keeps the newest of each of the last 7 days, 4 weeks and 6 months. Each is one SQLite file, whichever database is in use.
@@ -230,7 +245,7 @@ They do not cover:
 
 - **Another machine.** The backups sit beside the database, so a failed disk takes both.
 - **Files and pictures**, which are in `attachments` in the data folder. A file someone deletes stays there for as long as a kept backup names it, so that restoring that backup brings it back whole. That can take about six months.
-- **`secret.key`** in the data folder, which opens what Preston keeps sealed in its database, such as authenticator keys and email passwords. Without it, a restored database starts only with `PRESTON_FORGET_SEALED=on`, and those have to be set up again.
+- **`secret.key`** in the data folder, which opens what Preston keeps sealed in its database, such as authenticator keys and the language model's key. Without it, a restored database starts only with `PRESTON_FORGET_SEALED=on`, and those have to be set up again.
 
 So copy the whole data folder somewhere else as well:
 

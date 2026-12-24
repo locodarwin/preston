@@ -1317,6 +1317,7 @@ type keptBytes struct {
 
 // Import makes the import, all of it or nothing.
 func (s *Service) Import(ctx context.Context, userID, notebookID string, f *ImportFile, into ImportInto, keep Keeper) (out *Imported, err error) {
+	ctx = withoutRules(ctx) // they are for what someone does, and these notes are done
 	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return nil, err
@@ -1692,6 +1693,7 @@ func (p *importPlan) writeHistory(ctx context.Context, tx *sql.Tx, n *planned) e
 // UndoImport takes an import back: what it made goes in the trash, and what it changed is
 // as it was, but for what was changed again since.
 func (s *Service) UndoImport(ctx context.Context, userID string, did *Imported) error {
+	ctx = withoutRules(ctx)
 	if did.By != userID {
 		return apperr.New(apperr.NotFound, "No such import.")
 	}
