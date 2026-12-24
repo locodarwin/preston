@@ -2,10 +2,13 @@ package accounts
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/google/uuid"
 
 	"github.com/locodarwin/preston/server/internal/authz"
 	mailer "github.com/locodarwin/preston/server/internal/mail"
@@ -96,19 +99,45 @@ func notPersonal(ctx context.Context, q store.Queries, notebookID string) error 
 
 // CreateNotebook makes a shared notebook owned by the user.
 func (s *Service) CreateNotebook(ctx context.Context, userID, name string) (NotebookSummary, error) {
+	return s.createNotebook(ctx, userID, name, "")
+}
+
+// MovedNotebook makes the notebook that is to take one from another Preston, whose ID there
+// is from. Asked again, as after a move that stopped halfway, it is the one made then. It
+// has no templates of its own, as those come along.
+func (s *Service) MovedNotebook(ctx context.Context, userID, name, from string) (NotebookSummary, error) {
+	if from == "" || len(from) > 64 {
+		return NotebookSummary{}, fail(Invalid, "movedFrom is the ID of a notebook.")
+	}
+	return s.createNotebook(ctx, userID, name, from)
+}
+
+func (s *Service) createNotebook(ctx context.Context, userID, name, movedFrom string) (NotebookSummary, error) {
 	name, err := cleanName(name, "Notebook name")
 	if err != nil {
 		return NotebookSummary{}, err
 	}
 	id := newID()
+	if movedFrom != "" {
+		there, free, err := s.takenBefore(ctx, userID, movedFrom)
+		if err != nil {
+			return NotebookSummary{}, err
+		}
+		if there != nil {
+			return *there, nil
+		}
+		id = free
+	}
 	slug := slugFor(name)
 	err = s.st.InTx(ctx, func(q store.Queries) error {
 		now := store.Now()
 		if err := q.CreateNotebook(ctx, sqlitedb.CreateNotebookParams{ID: id, Name: name, Slug: slug, IsPersonal: false, Now: now}); err != nil {
 			return err
 		}
-		if err := notetemplates.Add(ctx, q, id, now); err != nil {
-			return err
+		if movedFrom == "" {
+			if err := notetemplates.Add(ctx, q, id, now); err != nil {
+				return err
+			}
 		}
 		return q.CreateMembership(ctx, sqlitedb.CreateMembershipParams{NotebookID: id, UserID: userID, Role: string(authz.Owner), Now: now})
 	})
@@ -116,6 +145,33 @@ func (s *Service) CreateNotebook(ctx context.Context, userID, name string) (Note
 		s.events.MembershipChanged(userID)
 	}
 	return NotebookSummary{ID: id, Name: name, Slug: slug, IsPersonal: false, Role: string(authz.Owner)}, err
+}
+
+// takenBefore is the notebook that the user made for one from another Preston, if they
+// still own it, or the ID that it is to have.
+func (s *Service) takenBefore(ctx context.Context, userID, from string) (*NotebookSummary, string, error) {
+	for n := 1; ; n++ {
+		id := uuid.NewHash(sha256.New(), uuid.Nil, fmt.Appendf(nil, "moved notebook\n%s\n%s\n%d", userID, from, n), 8).String()
+		ws, err := s.st.GetNotebook(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			// Free, unless it was deleted since.
+			if used, err := s.st.CountNotebooksByID(ctx, id); err != nil || used == 0 {
+				return nil, id, err
+			}
+			continue
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		m, err := s.st.GetMembership(ctx, sqlitedb.GetMembershipParams{NotebookID: id, UserID: userID})
+		if errors.Is(err, sql.ErrNoRows) || err == nil && m.Role != string(authz.Owner) {
+			continue // somebody else's now
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		return &NotebookSummary{ID: id, Name: ws.Name, Slug: ws.Slug, Role: m.Role}, "", nil
+	}
 }
 
 // RenameNotebook changes a notebook's name.

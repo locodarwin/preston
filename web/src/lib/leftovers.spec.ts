@@ -89,7 +89,7 @@ const ALLOWED: { why: string; in?: RegExp; words: RegExp }[] = [
 	},
 	{
 		why: 'what makes a zip, in Rust',
-		in: /^desktop\/src-tauri\/src\/folder_copy\.rs$/,
+		in: /^desktop\/src-tauri\/src\/(?:folder_copy|moving)\.rs$/,
 		words: /\bZipWriter\b/g
 	},
 	{

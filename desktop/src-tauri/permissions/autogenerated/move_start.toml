@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-move-start"
+description = "Enables the move_start command without any pre-configured scope."
+commands.allow = ["move_start"]
+
+[[permission]]
+identifier = "deny-move-start"
+description = "Denies the move_start command without any pre-configured scope."
+commands.deny = ["move_start"]

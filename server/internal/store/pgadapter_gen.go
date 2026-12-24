@@ -82,6 +82,10 @@ func (p pgQueries) CountKnownDevices(ctx context.Context, userID string) (int64,
 	return p.q.CountKnownDevices(ctx, userID)
 }
 
+func (p pgQueries) CountNotebooksByID(ctx context.Context, id string) (int64, error) {
+	return p.q.CountNotebooksByID(ctx, id)
+}
+
 func (p pgQueries) CountOwners(ctx context.Context, notebookID string) (int64, error) {
 	return p.q.CountOwners(ctx, notebookID)
 }

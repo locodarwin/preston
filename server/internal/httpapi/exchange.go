@@ -113,7 +113,7 @@ func (h *handlers) StartImport(w http.ResponseWriter, r *http.Request, notebookI
 }
 
 func intoOf(b api.ImportInto) syncer.ImportInto {
-	return syncer.ImportInto{Subnotebook: deref(b.Subnotebook), Update: deref(b.Update)}
+	return syncer.ImportInto{Subnotebook: deref(b.Subnotebook), Update: deref(b.Update), Mine: deref(b.Mine)}
 }
 
 func (h *handlers) LookAtImport(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, importID api.ImportId) {
@@ -145,7 +145,7 @@ func (h *handlers) MakeImport(w http.ResponseWriter, r *http.Request, notebookID
 		h.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, api.MadeImport{Notes: did.Notes, First: &did.First})
+	writeJSON(w, http.StatusOK, api.MadeImport{Notes: did.Notes, First: &did.First, Here: did.Here})
 }
 
 func (h *handlers) UndoImport(w http.ResponseWriter, r *http.Request, notebookID api.NotebookId, importID api.ImportId) {

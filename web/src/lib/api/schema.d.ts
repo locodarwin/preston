@@ -4072,6 +4072,11 @@ export interface components {
 		TokenRequest: {
 			token: string;
 		};
+		NewNotebook: {
+			name: string;
+			/** @description The ID, in another Preston, of the notebook that is to move into this one. Asked for again by the same person it is the notebook made the first time, as long as they own it. It starts with no templates. */
+			movedFrom?: string;
+		};
 		NameRequest: {
 			name: string;
 		};
@@ -4300,6 +4305,8 @@ export interface components {
 			subnotebook?: string;
 			/** @description Whether to change what an earlier import made, or what the export was made of, rather than to make all of it again. Nothing written here later is overwritten, and a note that says something else altogether stays, with the other beside it. */
 			update?: boolean;
+			/** @description Whether whoever made the export is who imports it, as when notes move from another Preston: their comments are then theirs here, whatever they are called. */
+			mine?: boolean;
 		};
 		StartedImport: {
 			id: string;
@@ -4308,6 +4315,10 @@ export interface components {
 		MadeImport: {
 			/** @description How many notes it made or changed. */
 			notes: number;
+			/** @description How many of the export's things there are in the notebook now, by the names sync has for them, made by this or there before. note_version is the earlier versions of the notes. */
+			here: {
+				[key: string]: number;
+			};
 			/** @description The ID of one of them. */
 			first?: string;
 		};
@@ -8181,7 +8192,7 @@ export interface operations {
 		};
 		requestBody: {
 			content: {
-				'application/json': components['schemas']['NameRequest'];
+				'application/json': components['schemas']['NewNotebook'];
 			};
 		};
 		responses: {

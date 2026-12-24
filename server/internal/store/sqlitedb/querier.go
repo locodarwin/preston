@@ -37,6 +37,7 @@ type Querier interface {
 	CountInboundMailOfNote(ctx context.Context, arg CountInboundMailOfNoteParams) (int64, error)
 	CountInstanceAdmins(ctx context.Context) (int64, error)
 	CountKnownDevices(ctx context.Context, userID string) (int64, error)
+	CountNotebooksByID(ctx context.Context, id string) (int64, error)
 	CountOwners(ctx context.Context, notebookID string) (int64, error)
 	CountRecentEmailChanges(ctx context.Context, arg CountRecentEmailChangesParams) (int64, error)
 	// Links for an address since a time from one browser the account knows

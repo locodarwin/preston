@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-move-end"
+description = "Enables the move_end command without any pre-configured scope."
+commands.allow = ["move_end"]
+
+[[permission]]
+identifier = "deny-move-end"
+description = "Denies the move_end command without any pre-configured scope."
+commands.deny = ["move_end"]
