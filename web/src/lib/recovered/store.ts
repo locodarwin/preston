@@ -7,7 +7,7 @@
 import Dexie, { type Table } from 'dexie';
 
 export type RecoveredKind =
-	'subnotebook' | 'note' | 'comment' | 'drawing' | 'template' | 'word' | 'file';
+	'subnotebook' | 'note' | 'comment' | 'drawing' | 'template' | 'word' | 'search' | 'file';
 
 /** Some text, and what it was: "Title", "Description", "Text". */
 export interface Part {

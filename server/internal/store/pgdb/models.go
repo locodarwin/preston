@@ -246,6 +246,7 @@ type Note struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	Tags          string
+	ChangedBy     sql.NullString
 }
 
 type NoteAttachment struct {
@@ -458,6 +459,20 @@ type RecoveryCode struct {
 	CodeHash  string
 	CreatedAt time.Time
 	UsedAt    sql.NullTime
+}
+
+type SavedSearch struct {
+	ID         string
+	NotebookID string
+	UserID     string
+	Name       string
+	Query      string
+	Filters    string
+	SortKey    string
+	DeletedAt  sql.NullTime
+	Clocks     string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type SecondStep struct {

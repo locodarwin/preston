@@ -21,47 +21,66 @@ const (
 	maxName = 80
 	// minCut is the shortest a name is cut to for the sake of ending at a word.
 	minCut = 40
-	// maxLine is how much of a line is read.
+	// maxLine is how much of a line is read for a name, and how far off a
+	// bracket or a run of backticks is closed.
 	maxLine = 4000
+	// maxDeep is how many brackets inside one another are looked through.
+	maxDeep = 32
+	// marks are what a line has to hold to read otherwise than it is written.
+	marks = "\\`<&![*_~|"
 )
 
 var (
-	lineBreak  = regexp.MustCompile(`\r\n|\r|\n`)
-	blanks     = regexp.MustCompile(`[\x00-\x20\x7f\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]+`)
-	rule       = regexp.MustCompile(`^[ \t]*(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$`)
-	container  = regexp.MustCompile(`^[ \t]*(?:>|(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]+|$))`)
-	fence      = regexp.MustCompile("^[ \t]*(`{3,}[^`]*|~{3,}.*)$")
-	fenceEnd   = regexp.MustCompile("^[ \t>]*(`{3,}|~{3,})[ \t]*$")
-	checkbox   = regexp.MustCompile(`^[ \t]*\[[ xX]\](?:[ \t]+|$)`)
-	callout    = regexp.MustCompile(`^[ \t]*\[![A-Za-z]+\][+-]?`)
-	heading    = regexp.MustCompile(`^[ \t]*#{1,6}(?:[ \t]+|$)`)
-	headingEnd = regexp.MustCompile(`[ \t]+#+[ \t]*$`)
-	tableRule  = regexp.MustCompile(`^[ \t|:-]*$`)
-	tag        = regexp.MustCompile(`^</?([A-Za-z][A-Za-z0-9-]*)(?:[ \t/][^<>]*)?>`)
-	autolink   = regexp.MustCompile(`^<([A-Za-z][A-Za-z0-9+.-]*:[^ \t<>]*)>`)
-	entity     = regexp.MustCompile(`^&(amp|lt|gt|quot|apos|nbsp|#[0-9]{1,7});`)
-	entities   = map[string]string{"amp": "&", "lt": "<", "gt": ">", "quot": `"`, "apos": "'", "nbsp": " "}
+	rule      = regexp.MustCompile(`^[ \t]*(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$`)
+	container = regexp.MustCompile(`^[ \t]*(?:>|(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]+|$))`)
+	fence     = regexp.MustCompile("^[ \t]*(`{3,}[^`]*|~{3,}.*)$")
+	fenceEnd  = regexp.MustCompile("^[ \t>]*(`{3,}|~{3,})[ \t]*$")
+	checkbox  = regexp.MustCompile(`^[ \t]*\[[ xX]\](?:[ \t]+|$)`)
+	callout   = regexp.MustCompile(`^[ \t]*\[![A-Za-z]+\][+-]?`)
+	heading   = regexp.MustCompile(`^[ \t]*#{1,6}(?:[ \t]+|$)`)
+	tableRule = regexp.MustCompile(`^[ \t|:-]*$`)
+	tag       = regexp.MustCompile(`^</?([A-Za-z][A-Za-z0-9-]*)(?:[ \t/][^<>]*)?>`)
+	autolink  = regexp.MustCompile(`^<([A-Za-z][A-Za-z0-9+.-]*:[^ \t<>]*)>`)
+	entity    = regexp.MustCompile(`^&(amp|lt|gt|quot|apos|nbsp|#[0-9]{1,7});`)
+	entities  = map[string]string{"amp": "&", "lt": "<", "gt": ">", "quot": `"`, "apos": "'", "nbsp": " "}
 )
 
 // Of is what a note is called: its title, or without one the first line of
 // its text with words in it, 80 characters of it at most. It is empty for a
 // note with neither, which is shown as Untitled.
 func Of(title, body string) string {
-	if name := squeeze(title); name != "" {
+	if name := Squeeze(title); name != "" {
 		return name
 	}
+	name := ""
+	Lines(body, maxLine, false, func(words string) bool {
+		name = Squeeze(words)
+		return name == ""
+	})
+	return cut(name)
+}
+
+// Lines hands over the lines of a Markdown text one by one as they read
+// (plain), for as long as see says so. Those of a block of code only for code,
+// as they are, and the first most characters of each, if that is not 0.
+func Lines(body string, most int, code bool, see func(words string) bool) {
 	inFence, inComment := "", false
 	for body != "" {
 		line := body
-		if at := lineBreak.FindStringIndex(body); at != nil {
-			line, body = body[:at[0]], body[at[1]:]
+		if at := strings.IndexAny(body, "\r\n"); at >= 0 {
+			line, body = body[:at], strings.TrimPrefix(body[at:], "\r")
+			body = strings.TrimPrefix(body, "\n")
 		} else {
 			body = ""
 		}
-		line = first(line, maxLine)
+		if most > 0 {
+			line = first(line, most)
+		}
 		if inFence != "" {
 			if m := fenceEnd.FindStringSubmatch(line); m != nil && m[1][0] == inFence[0] && len(m[1]) >= len(inFence) {
 				inFence = ""
+			} else if code && !see(line) {
+				return
 			}
 			continue
 		}
@@ -72,36 +91,50 @@ func Of(title, body string) string {
 			}
 			line, inComment = rest, false
 		}
+		// The marks a line begins with are looked for in the start of a long one only.
+		start := first(line, maxLine)
+		rest := line[len(start):]
 		for {
-			if rule.MatchString(line) {
-				line = ""
+			if rule.MatchString(start) {
+				start = ""
 				break
 			}
-			m := container.FindString(line)
+			m := container.FindString(start)
 			if m == "" {
 				break
 			}
-			line = line[len(m):]
+			start = start[len(m):]
 		}
-		if m := fence.FindStringSubmatch(line); m != nil {
+		if m := fence.FindStringSubmatch(start); m != nil {
 			inFence = m[1][:len(m[1])-len(strings.TrimLeft(m[1], m[1][:1]))]
 			continue
 		}
-		line = line[len(checkbox.FindString(line)):]
-		line = line[len(callout.FindString(line)):]
-		if m := heading.FindString(line); m != "" {
-			line = headingEnd.ReplaceAllLiteralString(line[len(m):], "")
+		start = start[len(checkbox.FindString(start)):]
+		start = start[len(callout.FindString(start)):]
+		if m := heading.FindString(start); m != "" {
+			line = withoutEnd(start[len(m):] + rest)
+		} else {
+			line = start + rest
 		}
 		if tableRule.MatchString(line) && strings.Contains(line, "|") {
 			continue
 		}
 		var words string
 		words, inComment = plain(line, strings.HasPrefix(strings.TrimLeft(line, " \t"), "|"))
-		if name := squeeze(words); name != "" {
-			return cut(name)
+		if !see(words) {
+			return
 		}
 	}
-	return ""
+}
+
+// withoutEnd is a heading without the signs it may end with.
+func withoutEnd(line string) string {
+	text := strings.TrimRight(line, " \t")
+	before := strings.TrimRight(text, "#")
+	if head := strings.TrimRight(before, " \t"); before != text && head != before {
+		return head
+	}
+	return line
 }
 
 // Shown is Of, or Untitled when there is nothing to call it by.
@@ -116,6 +149,9 @@ func Shown(title, body string) string {
 // no images, and in a row of a table a space between cells. open is true when
 // a comment starts in it that does not end in it.
 func plain(line string, row bool) (words string, open bool) {
+	if !strings.ContainsAny(line, marks) {
+		return line, false
+	}
 	var b strings.Builder
 	for line != "" {
 		switch c := line[0]; {
@@ -191,8 +227,13 @@ func plain(line string, row bool) (words string, open bool) {
 			b.WriteByte(' ')
 			line = line[1:]
 		default:
-			b.WriteByte(c)
-			line = line[1:]
+			// All of it that is no mark.
+			n := strings.IndexAny(line[1:], marks) + 1
+			if n == 0 {
+				n = len(line)
+			}
+			b.WriteString(line[:n])
+			line = line[n:]
 		}
 	}
 	return b.String(), false
@@ -216,12 +257,17 @@ func link(line string) (label, rest string, ok bool) {
 // balanced is where the bracket a line starts with is closed, or -1.
 func balanced(line string, open, shut byte) int {
 	depth := 0
-	for i := 0; i < len(line); i++ {
+	for i, left := 0, maxLine; i < len(line) && left > 0; i++ {
+		if utf8.RuneStart(line[i]) {
+			left--
+		}
 		switch line[i] {
 		case '\\':
 			i++
 		case open:
-			depth++
+			if depth++; depth > maxDeep {
+				return -1
+			}
 		case shut:
 			if depth--; depth == 0 {
 				return i
@@ -233,8 +279,11 @@ func balanced(line string, open, shut byte) int {
 
 // closing is where a run of just as many backticks is, or -1.
 func closing(line, run string) int {
-	for i := 0; i < len(line); {
+	for i, left := 0, maxLine; i < len(line) && left > 0; {
 		if line[i] != '`' {
+			if utf8.RuneStart(line[i]) {
+				left--
+			}
 			i++
 			continue
 		}
@@ -246,6 +295,7 @@ func closing(line, run string) int {
 			return i
 		}
 		i += n
+		left -= n
 	}
 	return -1
 }
@@ -254,8 +304,35 @@ func punctuation(c byte) bool {
 	return c >= '!' && c <= '/' || c >= ':' && c <= '@' || c >= '[' && c <= '`' || c >= '{' && c <= '~'
 }
 
-// squeeze makes every stretch of white space one space, and takes it off the ends.
-func squeeze(s string) string { return strings.Trim(blanks.ReplaceAllLiteralString(s, " "), " ") }
+// Squeeze makes every stretch of white space one space, and takes it off the ends.
+func Squeeze(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for s != "" {
+		n := strings.IndexFunc(s, isBlank)
+		if n < 0 {
+			n = len(s)
+		}
+		if n > 0 {
+			if b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			b.WriteString(s[:n])
+		}
+		s = strings.TrimLeftFunc(s[n:], isBlank)
+	}
+	return b.String()
+}
+
+func isBlank(r rune) bool {
+	switch {
+	case r <= ' ', r == 0x7f, r == 0x85, r == 0xa0, r >= 0x2000 && r <= 0x200a:
+		return true
+	case r < 0x1680:
+		return false
+	}
+	return r == 0x1680 || r == 0x2028 || r == 0x2029 || r == 0x202f || r == 0x205f || r == 0x3000 || r == 0xfeff
+}
 
 // first is a string's first n characters.
 func first(s string, n int) string {

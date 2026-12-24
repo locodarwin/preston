@@ -204,3 +204,9 @@ export const subnotebookActions =
 	(ws: string, id: string): MenuSource =>
 	() =>
 		import('./menus').then((m) => m.subnotebookMenu(ws, id));
+
+/** The menu of a saved search, the same way. */
+export const searchActions =
+	(ws: string, id: string): MenuSource =>
+	() =>
+		import('./menus').then((m) => m.searchMenu(ws, id));

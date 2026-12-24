@@ -5,7 +5,6 @@
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { menu, subnotebookActions } from '#lib/contextMenu.svelte.js';
-	import { archiveSubnotebook } from '#lib/menus.js';
 	import { mayEdit } from '#lib/subnotebookRole.js';
 	import { session } from '#lib/session.svelte.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
@@ -27,7 +26,10 @@
 				>
 				<span class="when">Archived {relative(p.archivedAt ?? '')}</span>
 				{#if mayEdit(ws, p.id)}
-					<Button size="sm" onclick={() => void archiveSubnotebook(ws, p, false)}
+					<Button
+						size="sm"
+						onclick={() =>
+							void import('#lib/menus.js').then((m) => m.archiveSubnotebook(ws, p, false))}
 						>Take it out<span class="visually-hidden">: {p.name}</span></Button
 					>
 				{/if}

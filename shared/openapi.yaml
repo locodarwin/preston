@@ -92,6 +92,8 @@ tags:
     description: "A file in Files that a note links to; the note shows the file's newest version, to those who see the file. The link goes along when the note moves, and the file stays where it is. Its ID is made from the pair, so adding the same file again brings back the same row."
   - name: dictionary-words
     description: "A word the spell checker accepts: in your own list, which nobody else sees; in a subnotebook's, for whoever is in it; or in the notebook's, for its members. Its ID is made from the list and the word, compared exactly, so adding a word again answers with the one there, brought back if it was deleted."
+  - name: saved-searches
+    description: "A search you keep under a name of yours, which the app shows in its left pane. Nobody else sees it. To run it, ask GET .../notes for its query and filters."
   - name: notebook-themes
     description: "A theme the notebook offers everyone in it, guests too, as the app's Settings, Notebook themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a notebook offers 10 at most."
   # <<< restgen
@@ -3057,7 +3059,7 @@ paths:
       tags: [notes]
       operationId: listNotes
       summary: "List notes"
-      description: "The notes you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null."
+      description: "The notes you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. With q, tag, by or any of the days it is a search, and comes in the order the app shows: called that first, then by how well it matches, then the last changed. It finds what search in the app finds on a device, but for what that device has not sent yet, and leaves out notes in a subnotebook in the trash unless include_deleted is true. Every note you can see is read for it, so it takes longer than a plain list."
       parameters:
         - { $ref: "#/components/parameters/NotebookId" }
         - { $ref: "#/components/parameters/ListAfter" }
@@ -3090,6 +3092,34 @@ paths:
         - name: locked_by
           in: query
           description: "Only rows whose locked_by is this; empty for none."
+          schema: { type: string }
+        - name: q
+          in: query
+          description: "Only notes that have these words in their title, other names, text, fields or tags, as search in the app finds them: every word, wherever it is in the note and inside other words too, whatever its case and accents. \"Exact words\" go in double quotes. tag:house finds a tag and those inside it; in:garden and by:ann go by the name of a subnotebook or person, or a word it starts with (in:unfiled is your Unfiled, by:me is you); after:2026-03-01 is changed on that day or later and before:2026-03-01 is changed before it, by the days of your own time zone. A - before any of them leaves those notes out. What is none of these is searched for as words. At most 500 characters."
+          schema: { type: string }
+        - name: tag
+          in: query
+          description: "Only notes with this tag, or one inside it, whatever its case."
+          schema: { type: string }
+        - name: by
+          in: query
+          description: "Only notes that the person with this ID made or was the last to change."
+          schema: { type: string }
+        - name: changed_from
+          in: query
+          description: "Only notes last changed on this day or later, as 2026-01-31, in your own time zone."
+          schema: { type: string }
+        - name: changed_to
+          in: query
+          description: "Only notes last changed on this day or earlier."
+          schema: { type: string }
+        - name: made_from
+          in: query
+          description: "Only notes made on this day or later."
+          schema: { type: string }
+        - name: made_to
+          in: query
+          description: "Only notes made on this day or earlier."
           schema: { type: string }
       responses:
         "200":
@@ -4375,6 +4405,116 @@ paths:
           description: Deleted.
         default: { $ref: "#/components/responses/Error" }
 
+  /notebooks/{notebookId}/saved-searches:
+    get:
+      tags: [saved-searches]
+      operationId: listSavedSearches
+      summary: "List saved searches"
+      description: "The saved searches you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null."
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/ListAfter" }
+        - { $ref: "#/components/parameters/ListLimit" }
+        - { $ref: "#/components/parameters/IncludeDeleted" }
+        - name: user_id
+          in: query
+          description: "Only rows whose user_id is this."
+          schema: { type: string }
+      responses:
+        "200":
+          description: "A page of saved searches."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedSearchPage" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [saved-searches]
+      operationId: createSavedSearch
+      summary: "Make a saved search"
+      description: "Makes a saved search through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other saved search. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it."
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SavedSearchCreate" }
+      responses:
+        "201":
+          description: "Made."
+          headers:
+            Location: { schema: { type: string } }
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedSearch" }
+        "200":
+          description: "The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key)."
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedSearch" }
+        default: { $ref: "#/components/responses/Error" }
+  /notebooks/{notebookId}/saved-searches/{savedSearchId}:
+    get:
+      tags: [saved-searches]
+      operationId: getSavedSearch
+      summary: "Get a saved search"
+      description: "One saved search. A deleted one comes back with deleted_at set until it is purged."
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/SavedSearchId" }
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedSearch" }
+        "304":
+          description: Not modified since the ETag given in If-None-Match.
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [saved-searches]
+      operationId: updateSavedSearch
+      summary: "Change a saved search"
+      description: "Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back."
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/SavedSearchId" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SavedSearchPatch" }
+      responses:
+        "200":
+          description: "The row as it stands now."
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedSearch" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [saved-searches]
+      operationId: deleteSavedSearch
+      summary: "Delete a saved search"
+      description: "Sets deleted_at. Deleting what is deleted already changes nothing."
+      parameters:
+        - { $ref: "#/components/parameters/NotebookId" }
+        - { $ref: "#/components/parameters/SavedSearchId" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "204":
+          description: Deleted.
+        default: { $ref: "#/components/responses/Error" }
+
   /notebooks/{notebookId}/notebook-themes:
     get:
       tags: [notebook-themes]
@@ -4532,6 +4672,7 @@ components:
     FileVersionId: { name: fileVersionId, in: path, required: true, schema: { type: string } }
     NoteFileId: { name: noteFileId, in: path, required: true, schema: { type: string } }
     DictionaryWordId: { name: dictionaryWordId, in: path, required: true, schema: { type: string } }
+    SavedSearchId: { name: savedSearchId, in: path, required: true, schema: { type: string } }
     NotebookThemeId: { name: notebookThemeId, in: path, required: true, schema: { type: string } }
     # <<< restgen
 
@@ -6008,7 +6149,7 @@ components:
     Note:
       description: "A note: in a subnotebook, for whoever is in that subnotebook, or in your own Unfiled (subnotebook_id null), which nobody else sees. A note with a parent_id is under that note, in the same place; without one it is at the top. Moving a note takes everything under it and on it along, its history too, and changes who sees all of it. A note someone else has in their Unfiled is answered as one that does not exist. Deleting a note does not delete its notes under it: delete them too.\n\nbody is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the note's history (GET .../notes/{noteId}/versions). A link whose address in the app has ?note=<id> refers to that note; when it is renamed, links whose words were its old name take the new one. An image of a file attached to the note is ![name](/api/v1/notebooks/<notebookId>/attachments/<attachmentId>/file)."
       type: object
-      required: [id, subnotebook_id, unfiled_by, parent_id, created_by, template_id, title, body, aliases, tags, picture_id, sort_key, deleted_at, locked_by, locked_at, name, created_at, updated_at]
+      required: [id, subnotebook_id, unfiled_by, parent_id, created_by, changed_by, template_id, title, body, aliases, tags, picture_id, sort_key, deleted_at, locked_by, locked_at, name, created_at, updated_at]
       properties:
         id: { type: string, readOnly: true }
         subnotebook_id:
@@ -6026,6 +6167,11 @@ components:
         created_by:
           type: string
           description: "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+        changed_by:
+          type: string
+          nullable: true
+          readOnly: true
+          description: "Who last changed it: its title, text, tags, fields or place. Null once their account is gone."
         template_id:
           type: string
           nullable: true
@@ -7256,6 +7402,143 @@ components:
         ignored:
           type: boolean
           description: "true for a word to pass over everywhere rather than one to learn: its plural and possessive are not accepted with it."
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    SavedSearch:
+      description: "A search you keep under a name of yours, which the app shows in its left pane. Nobody else sees it. To run it, ask GET .../notes for its query and filters."
+      type: object
+      required: [id, user_id, name, query, filters, sort_key, deleted_at, created_at, updated_at]
+      properties:
+        id: { type: string, readOnly: true }
+        user_id:
+          type: string
+          description: "You: nobody else sees it. Set when the row is made; it never changes."
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        query:
+          type: string
+          maxLength: 500
+          description: "What is typed to search, as it was typed: see q of GET .../notes."
+        filters:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            required: [kind]
+            properties:
+              kind: { type: string, enum: [in, tag, date, by], description: "What it goes by: the subnotebook, a tag, a date, or who made or last changed the note." }
+              id: { type: string, nullable: true, description: "For in, the subnotebook, or null for your Unfiled; for by, the person." }
+              tag: { type: string, description: "For tag: it, or one inside it." }
+              on: { type: string, enum: [changed, made], description: "For date, which one." }
+              when: { type: string, enum: [today, week, month], description: "For date: the day, week or month it is when the search is run. Without it, from and to." }
+              from: { type: string, description: "For date: that day, as 2026-01-31, or later." }
+              to: { type: string, description: "For date: that day or earlier." }
+          description: "What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON."
+        sort_key:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at: { type: string, format: date-time, readOnly: true }
+        updated_at: { type: string, format: date-time, readOnly: true }
+    SavedSearchPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SavedSearch" }
+        next:
+          type: string
+          description: "Pass as after for the next page; absent when this page came back short."
+    SavedSearchCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        id:
+          type: string
+          description: "A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row."
+        user_id:
+          type: string
+          description: "You: nobody else sees it. Set when the row is made; it never changes."
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        query:
+          type: string
+          maxLength: 500
+          default: ""
+          description: "What is typed to search, as it was typed: see q of GET .../notes."
+        filters:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            required: [kind]
+            properties:
+              kind: { type: string, enum: [in, tag, date, by], description: "What it goes by: the subnotebook, a tag, a date, or who made or last changed the note." }
+              id: { type: string, nullable: true, description: "For in, the subnotebook, or null for your Unfiled; for by, the person." }
+              tag: { type: string, description: "For tag: it, or one inside it." }
+              on: { type: string, enum: [changed, made], description: "For date, which one." }
+              when: { type: string, enum: [today, week, month], description: "For date: the day, week or month it is when the search is run. Without it, from and to." }
+              from: { type: string, description: "For date: that day, as 2026-01-31, or later." }
+              to: { type: string, description: "For date: that day or earlier." }
+          default: []
+          description: "What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON."
+        sort_key:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+          default: null
+    SavedSearchPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        query:
+          type: string
+          maxLength: 500
+          description: "What is typed to search, as it was typed: see q of GET .../notes."
+        filters:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            required: [kind]
+            properties:
+              kind: { type: string, enum: [in, tag, date, by], description: "What it goes by: the subnotebook, a tag, a date, or who made or last changed the note." }
+              id: { type: string, nullable: true, description: "For in, the subnotebook, or null for your Unfiled; for by, the person." }
+              tag: { type: string, description: "For tag: it, or one inside it." }
+              on: { type: string, enum: [changed, made], description: "For date, which one." }
+              when: { type: string, enum: [today, week, month], description: "For date: the day, week or month it is when the search is run. Without it, from and to." }
+              from: { type: string, description: "For date: that day, as 2026-01-31, or later." }
+              to: { type: string, description: "For date: that day or earlier." }
+          description: "What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON."
+        sort_key:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: "Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind."
         deleted_at:
           type: string
           format: date-time

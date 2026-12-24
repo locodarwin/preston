@@ -77,10 +77,37 @@ export const HELP: Topic[] = [
 			{
 				id: 'finding',
 				title: 'Finding and linking',
-				keywords: ['search', 'palette', 'link', 'copy', '[[']
+				keywords: ['link', 'copy', '[[']
 			}
 		],
 		related: ['tags', 'unfiled', 'writing', 'subnotebooks', 'history']
+	},
+	{
+		slug: 'search',
+		title: 'Search',
+		summary: 'Find notes by what is in them, in every subnotebook, also offline.',
+		keywords: ['search', 'find', 'look for', 'look up'],
+		sections: [
+			{ id: 'finding', title: 'Finding a note', keywords: ['words', 'accents', 'match'] },
+			{
+				id: 'narrowing',
+				title: 'Narrowing it down',
+				keywords: ['filter', 'chips', 'date', 'person', 'subnotebook', 'tag']
+			},
+			{
+				id: 'typing',
+				title: 'Typing filters',
+				keywords: ['operators', 'exact words', 'quotes', 'without', 'minus', 'before', 'after']
+			},
+			{
+				id: 'saved',
+				title: 'Saved searches',
+				keywords: ['save', 'keep', 'left pane', 'rename', 'remove', 'reorder']
+			},
+			{ id: 'private', title: 'What search looks in', keywords: ['privacy', 'offline', 'see'] },
+			{ id: 'commands', title: 'Search and commands', keywords: ['palette', 'command'] }
+		],
+		related: ['tags', 'notes', 'unfiled']
 	},
 	{
 		slug: 'tags',
@@ -334,7 +361,16 @@ export const HELP: Topic[] = [
 			{
 				id: 'links',
 				title: 'Links to notes',
-				keywords: ['link', '[[', 'backlinks', 'linked from', 'mention', 'rename']
+				keywords: [
+					'link',
+					'[[',
+					'backlinks',
+					'linked from',
+					'mention',
+					'unlinked',
+					'link all',
+					'rename'
+				]
 			},
 			{ id: 'markdown', title: 'Markdown', keywords: ['source', 'api', 'html'] }
 		],
@@ -555,7 +591,7 @@ export const HELP: Topic[] = [
 				keywords: ['mobile', 'tabs', 'tab bar', 'navigation', 'sidebar']
 			},
 			{ id: 'menus', title: 'Hold for a menu', keywords: ['long press', 'hold'] },
-			{ id: 'search', title: 'Search', keywords: ['find', 'commands'] }
+			{ id: 'search', title: 'Search on a phone', keywords: ['find', 'commands'] }
 		],
 		related: ['right-click-menus', 'notes']
 	},
@@ -774,7 +810,7 @@ export const HELP_GROUPS: HelpGroup[] = [
 	{
 		id: 'notes',
 		title: 'Your notes',
-		topics: ['notes', 'unfiled', 'tags', 'subnotebooks', 'files']
+		topics: ['notes', 'unfiled', 'tags', 'search', 'subnotebooks', 'files']
 	},
 	{ id: 'writing', title: 'Writing', topics: ['writing', 'spelling', 'history', 'trash'] },
 	{ id: 'step', title: 'Staying in step', topics: ['offline-and-sync', 'notifications'] },

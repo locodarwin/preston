@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ABOUT } from '../../keys/about';
 	import { COMMANDS, SCOPES, command, type CommandId, type Scope } from '../../keys/commands';
 	import { keymap } from '../../keys/keymap.svelte';
 	import { score } from '../../search';
@@ -26,7 +27,7 @@
 					.map((c) => ({
 						id: c.id as CommandId,
 						name: c.name,
-						help: compact ? undefined : command(c.id).help,
+						help: compact ? undefined : ABOUT[c.id],
 						keys: keymap.keys(c.id)
 					}))
 					.filter((r) => (!compact || r.keys.length) && score(r.name, q) > 0)

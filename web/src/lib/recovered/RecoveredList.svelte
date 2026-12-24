@@ -21,6 +21,7 @@
 		drawing: 'Drawing in a note',
 		template: 'Template',
 		word: 'Word for the dictionary',
+		search: 'Saved search',
 		file: 'File that was not uploaded'
 	};
 

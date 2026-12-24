@@ -1096,12 +1096,20 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		!slices.ContainsFunc(accepted, func(name string) bool { return !slices.Contains(placeFields, name) }) {
 		touched = time.Time{}
 	}
+	if e.name == "note" && len(news) > 0 && !touched.IsZero() {
+		nowChangedBy(v.userID, r, clock, op.derived, &accepted)
+	}
 	nothing, err := wasNothing(ctx, tx, d.Dialect, e, r)
 	if err != nil {
 		return err
 	}
 	if err := saveRow(ctx, tx, d.Dialect, e, r, accepted, touched); err != nil {
 		return err
+	}
+	if e.name == "note_field" && len(news) > 0 {
+		if err := s.fieldChangedBy(ctx, q, tx, v.userID, notebookID, r, op.HLC, after, now); err != nil {
+			return err
+		}
 	}
 	switch {
 	case !r.exists || before == after:

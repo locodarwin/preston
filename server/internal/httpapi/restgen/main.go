@@ -30,6 +30,9 @@ func startMarker(region string) string {
 	return "# >>> restgen: " + region + " (generated, do not edit)"
 }
 
+// searchedDoc says how a list that can be searched comes when it is.
+const searchedDoc = "With q, tag, by or any of the days it is a search, and comes in the order the app shows: called that first, then by how well it matches, then the last changed. It finds what search in the app finds on a device, but for what that device has not sent yet, and leaves out notes in a subnotebook in the trash unless include_deleted is true. Every note you can see is read for it, so it takes longer than a plain list."
+
 func main() {
 	specPath := flag.String("spec", "../../../../shared/openapi.yaml", "the OpenAPI spec to write into")
 	goPath := flag.String("go", "../rows_gen.go", "the Go methods to write")
@@ -234,6 +237,9 @@ func (g *gen) paths(entities []syncer.EntityInfo) string {
 		if e.Parent != "" {
 			desc += " Without include_deleted, rows hanging off a deleted one are left out with it."
 		}
+		if e.Searched {
+			desc += " " + searchedDoc
+		}
 		operation("get", "list"+e.Plural, "List "+many, desc)
 		w("    parameters:")
 		for _, p := range []string{"NotebookId", "ListAfter", "ListLimit", "IncludeDeleted"} {
@@ -248,6 +254,14 @@ func (g *gen) paths(entities []syncer.EntityInfo) string {
 			w("        in: query")
 			w("        description: %s", q(d+"."))
 			w("        schema: { type: string }")
+		}
+		if e.Searched {
+			for _, p := range syncer.SearchParams {
+				w("      - name: %s", p.Name)
+				w("        in: query")
+				w("        description: %s", q(p.Doc))
+				w("        schema: { type: string }")
+			}
 		}
 		w("    responses:")
 		jsonBody("200", "A page of "+many+".", ref("schemas", e.Type+"Page"))

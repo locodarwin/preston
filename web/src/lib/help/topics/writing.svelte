@@ -262,7 +262,13 @@
 	show the new one. If someone can read the link but not what it leads to, the link keeps its old
 	name.
 </p>
-<p>A note ends with what links to it, under Linked from.</p>
+<p>
+	A note ends with what links to it, under Linked from. Below that, under Named without a link, are
+	the places where other notes say its name, or one of its other names, and don't link to it. Press
+	Link beside one to make it a link, or Link all for all of them. Nothing else in those notes
+	changes, and Undo in the message takes it back. Locked notes, and notes you can only read, are
+	left as they are. A name of one or two letters is not looked for.
+</p>
 
 <h2 id="markdown" tabindex="-1">Markdown</h2>
 <Tip>Everything is kept as Markdown, which is what the API gets.</Tip>

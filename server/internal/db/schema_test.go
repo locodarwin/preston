@@ -16,6 +16,9 @@ import (
 func TestFirstMigrationGoesBothWays(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
+		if err := d.MigrateDownTo(ctx, 1); err != nil {
+			t.Fatal(err)
+		}
 		raw, err := os.ReadFile(filepath.Join("migrations", string(d.Dialect), "00001_first.sql"))
 		if err != nil {
 			t.Fatal(err)

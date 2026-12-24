@@ -260,12 +260,25 @@ func serve(args []string) error {
 		return nil
 	})
 	// Jobs stop with the server, which waits for the ones under way to
-	// record how they went before closing the database.
-	jobsDone := make(chan struct{})
+	// record how they went before closing the database. They wait for the
+	// notes' texts to be written again after an update: the purge goes by
+	// them for the pictures that are still shown somewhere.
+	jobsDone, rewritten := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(jobsDone)
+		rewriteBodies(ctx, log, syncSvc)
+		close(rewritten)
 		runner.Run(ctx)
 	}()
+
+	// Nobody is answered before that is done, so that no device keeps something from the
+	// middle of it, unless there is so much that the server would seem down.
+	select {
+	case <-rewritten:
+	case <-time.After(rewriteWait):
+		log.Info("still writing the notes' texts again; the rest is done while the server runs")
+	case <-ctx.Done():
+	}
 
 	proxies, _ := cfg.ProxyNets() // validated by config
 	// Checked when the settings were read.
@@ -394,6 +407,22 @@ func serve(args []string) error {
 		log.Warn("count the database", "err", e)
 	}
 	return err
+}
+
+// rewriteWait is how long the server puts off answering for rewriteBodies.
+const rewriteWait = 20 * time.Second
+
+// rewriteBodies writes the notes' texts again that this Preston writes otherwise than
+// the one before. What rewriteWait leaves is done while the server answers, each note
+// told to the devices as any change is; what a stop leaves, at the next start.
+func rewriteBodies(ctx context.Context, log *slog.Logger, s *syncer.Service) {
+	n, err := s.RewriteBodies(ctx)
+	if err != nil && ctx.Err() == nil {
+		log.Warn("write the notes' texts again", "err", err)
+	}
+	if n.Bodies > 0 || n.Failed > 0 {
+		log.Info("wrote the notes' texts again as this version writes them", "written", n.Bodies, "left", n.Failed)
+	}
 }
 
 // maintain is the hourly upkeep the job runner does: deleted items past

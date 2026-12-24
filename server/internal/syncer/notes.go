@@ -15,11 +15,13 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/locodarwin/preston/server/internal/apperr"
 	"github.com/locodarwin/preston/server/internal/authz"
 	"github.com/locodarwin/preston/server/internal/db"
 	"github.com/locodarwin/preston/server/internal/notetemplates"
+	"github.com/locodarwin/preston/server/internal/store"
 )
 
 // maxNoteDepth bounds how deep notes under it go, and how far a check walks up.
@@ -357,4 +359,32 @@ func hasRoom(ctx context.Context, tx *sql.Tx, dialect db.Dialect, from, of strin
 		return refuse(apperr.Invalid, "", message, most)
 	}
 	return nil
+}
+
+// nowChangedBy puts down who changed a note, with the change itself. It is written, and
+// told to devices, only when it was someone else before: most notes are one person's. An
+// edit from before the last one's, sent late, is not the last. A text has only just been
+// made of what was typed, whatever the clocks say.
+func nowChangedBy(userID string, r *row, clock string, derived bool, accepted *[]string) {
+	if userID == "" || r.values["changed_by"] == userID {
+		return
+	}
+	if clock <= r.clocks["changed_by"] {
+		if !derived {
+			return
+		}
+		clock = clockAfter(clock, r.clocks["changed_by"])
+	}
+	r.values["changed_by"], r.clocks["changed_by"] = userID, clock
+	*accepted = append(*accepted, "changed_by")
+}
+
+// fieldChangedBy is nowChangedBy for the note that a field is on.
+func (s *Service) fieldChangedBy(ctx context.Context, q store.Queries, tx *sql.Tx, userID, notebookID string, field *row, hlc string, in scope, now time.Time) error {
+	id, _ := field.values["note_id"].(string)
+	note, err := loadRow(ctx, tx, s.st.DB().Dialect, entities["note"], id)
+	if err != nil || !note.exists || userID == "" || note.values["changed_by"] == userID || hlc <= note.clocks["changed_by"] {
+		return err
+	}
+	return s.followKeepingTime(ctx, q, tx, userID, notebookID, entities["note"], id, hlc, map[string]any{"changed_by": userID}, in, now)
 }

@@ -21,8 +21,9 @@
 	>.
 </p>
 
-<h2 id="search" tabindex="-1">Search</h2>
+<h2 id="search" tabindex="-1">Search on a phone</h2>
 <p>
-	The Search tab finds notes, subnotebooks and help. It also runs commands, such as switching to
-	dark mode.
+	The Search tab finds notes by what is in them. See <HelpLink topic="search">Search</HelpLink>.
+	Commands, at the bottom right of it, goes to subnotebooks and pages, finds help, and does things
+	such as switching to dark mode.
 </p>

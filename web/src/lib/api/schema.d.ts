@@ -2269,7 +2269,7 @@ export interface paths {
 		};
 		/**
 		 * List notes
-		 * @description The notes you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
+		 * @description The notes you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. With q, tag, by or any of the days it is a search, and comes in the order the app shows: called that first, then by how well it matches, then the last changed. It finds what search in the app finds on a device, but for what that device has not sent yet, and leaves out notes in a subnotebook in the trash unless include_deleted is true. Every note you can see is read for it, so it takes longer than a plain list.
 		 */
 		get: operations['listNotes'];
 		put?: never;
@@ -2866,6 +2866,58 @@ export interface paths {
 		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
 		 */
 		patch: operations['updateDictionaryWord'];
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/saved-searches': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List saved searches
+		 * @description The saved searches you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
+		 */
+		get: operations['listSavedSearches'];
+		put?: never;
+		/**
+		 * Make a saved search
+		 * @description Makes a saved search through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other saved search. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
+		 */
+		post: operations['createSavedSearch'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/saved-searches/{savedSearchId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Get a saved search
+		 * @description One saved search. A deleted one comes back with deleted_at set until it is purged.
+		 */
+		get: operations['getSavedSearch'];
+		put?: never;
+		post?: never;
+		/**
+		 * Delete a saved search
+		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
+		 */
+		delete: operations['deleteSavedSearch'];
+		options?: never;
+		head?: never;
+		/**
+		 * Change a saved search
+		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
+		 */
+		patch: operations['updateSavedSearch'];
 		trace?: never;
 	};
 	'/notebooks/{notebookId}/notebook-themes': {
@@ -4180,6 +4232,8 @@ export interface components {
 			parent_id: string | null;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by: string;
+			/** @description Who last changed it: its title, text, tags, fields or place. Null once their account is gone. */
+			readonly changed_by: string | null;
 			/** @description The template it was made from or goes by, or null. A note made here with one and without tags starts with the template's; its fields and text are yours to add. Changing it changes nothing else of the note. */
 			template_id: string | null;
 			/** @description The title it was given, or empty. name says what it is called without one. */
@@ -4997,6 +5051,137 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
+		/** @description A search you keep under a name of yours, which the app shows in its left pane. Nobody else sees it. To run it, ask GET .../notes for its query and filters. */
+		SavedSearch: {
+			readonly id: string;
+			/** @description You: nobody else sees it. Set when the row is made; it never changes. */
+			user_id: string;
+			name: string;
+			/** @description What is typed to search, as it was typed: see q of GET .../notes. */
+			query: string;
+			/** @description What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON. */
+			filters: {
+				/**
+				 * @description What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.
+				 * @enum {string}
+				 */
+				kind: 'in' | 'tag' | 'date' | 'by';
+				/** @description For in, the subnotebook, or null for your Unfiled; for by, the person. */
+				id?: string | null;
+				/** @description For tag: it, or one inside it. */
+				tag?: string;
+				/**
+				 * @description For date, which one.
+				 * @enum {string}
+				 */
+				on?: 'changed' | 'made';
+				/**
+				 * @description For date: the day, week or month it is when the search is run. Without it, from and to.
+				 * @enum {string}
+				 */
+				when?: 'today' | 'week' | 'month';
+				/** @description For date: that day, as 2026-01-31, or later. */
+				from?: string;
+				/** @description For date: that day or earlier. */
+				to?: string;
+			}[];
+			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
+			sort_key: string;
+			/** Format: date-time */
+			deleted_at: string | null;
+			/** Format: date-time */
+			readonly created_at: string;
+			/** Format: date-time */
+			readonly updated_at: string;
+		};
+		SavedSearchPage: {
+			items: components['schemas']['SavedSearch'][];
+			/** @description Pass as after for the next page; absent when this page came back short. */
+			next?: string;
+		};
+		SavedSearchCreate: {
+			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shape Preston works IDs out in (version 8) is refused unless it is the one Preston would work out for the row. */
+			id?: string;
+			/** @description You: nobody else sees it. Set when the row is made; it never changes. */
+			user_id?: string;
+			name: string;
+			/**
+			 * @description What is typed to search, as it was typed: see q of GET .../notes.
+			 * @default
+			 */
+			query: string;
+			/**
+			 * @description What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON.
+			 * @default []
+			 */
+			filters: {
+				/**
+				 * @description What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.
+				 * @enum {string}
+				 */
+				kind: 'in' | 'tag' | 'date' | 'by';
+				/** @description For in, the subnotebook, or null for your Unfiled; for by, the person. */
+				id?: string | null;
+				/** @description For tag: it, or one inside it. */
+				tag?: string;
+				/**
+				 * @description For date, which one.
+				 * @enum {string}
+				 */
+				on?: 'changed' | 'made';
+				/**
+				 * @description For date: the day, week or month it is when the search is run. Without it, from and to.
+				 * @enum {string}
+				 */
+				when?: 'today' | 'week' | 'month';
+				/** @description For date: that day, as 2026-01-31, or later. */
+				from?: string;
+				/** @description For date: that day or earlier. */
+				to?: string;
+			}[];
+			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
+			sort_key?: string;
+			/**
+			 * Format: date-time
+			 * @default null
+			 */
+			deleted_at: string | null;
+		};
+		SavedSearchPatch: {
+			name?: string;
+			/** @description What is typed to search, as it was typed: see q of GET .../notes. */
+			query?: string;
+			/** @description What is picked beside that, one of each kind at most, with IDs, so that a new name of a subnotebook changes nothing. At most 5,000 bytes as compact JSON. */
+			filters?: {
+				/**
+				 * @description What it goes by: the subnotebook, a tag, a date, or who made or last changed the note.
+				 * @enum {string}
+				 */
+				kind: 'in' | 'tag' | 'date' | 'by';
+				/** @description For in, the subnotebook, or null for your Unfiled; for by, the person. */
+				id?: string | null;
+				/** @description For tag: it, or one inside it. */
+				tag?: string;
+				/**
+				 * @description For date, which one.
+				 * @enum {string}
+				 */
+				on?: 'changed' | 'made';
+				/**
+				 * @description For date: the day, week or month it is when the search is run. Without it, from and to.
+				 * @enum {string}
+				 */
+				when?: 'today' | 'week' | 'month';
+				/** @description For date: that day, as 2026-01-31, or later. */
+				from?: string;
+				/** @description For date: that day or earlier. */
+				to?: string;
+			}[];
+			/** @description Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind. */
+			sort_key?: string;
+			/** Format: date-time */
+			deleted_at?: string | null;
+		};
 		/** @description A theme the notebook offers everyone in it, guests too, as the app's Settings, Notebook themes shows them: nobody is switched to one. Owners and admins publish, change and unpublish them (set deleted_at); a notebook offers 10 at most. */
 		NotebookTheme: {
 			readonly id: string;
@@ -5162,6 +5347,7 @@ export interface components {
 		FileVersionId: string;
 		NoteFileId: string;
 		DictionaryWordId: string;
+		SavedSearchId: string;
 		NotebookThemeId: string;
 	};
 	requestBodies: never;
@@ -8777,6 +8963,20 @@ export interface operations {
 				picture_id?: string;
 				/** @description Only rows whose locked_by is this; empty for none. */
 				locked_by?: string;
+				/** @description Only notes that have these words in their title, other names, text, fields or tags, as search in the app finds them: every word, wherever it is in the note and inside other words too, whatever its case and accents. "Exact words" go in double quotes. tag:house finds a tag and those inside it; in:garden and by:ann go by the name of a subnotebook or person, or a word it starts with (in:unfiled is your Unfiled, by:me is you); after:2026-03-01 is changed on that day or later and before:2026-03-01 is changed before it, by the days of your own time zone. A - before any of them leaves those notes out. What is none of these is searched for as words. At most 500 characters. */
+				q?: string;
+				/** @description Only notes with this tag, or one inside it, whatever its case. */
+				tag?: string;
+				/** @description Only notes that the person with this ID made or was the last to change. */
+				by?: string;
+				/** @description Only notes last changed on this day or later, as 2026-01-31, in your own time zone. */
+				changed_from?: string;
+				/** @description Only notes last changed on this day or earlier. */
+				changed_to?: string;
+				/** @description Only notes made on this day or later. */
+				made_from?: string;
+				/** @description Only notes made on this day or earlier. */
+				made_to?: string;
 			};
 			header?: never;
 			path: {
@@ -10641,6 +10841,172 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['DictionaryWord'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listSavedSearches: {
+		parameters: {
+			query?: {
+				/** @description The ID of the last row of the page before; the next field of that page. */
+				after?: components['parameters']['ListAfter'];
+				/** @description How many rows, from 1 to 500. */
+				limit?: components['parameters']['ListLimit'];
+				/** @description true to list deleted rows too, which the trash still holds. */
+				include_deleted?: components['parameters']['IncludeDeleted'];
+				/** @description Only rows whose user_id is this. */
+				user_id?: string;
+			};
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description A page of saved searches. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SavedSearchPage'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createSavedSearch: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
+				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['SavedSearchCreate'];
+			};
+		};
+		responses: {
+			/** @description The row was there already (one whose ID is made from its fields, or a retry with the same Idempotency-Key). */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SavedSearch'];
+				};
+			};
+			/** @description Made. */
+			201: {
+				headers: {
+					Location?: string;
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SavedSearch'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getSavedSearch: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag you hold: answers 304 if the row is unchanged. */
+				'If-None-Match'?: components['parameters']['IfNoneMatch'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				savedSearchId: components['parameters']['SavedSearchId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SavedSearch'];
+				};
+			};
+			/** @description Not modified since the ETag given in If-None-Match. */
+			304: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteSavedSearch: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				savedSearchId: components['parameters']['SavedSearchId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	updateSavedSearch: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				savedSearchId: components['parameters']['SavedSearchId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['SavedSearchPatch'];
+			};
+		};
+		responses: {
+			/** @description The row as it stands now. */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SavedSearch'];
 				};
 			};
 			default: components['responses']['Error'];

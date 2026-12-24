@@ -45,6 +45,12 @@
 		else if (!open && dialog?.open) dialog.close();
 	});
 
+	const fetched = () =>
+		call(
+			api.GET('/notebooks/{notebookId}/notes/{noteId}/versions', {
+				params: { path: { notebookId: ws, noteId } }
+			})
+		);
 	$effect(() => {
 		if (!open) return;
 		void noteId;
@@ -56,16 +62,35 @@
 			versions = sample;
 			return;
 		}
-		const path = { notebookId: ws, noteId };
 		let gone = false;
 		// What was typed a moment ago is part of it.
 		untrack(() => sendTyping(HISTORY_WAIT))
-			.then(() =>
-				call(api.GET('/notebooks/{notebookId}/notes/{noteId}/versions', { params: { path } }))
-			)
+			.then(fetched)
 			.then((v) => !gone && (versions = v))
 			.catch((err) => !gone && (error = messageOf(err)));
 		return () => (gone = true);
+	});
+
+	// A server that was away may have been updated, and have written the versions again as it
+	// writes a text now. One of the older ones put back would change what nobody has.
+	let reached = engine.reached;
+	$effect(() => {
+		if (engine.reached === reached) return;
+		reached = engine.reached;
+		if (!open || sample) return;
+		const of = noteId;
+		void untrack(fetched).then(
+			(v) => {
+				if (!open || of !== noteId || !versions) return;
+				const id = shown?.id;
+				versions = v;
+				chosen = Math.max(
+					0,
+					bodies.findIndex((one) => one.id === id)
+				);
+			},
+			() => {} // those it has stay
+		);
 	});
 
 	const who = (v: Schemas['NoteVersion']) =>

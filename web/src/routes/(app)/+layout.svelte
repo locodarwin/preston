@@ -22,6 +22,7 @@
 	import SyncDot from '#lib/components/SyncDot.svelte';
 	import NotebookSwitcher from '#lib/components/NotebookSwitcher.svelte';
 	import SubnotebookNav from '#lib/components/SubnotebookNav.svelte';
+	import SearchNav from '#lib/components/find/SearchNav.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
 	import { carrying } from '#lib/components/notes/carrying.svelte.js';
 	import QuickNote from '#lib/components/notes/QuickNote.svelte';
@@ -62,10 +63,18 @@
 	$effect(() => {
 		if (ui.overlay === 'palette') untrack(loadPalette);
 	});
+	// Search the same way.
+	let NoteSearch = $state.raw<Component | null>(null);
+	const loadSearch = () =>
+		void import('#lib/components/find/NoteSearch.svelte').then((m) => (NoteSearch = m.default));
+	$effect(() => {
+		if (ui.overlay === 'search') untrack(loadSearch);
+	});
 	// The shortcut sheet and the dialogs for a subnotebook the same way.
 	let ShortcutHelp = $state.raw<Component | null>(null);
 	let SubnotebookDialog = $state.raw<Component | null>(null);
 	let ShareDialog = $state.raw<Component | null>(null);
+	let SaveSearch = $state.raw<Component | null>(null);
 	const loadHelp = () =>
 		void import('#lib/components/ShortcutHelp.svelte').then((m) => (ShortcutHelp = m.default));
 	const loadDialog = () =>
@@ -76,10 +85,13 @@
 		void import('#lib/components/notebook/ShareDialog.svelte').then(
 			(m) => (ShareDialog = m.default)
 		);
+	const loadSave = () =>
+		void import('#lib/components/find/SaveSearch.svelte').then((m) => (SaveSearch = m.default));
 	$effect(() => {
 		if (ui.overlay === 'help') untrack(loadHelp);
 		else if (ui.overlay === 'subnotebook') untrack(loadDialog);
 		else if (ui.overlay === 'share') untrack(loadShare);
+		else if (ui.overlay === 'save') untrack(loadSave);
 	});
 	// The notification panel the same way: when the browser has a moment, or
 	// at once if a bell is pressed first, which then opens it.
@@ -100,6 +112,7 @@
 	$effect(() => {
 		const all = () => {
 			loadPalette();
+			loadSearch();
 			loadHelp();
 			loadDialog();
 			void loadPanel();
@@ -263,6 +276,7 @@
 	/>
 {/each}
 {#if CommandPalette}<CommandPalette />{/if}
+{#if NoteSearch}<NoteSearch />{/if}
 
 <!-- The first stop for Tab: past the sidebar, straight to the page. -->
 <a
@@ -279,6 +293,7 @@
 {#if ShortcutHelp}<ShortcutHelp />{/if}
 {#if SubnotebookDialog && ui.overlay === 'subnotebook'}<SubnotebookDialog />{/if}
 {#if ShareDialog && ui.overlay === 'share'}<ShareDialog />{/if}
+{#if SaveSearch && ui.overlay === 'save'}<SaveSearch />{/if}
 
 <div
 	class="shell"
@@ -317,14 +332,12 @@
 
 			<ul class="links">
 				<li>
-					<!-- Search is the palette. -->
 					<button
 						class="search"
 						type="button"
 						title={collapsed ? 'Search' : undefined}
 						aria-keyshortcuts={keymap.aria('search')}
-						onclick={() => ui.open('palette')}
-						><Search size={16} /><span class="name">Search</span></button
+						onclick={() => ui.search()}><Search size={16} /><span class="name">Search</span></button
 					>
 				</li>
 				{#each nav as item (item.href)}
@@ -351,6 +364,7 @@
 				{/if}
 			</ul>
 
+			<SearchNav />
 			<SubnotebookNav />
 
 			<footer>

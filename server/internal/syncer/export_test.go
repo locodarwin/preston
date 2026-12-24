@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/locodarwin/preston/server/internal/store"
+	"github.com/locodarwin/preston/server/internal/ydoc"
 )
 
 // CheckHLC exposes checkHLC to the external tests.
@@ -144,3 +145,14 @@ func SetMaxPull(t interface{ Cleanup(func()) }, n int) {
 	maxPullBytes = n
 	t.Cleanup(func() { maxPullBytes = was })
 }
+
+// SetRenderer puts another renderer of bodies in the place of the server's for a test, and
+// returns what puts it back.
+func SetRenderer(write func(*ydoc.Node) string) func() {
+	was := writeBody
+	writeBody = write
+	return func() { writeBody = was }
+}
+
+// RendererSetting is where the server notes that the bodies were written again.
+const RendererSetting = rendererSetting

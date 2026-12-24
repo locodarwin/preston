@@ -15,6 +15,7 @@ Preston is one Go program with the web app inside it. The web app keeps a copy o
 | Template (Meeting, Recipe)     | `note_template`: what a new note can start from                                      |
 | Field on a note (Date, Serves) | `note_field`                                                                         |
 | Dictionary                     | `dictionary_word`: a word the spell checker accepts                                  |
+| Saved search                   | `saved_search`: words and filters to search by, under a name                         |
 
 ## Synced rows
 
@@ -24,7 +25,7 @@ A migration that has been in a build never changes: a database that ran it doesn
 
 `subnotebook`: `name`, `description`, `color`, `language` (for the spell checker), `sort_key`, `archived_at`, `owner_id`, `private`, `deleted_at`. The server alone sets `owner_id` and `private` (`syncer/ownership.go`).
 
-`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `tags`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `locked_by`, `locked_at`. `body` is Markdown the server writes from the live document.
+`note`: `subnotebook_id`, `unfiled_by`, `parent_id`, `created_by`, `template_id`, `title`, `body`, `aliases`, `tags`, `picture_id` (one of the note's own files), `sort_key`, `deleted_at`, `locked_by`, `locked_at`, `changed_by`. `body` is Markdown the server writes from the live document.
 
 - `subnotebook_id` and `unfiled_by` say where the note is. Exactly one of them is set, and the database holds them to it. `unfiled_by` is whose Unfiled it is in.
 - A note with a `parent_id` is always in the same place as that note.
@@ -37,6 +38,8 @@ A migration that has been in a build never changes: a database that ran it doesn
 `note_template`: `name`, `color`, `fields`, `body`, `tags`, `sort_key`, `deleted_at`. A notebook gets the built-in ones (`server/internal/notetemplates`) in the transaction that makes it, and never again.
 
 `dictionary_word`: `word`, `ignored`, `user_id`, `subnotebook_id`, `deleted_at`. It has one of the two IDs, or neither for a word of the notebook's own list. All but `ignored` and `deleted_at` are fixed.
+
+`saved_search`: `user_id`, `name`, `query`, `filters`, `sort_key`, `deleted_at`.
 
 `note_thread`, `note_comment`, `note_attachment`, `note_drawing`, `drawing_shape` and `note_file` (a file in Files that a note links to) each name their note in `note_id`. `folder`, `file` and `file_version` are Files: a subnotebook's, or the notebook's own with `subnotebook_id` null. `notebook_theme` is a theme the notebook offers.
 
@@ -287,6 +290,26 @@ A quick note keeps its tags in its session until it is made (`QuickSession`). Ta
 
 A device whose copy is from before there were tags reads a note or template without the field as one with none. An edit names only the fields it sets, so an older app, which knows no tags, never takes them off.
 
+## Search
+
+Search in the app looks through the device's own copy, so it works offline and can find nothing that the copy no longer has: what was moved out of a person's sight is out of search with the same pull (`Replica.liveNotes`). Nothing about search is stored on the device or sent anywhere.
+
+There is no index of words. Each note is read once as the words it says, without its Markdown, folded (below) and kept in memory beside its row (`find/finder.ts`). A change of the row makes a new row, which is read when it is next searched. 5,000 notes of 2,000 words are read in under half a second and looked through in 3 to 50 ms, where making an index took 2 seconds and more memory than the words. Both are done 8 ms at a time with the page let in between, so typing never waits. The words are let go five minutes after the last search. What was typed on this device and is not in the note's `body` yet, for the server writes that, is read from the live document.
+
+What is typed is read by one small parser (`find/query.ts`): `tag:`, `in:`, `by:`, `after:`, `before:`, `"exact words"`, and `-` before any of them. What it doesn't know is words, never an error. What is picked with the buttons is kept apart from that, by ID, so that a new name changes nothing. `after:` has that day in it and `before:` has not, by the days of the person's own time zone. A note is found when each word is somewhere in it, also inside other words; the ranks are in `find/match.ts`: called just that, called something that begins so, and so on down to words that are only inside others.
+
+Words are compared folded (`find/fold.ts`): without case, and without accents and other marks that a word is the same without. The server has the same parser, reading, folding and order (`server/internal/find`), and `shared/search-vectors.json` holds the two to each other. Both read Markdown with the function that names untitled notes, so a letter written as a code (`&#97;`) is that letter, and what only the app reads (`<!-- preston:... -->`) is nothing.
+
+Scripts search with `GET /notebooks/{id}/notes` and `q`, `tag`, `by` or the days (`syncer/search.go`). SQL picks the notes the caller sees, as for any list, and each is then read and matched one at a time: about a third of a second for 5,000 notes of 2,000 words. `after` is the last note of the page before in the order of search. The days are those of the time zone that the person's device last reported. Its answers are the device's own but for one thing: a device also finds what was typed on it and not sent yet.
+
+Who last changed a note is `changed_by`. Only the server sets it, with the change itself, and tells devices only when it is someone else than before.
+
+A note opened from search goes to the words it was found by (`docs/wordsAt.ts`) and marks them on the page, never in the document. The palette stays for names and commands. Its last line hands what was typed to search.
+
+Under what links to a note are the places where others name it without a link (`find/unlinked.ts`). Search finds the notes that have one of its names. Their Markdown is then read with links and code set apart, and a name counts where it stands as whole words outside those. Nothing is looked for until the end of the note is on the screen. Linking one (`find/linkNames.ts`) finds the same places in the live document and marks that one as a link: no letter is written. When the document has another number of them by then, nothing is changed.
+
+A saved search (`saved_search`) is a row of one person's, like their own dictionary words: only they are sent it, and to anyone else the API says there is none. `query` is what was typed, as it was typed, so a parser that learns more reads it anew. `filters` is what was picked, by ID. A kind of filter that an app doesn't know finds nothing rather than too much. Its page and the search box share one way of asking (`find/following.svelte.ts`): the answer is worked out again after the notes change, at most each 0.4 seconds, and what went out of sight is gone at once.
+
 ## Saving what is typed
 
 Everything typed is saved on the device half a second after the first key that is not saved yet, and again each half second for as long as someone types (`Steady` in `sync/openTexts.ts`). A clock that starts anew at each key would save nothing until they paused, and a tab that dies takes all of that along. A comment being written is kept the same way. Leaving a field, a note or the page saves at once.
@@ -400,6 +423,15 @@ An SVG can carry scripts, and ask for other files. The app only ever shows one a
 A note's history has a version for each editing session (one person's edits with no gap of more than five minutes, for fifteen minutes at most) and one for each body written whole. It thins with age. `web/src/lib/components/history` compares two of them (`compare.ts`): paragraphs first, then words within a pair of paragraphs.
 
 What is put back is an edit on the device that writes only the paragraphs that differ. The others keep their place in the document, so what someone else types in them meanwhile stays, and undo has the restore as one step. It is saved apart from the typing before it, as an edit marked `restore`, and the server ends the typing's version for it: what the restore replaced is in the history, even when it was typed a minute earlier. A text is only put back when all of its words were read from its Markdown (`readsWhole` in `read.ts`). Otherwise nothing is written, and the person is told. A version is drawn by `draw.ts`, which loads no picture from elsewhere and makes no link that can be followed.
+
+**When the renderer learns something.** A stored text is written again only when its document changes, so what an older renderer left out, or wrote in other words, would stay so in search and in the history until someone types there. `RewriteBodies` (`syncer/rewrite.go`) looks over all notes once as the server starts, and writes those that differ. `bodyRenderer` names the renderer: whoever changes what `ydoc.Markdown` writes makes it one higher. The instance's settings keep the last one that was done, so a backup from before is looked over again when it is put back.
+
+- The live document is only read. The note keeps its times and who last changed it. The body's clock goes up by one count, so every edit made after the one it is from still wins.
+- The same text is corrected in place wherever it stands in the note's history. An older wording that is put back would change what nobody has touched.
+- The list of links (`note_links`) is brought up to date, also where the text stays as it is.
+- A text that can't be read, or that the renderer fails on, stays as it was, and the log names the note. When the database fails instead, all of them are looked over again at the next start.
+- The server answers nobody before it is done, or for 20 seconds at most, so that no device keeps something from the middle of it. The rest is done while it answers, and each note is told to the devices as any change is. The jobs wait for all of it, since the purge goes by the texts for the pictures that are still shown. What a stop leaves is done at the next start.
+- A device takes the new text as any change. It keeps no version of the history; a history that is open is fetched again when the server is back.
 
 A note's locks and unlocks, and tags put on it or taken off, are rows of `note_versions` with an `event` and no text, the newest 100 of each of the two kept.
 

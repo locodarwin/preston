@@ -164,6 +164,7 @@ func (h *handlers) listRows(w http.ResponseWriter, r *http.Request, entity, note
 		return
 	}
 	q := syncer.Query{Filters: map[string]string{}}
+	finding := syncer.Finding{Zone: accounts.Location(a.User)}
 	for name, values := range r.URL.Query() {
 		if len(values) != 1 {
 			writeFieldError(w, name, "Give %s once.", name)
@@ -188,7 +189,11 @@ func (h *handlers) listRows(w http.ResponseWriter, r *http.Request, entity, note
 			}
 			q.IncludeDeleted = b
 		default:
-			q.Filters[name] = v
+			if entity == "note" && finding.SetParam(name, v) {
+				q.Find = &finding
+			} else {
+				q.Filters[name] = v
+			}
 		}
 	}
 	page, err := h.sync.List(r.Context(), a.User.ID, notebookID, entity, q)

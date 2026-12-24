@@ -300,6 +300,28 @@ func (h *handlers) DeleteDictionaryWord(w http.ResponseWriter, r *http.Request, 
 	h.deleteRow(w, r, "dictionary_word", ws, id)
 }
 
+// SavedSearches
+
+func (h *handlers) ListSavedSearches(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListSavedSearchesParams) {
+	h.listRows(w, r, "saved_search", ws)
+}
+
+func (h *handlers) CreateSavedSearch(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.CreateSavedSearchParams) {
+	h.createRow(w, r, "saved_search", ws)
+}
+
+func (h *handlers) GetSavedSearch(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.SavedSearchId, _ api.GetSavedSearchParams) {
+	h.getRow(w, r, "saved_search", ws, id)
+}
+
+func (h *handlers) UpdateSavedSearch(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.SavedSearchId, _ api.UpdateSavedSearchParams) {
+	h.patchRow(w, r, "saved_search", ws, id)
+}
+
+func (h *handlers) DeleteSavedSearch(w http.ResponseWriter, r *http.Request, ws api.NotebookId, id api.SavedSearchId, _ api.DeleteSavedSearchParams) {
+	h.deleteRow(w, r, "saved_search", ws, id)
+}
+
 // NotebookThemes
 
 func (h *handlers) ListNotebookThemes(w http.ResponseWriter, r *http.Request, ws api.NotebookId, _ api.ListNotebookThemesParams) {

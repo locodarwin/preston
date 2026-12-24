@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { axe, settle } from './axe';
 import {
 	apiCall,
+	commandPalette,
 	hold,
 	makeNote,
 	makeSubnotebook,
@@ -25,9 +26,7 @@ test('the tab bar has Search, and Settings is behind the gear', async ({ page })
 	await page.goto('/');
 	const tabs = page.locator('nav.tabs');
 	await expect(tabs.getByRole('link')).toHaveText(['Notebook', 'Unfiled']);
-	await tabs.getByRole('button', { name: 'Search' }).click();
-	const palette = page.getByRole('dialog', { name: 'Command palette' });
-	await expect(palette).toBeVisible();
+	const palette = await commandPalette(page, true);
 	// The whole screen, like the other tabs.
 	const box = await palette.boundingBox();
 	expect(box?.height).toBe(page.viewportSize()?.height);
@@ -38,8 +37,7 @@ test('the tab bar has Search, and Settings is behind the gear', async ({ page })
 		.click();
 	await expect(page).toHaveURL(/\/archive$/);
 	// A phone has no Escape key: a button closes it.
-	await tabs.getByRole('button', { name: 'Search' }).click();
-	await expect(palette).toBeVisible();
+	await commandPalette(page, true);
 	await palette.getByRole('button', { name: 'Close search' }).click();
 	await expect(palette).toBeHidden();
 
@@ -125,8 +123,7 @@ test('notes are added and deleted from the list, and a quick note from the tab b
 
 test('search has no keys on a phone', async ({ page }) => {
 	await page.goto('/');
-	await page.locator('nav.tabs').getByRole('button', { name: 'Search' }).click();
-	const palette = page.getByRole('dialog', { name: 'Command palette' });
+	const palette = await commandPalette(page, true);
 	await expect(palette.getByRole('option').first()).toBeVisible();
 	await expect(palette.locator('kbd').filter({ visible: true })).toHaveCount(0);
 });

@@ -270,6 +270,9 @@ func deleteUserRows(ctx context.Context, q store.Queries, user store.User) error
 	if err := q.DeleteUserWords(ctx, sql.NullString{String: user.ID, Valid: true}); err != nil {
 		return err
 	}
+	if err := q.DeleteUserSearches(ctx, user.ID); err != nil {
+		return err
+	}
 	if err := q.DeletePrivateChanges(ctx, sql.NullString{String: store.PrivateScope(user.ID), Valid: true}); err != nil {
 		return err
 	}

@@ -312,6 +312,7 @@ describe('what the server lost', () => {
 		theirs('note_comment', 'c1', { note_id: 'hose', thread_id: 't1', body: 'Which tap?' });
 		theirs('note_template', 'tpl', { name: 'Tool', body: 'Bought:', fields: [] });
 		theirs('dictionary_word', 'd1', { word: 'spigot', subnotebook_id: 'house' });
+		theirs('saved_search', 'q1', { user_id: 'ada', name: 'Taps', query: 'spigot -old' });
 		theirs('note_drawing', 'dr', { note_id: 'hose', name: 'Garden' });
 		const box = { x: 0, y: 0, w: 1, h: 1 };
 		theirs('drawing_shape', 's1', {
@@ -339,6 +340,7 @@ describe('what the server lost', () => {
 			['note', 'Green hose', 'Title:\nGreen hose\n\nLength:\nTwenty feet\n\nText:\nAt the tap.'],
 			['note', 'Mine', 'Mine'],
 			['note', 'Paint', 'Title:\nPaint\n\nText:\nWhite.'],
+			['search', '', 'Name:\nTaps\n\nWords:\nspigot -old'],
 			['template', 'Tool', 'Name:\nTool\n\nText:\nBought:'],
 			['word', '', 'spigot']
 		]);

@@ -61,9 +61,11 @@ type Query struct {
 	IncludeDeleted bool
 	After          string
 	Limit          int
+	// Find searches a list of notes, which then comes in the order of search.
+	Find *Finding
 }
 
-// Page is a page of rows in ID order. Next is the cursor for the page
+// Page is a page of rows in ID order, or that of a search. Next is the cursor for the page
 // after, or "" when this one came back short.
 type Page struct {
 	Rows []Record
@@ -288,6 +290,9 @@ func (s *Service) List(ctx context.Context, userID, notebookID, entity string, q
 	v, err := s.viewer(ctx, s.st, userID, notebookID)
 	if err != nil {
 		return Page{}, err
+	}
+	if q.Find != nil && e.name == "note" {
+		return s.findNotes(ctx, v, notebookID, q)
 	}
 	d := s.st.DB()
 	where, args, err := listWhere(e, v, notebookID, q)

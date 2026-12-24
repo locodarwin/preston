@@ -318,6 +318,29 @@ export async function addSubnotebook(page: Page, name: string) {
 	await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 }
 
+/** Opens the command palette: by its key, or on a phone from search. */
+export async function commandPalette(page: Page, phone: boolean): Promise<Locator> {
+	const palette = page.getByRole('dialog', { name: 'Command palette' });
+	await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached();
+	const commands = page
+		.getByRole('dialog', { name: 'Search', exact: true })
+		.getByRole('button', { name: 'Commands' });
+	await expect(async () => {
+		if (await palette.isVisible()) return;
+		if (!phone) await page.keyboard.press('ControlOrMeta+k');
+		else {
+			if (!(await commands.isVisible()))
+				await page
+					.locator('nav.tabs')
+					.getByRole('button', { name: 'Search' })
+					.click({ timeout: 1000 });
+			await commands.click({ timeout: 1000 });
+		}
+		await expect(palette).toBeVisible({ timeout: 1000 });
+	}).toPass();
+	return palette;
+}
+
 /** Waits for the service worker to hold the app: parts loaded later come from it offline. */
 export async function controlled(page: Page) {
 	await page.evaluate(async () => {

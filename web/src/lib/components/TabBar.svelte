@@ -21,7 +21,10 @@
 	// Notebook is current on the pages it leads to as well.
 	const current = (href: string) => {
 		const at = page.url.pathname;
-		return at === href || (href === notebook && /^\/(subnotebooks\/|files|archive|trash)/.test(at));
+		return (
+			at === href ||
+			(href === notebook && /^\/(subnotebooks\/|searches\/|files|archive|trash)/.test(at))
+		);
 	};
 </script>
 
@@ -36,9 +39,8 @@
 		<SquarePen size={20} />
 		<span>Quick note</span>
 	</button>
-	<!-- Search is the palette, which finds pages and subnotebooks and runs every
-	     command. -->
-	<button type="button" onclick={() => ui.open('palette')}>
+	<!-- From search there is a button to the palette, which runs every command. -->
+	<button type="button" onclick={() => ui.search()}>
 		<Search size={20} />
 		<span>Search</span>
 	</button>
