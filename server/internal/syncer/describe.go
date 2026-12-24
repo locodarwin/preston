@@ -27,6 +27,8 @@ type EntityInfo struct {
 	MayBeDrawn bool
 	// Filters are the fields a list can be filtered on.
 	Filters []string
+	// Searched says that a list can be searched too (SearchParams).
+	Searched bool
 	// ServerCreated rows are made by the server only (attachments, by an
 	// upload).
 	ServerCreated bool
@@ -117,7 +119,7 @@ func Describe() []EntityInfo {
 		info := EntityInfo{
 			Name: name, Type: camel(name), Collection: collections[name], Plural: camel(collections[name]), Doc: entityDocs[name],
 			ServerCreated: e.serverCreated, Parent: e.parent, Owner: e.owner,
-			NotebookWide: e.notebookWide, InTrash: slices.Contains(inTrash, name),
+			NotebookWide: e.notebookWide, InTrash: slices.Contains(inTrash, name), Searched: name == "note",
 		}
 		if w, ok := workedIDs[name]; ok {
 			info.MadeFrom, info.MayBeDrawn = w.from, w.mayBeDrawn

@@ -2269,7 +2269,7 @@ export interface paths {
 		};
 		/**
 		 * List notes
-		 * @description The notes you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
+		 * @description The notes you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. With q, tag, by or any of the days it is a search, and comes in the order the app shows: called that first, then by how well it matches, then the last changed. It finds what search in the app finds on a device, but for what that device has not sent yet, and leaves out notes in a subnotebook in the trash unless include_deleted is true. Every note you can see is read for it, so it takes longer than a plain list.
 		 */
 		get: operations['listNotes'];
 		put?: never;
@@ -8779,6 +8779,20 @@ export interface operations {
 				picture_id?: string;
 				/** @description Only rows whose locked_by is this; empty for none. */
 				locked_by?: string;
+				/** @description Only notes that have these words in their title, other names, text, fields or tags, as search in the app finds them: every word, wherever it is in the note and inside other words too, whatever its case and accents. "Exact words" go in double quotes. tag:house finds a tag and those inside it; in:garden and by:ann go by the name of a subnotebook or person, or a word it starts with (in:unfiled is your Unfiled, by:me is you); after:2026-03-01 is changed on that day or later and before:2026-03-01 is changed before it, by the days of your own time zone. A - before any of them leaves those notes out. What is none of these is searched for as words. At most 500 characters. */
+				q?: string;
+				/** @description Only notes with this tag, or one inside it, whatever its case. */
+				tag?: string;
+				/** @description Only notes that the person with this ID made or was the last to change. */
+				by?: string;
+				/** @description Only notes last changed on this day or later, as 2026-01-31, in your own time zone. */
+				changed_from?: string;
+				/** @description Only notes last changed on this day or earlier. */
+				changed_to?: string;
+				/** @description Only notes made on this day or later. */
+				made_from?: string;
+				/** @description Only notes made on this day or earlier. */
+				made_to?: string;
 			};
 			header?: never;
 			path: {

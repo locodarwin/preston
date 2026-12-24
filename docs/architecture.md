@@ -297,6 +297,8 @@ What is typed is read by one small parser (`find/query.ts`): `tag:`, `in:`, `by:
 
 Words are compared folded (`find/fold.ts`): without case, and without accents and other marks that a word is the same without. The server has the same parser, reading, folding and order (`server/internal/find`), and `shared/search-vectors.json` holds the two to each other. Both read Markdown with the function that names untitled notes, so a letter written as a code (`&#97;`) is that letter, and what only the app reads (`<!-- preston:... -->`) is nothing.
 
+Scripts search with `GET /notebooks/{id}/notes` and `q`, `tag`, `by` or the days (`syncer/search.go`). SQL picks the notes the caller sees, as for any list, and each is then read and matched one at a time: about a third of a second for 5,000 notes of 2,000 words. `after` is the last note of the page before in the order of search. The days are those of the time zone that the person's device last reported. Its answers are the device's own but for one thing: a device also finds what was typed on it and not sent yet.
+
 Who last changed a note is `changed_by`. Only the server sets it, with the change itself, and tells devices only when it is someone else than before.
 
 A note opened from search goes to the words it was found by (`docs/wordsAt.ts`) and marks them on the page, never in the document. The palette stays for names and commands. Its last line hands what was typed to search.

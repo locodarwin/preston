@@ -874,3 +874,43 @@ func TestTheLargestRowFitsInAPush(t *testing.T) {
 		}
 	})
 }
+
+// A list of notes is searched by its address, by the days of the person's own time zone.
+func TestSearchingNotes(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := newServerOn(t, d)
+		owner := s.browser(t)
+		s.setup(t, owner)
+		_, team := owner.do("POST", "/notebooks", map[string]string{"name": "Team"})
+		ws := team["id"].(string)
+		subnotebook := owner.subnotebook(ws, "Garden")
+		for _, title := range []string{"Cold frame", "Seeds"} {
+			if resp, raw := owner.request("POST", "/notebooks/"+ws+"/notes", map[string]any{"title": title, "subnotebook_id": subnotebook, "tags": []string{"plan"}}); resp.StatusCode != 201 {
+				t.Fatalf("POST = %d %s", resp.StatusCode, raw)
+			}
+		}
+		for query, want := range map[string][]string{
+			"q=c%C3%B4ld": {"Cold frame"}, "tag=plan&q=-seeds": {"Cold frame"}, "q=&limit=500": {"Seeds", "Cold frame"},
+			"made_from=2020-01-01&changed_to=2020-01-01": {}, "q=cold&subnotebook_id=": {},
+		} {
+			resp, body := owner.do("GET", "/notebooks/"+ws+"/notes?"+query, nil)
+			got := []string{}
+			items, _ := body["items"].([]any)
+			for _, i := range items {
+				got = append(got, i.(map[string]any)["title"].(string))
+			}
+			if resp.StatusCode != 200 || !slices.Equal(got, want) {
+				t.Errorf("%s = %d %v, want %v", query, resp.StatusCode, got, want)
+			}
+		}
+		for _, query := range []string{"made_to=soon", "q=a&q=b", "words=x"} {
+			if resp, body := owner.do("GET", "/notebooks/"+ws+"/notes?"+query, nil); resp.StatusCode != 400 {
+				t.Errorf("%s = %d %v", query, resp.StatusCode, body)
+			}
+		}
+		// Only notes are searched.
+		if resp, _ := owner.do("GET", "/notebooks/"+ws+"/subnotebooks?q=garden", nil); resp.StatusCode != 400 {
+			t.Errorf("subnotebooks are searched: %d", resp.StatusCode)
+		}
+	})
+}

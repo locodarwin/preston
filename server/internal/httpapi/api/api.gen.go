@@ -5374,6 +5374,27 @@ type ListNotesParams struct {
 
 	// LockedBy Only rows whose locked_by is this; empty for none.
 	LockedBy *string `form:"locked_by,omitempty" json:"locked_by,omitempty"`
+
+	// Q Only notes that have these words in their title, other names, text, fields or tags, as search in the app finds them: every word, wherever it is in the note and inside other words too, whatever its case and accents. "Exact words" go in double quotes. tag:house finds a tag and those inside it; in:garden and by:ann go by the name of a subnotebook or person, or a word it starts with (in:unfiled is your Unfiled, by:me is you); after:2026-03-01 is changed on that day or later and before:2026-03-01 is changed before it, by the days of your own time zone. A - before any of them leaves those notes out. What is none of these is searched for as words. At most 500 characters.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Tag Only notes with this tag, or one inside it, whatever its case.
+	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
+
+	// By Only notes that the person with this ID made or was the last to change.
+	By *string `form:"by,omitempty" json:"by,omitempty"`
+
+	// ChangedFrom Only notes last changed on this day or later, as 2026-01-31, in your own time zone.
+	ChangedFrom *string `form:"changed_from,omitempty" json:"changed_from,omitempty"`
+
+	// ChangedTo Only notes last changed on this day or earlier.
+	ChangedTo *string `form:"changed_to,omitempty" json:"changed_to,omitempty"`
+
+	// MadeFrom Only notes made on this day or later.
+	MadeFrom *string `form:"made_from,omitempty" json:"made_from,omitempty"`
+
+	// MadeTo Only notes made on this day or earlier.
+	MadeTo *string `form:"made_to,omitempty" json:"made_to,omitempty"`
 }
 
 // CreateNoteParams defines parameters for CreateNote.
@@ -13071,6 +13092,97 @@ func (siw *ServerInterfaceWrapper) ListNotes(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locked_by"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locked_by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tag" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tag"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tag", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "by", r.URL.Query(), &params.By, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "changed_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "changed_from", r.URL.Query(), &params.ChangedFrom, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "changed_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changed_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "changed_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "changed_to", r.URL.Query(), &params.ChangedTo, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "changed_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changed_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "made_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "made_from", r.URL.Query(), &params.MadeFrom, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "made_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "made_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "made_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "made_to", r.URL.Query(), &params.MadeTo, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "made_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "made_to", Err: err})
 		}
 		return
 	}
