@@ -28,7 +28,8 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 - **Search.** Press `/` and type. Narrow it with the buttons, or type `tag:roof`, `in:garden`, `"exact words"` or `-not`. Enter opens the note at the match. Save this search keeps it in the left pane.
 - **Named without a link.** Name one note in the text of another. At the bottom of the first, the place is listed with a Link button.
 - **Notes inside notes.** In a subnotebook, make a note under another, start one from a template, and type `[[` to link to another note.
-- **Write offline.** In the browser's developer tools, set the network to Offline, keep writing, then go back online. The dot at the bottom of the sidebar says what is happening.
+- **Write offline.** In the browser's developer tools, set the network to Offline, keep writing, then go back online. Search, menus, comments and drawings work meanwhile, once Preston has been open for a few seconds. The dot at the bottom of the sidebar says what is happening.
+- **Close a window in mid-sentence.** Have Preston open in two windows, write in one with the network set to Offline there, and close it. The other sends the words within seconds.
 - **Sign in on a second device.** Open Preston in a private window or another browser, ask for an email link, and copy the link boxed in the terminal into that window. Then change things in one window and watch the other.
 - **Passkeys.** Settings, Security, Add a passkey; then sign out and sign in with it.
 - **Invite someone.** Make a second notebook (nobody can be invited to My Notebook), invite an address from its settings, and open the boxed invitation link in a private window. File a note there and see it arrive in the other window. What is in Unfiled must not.
