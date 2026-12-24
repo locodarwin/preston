@@ -43,6 +43,17 @@ export const LISTS: Partial<Record<Entity, string[]>> = {
 	note_template: ['fields', 'tags']
 };
 
+/** Fields with words of which two people may each write their own (Op.was): `words` in entities.go. */
+const WORDS: Partial<Record<Entity, string[]>> = {
+	subnotebook: ['name', 'description'],
+	note: ['title']
+};
+/** Whether a field of a row is one: of a note's fields, those with text. */
+export const isWords = (entity: Entity, name: string, values: Values): boolean =>
+	entity === 'note_field'
+		? name === 'value' && (values.kind === 'short_text' || values.kind === 'long_text')
+		: !!WORDS[entity]?.includes(name);
+
 /** What a new row of each entity holds, parents before what hangs off them. */
 export const DEFAULTS: Record<Entity, Values> = {
 	subnotebook: {

@@ -44,8 +44,8 @@ export class Steady {
 }
 
 interface OpenText {
-	/** Saves what is typed and not saved yet, if anything is. */
-	save: () => void;
+	/** Saves what is typed and not saved yet, if anything is. `leaving` as the note or the person goes. */
+	save: (leaving: boolean) => void;
 	/** Saved when the field is left, and so only as the note or the person goes. */
 	leaving?: boolean;
 }
@@ -64,7 +64,7 @@ export function openText(text: OpenText): () => void {
  * With `leaving`, fields still being written in are saved too.
  */
 export function saveTyping(leaving = false) {
-	for (const text of [...open]) if (leaving || !text.leaving) text.save();
+	for (const text of [...open]) if (leaving || !text.leaving) text.save(leaving);
 }
 
 // A page going away (a reload, a closed tab, a phone putting it aside) never gets

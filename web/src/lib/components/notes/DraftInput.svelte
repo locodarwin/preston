@@ -26,10 +26,13 @@
 	let stored = '';
 	const draft = untrack(
 		() =>
-			new Draft((text) => {
-				const said = means(text);
-				if (said !== means(stored) && (said || !needed)) onsave(said);
-			}, means)
+			new Draft(
+				(text) => {
+					const said = means(text);
+					if (said !== means(stored) && (said || !needed)) onsave(said);
+				},
+				{ same: (a, b) => means(a) === means(b) }
+			)
 	);
 	$effect(() => {
 		stored = value;

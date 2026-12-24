@@ -25,7 +25,7 @@
 	const replica = $derived(engine.replica(ws));
 	const save = (value: string) => void setFieldValue(ws, field.id, value);
 	let wrong = $state('');
-	const keep = (text: string) => {
+	const keep = (text: string, from: string) => {
 		const value = field.kind === 'long_text' ? text : text.trim();
 		// As the server takes them (checkNoteField).
 		if (field.kind === 'number' && value && !/^-?\d{1,30}(\.\d{1,30})?$/.test(value)) {
@@ -33,11 +33,12 @@
 			return;
 		}
 		wrong = '';
-		void setFieldValue(ws, field.id, value, { typing: true });
+		void setFieldValue(ws, field.id, value, { typing: true, from: { value: from } });
 	};
 	// Two numbers or dates don't go together as words do: the one being typed stays.
 	const isWords = untrack(() => field.kind === 'short_text' || field.kind === 'long_text');
-	const draft = new Draft(keep, undefined, isWords ? undefined : (_, mine) => mine);
+	const isLine = untrack(() => field.kind === 'short_text');
+	const draft = new Draft(keep, { words: isWords, short: isLine });
 	$effect(() => {
 		const stored = field.value;
 		untrack(() => {
