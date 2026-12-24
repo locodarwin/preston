@@ -239,7 +239,11 @@ class SyncEngine {
 	givenIn(ws: string, subnotebookId: string): SubnotebookRole | undefined {
 		return this.#subnotebooks.get(ws)?.[subnotebookId];
 	}
-	#onlineListener = () => this.#reconnect(0);
+	/** What fails just after it, begun without a connection, waits a second and not the whole back-off. */
+	#onlineListener = () => {
+		this.#retry = 0;
+		this.#reconnect(0);
+	};
 	/** A phone may stop an app put aside, so what was typed goes at once (openTexts.ts saves it first). */
 	#asideListener = () => {
 		if (this.#typing && document.visibilityState === 'hidden') this.#scheduleFlush();
