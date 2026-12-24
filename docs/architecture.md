@@ -326,6 +326,22 @@ A quick note keeps its tags in its session until it is made (`QuickSession`). Ta
 
 A device whose copy is from before there were tags reads a note or template without the field as one with none. An edit names only the fields it sets, so an older app, which knows no tags, never takes them off.
 
+## Lists of notes
+
+How a list is shown is in the rows, so it is the same for everyone: a subnotebook's `sort_by` (by hand, unless it says otherwise) and a note's `pinned_at` and `archived_at`. `sort_key` stays as it is under any of them, so By hand always comes back as it was (`noteOrder.ts`). A note goes to the archive with those under it, all with one `archived_at`, and that time says which come back with it.
+
+A favorite (`favorite`) is a row of one person's, like a saved search. It names its note or subnotebook by ID and is no reference, so it stays while that is in the trash, and is passed over meanwhile (`lib/sync/favorites.ts`).
+
+The notes opened last and the way through them (`opened.svelte.ts`), and how a table is sorted (`NoteTable.svelte`), are only on the device.
+
+## Copying, merging and splitting notes
+
+The server does these, each in one transaction, on what it has: the app sends what is waiting first, and none of them can be done without a connection (`onServer.ts`). What hangs off a note goes to another as new rows (`copying` in `duplicate.go`), written without telling anyone, and the texts name the new ones.
+
+- **A copy** has the text, tags, fields, pictures, drawings and files of the note and of those under it. The history, comments, pins and locks stay behind.
+- **Merging** (`merge.go`) works on the live document, so the comments in the note that stays keep their places. The others' text comes at its end. Their comments go along with an empty `anchor` and find their words by the quote. A field that both have keeps its value, and the other one is written into the text. Links to them in texts, fields and comments are changed to lead to the note that stays. They go to the trash as they were.
+- **Splitting** is at the highest headings, but for one alone at the very top. A comment goes with the part that has its words, unless what stays has them too. The history keeps the whole text.
+
 ## Search
 
 Search in the app looks through the device's own copy, so it works offline and can find nothing that the copy no longer has: what was moved out of a person's sight is out of search with the same pull (`Replica.liveNotes`). Nothing about search is stored on the device or sent anywhere.

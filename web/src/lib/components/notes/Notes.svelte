@@ -599,6 +599,39 @@
 			toasts.error(messageOf(err));
 		}
 	}
+	/** The notes about to be merged, and the one about to be split. */
+	let merging = $state.raw<Note[] | null>(null);
+	let splitting = $state.raw<Note | null>(null);
+	async function merge(into: Note, others: Note[]) {
+		try {
+			await view?.flush();
+			const { mergeNotes } = await import('../../sync/onServer');
+			await mergeNotes(
+				ws,
+				into.id,
+				others.map((n) => n.id)
+			);
+			picking.clear();
+			await open(into.id);
+			toasts.show(
+				`Merged ${plural(others.length)} into "${noteTitle(into)}". ${others.length === 1 ? 'It is' : 'They are'} in the trash.`
+			);
+		} catch (err) {
+			toasts.error(messageOf(err));
+		}
+	}
+	async function split(p: Note) {
+		splitting = null;
+		try {
+			await view?.flush();
+			const { splitNote } = await import('../../sync/onServer');
+			const made = await splitNote(ws, p.id);
+			await open(p.id);
+			toasts.show(`Made ${plural(made.length)} under "${noteTitle(p)}"`);
+		} catch (err) {
+			toasts.error(messageOf(err));
+		}
+	}
 	/** What else is done to a note, the same in its row's menu and in its own. */
 	function more(p: Note): MenuItem[] {
 		const fave = replica?.isLive(p.id) ? [favorite(p)] : [];
@@ -618,6 +651,16 @@
 				run: () => (marking = p)
 			},
 			...(p.day ? [] : [{ id: 'duplicate', label: 'Duplicate', run: () => duplicate(p) }]),
+			...(p.day || !/^#{1,6} /m.test(p.body)
+				? []
+				: [
+						{
+							id: 'split',
+							label: 'Split at its headings…',
+							unavailable: isLocked(p) ? 'This note is locked. Unlock it to split it.' : undefined,
+							run: () => (splitting = p)
+						}
+					]),
 			p.archivedAt
 				? { id: 'archive', label: 'Take out of the archive', run: () => takeOut(p) }
 				: { id: 'archive', label: 'Archive', run: () => archive([p]) }
@@ -667,6 +710,7 @@
 						tag: tagPicked,
 						pinned: picking.picked.every((p) => p.pinnedAt),
 						pin: () => pin(picking.picked),
+						merge: () => (merging = notes.filter((n) => picking.has(n.id))),
 						archive: () => archive(picking.picked),
 						remove: () => remove(picking.picked),
 						clear: picking.clear
@@ -1005,6 +1049,29 @@
 			onmade={(id, named, body) => void made(id, named, body)}
 			ontemplate={organize ? (id) => void openTemplates(id) : undefined}
 		/>
+	{/await}
+{/if}
+{#if merging}
+	{@const what = merging}
+	{#await part( () => import('./MergeNotes.svelte'), () => (merging = null) ) then { default: MergeNotes }}
+		<MergeNotes notes={what} onclose={() => (merging = null)} onmerge={merge} />
+	{/await}
+{/if}
+{#if splitting}
+	{@const what = splitting}
+	{#await part( () => import('../files/ConfirmDialog.svelte'), () => (splitting = null) ) then { default: ConfirmDialog }}
+		<ConfirmDialog
+			title={`Split "${noteTitle(what)}"?`}
+			action="Split"
+			variant="primary"
+			onclose={() => (splitting = null)}
+			onconfirm={() => void split(what)}
+		>
+			<p>
+				Each of its main headings becomes a note under this one, with the text below it. What comes
+				before the first one stays. This note's history keeps the whole text.
+			</p>
+		</ConfirmDialog>
 	{/await}
 {/if}
 {#if marking}

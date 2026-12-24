@@ -3275,6 +3275,11 @@ type MadeNote struct {
 	Id string `json:"id"`
 }
 
+// MadeNotes defines model for MadeNotes.
+type MadeNotes struct {
+	Ids []string `json:"ids"`
+}
+
 // Member defines model for Member.
 type Member struct {
 	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
@@ -6093,6 +6098,12 @@ type DuplicateNoteJSONBody struct {
 	SortKey *string `json:"sort_key,omitempty"`
 }
 
+// MergeNotesJSONBody defines parameters for MergeNotes.
+type MergeNotesJSONBody struct {
+	// NoteIds The notes to merge into this one, in the order their text comes.
+	NoteIds []string `json:"note_ids"`
+}
+
 // ListSavedSearchesParams defines parameters for ListSavedSearches.
 type ListSavedSearchesParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
@@ -6492,6 +6503,9 @@ type DuplicateNoteJSONRequestBody DuplicateNoteJSONBody
 
 // FetchNoteLinkedImageJSONRequestBody defines body for FetchNoteLinkedImage for application/json ContentType.
 type FetchNoteLinkedImageJSONRequestBody = LinkedImage
+
+// MergeNotesJSONRequestBody defines body for MergeNotes for application/json ContentType.
+type MergeNotesJSONRequestBody MergeNotesJSONBody
 
 // CreateSavedSearchJSONRequestBody defines body for CreateSavedSearch for application/json ContentType.
 type CreateSavedSearchJSONRequestBody = SavedSearchCreate
@@ -7341,6 +7355,12 @@ type ServerInterface interface {
 
 	// (POST /notebooks/{notebookId}/notes/{noteId}/linked-images)
 	FetchNoteLinkedImage(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+
+	// (POST /notebooks/{notebookId}/notes/{noteId}/merge)
+	MergeNotes(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
+
+	// (POST /notebooks/{notebookId}/notes/{noteId}/split)
+	SplitNote(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
 
 	// (GET /notebooks/{notebookId}/notes/{noteId}/versions)
 	ListNoteVersions(w http.ResponseWriter, r *http.Request, notebookId NotebookId, noteId NoteId)
@@ -14646,6 +14666,76 @@ func (siw *ServerInterfaceWrapper) FetchNoteLinkedImage(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// MergeNotes operation middleware
+func (siw *ServerInterfaceWrapper) MergeNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MergeNotes(w, r, notebookId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SplitNote operation middleware
+func (siw *ServerInterfaceWrapper) SplitNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId NotebookId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", r.PathValue("notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId NoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", r.PathValue("noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SplitNote(w, r, notebookId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListNoteVersions operation middleware
 func (siw *ServerInterfaceWrapper) ListNoteVersions(w http.ResponseWriter, r *http.Request) {
 
@@ -16390,6 +16480,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/trash", wrapper.ListTrash)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/versions", wrapper.ListNoteVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/duplicate", wrapper.DuplicateNote)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/merge", wrapper.MergeNotes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/split", wrapper.SplitNote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/attachments", wrapper.UploadNoteAttachment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notebooks/{notebookId}/notes/{noteId}/linked-images", wrapper.FetchNoteLinkedImage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notebooks/{notebookId}/attachments/{attachmentId}/file", wrapper.DownloadAttachment)

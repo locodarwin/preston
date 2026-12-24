@@ -3449,6 +3449,87 @@
         }
       }
     },
+    "/notebooks/{notebookId}/notes/{noteId}/merge": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "operationId": "mergeNotes",
+        "description": "Puts the text of other notes at the end of this one, each under a heading with its title, and moves them to the trash. Their pictures, drawings, files, fields, tags and comments go along, the notes under them come under this one, and links to them lead here from then on. All must be in one subnotebook, or in your Unfiled. The rows arrive by sync. For whoever can edit them.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          },
+          {
+            "$ref": "#/components/parameters/NoteId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "note_ids"
+                ],
+                "properties": {
+                  "note_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The notes to merge into this one, in the order their text comes."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Merged."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/notebooks/{notebookId}/notes/{noteId}/split": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "operationId": "splitNote",
+        "description": "Makes a note, under this one, of each part of its text that one of its highest headings begins, with the heading as the title. What comes before the first heading stays. Pictures and drawings in a part are copied to it, and comments on its words go along. The whole text is in this note's history. The rows arrive by sync. For whoever can edit the note.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NotebookId"
+          },
+          {
+            "$ref": "#/components/parameters/NoteId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The new notes' IDs, in order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeNotes"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/notebooks/{notebookId}/notes/{noteId}/attachments": {
       "post": {
         "tags": [
@@ -10634,6 +10715,20 @@
         "properties": {
           "id": {
             "type": "string"
+          }
+        }
+      },
+      "MadeNotes": {
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

@@ -7,18 +7,20 @@
 	interface Props {
 		title: string;
 		action: string;
+		/** How its button looks. */
+		variant?: 'danger' | 'primary';
 		onclose: () => void;
 		onconfirm: () => void;
 		children: Snippet;
 	}
 
-	let { title, action, onclose, onconfirm, children }: Props = $props();
+	let { title, action, variant = 'danger', onclose, onconfirm, children }: Props = $props();
 </script>
 
 <Modal {title} {onclose} onsubmit={onconfirm}>
 	{@render children()}
 	{#snippet foot()}
 		<Button onclick={onclose}>Cancel</Button>
-		<Button type="submit" variant="danger">{action}</Button>
+		<Button type="submit" {variant}>{action}</Button>
 	{/snippet}
 </Modal>

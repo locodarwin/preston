@@ -215,6 +215,7 @@ export function pickedMenu(p: {
 	/** Whether all of them are pinned, and pinning those that aren't, or unpinning them. */
 	pinned: boolean;
 	pin: () => unknown;
+	merge: () => unknown;
 	archive: () => unknown;
 	remove: () => unknown;
 	clear: () => unknown;
@@ -231,6 +232,7 @@ export function pickedMenu(p: {
 				command: 'note.pin',
 				run: p.pin
 			},
+			{ id: 'merge', label: 'Merge…', run: p.merge },
 			{ id: 'archive', label: 'Archive', run: p.archive },
 			{ id: 'none', label: 'Select none', command: 'note.pick-none', run: p.clear },
 			sep,

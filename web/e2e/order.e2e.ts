@@ -179,3 +179,44 @@ test('favorites are kept at hand, and lead to the note', async ({ browser }) => 
 	await favorites.getByRole('link', { name: 'Roof' }).click();
 	await expect(noteTitle(page)).toHaveValue('Roof');
 });
+
+test('notes are merged into one, and split again at its headings', async ({ browser }) => {
+	const { page, notebook } = await newOwner(browser);
+	const { id, ids } = await withNotes(page, notebook.id, ['House', 'Boiler', 'Roof']);
+	for (const [name, body] of [
+		['House', 'Built in 1932.'],
+		['Boiler', 'Serviced in May.'],
+		['Roof', 'New tiles.']
+	])
+		await apiCall(page, 'PATCH', `/notebooks/${notebook.id}/notes/${ids[name!]}`, { body });
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	for (const name of ['House', 'Boiler', 'Roof']) await fromRow(page, name, 'Select');
+	await fromRow(page, 'Boiler', 'Merge');
+	const dialog = page.getByRole('dialog', { name: 'Merge 3 notes' });
+	await expect(dialog.getByLabel('Into')).toHaveValue(ids.House!);
+	await dialog.getByRole('button', { name: 'Merge' }).click();
+	await expect(page.getByText('Merged 2 notes into "House"')).toBeVisible();
+	await expect(noteText(page)).toContainText('Built in 1932.');
+	await expect(noteText(page)).toContainText('Serviced in May.');
+	await expect(noteText(page).getByRole('heading')).toHaveText(['Boiler', 'Roof']);
+
+	await page.goto(`/subnotebooks/${id}?ws=${notebook.id}`);
+	await expect(rows(page)).toHaveCount(1);
+	await fromRow(page, 'House', 'Split at its headings');
+	await page.getByRole('button', { name: 'Split', exact: true }).click();
+	await expect(page.getByText('Made 2 notes under "House"')).toBeVisible();
+	await expect(noteText(page)).toHaveText('Built in 1932.');
+	await expect
+		.poll(async () => {
+			const { body } = await apiCall(
+				page,
+				'GET',
+				`/notebooks/${notebook.id}/notes?parent_id=${ids.House}`
+			);
+			return body.items.map((n: { title: string; body: string }) => [n.title, n.body]).sort();
+		})
+		.toEqual([
+			['Boiler', 'Serviced in May.'],
+			['Roof', 'New tiles.']
+		]);
+});

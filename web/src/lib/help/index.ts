@@ -59,6 +59,11 @@ export const HELP: Topic[] = [
 				keywords: ['archive', 'put away', 'hide', 'take out']
 			},
 			{
+				id: 'merging',
+				title: 'Merging and splitting notes',
+				keywords: ['merge', 'combine', 'join', 'split', 'divide', 'headings']
+			},
+			{
 				id: 'several',
 				title: 'Several notes at once',
 				keywords: [

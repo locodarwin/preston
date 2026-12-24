@@ -1619,6 +1619,40 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/notebooks/{notebookId}/notes/{noteId}/merge': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Puts the text of other notes at the end of this one, each under a heading with its title, and moves them to the trash. Their pictures, drawings, files, fields, tags and comments go along, the notes under them come under this one, and links to them lead here from then on. All must be in one subnotebook, or in your Unfiled. The rows arrive by sync. For whoever can edit them. */
+		post: operations['mergeNotes'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/notebooks/{notebookId}/notes/{noteId}/split': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Makes a note, under this one, of each part of its text that one of its highest headings begins, with the heading as the title. What comes before the first heading stays. Pictures and drawings in a part are copied to it, and comments on its words go along. The whole text is in this note's history. The rows arrive by sync. For whoever can edit the note. */
+		post: operations['splitNote'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/notebooks/{notebookId}/notes/{noteId}/attachments': {
 		parameters: {
 			query?: never;
@@ -3569,6 +3603,9 @@ export interface components {
 		};
 		MadeNote: {
 			id: string;
+		};
+		MadeNotes: {
+			ids: string[];
 		};
 		LinkedImage: {
 			/** @description The image's address, starting with http:// or https://. */
@@ -7981,6 +8018,59 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['MadeNote'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	mergeNotes: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					/** @description The notes to merge into this one, in the order their text comes. */
+					note_ids: string[];
+				};
+			};
+		};
+		responses: {
+			/** @description Merged. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	splitNote: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				notebookId: components['parameters']['NotebookId'];
+				noteId: components['parameters']['NoteId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The new notes' IDs, in order. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['MadeNotes'];
 				};
 			};
 			default: components['responses']['Error'];
