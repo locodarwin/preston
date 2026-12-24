@@ -96,6 +96,34 @@ export const COMMANDS = [
 		inFields: true,
 		repeat: true
 	},
+	{
+		id: 'doc.find',
+		name: 'Find and replace in the note',
+		scope: 'elsewhere',
+		keys: ['Mod+f'],
+		inFields: true
+	},
+	{
+		id: 'doc.focus',
+		name: 'Focus mode on or off',
+		scope: 'elsewhere',
+		keys: ['Mod+Shift+f'],
+		inFields: true
+	},
+	{
+		id: 'doc.read',
+		name: 'Reading view on or off',
+		scope: 'elsewhere',
+		keys: ['Mod+Alt+r'],
+		inFields: true
+	},
+	{
+		id: 'doc.fold',
+		name: 'Fold or show the text under a heading',
+		scope: 'elsewhere',
+		keys: ['Mod+Alt+f'],
+		inFields: true
+	},
 	{ id: 'go.settings', name: 'Open settings', scope: 'anywhere', keys: [] },
 	{ id: 'go.preferences', name: 'Open preferences', scope: 'anywhere', keys: [] },
 	{ id: 'go.keyboard', name: 'Open keyboard settings', scope: 'anywhere', keys: [] },

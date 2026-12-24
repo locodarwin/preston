@@ -329,13 +329,40 @@ export const HELP: Topic[] = [
 					'note',
 					'tip',
 					'warning',
-					'divider'
+					'divider',
+					'emoji',
+					'smiley'
 				]
 			},
 			{
 				id: 'columns',
 				title: 'Columns and foldable sections',
 				keywords: ['columns', 'side by side', 'fold', 'toggle', 'collapse', 'details', 'expand']
+			},
+			{
+				id: 'folding',
+				title: 'Folding under a heading',
+				keywords: ['fold', 'collapse', 'hide', 'heading', 'section', 'arrow']
+			},
+			{
+				id: 'find',
+				title: 'Find and replace',
+				keywords: ['find', 'replace', 'search in a note', 'change every', 'whole words']
+			},
+			{
+				id: 'views',
+				title: 'Reading view, focus mode and word count',
+				keywords: [
+					'read',
+					'read-only',
+					'focus',
+					'full screen',
+					'distraction',
+					'count',
+					'words',
+					'letters',
+					'characters'
+				]
 			},
 			{
 				id: 'diagrams',
@@ -406,7 +433,9 @@ export const HELP: Topic[] = [
 					'mention',
 					'unlinked',
 					'link all',
-					'rename'
+					'rename',
+					'preview',
+					'hover'
 				]
 			},
 			{ id: 'markdown', title: 'Markdown', keywords: ['source', 'api', 'html'] }
