@@ -180,7 +180,7 @@ func Parse(r io.Reader) (*Message, error) {
 }
 
 // messageID is what stands between the marks of a Message-ID header. It is read here and not
-// by the mail library, whose reading of comments takes the square of their length, and this
+// by the mail package, whose reading of comments takes the square of their length, and this
 // is read before anything is known of the sender.
 func messageID(raw string) string {
 	if len(raw) > maxIDRead {
@@ -192,7 +192,7 @@ func messageID(raw string) string {
 	return clean(strings.TrimSpace(raw))
 }
 
-// walk reads a message or a part of one, and the parts in it. err is what the library said
+// walk reads a message or a part of one, and the parts in it. err is what the package said
 // against it, which it can be read in spite of. How deep parts go was seen to before
 // (checkStructure).
 func (m *Message) walk(e *message.Entity, err error, plain, rich *strings.Builder) {
@@ -220,7 +220,7 @@ func (m *Message) walk(e *message.Entity, err error, plain, rich *strings.Builde
 			m.walk(part, err, plain, rich)
 			continue
 		}
-		// The library gives the end of the bytes only as words.
+		// The package gives the end of the bytes only as words.
 		if err == nil || strings.HasSuffix(err.Error(), "EOF") {
 			m.lose(lostEnd)
 			return

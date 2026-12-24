@@ -311,7 +311,7 @@ func (r *Reader) deliverParts(ctx context.Context, head []byte, size int64, agai
 }
 
 // session is a mailbox signed in to. A server that says nothing for too long is hung up on,
-// since the library waits for an answer without end.
+// since the package waits for an answer without end.
 type session struct {
 	*imapclient.Client
 	silence time.Duration

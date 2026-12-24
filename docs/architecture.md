@@ -588,7 +588,7 @@ A note is called empty only when both agree. The server holds it to the rule for
 `server/internal/inbound` reads a mailbox over IMAP (`mailbox.go`) and makes notes of the mail to people's private addresses. Everything in an email is a stranger's:
 
 - The headers are read first (`message.go`). Without the address of someone here in them, and a From that this person allows, the rest is never read. The checks that the receiving server wrote on it (`authresults.go`) can turn a message away, and nothing in one can let it in.
-- Reading a mail header can cost the square of its length in the library, so the long ones count as missing.
+- Reading a mail header can cost the square of its length in the mail package, so the long ones count as missing.
 - A message, its parts, its files and what one address takes in a day are all limited (`deliver.go`). What is turned away is a line in `inbound_mail` for the person, 20 a day at most. No sender is answered.
 - What a message had that could not be read is said at the end of its note, and `inbound_mail.partial` keeps that mail from being deleted. Only mail that is a whole note is.
 - `inbound_position` in the instance settings says how far the mailbox is read, which message is being read, and which wait to be tried again and when (`mailbox.go`). Waiting mail comes after new mail. Only the mail server's own answer that it can't give a message counts against that message, or that the server ended while reading it.
